@@ -438,6 +438,7 @@ public sealed class FetchResultStoreLeafRepresentationTests : FusionTestBase
                     nonNullKeys ? new NonNullTypeNode(type) : type,
                     SelectionPath.Root,
                     new FieldSelectionMapParser(keyFields[i]).Parse(),
+                    [],
                     keyFields[i] is "key" ? keyAlias : null);
             }
 
