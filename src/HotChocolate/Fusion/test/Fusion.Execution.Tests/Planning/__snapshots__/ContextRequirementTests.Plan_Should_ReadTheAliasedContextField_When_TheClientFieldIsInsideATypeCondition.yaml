@@ -1,3 +1,4 @@
+id: 63fa7a3a16b9562d93e5c3f4feef2d26df9e5bc9d10e9784aeb9ff11e5d09c42
 operation:
   - document: |
       {
@@ -22,50 +23,72 @@ operation:
           }
         }
       }
-    hash: 123456789101112
-    searchSpace: 1
-    expandedNodes: 2
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 2
 nodes:
   - id: 1
     type: Operation
     schema: a
-    operation: |
-      query Op_123456789101112_1 {
-        org {
-          members {
-            __typename
-            transactions {
-              id
-            }
-            ... on User {
-              currency(region: "EU") {
-                isoCode
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          org {
+            members {
+              __typename
+              transactions {
+                id
+              }
+              ... on User {
+                currency(region: "EU") {
+                  isoCode
+                }
+              }
+              ... on User {
+                fusion__requirement_currency_0: currency {
+                  isoCode
+                }
               }
             }
-            ... on User {
-              fusion__requirement_currency_0: currency {
-                isoCode
-              }
+            fusion__requirement_currency_0: currency {
+              isoCode
             }
-          }
-          fusion__requirement_currency_0: currency {
-            isoCode
           }
         }
-      }
+      hash: 2e58a6e47874dc55d9e88723757c78224286fca17d58c923760779761aa5d2f3
+      shortHash: 2e58a6e4
+      xxHash: 10300020596196130454
+    resultSelectionSet: >-
+      { org }
   - id: 2
     type: Operation
     schema: a
-    operation: |
-      query Op_123456789101112_2($__fusion_1_currency: String!, $__fusion_2_id: ID!) {
-        transactionById(id: $__fusion_2_id) {
-          amount(currency: $__fusion_1_currency)
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_currency: String!, $__fusion_2_id: ID!) {
+          transactionById(id: $__fusion_2_id) {
+            amount(currency: $__fusion_1_currency)
+          }
         }
-      }
+      hash: e19554eec8cd30be428164f2ae091f897e0ac3cef1b8a62536a9a48d1e39848f
+      shortHash: e19554ee
+      xxHash: 11728288064891379093
+    lookupTypeName: Transaction
+    resultSelectionSet: >-
+      { amount }
     source: $.transactionById
     target: $.org.members.transactions
     requirements:
       - name: __fusion_1_currency
+        type: String!
+        path: $.org.members.transactions
         selectionMap: >-
           $account.fusion__requirement_currency_0.isoCode
         contextRoots:
@@ -76,6 +99,8 @@ nodes:
           - name: account
             path: $.org
       - name: __fusion_2_id
+        type: ID!
+        path: $.org.members.transactions
         selectionMap: >-
           id
     dependencies:
