@@ -1,0 +1,208 @@
+id: 5c6bc7a49a4787ad8c772d41efee02eca4e9029c79d426ce4c3ccff056026c08
+operation:
+  - document: |
+      {
+        products {
+          id
+          id @fusion__requirement
+        }
+        tenantSettings @fusion__requirement {
+          currency @fusion__requirement
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 1
+nodes:
+  - id: 1
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          products {
+            id
+          }
+          tenantSettings {
+            currency
+          }
+        }
+      hash: 44be3b69ee4cae2eda442dcfeb52741d6355a0de4c527fa539d1d75d3abdbb41
+      shortHash: 44be3b69
+      xxHash: 27199106466520161
+    resultSelectionSet: >-
+      { products tenantSettings }
+deliveryGroups:
+  - id: 0
+    path: $.products
+incrementalPlans:
+  - deliveryGroupIds:
+      - 0
+    parentNodeId: 1
+    requirements:
+      - name: __fusion_1_id
+        type: ID!
+        path: $.products
+        selectionMap: >-
+          id
+      - name: __fusion_4_currency
+        type: String!
+        path: $.products
+        selectionMap: >-
+          $tenant.tenantSettings.currency
+        contextRoots:
+          - name: tenant
+            path: $
+      - name: __fusion_5_id
+        type: ID!
+        path: $.products
+        selectionMap: >-
+          id
+    operation:
+      - document: |
+          {
+            products {
+              price
+              related {
+                price
+                id @fusion__requirement
+              }
+              id @fusion__requirement
+            }
+            tenantSettings @fusion__requirement {
+              currency @fusion__requirement
+            }
+          }
+        kind: Query
+        id: 123456789101112#defer_0
+        hash: 123456789101112#defer_0
+        shortHash: "123456789101112"
+    nodes:
+      - id: 2
+        type: Operation
+        schema: a
+        operation:
+          name: Op_defer_2
+          kind: Query
+          document: |
+            query Op_defer_2($__fusion_2_currency: String!, $__fusion_3_id: ID!) {
+              productById(id: $__fusion_3_id) {
+                price(currency: $__fusion_2_currency)
+              }
+            }
+          hash: 33857bdf81b9fdf91caaab2f755af596bf80b869abf25fe4022c6b7f0b061840
+          shortHash: 33857bdf
+          xxHash: 5180655130170675293
+        lookupTypeName: Product
+        resultSelectionSet: >-
+          { price }
+        source: $.productById
+        target: $.products.related
+        requirements:
+          - name: __fusion_2_currency
+            type: String!
+            path: $.products.related
+            selectionMap: >-
+              $tenant.tenantSettings.currency
+            contextRoots:
+              - name: tenant
+                path: $
+          - name: __fusion_3_id
+            type: ID!
+            path: $.products.related
+            selectionMap: >-
+              id
+        dependencies:
+          - id: 5
+      - id: 1
+        type: Operation
+        schema: a
+        operation:
+          name: Op_defer_1
+          kind: Query
+          document: |
+            query Op_defer_1($__fusion_1_id: ID!) {
+              productById(id: $__fusion_1_id) {
+                related {
+                  id
+                }
+                id
+              }
+            }
+          hash: f7768e886017643d3d7ae893fb9b9bb872c6461a1e1c89a18a8ad255d7a8ac96
+          shortHash: f7768e88
+          xxHash: 18168670450727085469
+        lookupTypeName: Product
+        resultSelectionSet: >-
+          { related id }
+        source: $.productById
+        target: $.products
+        batchingGroupId: 5
+        requirements:
+          - name: __fusion_1_id
+            type: ID!
+            path: $.products
+            selectionMap: >-
+              id
+        dependencies:
+          - parentNodeId: 1
+      - id: 3
+        type: Operation
+        schema: a
+        operation:
+          name: Op_defer_3
+          kind: Query
+          document: |
+            query Op_defer_3 {
+              tenantSettings {
+                currency
+              }
+            }
+          hash: a3938e6c23004554607cfcc07e8dcfe9425814b75286bc27491d1af6006c1e6c
+          shortHash: a3938e6c
+          xxHash: 16703668007724872597
+        resultSelectionSet: >-
+          { tenantSettings }
+        batchingGroupId: 5
+      - id: 4
+        type: Operation
+        schema: a
+        operation:
+          name: Op_defer_4
+          kind: Query
+          document: |
+            query Op_defer_4($__fusion_4_currency: String!, $__fusion_5_id: ID!) {
+              productById(id: $__fusion_5_id) {
+                price(currency: $__fusion_4_currency)
+              }
+            }
+          hash: 9210d4b3c92a0d40cb718bd6ebcac62e9d5ce35b44402084f0560bf13b96111d
+          shortHash: 9210d4b3
+          xxHash: 8468665002099781897
+        lookupTypeName: Product
+        resultSelectionSet: >-
+          { price }
+        source: $.productById
+        target: $.products
+        batchingGroupId: 5
+        requirements:
+          - name: __fusion_4_currency
+            type: String!
+            path: $.products
+            selectionMap: >-
+              $tenant.tenantSettings.currency
+            contextRoots:
+              - name: tenant
+                path: $
+          - name: __fusion_5_id
+            type: ID!
+            path: $.products
+            selectionMap: >-
+              id
+        dependencies:
+          - parentNodeId: 1
