@@ -1,4 +1,4 @@
-title: Context_Requirement_Reads_Context_Of_Single_User
+title: Execute_Should_ResolveAmountWithCurrencyOfUser_When_SingleUserReadsContext
 request:
   document: |
     {
@@ -50,7 +50,7 @@ sourceSchemas:
         id: ID! @shareable
       }
 
-      type User @context(name: "userContext") {
+      type User @key(fields: "id") @context(name: "userContext") {
         transactions: [Transaction!]!
         account: Account!
         id: ID! @shareable
@@ -129,6 +129,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
+  id: 093e5e9b46fea3fa603311378d3f9d48cdcdfc8a7d816200621d1cf59664851e
   operation:
     - document: |
         {
@@ -142,43 +143,67 @@ operationPlan:
             }
           }
         }
-      hash: 0dd467fad303838977c207f19393256e
-      searchSpace: 1
-      expandedNodes: 2
+      kind: Query
+      id: 0dd467fad303838977c207f19393256e
+      hash: aa9eb777886dd0727c053cef7488df15
+      shortHash: aa9eb777
+  searchSpace: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation
       schema: A
-      operation: |
-        query Op_aa9eb777_1 {
-          me {
-            transactions {
-              id
-            }
-            userCurrency {
-              isoCode
+      operation:
+        name: Op_aa9eb777_1
+        kind: Query
+        document: |
+          query Op_aa9eb777_1 {
+            me {
+              transactions {
+                id
+              }
+              userCurrency {
+                isoCode
+              }
             }
           }
-        }
+        hash: 9a12a4ecce54d64d0fe2eeb0e9c652761828d1363fcbf630a1c893001a2f8622
+        shortHash: 9a12a4ec
+        xxHash: 10045691576958174800
+      resultSelectionSet: >-
+        { me }
     - id: 2
       type: Operation
       schema: A
-      operation: |
-        query Op_aa9eb777_2($__fusion_1_currency: String!, $__fusion_2_id: ID!) {
-          transactionById(id: $__fusion_2_id) {
-            amount(currency: $__fusion_1_currency)
+      operation:
+        name: Op_aa9eb777_2
+        kind: Query
+        document: |
+          query Op_aa9eb777_2($__fusion_1_currency: String!, $__fusion_2_id: ID!) {
+            transactionById(id: $__fusion_2_id) {
+              amount(currency: $__fusion_1_currency)
+            }
           }
-        }
+        hash: 482b5d32caf39e84dea843702f52c4fa77bf1a623ed3680ef3ef69e1dc3c2d8e
+        shortHash: 482b5d32
+        xxHash: 3240726351307399001
+      lookupTypeName: Transaction
+      resultSelectionSet: >-
+        { amount }
       source: $.transactionById
       target: $.me.transactions
       requirements:
         - name: __fusion_1_currency
+          type: String!
+          path: $.me.transactions
           selectionMap: >-
             $userContext.userCurrency.isoCode
           contextRoots:
             - name: userContext
               path: $.me
         - name: __fusion_2_id
+          type: ID!
+          path: $.me.transactions
           selectionMap: >-
             id
       dependencies:

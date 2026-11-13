@@ -1,15 +1,10 @@
-title: Context_Requirement_Reads_Context_For_Transactions_At_Different_Depths
+title: Execute_Should_ResolveTotal_When_RequirementMixesContextValueAndEntityValue
 request:
   document: |
     {
       users {
         transactions {
-          amount
-        }
-        account {
-          transactions {
-            amount
-          }
+          total
         }
       }
     }
@@ -21,36 +16,22 @@ response:
           {
             "transactions": [
               {
-                "amount": 100
+                "total": 101
               },
               {
-                "amount": 200
+                "total": 202
               }
-            ],
-            "account": {
-              "transactions": [
-                {
-                  "amount": 500
-                }
-              ]
-            }
+            ]
           },
           {
             "transactions": [
               {
-                "amount": 600
+                "total": 603
               },
               {
-                "amount": 800
+                "total": 804
               }
-            ],
-            "account": {
-              "transactions": [
-                {
-                  "amount": 1200
-                }
-              ]
-            }
+            ]
           }
         ]
       }
@@ -79,27 +60,30 @@ sourceSchemas:
       type Transaction @key(fields: "id") {
         amount(currency: String! @require(field: "$userContext.userCurrency.isoCode")): Int!
         id: ID! @shareable
+        total(
+          pricing: PricingInput! @require(field: "{\n  currency: $userContext.userCurrency.isoCode\n  taxRate: taxRate\n}")
+        ): Int!
       }
 
-      type User @context(name: "userContext") {
+      type User @key(fields: "id") @context(name: "userContext") {
         transactions: [Transaction!]!
         account: Account!
         id: ID! @shareable
         userCurrency: Currency!
       }
+
+      input PricingInput {
+        currency: String!
+        taxRate: Int!
+      }
     interactions:
       - request:
           accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
           document: |
-            query Op_a755cf05_1 {
+            query Op_8818c8f3_1 {
               users {
                 transactions {
                   id
-                }
-                account {
-                  transactions {
-                    id
-                  }
                 }
                 userCurrency {
                   isoCode
@@ -121,13 +105,6 @@ sourceSchemas:
                           "id": "2"
                         }
                       ],
-                      "account": {
-                        "transactions": [
-                          {
-                            "id": "5"
-                          }
-                        ]
-                      },
                       "userCurrency": {
                         "isoCode": "USD"
                       }
@@ -141,13 +118,6 @@ sourceSchemas:
                           "id": "4"
                         }
                       ],
-                      "account": {
-                        "transactions": [
-                          {
-                            "id": "6"
-                          }
-                        ]
-                      },
                       "userCurrency": {
                         "isoCode": "EUR"
                       }
@@ -158,20 +128,40 @@ sourceSchemas:
       - request:
           accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
           document: |
-            query Op_a755cf05_2($__fusion_1_currency: String!, $__fusion_2_id: ID!) {
+            query Op_8818c8f3_2($__fusion_1_pricing: PricingInput!, $__fusion_2_id: ID!) {
               transactionById(id: $__fusion_2_id) {
-                amount(currency: $__fusion_1_currency)
+                total(pricing: $__fusion_1_pricing)
               }
             }
           variables: |
             [
               {
-                "__fusion_1_currency": "USD",
-                "__fusion_2_id": "5"
+                "__fusion_1_pricing": {
+                  "currency": "USD",
+                  "taxRate": 1
+                },
+                "__fusion_2_id": "1"
               },
               {
-                "__fusion_1_currency": "EUR",
-                "__fusion_2_id": "6"
+                "__fusion_1_pricing": {
+                  "currency": "USD",
+                  "taxRate": 2
+                },
+                "__fusion_2_id": "2"
+              },
+              {
+                "__fusion_1_pricing": {
+                  "currency": "EUR",
+                  "taxRate": 3
+                },
+                "__fusion_2_id": "3"
+              },
+              {
+                "__fusion_1_pricing": {
+                  "currency": "EUR",
+                  "taxRate": 4
+                },
+                "__fusion_2_id": "4"
               }
             ]
         response:
@@ -181,7 +171,7 @@ sourceSchemas:
               {
                 "data": {
                   "transactionById": {
-                    "amount": 500
+                    "total": 101
                   }
                 }
               }
@@ -189,35 +179,62 @@ sourceSchemas:
               {
                 "data": {
                   "transactionById": {
-                    "amount": 1200
+                    "total": 202
                   }
                 }
               }
+            - |
+              {
+                "data": {
+                  "transactionById": {
+                    "total": 603
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "transactionById": {
+                    "total": 804
+                  }
+                }
+              }
+  - name: B
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        transactionById(id: ID!): Transaction @lookup @internal
+      }
+
+      type Transaction @key(fields: "id") {
+        id: ID! @shareable
+        taxRate: Int!
+      }
+    interactions:
       - request:
           accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
           document: |
-            query Op_a755cf05_3($__fusion_3_currency: String!, $__fusion_4_id: ID!) {
-              transactionById(id: $__fusion_4_id) {
-                amount(currency: $__fusion_3_currency)
+            query Op_8818c8f3_3($__fusion_3_id: ID!) {
+              transactionById(id: $__fusion_3_id) {
+                taxRate
               }
             }
           variables: |
             [
               {
-                "__fusion_3_currency": "USD",
-                "__fusion_4_id": "1"
+                "__fusion_3_id": "1"
               },
               {
-                "__fusion_3_currency": "USD",
-                "__fusion_4_id": "2"
+                "__fusion_3_id": "2"
               },
               {
-                "__fusion_3_currency": "EUR",
-                "__fusion_4_id": "3"
+                "__fusion_3_id": "3"
               },
               {
-                "__fusion_3_currency": "EUR",
-                "__fusion_4_id": "4"
+                "__fusion_3_id": "4"
               }
             ]
         response:
@@ -227,7 +244,7 @@ sourceSchemas:
               {
                 "data": {
                   "transactionById": {
-                    "amount": 100
+                    "taxRate": 1
                   }
                 }
               }
@@ -235,7 +252,7 @@ sourceSchemas:
               {
                 "data": {
                   "transactionById": {
-                    "amount": 200
+                    "taxRate": 2
                   }
                 }
               }
@@ -243,7 +260,7 @@ sourceSchemas:
               {
                 "data": {
                   "transactionById": {
-                    "amount": 600
+                    "taxRate": 3
                   }
                 }
               }
@@ -251,72 +268,90 @@ sourceSchemas:
               {
                 "data": {
                   "transactionById": {
-                    "amount": 800
+                    "taxRate": 4
                   }
                 }
               }
 operationPlan:
+  id: cb2b4e0f7eb1c383974881daf60bab9a8b7783722d10470578ddf8454ff62122
   operation:
     - document: |
         {
           users {
             transactions {
-              amount
+              total
               id @fusion__requirement
-            }
-            account {
-              transactions {
-                amount
-                id @fusion__requirement
-              }
+              taxRate @fusion__requirement
             }
             userCurrency @fusion__requirement {
               isoCode @fusion__requirement
             }
           }
         }
-      hash: 0c19c28367332320e09131dae33414cb
-      searchSpace: 1
-      expandedNodes: 2
+      kind: Query
+      id: ed35f9360cf953cf4703ada867a6be01
+      hash: 8818c8f30f5e01a21111041ff0c9f248
+      shortHash: 8818c8f3
+  searchSpace: 1
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation
       schema: A
-      operation: |
-        query Op_a755cf05_1 {
-          users {
-            transactions {
-              id
-            }
-            account {
+      operation:
+        name: Op_8818c8f3_1
+        kind: Query
+        document: |
+          query Op_8818c8f3_1 {
+            users {
               transactions {
                 id
               }
-            }
-            userCurrency {
-              isoCode
+              userCurrency {
+                isoCode
+              }
             }
           }
-        }
+        hash: 4154fd8f3ac40dad60241ec032f346b6cc83efae6bc9b37eaa5cfc457573d6e1
+        shortHash: 4154fd8f
+        xxHash: 15236968531815157386
+      resultSelectionSet: >-
+        { users }
     - id: 2
       type: Operation
       schema: A
-      operation: |
-        query Op_a755cf05_2($__fusion_1_currency: String!, $__fusion_2_id: ID!) {
-          transactionById(id: $__fusion_2_id) {
-            amount(currency: $__fusion_1_currency)
+      operation:
+        name: Op_8818c8f3_2
+        kind: Query
+        document: |
+          query Op_8818c8f3_2($__fusion_1_pricing: PricingInput!, $__fusion_2_id: ID!) {
+            transactionById(id: $__fusion_2_id) {
+              total(pricing: $__fusion_1_pricing)
+            }
           }
-        }
+        hash: 3514ab4948ccfe50d82275e728ca315b3e29e294d899079c9d867c9a49a1cd34
+        shortHash: 3514ab49
+        xxHash: 18187631444288884099
+      lookupTypeName: Transaction
+      resultSelectionSet: >-
+        { total }
       source: $.transactionById
-      target: $.users.account.transactions
+      target: $.users.transactions
       requirements:
-        - name: __fusion_1_currency
+        - name: __fusion_1_pricing
+          type: PricingInput!
+          path: $.users.transactions
           selectionMap: >-
-            $userContext.userCurrency.isoCode
+            {
+              currency: $userContext.userCurrency.isoCode
+              taxRate: taxRate
+            }
           contextRoots:
             - name: userContext
               path: $.users
         - name: __fusion_2_id
+          type: ID!
+          path: $.users.transactions
           selectionMap: >-
             id
       dependencies:
@@ -324,23 +359,28 @@ operationPlan:
         - id: 3
     - id: 3
       type: Operation
-      schema: A
-      operation: |
-        query Op_a755cf05_3($__fusion_3_currency: String!, $__fusion_4_id: ID!) {
-          transactionById(id: $__fusion_4_id) {
-            amount(currency: $__fusion_3_currency)
+      schema: B
+      operation:
+        name: Op_8818c8f3_3
+        kind: Query
+        document: |
+          query Op_8818c8f3_3($__fusion_3_id: ID!) {
+            transactionById(id: $__fusion_3_id) {
+              taxRate
+            }
           }
-        }
+        hash: 0c0889bb8bb5d15650c02fb2d481aa9849fae595dfb6713f9a29284781b1e6f8
+        shortHash: 0c0889bb
+        xxHash: 11196115618129597141
+      lookupTypeName: Transaction
+      resultSelectionSet: >-
+        { taxRate }
       source: $.transactionById
       target: $.users.transactions
       requirements:
-        - name: __fusion_3_currency
-          selectionMap: >-
-            $userContext.userCurrency.isoCode
-          contextRoots:
-            - name: userContext
-              path: $.users
-        - name: __fusion_4_id
+        - name: __fusion_3_id
+          type: ID!
+          path: $.users.transactions
           selectionMap: >-
             id
       dependencies:

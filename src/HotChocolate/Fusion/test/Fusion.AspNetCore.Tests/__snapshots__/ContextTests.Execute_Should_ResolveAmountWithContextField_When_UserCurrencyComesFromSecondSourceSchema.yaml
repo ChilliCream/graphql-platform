@@ -1,4 +1,4 @@
-title: Context_Requirement_Reads_Currency_Of_Own_User_For_List_Of_Users
+title: Execute_Should_ResolveAmountWithContextField_When_UserCurrencyComesFromSecondSourceSchema
 request:
   document: |
     {
@@ -53,20 +53,15 @@ sourceSchemas:
         transactions: [Transaction!]!
       }
 
-      type Currency {
-        isoCode: String!
-      }
-
       type Transaction @key(fields: "id") {
         amount(currency: String! @require(field: "$userContext.userCurrency.isoCode")): Int!
         id: ID! @shareable
       }
 
-      type User @context(name: "userContext") {
+      type User @key(fields: "id") @context(name: "userContext") {
         transactions: [Transaction!]!
         account: Account!
         id: ID! @shareable
-        userCurrency: Currency!
       }
     interactions:
       - request:
@@ -77,9 +72,7 @@ sourceSchemas:
                 transactions {
                   id
                 }
-                userCurrency {
-                  isoCode
-                }
+                id
               }
             }
         response:
@@ -97,9 +90,7 @@ sourceSchemas:
                           "id": "2"
                         }
                       ],
-                      "userCurrency": {
-                        "isoCode": "USD"
-                      }
+                      "id": "1"
                     },
                     {
                       "transactions": [
@@ -110,9 +101,7 @@ sourceSchemas:
                           "id": "4"
                         }
                       ],
-                      "userCurrency": {
-                        "isoCode": "EUR"
-                      }
+                      "id": "2"
                     }
                   ]
                 }
@@ -179,7 +168,69 @@ sourceSchemas:
                   }
                 }
               }
+  - name: B
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        userById(id: ID!): User @lookup @internal
+      }
+
+      type Currency {
+        isoCode: String!
+      }
+
+      type User @key(fields: "id") {
+        id: ID! @shareable
+        userCurrency: Currency!
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_e660ead7_3($__fusion_3_id: ID!) {
+              userById(id: $__fusion_3_id) {
+                userCurrency {
+                  isoCode
+                }
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_3_id": "1"
+              },
+              {
+                "__fusion_3_id": "2"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "userById": {
+                    "userCurrency": {
+                      "isoCode": "USD"
+                    }
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "userById": {
+                    "userCurrency": {
+                      "isoCode": "EUR"
+                    }
+                  }
+                }
+              }
 operationPlan:
+  id: e3a57c31ffd66a0663548477ae0c521ba4500f024c1cd73c2dbfb2b73f33a10e
   operation:
     - document: |
         {
@@ -191,45 +242,99 @@ operationPlan:
             userCurrency @fusion__requirement {
               isoCode @fusion__requirement
             }
+            id @fusion__requirement
           }
         }
-      hash: 15cdafa880cbe7a3f6c2f767149d86ef
-      searchSpace: 1
-      expandedNodes: 2
+      kind: Query
+      id: 15cdafa880cbe7a3f6c2f767149d86ef
+      hash: e660ead7c7869de53c2b584bd16e124e
+      shortHash: e660ead7
+  searchSpace: 1
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation
       schema: A
-      operation: |
-        query Op_e660ead7_1 {
-          users {
-            transactions {
+      operation:
+        name: Op_e660ead7_1
+        kind: Query
+        document: |
+          query Op_e660ead7_1 {
+            users {
+              transactions {
+                id
+              }
               id
             }
-            userCurrency {
-              isoCode
-            }
           }
-        }
+        hash: 8078dcde82320728ced6d7e4c8604921c7e5ddd1b00ac8c88e6137a75a6f6d74
+        shortHash: 8078dcde
+        xxHash: 11151848184482393420
+      resultSelectionSet: >-
+        { users }
     - id: 2
       type: Operation
       schema: A
-      operation: |
-        query Op_e660ead7_2($__fusion_1_currency: String!, $__fusion_2_id: ID!) {
-          transactionById(id: $__fusion_2_id) {
-            amount(currency: $__fusion_1_currency)
+      operation:
+        name: Op_e660ead7_2
+        kind: Query
+        document: |
+          query Op_e660ead7_2($__fusion_1_currency: String!, $__fusion_2_id: ID!) {
+            transactionById(id: $__fusion_2_id) {
+              amount(currency: $__fusion_1_currency)
+            }
           }
-        }
+        hash: 315be8c33117fa5cd0edc82874e47a741f965d3f82ae7b5b420e7e5c735987b8
+        shortHash: 315be8c3
+        xxHash: 7687620857153655489
+      lookupTypeName: Transaction
+      resultSelectionSet: >-
+        { amount }
       source: $.transactionById
       target: $.users.transactions
       requirements:
         - name: __fusion_1_currency
+          type: String!
+          path: $.users.transactions
           selectionMap: >-
             $userContext.userCurrency.isoCode
           contextRoots:
             - name: userContext
               path: $.users
         - name: __fusion_2_id
+          type: ID!
+          path: $.users.transactions
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+        - id: 3
+    - id: 3
+      type: Operation
+      schema: B
+      operation:
+        name: Op_e660ead7_3
+        kind: Query
+        document: |
+          query Op_e660ead7_3($__fusion_3_id: ID!) {
+            userById(id: $__fusion_3_id) {
+              userCurrency {
+                isoCode
+              }
+            }
+          }
+        hash: e12ace2c5a154f493c7943ad7ed2fd597cd4bc9f6c5dc852b496c004a6118620
+        shortHash: e12ace2c
+        xxHash: 11634378150750740869
+      lookupTypeName: User
+      resultSelectionSet: >-
+        { userCurrency }
+      source: $.userById
+      target: $.users
+      requirements:
+        - name: __fusion_3_id
+          type: ID!
+          path: $.users
           selectionMap: >-
             id
       dependencies:
