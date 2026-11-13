@@ -227,6 +227,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
+  id: 32f699c548ddeb5d8eb0262ae24cec499ffc49748b11d3e1d10208ee7b91fa4e
   operation:
     - document: |
         {
@@ -253,51 +254,73 @@ operationPlan:
             }
           }
         }
-      hash: 2ed0e8f8b0c4d86ea081015b1b827ec7
-      searchSpace: 1
-      expandedNodes: 2
+      kind: Query
+      id: 2ed0e8f8b0c4d86ea081015b1b827ec7
+      hash: 00f05afe377ab2d728186abd87d8fcbb
+      shortHash: 00f05afe
+  searchSpace: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation
       schema: A
-      operation: |
-        query Op_00f05afe_1 {
-          org {
-            members {
-              __typename
-              transactions {
-                id
-              }
-              ... on Account {
+      operation:
+        name: Op_00f05afe_1
+        kind: Query
+        document: |
+          query Op_00f05afe_1 {
+            org {
+              members {
                 __typename
-                currency(region: "EU") {
-                  isoCode
+                transactions {
+                  id
+                }
+                ... on Account {
+                  __typename
+                  currency(region: "EU") {
+                    isoCode
+                  }
+                }
+                ... on User {
+                  fusion__requirement_currency_0: currency {
+                    isoCode
+                  }
                 }
               }
-              ... on User {
-                fusion__requirement_currency_0: currency {
-                  isoCode
-                }
+              fusion__requirement_currency_0: currency {
+                isoCode
               }
-            }
-            fusion__requirement_currency_0: currency {
-              isoCode
             }
           }
-        }
+        hash: 4683bbcccf108c06a31b5c02d5fd7f7d301bfa7be45699d59b2a668e32189106
+        shortHash: 4683bbcc
+        xxHash: 2439345766612279108
+      resultSelectionSet: >-
+        { org }
     - id: 2
       type: Operation
       schema: A
-      operation: |
-        query Op_00f05afe_2($__fusion_1_currency: String!, $__fusion_2_id: ID!) {
-          transactionById(id: $__fusion_2_id) {
-            amount(currency: $__fusion_1_currency)
+      operation:
+        name: Op_00f05afe_2
+        kind: Query
+        document: |
+          query Op_00f05afe_2($__fusion_1_currency: String!, $__fusion_2_id: ID!) {
+            transactionById(id: $__fusion_2_id) {
+              amount(currency: $__fusion_1_currency)
+            }
           }
-        }
+        hash: 7aeb9f1b86fa01d06231cfd0e52c8e3f6bc7deff1ba185e63da8b605814fb47a
+        shortHash: 7aeb9f1b
+        xxHash: 5774384946442712080
+      lookupTypeName: Transaction
+      resultSelectionSet: >-
+        { amount }
       source: $.transactionById
       target: $.org.members.transactions
       requirements:
         - name: __fusion_1_currency
+          type: String!
+          path: $.org.members.transactions
           selectionMap: >-
             $account.fusion__requirement_currency_0.isoCode
           contextRoots:
@@ -308,6 +331,8 @@ operationPlan:
             - name: account
               path: $.org
         - name: __fusion_2_id
+          type: ID!
+          path: $.org.members.transactions
           selectionMap: >-
             id
       dependencies:
