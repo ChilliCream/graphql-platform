@@ -1,0 +1,75 @@
+id: b7aa0f5da8f29c9a4e0a5aac265452e51ca3dd8c261cd47018998bbf50222821
+operation:
+  - document: |
+      {
+        products {
+          price
+          id @fusion__requirement
+        }
+        tenantSettings @fusion__requirement {
+          currency @fusion__requirement
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 2
+nodes:
+  - id: 1
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          products {
+            id
+          }
+          tenantSettings {
+            currency
+          }
+        }
+      hash: 44be3b69ee4cae2eda442dcfeb52741d6355a0de4c527fa539d1d75d3abdbb41
+      shortHash: 44be3b69
+      xxHash: 27199106466520161
+    resultSelectionSet: >-
+      { products tenantSettings }
+  - id: 2
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_currency: String!, $__fusion_2_id: ID!) {
+          productById(id: $__fusion_2_id) {
+            price(currency: $__fusion_1_currency)
+          }
+        }
+      hash: e3579f388a31e79e7804b32dbd5cf4240a1de346df152e944ace5675bd85b7d1
+      shortHash: e3579f38
+      xxHash: 12187336163587502180
+    lookupTypeName: Product
+    resultSelectionSet: >-
+      { price }
+    source: $.productById
+    target: $.products
+    requirements:
+      - name: __fusion_1_currency
+        type: String!
+        path: $.products
+        selectionMap: >-
+          $tenant.tenantSettings.currency
+        contextRoots:
+          - name: tenant
+            path: $
+      - name: __fusion_2_id
+        type: ID!
+        path: $.products
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
