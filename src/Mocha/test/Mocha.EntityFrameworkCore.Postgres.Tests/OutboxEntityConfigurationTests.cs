@@ -10,7 +10,7 @@ namespace Mocha.EntityFrameworkCore.Postgres.Tests;
 public sealed class OutboxEntityConfigurationTests
 {
     [Fact]
-    public void Configure_Should_PreserveExistingSchema_When_Applied()
+    public void Configure_Should_MapOutboxSchema_When_Applied()
     {
         // arrange
         var entityType = GetOutboxMessageEntityType();
@@ -31,11 +31,16 @@ public sealed class OutboxEntityConfigurationTests
                 ("created_at", "timestamp with time zone", false),
                 ("envelope", "json", false),
                 ("id", "uuid", false),
-                ("times_sent", "integer", false)
+                ("times_sent", "integer", false),
+                ("transaction_id", "uuid", true)
             ],
             columns);
         Assert.Equal(
-            [("ix_outbox_messages_created_at", false), ("ix_outbox_messages_times_sent", false)],
+            [
+                ("ix_outbox_messages_created_at", false),
+                ("ix_outbox_messages_times_sent", false),
+                ("ix_outbox_messages_transaction_id", false)
+            ],
             indexes);
     }
 

@@ -9,8 +9,9 @@ using Npgsql;
 namespace Mocha.Outbox;
 
 /// <summary>
-/// Continuously polls the Postgres outbox table for pending messages and dispatches them
-/// through the messaging runtime. A message that fails is dispatched again after a fixed delay until it is sent.
+/// Continuously polls the Postgres outbox table and dispatches pending messages through the messaging
+/// runtime, one transaction at a time and in the order they were written. A message that fails is dispatched
+/// again after a fixed delay until it is sent, and holds back the later messages of its transaction.
 /// </summary>
 public sealed class PostgresOutboxProcessor
 {
@@ -143,7 +144,7 @@ public sealed class PostgresOutboxProcessor
             return null;
         }
 
-        // The claim did not return the message that is due, so another instance holds it.
+        // The claim did not return the transaction that is due, so another instance holds it.
         return secondsUntilDue <= 0 ? _options.HeldMessagePollingInterval : TimeSpan.FromSeconds(secondsUntilDue);
     }
 
@@ -158,124 +159,196 @@ public sealed class PostgresOutboxProcessor
 
         try
         {
-            // Lock an event for processing and increment TimesSent in case of failure
-            await using var command = connection.CreateCommand();
-            command.Transaction = transaction;
-            command.CommandText = _options.Queries.ProcessEvent;
+            Guid? transactionId = null;
+            var lastHandledId = Guid.Empty;
+            var failedId = Guid.Empty;
+            var handled = 0;
+            var rows = 0;
+            var failed = false;
 
-            await command.PrepareAsync(cancellationToken);
-
-            try
+            // Lock the first message of a transaction, count an attempt for it and load the batch
+            await using (var command = connection.CreateCommand())
             {
+                command.Transaction = transaction;
+                command.CommandText = _options.Queries.ProcessEvent;
+
+                await command.PrepareAsync(cancellationToken);
+
                 await using var reader = await command.ExecuteReaderAsync(cancellationToken);
 
-                if (await reader.ReadAsync(cancellationToken))
+                try
                 {
-                    var id = reader.GetGuid(0);
-                    var envelope = Serializer.ReadMessageEnvelopeSafe(reader, 1, _logger);
-                    var timesSent = reader.GetInt32(2);
-
-                    // A message this instance cannot read or route stays in the outbox and is
-                    // retried after the retry delay.
-                    if (envelope is null)
+                    while (!cancellationToken.IsCancellationRequested && await reader.ReadAsync(cancellationToken))
                     {
-                        _logger.CouldNotDeserializeMessageBody(id);
-                        LogIfRepeatedlyFailed(id, null, timesSent);
+                        rows++;
 
-                        return EventResult.Processed;
+                        var id = reader.GetGuid(0);
+
+                        if (rows == 1)
+                        {
+                            transactionId = reader.IsDBNull(2) ? null : reader.GetGuid(2);
+                        }
+
+                        var attempt = reader.GetInt32(3);
+                        var envelope = Serializer.ReadMessageEnvelopeSafe(reader, 1, _logger);
+
+                        if (!await TryDispatchAsync(id, envelope, attempt, cancellationToken))
+                        {
+                            failed = true;
+                            failedId = id;
+                            break;
+                        }
+
+                        lastHandledId = id;
+                        handled++;
                     }
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    // Shutdown stops the batch, the completion below keeps the progress.
+                }
+            }
 
-                    if (envelope.DeliverBy is { } deadline && deadline <= _timeProvider.GetUtcNow())
-                    {
-                        await reader.CloseAsync();
-                        await DeleteEventAsync(connection, id, transaction, cancellationToken);
-                        _logger.OutboxMessageExpired(id);
-                        return EventResult.Processed;
-                    }
+            if (!failed && handled == 0 && cancellationToken.IsCancellationRequested)
+            {
+                // The attempt counted for the first message is released.
+                await transaction.RollbackAsync(CancellationToken.None);
 
-                    var messageType = GetMessageType(envelope.MessageType);
+                return EventResult.Processed;
+            }
 
-                    if (messageType is null)
-                    {
-                        _logger.CouldNotResolveMessageType(id, envelope.MessageType);
-                        LogIfRepeatedlyFailed(id, envelope, timesSent);
+            if (rows == 0)
+            {
+                // The interval is read in the transaction of the claim, so that both see the same time.
+                var nextPollingInterval = await GetNextPollingIntervalAsync(connection, transaction, cancellationToken);
+                await CommitAsync(transaction);
 
-                        return EventResult.Processed;
-                    }
+                return new EventResult(false, nextPollingInterval);
+            }
 
-                    var endpoint = ResolveDispatchEndpoint(envelope);
-
-                    if (endpoint is null)
-                    {
-                        _logger.CouldNotDetermineDestination(id, envelope.DestinationAddress);
-                        LogIfRepeatedlyFailed(id, envelope, timesSent);
-
-                        return EventResult.Processed;
-                    }
-
-                    try
-                    {
-                        await SendAsync(envelope, endpoint, messageType, cancellationToken);
-                    }
-                    catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
-                    {
-                        // The transaction is committed, so that the incremented attempt count and the
-                        // new due time are stored and the loop continues with the next message.
-                        _logger.OutboxDispatchFailed(
-                            ex,
-                            id,
-                            envelope.MessageId,
-                            envelope.MessageType,
-                            envelope.DestinationAddress,
-                            timesSent);
-                        LogIfRepeatedlyFailed(id, envelope, timesSent);
-
-                        return EventResult.Processed;
-                    }
-
-                    await reader.CloseAsync();
-
-                    await DeleteEventAsync(connection, id, transaction, cancellationToken);
-
-                    return EventResult.Processed;
+            // Progress is kept on shutdown, so the completion statements ignore the cancellation token.
+            if (handled > 0)
+            {
+                if (transactionId is { } handledTransactionId)
+                {
+                    await DeleteTransactionEventsAsync(
+                        connection,
+                        handledTransactionId,
+                        lastHandledId,
+                        transaction,
+                        CancellationToken.None);
                 }
                 else
                 {
-                    // The interval is read in the transaction of the claim, so that both see the same time.
-                    await reader.CloseAsync();
+                    await DeleteEventAsync(connection, lastHandledId, transaction, CancellationToken.None);
+                }
 
-                    return new EventResult(
-                        false,
-                        await GetNextPollingIntervalAsync(connection, transaction, cancellationToken));
+                // The claim counted the attempt of the first message only.
+                if (failed)
+                {
+                    await RescheduleEventAsync(connection, failedId, transaction, CancellationToken.None);
                 }
             }
-            finally
-            {
-                try
-                {
-                    await transaction.CommitAsync(cancellationToken);
-                }
-                catch
-                {
-                    // Commit failed (e.g., connection lost). Attempt rollback.
-                    // If commit actually succeeded server-side, the message stays
-                    // with times_sent incremented - safe, just causes a retry.
-                    try
-                    {
-                        await transaction.RollbackAsync(CancellationToken.None);
-                    }
-                    catch
-                    {
-                        /* swallow */
-                    }
-                }
-            }
+
+            // The transaction is committed after a failure too, so that the incremented attempt count and the
+            // new due time are stored and the loop continues with the next transaction.
+            await CommitAsync(transaction);
+
+            return EventResult.Processed;
         }
         catch (Exception ex)
         {
-            // Log only - no RollbackAsync here (commit already handled in finally)
+            // Log only - the transaction is rolled back when it is disposed
             _logger.UnexpectedErrorWhileProcessingOutboxEvent(ex);
             throw;
+        }
+    }
+
+    private static async Task CommitAsync(NpgsqlTransaction transaction)
+    {
+        try
+        {
+            await transaction.CommitAsync(CancellationToken.None);
+        }
+        catch
+        {
+            // Commit failed (e.g., connection lost). Attempt rollback.
+            // If commit actually succeeded server-side, the sent messages are deleted and the
+            // rest stays with times_sent incremented - safe, just causes a retry.
+            try
+            {
+                await transaction.RollbackAsync(CancellationToken.None);
+            }
+            catch
+            {
+                /* swallow */
+            }
+        }
+    }
+
+    /// <summary>
+    /// Dispatches the message. Returns <c>true</c> when the message can be deleted because it was sent or has
+    /// expired, and <c>false</c> when it stays in the outbox and is retried after the retry delay.
+    /// </summary>
+    private async ValueTask<bool> TryDispatchAsync(
+        Guid id,
+        MessageEnvelope? envelope,
+        int attempt,
+        CancellationToken cancellationToken)
+    {
+        if (envelope is null)
+        {
+            _logger.CouldNotDeserializeMessageBody(id);
+            LogIfRepeatedlyFailed(id, null, attempt);
+
+            return false;
+        }
+
+        if (envelope.DeliverBy is { } deadline && deadline <= _timeProvider.GetUtcNow())
+        {
+            _logger.OutboxMessageExpired(id);
+
+            return true;
+        }
+
+        var messageType = GetMessageType(envelope.MessageType);
+
+        if (messageType is null)
+        {
+            _logger.CouldNotResolveMessageType(id, envelope.MessageType);
+            LogIfRepeatedlyFailed(id, envelope, attempt);
+
+            return false;
+        }
+
+        var endpoint = ResolveDispatchEndpoint(envelope);
+
+        if (endpoint is null)
+        {
+            _logger.CouldNotDetermineDestination(id, envelope.DestinationAddress);
+            LogIfRepeatedlyFailed(id, envelope, attempt);
+
+            return false;
+        }
+
+        try
+        {
+            await SendAsync(envelope, endpoint, messageType, cancellationToken);
+
+            return true;
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.OutboxDispatchFailed(
+                ex,
+                id,
+                envelope.MessageId,
+                envelope.MessageType,
+                envelope.DestinationAddress,
+                attempt);
+            LogIfRepeatedlyFailed(id, envelope, attempt);
+
+            return false;
         }
     }
 
@@ -421,6 +494,42 @@ public sealed class PostgresOutboxProcessor
     {
         await using var command = connection.CreateCommand();
         command.CommandText = _options.Queries.DeleteEvent;
+        command.Connection = connection;
+        command.Transaction = transaction;
+        command.Parameters.AddWithValue("@EventId", eventId);
+
+        await command.PrepareAsync(cancellationToken);
+
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    private async Task DeleteTransactionEventsAsync(
+        NpgsqlConnection connection,
+        Guid transactionId,
+        Guid lastEventId,
+        NpgsqlTransaction transaction,
+        CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = _options.Queries.DeleteTransactionEvents;
+        command.Connection = connection;
+        command.Transaction = transaction;
+        command.Parameters.AddWithValue("@TransactionId", transactionId);
+        command.Parameters.AddWithValue("@LastEventId", lastEventId);
+
+        await command.PrepareAsync(cancellationToken);
+
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    private async Task RescheduleEventAsync(
+        NpgsqlConnection connection,
+        Guid eventId,
+        NpgsqlTransaction transaction,
+        CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = _options.Queries.RescheduleEvent;
         command.Connection = connection;
         command.Transaction = transaction;
         command.Parameters.AddWithValue("@EventId", eventId);
