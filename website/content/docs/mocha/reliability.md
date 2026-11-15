@@ -718,7 +718,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 }
 ```
 
-`OutboxMessage` has four columns: `Id` (Guid), `Envelope` (JsonDocument stored as JSON), `TimesSent` (int), and `CreatedAt` (DateTime). EF Core discovers the table name, schema, and column mappings from your model.
+`OutboxMessage` has five columns: `Id` (Guid), `Envelope` (JsonDocument stored as JSON), `TimesSent` (int), `CreatedAt` (DateTime), and `TransactionId` (nullable Guid), the ID of the transaction that wrote the message. EF Core discovers the table name, schema, and column mappings from your model.
+
+A model that maps `OutboxMessage` only through a `DbSet` gets no index on `TransactionId`. Call `modelBuilder.AddPostgresOutbox()` or add an index over `TransactionId` and `Id`.
 
 **3. Register the outbox and transaction middleware.**
 
@@ -927,6 +929,16 @@ builder.Services
 The outbox processor is a background hosted service (`IHostedService`). Each outbox context has its own processor and its own `IOutboxSignal`. A transaction that wrote an outbox message signals the processor of its context when it commits through EF Core, and so does a save that writes one outside a database transaction. Inside an ambient `TransactionScope`, the signal is raised when the ambient transaction completes. The processor reads pending `OutboxMessage` rows, deserializes the envelope, hands a message whose scheduled time is still in the future to the scheduling store of its transport, and sends every other message directly to the transport.
 
 Dispatch middleware runs once per message, when the message is written to the outbox. The processor does not run dispatch middleware again when it sends the stored envelope.
+
+The processor delivers one transaction at a time. Messages published in one database transaction or one `TransactionScope` are sent in the order they were published. A message published without a transaction is its own transaction. Order is guaranteed inside a transaction, not between transactions.
+
+Each batch runs in one database transaction of the processor. It sends up to 100 messages of a transaction, deletes the sent messages, and commits. A larger transaction continues in the next batch, in order.
+
+When a dispatch fails, the processor stops that transaction. It keeps the failed message and all later messages of the transaction in the table until the failed message is dispatched. Other transactions continue.
+
+Several application instances can run the processor on one table. One transaction is delivered by one instance at a time.
+
+Delivery is at-least-once. After a crash, up to one batch can be sent again.
 
 The `TimesSent` column counts dispatch attempts. If a dispatch fails, the processor dispatches the message again after 10 seconds, until it succeeds, and logs every failed attempt. At every 10th failed attempt of a message it also writes a `Critical` entry that names the outbox row, the message ID, the message type, and the destination. Messages are deleted from the outbox table after successful dispatch.
 
