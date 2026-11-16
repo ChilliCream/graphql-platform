@@ -904,7 +904,7 @@ public sealed partial class ResultDocument : IDisposable
 
         if (selection.IsInternal)
         {
-            flags = ElementFlags.IsInternal;
+            flags = ElementFlags.IsInternal | ElementFlags.IsExcluded;
         }
 
         if (!selection.IsIncludedUnchecked(_includeFlags))
@@ -946,7 +946,7 @@ public sealed partial class ResultDocument : IDisposable
 
         if (selection.IsInternal)
         {
-            flags = ElementFlags.IsInternal;
+            flags = ElementFlags.IsInternal | ElementFlags.IsExcluded;
         }
 
         if (!selection.IsIncludedWide(_includeFlags, _wideIncludeFlags))

@@ -112,6 +112,35 @@ public class ProjectionAuthorizationTests
             """);
     }
 
+    [Fact]
+    public async Task Projection_Should_NotEvaluatePolicy_When_IsProjectedFieldIsNotSelected()
+    {
+        // arrange
+        var handler = new DenyAllHandler();
+        var executor = await new ServiceCollection()
+            .AddGraphQL()
+            .AddAuthorizationHandler(_ => handler)
+            .AddProjections()
+            .AddQueryType<Query>()
+            .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        // act
+        await executor.ExecuteAsync(
+            """
+            {
+              items {
+                items {
+                  id
+                }
+              }
+            }
+            """,
+            TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal(0, handler.FieldAuthorizations);
+    }
+
     public class Query
     {
         [UseOffsetPaging]
@@ -133,11 +162,19 @@ public class ProjectionAuthorizationTests
 
     private sealed class DenyAllHandler : IAuthorizationHandler
     {
+        private int _fieldAuthorizations;
+
+        public int FieldAuthorizations => _fieldAuthorizations;
+
         public ValueTask<AuthorizeResult> AuthorizeAsync(
             IMiddlewareContext context,
             AuthorizeDirective directive,
             CancellationToken cancellationToken = default)
-            => new(AuthorizeResult.NotAllowed);
+        {
+            Interlocked.Increment(ref _fieldAuthorizations);
+
+            return new(AuthorizeResult.NotAllowed);
+        }
 
         public ValueTask<AuthorizeResult> AuthorizeAsync(
             AuthorizationContext context,

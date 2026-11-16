@@ -144,7 +144,10 @@ public sealed class Selection : ISelection, IFeatureProvider
 
     public SelectionPath FieldSelectionPath { get; }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Gets a value indicating whether this selection is for internal use.
+    /// An internal selection is neither resolved nor written to the result.
+    /// </summary>
     public bool IsInternal => (_flags & Flags.Internal) == Flags.Internal;
 
     internal bool IsProjectionRequirement
