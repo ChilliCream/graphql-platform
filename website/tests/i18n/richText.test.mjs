@@ -3,7 +3,7 @@ import { test } from "node:test";
 import {
   format,
   parseRichText,
-  richTextNames,
+  richTextTokens,
 } from "../../src/i18n/richText.ts";
 
 test("format replaces every placeholder", () => {
@@ -51,9 +51,35 @@ test("parseRichText rejects unbalanced tags", () => {
   });
 });
 
-test("a translation carries the same names in any order", () => {
+test("a translation carries the same tokens in any order", () => {
   assert.deepEqual(
-    richTextNames("阅读 {product} 的<link>文档</link>。"),
-    richTextNames("Read the <link>docs</link> for {product}."),
+    richTextTokens("阅读 {product} 的<link>文档</link>。"),
+    richTextTokens("Read the <link>docs</link> for {product}."),
+  );
+});
+
+test("tokens count repeats and tell a wrapper from a self-closing tag", () => {
+  const source = richTextTokens("Read the <link>docs</link>.<br/>");
+
+  assert.notDeepEqual(
+    richTextTokens("<link>阅读</link><link>文档</link>。<br/>"),
+    source,
+  );
+  assert.notDeepEqual(richTextTokens("阅读文档<link/>。<br/>"), source);
+  assert.deepEqual(source, ["</link>", "<br/>", "<link>"]);
+});
+
+test("literal syntax of a plain string is a token and is never parsed", () => {
+  assert.deepEqual(richTextTokens("Returns List<T> for {id}"), ["<T>", "{id}"]);
+  assert.deepEqual(
+    richTextTokens("为 {id} 返回 List<T>"),
+    richTextTokens("Returns List<T> for {id}"),
+  );
+});
+
+test("literal syntax reaches a rendered string through a placeholder value", () => {
+  assert.equal(
+    format("Use {type} here", { type: "List<T>" }),
+    "Use List<T> here",
   );
 });

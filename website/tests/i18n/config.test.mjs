@@ -8,6 +8,7 @@ import {
   isSharedPublicPath,
   resolveLink,
   resolveSite,
+  stringSetLanguage,
 } from "../../src/i18n/config.mjs";
 
 const PUBLIC_ROOT = path.resolve(
@@ -183,4 +184,14 @@ test("authored links resolve to pages, shared files and external targets", () =>
       { kind: "external", href: "mailto:contact@chillicream.com" },
     ],
   );
+});
+
+test("a block has the language its string set is written in", () => {
+  const english = { title: "Note", nested: { body: "Read the docs" } };
+  const chinese = { title: "Nitro", nested: { body: "阅读文档" } };
+
+  assert.equal(stringSetLanguage(chinese, "zh-cn"), "zh-CN");
+  assert.equal(stringSetLanguage(english, "zh-cn"), "en");
+  assert.equal(stringSetLanguage(chinese, "en"), undefined);
+  assert.equal(stringSetLanguage(english, "en"), undefined);
 });

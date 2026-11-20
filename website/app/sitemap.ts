@@ -17,6 +17,7 @@ import { urlForEntry } from "@/src/helpers/contentCollection";
 import { getLastModifiedFromGit } from "@/src/helpers/gitMetadata";
 import { readFrontmatter } from "@/src/helpers/readFrontmatter";
 import { toAbsoluteUrl } from "@/src/helpers/siteUrl";
+import { REDIRECT_ROUTES } from "@/src/i18n/translations.mjs";
 import { listVideos, VIDEOS_PATH } from "@/src/helpers/videos";
 import { AUTHOR_PROFILES, authorPageUrl } from "@/src/data/authors";
 
@@ -33,8 +34,8 @@ const DOCS_CONTENT_ROOT = path.join(process.cwd(), "content", "docs");
 const EXCLUDED_PATHS = new Set([
   "/benchmarks/graphql-federation/synthetic",
   "/benchmarks/graphql-federation/burst-traffic",
-  "/platform/continuous-integration",
   "/services/support/thank-you",
+  ...REDIRECT_ROUTES,
 ]);
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

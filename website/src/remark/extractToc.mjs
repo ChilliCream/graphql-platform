@@ -1,33 +1,82 @@
+const RULE_ID = "remark-extract-toc";
+const EXPLICIT_ID = /^\/\*\s*#([\w-]+)\s*\*\/$/;
+
 /**
- * Assigns a unique, slugified `id` to every heading node and stores a TOC
- * array (depth 2 + 3) on `file.data.toc`. The recma companion plugin emits
- * the TOC as a named export so consumers can render it. Heading rendering
- * picks the `id` up via `node.data.hProperties.id`, keeping anchor links
- * and TOC entries in sync even when two headings share the same text.
+ * Assigns a unique `id` to every heading node and stores a TOC array (depth
+ * 2 to 4) on `file.data.toc`. The recma companion plugin emits the TOC as a
+ * named export so consumers can render it. Heading rendering picks the `id`
+ * up via `node.data.hProperties.id`, keeping anchor links and TOC entries in
+ * sync even when two headings share the same text.
+ *
+ * The id is the slug of the heading text. A heading that ends with
+ * `{/* #id *\/}` takes that id instead, and the marker is not rendered. A
+ * translation carries the id of the English heading on every heading this
+ * way (`file.data.translation`), because its own text is not the source of
+ * the anchor. `file.data.headings` lists every heading with its id, its text
+ * and the offset where its content ends.
  */
 export default function remarkExtractToc() {
   return (tree, file) => {
     const seen = new Map();
     const toc = [];
+    const headings = [];
     walk(tree, (node) => {
       if (node.type !== "heading") {
         return;
       }
+      const end = node.children.at(-1)?.position?.end.offset;
+      const explicit = takeExplicitId(node);
       const text = nodeText(node).trim();
       if (!text) {
         return;
       }
-      const id = uniqueSlug(seen, slugify(text));
+      if (explicit === null && file.data?.translation) {
+        file.fail(
+          `The heading "${text}" has no id. A translated heading ends with the id of its English heading, e.g. {/* #getting-started */}`,
+          node,
+          RULE_ID,
+        );
+      }
+      if (explicit !== null && seen.has(explicit)) {
+        file.fail(`The heading id "${explicit}" is used twice`, node, RULE_ID);
+      }
+      const id = explicit ?? uniqueSlug(seen, slugify(text));
+      if (explicit !== null) {
+        seen.set(explicit, 1);
+      }
       node.data ??= {};
       node.data.hProperties ??= {};
       node.data.hProperties.id = id;
+      headings.push({ id, text, end });
       if (node.depth >= 2 && node.depth <= 4) {
         toc.push({ id, text, depth: node.depth });
       }
     });
     file.data ??= {};
     file.data.toc = toc;
+    file.data.headings = headings;
   };
+}
+
+/**
+ * Removes the `{/* #id *\/}` marker that ends a heading and returns its id,
+ * or `null` when the heading has none.
+ */
+function takeExplicitId(node) {
+  const marker = node.children.at(-1);
+  const match =
+    marker?.type === "mdxTextExpression"
+      ? EXPLICIT_ID.exec(marker.value.trim())
+      : null;
+  if (!match) {
+    return null;
+  }
+  node.children.pop();
+  const last = node.children.at(-1);
+  if (last?.type === "text") {
+    last.value = last.value.trimEnd();
+  }
+  return match[1];
 }
 
 function walk(node, fn) {

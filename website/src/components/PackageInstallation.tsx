@@ -1,8 +1,12 @@
+import type { ReactNode } from "react";
 import { Admonition } from "@/src/design-system/Admonition";
 import { CodeBlock } from "@/src/design-system/CodeBlock";
 import { InlineCode } from "@/src/design-system/InlineCode";
 import { InputChoiceTabs } from "./InputChoiceTabs";
 import { Link } from "@/src/design-system/Link";
+import { stringsLanguage } from "@/src/i18n/locale";
+import { Rich } from "@/src/i18n/Rich";
+import strings from "./PackageInstallation.strings";
 
 type Props = {
   packageName?: string;
@@ -16,6 +20,8 @@ export function PackageInstallation({
   external,
 }: Props) {
   const name = packageName ?? packagename ?? "";
+  const language = stringsLanguage(strings);
+  const code = (children: ReactNode) => <InlineCode>{children}</InlineCode>;
 
   return (
     <>
@@ -26,22 +32,23 @@ export function PackageInstallation({
           </CodeBlock>
         </InputChoiceTabs.CLI>
         <InputChoiceTabs.VisualStudio>
-          <p>
-            Add the <InlineCode>{name}</InlineCode> package using the NuGet
-            Package Manager within Visual Studio.
+          <p {...language}>
+            <Rich
+              text={strings.visualStudio}
+              values={{ name }}
+              tags={{ code }}
+            />
           </p>
-          <p>
+          <p {...language}>
             <Link href="https://docs.microsoft.com/nuget/quickstart/install-and-use-a-package-in-visual-studio#nuget-package-manager">
-              Learn how you can use the NuGet Package Manager to install a
-              package
+              {strings.learnMore}
             </Link>
           </p>
         </InputChoiceTabs.VisualStudio>
       </InputChoiceTabs>
       {!external && (
-        <Admonition kind="warning">
-          All <InlineCode>HotChocolate.*</InlineCode> packages need to have the
-          same version.
+        <Admonition kind="warning" lang={language.lang}>
+          <Rich text={strings.sameVersion} tags={{ code }} />
         </Admonition>
       )}
     </>

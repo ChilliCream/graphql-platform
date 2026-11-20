@@ -1,4 +1,5 @@
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 import { parseRichText, type RichNode } from "./richText";
 
 interface RichProps {
@@ -15,9 +16,9 @@ interface RichProps {
  * breaks. Works in server and client components. Throws when the string names
  * a placeholder or tag that has no value, which fails the static export.
  */
-export function Rich({ text, values = {}, tags = {} }: RichProps) {
-  const render = (nodes: readonly RichNode[]): ReactNode[] =>
-    nodes.map((node, index) => {
+export function Rich({ text, values = {}, tags = {} }: RichProps): ReactNode {
+  const render = (nodes: readonly RichNode[]): ReactNode => {
+    const children = nodes.map((node) => {
       if (node.type === "text") {
         return node.value;
       }
@@ -25,20 +26,21 @@ export function Rich({ text, values = {}, tags = {} }: RichProps) {
         if (!Object.hasOwn(values, node.name)) {
           throw new Error(`No value for {${node.name}} in "${text}".`);
         }
-        return <Fragment key={index}>{values[node.name]}</Fragment>;
+        return values[node.name];
       }
       if (node.name === "br" && !Object.hasOwn(tags, "br")) {
-        return <br key={index} />;
+        return jsx("br", {});
       }
       if (!Object.hasOwn(tags, node.name)) {
         throw new Error(`No element for <${node.name}> in "${text}".`);
       }
-      return (
-        <Fragment key={index}>
-          {tags[node.name](render(node.children))}
-        </Fragment>
-      );
+      return tags[node.name](render(node.children));
     });
+    // One node is passed as it is, and several as the static children of a
+    // fragment. That is what the JSX this string replaces compiles to, so the
+    // markup and the React payload of the English site stay the same.
+    return children.length === 1 ? children[0] : jsxs(Fragment, { children });
+  };
 
-  return <>{render(parseRichText(text))}</>;
+  return render(parseRichText(text));
 }

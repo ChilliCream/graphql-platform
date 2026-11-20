@@ -10,6 +10,8 @@
  * @property {string} languageTag BCP 47 tag for `lang`, `hreflang` and `inLanguage`.
  * @property {string} openGraphLocale Value of `og:locale`.
  * @property {string} name The language's own name, as the language switcher shows it.
+ * @property {RegExp} script Matches a character of the script the language is
+ *   written in. Text without one is not in this language.
  */
 
 /**
@@ -52,14 +54,39 @@ export const LOCALES = Object.freeze({
     languageTag: "en",
     openGraphLocale: "en_US",
     name: "English",
+    script: /\p{Script=Latin}/u,
   },
   "zh-cn": {
     id: "zh-cn",
     languageTag: "zh-CN",
     openGraphLocale: "zh_CN",
     name: "简体中文",
+    script: /\p{Script=Han}/u,
   },
 });
+
+/**
+ * Language tag of the block a string set renders in a build of `locale`, for
+ * its `lang` attribute: the tag of the locale when one of the strings is
+ * written in its script, the English tag otherwise. `undefined` in the
+ * English build, where no block carries the attribute.
+ *
+ * @param {object} strings A string set or a part of one.
+ * @param {Locale} locale
+ * @returns {string | undefined}
+ */
+export function stringSetLanguage(strings, locale) {
+  if (locale === DEFAULT_LOCALE) {
+    return undefined;
+  }
+  const written = (value) =>
+    typeof value === "string"
+      ? LOCALES[locale].script.test(value)
+      : Object.values(value).some(written);
+  return written(strings)
+    ? LOCALES[locale].languageTag
+    : LOCALES[DEFAULT_LOCALE].languageTag;
+}
 
 /**
  * Top-level directories of `public/`. A site served under a prefix does not

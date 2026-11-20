@@ -1,5 +1,6 @@
 import "server-only";
 import fs from "node:fs/promises";
+import path from "node:path";
 import { compileMDX } from "next-mdx-remote/rsc";
 import type { VFile } from "vfile";
 import { rehypePlugins, remarkPlugins } from "@/src/mdx-plugins";
@@ -51,6 +52,7 @@ export async function compileDoc<T extends Frontmatter = Frontmatter>(
   // resolve to the same targets.
   const setSourcePath = () => (_tree: unknown, file: VFile) => {
     file.path = absPath;
+    file.data.translation = translation !== null;
   };
 
   const { content, frontmatter } = await compileMDX<T>({
@@ -64,6 +66,16 @@ export async function compileDoc<T extends Frontmatter = Frontmatter>(
       },
     },
     components: getMDXComponents(),
+  }).catch((error: unknown) => {
+    if (translation === null) {
+      throw error;
+    }
+    // The plugins report the English path they resolve against. Name the
+    // file that has to change.
+    throw new Error(
+      `${path.relative(process.cwd(), translation)}: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
+    );
   });
 
   return {

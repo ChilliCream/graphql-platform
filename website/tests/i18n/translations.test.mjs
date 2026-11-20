@@ -4,9 +4,11 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { listHeadings } from "../../scripts/i18n/headings.mjs";
 import { startTranslation } from "../../scripts/i18n/start-translation.mjs";
 import {
   CHROME_STRING_SETS,
+  REDIRECT_ROUTES,
   isTranslatedRoute,
   listStringSets,
   missingChromeStringSets,
@@ -170,7 +172,7 @@ test("starting a translation creates it from the source and records the hash", a
     "content/docs/fusion/structure.yaml": structure,
   });
 
-  await startTranslation(
+  const strings = await startTranslation(
     path.join(root, "src/components/Footer.strings.ts"),
     root,
   );
@@ -178,6 +180,12 @@ test("starting a translation creates it from the source and records the hash", a
   await startTranslation(
     path.join(root, "content/docs/fusion/structure.yaml"),
     root,
+  );
+
+  assert.equal(strings.created, true);
+  assert.equal(
+    fs.readFileSync(strings.snapshot, "utf8"),
+    read(root, "src/components/Footer.strings.ts"),
   );
 
   assert.equal(
@@ -201,6 +209,62 @@ test("starting a translation creates it from the source and records the hash", a
   );
 });
 
+test("a new Markdown translation carries the id of every English heading", async () => {
+  const document =
+    "---\ntitle: Title\n---\n\n# Setup\n\n<!-- a comment -->\n\n## Use `#!csharp List<T>` here\n\nText\n\n## Setup\n";
+  const root = project({ "content/docs/fusion/guide.md": document });
+
+  const started = await startTranslation(
+    path.join(root, "content/docs/fusion/guide.md"),
+    root,
+  );
+
+  assert.equal(
+    read(root, "content-zh-cn/docs/fusion/guide.md"),
+    `---\ntitle: Title\nsourceHash: "${sourceHash(document)}"\n---\n\n` +
+      "# Setup {/* #setup */}\n\n<!-- a comment -->\n\n" +
+      "## Use `#!csharp List<T>` here {/* #use-list-t-here */}\n\nText\n\n" +
+      "## Setup {/* #setup-2 */}\n",
+  );
+  assert.deepEqual(started.headings, [
+    "#setup  Setup",
+    "#use-list-t-here  Use List<T> here",
+    "#setup-2  Setup",
+  ]);
+  assert.equal(
+    sourceHash(fs.readFileSync(started.snapshot, "utf8")),
+    sourceHash(document),
+  );
+});
+
+test("a translated heading keeps the id it carries, whatever its text and place", async () => {
+  const headings = await listHeadings(
+    "## 用法 {/* #usage */}\n\n# 安装 {/* #setup */}\n",
+    { translation: true },
+  );
+
+  assert.deepEqual(
+    headings.map(({ id, text }) => [id, text]),
+    [
+      ["usage", "用法"],
+      ["setup", "安装"],
+    ],
+  );
+});
+
+test("a translation with a heading without an id or with a repeated id is rejected", async () => {
+  await assert.rejects(
+    listHeadings("# 安装\n", { translation: true }),
+    /has no id/,
+  );
+  await assert.rejects(
+    listHeadings("# 安装 {/* #setup */}\n\n# 用法 {/* #setup */}\n", {
+      translation: true,
+    }),
+    /used twice/,
+  );
+});
+
 test("starting an existing translation records the current source and keeps the text", async () => {
   const root = project({
     "src/components/Footer.strings.ts": ENGLISH,
@@ -218,6 +282,8 @@ test("starting an existing translation records the current source and keeps the 
   await startTranslation(path.join(root, "content/legal/privacy.md"), root);
 
   assert.equal(strings.created, false);
+  assert.equal(fs.readFileSync(strings.snapshot, "utf8"), ENGLISH);
+  assert.equal(strings.changes, null);
   assert.equal(
     read(root, "src/components/Footer.strings.zh-cn.ts"),
     `// sourceHash: ${sourceHash(ENGLISH)}\nexport default {\n  title: "标题",\n};\n`,
@@ -243,6 +309,17 @@ test("the translations in the repository answer for both kinds of route", () => 
   assert.equal(translated("/services/support/thank-you"), true);
   assert.equal(translated("/pricing"), false);
   assert.equal(translated("/docs/nitro/workspaces"), true);
+  assert.equal(translated("/docs/nitro/cli/login"), true);
   assert.equal(translated("/docs/nitro"), false);
   assert.equal(translated("/blog"), false);
+});
+
+test("every listed redirect route is a page that only redirects", () => {
+  for (const route of REDIRECT_ROUTES) {
+    const source = routeSource(route, WEBSITE_ROOT);
+    const page = path.join(WEBSITE_ROOT, path.dirname(source.file), "page.tsx");
+
+    assert.equal(source.kind, "page", route);
+    assert.match(fs.readFileSync(page, "utf8"), /permanentRedirect\(/, route);
+  }
 });

@@ -71,21 +71,11 @@ export function parseRichText(text: string): RichNode[] {
 }
 
 /**
- * The placeholder and tag names of a string, sorted. A translation carries
- * the same names as its source.
+ * The placeholders and tags of a string as they are written, sorted and with
+ * repeats (`{year}`, `<link>`, `</link>`, `<br/>`). A translation carries the
+ * same ones as its source. The string is not parsed, so literal syntax of a
+ * string that is rendered as it is (`List<T>`) counts like any other token.
  */
-export function richTextNames(text: string): string[] {
-  const names = new Set<string>();
-  const visit = (nodes: readonly RichNode[]) => {
-    for (const node of nodes) {
-      if (node.type === "placeholder") {
-        names.add(`{${node.name}}`);
-      } else if (node.type === "tag") {
-        names.add(`<${node.name}>`);
-        visit(node.children);
-      }
-    }
-  };
-  visit(parseRichText(text));
-  return [...names].sort();
+export function richTextTokens(text: string): string[] {
+  return [...text.matchAll(TOKEN)].map((match) => match[0]).sort();
 }

@@ -104,14 +104,15 @@ function dev(locale) {
   loadEnvironment(PROJECT_ROOT, true);
   process.env.NEXT_PUBLIC_SITE_LOCALE = locale;
   process.env.NEXT_PUBLIC_PUBLISH_ZH_CN = "true";
-  // Each dev server serves its locale from the root of its own origin. `PORT`
+  // Each dev server serves its locale from the root of its own local origin,
+  // whatever site URLs the `.env` files configure for production. `PORT`
   // moves this server to another port.
   const ports = {
     ...DEV_PORTS,
     [locale]: process.env.PORT ?? DEV_PORTS[locale],
   };
-  process.env.NEXT_PUBLIC_SITE_URL ??= `http://localhost:${ports.en}`;
-  process.env.NEXT_PUBLIC_SITE_URL_ZH_CN ??= `http://localhost:${ports["zh-cn"]}`;
+  process.env.NEXT_PUBLIC_SITE_URL = `http://localhost:${ports.en}`;
+  process.env.NEXT_PUBLIC_SITE_URL_ZH_CN = `http://localhost:${ports["zh-cn"]}`;
 
   next(["dev", "-p", String(ports[locale])]);
 }

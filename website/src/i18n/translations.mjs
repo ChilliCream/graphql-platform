@@ -23,6 +23,14 @@ const SOURCE_ROOTS = ["app", "src"];
 export const CONTENT_DIRECTORY = "content";
 
 /**
+ * Routes whose page only redirects. They are exported in every locale, are
+ * in no sitemap and have no translation status.
+ */
+export const REDIRECT_ROUTES = Object.freeze([
+  "/platform/continuous-integration",
+]);
+
+/**
  * The frontmatter keys a translated Markdown file supplies. Every other key
  * is read from the English file.
  */
