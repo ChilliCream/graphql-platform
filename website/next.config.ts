@@ -3,36 +3,29 @@ import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 import createMDX from "@next/mdx";
 import { DEFAULT_LOCALE, resolveSite } from "./src/i18n/config.mjs";
-import { liveStringSets } from "./src/i18n/translations.mjs";
 import { rehypePluginSpecs, remarkPluginSpecs } from "./src/mdx-plugins";
 
 const exportToc = path.resolve(process.cwd(), "src/recma/exportToc.mjs");
 
-const stringsLoader = path.resolve(process.cwd(), "src/i18n/stringsLoader.mjs");
-
 const site = resolveSite();
 
 /**
- * Routes every string set through the loader that swaps in the translations
- * the build uses. A rule key without a `/` matches by file name.
+ * A build of another locale resolves an import to the file with the locale's
+ * suffix when it exists. `./Footer.strings` is then `Footer.strings.zh-cn.ts`,
+ * and the English file never enters that build. The list replaces the
+ * defaults of Turbopack, so it repeats them.
  */
-function stringSetRules(): NonNullable<
-  NonNullable<NextConfig["turbopack"]>["rules"]
-> {
-  return {
-    "*.strings.ts": {
-      loaders: [
-        {
-          loader: stringsLoader,
-          options: {
-            locale: site.locale,
-            live: liveStringSets(site.locale, process.cwd()),
-          },
-        },
-      ],
-      as: "*.ts",
-    },
-  };
+function resolveExtensions(): string[] {
+  return [
+    `.${site.locale}.ts`,
+    ".tsx",
+    ".ts",
+    ".jsx",
+    ".js",
+    ".mjs",
+    ".json",
+    ".node",
+  ];
 }
 
 function distDir(development: boolean): string | undefined {
@@ -54,7 +47,7 @@ function createConfig(phase: string): NextConfig {
     ...(exportDirectory ? { distDir: exportDirectory } : {}),
     ...(site.locale === DEFAULT_LOCALE
       ? {}
-      : { turbopack: { rules: stringSetRules() } }),
+      : { turbopack: { resolveExtensions: resolveExtensions() } }),
     images: {
       unoptimized: true,
     },

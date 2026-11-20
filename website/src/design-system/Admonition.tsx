@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import strings from "./Admonition.strings";
 
 export type AdmonitionKind =
   "note" | "tip" | "warning" | "caution" | "experimental";
@@ -13,7 +14,7 @@ const config: Record<
   }
 > = {
   note: {
-    label: "Note",
+    label: strings.note,
     containerClass: "bg-cc-note/10 ring-1 ring-cc-note/30 text-cc-ink",
     labelClass: "text-cc-note",
     icon: (
@@ -35,7 +36,7 @@ const config: Record<
     ),
   },
   tip: {
-    label: "Tip",
+    label: strings.tip,
     containerClass: "bg-cc-success/10 ring-1 ring-cc-success/30 text-cc-ink",
     labelClass: "text-cc-success",
     icon: (
@@ -57,7 +58,7 @@ const config: Record<
     ),
   },
   warning: {
-    label: "Warning",
+    label: strings.warning,
     containerClass: "bg-cc-warning/10 ring-1 ring-cc-warning/30 text-cc-ink",
     labelClass: "text-cc-warning",
     icon: (
@@ -79,7 +80,7 @@ const config: Record<
     ),
   },
   caution: {
-    label: "Caution",
+    label: strings.caution,
     containerClass: "bg-cc-danger/10 ring-1 ring-cc-danger/30 text-cc-ink",
     labelClass: "text-cc-danger",
     icon: (
@@ -101,7 +102,7 @@ const config: Record<
     ),
   },
   experimental: {
-    label: "Experimental",
+    label: strings.experimental,
     containerClass: "bg-cc-info/10 ring-1 ring-cc-info/30 text-cc-ink",
     labelClass: "text-cc-info",
     icon: (

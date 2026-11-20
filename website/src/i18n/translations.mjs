@@ -1,81 +1,50 @@
-// Which translations a build uses. Plain ESM on node built-ins, shared by
-// next.config.ts, the app and the node scripts. docs/website-i18n.md describes
-// the rules this module implements.
+// Where translations live and which ones exist. Plain ESM on node built-ins,
+// shared by the app (server code only) and the node scripts.
+// docs/website-i18n.md describes the rules this module implements.
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { DEFAULT_LOCALE } from "./config.mjs";
 
 /** @typedef {import("./config.mjs").Locale} Locale */
 
 /**
- * @typedef {object} StringSetStatus
- * @property {string} file Path of the English string set.
- * @property {string[]} owners `"chrome"` and the page routes that reach the
- *   set. A set has one owner, more than one is a conflict.
- * @property {boolean} fresh Whether its translation exists and records the
- *   hash of the current English file.
- */
-
-/**
- * @typedef {object} PageRouteStatus
- * @property {string} file Path of the route's `page.tsx`.
- * @property {string[]} stringSets The string sets the route reaches.
- * @property {boolean} translated Whether the route's body is translated.
- * @property {string[]} blockers What keeps the route from being translated.
- */
-
-/**
- * @typedef {object} StringSetAnalysis
- * @property {StringSetStatus[]} stringSets
- * @property {PageRouteStatus[]} routes
- * @property {string[]} live The string sets a build replaces with their
- *   translation.
+ * @typedef {object} RouteSource
+ * @property {"document" | "page"} kind A Markdown document or a TSX page.
+ * @property {string} file The English source that decides the translation
+ *   status, relative to the project root: the Markdown file of a document, the
+ *   `page.strings.ts` next to the `page.tsx` of a page.
  */
 
 /** Directories that hold components, relative to the project root. */
 const SOURCE_ROOTS = ["app", "src"];
 
-const STRING_SET = /\.strings\.ts$/;
-const SOURCE_HASH = /^\/\/ sourceHash: ([0-9a-f]{16})\r?\n/;
-const MODULE_SUFFIXES = [
-  "",
-  ".ts",
-  ".tsx",
-  ".mjs",
-  ".js",
-  "/index.ts",
-  "/index.tsx",
-];
-const IMPORT_FROM =
-  /\b(?:import|export)\s+(type\s+)?[^;'"]*?\bfrom\s*["']([^"']+)["']/g;
-const IMPORT_ONLY = /\bimport\s*\(?\s*["']([^"']+)["']/g;
-
-/** Owner of the copy every page shares: layouts, 404 and templates. */
-export const CHROME = "chrome";
+/** Directory of the English Markdown content, relative to the project root. */
+export const CONTENT_DIRECTORY = "content";
 
 /**
- * Route files that render a document or a list of documents. Their own copy
- * is the template around that body, which is chrome.
+ * The frontmatter keys a translated Markdown file supplies. Every other key
+ * is read from the English file.
  */
-export const TEMPLATE_ROUTE_FILES = Object.freeze([
-  /^app\/docs\/\[\.\.\.slug\]\/page\.tsx$/,
-  /^app\/(?:blog|comparison)\/(?:\[\.\.\.slug\]\/)?page\.tsx$/,
-  /^app\/blog\/tags\/\[tag\]\/(?:\[page\]\/)?page\.tsx$/,
-  /^app\/videos\/(?:\[slug\]\/)?page\.tsx$/,
-  /^app\/\(content\)\/(?:legal|licensing)\/[^/]+\/page\.tsx$/,
+export const TRANSLATED_FRONTMATTER_KEYS = Object.freeze([
+  "title",
+  "metaTitle",
+  "description",
 ]);
 
+const STRING_SET = /\.strings\.ts$/;
+
 /**
- * Page routes that are translated together with another page route, because
- * they render its body or its data. The key is a member, the value the route
- * that owns the group's string sets and decides its translation status.
+ * The string sets of the chrome every page shares. A build of a published
+ * locale fails when one of them has no translation, so the chrome of that
+ * locale is never English by accident.
  */
-export const ROUTE_GROUPS = Object.freeze({
-  "app/(content)/benchmarks/graphql-federation/burst-traffic/page.tsx":
-    "app/(content)/benchmarks/graphql-federation/page.tsx",
-  "app/(content)/benchmarks/graphql-federation/synthetic/page.tsx":
-    "app/(content)/benchmarks/graphql-federation/page.tsx",
-});
+export const CHROME_STRING_SETS = Object.freeze([
+  "app/manifest.strings.ts",
+  "src/components/DocsPageActions.strings.ts",
+  "src/components/NotFoundContent.strings.ts",
+  "src/design-system/Admonition.strings.ts",
+]);
 
 /**
  * Hash that a translation records of its English source: the first 16
@@ -101,13 +70,26 @@ export function translatedStringSet(stringSet, locale) {
 }
 
 /**
- * The files under the source roots that match, as paths relative to the
- * project root with `/` separators, sorted.
+ * Path of a content file's translation: the same relative path in the
+ * `content-<locale>` tree. `null` for a file outside the content directory.
+ *
+ * @param {string} file Path of the English file, relative to the project root.
+ * @param {Locale} locale
+ */
+export function translatedContentFile(file, locale) {
+  const relative = path.posix.relative(CONTENT_DIRECTORY, file);
+  return relative === "" || relative.startsWith("..")
+    ? null
+    : path.posix.join(`${CONTENT_DIRECTORY}-${locale}`, relative);
+}
+
+/**
+ * The English string sets under the project root, as paths relative to it
+ * with `/` separators, sorted.
  *
  * @param {string} projectRoot
- * @param {(name: string) => boolean} matches
  */
-function listSourceFiles(projectRoot, matches) {
+export function listStringSets(projectRoot) {
   const files = [];
   const pending = SOURCE_ROOTS.map((root) =>
     path.join(projectRoot, root),
@@ -118,7 +100,7 @@ function listSourceFiles(projectRoot, matches) {
       const absolute = path.join(directory, entry.name);
       if (entry.isDirectory()) {
         pending.push(absolute);
-      } else if (matches(entry.name)) {
+      } else if (STRING_SET.test(entry.name)) {
         files.push(
           path.relative(projectRoot, absolute).split(path.sep).join("/"),
         );
@@ -129,221 +111,134 @@ function listSourceFiles(projectRoot, matches) {
 }
 
 /**
- * The English string sets under the project root.
+ * The chrome string sets that have no translation in `locale`. English is
+ * the source and misses none.
  *
- * @param {string} projectRoot
- */
-export function listStringSets(projectRoot) {
-  return listSourceFiles(projectRoot, (name) => STRING_SET.test(name));
-}
-
-/**
- * Whether the translation of a string set exists and its first line,
- * `// sourceHash: <hash>`, records the hash of the current English file.
- *
- * @param {string} stringSet
  * @param {Locale} locale
  * @param {string} projectRoot
  */
-export function isFreshStringSet(stringSet, locale, projectRoot) {
-  const translation = path.join(
-    projectRoot,
-    translatedStringSet(stringSet, locale),
-  );
-  if (!fs.existsSync(translation)) {
-    return false;
+export function missingChromeStringSets(locale, projectRoot) {
+  if (locale === DEFAULT_LOCALE) {
+    return [];
   }
-  const recorded = SOURCE_HASH.exec(fs.readFileSync(translation, "utf8"));
-  const source = fs.readFileSync(path.join(projectRoot, stringSet), "utf8");
-  return recorded !== null && recorded[1] === sourceHash(source);
+  return CHROME_STRING_SETS.filter(
+    (stringSet) =>
+      !fs.existsSync(
+        path.join(projectRoot, translatedStringSet(stringSet, locale)),
+      ),
+  );
 }
 
 /**
- * The modules a file imports at runtime, as project-relative paths. Type
- * imports and packages are left out.
+ * The English source of a route: its Markdown document when the content tree
+ * has one for the path, the string set of its `page.tsx` otherwise. `null`
+ * when nothing renders the path.
  *
+ * @param {string} routePath Path of the route without base path, e.g. `/pricing`.
  * @param {string} projectRoot
- * @param {string} file
+ * @returns {RouteSource | null}
  */
-function importedModules(projectRoot, file) {
-  const text = fs.readFileSync(path.join(projectRoot, file), "utf8");
-  const specifiers = [
-    ...[...text.matchAll(IMPORT_FROM)]
-      .filter((match) => match[1] === undefined)
-      .map((match) => match[2]),
-    ...[...text.matchAll(IMPORT_ONLY)].map((match) => match[1]),
-  ];
+export function routeSource(routePath, projectRoot) {
+  const segments = routePath.split("/").filter(Boolean);
+  const exists = (file) =>
+    fs.statSync(path.join(projectRoot, file), { throwIfNoEntry: false });
 
-  const modules = [];
-  for (const specifier of specifiers) {
-    const base = specifier.startsWith("@/")
-      ? specifier.slice(2)
-      : specifier.startsWith(".")
-        ? path.posix.join(path.posix.dirname(file), specifier)
-        : null;
-    const resolved =
-      base === null
-        ? undefined
-        : MODULE_SUFFIXES.map((suffix) => `${base}${suffix}`).find(
-            (candidate) =>
-              fs
-                .statSync(path.join(projectRoot, candidate), {
-                  throwIfNoEntry: false,
-                })
-                ?.isFile(),
-          );
-    if (resolved) {
-      modules.push(resolved);
+  if (segments.length > 0) {
+    // A document is a file named after the route, the index of a directory
+    // (docs), or a file named after its own directory (blog, comparison).
+    const base = [CONTENT_DIRECTORY, ...segments].join("/");
+    const document = [
+      `${base}.md`,
+      `${base}.mdx`,
+      `${base}/index.md`,
+      `${base}/index.mdx`,
+      `${base}/${segments.at(-1)}.md`,
+      `${base}/${segments.at(-1)}.mdx`,
+    ].find((file) => exists(file)?.isFile());
+    if (document) {
+      return { kind: "document", file: document };
     }
   }
-  return modules;
+
+  const page = findPage(projectRoot, "app", segments);
+  return page === null
+    ? null
+    : {
+        kind: "page",
+        file: `${path.posix.dirname(page)}/page.strings.ts`,
+      };
 }
 
 /**
- * Who owns each string set, which translations are fresh and which page
- * routes are translated.
+ * The `page.tsx` that renders the segments below a directory of `app/`.
+ * Literal directories win over route groups, dynamic segments and catch-all
+ * segments, in that order.
  *
- * Owners are the chrome (every `layout.tsx`, `not-found.tsx` and template
- * route file) and each page route or route group (every other `page.tsx`).
- * An owner reaches a string set through the static imports of its files. A
- * string set has one owner: a component that is rendered by several owners
- * takes its copy as props instead of importing a string set.
- *
- * A chrome set is live when it is fresh. A page route is translated when
- * `page.strings.ts` sits next to its `page.tsx` and every string set it
- * reaches is its own and fresh. Its sets are live exactly then, so a route's
- * body is rendered from one language.
- *
- * @param {Locale} locale
  * @param {string} projectRoot
- * @returns {StringSetAnalysis}
+ * @param {string} directory
+ * @param {string[]} segments
+ * @returns {string | null}
  */
-export function analyzeStringSets(locale, projectRoot) {
-  const imports = new Map();
-  const reach = (root) => {
-    const found = new Set();
-    const seen = new Set([root]);
-    const pending = [root];
-    while (pending.length > 0) {
-      const file = pending.pop();
-      if (!imports.has(file)) {
-        imports.set(file, importedModules(projectRoot, file));
-      }
-      for (const imported of imports.get(file)) {
-        if (STRING_SET.test(imported)) {
-          found.add(imported);
-        } else if (
-          !seen.has(imported) &&
-          !/\.strings\.[^/]+\.ts$/.test(imported)
-        ) {
-          seen.add(imported);
-          pending.push(imported);
-        }
+function findPage(projectRoot, directory, segments) {
+  const entries = fs
+    .readdirSync(path.join(projectRoot, directory), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name);
+  const within = (names, rest) => {
+    for (const name of names) {
+      const page = findPage(projectRoot, `${directory}/${name}`, rest);
+      if (page !== null) {
+        return page;
       }
     }
-    return found;
+    return null;
   };
+  const groups = entries.filter((name) => /^\(.+\)$/.test(name));
 
-  const routeFiles = listSourceFiles(
-    projectRoot,
-    (name) => name === "page.tsx",
-  ).filter((file) => file.startsWith("app/"));
-  const isTemplate = (file) =>
-    TEMPLATE_ROUTE_FILES.some((pattern) => pattern.test(file));
-  const chromeRoots = [
-    ...listSourceFiles(
-      projectRoot,
-      (name) => name === "layout.tsx" || name === "not-found.tsx",
-    ).filter((file) => file.startsWith("app/")),
-    ...routeFiles.filter(isTemplate),
-  ];
-
-  /** @type {Map<string, Set<string>>} */
-  const owners = new Map(
-    listStringSets(projectRoot).map((stringSet) => [stringSet, new Set()]),
-  );
-  const own = (stringSet, owner) => {
-    owners.set(stringSet, (owners.get(stringSet) ?? new Set()).add(owner));
-  };
-  for (const root of chromeRoots) {
-    for (const stringSet of reach(root)) {
-      own(stringSet, CHROME);
-    }
-  }
-  /** @type {Map<string, Set<string>>} */
-  const routeSets = new Map();
-  for (const file of routeFiles.filter((route) => !isTemplate(route))) {
-    const owner = ROUTE_GROUPS[file] ?? file;
-    const sets = routeSets.get(owner) ?? new Set();
-    for (const stringSet of reach(file)) {
-      sets.add(stringSet);
-      own(stringSet, owner);
-    }
-    routeSets.set(owner, sets);
+  if (segments.length === 0) {
+    const page = `${directory}/page.tsx`;
+    return fs.existsSync(path.join(projectRoot, page))
+      ? page
+      : within(groups, segments);
   }
 
-  const fresh = new Map(
-    [...owners.keys()].map((stringSet) => [
-      stringSet,
-      isFreshStringSet(stringSet, locale, projectRoot),
-    ]),
+  const [head, ...rest] = segments;
+  const catchAll = entries.find((name) => /^\[\.\.\..+\]$/.test(name));
+  return (
+    within(
+      entries.filter((name) => name === head),
+      rest,
+    ) ??
+    within(groups, segments) ??
+    within(
+      entries.filter((name) => /^\[[^.].*\]$/.test(name)),
+      rest,
+    ) ??
+    (catchAll ? within([catchAll], []) : null)
   );
-
-  const routes = [...routeSets].map(([file, sets]) => {
-    const marker = `${path.posix.dirname(file)}/page.strings.ts`;
-    const blockers = [
-      ...(sets.has(marker) ? [] : [`${marker} does not exist`]),
-      ...[...sets].flatMap((stringSet) => {
-        const others = [...owners.get(stringSet)].filter(
-          (owner) => owner !== file,
-        );
-        if (others.length > 0) {
-          return [`${stringSet} is also used by ${others.join(", ")}`];
-        }
-        return fresh.get(stringSet)
-          ? []
-          : [`${stringSet} has no fresh translation`];
-      }),
-    ];
-    return {
-      file,
-      stringSets: [...sets].sort(),
-      translated: blockers.length === 0,
-      blockers,
-    };
-  });
-  const translatedRoutes = new Set(
-    routes.filter((route) => route.translated).map((route) => route.file),
-  );
-
-  const stringSets = [...owners].map(([file, setOwners]) => ({
-    file,
-    owners: [...setOwners].sort(),
-    fresh: fresh.get(file),
-  }));
-
-  return {
-    stringSets,
-    routes: routes.sort((left, right) => left.file.localeCompare(right.file)),
-    live: stringSets
-      .filter(
-        (stringSet) =>
-          stringSet.fresh &&
-          (stringSet.owners.includes(CHROME) ||
-            (stringSet.owners.length === 1 &&
-              translatedRoutes.has(stringSet.owners[0]))),
-      )
-      .map((stringSet) => stringSet.file),
-  };
 }
 
 /**
- * The English string sets a build of `locale` replaces with their
- * translation. A build never uses a translation that is not in this list.
+ * Whether a build of `locale` renders the route in that language. English is
+ * the source, so every route is translated there. In another locale a
+ * document is translated when its file exists in the translated content tree,
+ * and a page when the translation of its `page.strings.ts` exists.
  *
+ * @param {string} routePath Path of the route without base path.
  * @param {Locale} locale
  * @param {string} projectRoot
  */
-export function liveStringSets(locale, projectRoot) {
-  return analyzeStringSets(locale, projectRoot).live;
+export function isTranslatedRoute(routePath, locale, projectRoot) {
+  if (locale === DEFAULT_LOCALE) {
+    return true;
+  }
+  const source = routeSource(routePath, projectRoot);
+  if (source === null) {
+    throw new Error(`No document or page renders the route "${routePath}".`);
+  }
+  const translation =
+    source.kind === "document"
+      ? translatedContentFile(source.file, locale)
+      : translatedStringSet(source.file, locale);
+  return fs.existsSync(path.join(projectRoot, translation));
 }

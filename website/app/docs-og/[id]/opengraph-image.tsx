@@ -8,7 +8,7 @@ import {
   listDocSlugs,
   resolveFile,
 } from "@/src/helpers/docsParams";
-import { readFrontmatter } from "@/src/helpers/readFrontmatter";
+import { readSourceFrontmatter } from "@/src/helpers/readFrontmatter";
 import { DocsShareCard } from "@/src/og/DocsShareCard";
 import { loadShareCardFonts } from "@/src/og/fonts";
 import { enableSatoriHooks } from "@/src/og/satoriHooks";
@@ -38,8 +38,10 @@ export default async function Image({ params }: { params: Promise<Params> }) {
   const { id } = await params;
   const slug = decodeDocId(id);
   const rel = resolveFile(slug);
+  // The share-card fonts have no Chinese glyphs, so the card carries the
+  // English title in every locale.
   const frontmatter = rel
-    ? readFrontmatter(path.join(CONTENT_ROOT, rel))
+    ? readSourceFrontmatter(path.join(CONTENT_ROOT, rel))
     : null;
 
   const productSlug = slug[0];

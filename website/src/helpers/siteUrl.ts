@@ -14,21 +14,22 @@ export const SITE_ORIGIN = SITE.origin;
 
 /**
  * Turns a path into an absolute URL. Root-relative page paths (`/foo`) are
- * resolved against {@link SITE_URL}, and root-relative paths of `public/` files
- * (`/images/foo.png`) against {@link SITE_ORIGIN}. Absolute and
- * protocol-relative URLs are normalized to fully-qualified HTTP(S) URLs.
+ * resolved against `siteUrl`, the base URL of this build's site unless the
+ * caller names the site of another locale. Root-relative paths of `public/`
+ * files (`/images/foo.png`) are resolved against {@link SITE_ORIGIN}. Absolute
+ * and protocol-relative URLs are normalized to fully-qualified HTTP(S) URLs.
  */
-export function toAbsoluteUrl(pathOrUrl: string): string {
+export function toAbsoluteUrl(pathOrUrl: string, siteUrl = SITE_URL): string {
   if (/^\/\//.test(pathOrUrl)) {
-    return new URL(`${new URL(SITE_URL).protocol}${pathOrUrl}`).href;
+    return new URL(`${new URL(siteUrl).protocol}${pathOrUrl}`).href;
   }
   if (!pathOrUrl.startsWith("/")) {
-    return new URL(pathOrUrl, `${SITE_URL}/`).href;
+    return new URL(pathOrUrl, `${siteUrl}/`).href;
   }
   if (isSharedPublicPath(pathOrUrl)) {
     return new URL(`${SITE_ORIGIN}${pathOrUrl}`).href;
   }
   // The root page of a site served under a prefix is the prefix itself.
   const pagePath = pathOrUrl.replace(/^\/(?=$|[?#])/, "");
-  return new URL(`${SITE_URL}${pagePath}`).href;
+  return new URL(`${siteUrl}${pagePath}`).href;
 }

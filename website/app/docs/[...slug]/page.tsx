@@ -28,6 +28,7 @@ import { githubEditUrl } from "@/src/helpers/githubEditUrl";
 import { SITE_NAME, TWITTER_HANDLE } from "@/src/helpers/site";
 import { readFrontmatter } from "@/src/helpers/readFrontmatter";
 import { toAbsoluteUrl } from "@/src/helpers/siteUrl";
+import { canonicalUrl } from "@/src/i18n/translated";
 import {
   ORGANIZATION_ID,
   schemaId,
@@ -114,7 +115,7 @@ export async function generateMetadata({
     metaTitle ??
     (title && product && title !== product ? `${title} - ${product}` : title);
 
-  const canonical = `/docs/${slug.join("/")}`;
+  const canonical = canonicalUrl(`/docs/${slug.join("/")}`);
 
   const id = encodeDocId(slug);
   const ogImage = {

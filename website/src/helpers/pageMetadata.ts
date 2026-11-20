@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { SITE_NAME, TWITTER_HANDLE } from "@/src/helpers/site";
-import { toAbsoluteUrl } from "@/src/helpers/siteUrl";
+import { canonicalUrl } from "@/src/i18n/translated";
 
 interface PageMetadataInput {
   /**
@@ -38,8 +38,9 @@ export function pageMetadata({
 }: PageMetadataInput): Metadata {
   const socialTitle = absoluteTitle ? title : `${title} - ${SITE_NAME}`;
   // Absolute, so the root page of a site under a prefix gets the same URL
-  // here as in its sitemap and its links.
-  const url = toAbsoluteUrl(path);
+  // here as in its sitemap and its links. A page that is not translated
+  // consolidates to the English page.
+  const url = canonicalUrl(path);
 
   return {
     title: absoluteTitle ? { absolute: title } : title,

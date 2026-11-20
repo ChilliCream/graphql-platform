@@ -13,10 +13,15 @@
  */
 
 /**
+ * @typedef {Record<Locale, string | null> & { en: string }} SiteUrls Base URL
+ *   of each locale's site without a trailing slash, or `null` for a locale
+ *   that is not published. English is always published.
+ */
+
+/**
  * @typedef {object} Site
  * @property {Locale} locale The locale this build renders.
- * @property {Record<Locale, string | null>} urls Base URL of each locale's
- *   site without a trailing slash, or `null` for a locale that is not published.
+ * @property {SiteUrls} urls Base URL of each locale's site.
  * @property {string} url Base URL of this build's site. It carries a path
  *   when the site is served under a prefix.
  * @property {string} origin Origin of this build's site. The files of
@@ -96,7 +101,7 @@ export function isSharedPublicPath(path) {
  * below its own directory and the root page of that site is not below it.
  *
  * @param {Locale} locale
- * @param {Record<Locale, string | null>} urls
+ * @param {SiteUrls} urls
  */
 export function sitemapUrl(locale, urls) {
   const url = urls[locale];
@@ -210,7 +215,7 @@ export function resolveSite(environment = readEnvironment()) {
  * Base URL of each locale's site without a trailing slash, or `null` for a
  * locale that is not published.
  *
- * @returns {Record<Locale, string | null>}
+ * @returns {SiteUrls}
  */
 export function resolveSiteUrls(environment = readEnvironment()) {
   const englishUrl = resolveEnglishUrl(environment);

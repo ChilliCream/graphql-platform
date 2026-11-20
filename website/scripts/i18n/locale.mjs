@@ -21,6 +21,7 @@ import {
   resolveSite,
   resolveSiteUrls,
 } from "../../src/i18n/config.mjs";
+import { missingChromeStringSets } from "../../src/i18n/translations.mjs";
 import {
   finishPrefixedSite,
   loadEnvironment,
@@ -84,6 +85,14 @@ function build(locale) {
     );
   }
 
+  const missing = missingChromeStringSets(locale, PROJECT_ROOT);
+  if (missing.length > 0) {
+    fail(
+      `The chrome of the "${locale}" site has no translation for:\n  ${missing.join("\n  ")}\n` +
+        "Create each one with `npm run i18n:start -- <file>` and translate it.",
+    );
+  }
+
   next(["build"]);
 
   if (site.basePath) {
@@ -95,11 +104,16 @@ function dev(locale) {
   loadEnvironment(PROJECT_ROOT, true);
   process.env.NEXT_PUBLIC_SITE_LOCALE = locale;
   process.env.NEXT_PUBLIC_PUBLISH_ZH_CN = "true";
-  // Each dev server serves its locale from the root of its own origin.
-  process.env.NEXT_PUBLIC_SITE_URL ??= `http://localhost:${DEV_PORTS.en}`;
-  process.env.NEXT_PUBLIC_SITE_URL_ZH_CN ??= `http://localhost:${DEV_PORTS["zh-cn"]}`;
+  // Each dev server serves its locale from the root of its own origin. `PORT`
+  // moves this server to another port.
+  const ports = {
+    ...DEV_PORTS,
+    [locale]: process.env.PORT ?? DEV_PORTS[locale],
+  };
+  process.env.NEXT_PUBLIC_SITE_URL ??= `http://localhost:${ports.en}`;
+  process.env.NEXT_PUBLIC_SITE_URL_ZH_CN ??= `http://localhost:${ports["zh-cn"]}`;
 
-  next(["dev", "-p", String(DEV_PORTS[locale])]);
+  next(["dev", "-p", String(ports[locale])]);
 }
 
 const [command, locale] = process.argv.slice(2);

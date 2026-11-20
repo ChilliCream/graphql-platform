@@ -6,6 +6,8 @@ import { rehypePlugins, remarkPlugins } from "@/src/mdx-plugins";
 import { useMDXComponents as getMDXComponents } from "@/mdx-components";
 import type { HeadingItem } from "@/src/components/TableOfContents";
 import type { PageTags } from "@/src/components/HeadingTags";
+import { readFrontmatter } from "@/src/helpers/readFrontmatter";
+import { translatedFile } from "@/src/i18n/translated";
 
 type Frontmatter = {
   title?: string;
@@ -26,7 +28,8 @@ export async function compileDoc<T extends Frontmatter = Frontmatter>(
   // MDX 3 rejects HTML comments (`<!-- ... -->`). They survive on disk for
   // tooling that reads them (e.g. cspell `<!-- spell-checker:ignore ... -->`)
   // but get stripped before MDX compilation.
-  const source = (await fs.readFile(absPath, "utf-8")).replace(
+  const translation = translatedFile(absPath);
+  const source = (await fs.readFile(translation ?? absPath, "utf-8")).replace(
     /<!--[\s\S]*?-->/g,
     "",
   );
@@ -43,7 +46,9 @@ export async function compileDoc<T extends Frontmatter = Frontmatter>(
 
   // compileMDX builds the VFile from a raw string, so it has no path. Inject
   // the real source path up front so link-rewriting plugins can resolve
-  // relative references (./foo.md, ../../../public/img.png) against it.
+  // relative references (./foo.md, ../../../public/img.png) against it. A
+  // translation gets the path of its English source, so its links and images
+  // resolve to the same targets.
   const setSourcePath = () => (_tree: unknown, file: VFile) => {
     file.path = absPath;
   };
@@ -61,5 +66,10 @@ export async function compileDoc<T extends Frontmatter = Frontmatter>(
     components: getMDXComponents(),
   });
 
-  return { content, frontmatter, toc: captured.toc, tags: captured.tags };
+  return {
+    content,
+    frontmatter: translation ? (readFrontmatter(absPath) as T) : frontmatter,
+    toc: captured.toc,
+    tags: captured.tags,
+  };
 }

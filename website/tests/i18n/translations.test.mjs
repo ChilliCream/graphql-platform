@@ -3,63 +3,63 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import stringsLoader from "../../src/i18n/stringsLoader.mjs";
+import { fileURLToPath } from "node:url";
+import { startTranslation } from "../../scripts/i18n/start-translation.mjs";
 import {
-  analyzeStringSets,
+  CHROME_STRING_SETS,
+  isTranslatedRoute,
   listStringSets,
-  liveStringSets,
+  missingChromeStringSets,
+  routeSource,
   sourceHash,
+  translatedContentFile,
   translatedStringSet,
 } from "../../src/i18n/translations.mjs";
 
-const ENGLISH = "export default { title: 'Title' };\n";
+const WEBSITE_ROOT = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "..",
+);
 
-/**
- * Writes a project. A value of `"fresh"` or `"stale"` writes a translation of
- * the English string set of the same name.
- */
+const ENGLISH = 'export default {\n  title: "Title",\n};\n';
+const DOCUMENT =
+  '---\ntitle: Title\ndescription: "Text"\ntags:\n  - one\n---\n\nBody\n';
+
 function project(files) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "i18n-"));
   for (const [file, content] of Object.entries(files)) {
     const absolute = path.join(root, file);
     fs.mkdirSync(path.dirname(absolute), { recursive: true });
-    const hash = content === "fresh" ? sourceHash(ENGLISH) : "0000000000000000";
-    fs.writeFileSync(
-      absolute,
-      content === "fresh" || content === "stale"
-        ? `// sourceHash: ${hash}\nexport default { title: '标题' };\n`
-        : content,
-    );
+    fs.writeFileSync(absolute, content);
   }
   return root;
 }
 
-const page = (...imports) =>
-  imports.map((specifier) => `import "${specifier}";\n`).join("") +
-  'import strings from "./page.strings";\nexport default strings;\n';
-
-function load(root, file, options) {
-  return stringsLoader.call(
-    {
-      rootContext: root,
-      resourcePath: path.join(root, file),
-      getOptions: () => options,
-    },
-    ENGLISH,
-  );
-}
+const read = (root, file) => fs.readFileSync(path.join(root, file), "utf8");
 
 test("the hash of a source ignores the kind of line ending", () => {
   assert.equal(sourceHash("a\r\nb\n"), sourceHash("a\nb\n"));
   assert.match(sourceHash("a"), /^[0-9a-f]{16}$/);
 });
 
+test("a translation has the path of its source: suffix for strings, tree for content", () => {
+  assert.equal(
+    translatedStringSet("src/components/Footer.strings.ts", "zh-cn"),
+    "src/components/Footer.strings.zh-cn.ts",
+  );
+  assert.equal(
+    translatedContentFile("content/docs/fusion/index.md", "zh-cn"),
+    "content-zh-cn/docs/fusion/index.md",
+  );
+  assert.equal(translatedContentFile("app/page.tsx", "zh-cn"), null);
+});
+
 test("string sets are found under app and src, without their translations", () => {
   const root = project({
     "app/pricing/page.strings.ts": ENGLISH,
-    "app/pricing/page.strings.zh-cn.ts": "fresh",
+    "app/pricing/page.strings.zh-cn.ts": ENGLISH,
     "src/components/Footer.strings.ts": ENGLISH,
-    "src/components/Footer.tsx": "",
     "scripts/ignored.strings.ts": ENGLISH,
   });
 
@@ -67,165 +67,182 @@ test("string sets are found under app and src, without their translations", () =
     "app/pricing/page.strings.ts",
     "src/components/Footer.strings.ts",
   ]);
+});
+
+test("every chrome string set exists and reports a missing translation", () => {
+  for (const stringSet of CHROME_STRING_SETS) {
+    assert.ok(fs.existsSync(path.join(WEBSITE_ROOT, stringSet)), stringSet);
+  }
+  assert.deepEqual(missingChromeStringSets("zh-cn", WEBSITE_ROOT), []);
+  assert.deepEqual(missingChromeStringSets("zh-cn", project({})), [
+    ...CHROME_STRING_SETS,
+  ]);
+  assert.deepEqual(missingChromeStringSets("en", project({})), []);
+});
+
+test("a route is a document when the content tree has a file for its path", () => {
+  const root = project({
+    "app/docs/[...slug]/page.tsx": "",
+    "app/blog/page.tsx": "",
+    "app/blog/[...slug]/page.tsx": "",
+    "app/(content)/legal/privacy/page.tsx": "",
+    "content/docs/fusion/index.md": DOCUMENT,
+    "content/docs/fusion/guide.md": DOCUMENT,
+    "content/blog/2024-01-01-post/2024-01-01-post.md": DOCUMENT,
+    "content/legal/privacy.md": DOCUMENT,
+  });
+  const source = (route) => routeSource(route, root)?.file;
+
+  assert.equal(source("/docs/fusion"), "content/docs/fusion/index.md");
+  assert.equal(source("/docs/fusion/guide"), "content/docs/fusion/guide.md");
   assert.equal(
-    translatedStringSet("src/components/Footer.strings.ts", "zh-cn"),
-    "src/components/Footer.strings.zh-cn.ts",
+    source("/blog/2024-01-01-post"),
+    "content/blog/2024-01-01-post/2024-01-01-post.md",
+  );
+  assert.equal(source("/legal/privacy"), "content/legal/privacy.md");
+  assert.equal(source("/blog"), "app/blog/page.strings.ts");
+  assert.equal(source("/blog/2"), "app/blog/[...slug]/page.strings.ts");
+});
+
+test("a page route is found through route groups, dynamic and catch-all segments", () => {
+  const root = project({
+    "app/page.tsx": "",
+    "app/(content)/pricing/page.tsx": "",
+    "app/authors/[slug]/page.tsx": "",
+    "app/blog/tags/[tag]/[page]/page.tsx": "",
+    "app/blog/[...slug]/page.tsx": "",
+  });
+  const source = (route) => routeSource(route, root)?.file;
+
+  assert.equal(source("/"), "app/page.strings.ts");
+  assert.equal(source("/pricing"), "app/(content)/pricing/page.strings.ts");
+  assert.equal(source("/authors/glen"), "app/authors/[slug]/page.strings.ts");
+  assert.equal(
+    source("/blog/tags/fusion/2"),
+    "app/blog/tags/[tag]/[page]/page.strings.ts",
+  );
+  assert.equal(source("/blog/tags"), "app/blog/[...slug]/page.strings.ts");
+  assert.equal(source("/missing"), undefined);
+});
+
+test("a route is translated when the translation of its source exists", () => {
+  const root = project({
+    "app/(content)/pricing/page.tsx": "",
+    "app/(content)/pricing/page.strings.ts": ENGLISH,
+    "app/(content)/pricing/page.strings.zh-cn.ts": ENGLISH,
+    "app/(content)/help/page.tsx": "",
+    "app/(content)/help/page.strings.ts": ENGLISH,
+    "app/docs/[...slug]/page.tsx": "",
+    "content/docs/fusion/index.md": DOCUMENT,
+    "content/docs/fusion/guide.md": DOCUMENT,
+    "content-zh-cn/docs/fusion/guide.md": DOCUMENT,
+  });
+  const translated = (route) => isTranslatedRoute(route, "zh-cn", root);
+
+  assert.equal(translated("/pricing"), true);
+  assert.equal(translated("/help"), false);
+  assert.equal(translated("/docs/fusion/guide"), true);
+  assert.equal(translated("/docs/fusion"), false);
+  assert.equal(isTranslatedRoute("/help", "en", root), true);
+  assert.throws(() => translated("/missing"), /No document or page/);
+});
+
+test("a stale translation still counts: the recorded hash decides nothing", () => {
+  const root = project({
+    "app/(content)/pricing/page.tsx": "",
+    "app/(content)/pricing/page.strings.ts": ENGLISH,
+    "app/(content)/pricing/page.strings.zh-cn.ts": `// sourceHash: 0000000000000000\n${ENGLISH}`,
+    "content/legal/privacy.md": DOCUMENT,
+    "content-zh-cn/legal/privacy.md":
+      '---\ntitle: 标题\nsourceHash: "0000000000000000"\n---\n\n正文\n',
+  });
+
+  assert.equal(isTranslatedRoute("/pricing", "zh-cn", root), true);
+  assert.equal(isTranslatedRoute("/legal/privacy", "zh-cn", root), true);
+});
+
+test("starting a translation creates it from the source and records the hash", async () => {
+  const structure = "title: Docs\nitems:\n  - path: index\n    title: Intro\n";
+  const root = project({
+    "src/components/Footer.strings.ts":
+      'export default {\n  company: "Company",\n  "terms-of-use": { label: "Terms" },\n};\n',
+    "content/docs/fusion/index.md": DOCUMENT,
+    "content/docs/fusion/structure.yaml": structure,
+  });
+
+  await startTranslation(
+    path.join(root, "src/components/Footer.strings.ts"),
+    root,
+  );
+  await startTranslation(path.join(root, "content/docs/fusion/index.md"), root);
+  await startTranslation(
+    path.join(root, "content/docs/fusion/structure.yaml"),
+    root,
+  );
+
+  assert.equal(
+    read(root, "src/components/Footer.strings.zh-cn.ts"),
+    `// sourceHash: ${sourceHash(read(root, "src/components/Footer.strings.ts"))}\n` +
+      'import type source from "./Footer.strings";\n\n' +
+      "export default {\n" +
+      '  company: "Company", // untranslated\n' +
+      '  "terms-of-use": {\n' +
+      '    label: "Terms", // untranslated\n' +
+      "  },\n" +
+      "} satisfies typeof source;\n",
+  );
+  assert.equal(
+    read(root, "content-zh-cn/docs/fusion/index.md"),
+    `---\ntitle: Title\ndescription: "Text"\nsourceHash: "${sourceHash(DOCUMENT)}"\n---\n\nBody\n`,
+  );
+  assert.equal(
+    read(root, "content-zh-cn/docs/fusion/structure.yaml"),
+    `sourceHash: "${sourceHash(structure)}"\n${structure}`,
   );
 });
 
-test("a chrome string set is live when its translation is fresh", () => {
+test("starting an existing translation records the current source and keeps the text", async () => {
   const root = project({
-    "app/layout.tsx":
-      'import "@/src/components/Footer";\nimport "@/src/components/Header";\n',
-    "src/components/Footer.tsx": 'import strings from "./Footer.strings";\n',
     "src/components/Footer.strings.ts": ENGLISH,
-    "src/components/Footer.strings.zh-cn.ts": "fresh",
-    "src/components/Header.tsx": 'import strings from "./Header.strings";\n',
-    "src/components/Header.strings.ts": ENGLISH,
-    "src/components/Header.strings.zh-cn.ts": "stale",
+    "src/components/Footer.strings.zh-cn.ts":
+      '// sourceHash: 0000000000000000\nexport default {\n  title: "标题",\n};\n',
+    "content/legal/privacy.md": DOCUMENT,
+    "content-zh-cn/legal/privacy.md":
+      '---\ntitle: 标题\nsourceHash: "0000000000000000"\n---\n\n正文\n',
   });
 
-  assert.deepEqual(liveStringSets("zh-cn", root), [
-    "src/components/Footer.strings.ts",
-  ]);
-});
-
-test("a page route is translated when all of its own string sets are fresh", () => {
-  const root = project({
-    "app/pricing/page.tsx": page("./Hero"),
-    "app/pricing/page.strings.ts": ENGLISH,
-    "app/pricing/page.strings.zh-cn.ts": "fresh",
-    "app/pricing/Hero.tsx": 'import strings from "./Hero.strings";\n',
-    "app/pricing/Hero.strings.ts": ENGLISH,
-    "app/pricing/Hero.strings.zh-cn.ts": "fresh",
-    "app/help/page.tsx": page("./Faq"),
-    "app/help/page.strings.ts": ENGLISH,
-    "app/help/page.strings.zh-cn.ts": "fresh",
-    "app/help/Faq.tsx": 'import strings from "./Faq.strings";\n',
-    "app/help/Faq.strings.ts": ENGLISH,
-    "app/help/Faq.strings.zh-cn.ts": "stale",
-  });
-
-  const analysis = analyzeStringSets("zh-cn", root);
-
-  assert.deepEqual(analysis.live, [
-    "app/pricing/Hero.strings.ts",
-    "app/pricing/page.strings.ts",
-  ]);
-  assert.deepEqual(
-    analysis.routes.map((route) => [route.file, route.blockers]),
-    [
-      [
-        "app/help/page.tsx",
-        ["app/help/Faq.strings.ts has no fresh translation"],
-      ],
-      ["app/pricing/page.tsx", []],
-    ],
+  const strings = await startTranslation(
+    path.join(root, "src/components/Footer.strings.ts"),
+    root,
   );
-});
+  await startTranslation(path.join(root, "content/legal/privacy.md"), root);
 
-test("a page route without page.strings.ts is not translated", () => {
-  const root = project({
-    "app/pricing/page.tsx": 'import "./Hero";\n',
-    "app/pricing/Hero.tsx": 'import strings from "./Hero.strings";\n',
-    "app/pricing/Hero.strings.ts": ENGLISH,
-    "app/pricing/Hero.strings.zh-cn.ts": "fresh",
-  });
-
-  const analysis = analyzeStringSets("zh-cn", root);
-
-  assert.deepEqual(analysis.live, []);
-  assert.deepEqual(analysis.routes[0].blockers, [
-    "app/pricing/page.strings.ts does not exist",
-  ]);
-});
-
-test("a string set used by two owners is live for no page route", () => {
-  const root = project({
-    "app/layout.tsx": 'import "@/src/components/Teasers";\n',
-    "app/pricing/page.tsx": page(
-      "@/src/components/Teasers",
-      "@/src/components/Cta",
-    ),
-    "app/pricing/page.strings.ts": ENGLISH,
-    "app/pricing/page.strings.zh-cn.ts": "fresh",
-    "app/help/page.tsx": page("@/src/components/Cta"),
-    "app/help/page.strings.ts": ENGLISH,
-    "app/help/page.strings.zh-cn.ts": "fresh",
-    "src/components/Teasers.tsx": 'import strings from "./Teasers.strings";\n',
-    "src/components/Teasers.strings.ts": ENGLISH,
-    "src/components/Teasers.strings.zh-cn.ts": "fresh",
-    "src/components/Cta.tsx": 'import strings from "./Cta.strings";\n',
-    "src/components/Cta.strings.ts": ENGLISH,
-    "src/components/Cta.strings.zh-cn.ts": "fresh",
-  });
-
-  const analysis = analyzeStringSets("zh-cn", root);
-
-  assert.deepEqual(analysis.live, ["src/components/Teasers.strings.ts"]);
-  assert.deepEqual(
-    analysis.stringSets
-      .filter((stringSet) => stringSet.owners.length > 1)
-      .map((stringSet) => [stringSet.file, stringSet.owners]),
-    [
-      [
-        "src/components/Cta.strings.ts",
-        ["app/help/page.tsx", "app/pricing/page.tsx"],
-      ],
-      ["src/components/Teasers.strings.ts", ["app/pricing/page.tsx", "chrome"]],
-    ],
-  );
-  assert.deepEqual(
-    analysis.routes.map((route) => route.translated),
-    [false, false],
-  );
-});
-
-test("templates are chrome and the routes of a group share its string sets", () => {
-  const root = project({
-    "app/blog/page.tsx": 'import strings from "./page.strings";\n',
-    "app/blog/page.strings.ts": ENGLISH,
-    "app/blog/page.strings.zh-cn.ts": "fresh",
-    "app/(content)/benchmarks/graphql-federation/page.tsx": page(
-      "@/src/components/Benchmarks",
-    ),
-    "app/(content)/benchmarks/graphql-federation/page.strings.ts": ENGLISH,
-    "app/(content)/benchmarks/graphql-federation/page.strings.zh-cn.ts":
-      "fresh",
-    "app/(content)/benchmarks/graphql-federation/synthetic/page.tsx":
-      'import "@/src/components/Benchmarks";\n',
-    "src/components/Benchmarks.tsx":
-      'import strings from "./Benchmarks.strings";\n',
-    "src/components/Benchmarks.strings.ts": ENGLISH,
-    "src/components/Benchmarks.strings.zh-cn.ts": "fresh",
-  });
-
-  const analysis = analyzeStringSets("zh-cn", root);
-
-  assert.deepEqual(analysis.live, [
-    "app/(content)/benchmarks/graphql-federation/page.strings.ts",
-    "app/blog/page.strings.ts",
-    "src/components/Benchmarks.strings.ts",
-  ]);
-  assert.deepEqual(
-    analysis.routes.map((route) => route.file),
-    ["app/(content)/benchmarks/graphql-federation/page.tsx"],
-  );
-});
-
-test("the loader swaps in a live translation and passes other sets through", () => {
-  const root = project({});
-  const options = {
-    locale: "zh-cn",
-    live: ["src/components/Footer.strings.ts"],
-  };
-
+  assert.equal(strings.created, false);
   assert.equal(
-    load(root, "src/components/Footer.strings.ts", options),
-    'export { default } from "./Footer.strings.zh-cn";\n',
+    read(root, "src/components/Footer.strings.zh-cn.ts"),
+    `// sourceHash: ${sourceHash(ENGLISH)}\nexport default {\n  title: "标题",\n};\n`,
   );
   assert.equal(
-    load(root, "src/components/Header.strings.ts", options),
-    ENGLISH,
+    read(root, "content-zh-cn/legal/privacy.md"),
+    `---\ntitle: 标题\nsourceHash: "${sourceHash(DOCUMENT)}"\n---\n\n正文\n`,
   );
+});
+
+test("only string sets and content files can be translated", async () => {
+  const root = project({ "src/components/Footer.tsx": "" });
+
+  await assert.rejects(
+    startTranslation(path.join(root, "src/components/Footer.tsx"), root),
+    /neither a string set/,
+  );
+});
+
+test("the translations in the repository answer for both kinds of route", () => {
+  const translated = (route) => isTranslatedRoute(route, "zh-cn", WEBSITE_ROOT);
+
+  assert.equal(translated("/services/support/thank-you"), true);
+  assert.equal(translated("/pricing"), false);
+  assert.equal(translated("/docs/nitro/workspaces"), true);
+  assert.equal(translated("/docs/nitro"), false);
+  assert.equal(translated("/blog"), false);
 });

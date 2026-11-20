@@ -1,13 +1,13 @@
 import type { MetadataRoute } from "next";
+import strings from "./manifest.strings";
 
 export const dynamic = "force-static";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "ChilliCream GraphQL Platform",
+    name: strings.name,
     short_name: "ChilliCream",
-    description:
-      "GraphQL tools for .NET teams, including Hot Chocolate, Fusion, Strawberry Shake, Mocha, Skills, and Nitro.",
+    description: strings.description,
     start_url: "/",
     display: "standalone",
     background_color: "#0b0f1a",

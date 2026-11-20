@@ -1,5 +1,6 @@
 import { schemaId, type JsonLdNode } from "@/src/helpers/structuredData";
 import { toAbsoluteUrl } from "@/src/helpers/siteUrl";
+import strings from "./authors.strings";
 
 export interface AuthorProfile {
   readonly slug: string;
@@ -25,7 +26,7 @@ export const AUTHOR_PROFILES = [
   {
     slug: "glen",
     name: "Glen",
-    bio: "Glen works at ChilliCream and writes about Hot Chocolate, Fusion, MCP, and agent-ready GraphQL APIs.",
+    bio: strings.glen.bio,
     externalUrl: "https://github.com/glen-84",
     imageUrl: "https://avatars.githubusercontent.com/u/261509?v=4",
     profileLinks: [{ provider: "github", url: "https://github.com/glen-84" }],
@@ -33,7 +34,7 @@ export const AUTHOR_PROFILES = [
   {
     slug: "michael-staib",
     name: "Michael Staib",
-    bio: "Michael is the author of Hot Chocolate and works on GraphQL server performance, Fusion, and distributed GraphQL standards.",
+    bio: strings["michael-staib"].bio,
     externalUrl: "https://github.com/michaelstaib",
     imageUrl: "https://avatars1.githubusercontent.com/u/9714350?s=100&v=4",
     profileLinks: [
@@ -48,7 +49,7 @@ export const AUTHOR_PROFILES = [
   {
     slug: "pascal-senn",
     name: "Pascal Senn",
-    bio: "Pascal works on ChilliCream's GraphQL platform, focusing on data APIs, OpenTelemetry, semantic introspection, and developer tooling.",
+    bio: strings["pascal-senn"].bio,
     externalUrl: "https://github.com/pascalsenn",
     imageUrl: "https://avatars.githubusercontent.com/u/14233220?v=4",
     profileLinks: [
@@ -63,7 +64,7 @@ export const AUTHOR_PROFILES = [
   {
     slug: "rafael-staib",
     name: "Rafael Staib",
-    bio: "Rafael is a software architect and engineer at ChilliCream who writes about Nitro, Banana Cake Pop, and GraphQL developer tooling.",
+    bio: strings["rafael-staib"].bio,
     externalUrl: "https://github.com/rstaib",
     imageUrl: "https://avatars0.githubusercontent.com/u/4325318?s=100&v=4",
     profileLinks: [
@@ -77,7 +78,7 @@ export const AUTHOR_PROFILES = [
   {
     slug: "salome-ruckstuhl",
     name: "Salome Ruckstuhl",
-    bio: "Salome writes about the GraphQL community, federation, AI agents, and the standards shaping the ecosystem.",
+    bio: strings["salome-ruckstuhl"].bio,
     externalUrl: "https://github.com/sal-ome",
     imageUrl: "https://avatars.githubusercontent.com/u/67280421?v=4",
     profileLinks: [
@@ -91,7 +92,7 @@ export const AUTHOR_PROFILES = [
   {
     slug: "tobias-tengler",
     name: "Tobias Tengler",
-    bio: "Tobias works at ChilliCream on its GraphQL platform and documentation, with a focus on federation, schema design, REST, and OpenAPI.",
+    bio: strings["tobias-tengler"].bio,
     externalUrl: "https://github.com/tobias-tengler",
     imageUrl: "https://avatars.githubusercontent.com/u/45513122?v=4",
     profileLinks: [
