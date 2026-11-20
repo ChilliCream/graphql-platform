@@ -9,10 +9,10 @@ The website in `website/` is built once per locale. English is the source locale
 | Part                                                                                                                                                             | State   |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
 | Locale selection, site URLs, base path, one output directory per origin, the switch                                                                              | Built   |
-| String sets: picking the translation, `format`, `Rich`, `stringsLanguage`, required chrome sets                                                                  | Built   |
-| `i18n:start` with source snapshots and heading ids                                                                                                               | Built   |
+| String sets: picking the translation, `format`, `Rich`, `textLanguage`, required chrome sets                                                                     | Built   |
+| `i18n:start` and `i18n:finish` with source snapshots, heading ids and aliases                                                                                    | Built   |
 | String sets of the 404 body, docs page actions, admonition labels, package installation (English only), web manifest, author biographies, support thank-you page | Built   |
-| Translated Markdown: body, frontmatter, links, images and heading ids of a document                                                                              | Built   |
+| Translated Markdown: body, frontmatter, links (with redirects of moved targets), images and heading ids of a document                                            | Built   |
 | `isTranslated`, canonical URL in `pageMetadata` and on docs pages                                                                                                | Built   |
 | Link resolution (`resolveLink`), dev server per locale, English output comparison                                                                                | Built   |
 | `structure.yaml` titles, share cards, `i18n:check`                                                                                                               | Slice 1 |
@@ -121,22 +121,21 @@ A translation is used when its file exists. Nothing registers it and no file lis
 
 `npm run build` runs `i18n:check` first, so a malformed or orphaned translation never reaches a build. Malformed is:
 
-- a string set without a `// sourceHash: <hash>` first line, with keys that differ from its source, or with a string whose placeholder and tag tokens differ from those of the English string,
-- a Markdown translation without `sourceHash`, with a frontmatter key other than `title`, `metaTitle`, `description` and `sourceHash`, or with a body equal to the English body,
-- a Markdown translation with a heading that has no id, with an id used twice, or, when it is current, with a set of heading ids other than the one of its source,
-- a Markdown translation with a link or an image whose target does not exist,
-- a `structure.yaml` translation without `sourceHash`, or, when it is current, with a `path` its source does not have,
+- a string set without a `// sourceHash: <hash>` first line, with keys that differ from its source, or with a string that `richTextProblem` rejects (see UI strings),
+- a Markdown translation without a well-formed `sourceHash`, with a frontmatter key other than `title`, `metaTitle`, `description` and `sourceHash`, with one of those that is not a non-empty string, or without a `title` its source has,
+- a Markdown translation whose body equals the English body once the heading ids are removed (a scaffold nobody touched). This is not a measure of coverage,
+- a Markdown translation with a heading that has no id or with an id used twice, or, when it is current, without one of the anchors (ids and aliases) of its source,
+- a Markdown translation with a link or an image that the build rejects (see Translated content),
+- a `structure.yaml` translation without `sourceHash`, with a `title` that is not a non-empty string, or, when it is current, with a `path` its source does not have,
 - a file with the locale suffix that is not a string set (`Name.zh-cn.ts`). The Chinese build would load it in place of `Name.ts`.
-
-A missing link target is malformed in every translation, stale or current, exactly as a broken link fails the build of English content. Whoever moves, renames or removes a file under `content/` or `public/` applies the same change to `content-zh-cn/` in the same commit: the translation moves with its source, and the path is replaced in both trees. Link paths are the same in both trees, so this needs no Chinese. The build error names the translated file.
 
 ### Starting and updating a translation
 
-`npm run i18n:start -- <English source>...` is the only command that records a hash. It reads the English file once, writes that text to a snapshot outside the repository (below the temporary directory, in a directory named after the hash), and records the hash of the snapshot. The translator works from the snapshot and from what the command prints, never from the English file in the checkout, so the recorded hash names the text that was read whatever happens to the English file meanwhile.
+`npm run i18n:start -- <English source>...` reads the English file once and writes that text to a snapshot outside the repository (below the temporary directory, in a directory named after the hash). The translator works from the snapshot and from what the command prints, never from the English file in the checkout.
 
-- For a source without a translation it creates the translation from the snapshot, ready to be translated in place: a string set with every string marked `// untranslated`, a Markdown file with the translated frontmatter keys and the English body with an id on every heading, a `structure.yaml` as a copy.
-- For an existing translation it replaces the recorded hash and prints the diff from the source recorded before (found in the git history by its hash) to the snapshot, and for Markdown the headings of the snapshot with their ids. The translator runs it first and then brings the translation in line.
-- Never write or change a `sourceHash` by hand, and never run `i18n:start` on a translation that is finished. A translation made from an older English text then stays stale, which is what the report must say.
+- New translation: the command creates it from the snapshot with the hash of the snapshot, ready to be translated in place: a string set with every string marked `// untranslated`, a Markdown file with the translated frontmatter keys and the English body with an id on every heading, a `structure.yaml` as a copy.
+- Update: the command does not touch the translation. It prints the hash of the snapshot, the diff from the source the translation records (found in the git history by its hash) to the snapshot, and for Markdown the headings of the snapshot with their ids and the ids the source lost. When the translation is in line with the snapshot, `npm run i18n:finish -- <English source> <hash>` records that hash. It does not read the English file, and it refuses a hash without a snapshot. An update that is abandoned stays stale.
+- Never write or change a `sourceHash` by hand.
 
 ## UI strings
 
@@ -188,7 +187,7 @@ import strings from "./Footer.strings";
 `format` returns a string and is for attributes and metadata. `Rich` returns React nodes and is for element content. Both throw when a string names a placeholder or tag that has no value, which fails the static export.
 
 - The syntax applies to a string that is rendered with `format` or `Rich`. There is no escape: literal braces or angle brackets reach such a string through a placeholder value (`"Use <code>{type}</code>"` with the value `List<T>`). A string that is rendered as it is may contain any text.
-- `i18n:check` does not parse strings. It compares the tokens (`{name}`, `<name>`, `</name>`, `<name/>`) of a translation with those of its source, with repeats (`richTextTokens`). Literal syntax such as `List<T>` is a token like any other and stays in the translation.
+- `richTextProblem(source, translation)` is the rule for a translated string, used by `i18n:check` and `i18n:sync`. The translation has the tokens of its source (`{name}`, `<name>`, `</name>`, `<name/>`), with repeats. When the source is well-formed rich text, the translation is too, so tags that are closed in the wrong order are caught before a page renders. A source that is not well-formed (`List<T>`) is a plain string, and its literal syntax stays in the translation as tokens.
 
 Where copy lives:
 
@@ -222,7 +221,7 @@ Rules:
 - A string set has no imports except the type import in the Chinese file, and no logic. Values are strings or nested objects of strings. Do not use arrays.
 - A sentence is one string. Do not build a sentence from several keys or by concatenation.
 - Render interpolated element content with `Rich`. It produces the same children as the JSX expression it replaces, so the markup and the React payload of the English page do not change.
-- An attribute that only a build of another locale renders is spread from an object (`{...stringsLanguage(strings)}`). A prop with the value `undefined` is written into the React payload and changes the English page.
+- An attribute that only a build of another locale renders is spread from an object (`{...textLanguage(strings.title)}`). A prop with the value `undefined` is written into the React payload and changes the English page.
 - Behavior that differs by locale branches on `LOCALE` or on a property of `LOCALES[LOCALE]`.
 
 ## Translated content
@@ -235,7 +234,20 @@ Translated Markdown lives in `website/content-zh-cn/`, a sibling of `website/con
 - `readSourceFrontmatter()` reads the English file in every locale. The share-card routes (`opengraph-image`) use it, because the share-card fonts have no Chinese glyphs.
 - A translated `structure.yaml` supplies titles only. The loader matches its items to the English items by `path` and keeps the English title where the translation has none.
 - Links and images are resolved as if the translation sat at its English path. Keep every link target and image path as it is in the source. An image resolves to the same file the English page uses, and a link to the same route inside the Chinese site.
-- Heading ids are never derived from translated text. Every heading of a translation ends with the id of its English heading, `## <translated text> {/* #getting-started */}`. `i18n:start` writes the ids, the translator keeps them, and the marker is not rendered. A section keeps its id when headings are reordered or added. When an update changes an English heading, the translator changes the id of that section to the new one from the printed list. A stale translation keeps the anchors of the source it was made from.
+
+Link targets. `src/remark/rewriteMdLinks.mjs` is the one resolver, for English content, for translations and for `i18n:check`. It checks relative links to Markdown files, root-relative links to pages and relative paths into `public/`. It does not check absolute URLs, root-relative image paths, reference definitions or fragments.
+
+- In a translation, a relative link to a Markdown file that no longer exists follows the redirect of its old route in `nginx/conf.d/redirects.conf`. A stale translation therefore keeps building after its target moved, as long as the move has a redirect.
+- Without a redirect the link is broken and the build fails, as it does for English content. Whoever removes a file under `content/`, or moves or removes one under `public/`, repairs the paths in `content-zh-cn/` in the same commit. Paths are the same in both trees, so this needs no Chinese. The error names the translated file.
+- A translation moves with its source (`git mv` in both trees). Otherwise it is orphaned.
+
+Heading ids. An id is the identity of a section and does not follow its text.
+
+- An English heading gets the slug of its text. A heading that ends with `{/* #id */}` has that id instead. More ids in the marker are aliases: `## Installation {/* #installation #setup */}` answers both anchors. The marker is not rendered.
+- To change the text of an English heading without breaking its anchor, keep the id in a marker (`## Installation {/* #setup */}`) or as an alias. Then nothing changes for the Chinese page or for links from outside.
+- Every heading of a translation ends with the marker of its English heading. `i18n:start` writes it, and the translator keeps it. Ids are never derived from translated text.
+- When an update finds that the source lost an id, the translator writes the new id first and keeps the old one as an alias where the section still exists, so links from pages that are still stale keep working. Checking that each id sits on the right section is part of the review of a translation. The tools check that ids exist and are unique, not where they are.
+- A current translation has every anchor of its source, so every anchor that works on the English page works on the Chinese page. A stale translation can lack an anchor the source gained. A link to it opens the Chinese page at its top, and `i18n:check` lists the missing anchors of each stale translation.
 
 ## Translation status
 
@@ -263,16 +275,17 @@ The notice comes from the page and not from a layout, so a 404 document shows no
 
 ### Language of a block
 
-Text carries the `lang` of what it is, at the element that owns it. The English build renders none of these attributes.
+Text carries the `lang` of what it is, at the element that renders it. The English build renders none of these attributes.
 
-| Block                                                              | Attribute                                                                                                |
-| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| The body of a route that is not translated                         | `lang="en"` from `RouteBody`                                                                             |
-| An item of a list (a teaser of a post, a video or an article)      | `{...routeLanguage(item.href)}`: the item's own language, `zh-CN` or `en`                                |
-| The element that renders a string set (a section, a card, a label) | `{...stringsLanguage(strings)}`: `zh-CN` when one of the strings has a Chinese character, `en` otherwise |
+| Text                                                          | Attribute                                                                                                                                                              |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The body of a route that is not translated                    | `lang="en"` from `RouteBody`                                                                                                                                           |
+| An item of a list (a teaser of a post, a video or an article) | `{...routeLanguage(item.href)}`: the item's own language, `zh-CN` or `en`                                                                                              |
+| Strings of a string set                                       | `{...textLanguage(strings.title, strings.teaser)}` on the element that renders exactly those strings: `zh-CN` when one of them has a Chinese character, `en` otherwise |
 
-- A translated block inside an English body carries `zh-CN` and overrides the inherited language (the label of an admonition in an English document). An untranslated block inside a translated page carries `en` (`PackageInstallation` until it is translated).
-- A component with a string set puts the attribute on the element that holds its strings, not on an element that also holds content of the page.
+- `textLanguage` takes the strings the element shows, never the whole string set. An entry that `i18n:sync` added in English is then marked as English inside a set that is otherwise Chinese.
+- A translated string inside an English body carries `zh-CN` and overrides the inherited language (the label of an admonition in an English document). An untranslated string inside a translated page carries `en` (`PackageInstallation` until it is translated).
+- The attribute goes on the element that holds the strings, not on an element that also holds content of the page.
 
 ## SEO
 
@@ -293,7 +306,8 @@ Text carries the `lang` of what it is, at the element that owns it. The English 
 | JSON-LD `inLanguage` | `en`                                 | `zh-CN`                    | `en`                                |
 | Sitemap              | `/sitemap.xml`                       | The Chinese sitemap        | Not listed                          |
 
-- `hreflang` is `en`, `zh-CN` and `x-default` (the English URL), the same three absolute URLs on both locales. It is emitted while Chinese is published, for a route that is translated in Chinese, is indexable and is its own canonical target. A `noindex` page (tag archives, the thank-you page, the benchmark variants) never has it.
+- `hreflang` is `en`, `zh-CN` and `x-default` (the English URL), the same three absolute URLs on both locales. It is emitted while Chinese is published, for a route that is translated in Chinese, is indexable and is its own canonical target. A `noindex` page (tag archives, the thank-you page, the benchmark variants) never has it, and a deployment with `NEXT_PUBLIC_NOINDEX=true` has none at all.
+- The eligible routes are exactly the routes of the Chinese sitemap. `i18n:check-output` requires the set on both pages of each of them and on no other page.
 - `inLanguage` is per node: the page node has the language of the rendered route, an article or item node inside a list has the language of its own document, and a `VideoObject` has the language of the recording, which is English.
 - `robots.txt` exists once per origin and lists the sitemap URLs from `sitemapUrl()`.
 - The Chinese blog feed is `/zh-cn/blog/rss.xml`. It lists translated posts only and declares `zh-CN`. Next.js replaces `alternates` as a whole when a page sets it, so the Chinese blog index adds the feed to its own `alternates` while the feed has an item. English metadata does not change.
@@ -313,7 +327,8 @@ nginx serves a prerendered 404 document (`/404`, `/docs/404`, `/docs/<product>/4
 ## Routes that redirect
 
 - A page that only redirects (`app/(content)/platform/continuous-integration/page.tsx`) is exported in both locales. `REDIRECT_ROUTES` in `src/i18n/translations.mjs` lists these routes. They are not in a sitemap, do not use `RouteBody` and have no translation status.
-- nginx answers every redirect of `nginx/conf.d/redirects.conf` under `/zh-cn/` as well, to the target under `/zh-cn/`. The prefixed rules are generated from that file when the image is built with a Chinese site in the web root. `redirects.conf` stays the only file to edit, and every rule in it starts with `^/` and targets a root-relative path.
+- nginx answers every redirect of `nginx/conf.d/redirects.conf` under `/zh-cn/` as well, to the target under `/zh-cn/`. A rule whose target is `/` goes to `/zh-cn`. The prefixed rules are generated from that file when the image is built with a Chinese site in the web root. `redirects.conf` stays the only file to edit, and every rule in it starts with `^/` and targets a root-relative path. The build reads the same file for links of translations.
+- `/zh-cn/` redirects permanently to `/zh-cn`, the one URL of the Chinese home page.
 
 ## Typography
 
@@ -356,7 +371,7 @@ NEXT_PUBLIC_SITE_URL=https://chillicream.com NEXT_PUBLIC_PUBLISH_ZH_CN=true npm 
 - Both builds use `.next/` for build artifacts and cannot run at the same time.
 - With `NEXT_PUBLIC_SITE_URL_ZH_CN=https://chillicream.cn` the same command writes `out/` for the English origin and `out-zh-cn/` for the Chinese origin, each a complete site.
 - `node scripts/i18n/compare-english-output.mjs <baseline out> [<out>] [--additions]` compares the English pages of `out/` with an earlier build. Without `--additions` (switch off) a page must be the same page. With `--additions` (switch on) the markup in `ALLOWED_ADDITIONS` is removed first.
-- `npm run i18n:check-output` reads the built output and verifies what this document states: the Chinese pages while Chinese is published, and the absence of any Chinese output and of any reference to it while it is not (Slice 2 and later). The publish workflow runs it between the build and the image.
+- `npm run i18n:check-output` reads the built output and verifies what this document states: the Chinese pages while Chinese is published, and the absence of any Chinese output and of any reference to it while it is not (Slice 2 and later). It takes directories, sitemaps and URLs from `resolveSite()`, so it checks the prefixed and the standalone layout alike, one `robots.txt` and its sitemaps per origin. The publish workflow runs it between the build and the image.
 
 ### Development
 
