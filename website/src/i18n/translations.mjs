@@ -66,10 +66,11 @@ export const TEMPLATE_ROUTE_FILES = Object.freeze([
 ]);
 
 /**
- * Page routes that render the body of another page route. They share that
- * route's string sets and its translation status.
+ * Page routes that are translated together with another page route, because
+ * they render its body or its data. The key is a member, the value the route
+ * that owns the group's string sets and decides its translation status.
  */
-export const BODY_ALIASES = Object.freeze({
+export const ROUTE_GROUPS = Object.freeze({
   "app/(content)/benchmarks/graphql-federation/burst-traffic/page.tsx":
     "app/(content)/benchmarks/graphql-federation/page.tsx",
   "app/(content)/benchmarks/graphql-federation/synthetic/page.tsx":
@@ -203,10 +204,10 @@ function importedModules(projectRoot, file) {
  * routes are translated.
  *
  * Owners are the chrome (every `layout.tsx`, `not-found.tsx` and template
- * route file) and each page route (every other `page.tsx`). An owner reaches
- * a string set through the static imports of its files. A string set has one
- * owner: a component that is rendered by several owners takes its copy as
- * props instead of importing a string set.
+ * route file) and each page route or route group (every other `page.tsx`).
+ * An owner reaches a string set through the static imports of its files. A
+ * string set has one owner: a component that is rendered by several owners
+ * takes its copy as props instead of importing a string set.
  *
  * A chrome set is live when it is fresh. A page route is translated when
  * `page.strings.ts` sits next to its `page.tsx` and every string set it
@@ -272,7 +273,7 @@ export function analyzeStringSets(locale, projectRoot) {
   /** @type {Map<string, Set<string>>} */
   const routeSets = new Map();
   for (const file of routeFiles.filter((route) => !isTemplate(route))) {
-    const owner = BODY_ALIASES[file] ?? file;
+    const owner = ROUTE_GROUPS[file] ?? file;
     const sets = routeSets.get(owner) ?? new Set();
     for (const stringSet of reach(file)) {
       sets.add(stringSet);

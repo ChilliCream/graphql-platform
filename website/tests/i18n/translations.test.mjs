@@ -181,7 +181,7 @@ test("a string set used by two owners is live for no page route", () => {
   );
 });
 
-test("templates are chrome and a route that renders another route's body shares it", () => {
+test("templates are chrome and the routes of a group share its string sets", () => {
   const root = project({
     "app/blog/page.tsx": 'import strings from "./page.strings";\n',
     "app/blog/page.strings.ts": ENGLISH,
