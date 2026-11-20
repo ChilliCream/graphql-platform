@@ -23,6 +23,18 @@
  *   `public/` are served from its root.
  * @property {string} basePath Path prefix of this build's site, or `""` when
  *   it is served from the root of its origin.
+ * @property {string} outputDirectory Directory the build is exported to,
+ *   relative to the project root. Every origin has its own: `out` for the
+ *   English origin, with a site under a prefix inside it, and `out-<locale>`
+ *   for a locale on an origin of its own.
+ */
+
+/**
+ * @typedef {object} Link
+ * @property {"page" | "file" | "external"} kind A page of this site, a file
+ *   of `public/`, or anything else.
+ * @property {string} href Root-relative path for a page or a file, the
+ *   unchanged target otherwise.
  */
 
 /** @type {Locale} */
@@ -78,14 +90,42 @@ export function isSharedPublicPath(path) {
 }
 
 /**
- * Module resolution order of a build for a locale other than the default: a
- * file named `<name>.<locale>.ts` replaces its sibling `<name>.ts`.
- *
- * @param {Locale} locale
+ * Origins that authored content uses for absolute links into the site.
  */
-export function localeResolveExtensions(locale) {
-  const base = [".tsx", ".ts", ".jsx", ".js", ".mjs", ".json", ".node"];
-  return [`.${locale}.tsx`, `.${locale}.ts`, ...base];
+export const SOURCE_ORIGINS = Object.freeze([
+  "https://chillicream.com",
+  "https://www.chillicream.com",
+]);
+
+/**
+ * Classifies a link target that was written for the English site, so a site
+ * in another locale can address its own page or the shared file instead. An
+ * absolute URL on the English origin or on one of {@link SOURCE_ORIGINS}
+ * counts as a link into the site.
+ *
+ * @param {string} href
+ * @param {Site} site
+ * @returns {Link}
+ */
+export function resolveLink(href, site) {
+  let path = href;
+  if (/^https?:\/\//i.test(href)) {
+    let url;
+    try {
+      url = new URL(href);
+    } catch {
+      return { kind: "external", href };
+    }
+    const origins = [...SOURCE_ORIGINS, new URL(site.urls.en).origin];
+    if (!origins.includes(url.origin)) {
+      return { kind: "external", href };
+    }
+    path = `${url.pathname}${url.search}${url.hash}`;
+  } else if (!href.startsWith("/") || href.startsWith("//")) {
+    return { kind: "external", href };
+  }
+
+  return { kind: isSharedPublicPath(path) ? "file" : "page", href: path };
 }
 
 /**
@@ -134,12 +174,15 @@ export function resolveSite(environment = readEnvironment()) {
   }
 
   const { origin, pathname } = new URL(url);
+  const basePath = pathname === "/" ? "" : pathname;
   return {
     locale,
     urls,
     url,
     origin,
-    basePath: pathname === "/" ? "" : pathname,
+    basePath,
+    outputDirectory:
+      origin === new URL(urls.en).origin ? `out${basePath}` : `out-${locale}`,
   };
 }
 
@@ -155,9 +198,11 @@ export function resolveSiteUrls(environment = readEnvironment()) {
     en: englishUrl,
     "zh-cn":
       environment.publishZhCn === "true"
-        ? resolveBaseUrl(
+        ? resolveLocaleUrl(
             "NEXT_PUBLIC_SITE_URL_ZH_CN",
             environment.zhCnUrl ?? `${englishUrl}/zh-cn`,
+            "zh-cn",
+            englishUrl,
           )
         : null,
   };
@@ -196,10 +241,15 @@ function resolveEnglishUrl(environment) {
 }
 
 /**
+ * A locale's site is either under `/<locale>` of the English origin or at the
+ * root of an origin of its own. Nothing else is accepted.
+ *
  * @param {string} name
  * @param {string} value
+ * @param {Locale} locale
+ * @param {string} englishUrl
  */
-function resolveBaseUrl(name, value) {
+function resolveLocaleUrl(name, value, locale, englishUrl) {
   const url = parseHttpUrl(name, value);
 
   if (url.username || url.password || url.search || url.hash) {
@@ -208,7 +258,15 @@ function resolveBaseUrl(name, value) {
     );
   }
 
-  return `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
+  const pathname = url.pathname.replace(/\/+$/, "");
+  const expected = url.origin === englishUrl ? `/${locale}` : "";
+  if (pathname !== expected) {
+    throw new Error(
+      `${name} must be ${englishUrl}/${locale} or an origin of its own without a path. Received: ${JSON.stringify(value)}`,
+    );
+  }
+
+  return `${url.origin}${pathname}`;
 }
 
 /**

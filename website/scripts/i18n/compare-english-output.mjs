@@ -1,15 +1,26 @@
 #!/usr/bin/env node
 // Compares the English pages of a build with a baseline build:
 //
-//   node scripts/i18n/compare-english-output.mjs <baseline out> [<out>]
+//   node scripts/i18n/compare-english-output.mjs <baseline out> [<out>] [--additions]
 //
-// A page counts as identical when its HTML matches the baseline once the
-// build id and the hashed names of `/_next/static` assets are masked. A page
-// that does not is compared again without its asset references, its React
-// payload scripts and the markup that advertises another locale
-// (ALLOWED_ADDITIONS), and with the children of `<head>` in a fixed order.
-// The script lists every page that still differs, was added or is missing,
-// and exits with 1 when there is one.
+// Without `--additions` (a build that publishes no other locale) a page must
+// be the same page: identical once the build id and the hashed names of
+// `/_next/static` assets are masked, or, failing that, the same rendered
+// markup and the same React payload rows in another order. Next.js streams
+// both in the order they resolve, so two builds of one source can differ in
+// that order and in the row ids that follow from it.
+//
+// Shiki loads the grammars of embedded languages on demand, so the token
+// spans of a code block can differ between two builds of one source. A page
+// whose markup differs only inside highlighted code blocks with the same
+// text is listed as a warning and does not fail the comparison.
+//
+// With `--additions` (a build that publishes another locale) the markup that
+// advertises it (ALLOWED_ADDITIONS) is removed before the markup is compared,
+// and the React payload, which carries that markup too, is not compared.
+//
+// The script lists every page that differs, was added or is missing, and
+// exits with 1 when there is one.
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -37,6 +48,9 @@ const ALLOWED_ADDITIONS = [
 ];
 
 const HASHED_ASSET = /\/_next\/static\/(chunks|media)\/[^"'\\\s)]+/g;
+const PAYLOAD_CHUNK = /self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)/g;
+const PAYLOAD_ROW_ID = /^[0-9a-f]+:/gm;
+const PAYLOAD_REFERENCE = /"\$([A-Z@]?)[0-9a-f]+(?=[":])/g;
 
 function readBuildId(outputRoot) {
   const staticRoot = path.join(outputRoot, "_next", "static");
@@ -78,10 +92,21 @@ function maskBuild(html, buildId) {
     .replace(HASHED_ASSET, "/_next/static/$1/HASHED");
 }
 
-function renderedMarkup(maskedHtml) {
+/**
+ * The rendered markup of a page: no asset references, no React payload, and
+ * the children of `<head>` in a fixed order.
+ */
+function renderedMarkup(maskedHtml, removeAdditions, plainCodeBlocks) {
   const document = parse(maskedHtml, { comment: true });
-  for (const node of document.querySelectorAll(ALLOWED_ADDITIONS.join(","))) {
-    node.remove();
+  if (plainCodeBlocks) {
+    for (const block of document.querySelectorAll("pre.shiki")) {
+      block.textContent = block.textContent;
+    }
+  }
+  if (removeAdditions) {
+    for (const node of document.querySelectorAll(ALLOWED_ADDITIONS.join(","))) {
+      node.remove();
+    }
   }
   for (const script of document.querySelectorAll("script")) {
     const source = script.getAttribute("src") ?? "";
@@ -97,8 +122,6 @@ function renderedMarkup(maskedHtml) {
       link.remove();
     }
   }
-  // Next.js streams the metadata tags into <head> when they resolve, so two
-  // builds of the same source can order the children of <head> differently.
   const head = document.querySelector("head");
   if (head) {
     head.innerHTML = head.childNodes
@@ -107,6 +130,23 @@ function renderedMarkup(maskedHtml) {
       .join("");
   }
   return document.toString();
+}
+
+/**
+ * The rows of a page's React payload with their ids and the references to
+ * them masked, sorted. Equal for two renderings that differ only in the
+ * order the rows were emitted.
+ */
+function payloadRows(maskedHtml) {
+  const payload = [...maskedHtml.matchAll(PAYLOAD_CHUNK)]
+    .map((match) => JSON.parse(match[1]))
+    .join("");
+  return payload
+    .replace(PAYLOAD_ROW_ID, "ID:")
+    .replace(PAYLOAD_REFERENCE, '"$$$1ID')
+    .split("\n")
+    .sort()
+    .join("\n");
 }
 
 function firstDifference(baseline, current) {
@@ -121,10 +161,14 @@ function firstDifference(baseline, current) {
   );
 }
 
-const [baselineArgument, currentArgument] = process.argv.slice(2);
-if (!baselineArgument) {
+const flags = process.argv.slice(2).filter((value) => value.startsWith("--"));
+const [baselineArgument, currentArgument] = process.argv
+  .slice(2)
+  .filter((value) => !value.startsWith("--"));
+const additions = flags.includes("--additions");
+if (!baselineArgument || flags.some((flag) => flag !== "--additions")) {
   console.error(
-    "Usage: node scripts/i18n/compare-english-output.mjs <baseline out> [<out>]",
+    "Usage: node scripts/i18n/compare-english-output.mjs <baseline out> [<out>] [--additions]",
   );
   process.exit(1);
 }
@@ -139,8 +183,9 @@ const baselineFiles = listHtml(baselineRoot);
 const currentFiles = new Set(listHtml(currentRoot));
 
 const problems = [];
+const highlighting = [];
 let identical = 0;
-let sameMarkup = 0;
+let reordered = 0;
 for (const file of baselineFiles) {
   if (!currentFiles.delete(file)) {
     problems.push(`missing: ${file}`);
@@ -158,15 +203,32 @@ for (const file of baselineFiles) {
     identical++;
     continue;
   }
-  const baselineMarkup = renderedMarkup(baseline);
-  const currentMarkup = renderedMarkup(current);
-  if (baselineMarkup === currentMarkup) {
-    sameMarkup++;
-  } else {
-    problems.push(
-      `differs: ${file}\n${firstDifference(baselineMarkup, currentMarkup)}`,
-    );
+  const baselineMarkup = renderedMarkup(baseline, additions, false);
+  const currentMarkup = renderedMarkup(current, additions, false);
+  if (baselineMarkup !== currentMarkup) {
+    if (
+      renderedMarkup(baseline, additions, true) ===
+      renderedMarkup(current, additions, true)
+    ) {
+      highlighting.push(file);
+    } else {
+      problems.push(
+        `markup differs: ${file}\n${firstDifference(baselineMarkup, currentMarkup)}`,
+      );
+    }
+    continue;
   }
+  if (!additions) {
+    const baselineRows = payloadRows(baseline);
+    const currentRows = payloadRows(current);
+    if (baselineRows !== currentRows) {
+      problems.push(
+        `payload differs: ${file}\n${firstDifference(baselineRows, currentRows)}`,
+      );
+      continue;
+    }
+  }
+  reordered++;
 }
 for (const file of currentFiles) {
   problems.push(`added: ${file}`);
@@ -174,8 +236,17 @@ for (const file of currentFiles) {
 
 console.log(
   `[i18n] ${baselineFiles.length} English pages in the baseline: ` +
-    `${identical} identical, ${sameMarkup} with the same rendered markup.`,
+    `${identical} identical, ${reordered} ` +
+    (additions
+      ? "with the same markup apart from the allowed additions."
+      : "with the same markup and payload rows in another order."),
 );
+if (highlighting.length > 0) {
+  console.warn(
+    `[i18n] ${highlighting.length} pages differ only in the token spans of ` +
+      `highlighted code with the same text:\n  ${highlighting.join("\n  ")}`,
+  );
+}
 if (problems.length > 0) {
   console.error(problems.join("\n"));
   console.error(`[i18n] ${problems.length} pages differ from the baseline.`);

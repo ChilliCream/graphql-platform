@@ -4,9 +4,10 @@
 //   node scripts/i18n/locale.mjs build <locale>
 //   node scripts/i18n/locale.mjs dev <locale>
 //
-// A build of a locale that is served under a prefix lands in `out/<prefix>/`,
-// next to the English site at the root of `out/`, and drops its copy of the
-// `public/` files. docs/website-i18n.md describes the whole pipeline.
+// Every origin has its own output directory. A locale under a prefix of the
+// English origin lands in `out/<prefix>/`, next to the English site, and drops
+// its copy of the `public/` files. A locale on an origin of its own lands in
+// `out-<locale>/`. docs/website-i18n.md describes the whole pipeline.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -26,7 +27,6 @@ const PROJECT_ROOT = path.resolve(
   "..",
   "..",
 );
-const OUTPUT_ROOT = path.join(PROJECT_ROOT, "out");
 const PUBLIC_ROOT = path.join(PROJECT_ROOT, "public");
 const NEXT_BIN = createRequire(import.meta.url).resolve("next/dist/bin/next");
 
@@ -83,7 +83,13 @@ function build(locale) {
 
   process.env.NEXT_PUBLIC_SITE_LOCALE = locale;
   const site = resolveSite();
-  if (site.basePath && !fs.existsSync(path.join(OUTPUT_ROOT, "index.html"))) {
+  const siteRoot = path.join(PROJECT_ROOT, site.outputDirectory);
+  // A site under a prefix is exported into the output of the site at the
+  // root of its origin, which recreates that directory when it is built.
+  if (
+    site.basePath &&
+    !fs.existsSync(path.join(PROJECT_ROOT, "out", "index.html"))
+  ) {
     fail(
       `The "${locale}" site is served under ${site.basePath} and is added to an existing out/. ` +
         `Build the "${DEFAULT_LOCALE}" site first.`,
@@ -93,7 +99,7 @@ function build(locale) {
   next(["build"]);
 
   if (site.basePath) {
-    removeSharedFiles(path.join(OUTPUT_ROOT, site.basePath));
+    removeSharedFiles(siteRoot);
   }
 }
 

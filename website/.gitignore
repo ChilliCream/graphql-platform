@@ -16,6 +16,7 @@
 /.next/
 /.next-*/
 /out/
+/out-*/
 
 # build-time image optimization output
 /public/_optimized/

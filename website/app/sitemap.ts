@@ -16,7 +16,7 @@ import {
 import { urlForEntry } from "@/src/helpers/contentCollection";
 import { getLastModifiedFromGit } from "@/src/helpers/gitMetadata";
 import { readFrontmatter } from "@/src/helpers/readFrontmatter";
-import { SITE_URL } from "@/src/helpers/siteUrl";
+import { toAbsoluteUrl } from "@/src/helpers/siteUrl";
 import { listVideos, VIDEOS_PATH } from "@/src/helpers/videos";
 import { AUTHOR_PROFILES, authorPageUrl } from "@/src/data/authors";
 
@@ -193,7 +193,7 @@ function sitemapEntry(
   lastModified?: Date,
 ): MetadataRoute.Sitemap[number] {
   return {
-    url: urlPath === "/" ? `${SITE_URL}/` : `${SITE_URL}${urlPath}`,
+    url: toAbsoluteUrl(urlPath),
     ...(lastModified ? { lastModified } : {}),
   };
 }

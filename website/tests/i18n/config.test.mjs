@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import {
   SHARED_PUBLIC_DIRECTORIES,
   isSharedPublicPath,
-  localeResolveExtensions,
+  resolveLink,
   resolveSite,
 } from "../../src/i18n/config.mjs";
 
@@ -24,6 +24,7 @@ test("the English site is served from the root of its origin", () => {
     url: "https://chillicream.com",
     origin: "https://chillicream.com",
     basePath: "",
+    outputDirectory: "out",
   });
 });
 
@@ -52,11 +53,12 @@ test("the Chinese site is served under /zh-cn of the English origin", () => {
       url: "https://chillicream.com/zh-cn",
       origin: "https://chillicream.com",
       basePath: "/zh-cn",
+      outputDirectory: "out/zh-cn",
     },
   );
 });
 
-test("a Chinese site URL without a path makes the site standalone", () => {
+test("a Chinese site on its own origin is standalone and has its own output", () => {
   const site = resolveSite({
     locale: "zh-cn",
     siteUrl: "https://chillicream.com",
@@ -64,10 +66,36 @@ test("a Chinese site URL without a path makes the site standalone", () => {
     publishZhCn: "true",
   });
 
-  assert.equal(site.url, "https://chillicream.cn");
-  assert.equal(site.origin, "https://chillicream.cn");
-  assert.equal(site.basePath, "");
-  assert.equal(site.urls.en, "https://chillicream.com");
+  assert.deepEqual(site, {
+    locale: "zh-cn",
+    urls: { en: "https://chillicream.com", "zh-cn": "https://chillicream.cn" },
+    url: "https://chillicream.cn",
+    origin: "https://chillicream.cn",
+    basePath: "",
+    outputDirectory: "out-zh-cn",
+  });
+});
+
+test("a Chinese site URL is /zh-cn of the English origin or another origin", () => {
+  const environment = {
+    siteUrl: "https://chillicream.com",
+    publishZhCn: "true",
+  };
+
+  assert.throws(
+    () => resolveSite({ ...environment, zhCnUrl: "https://chillicream.com" }),
+    {
+      message:
+        'NEXT_PUBLIC_SITE_URL_ZH_CN must be https://chillicream.com/zh-cn or an origin of its own without a path. Received: "https://chillicream.com"',
+    },
+  );
+  assert.throws(
+    () => resolveSite({ ...environment, zhCnUrl: "https://chillicream.cn/zh" }),
+    {
+      message:
+        'NEXT_PUBLIC_SITE_URL_ZH_CN must be https://chillicream.com/zh-cn or an origin of its own without a path. Received: "https://chillicream.cn/zh"',
+    },
+  );
 });
 
 test("the English site advertises the Chinese site only when it is published", () => {
@@ -121,11 +149,38 @@ test("every directory of public/ is listed as shared", () => {
   );
 });
 
-test("a locale's module variants resolve before the shared modules", () => {
-  assert.deepEqual(localeResolveExtensions("zh-cn").slice(0, 4), [
-    ".zh-cn.tsx",
-    ".zh-cn.ts",
-    ".tsx",
-    ".ts",
-  ]);
+test("authored links resolve to pages, shared files and external targets", () => {
+  const site = resolveSite({
+    locale: "zh-cn",
+    siteUrl: "https://staging.example",
+    publishZhCn: "true",
+  });
+
+  assert.deepEqual(
+    [
+      "/docs/nitro#apis",
+      "https://chillicream.com/services/support",
+      "https://www.chillicream.com",
+      "https://staging.example/pricing?plan=team",
+      "/images/blog/a.png",
+      "https://chillicream.com/resources/nitro-icon.png",
+      "https://github.com/ChilliCream/graphql-platform",
+      "//cdn.example/a.js",
+      "mailto:contact@chillicream.com",
+    ].map((href) => resolveLink(href, site)),
+    [
+      { kind: "page", href: "/docs/nitro#apis" },
+      { kind: "page", href: "/services/support" },
+      { kind: "page", href: "/" },
+      { kind: "page", href: "/pricing?plan=team" },
+      { kind: "file", href: "/images/blog/a.png" },
+      { kind: "file", href: "/resources/nitro-icon.png" },
+      {
+        kind: "external",
+        href: "https://github.com/ChilliCream/graphql-platform",
+      },
+      { kind: "external", href: "//cdn.example/a.js" },
+      { kind: "external", href: "mailto:contact@chillicream.com" },
+    ],
+  );
 });

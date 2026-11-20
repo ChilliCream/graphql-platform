@@ -6,6 +6,7 @@
 .next/
 .next-*/
 out/
+out-*/
 build/
 coverage/
 storybook-static/
