@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { languageAttribute, stringsLanguage } from "@/src/i18n/locale";
+import { languageAttribute, textLanguage } from "@/src/i18n/locale";
 import strings from "./Admonition.strings";
 
 export type AdmonitionKind =
@@ -139,7 +139,7 @@ export function Admonition({ kind, lang, children }: AdmonitionProps) {
     <div className={`my-6 rounded-lg p-5 ${containerClass}`}>
       <div className={`mb-3 flex items-center gap-2 font-bold ${labelClass}`}>
         <span className="shrink-0">{icon}</span>
-        <span {...stringsLanguage(strings)}>{label}</span>
+        <span {...textLanguage(label)}>{label}</span>
       </div>
       <div
         {...languageAttribute(lang)}

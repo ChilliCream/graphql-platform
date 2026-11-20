@@ -4,7 +4,7 @@ import { CodeBlock } from "@/src/design-system/CodeBlock";
 import { InlineCode } from "@/src/design-system/InlineCode";
 import { InputChoiceTabs } from "./InputChoiceTabs";
 import { Link } from "@/src/design-system/Link";
-import { stringsLanguage } from "@/src/i18n/locale";
+import { textLanguage } from "@/src/i18n/locale";
 import { Rich } from "@/src/i18n/Rich";
 import strings from "./PackageInstallation.strings";
 
@@ -20,7 +20,6 @@ export function PackageInstallation({
   external,
 }: Props) {
   const name = packageName ?? packagename ?? "";
-  const language = stringsLanguage(strings);
   const code = (children: ReactNode) => <InlineCode>{children}</InlineCode>;
 
   return (
@@ -32,14 +31,14 @@ export function PackageInstallation({
           </CodeBlock>
         </InputChoiceTabs.CLI>
         <InputChoiceTabs.VisualStudio>
-          <p {...language}>
+          <p {...textLanguage(strings.visualStudio)}>
             <Rich
               text={strings.visualStudio}
               values={{ name }}
               tags={{ code }}
             />
           </p>
-          <p {...language}>
+          <p {...textLanguage(strings.learnMore)}>
             <Link href="https://docs.microsoft.com/nuget/quickstart/install-and-use-a-package-in-visual-studio#nuget-package-manager">
               {strings.learnMore}
             </Link>
@@ -47,7 +46,10 @@ export function PackageInstallation({
         </InputChoiceTabs.VisualStudio>
       </InputChoiceTabs>
       {!external && (
-        <Admonition kind="warning" lang={language.lang}>
+        <Admonition
+          kind="warning"
+          lang={textLanguage(strings.sameVersion).lang}
+        >
           <Rich text={strings.sameVersion} tags={{ code }} />
         </Admonition>
       )}

@@ -4,8 +4,15 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { listHeadings } from "../../scripts/i18n/headings.mjs";
-import { startTranslation } from "../../scripts/i18n/start-translation.mjs";
+import {
+  listAnchors,
+  listHeadings,
+  resolveLinks,
+} from "../../scripts/i18n/headings.mjs";
+import {
+  finishTranslation,
+  startTranslation,
+} from "../../scripts/i18n/start-translation.mjs";
 import {
   CHROME_STRING_SETS,
   REDIRECT_ROUTES,
@@ -237,6 +244,19 @@ test("a new Markdown translation carries the id of every English heading", async
   );
 });
 
+test("an English heading that carries its id keeps it in a new translation", async () => {
+  const document = "# Installation {/* #setup */}\n\n## Usage\n";
+  const root = project({ "content/docs/fusion/guide.md": document });
+
+  await startTranslation(path.join(root, "content/docs/fusion/guide.md"), root);
+
+  assert.equal(
+    read(root, "content-zh-cn/docs/fusion/guide.md"),
+    `---\nsourceHash: "${sourceHash(document)}"\n---\n` +
+      "# Installation {/* #setup */}\n\n## Usage {/* #usage */}\n",
+  );
+});
+
 test("a translated heading keeps the id it carries, whatever its text and place", async () => {
   const headings = await listHeadings(
     "## 用法 {/* #usage */}\n\n# 安装 {/* #setup */}\n",
@@ -249,6 +269,44 @@ test("a translated heading keeps the id it carries, whatever its text and place"
       ["usage", "用法"],
       ["setup", "安装"],
     ],
+  );
+});
+
+test("ids follow their sections when headings are reordered or share a title", async () => {
+  const headings = await listHeadings(
+    "## 概述 {/* #overview-2 */}\n\n## 概述 {/* #overview */}\n",
+    { translation: true },
+  );
+
+  assert.deepEqual(
+    headings.map(({ id }) => id),
+    ["overview-2", "overview"],
+  );
+});
+
+test("a heading keeps earlier ids as aliases, also without text of its own", async () => {
+  const body =
+    "# 安装 {/* #installation #setup */}\n\n## <Icon /> {/* #icon */}\n\n## ![x](./a.png)\n";
+
+  assert.deepEqual(
+    (await listHeadings(body, { translation: true })).map(
+      ({ id, aliases, text }) => [id, aliases, text],
+    ),
+    [
+      ["installation", ["setup"], "安装"],
+      ["icon", [], ""],
+    ],
+  );
+  assert.deepEqual(await listAnchors(body, { translation: true }), [
+    "installation",
+    "setup",
+    "icon",
+  ]);
+  await assert.rejects(
+    listHeadings("# 安装 {/* #a #b */}\n\n## 用法 {/* #c #b */}\n", {
+      translation: true,
+    }),
+    /"b" is used twice/,
   );
 });
 
@@ -265,25 +323,36 @@ test("a translation with a heading without an id or with a repeated id is reject
   );
 });
 
-test("starting an existing translation records the current source and keeps the text", async () => {
+test("starting an update leaves the translation as it is until it is finished", async () => {
+  const stale =
+    '// sourceHash: 0000000000000000\nexport default {\n  title: "标题",\n};\n';
   const root = project({
     "src/components/Footer.strings.ts": ENGLISH,
-    "src/components/Footer.strings.zh-cn.ts":
-      '// sourceHash: 0000000000000000\nexport default {\n  title: "标题",\n};\n',
+    "src/components/Footer.strings.zh-cn.ts": stale,
     "content/legal/privacy.md": DOCUMENT,
     "content-zh-cn/legal/privacy.md":
       '---\ntitle: 标题\nsourceHash: "0000000000000000"\n---\n\n正文\n',
   });
+  const strings = path.join(root, "src/components/Footer.strings.ts");
+  const document = path.join(root, "content/legal/privacy.md");
 
-  const strings = await startTranslation(
-    path.join(root, "src/components/Footer.strings.ts"),
+  const started = await startTranslation(strings, root);
+
+  assert.equal(started.created, false);
+  assert.equal(started.hash, sourceHash(ENGLISH));
+  assert.equal(fs.readFileSync(started.snapshot, "utf8"), ENGLISH);
+  assert.equal(started.changes, null);
+  assert.equal(read(root, "src/components/Footer.strings.zh-cn.ts"), stale);
+
+  // The English file changes while the translator works from the snapshot.
+  fs.writeFileSync(strings, 'export default {\n  title: "Other",\n};\n');
+  finishTranslation(strings, started.hash, root);
+  finishTranslation(
+    document,
+    (await startTranslation(document, root)).hash,
     root,
   );
-  await startTranslation(path.join(root, "content/legal/privacy.md"), root);
 
-  assert.equal(strings.created, false);
-  assert.equal(fs.readFileSync(strings.snapshot, "utf8"), ENGLISH);
-  assert.equal(strings.changes, null);
   assert.equal(
     read(root, "src/components/Footer.strings.zh-cn.ts"),
     `// sourceHash: ${sourceHash(ENGLISH)}\nexport default {\n  title: "标题",\n};\n`,
@@ -291,6 +360,23 @@ test("starting an existing translation records the current source and keeps the 
   assert.equal(
     read(root, "content-zh-cn/legal/privacy.md"),
     `---\ntitle: 标题\nsourceHash: "${sourceHash(DOCUMENT)}"\n---\n\n正文\n`,
+  );
+});
+
+test("a translation is finished only against a snapshot that exists", async () => {
+  const root = project({
+    "src/components/Footer.strings.ts": ENGLISH,
+    "src/components/Footer.strings.zh-cn.ts": ENGLISH,
+  });
+
+  assert.throws(
+    () =>
+      finishTranslation(
+        path.join(root, "src/components/Footer.strings.ts"),
+        "0123456789abcdef",
+        root,
+      ),
+    /no snapshot/,
   );
 });
 
@@ -322,4 +408,31 @@ test("every listed redirect route is a page that only redirects", () => {
     assert.equal(source.kind, "page", route);
     assert.match(fs.readFileSync(page, "utf8"), /permanentRedirect\(/, route);
   }
+});
+
+test("a link of a translation to a moved file follows the redirect of its route", async () => {
+  const root = project({
+    "app/docs/[...slug]/page.tsx": "",
+    "content/docs/fusion/index.md": DOCUMENT,
+    "content/docs/fusion/new.md": DOCUMENT,
+    "nginx/conf.d/redirects.conf":
+      "rewrite ^/docs/fusion/old/?$ /docs/fusion/new permanent;\n" +
+      'rewrite "^/docs/skillz/(.+?)/?$" /docs/skills/$1 permanent;\n',
+  });
+  const resolve = (body, translation) =>
+    resolveLinks(body, {
+      sourcePath: path.join(root, "content/docs/fusion/index.md"),
+      projectRoot: root,
+      translation,
+    });
+
+  assert.deepEqual(
+    await resolve(
+      "[a](./old.md#part) [b](../skillz/intro.md) [c](./new.md)",
+      true,
+    ),
+    ["/docs/fusion/new#part", "/docs/skills/intro", "/docs/fusion/new"],
+  );
+  await assert.rejects(resolve("[a](./gone.md)", true), /has no redirect/);
+  await assert.rejects(resolve("[a](./old.md)", false), /file not found/);
 });

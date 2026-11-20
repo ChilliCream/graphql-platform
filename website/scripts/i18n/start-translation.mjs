@@ -1,16 +1,19 @@
 #!/usr/bin/env node
-// Starts or resumes the translation of an English source:
+// Starts the translation of an English source, or the update of one:
 //
 //   node scripts/i18n/start-translation.mjs <English source>...
 //
 // Handles string sets (`*.strings.ts`) and the files of `content/` (Markdown
-// and `structure.yaml`). The script reads the English source once, writes
-// that text to a snapshot outside the repository and records its hash in the
-// translation. A translation that does not exist is created from the
-// snapshot, ready to be translated in place. For one that exists the script
-// prints what changed between the source it recorded before and the snapshot.
-// The translator works from the snapshot, so the recorded hash names the text
-// the translation was made from, whatever happens to the English file later.
+// and `structure.yaml`). The script reads the English source once and writes
+// that text to a snapshot outside the repository. The translator works from
+// the snapshot, never from the English file in the checkout.
+//
+// A translation that does not exist is created from the snapshot with its
+// hash, ready to be translated in place. One that exists is not touched: the
+// script prints what changed between the source it records and the snapshot,
+// and `finish-translation.mjs` records the hash of the snapshot once the
+// translation is in line with it. An update that is abandoned therefore
+// stays stale.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -25,7 +28,7 @@ import {
   translatedContentFile,
   translatedStringSet,
 } from "../../src/i18n/translations.mjs";
-import { listHeadings, withHeadingIds } from "./headings.mjs";
+import { listAnchors, listHeadings, withHeadingIds } from "./headings.mjs";
 
 const PROJECT_ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -46,29 +49,74 @@ const RECORDED_HASH = /^(?:\/\/ )?sourceHash: "?([0-9a-f]{16})"?$/m;
  * @typedef {object} StartedTranslation
  * @property {string} translation The translation, relative to the project root.
  * @property {boolean} created Whether the translation was created.
- * @property {string} snapshot Path of the English text the recorded hash
- *   names. The translator reads this file, not the one in the checkout.
+ * @property {string} hash Hash of the snapshot.
+ * @property {string} snapshot Path of the English text the hash names. The
+ *   translator reads this file, not the one in the checkout.
  * @property {string | null} changes For an existing translation, what
- *   changed from the source it recorded before to the snapshot: a diff, an
- *   empty string when nothing changed, `null` when the earlier source is not
- *   in the git history.
+ *   changed from the source it records to the snapshot: a diff, an empty
+ *   string when nothing changed, `null` when the recorded source is not in
+ *   the git history.
  * @property {string[]} headings For a Markdown file, the headings of the
  *   snapshot with their ids, e.g. `#arguments  Arguments`.
+ * @property {{ removed: string[], added: string[] } | null} anchors For an
+ *   existing Markdown translation whose recorded source is known, the
+ *   heading ids the source lost and gained since.
  */
 
 /**
- * Writes a text below the temporary directory, in a directory named after
- * its hash, and returns the path.
+ * Path of the snapshot of a source: below the temporary directory, in a
+ * directory named after the hash of its text.
+ *
+ * @param {string} hash
+ * @param {string} name File name of the source.
+ */
+function snapshotPath(hash, name) {
+  return path.join(os.tmpdir(), "website-i18n", hash, name);
+}
+
+/**
+ * Writes a text as a snapshot and returns the path.
  *
  * @param {string} text
  * @param {string} name File name of the source.
  */
 function writeSnapshot(text, name) {
-  const directory = path.join(os.tmpdir(), "website-i18n", sourceHash(text));
-  fs.mkdirSync(directory, { recursive: true });
-  const snapshot = path.join(directory, name);
+  const snapshot = snapshotPath(sourceHash(text), name);
+  fs.mkdirSync(path.dirname(snapshot), { recursive: true });
   fs.writeFileSync(snapshot, text);
   return snapshot;
+}
+
+/**
+ * The kind of a source and the path of its translation.
+ *
+ * @param {string} source Path of the English source.
+ * @param {string} projectRoot
+ */
+function describeSource(source, projectRoot) {
+  const file = path
+    .relative(projectRoot, path.resolve(source))
+    .split(path.sep)
+    .join("/");
+  const kind = STRING_SET.test(file)
+    ? "stringSet"
+    : path.posix.basename(file) === "structure.yaml"
+      ? "structure"
+      : /\.mdx?$/.test(file)
+        ? "document"
+        : null;
+  const translation =
+    kind === "stringSet"
+      ? translatedStringSet(file, LOCALE)
+      : kind === null
+        ? null
+        : translatedContentFile(file, LOCALE);
+  if (translation === null) {
+    throw new Error(
+      `${source} is neither a string set (*.strings.ts) nor a Markdown file or structure.yaml under ${CONTENT_DIRECTORY}/.`,
+    );
+  }
+  return { file, kind, translation };
 }
 
 /**
@@ -166,116 +214,153 @@ function withHash(text, hash, kind) {
   return `---\n${block}\n---\n${text.slice(frontmatter[0].length)}`;
 }
 
+function git(projectRoot, ...args) {
+  return spawnSync("git", args, {
+    cwd: projectRoot,
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+  });
+}
+
 /**
- * The diff from the English source a translation recorded to the snapshot.
- * The earlier source is the revision of the file in the git history that has
- * the recorded hash. `null` when there is none.
+ * The English source a translation records: the revision of the file in the
+ * git history that has the recorded hash. `null` when there is none.
  *
  * @param {string} file The English file, relative to the project root.
- * @param {string | undefined} recorded The hash the translation recorded.
- * @param {string} snapshot
+ * @param {string | undefined} recorded The hash the translation records.
  * @param {string} projectRoot
  */
-function changesSince(file, recorded, snapshot, projectRoot) {
-  const git = (...args) =>
-    spawnSync("git", args, {
-      cwd: projectRoot,
-      encoding: "utf8",
-      maxBuffer: 64 * 1024 * 1024,
-    });
+function recordedSource(file, recorded, projectRoot) {
   if (recorded === undefined) {
     return null;
   }
-  const revisions = git("log", "--format=%H", "-n", "200", "--", file);
+  const revisions = git(
+    projectRoot,
+    "log",
+    "--format=%H",
+    "-n",
+    "200",
+    "--",
+    file,
+  );
   for (const revision of revisions.stdout?.split("\n").filter(Boolean) ?? []) {
-    const earlier = git("show", `${revision}:./${file}`);
+    const earlier = git(projectRoot, "show", `${revision}:./${file}`);
     if (earlier.status === 0 && sourceHash(earlier.stdout) === recorded) {
-      return git(
-        "diff",
-        "--no-index",
-        "--no-color",
-        writeSnapshot(earlier.stdout, path.basename(file)),
-        snapshot,
-      ).stdout;
+      return earlier.stdout;
     }
   }
   return null;
 }
 
 /**
- * Creates the translation of an English source from a snapshot of it, or
- * records the hash of the snapshot in the translation that exists.
+ * Creates the translation of an English source from a snapshot of it. For a
+ * translation that exists, reports what changed since the source it records
+ * and leaves it as it is.
  *
  * @param {string} source Path of the English source.
  * @param {string} projectRoot
  * @returns {Promise<StartedTranslation>}
  */
 export async function startTranslation(source, projectRoot = PROJECT_ROOT) {
-  const file = path
-    .relative(projectRoot, path.resolve(source))
-    .split(path.sep)
-    .join("/");
-  const kind = STRING_SET.test(file)
-    ? "stringSet"
-    : path.posix.basename(file) === "structure.yaml"
-      ? "structure"
-      : /\.mdx?$/.test(file)
-        ? "document"
-        : null;
-  const translation =
-    kind === "stringSet"
-      ? translatedStringSet(file, LOCALE)
-      : kind === null
-        ? null
-        : translatedContentFile(file, LOCALE);
-  if (translation === null) {
-    throw new Error(
-      `${source} is neither a string set (*.strings.ts) nor a Markdown file or structure.yaml under ${CONTENT_DIRECTORY}/.`,
-    );
-  }
+  const { file, kind, translation } = describeSource(source, projectRoot);
 
   // The English file is read once. Everything below works on this text.
   const text = fs.readFileSync(path.join(projectRoot, file), "utf8");
   const hash = sourceHash(text);
-  const snapshot = writeSnapshot(text, path.posix.basename(file));
+  const name = path.posix.basename(file);
+  const snapshot = writeSnapshot(text, name);
   const target = path.join(projectRoot, translation);
   const created = !fs.existsSync(target);
+  const headings =
+    kind === "document" ? await listHeadings(documentBody(text)) : [];
 
-  let content;
   let changes = null;
+  let anchors = null;
   if (!created) {
-    const existing = fs.readFileSync(target, "utf8");
-    const recorded = RECORDED_HASH.exec(existing)?.[1];
-    changes =
-      recorded === hash
-        ? ""
-        : changesSince(file, recorded, snapshot, projectRoot);
-    content = withHash(existing, hash, kind);
-  } else if (kind === "stringSet") {
-    content = await prettier.format(await newStringSet(snapshot, hash), {
-      ...(await prettier.resolveConfig(target)),
-      filepath: target,
-    });
-  } else if (kind === "structure") {
-    content = `sourceHash: "${hash}"\n${text}`;
+    const recorded = RECORDED_HASH.exec(fs.readFileSync(target, "utf8"))?.[1];
+    const earlier =
+      recorded === hash ? text : recordedSource(file, recorded, projectRoot);
+    if (earlier !== null) {
+      changes =
+        earlier === text
+          ? ""
+          : git(
+              projectRoot,
+              "diff",
+              "--no-index",
+              "--no-color",
+              writeSnapshot(earlier, name),
+              snapshot,
+            ).stdout;
+      if (kind === "document") {
+        const before = await listAnchors(documentBody(earlier));
+        const after = headings.flatMap(({ id, aliases }) => [id, ...aliases]);
+        anchors = {
+          removed: before.filter((id) => !after.includes(id)),
+          added: after.filter((id) => !before.includes(id)),
+        };
+      }
+    }
   } else {
-    content = await newDocument(text, hash);
+    let content;
+    if (kind === "stringSet") {
+      content = await prettier.format(await newStringSet(snapshot, hash), {
+        ...(await prettier.resolveConfig(target)),
+        filepath: target,
+      });
+    } else if (kind === "structure") {
+      content = `sourceHash: "${hash}"\n${text}`;
+    } else {
+      content = await newDocument(text, hash);
+    }
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, content);
   }
 
-  fs.mkdirSync(path.dirname(target), { recursive: true });
-  fs.writeFileSync(target, content);
   return {
     translation,
     created,
+    hash,
     snapshot,
     changes,
-    headings:
-      kind === "document"
-        ? (await listHeadings(documentBody(text))).map(
-            ({ id, text: heading }) => `#${id}  ${heading}`,
-          )
-        : [],
+    headings: headings.map(
+      ({ id, aliases, text: heading }) =>
+        `${[id, ...aliases].map((anchor) => `#${anchor}`).join(" ")}  ${heading}`,
+    ),
+    anchors,
   };
+}
+
+/**
+ * Records the hash of a snapshot in the translation that was brought in
+ * line with it. The English file in the checkout is not read: the hash names
+ * the snapshot `startTranslation` wrote, which must still exist.
+ *
+ * @param {string} source Path of the English source.
+ * @param {string} hash Hash of the snapshot the translation was made from.
+ * @param {string} projectRoot
+ * @returns {string} The translation, relative to the project root.
+ */
+export function finishTranslation(source, hash, projectRoot = PROJECT_ROOT) {
+  const { file, kind, translation } = describeSource(source, projectRoot);
+  const snapshot = snapshotPath(hash, path.posix.basename(file));
+  if (
+    !fs.existsSync(snapshot) ||
+    sourceHash(fs.readFileSync(snapshot, "utf8")) !== hash
+  ) {
+    throw new Error(
+      `There is no snapshot of ${source} with the hash ${hash}. Run i18n:start again and work from the snapshot it names.`,
+    );
+  }
+  const target = path.join(projectRoot, translation);
+  if (!fs.existsSync(target)) {
+    throw new Error(`${translation} does not exist. Run i18n:start first.`);
+  }
+  fs.writeFileSync(
+    target,
+    withHash(fs.readFileSync(target, "utf8"), hash, kind),
+  );
+  return translation;
 }
 
 if (
@@ -298,20 +383,29 @@ if (
         );
         continue;
       }
+      if (started.changes === "") {
+        console.log(
+          `[i18n] ${started.translation} records the current source. Nothing to update.`,
+        );
+        continue;
+      }
       console.log(
-        `[i18n] ${started.translation} now records the source in ${started.snapshot}. Bring it in line with that file.`,
+        `[i18n] Bring ${started.translation} in line with ${started.snapshot}, then run:\n  npm run i18n:finish -- ${source} ${started.hash}`,
       );
       if (started.headings.length > 0) {
         console.log(
           `Heading ids of the source:\n  ${started.headings.join("\n  ")}`,
         );
       }
+      if (started.anchors?.removed.length) {
+        console.log(
+          `Ids the source lost. Keep each one as an alias after the new id where its section still exists:\n  ${started.anchors.removed.join(" ")}`,
+        );
+      }
       console.log(
         started.changes === null
-          ? "The source it recorded before is not in the git history. Compare the whole text."
-          : started.changes === ""
-            ? "The source did not change."
-            : `Changes of the source:\n${started.changes}`,
+          ? "The source it records is not in the git history. Compare the whole text."
+          : `Changes of the source:\n${started.changes}`,
       );
     } catch (error) {
       console.error(`[i18n] ${error.message}`);

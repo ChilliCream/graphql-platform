@@ -79,3 +79,31 @@ export function parseRichText(text: string): RichNode[] {
 export function richTextTokens(text: string): string[] {
   return [...text.matchAll(TOKEN)].map((match) => match[0]).sort();
 }
+
+/**
+ * What keeps a translated string from being rendered where its source is:
+ * other tokens than the source, or tags that are not balanced where the
+ * source is well-formed rich text. `null` when nothing does. A source that
+ * is not well-formed (`List<T>`) is a plain string, and only its tokens are
+ * compared.
+ */
+export function richTextProblem(
+  source: string,
+  translation: string,
+): string | null {
+  const expected = richTextTokens(source);
+  if (expected.join(" ") !== richTextTokens(translation).join(" ")) {
+    return `placeholders and tags differ from the source (${expected.join(" ") || "none"})`;
+  }
+  try {
+    parseRichText(source);
+  } catch {
+    return null;
+  }
+  try {
+    parseRichText(translation);
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+  return null;
+}

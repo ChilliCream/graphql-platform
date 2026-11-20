@@ -25,6 +25,7 @@
     "test:benchmarks": "node --test tests/benchmarks/*.test.mjs",
     "test:i18n": "node --test tests/i18n/*.test.mjs",
     "i18n:start": "node scripts/i18n/start-translation.mjs",
+    "i18n:finish": "node scripts/i18n/finish-translation.mjs",
     "ci-local": "bash start-optimized.sh",
     "lint": "eslint",
     "format": "prettier --write .",

@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   format,
   parseRichText,
+  richTextProblem,
   richTextTokens,
 } from "../../src/i18n/richText.ts";
 
@@ -81,5 +82,33 @@ test("literal syntax reaches a rendered string through a placeholder value", () 
   assert.equal(
     format("Use {type} here", { type: "List<T>" }),
     "Use List<T> here",
+  );
+});
+
+test("a translation of rich text must be rich text with the same tokens", () => {
+  const source = "Read <b>the <link>docs</link></b> for {product}.";
+
+  assert.equal(
+    richTextProblem(source, "阅读 {product} 的<b><link>文档</link></b>。"),
+    null,
+  );
+  assert.match(
+    richTextProblem(source, "阅读 {product} 的<b><link>文档</b></link>。"),
+    /Unexpected <\/b>/,
+  );
+  assert.match(
+    richTextProblem(source, "阅读<b><link>文档</link></b>。"),
+    /differ from the source/,
+  );
+});
+
+test("a plain string with literal syntax is compared by its tokens only", () => {
+  assert.equal(
+    richTextProblem("Returns List<T> for {id}", "为 {id} 返回 List<T>"),
+    null,
+  );
+  assert.match(
+    richTextProblem("Returns List<T>", "返回 List"),
+    /differ from the source/,
   );
 });

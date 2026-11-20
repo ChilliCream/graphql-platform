@@ -1,4 +1,4 @@
-import { LOCALES, resolveSite, stringSetLanguage } from "./config.mjs";
+import { LOCALES, resolveSite, textLanguageTag } from "./config.mjs";
 
 export type { Locale } from "./config.mjs";
 
@@ -12,12 +12,14 @@ export const LOCALE = SITE.locale;
 export const LANGUAGE_TAG = LOCALES[LOCALE].languageTag;
 
 /**
- * The `lang` attribute of the element that renders a string set, to spread
- * onto it: the build's language when the set is translated, English
- * otherwise. Empty in the English build, where no attribute is rendered.
+ * The `lang` attribute of an element, to spread onto it, from the strings it
+ * renders: the build's language when one of them is translated, English
+ * otherwise. Pass the strings the element shows, not the whole string set, so
+ * an entry that is not translated yet is marked as English. Empty in the
+ * English build, where no attribute is rendered.
  */
-export function stringsLanguage(strings: object): { lang?: string } {
-  return languageAttribute(stringSetLanguage(strings, LOCALE));
+export function textLanguage(...texts: string[]): { lang?: string } {
+  return languageAttribute(textLanguageTag(texts, LOCALE));
 }
 
 /**

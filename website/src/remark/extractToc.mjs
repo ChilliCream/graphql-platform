@@ -1,5 +1,5 @@
 const RULE_ID = "remark-extract-toc";
-const EXPLICIT_ID = /^\/\*\s*#([\w-]+)\s*\*\/$/;
+const MARKER = /^\/\*((?:\s*#[\w-]+)+)\s*\*\/$/;
 
 /**
  * Assigns a unique `id` to every heading node and stores a TOC array (depth
@@ -9,11 +9,14 @@ const EXPLICIT_ID = /^\/\*\s*#([\w-]+)\s*\*\/$/;
  * sync even when two headings share the same text.
  *
  * The id is the slug of the heading text. A heading that ends with
- * `{/* #id *\/}` takes that id instead, and the marker is not rendered. A
- * translation carries the id of the English heading on every heading this
- * way (`file.data.translation`), because its own text is not the source of
- * the anchor. `file.data.headings` lists every heading with its id, its text
- * and the offset where its content ends.
+ * `{/* #id *\/}` takes that id instead, so a heading can change its text
+ * and keep its anchor. More ids in the marker (`{/* #id #old-id *\/}`) are
+ * aliases: anchors of the same heading that keep earlier links working. The
+ * marker is not rendered. A translation carries the id of the English
+ * heading on every heading this way (`file.data.translation`), because its
+ * own text is not the source of the anchor. `file.data.headings` lists every
+ * heading that has an id with its aliases, its text, the offset where its
+ * content ends and whether the id comes from a marker.
  */
 export default function remarkExtractToc() {
   return (tree, file) => {
@@ -25,30 +28,42 @@ export default function remarkExtractToc() {
         return;
       }
       const end = node.children.at(-1)?.position?.end.offset;
-      const explicit = takeExplicitId(node);
+      const ids = takeIds(node);
       const text = nodeText(node).trim();
-      if (!text) {
-        return;
+      for (const id of ids) {
+        if (seen.has(id)) {
+          file.fail(`The heading id "${id}" is used twice`, node, RULE_ID);
+        }
+        seen.set(id, 1);
       }
-      if (explicit === null && file.data?.translation) {
-        file.fail(
-          `The heading "${text}" has no id. A translated heading ends with the id of its English heading, e.g. {/* #getting-started */}`,
-          node,
-          RULE_ID,
-        );
+      if (ids.length === 0) {
+        if (!text) {
+          return;
+        }
+        if (file.data?.translation) {
+          file.fail(
+            `The heading "${text}" has no id. A translated heading ends with the id of its English heading, e.g. {/* #getting-started */}`,
+            node,
+            RULE_ID,
+          );
+        }
       }
-      if (explicit !== null && seen.has(explicit)) {
-        file.fail(`The heading id "${explicit}" is used twice`, node, RULE_ID);
-      }
-      const id = explicit ?? uniqueSlug(seen, slugify(text));
-      if (explicit !== null) {
-        seen.set(explicit, 1);
-      }
+      const [id = uniqueSlug(seen, slugify(text)), ...aliases] = ids;
       node.data ??= {};
       node.data.hProperties ??= {};
       node.data.hProperties.id = id;
-      headings.push({ id, text, end });
-      if (node.depth >= 2 && node.depth <= 4) {
+      for (const alias of aliases) {
+        node.children.push({
+          type: "headingAlias",
+          children: [],
+          data: {
+            hName: "span",
+            hProperties: { id: alias, "data-heading-alias": "" },
+          },
+        });
+      }
+      headings.push({ id, aliases, text, end, explicit: ids.length > 0 });
+      if (text && node.depth >= 2 && node.depth <= 4) {
         toc.push({ id, text, depth: node.depth });
       }
     });
@@ -59,24 +74,27 @@ export default function remarkExtractToc() {
 }
 
 /**
- * Removes the `{/* #id *\/}` marker that ends a heading and returns its id,
- * or `null` when the heading has none.
+ * Removes the `{/* #id #alias *\/}` marker that ends a heading and returns
+ * its ids, the id of the heading first. Empty when the heading has none.
  */
-function takeExplicitId(node) {
+function takeIds(node) {
   const marker = node.children.at(-1);
   const match =
     marker?.type === "mdxTextExpression"
-      ? EXPLICIT_ID.exec(marker.value.trim())
+      ? MARKER.exec(marker.value.trim())
       : null;
   if (!match) {
-    return null;
+    return [];
   }
   node.children.pop();
   const last = node.children.at(-1);
   if (last?.type === "text") {
     last.value = last.value.trimEnd();
   }
-  return match[1];
+  return match[1]
+    .trim()
+    .split(/\s+/)
+    .map((id) => id.slice(1));
 }
 
 function walk(node, fn) {

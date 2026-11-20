@@ -8,7 +8,7 @@ import {
   isSharedPublicPath,
   resolveLink,
   resolveSite,
-  stringSetLanguage,
+  textLanguageTag,
 } from "../../src/i18n/config.mjs";
 
 const PUBLIC_ROOT = path.resolve(
@@ -186,12 +186,16 @@ test("authored links resolve to pages, shared files and external targets", () =>
   );
 });
 
-test("a block has the language its string set is written in", () => {
-  const english = { title: "Note", nested: { body: "Read the docs" } };
-  const chinese = { title: "Nitro", nested: { body: "阅读文档" } };
+test("an element has the language of the strings it renders", () => {
+  assert.equal(textLanguageTag(["阅读文档"], "zh-cn"), "zh-CN");
+  assert.equal(textLanguageTag(["Nitro", "阅读文档"], "zh-cn"), "zh-CN");
+  assert.equal(textLanguageTag(["Read the docs"], "zh-cn"), "en");
+  assert.equal(textLanguageTag(["阅读文档"], "en"), undefined);
+});
 
-  assert.equal(stringSetLanguage(chinese, "zh-cn"), "zh-CN");
-  assert.equal(stringSetLanguage(english, "zh-cn"), "en");
-  assert.equal(stringSetLanguage(chinese, "en"), undefined);
-  assert.equal(stringSetLanguage(english, "en"), undefined);
+test("an entry that is not translated yet is English inside a Chinese set", () => {
+  const strings = { title: "注意", added: "A new paragraph" };
+
+  assert.equal(textLanguageTag([strings.title], "zh-cn"), "zh-CN");
+  assert.equal(textLanguageTag([strings.added], "zh-cn"), "en");
 });

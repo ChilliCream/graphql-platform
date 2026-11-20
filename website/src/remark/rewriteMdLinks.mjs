@@ -3,6 +3,9 @@ import path from "node:path";
 
 const CONTENT_ROOTS = ["content/docs", "content/blog", "content/videos"];
 const RULE_ID = "remark-rewrite-md-links";
+const REDIRECTS_FILE = "nginx/conf.d/redirects.conf";
+const REDIRECT_RULE =
+  /^rewrite\s+"?(\^[^"\s]+)"?\s+(\/\S*)\s+(?:permanent|redirect);/;
 const PAGE_FILE_RE = /^page\.(tsx?|jsx?|mdx?)$/;
 const BLOG_STEM_RE = /^(\d{4})-(\d{2})-(\d{2})-(.+)$/;
 const VIDEO_STEM_RE = /^\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -149,7 +152,11 @@ export default function remarkRewriteMdLinks() {
       const [, filePart, hashPart = ""] = match;
       const absResolved = path.resolve(sourceDir, filePart);
 
-      if (!fs.existsSync(absResolved)) {
+      // A translation may still link to a file that moved after it was
+      // made. Such a link follows the redirect of the old route, checked
+      // below. Everywhere else a missing file is a broken link.
+      const missing = !fs.existsSync(absResolved);
+      if (missing && !file.data?.translation) {
         file.fail(
           `Broken markdown link "${node.url}" — file not found at ${path.relative(cwd, absResolved)}`,
           node,
@@ -184,13 +191,44 @@ export default function remarkRewriteMdLinks() {
           );
           return;
         }
-        node.url = `${blogUrl}${hashPart}`;
+        node.url = `${missing ? redirected(blogUrl) : blogUrl}${hashPart}`;
         return;
       }
 
-      node.url = `/${urlRel}${hashPart}`;
+      node.url = `${missing ? redirected(`/${urlRel}`) : `/${urlRel}`}${hashPart}`;
+
+      function redirected(url) {
+        const target = redirectTarget(cwd, url);
+        if (target === null) {
+          file.fail(
+            `Broken markdown link "${node.url}" — file not found at ${path.relative(cwd, absResolved)}, and ${url} has no redirect in ${REDIRECTS_FILE}`,
+            node,
+            RULE_ID,
+          );
+        }
+        return target;
+      }
     });
   };
+}
+
+/**
+ * Where the site redirects a route that has no page anymore, from the
+ * `rewrite` rules nginx serves. `null` when no rule matches.
+ */
+function redirectTarget(cwd, url) {
+  const file = path.join(cwd, REDIRECTS_FILE);
+  if (!fs.existsSync(file)) {
+    return null;
+  }
+  for (const line of fs.readFileSync(file, "utf8").split("\n")) {
+    const rule = REDIRECT_RULE.exec(line);
+    const match = rule ? new RegExp(rule[1]).exec(url) : null;
+    if (match) {
+      return rule[2].replace(/\$(\d)/g, (_, group) => match[group] ?? "");
+    }
+  }
+  return null;
 }
 
 /**

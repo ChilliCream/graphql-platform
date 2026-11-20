@@ -66,24 +66,20 @@ export const LOCALES = Object.freeze({
 });
 
 /**
- * Language tag of the block a string set renders in a build of `locale`, for
- * its `lang` attribute: the tag of the locale when one of the strings is
+ * Language tag of the texts an element renders in a build of `locale`, for
+ * its `lang` attribute: the tag of the locale when one of the texts is
  * written in its script, the English tag otherwise. `undefined` in the
- * English build, where no block carries the attribute.
+ * English build, where no element carries the attribute.
  *
- * @param {object} strings A string set or a part of one.
+ * @param {readonly string[]} texts The strings the element renders.
  * @param {Locale} locale
  * @returns {string | undefined}
  */
-export function stringSetLanguage(strings, locale) {
+export function textLanguageTag(texts, locale) {
   if (locale === DEFAULT_LOCALE) {
     return undefined;
   }
-  const written = (value) =>
-    typeof value === "string"
-      ? LOCALES[locale].script.test(value)
-      : Object.values(value).some(written);
-  return written(strings)
+  return texts.some((text) => LOCALES[locale].script.test(text))
     ? LOCALES[locale].languageTag
     : LOCALES[DEFAULT_LOCALE].languageTag;
 }

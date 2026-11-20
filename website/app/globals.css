@@ -406,12 +406,14 @@ html[data-smooth-scroll="true"]:has(:target) {
   color: var(--color-cc-ink);
 }
 
-:where(h1, h2, h3, h4, h5, h6)[id] {
+:where(h1, h2, h3, h4, h5, h6)[id],
+[data-heading-alias] {
   scroll-margin-top: 7.5rem;
 }
 
 @media (min-width: 96rem) {
-  :where(h1, h2, h3, h4, h5, h6)[id] {
+  :where(h1, h2, h3, h4, h5, h6)[id],
+  [data-heading-alias] {
     scroll-margin-top: 6.5rem;
   }
 }
