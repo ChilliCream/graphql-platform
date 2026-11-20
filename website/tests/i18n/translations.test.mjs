@@ -436,3 +436,23 @@ test("a link of a translation to a moved file follows the redirect of its route"
   await assert.rejects(resolve("[a](./gone.md)", true), /has no redirect/);
   await assert.rejects(resolve("[a](./old.md)", false), /file not found/);
 });
+
+test("every nginx redirect has the shape the link resolver reads", () => {
+  const rules = fs
+    .readFileSync(
+      path.join(WEBSITE_ROOT, "nginx/conf.d/redirects.conf"),
+      "utf8",
+    )
+    .split("\n")
+    .filter((line) => line.startsWith("rewrite"));
+
+  assert.ok(rules.length > 0);
+  for (const rule of rules) {
+    const match =
+      /^rewrite\s+"?(\^\/[^"\s]*)"?\s+(\/\S*)\s+(?:permanent|redirect);/.exec(
+        rule,
+      );
+    assert.ok(match, rule);
+    assert.doesNotThrow(() => new RegExp(match[1]), rule);
+  }
+});
