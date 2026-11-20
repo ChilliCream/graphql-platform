@@ -4,11 +4,11 @@ import { PageHero } from "@/src/components/PageHero";
 import { PageStructuredData } from "@/src/components/PageStructuredData";
 import { OutlineButton, SolidButton } from "@/src/design-system/Button";
 import { pageMetadata } from "@/src/helpers/pageMetadata";
+import strings from "./page.strings";
 
 const PAGE = {
-  title: "Message Received",
-  description:
-    "Your message has been sent to ChilliCream. Explore the Hot Chocolate documentation or join the community Slack while you wait for a reply.",
+  title: strings.title,
+  description: strings.description,
   path: "/services/support/thank-you",
 } as const;
 
@@ -25,23 +25,21 @@ export default function ThankYouPage() {
         description={PAGE.description}
         path={PAGE.path}
         breadcrumbs={[
-          { name: "Home", path: "/" },
-          { name: "Services", path: "/services" },
-          { name: "Support", path: "/services/support" },
-          { name: "Thank You" },
+          { name: strings.breadcrumbs.home, path: "/" },
+          { name: strings.breadcrumbs.services, path: "/services" },
+          { name: strings.breadcrumbs.support, path: "/services/support" },
+          { name: strings.breadcrumbs.thankYou },
         ]}
       />
       <PageHero
-        eyebrow="Request sent"
-        title="Thank you!"
-        teaser="We've received your message and will be in touch shortly. In the meantime, explore the Hot Chocolate documentation or ask the community in Slack."
+        eyebrow={strings.eyebrow}
+        title={strings.heading}
+        teaser={strings.teaser}
       />
       <div className="flex flex-wrap justify-center gap-4 pb-16">
-        <SolidButton href="/docs/hotchocolate">
-          Explore Hot Chocolate docs
-        </SolidButton>
+        <SolidButton href="/docs/hotchocolate">{strings.docs}</SolidButton>
         <OutlineButton href="https://slack.chillicream.com/">
-          Join community Slack
+          {strings.slack}
         </OutlineButton>
       </div>
     </>

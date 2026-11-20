@@ -1,3 +1,4 @@
+// sourceHash: 5a69e07efbea41b2
 import type source from "./DocsPageActions.strings";
 
 export default {

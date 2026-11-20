@@ -90,6 +90,26 @@ export function isSharedPublicPath(path) {
 }
 
 /**
+ * Public URL of a locale's sitemap, or `null` for a locale that is not
+ * published. The sitemap of a site under a prefix is served from the root of
+ * the origin as `sitemap-<locale>.xml`, because a sitemap covers the URLs
+ * below its own directory and the root page of that site is not below it.
+ *
+ * @param {Locale} locale
+ * @param {Record<Locale, string | null>} urls
+ */
+export function sitemapUrl(locale, urls) {
+  const url = urls[locale];
+  if (url === null) {
+    return null;
+  }
+  const { origin, pathname } = new URL(url);
+  return pathname === "/"
+    ? `${origin}/sitemap.xml`
+    : `${origin}/sitemap-${locale}.xml`;
+}
+
+/**
  * Origins that authored content uses for absolute links into the site.
  */
 export const SOURCE_ORIGINS = Object.freeze([

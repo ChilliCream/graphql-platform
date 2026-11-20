@@ -24,6 +24,7 @@
     "test:indexnow": "node --test scripts/indexnow.test.mjs",
     "test:benchmarks": "node --test tests/benchmarks/*.test.mjs",
     "test:i18n": "node --test tests/i18n/*.test.mjs",
+    "i18n:stamp": "node scripts/i18n/stamp-translation.mjs",
     "ci-local": "bash start-optimized.sh",
     "lint": "eslint",
     "format": "prettier --write .",

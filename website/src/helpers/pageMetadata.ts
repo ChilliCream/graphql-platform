@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { SITE_NAME, TWITTER_HANDLE } from "@/src/helpers/site";
+import { toAbsoluteUrl } from "@/src/helpers/siteUrl";
 
 interface PageMetadataInput {
   /**
@@ -36,15 +37,18 @@ export function pageMetadata({
   absoluteTitle = false,
 }: PageMetadataInput): Metadata {
   const socialTitle = absoluteTitle ? title : `${title} - ${SITE_NAME}`;
+  // Absolute, so the root page of a site under a prefix gets the same URL
+  // here as in its sitemap and its links.
+  const url = toAbsoluteUrl(path);
 
   return {
     title: absoluteTitle ? { absolute: title } : title,
     description,
-    alternates: { canonical: path },
+    alternates: { canonical: url },
     openGraph: {
       type: "website",
       siteName: SITE_NAME,
-      url: path,
+      url,
       title: socialTitle,
       description,
     },

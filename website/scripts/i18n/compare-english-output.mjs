@@ -49,8 +49,9 @@ const ALLOWED_ADDITIONS = [
 
 const HASHED_ASSET = /\/_next\/static\/(chunks|media)\/[^"'\\\s)]+/g;
 const PAYLOAD_CHUNK = /self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)/g;
-const PAYLOAD_ROW_ID = /^[0-9a-f]+:/gm;
 const PAYLOAD_REFERENCE = /"\$([A-Z@]?)[0-9a-f]+(?=[":])/g;
+const HIGHLIGHTED_CODE = /^<pre class="shiki/;
+const TAG = /<[^>]+>/g;
 
 function readBuildId(outputRoot) {
   const staticRoot = path.join(outputRoot, "_next", "static");
@@ -99,8 +100,9 @@ function maskBuild(html, buildId) {
 function renderedMarkup(maskedHtml, removeAdditions, plainCodeBlocks) {
   const document = parse(maskedHtml, { comment: true });
   if (plainCodeBlocks) {
+    // The parser keeps the content of <pre> as raw text.
     for (const block of document.querySelectorAll("pre.shiki")) {
-      block.textContent = block.textContent;
+      block.textContent = block.textContent.replace(TAG, "");
     }
   }
   if (removeAdditions) {
@@ -135,18 +137,46 @@ function renderedMarkup(maskedHtml, removeAdditions, plainCodeBlocks) {
 /**
  * The rows of a page's React payload with their ids and the references to
  * them masked, sorted. Equal for two renderings that differ only in the
- * order the rows were emitted.
+ * order the rows were emitted. A row is `<id>:<body>` up to a line break, or
+ * `<id>:T<length>,<text>` with a text of that many bytes and no line break
+ * after it. Hint rows have an empty id.
  */
-function payloadRows(maskedHtml) {
-  const payload = [...maskedHtml.matchAll(PAYLOAD_CHUNK)]
-    .map((match) => JSON.parse(match[1]))
-    .join("");
-  return payload
-    .replace(PAYLOAD_ROW_ID, "ID:")
-    .replace(PAYLOAD_REFERENCE, '"$$$1ID')
-    .split("\n")
-    .sort()
-    .join("\n");
+function payloadRows(maskedHtml, plainCodeBlocks) {
+  const payload = Buffer.from(
+    [...maskedHtml.matchAll(PAYLOAD_CHUNK)]
+      .map((match) => JSON.parse(match[1]))
+      .join(""),
+  );
+  const rows = [];
+  let offset = 0;
+  while (offset < payload.length) {
+    const colon = payload.indexOf(":", offset);
+    if (
+      colon === -1 ||
+      !/^[0-9a-f]*$/.test(payload.toString("utf8", offset, colon))
+    ) {
+      rows.push(payload.toString("utf8", offset));
+      break;
+    }
+    if (payload[colon + 1] === "T".charCodeAt(0)) {
+      const comma = payload.indexOf(",", colon);
+      const end =
+        comma + 1 + parseInt(payload.toString("utf8", colon + 2, comma), 16);
+      const text = payload.toString("utf8", comma + 1, end);
+      rows.push(
+        `ID:T,${plainCodeBlocks && HIGHLIGHTED_CODE.test(text) ? text.replace(TAG, "") : text}`,
+      );
+      offset = end;
+    } else {
+      const lineBreak = payload.indexOf("\n", colon);
+      const end = lineBreak === -1 ? payload.length : lineBreak;
+      rows.push(
+        `ID:${payload.toString("utf8", colon + 1, end).replace(PAYLOAD_REFERENCE, '"$$$1ID')}`,
+      );
+      offset = end + 1;
+    }
+  }
+  return rows.sort().join("\n");
 }
 
 function firstDifference(baseline, current) {
@@ -205,22 +235,22 @@ for (const file of baselineFiles) {
   }
   const baselineMarkup = renderedMarkup(baseline, additions, false);
   const currentMarkup = renderedMarkup(current, additions, false);
-  if (baselineMarkup !== currentMarkup) {
-    if (
-      renderedMarkup(baseline, additions, true) ===
+  // Code blocks are reduced to their text only for a page whose markup
+  // differs, and such a page is reported.
+  const plainCodeBlocks = baselineMarkup !== currentMarkup;
+  if (
+    plainCodeBlocks &&
+    renderedMarkup(baseline, additions, true) !==
       renderedMarkup(current, additions, true)
-    ) {
-      highlighting.push(file);
-    } else {
-      problems.push(
-        `markup differs: ${file}\n${firstDifference(baselineMarkup, currentMarkup)}`,
-      );
-    }
+  ) {
+    problems.push(
+      `markup differs: ${file}\n${firstDifference(baselineMarkup, currentMarkup)}`,
+    );
     continue;
   }
   if (!additions) {
-    const baselineRows = payloadRows(baseline);
-    const currentRows = payloadRows(current);
+    const baselineRows = payloadRows(baseline, plainCodeBlocks);
+    const currentRows = payloadRows(current, plainCodeBlocks);
     if (baselineRows !== currentRows) {
       problems.push(
         `payload differs: ${file}\n${firstDifference(baselineRows, currentRows)}`,
@@ -228,7 +258,11 @@ for (const file of baselineFiles) {
       continue;
     }
   }
-  reordered++;
+  if (plainCodeBlocks) {
+    highlighting.push(file);
+  } else {
+    reordered++;
+  }
 }
 for (const file of currentFiles) {
   problems.push(`added: ${file}`);

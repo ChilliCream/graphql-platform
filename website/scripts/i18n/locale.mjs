@@ -5,9 +5,10 @@
 //   node scripts/i18n/locale.mjs dev <locale>
 //
 // Every origin has its own output directory. A locale under a prefix of the
-// English origin lands in `out/<prefix>/`, next to the English site, and drops
-// its copy of the `public/` files. A locale on an origin of its own lands in
-// `out-<locale>/`. docs/website-i18n.md describes the whole pipeline.
+// English origin lands in `out/<prefix>/`, next to the English site, without
+// a copy of the `public/` files and with its sitemap at the root of `out/`. A
+// locale on an origin of its own lands in `out-<locale>/`.
+// docs/website-i18n.md describes the whole pipeline.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -16,18 +17,21 @@ import process from "node:process";
 import { fileURLToPath } from "node:url";
 import {
   DEFAULT_LOCALE,
-  SHARED_PUBLIC_DIRECTORIES,
   isLocale,
   resolveSite,
   resolveSiteUrls,
 } from "../../src/i18n/config.mjs";
+import {
+  finishPrefixedSite,
+  loadEnvironment,
+  removeObsoleteOutput,
+} from "./outputs.mjs";
 
 const PROJECT_ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "..",
   "..",
 );
-const PUBLIC_ROOT = path.join(PROJECT_ROOT, "public");
 const NEXT_BIN = createRequire(import.meta.url).resolve("next/dist/bin/next");
 
 // Each locale's dev server has its own port, so both can be linked to each
@@ -49,41 +53,25 @@ function next(args) {
   }
 }
 
-/**
- * Removes the files Next.js copied from `public/` into a prefixed site. They
- * are served from the root of the origin, where the English build put them.
- */
-function removeSharedFiles(siteRoot) {
-  for (const entry of fs.readdirSync(PUBLIC_ROOT, { withFileTypes: true })) {
-    if (
-      entry.isDirectory() &&
-      !SHARED_PUBLIC_DIRECTORIES.includes(entry.name)
-    ) {
-      fail(
-        `public/${entry.name} is not listed in SHARED_PUBLIC_DIRECTORIES ` +
-          `(src/i18n/config.mjs). Add it, so URLs into it resolve at the root of the origin.`,
-      );
-    }
-    fs.rmSync(path.join(siteRoot, entry.name), {
-      recursive: true,
-      force: true,
-    });
-  }
-  // Crawlers read robots.txt only at the root of an origin.
-  fs.rmSync(path.join(siteRoot, "robots.txt"), { force: true });
-}
-
 function build(locale) {
-  if (resolveSiteUrls()[locale] === null) {
+  // The `.env*` files are loaded here, before the site is resolved, and the
+  // build inherits the result. The script and Next.js then agree on the
+  // switch, the layout and the output directory.
+  loadEnvironment(PROJECT_ROOT, false);
+
+  const published = resolveSiteUrls()[locale] !== null;
+  process.env.NEXT_PUBLIC_SITE_LOCALE = locale;
+  const site = published ? resolveSite() : null;
+  if (locale !== DEFAULT_LOCALE) {
+    removeObsoleteOutput(PROJECT_ROOT, locale, site);
+  }
+  if (site === null) {
     console.log(
       `[i18n] The locale "${locale}" is not published, skipping its build.`,
     );
     return;
   }
 
-  process.env.NEXT_PUBLIC_SITE_LOCALE = locale;
-  const site = resolveSite();
-  const siteRoot = path.join(PROJECT_ROOT, site.outputDirectory);
   // A site under a prefix is exported into the output of the site at the
   // root of its origin, which recreates that directory when it is built.
   if (
@@ -99,11 +87,12 @@ function build(locale) {
   next(["build"]);
 
   if (site.basePath) {
-    removeSharedFiles(siteRoot);
+    finishPrefixedSite(PROJECT_ROOT, site);
   }
 }
 
 function dev(locale) {
+  loadEnvironment(PROJECT_ROOT, true);
   process.env.NEXT_PUBLIC_SITE_LOCALE = locale;
   process.env.NEXT_PUBLIC_PUBLISH_ZH_CN = "true";
   // Each dev server serves its locale from the root of its own origin.
