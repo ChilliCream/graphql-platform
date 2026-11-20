@@ -204,6 +204,10 @@ jobs:
         run: npm run test:validator
         working-directory: website
 
+      - name: I18n Contract Tests
+        run: npm run test:i18n
+        working-directory: website
+
       - name: Build Website Image
         run: docker build -f Dockerfile -t website-seo:${{ github.run_id }} .
         working-directory: website

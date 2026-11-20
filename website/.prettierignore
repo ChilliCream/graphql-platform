@@ -4,6 +4,7 @@
 
 # Build and generated output
 .next/
+.next-*/
 out/
 build/
 coverage/

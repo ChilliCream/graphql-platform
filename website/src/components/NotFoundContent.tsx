@@ -1,4 +1,5 @@
 import Link from "next/link";
+import strings from "./NotFoundContent.strings";
 
 type SecondaryLink = {
   href: string;
@@ -23,18 +24,17 @@ export function NotFoundContent({ secondary = null }: NotFoundContentProps) {
   return (
     <div className="flex min-h-[calc(100vh-72px)] flex-col items-center justify-start px-6 pt-16 pb-16 text-center sm:pt-24">
       <div className="border-cc-card-border text-cc-ink-dim flex aspect-3/2 w-75 max-w-full items-center justify-center rounded-xl border border-dashed text-sm font-medium sm:w-90">
-        [illustration here]
+        {strings.illustration}
       </div>
 
       <p className="text-cc-ink-dim mt-8 font-mono text-sm font-semibold tracking-[0.3em] uppercase">
-        Error 404
+        {strings.eyebrow}
       </p>
       <h1 className="text-cc-ink mt-3 text-4xl font-bold tracking-tight sm:text-5xl">
-        Well, that&apos;s a spill.
+        {strings.title}
       </h1>
       <p className="text-cc-ink-dim mt-4 max-w-md text-base leading-7">
-        We knocked this page over and the drink went everywhere. Whatever you
-        were looking for isn&apos;t here anymore.
+        {strings.body}
       </p>
 
       <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
@@ -42,7 +42,7 @@ export function NotFoundContent({ secondary = null }: NotFoundContentProps) {
           href="/"
           className="border-cc-cta bg-cc-cta text-cc-ink hover:bg-cc-cta-hover inline-flex h-11 items-center rounded-md border-2 px-7 text-sm font-medium no-underline transition-colors"
         >
-          Take me home
+          {strings.home}
         </Link>
         {secondary ? (
           <Link

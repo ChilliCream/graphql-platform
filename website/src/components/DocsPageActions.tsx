@@ -6,6 +6,7 @@ import { CheckIcon } from "@/src/icons/Check";
 import { ShareIcon } from "@/src/icons/Share";
 import { WarningIcon } from "@/src/icons/Warning";
 import { ClipboardButton } from "./ClipboardButton";
+import strings from "./DocsPageActions.strings";
 
 type ShareStatus = "idle" | "shared" | "copied" | "error";
 
@@ -30,12 +31,12 @@ export function DocsPageActions({
 
   const shareLabel =
     shareStatus === "shared"
-      ? "Shared"
+      ? strings.shared
       : shareStatus === "copied"
-        ? "Link copied"
+        ? strings.linkCopied
         : shareStatus === "error"
-          ? "Could not share"
-          : "Share";
+          ? strings.shareFailed
+          : strings.share;
 
   const handleShare = async () => {
     window.clearTimeout(resetTimer.current);
@@ -71,14 +72,14 @@ export function DocsPageActions({
     <div
       role="group"
       className="flex flex-wrap items-center gap-2 print:hidden"
-      aria-label="Document actions"
+      aria-label={strings.groupLabel}
     >
       <ClipboardButton
         sourceUrl={markdownUrl}
         fallbackValue={fallbackMarkdown}
-        label="Copy as Markdown"
-        copiedLabel="Markdown copied"
-        errorLabel="Could not copy Markdown"
+        label={strings.copyMarkdown}
+        copiedLabel={strings.markdownCopied}
+        errorLabel={strings.copyMarkdownFailed}
         analyticsEventName="copy_docs_markdown"
         showLabel
         className={ACTION_CLASS_NAME}

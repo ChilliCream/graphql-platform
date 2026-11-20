@@ -1,60 +1,34 @@
+import { isSharedPublicPath } from "@/src/i18n/config.mjs";
+import { SITE } from "@/src/i18n/locale";
+
 /**
- * Canonical, absolute base URL of the site (no trailing slash). Used for
- * `metadataBase`, so it drives every absolute `og:url` / `og:image` / canonical
- * link.
- *
- * Resolution order:
- * 1. `NEXT_PUBLIC_SITE_URL` (preview/staging deployments).
- * 2. The local dev origin while running `next dev`, so links point at localhost
- *    instead of production (port matches the `dev` script's `-p 3002`).
- * 3. The production site.
+ * Absolute base URL of the site this build produces (no trailing slash). Used
+ * for `metadataBase`, so it drives every absolute `og:url` / `og:image` /
+ * canonical link. It is an origin for a site served from the root, and carries
+ * the locale prefix otherwise (`https://chillicream.com/zh-cn`).
  */
-function resolveSiteUrl(): string {
-  const configured = process.env.NEXT_PUBLIC_SITE_URL;
-  const value =
-    configured ??
-    (process.env.NODE_ENV === "development"
-      ? `http://localhost:${process.env.PORT ?? 3002}`
-      : "https://chillicream.com");
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    throw new Error(
-      `NEXT_PUBLIC_SITE_URL must be a valid absolute URL. Received: ${JSON.stringify(value)}`,
-    );
-  }
+export const SITE_URL = SITE.url;
 
-  if (!/^https?:$/.test(url.protocol)) {
-    throw new Error(
-      `NEXT_PUBLIC_SITE_URL must use http or https. Received: ${JSON.stringify(value)}`,
-    );
-  }
-  if (
-    url.username ||
-    url.password ||
-    url.pathname !== "/" ||
-    url.search ||
-    url.hash
-  ) {
-    throw new Error(
-      `NEXT_PUBLIC_SITE_URL must be an origin without credentials, a path, a query, or a fragment. Received: ${JSON.stringify(value)}`,
-    );
-  }
-
-  return url.origin;
-}
-
-export const SITE_URL = resolveSiteUrl();
+/** Origin of the site. The files of `public/` are served from its root. */
+export const SITE_ORIGIN = SITE.origin;
 
 /**
- * Turns a path into an absolute URL against {@link SITE_URL}. Root-relative
- * paths (`/foo`) are resolved against the site origin. Absolute and
+ * Turns a path into an absolute URL. Root-relative page paths (`/foo`) are
+ * resolved against {@link SITE_URL}, and root-relative paths of `public/` files
+ * (`/images/foo.png`) against {@link SITE_ORIGIN}. Absolute and
  * protocol-relative URLs are normalized to fully-qualified HTTP(S) URLs.
  */
 export function toAbsoluteUrl(pathOrUrl: string): string {
   if (/^\/\//.test(pathOrUrl)) {
     return new URL(`${new URL(SITE_URL).protocol}${pathOrUrl}`).href;
   }
-  return new URL(pathOrUrl, `${SITE_URL}/`).href;
+  if (!pathOrUrl.startsWith("/")) {
+    return new URL(pathOrUrl, `${SITE_URL}/`).href;
+  }
+  if (isSharedPublicPath(pathOrUrl)) {
+    return new URL(`${SITE_ORIGIN}${pathOrUrl}`).href;
+  }
+  // The root page of a site served under a prefix is the prefix itself.
+  const pagePath = pathOrUrl.replace(/^\/(?=$|[?#])/, "");
+  return new URL(`${SITE_URL}${pagePath}`).href;
 }

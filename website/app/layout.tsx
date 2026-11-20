@@ -15,6 +15,7 @@ import {
   TWITTER_HANDLE,
 } from "@/src/helpers/site";
 import { SITE_URL } from "@/src/helpers/siteUrl";
+import { LANGUAGE_TAG } from "@/src/i18n/locale";
 
 const josefinSans = Josefin_Sans({
   subsets: ["latin"],
@@ -69,7 +70,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${josefinSans.variable} font-sans`}>
+    <html lang={LANGUAGE_TAG} className={`${josefinSans.variable} font-sans`}>
       <head>
         <link rel="preconnect" href="https://consent.cookiebot.com" />
         <link rel="preconnect" href="https://consentcdn.cookiebot.com" />

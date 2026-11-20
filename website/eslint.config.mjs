@@ -13,6 +13,7 @@ const eslintConfig = defineConfig([
     "test-results/**",
     // Default ignores of eslint-config-next:
     ".next/**",
+    ".next-*/**",
     "out/**",
     "build/**",
     "storybook-static/**",
@@ -32,6 +33,14 @@ const eslintConfig = defineConfig([
         "warn",
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
       ],
+    },
+  },
+  {
+    // A string set is the default export of its module and nothing else, so
+    // a name for the object adds nothing (see docs/website-i18n.md).
+    files: ["**/*.strings.ts", "**/*.strings.*.ts"],
+    rules: {
+      "import/no-anonymous-default-export": "off",
     },
   },
 ]);
