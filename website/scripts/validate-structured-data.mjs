@@ -1,10 +1,17 @@
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "node-html-parser";
 import {
+  DEFAULT_LOCALE,
+  readEnvironment,
+  resolveSite,
+} from "../src/i18n/config.mjs";
+import {
   findUncoveredRoutes,
   isNotFoundRoute,
-  listBuiltRoutes,
+  listSiteRoutes,
 } from "./built-pages.mjs";
+import { loadEnvironment } from "./i18n/outputs.mjs";
 import { parseSitemapUrls } from "./parse-sitemap.mjs";
 import {
   headingSkips,
@@ -23,7 +30,7 @@ const baseUrl = new URL(
 const warningLimit = args.includes("--all-warnings")
   ? Number.POSITIVE_INFINITY
   : undefined;
-const OUTPUT_ROOT = fileURLToPath(new URL("../out", import.meta.url));
+const PROJECT_ROOT = fileURLToPath(new URL("..", import.meta.url));
 const LLMS_CATALOGS = [
   ["/docs", "/docs/llms.txt"],
   ["/blog", "/blog/llms.txt"],
@@ -853,16 +860,20 @@ async function validateLlmsCatalogCoverage() {
 }
 
 async function validateBuiltPageCoverage() {
+  // The inventory is the English site. The site of another locale under a
+  // prefix of the same output has its own checks (i18n:check-output).
+  loadEnvironment(PROJECT_ROOT, false);
+  const site = resolveSite({ ...readEnvironment(), locale: DEFAULT_LOCALE });
   let routes;
   try {
-    routes = await listBuiltRoutes(OUTPUT_ROOT);
+    routes = await listSiteRoutes(PROJECT_ROOT, site);
   } catch (error) {
     if (error?.code !== "ENOENT") {
       throw error;
     }
     report.warn(
       "coverage-skipped",
-      `built page coverage not checked because ${OUTPUT_ROOT} does not exist`,
+      `built page coverage not checked because ${path.join(PROJECT_ROOT, site.outputDirectory)} does not exist`,
     );
     return;
   }

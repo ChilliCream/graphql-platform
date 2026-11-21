@@ -18,7 +18,7 @@ The website in `website/` is built once per locale. English is the source locale
 | Glossary and style guide (draft)                                                                                                                                 | Built   |
 | `structure.yaml` titles, title languages in sidebars and tables of contents, English share cards, `i18n:check` in the build and in CI                            | Built   |
 | `RouteBody`, notice, indexable route inventory, `routeAlternates`, Chinese sitemap, `i18n:check-output`                                                          | Built   |
-| nginx, Dockerfile, workflows                                                                                                                                     | Slice 3 |
+| nginx, Dockerfile, workflows, `check-nginx`                                                                                                                      | Built   |
 | `i18n:sync`, string sets of the remaining chrome, language switcher                                                                                              | Slice 4 |
 | `hreflang`, `og:locale`, `inLanguage`, robots, RSS                                                                                                               | Slice 5 |
 | Chinese typography, third parties, search                                                                                                                        | Slice 6 |
@@ -359,7 +359,9 @@ nginx serves a prerendered 404 document (`/404`, `/docs/404`, `/docs/<product>/4
 ## Routes that redirect
 
 - A page that only redirects (`app/(content)/platform/continuous-integration/page.tsx`) is exported in both locales. `REDIRECT_ROUTES` in `src/i18n/translations.mjs` lists these routes. They are not in a sitemap, do not use `RouteBody` and have no translation status.
-- nginx answers every redirect of `nginx/conf.d/redirects.conf` under `/zh-cn/` as well, to the target under `/zh-cn/`. A rule whose target is `/` goes to `/zh-cn`. The prefixed rules are generated from that file when the image is built with a Chinese site in the web root. `redirects.conf` stays the only file to edit, and every rule in it starts with `^/` and targets a root-relative path. The build reads the same file for links of translations.
+- nginx answers every redirect of `nginx/conf.d/redirects.conf` under `/zh-cn/` as well, to the target under `/zh-cn/`. A rule whose target is `/` goes to `/zh-cn`. A rule whose target is a file of `public/` keeps its target, because those files are served from the root of the origin (`/zh-cn/img/projects/x.svg` goes to `/resources/x.png`).
+- The prefixed rules are generated from that file with `nginx/zh-cn/redirects.sed` when the image is built with a Chinese site in the web root. `redirects.conf` stays the only file to edit. Every rule in it starts with `^/` and targets a root-relative path, and a target ends in a file extension exactly when it is a file of `public/`, which is how the generator tells the two apart. `npm run test:i18n` checks both and the generated rules. The build reads the same file for links of translations.
+- The prefixed rules are included before `redirects.conf`. Its last rule strips a trailing slash from every path and would otherwise add a hop to a prefixed redirect.
 - `/zh-cn/` redirects permanently to `/zh-cn`, the one URL of the Chinese home page.
 
 ## Typography
@@ -400,10 +402,10 @@ NEXT_PUBLIC_SITE_URL=https://chillicream.com NEXT_PUBLIC_PUBLISH_ZH_CN=true npm 
 | `generate:indexnow-manifest` | Manifest of the English origin.                                                 |
 
 - The English build always runs first, because it recreates `out/`. `build:zh-cn` fails for a prefixed site when `out/index.html` is missing, and for a missing chrome string set.
-- Both builds use `.next/` for build artifacts and cannot run at the same time.
+- Both builds use `.next/` for build artifacts and cannot run at the same time. Each one prints how long it took (`[i18n] Built the "zh-cn" site into out/zh-cn/ in 14.1 s.`).
 - With `NEXT_PUBLIC_SITE_URL_ZH_CN=https://chillicream.cn` the same command writes `out/` for the English origin and `out-zh-cn/` for the Chinese origin, each a complete site.
 - `node scripts/i18n/compare-english-output.mjs <baseline out> [<out>] [--additions]` compares the English pages of `out/` with an earlier build. Without `--additions` (switch off) a page must be the same page, apart from the build id, hashed asset names and the hash Next.js appends to the URL of a share-card image. With `--additions` (switch on) the markup in `ALLOWED_ADDITIONS` is removed first.
-- `npm run i18n:check-output` (`scripts/i18n/check-output.mjs`) reads the built output and verifies what this document states. It loads the `.env` files like the build and takes directories, sitemaps and URLs from `resolveSite()`, so it checks the prefixed and the standalone layout alike. The publish workflow runs it between the build and the image (Slice 3).
+- `npm run i18n:check-output` (`scripts/i18n/check-output.mjs`) reads the built output and verifies what this document states. It loads the `.env` files like the build and takes directories, sitemaps and URLs from `resolveSite()`, so it checks the prefixed and the standalone layout alike. The publish workflow runs it between the build and the image.
   - Chinese not published: no output of either Chinese layout exists, and the English sitemap and every English page name no path under `/zh-cn`, no `hreflang`, no `og:locale:alternate` and no language switcher.
   - Chinese published: no output of the layout that is not configured exists, and the Chinese site has exactly the routes of the English site (`listSiteRoutes()` in `scripts/built-pages.mjs`).
   - Every Chinese page has `<html lang="zh-CN">`. A route of `REDIRECT_ROUTES` is a redirect page and is exempt from this and the rest. A 404 document shows no notice and is exempt from the rest.
@@ -423,17 +425,55 @@ The Chinese dev server serves a standalone site at the root of its port, whateve
 
 ### Tests and CI
 
-`npm run test:i18n` runs the node tests in `tests/i18n/`. CI runs them and `i18n:check`. It builds with the switch on, then with the switch off in the same workspace, and runs `i18n:check-output` after each, so the second run proves that the Chinese output of the first is removed. `validate:structured-data` covers the English routes, and `i18n:check-output` and `check-nginx` cover the Chinese ones. The publish, origin and indexing variables are set for the whole job, so the build and every check after it resolve the same site.
+`npm run test:i18n` runs the node tests in `tests/i18n/`. CI (`website-tests` in `.github/workflows/ci.yml`) runs them and `i18n:check`, and builds twice in one workspace:
+
+1. With the switch on: `npm run build`, `i18n:check-output`, the image, and `validate:structured-data` and `check-nginx` against its container.
+2. With the switch off, after leaving an `out-zh-cn/` behind: `npm run build` and `i18n:check-output`, which proves that the Chinese output of the first build and of a standalone build is removed. The image of this output gets the same container checks, and the visual tests run as before.
+
+`validate:structured-data` covers the English routes (its inventory is `listSiteRoutes()` of the English site), and `i18n:check-output` and `check-nginx` cover the Chinese ones. The origin and the indexing policy (`NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_NOINDEX`) are set for the whole job and the switch for every step of a phase, so a build and every check after it resolve the same site. The job summary lists the duration of each locale's build and the size of both images.
+
+The publish workflow sets `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SITE_URL_ZH_CN`, `NEXT_PUBLIC_PUBLISH_ZH_CN` (the repository variable of that name) and `NEXT_PUBLIC_NOINDEX` for the whole job.
 
 ## nginx and Docker
 
-The image serves one output directory, which is one origin. The Dockerfile takes two build arguments: `OUTPUT_DIRECTORY` (default `out`) and `MARKDOWN_SIDECARS` (default `on`). With `off`, which the standalone Chinese image uses, nginx does not probe Markdown sidecars and sends no canonical or discovery `Link` header at all.
+The image serves one output directory, which is one origin. The Dockerfile takes two build arguments:
 
-For the prefixed site the configuration repeats, under `/zh-cn/`, what it does at the root:
+| Argument            | Default | Meaning                                                                                                                          |
+| ------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `OUTPUT_DIRECTORY`  | `out`   | The output directory that becomes the web root.                                                                                  |
+| `MARKDOWN_SIDECARS` | `on`    | `off` is for a site without sidecars: nginx probes none and sends no canonical or discovery `Link` header and no `Vary: Accept`. |
 
-- the same caching and content types: immutable for `/zh-cn/_next/static/`, revalidation for pages, the manifest type for `/zh-cn/manifest.webmanifest`, `noindex` for the `.txt` payloads of client navigation,
+```bash
+docker build -f Dockerfile -t website .
+docker build -f Dockerfile -t website-zh-cn --build-arg OUTPUT_DIRECTORY=out-zh-cn --build-arg MARKDOWN_SIDECARS=off .
+```
+
+The first image is the English origin, with the Chinese site under `/zh-cn` when `out/` has it. The second is the Chinese site on an origin of its own.
+
+| File                               | Role                                                                                                                 |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `nginx/conf.d/default.conf`        | The server and the locations of the site at the root.                                                                |
+| `nginx/conf.d/redirects.conf`      | The redirects. The only file to edit for a redirect.                                                                 |
+| `nginx/markdown-sidecars/on.conf`  | The variables of Markdown negotiation: the probed suffix, the canonical and discovery `Link` values, `Vary`.         |
+| `nginx/markdown-sidecars/off.conf` | The same variables, empty. The image build copies one of the two.                                                    |
+| `nginx/zh-cn/locations.conf`       | The locations of the Chinese site under `/zh-cn`. The image build removes it when the web root has no `zh-cn/`.      |
+| `nginx/zh-cn/redirects.sed`        | Derives the redirects under `/zh-cn/` from `redirects.conf`. The image build runs it when the web root has `zh-cn/`. |
+
+- `default.conf` includes the two files of the Chinese site with a mask, so an image without `zh-cn/` has neither and answers every path as before this work. The image build ends with `nginx -t`, so a rule that does not parse fails the build of the image.
+- A header that depends on sidecars is written with a variable (`add_header Link $md_canonical_link always;`). nginx omits a header whose value is empty.
+
+For the prefixed site, `nginx/zh-cn/locations.conf` repeats, under `/zh-cn/`, what `default.conf` does at the root:
+
+- the same caching and content types: immutable for `/zh-cn/_next/static/` and other assets, revalidation for pages, the manifest type for `/zh-cn/manifest.webmanifest`, `noindex` for the `.txt` payloads and `__next.*` segment files of client navigation,
 - the redirects (see Routes that redirect),
-- the prerendered 404 documents: `/zh-cn/docs/<product>/404.html`, `/zh-cn/docs/404.html`, `/zh-cn/blog/404.html`, `/zh-cn/comparison/404.html` and `/zh-cn/404.html` for every other path under `/zh-cn/`,
+- the prerendered 404 documents: `/zh-cn/docs/<product>/404.html`, then `/zh-cn/docs/404.html`, then `/zh-cn/404.html` for docs, `/zh-cn/blog/404.html` and `/zh-cn/comparison/404.html` for those sections, and `/zh-cn/404.html` for every other path under `/zh-cn/`, including a missing asset or payload,
 - the root page `/zh-cn`, served from `/zh-cn/index.html` without a redirect.
 
-Chinese paths are never negotiated to Markdown and get no canonical `Link` header, because the Chinese site has no sidecars.
+Chinese paths are never negotiated to Markdown and get no canonical `Link` header, because the Chinese site has no sidecars. A change to a location of `default.conf` that applies to pages, payloads or assets is repeated in `locations.conf`.
+
+`node scripts/i18n/check-nginx.mjs <base URL> [--standalone]` checks a running container. It resolves the sites from the environment like the build and reads the output on disk for what to request and what to expect.
+
+- Without `--standalone` the container serves `out/`: the English site and, when it is published under a prefix, the Chinese site. With `--standalone` it serves `out-zh-cn/` of a Chinese site on an origin of its own.
+- Direct requests, never following a redirect: pages, the manifest, a payload and a segment file, an asset and an image, each 404 document (the body must be the file of the output), redirects of every section of `redirects.conf` with their `Location`, and `Accept: text/markdown` on a docs page. A response has no `Link` header unless the check names one, so a Chinese site sends none.
+- Chinese coverage: every URL of the Chinese sitemap answers 200 with itself as canonical URL. A sample of pages that are not translated names an English URL as canonical, and that page answers 200 (in the container, or exists in `out/` for a standalone site).
+- Client navigation in Chromium from the root page of each site: a click on a header link and back. Every `.txt` and `__next.` response has status 200, the document is not replaced, and the address is the start page again.

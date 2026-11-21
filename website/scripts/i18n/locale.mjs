@@ -93,11 +93,16 @@ function build(locale) {
     );
   }
 
+  const start = performance.now();
   next(["build"]);
 
   if (site.basePath) {
     finishPrefixedSite(PROJECT_ROOT, site);
   }
+  const seconds = ((performance.now() - start) / 1000).toFixed(1);
+  console.log(
+    `[i18n] Built the "${locale}" site into ${site.outputDirectory}/ in ${seconds} s.`,
+  );
 }
 
 function dev(locale) {

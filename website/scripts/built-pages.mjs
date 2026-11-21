@@ -13,10 +13,6 @@ export function routeForBuiltHtml(relativePath) {
   return route.endsWith("/index") ? route.slice(0, -"/index".length) : route;
 }
 
-export async function listBuiltRoutes(outputRoot) {
-  return listRoutes(outputRoot, []);
-}
-
 /**
  * The routes of one site, from its output directory. A directory at the root
  * of that directory that is named after another locale holds the site of
@@ -26,13 +22,10 @@ export async function listBuiltRoutes(outputRoot) {
  * @param {import("../src/i18n/config.mjs").Site} site
  */
 export async function listSiteRoutes(projectRoot, site) {
-  return listRoutes(
-    path.join(projectRoot, site.outputDirectory),
-    Object.keys(LOCALES).filter((locale) => locale !== site.locale),
+  const outputRoot = path.join(projectRoot, site.outputDirectory);
+  const skippedRootDirectories = Object.keys(LOCALES).filter(
+    (locale) => locale !== site.locale,
   );
-}
-
-async function listRoutes(outputRoot, skippedRootDirectories) {
   const routes = [];
   const pending = [outputRoot];
   while (pending.length > 0) {

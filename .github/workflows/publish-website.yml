@@ -16,6 +16,13 @@ permissions:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-26.04
+    # The site is resolved from these variables by the build and by every step
+    # after it, so they are set for the whole job.
+    env:
+      NEXT_PUBLIC_SITE_URL: "https://chillicream.com"
+      NEXT_PUBLIC_SITE_URL_ZH_CN: "https://chillicream.com/zh-cn"
+      NEXT_PUBLIC_PUBLISH_ZH_CN: ${{ vars.NEXT_PUBLIC_PUBLISH_ZH_CN }}
+      NEXT_PUBLIC_NOINDEX: "false"
 
     steps:
       - name: Checkout
@@ -89,13 +96,16 @@ jobs:
         run: npm run build
         working-directory: website
         env:
-          NEXT_PUBLIC_SITE_URL: "https://chillicream.com"
           NEXT_PUBLIC_ALGOLIA_APP_ID: ${{ vars.NEXT_PUBLIC_ALGOLIA_APP_ID }}
           NEXT_PUBLIC_ALGOLIA_API_KEY: ${{ secrets.NEXT_PUBLIC_ALGOLIA_API_KEY }}
           NEXT_PUBLIC_ALGOLIA_INDEX: ${{ vars.NEXT_PUBLIC_ALGOLIA_INDEX }}
           NEXT_PUBLIC_COOKIEBOT_CBID: ${{ secrets.NEXT_PUBLIC_COOKIEBOT_CBID }}
           NEXT_PUBLIC_GA_MEASUREMENT_ID: ${{ secrets.NEXT_PUBLIC_GA_MEASUREMENT_ID }}
           NEXT_PUBLIC_GTM_ID: ${{ secrets.NEXT_PUBLIC_GTM_ID }}
+
+      - name: Check Built Output
+        run: npm run i18n:check-output
+        working-directory: website
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1

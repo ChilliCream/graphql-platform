@@ -141,6 +141,13 @@ jobs:
     needs: check-changes
     if: needs.check-changes.outputs.website_changes == 'true'
     runs-on: ubuntu-26.04
+    # The origin and the indexing policy hold for the whole job, so every build
+    # and every check after it resolve the same site. The job builds twice in
+    # one workspace: with the Chinese locale published, then without it. The
+    # steps of each phase set NEXT_PUBLIC_PUBLISH_ZH_CN.
+    env:
+      NEXT_PUBLIC_SITE_URL: "https://chillicream.com"
+      NEXT_PUBLIC_NOINDEX: "false"
     steps:
       - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -200,9 +207,86 @@ jobs:
         run: npm run i18n:check
         working-directory: website
 
-      - name: Build
-        run: npm run build
+      - name: Build With Chinese
+        shell: bash
+        run: |
+          npm run build 2>&1 | tee "$RUNNER_TEMP/website-build-zh-cn.log"
+          {
+            echo "### Website with Chinese"
+            grep -F "[i18n] Built" "$RUNNER_TEMP/website-build-zh-cn.log" | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
         working-directory: website
+        env:
+          NEXT_PUBLIC_PUBLISH_ZH_CN: "true"
+
+      - name: Check Built Output With Chinese
+        run: npm run i18n:check-output
+        working-directory: website
+        env:
+          NEXT_PUBLIC_PUBLISH_ZH_CN: "true"
+
+      - name: Build Website Image With Chinese
+        shell: bash
+        run: |
+          docker build -f Dockerfile -t website-zh-cn:${{ github.run_id }} .
+          size=$(docker image inspect --format '{{.Size}}' website-zh-cn:${{ github.run_id }})
+          echo "- Image: $(numfmt --to=iec-i --suffix=B "$size")" >> "$GITHUB_STEP_SUMMARY"
+        working-directory: website
+
+      - name: Start Website Container With Chinese
+        shell: bash
+        run: |
+          docker run --detach --name website-zh-cn-${{ github.run_id }} \
+            --publish 127.0.0.1:3002:80 website-zh-cn:${{ github.run_id }}
+          for _ in $(seq 1 30); do
+            if curl --fail --silent --output /dev/null http://localhost:3002/; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs website-zh-cn-${{ github.run_id }}
+          echo "Website container did not become healthy." >&2
+          exit 1
+
+      - name: Validate SEO and Structured Data With Chinese
+        run: npm run validate:structured-data -- http://localhost:3002
+        working-directory: website
+        env:
+          NEXT_PUBLIC_PUBLISH_ZH_CN: "true"
+
+      - name: Check nginx With Chinese
+        run: node scripts/i18n/check-nginx.mjs http://localhost:3002
+        working-directory: website
+        env:
+          NEXT_PUBLIC_PUBLISH_ZH_CN: "true"
+
+      - name: Remove Website Container With Chinese
+        if: ${{ always() }}
+        run: docker rm --force website-zh-cn-${{ github.run_id }} || true
+
+      # The second build has to remove the Chinese site of the first one, and
+      # the output of a Chinese site on an origin of its own.
+      - name: Leave Output of a Standalone Chinese Site
+        run: mkdir -p out-zh-cn && touch out-zh-cn/index.html
+        working-directory: website
+
+      - name: Build
+        shell: bash
+        run: |
+          npm run build 2>&1 | tee "$RUNNER_TEMP/website-build.log"
+          {
+            echo "### Website without Chinese"
+            grep -F "[i18n] Built" "$RUNNER_TEMP/website-build.log" | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
+        working-directory: website
+        env:
+          NEXT_PUBLIC_PUBLISH_ZH_CN: "false"
+
+      - name: Check Built Output
+        run: npm run i18n:check-output
+        working-directory: website
+        env:
+          NEXT_PUBLIC_PUBLISH_ZH_CN: "false"
 
       - name: SEO Validator Contract Tests
         run: npm run test:validator
@@ -213,7 +297,11 @@ jobs:
         working-directory: website
 
       - name: Build Website Image
-        run: docker build -f Dockerfile -t website-seo:${{ github.run_id }} .
+        shell: bash
+        run: |
+          docker build -f Dockerfile -t website-seo:${{ github.run_id }} .
+          size=$(docker image inspect --format '{{.Size}}' website-seo:${{ github.run_id }})
+          echo "- Image: $(numfmt --to=iec-i --suffix=B "$size")" >> "$GITHUB_STEP_SUMMARY"
         working-directory: website
 
       - name: Start Website Container
@@ -234,6 +322,14 @@ jobs:
       - name: Validate SEO and Structured Data
         run: npm run validate:structured-data -- http://localhost:3002
         working-directory: website
+        env:
+          NEXT_PUBLIC_PUBLISH_ZH_CN: "false"
+
+      - name: Check nginx
+        run: node scripts/i18n/check-nginx.mjs http://localhost:3002
+        working-directory: website
+        env:
+          NEXT_PUBLIC_PUBLISH_ZH_CN: "false"
 
       - name: Remove Website Container
         if: ${{ always() }}
