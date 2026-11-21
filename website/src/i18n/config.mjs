@@ -118,6 +118,17 @@ export function isSharedPublicPath(path) {
 }
 
 /**
+ * Absolute URL of a page of a site. The root page of a site served under a
+ * prefix is the prefix itself, without a trailing slash.
+ *
+ * @param {string} path Root-relative path of the page without base path.
+ * @param {string} siteUrl Base URL of the site.
+ */
+export function pageUrl(path, siteUrl) {
+  return new URL(`${siteUrl}${path.replace(/^\/(?=$|[?#])/, "")}`).href;
+}
+
+/**
  * Public URL of a locale's sitemap, or `null` for a locale that is not
  * published. The sitemap of a site under a prefix is served from the root of
  * the origin as `sitemap-<locale>.xml`, because a sitemap covers the URLs
@@ -181,7 +192,7 @@ export function resolveLink(href, site) {
  * a literal `process.env` member, because Next.js inlines `NEXT_PUBLIC_`
  * values into client code only for that form.
  */
-function readEnvironment() {
+export function readEnvironment() {
   return {
     locale: process.env.NEXT_PUBLIC_SITE_LOCALE,
     siteUrl: process.env.NEXT_PUBLIC_SITE_URL,

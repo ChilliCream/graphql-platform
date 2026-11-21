@@ -16,6 +16,7 @@ import {
   schemaId,
   schemaRef,
 } from "@/src/helpers/structuredData";
+import { RouteBody } from "@/src/i18n/RouteBody";
 
 const PAGE = {
   title: "GraphQL Support Plans for .NET Teams",
@@ -80,7 +81,7 @@ const FAQ = createFaqNode(PAGE.path, SUPPORT_FAQ_ITEMS);
 
 export default function SupportPage() {
   return (
-    <>
+    <RouteBody path={PAGE.path}>
       <PageStructuredData
         title={PAGE.title}
         description={PAGE.description}
@@ -100,6 +101,6 @@ export default function SupportPage() {
       <SupportFaq />
       <EnterpriseBand />
       <ClosingCta />
-    </>
+    </RouteBody>
   );
 }

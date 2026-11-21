@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Picture } from "@/src/design-system/Picture";
 import { formatDate } from "@/src/helpers/formatDate";
+import { languageAttribute } from "@/src/i18n/locale";
 import { ArrowRightIcon } from "@/src/icons/ArrowRight";
 
 export type BlogTeaserData = {
@@ -12,6 +13,8 @@ export type BlogTeaserData = {
   description?: string | null;
   author?: string | null;
   authorImageUrl?: string | null;
+  /** Language tag of the post when it is not the one of the page around it. */
+  lang?: string;
 };
 
 type BlogTeaserProps = {
@@ -28,7 +31,10 @@ export function BlogTeaser({
   clampDescription = true,
 }: BlogTeaserProps) {
   return (
-    <article className="group/teaser h-full w-full">
+    <article
+      {...languageAttribute(post.lang)}
+      className="group/teaser h-full w-full"
+    >
       <Link
         href={post.href}
         className="border-cc-ink-faint bg-cc-white/2.5 hover:border-cc-card-border-hover hover:bg-cc-white/5 flex h-full flex-col overflow-hidden rounded-2xl border no-underline transition-[background-color,border-color,transform] duration-150 hover:-translate-y-0.5"

@@ -51,6 +51,8 @@ import {
   schemaRef,
   type JsonLdNode,
 } from "@/src/helpers/structuredData";
+import { RouteBody } from "@/src/i18n/RouteBody";
+import { routeAlternates } from "@/src/i18n/translated";
 
 type BlogFrontmatter = {
   title?: string;
@@ -141,6 +143,7 @@ export async function generateMetadata({
     ? toAbsoluteUrl(getShareImageSrc(summary.featuredImage))
     : undefined;
   const images = featuredImageAbs ? [featuredImageAbs] : undefined;
+  const alternates = summary ? routeAlternates(summary.href) : undefined;
 
   return {
     title: searchTitle,
@@ -157,16 +160,14 @@ export async function generateMetadata({
           ],
         }
       : {}),
-    alternates: {
-      canonical: summary?.href,
-    },
+    ...(alternates ? { alternates } : {}),
     openGraph: {
       type: "article",
       siteName: SITE_NAME,
       title: searchTitle,
       description,
       images,
-      url: summary?.href,
+      url: alternates?.canonical,
       publishedTime: summary?.date,
       authors:
         summary?.authorProfile || summary?.authorUrl
@@ -317,49 +318,51 @@ export default async function BlogSlugPage({ params }: PageProps) {
               about={schemaRef(BLOG_ID)}
               additionalNodes={additionalNodes}
             />
-            <article className="mx-auto max-w-5xl">
-              {frontmatter.featuredVideoId ? (
-                <YouTubeVideo
-                  videoId={frontmatter.featuredVideoId}
-                  playlabel={`Play ${current.title}`}
-                />
-              ) : featuredImage ? (
-                <Picture
-                  src={featuredImage}
-                  alt=""
-                  priority
-                  // Mirrors the layout: a max-w-5xl (1024px) column inside px-5
-                  // (sm:px-12) page padding, so the browser picks the smallest
-                  // sufficient variant instead of rounding the slot up to 100vw.
-                  sizes="(max-width: 639px) calc(100vw - 2.5rem), (max-width: 1119px) calc(100vw - 6rem), 1024px"
-                  className="mb-6 aspect-video w-full rounded-lg object-cover"
-                />
-              ) : null}
-              {frontmatter.title ? (
-                <Typography variant="h1">{frontmatter.title}</Typography>
-              ) : null}
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <BlogMetadata
-                  author={current.author ?? undefined}
-                  authorUrl={current.authorUrl ?? undefined}
-                  authorProfileHref={
-                    current.authorProfile
-                      ? authorPageUrl(current.authorProfile)
-                      : undefined
-                  }
-                  authorImageUrl={current.authorImageUrl ?? undefined}
-                  date={frontmatter.date}
-                  readingTime={readingTime.text}
-                />
-                <BlogShareBar
-                  url={toAbsoluteUrl(current.href)}
-                  title={frontmatter.title ?? ""}
-                />
-              </div>
-              <BlogTags tags={frontmatter.tags} />
-              {content}
-              <SimilarPosts posts={similar} />
-            </article>
+            <RouteBody path={currentHref}>
+              <article className="mx-auto max-w-5xl">
+                {frontmatter.featuredVideoId ? (
+                  <YouTubeVideo
+                    videoId={frontmatter.featuredVideoId}
+                    playlabel={`Play ${current.title}`}
+                  />
+                ) : featuredImage ? (
+                  <Picture
+                    src={featuredImage}
+                    alt=""
+                    priority
+                    // Mirrors the layout: a max-w-5xl (1024px) column inside px-5
+                    // (sm:px-12) page padding, so the browser picks the smallest
+                    // sufficient variant instead of rounding the slot up to 100vw.
+                    sizes="(max-width: 639px) calc(100vw - 2.5rem), (max-width: 1119px) calc(100vw - 6rem), 1024px"
+                    className="mb-6 aspect-video w-full rounded-lg object-cover"
+                  />
+                ) : null}
+                {frontmatter.title ? (
+                  <Typography variant="h1">{frontmatter.title}</Typography>
+                ) : null}
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <BlogMetadata
+                    author={current.author ?? undefined}
+                    authorUrl={current.authorUrl ?? undefined}
+                    authorProfileHref={
+                      current.authorProfile
+                        ? authorPageUrl(current.authorProfile)
+                        : undefined
+                    }
+                    authorImageUrl={current.authorImageUrl ?? undefined}
+                    date={frontmatter.date}
+                    readingTime={readingTime.text}
+                  />
+                  <BlogShareBar
+                    url={toAbsoluteUrl(current.href)}
+                    title={frontmatter.title ?? ""}
+                  />
+                </div>
+                <BlogTags tags={frontmatter.tags} />
+                {content}
+                <SimilarPosts posts={similar} />
+              </article>
+            </RouteBody>
           </main>
           <TableOfContents items={toc} />
         </div>
@@ -407,7 +410,7 @@ function renderPagination(pageNum: number) {
   );
 
   return (
-    <>
+    <RouteBody path={path}>
       <PageStructuredData
         title={title}
         description={description}
@@ -431,6 +434,6 @@ function renderPagination(pageNum: number) {
           hrefForPage: (p) => (p === 1 ? "/blog" : `/blog/${p}`),
         }}
       />
-    </>
+    </RouteBody>
   );
 }

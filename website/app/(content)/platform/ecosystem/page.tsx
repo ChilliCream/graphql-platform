@@ -12,6 +12,7 @@ import { CommunityGrid } from "./CommunityGrid";
 import { Hero } from "./Hero";
 import { ProofBand } from "./ProofBand";
 import { StandardsBand } from "./StandardsBand";
+import { RouteBody } from "@/src/i18n/RouteBody";
 
 const PAGE = {
   title: "Open-Source GraphQL Ecosystem for .NET",
@@ -45,7 +46,7 @@ export default async function EcosystemPage() {
     ) ?? null;
 
   return (
-    <>
+    <RouteBody path={PAGE.path}>
       <PageStructuredData
         title={PAGE.title}
         description={PAGE.description}
@@ -79,6 +80,6 @@ export default async function EcosystemPage() {
           secondaryLinkText="Talk to a maintainer"
         />
       </RevealOnScroll>
-    </>
+    </RouteBody>
   );
 }

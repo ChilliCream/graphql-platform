@@ -18,6 +18,7 @@ import {
 } from "@/src/icons/StrawberryShake";
 import { pageMetadata } from "@/src/helpers/pageMetadata";
 import { createItemListNode, schemaRef } from "@/src/helpers/structuredData";
+import { RouteBody } from "@/src/i18n/RouteBody";
 
 const PAGE = {
   title: "Documentation",
@@ -65,40 +66,42 @@ export default function DocsIndex() {
   );
 
   return (
-    <div className="px-5 py-8 sm:px-12">
-      <PageStructuredData
-        {...PAGE}
-        pageType="CollectionPage"
-        breadcrumbs={[{ name: "Home", path: "/" }, { name: "Documentation" }]}
-        mainEntity={schemaRef(productList["@id"]!)}
-        additionalNodes={[productList]}
-      />
-      <div className="mx-auto max-w-5xl">
-        <Typography variant="h1">Documentation</Typography>
+    <RouteBody path={PAGE.path}>
+      <div className="px-5 py-8 sm:px-12">
+        <PageStructuredData
+          {...PAGE}
+          pageType="CollectionPage"
+          breadcrumbs={[{ name: "Home", path: "/" }, { name: "Documentation" }]}
+          mainEntity={schemaRef(productList["@id"]!)}
+          additionalNodes={[productList]}
+        />
+        <div className="mx-auto max-w-5xl">
+          <Typography variant="h1">Documentation</Typography>
 
-        <ul className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {PRODUCTS.map((product) => {
-            const icon = PRODUCT_ICONS[product.slug];
-            return (
-              <LinkCard
-                key={product.slug}
-                variant="icon"
-                href={`/docs/${product.slug}`}
-                title={product.title}
-                description={product.description}
-                icon={
-                  icon ? (
-                    <ProductArtworkIcon
-                      {...icon}
-                      slotHeightRem={PRODUCT_ICON_SHEET_REM}
-                    />
-                  ) : undefined
-                }
-              />
-            );
-          })}
-        </ul>
+          <ul className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {PRODUCTS.map((product) => {
+              const icon = PRODUCT_ICONS[product.slug];
+              return (
+                <LinkCard
+                  key={product.slug}
+                  variant="icon"
+                  href={`/docs/${product.slug}`}
+                  title={product.title}
+                  description={product.description}
+                  icon={
+                    icon ? (
+                      <ProductArtworkIcon
+                        {...icon}
+                        slotHeightRem={PRODUCT_ICON_SHEET_REM}
+                      />
+                    ) : undefined
+                  }
+                />
+              );
+            })}
+          </ul>
+        </div>
       </div>
-    </div>
+    </RouteBody>
   );
 }

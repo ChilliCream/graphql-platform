@@ -5,6 +5,7 @@ import { PageStructuredData } from "@/src/components/PageStructuredData";
 import { OutlineButton, SolidButton } from "@/src/design-system/Button";
 import { pageMetadata } from "@/src/helpers/pageMetadata";
 import strings from "./page.strings";
+import { RouteBody } from "@/src/i18n/RouteBody";
 
 const PAGE = {
   title: strings.title,
@@ -19,7 +20,7 @@ export const metadata: Metadata = {
 
 export default function ThankYouPage() {
   return (
-    <>
+    <RouteBody path={PAGE.path}>
       <PageStructuredData
         title={PAGE.title}
         description={PAGE.description}
@@ -42,6 +43,6 @@ export default function ThankYouPage() {
           {strings.slack}
         </OutlineButton>
       </div>
-    </>
+    </RouteBody>
   );
 }

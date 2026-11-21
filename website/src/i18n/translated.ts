@@ -2,9 +2,21 @@ import "server-only";
 import fs from "node:fs";
 import path from "node:path";
 import { toAbsoluteUrl } from "@/src/helpers/siteUrl";
-import { DEFAULT_LOCALE } from "./config.mjs";
-import { LOCALE, SITE } from "./locale";
-import { isTranslatedRoute, translatedContentFile } from "./translations.mjs";
+import { DEFAULT_LOCALE, LOCALES } from "./config.mjs";
+import { LANGUAGE_TAG, languageAttribute, LOCALE, SITE } from "./locale";
+import {
+  canonicalTarget,
+  isTranslatedRoute,
+  translatedContentFile,
+} from "./translations.mjs";
+
+interface RouteAlternatesOptions {
+  /**
+   * Path of the route the page consolidates to in the English site. Defaults
+   * to the rendered route.
+   */
+  readonly canonicalPath?: string;
+}
 
 /**
  * Whether this build renders the route in its own language. Always true in
@@ -16,13 +28,48 @@ export function isTranslated(routePath: string): boolean {
 }
 
 /**
- * Canonical URL of a route: its own URL when it is translated, the URL of the
- * English page otherwise.
+ * The `alternates` metadata of a page. `routePath` is the rendered route and
+ * decides the status. A route that is not translated consolidates to the
+ * English page, a translated one to the page of this build's site.
  */
-export function canonicalUrl(routePath: string): string {
+export function routeAlternates(
+  routePath: string,
+  { canonicalPath = routePath }: RouteAlternatesOptions = {},
+): { canonical: string } {
+  const target = canonicalTarget(
+    routePath,
+    canonicalPath,
+    LOCALE,
+    process.cwd(),
+  );
+  return {
+    canonical: toAbsoluteUrl(
+      target.path,
+      target.locale === LOCALE ? SITE.url : SITE.urls.en,
+    ),
+  };
+}
+
+/**
+ * Language tag of the document or page a route renders in this build: the
+ * tag of the build's locale when the route is translated, the English tag
+ * otherwise.
+ */
+export function routeLanguageTag(routePath: string): string {
   return isTranslated(routePath)
-    ? toAbsoluteUrl(routePath)
-    : toAbsoluteUrl(routePath, SITE.urls.en);
+    ? LANGUAGE_TAG
+    : LOCALES[DEFAULT_LOCALE].languageTag;
+}
+
+/**
+ * The `lang` attribute of an element that renders an item of a list, to
+ * spread onto it: the language of the route the item links to. Empty in the
+ * English build, where no attribute is rendered.
+ */
+export function routeLanguage(routePath: string): { lang?: string } {
+  return languageAttribute(
+    LOCALE === DEFAULT_LOCALE ? undefined : routeLanguageTag(routePath),
+  );
 }
 
 /**

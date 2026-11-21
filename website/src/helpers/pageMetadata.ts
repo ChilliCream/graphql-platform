@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { SITE_NAME, TWITTER_HANDLE } from "@/src/helpers/site";
-import { canonicalUrl } from "@/src/i18n/translated";
+import { routeAlternates } from "@/src/i18n/translated";
 
 interface PageMetadataInput {
   /**
@@ -10,8 +10,13 @@ interface PageMetadataInput {
    */
   readonly title: string;
   readonly description: string;
-  /** Canonical path for the page, e.g. `"/blog"` or `"/"`. */
+  /** Path of the route the page is rendered at, e.g. `"/blog"` or `"/"`. */
   readonly path: string;
+  /**
+   * Path of the route the page consolidates to, when that is another route.
+   * Defaults to {@link PageMetadataInput.path}.
+   */
+  readonly canonicalPath?: string;
   /**
    * Internal intent map for editors and reviewers. Google ignores the legacy
    * meta-keywords tag, so these terms are deliberately not emitted.
@@ -34,22 +39,23 @@ export function pageMetadata({
   title,
   description,
   path,
+  canonicalPath = path,
   absoluteTitle = false,
 }: PageMetadataInput): Metadata {
   const socialTitle = absoluteTitle ? title : `${title} - ${SITE_NAME}`;
   // Absolute, so the root page of a site under a prefix gets the same URL
   // here as in its sitemap and its links. A page that is not translated
   // consolidates to the English page.
-  const url = canonicalUrl(path);
+  const alternates = routeAlternates(path, { canonicalPath });
 
   return {
     title: absoluteTitle ? { absolute: title } : title,
     description,
-    alternates: { canonical: url },
+    alternates,
     openGraph: {
       type: "website",
       siteName: SITE_NAME,
-      url,
+      url: alternates.canonical,
       title: socialTitle,
       description,
     },

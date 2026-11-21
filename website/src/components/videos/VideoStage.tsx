@@ -7,6 +7,7 @@ import { Picture } from "@/src/design-system/Picture";
 import { formatDate } from "@/src/helpers/formatDate";
 import { formatEpisode, type VideoSummary } from "@/src/helpers/videos";
 import { PlayGlyph } from "@/src/icons/PlayGlyph";
+import { languageAttribute } from "@/src/i18n/locale";
 
 interface VideoStageProps {
   /** Videos, newest first. The first one is featured, the rest are up next. */
@@ -48,7 +49,10 @@ export function VideoStage({
       shadow="soft"
     >
       <div className="grid sm:grid-cols-[minmax(0,1fr)_16rem]">
-        <div className="min-w-0 p-3 pb-4 sm:pr-0">
+        <div
+          {...languageAttribute(current.lang)}
+          className="min-w-0 p-3 pb-4 sm:pr-0"
+        >
           <Link
             href={current.href}
             prefetch={false}
@@ -127,7 +131,11 @@ export function VideoStage({
             </p>
             <ul className="m-0 flex list-none flex-col gap-1 p-0">
               {upNext.map((video) => (
-                <li key={video.stem} className="m-0 p-0">
+                <li
+                  key={video.stem}
+                  {...languageAttribute(video.lang)}
+                  className="m-0 p-0"
+                >
                   <Link
                     href={video.href}
                     prefetch={false}

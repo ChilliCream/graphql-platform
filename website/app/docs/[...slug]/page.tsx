@@ -27,7 +27,8 @@ import { githubEditUrl } from "@/src/helpers/githubEditUrl";
 import { SITE_NAME, TWITTER_HANDLE } from "@/src/helpers/site";
 import { readFrontmatter } from "@/src/helpers/readFrontmatter";
 import { toAbsoluteUrl } from "@/src/helpers/siteUrl";
-import { canonicalUrl } from "@/src/i18n/translated";
+import { RouteBody } from "@/src/i18n/RouteBody";
+import { routeAlternates } from "@/src/i18n/translated";
 import {
   ORGANIZATION_ID,
   schemaId,
@@ -114,7 +115,7 @@ export async function generateMetadata({
     metaTitle ??
     (title && product && title !== product ? `${title} - ${product}` : title);
 
-  const canonical = canonicalUrl(`/docs/${slug.join("/")}`);
+  const alternates = routeAlternates(`/docs/${slug.join("/")}`);
 
   const id = encodeDocId(slug);
   const ogImage = {
@@ -130,16 +131,14 @@ export async function generateMetadata({
     // product suffix replaces it.
     title: pageTitle ? { absolute: pageTitle } : undefined,
     description,
-    alternates: {
-      canonical,
-    },
+    alternates,
     openGraph: {
       type: "article",
       siteName: SITE_NAME,
       title: pageTitle,
       description,
       images: [ogImage],
-      url: canonical,
+      url: alternates.canonical,
       modifiedTime: lastModified?.toISOString(),
       tags: docTags.length > 0 ? docTags : undefined,
     },
@@ -257,33 +256,35 @@ export default async function DocPage({ params }: PageProps) {
           mainEntity={schemaRef(articleId)}
           additionalNodes={[article, image]}
         />
-        <article className="mx-auto max-w-5xl">
-          {frontmatter.title ? (
-            <Typography
-              variant="h1"
-              className={
-                (pageTags.since ?? pageTags.requiresNitro)
-                  ? "flex flex-wrap items-center"
-                  : ""
-              }
-              adornment={<HeadingTags {...pageTags} />}
-            >
-              {frontmatter.title}
-            </Typography>
-          ) : null}
+        <RouteBody path={pageHref}>
+          <article className="mx-auto max-w-5xl">
+            {frontmatter.title ? (
+              <Typography
+                variant="h1"
+                className={
+                  (pageTags.since ?? pageTags.requiresNitro)
+                    ? "flex flex-wrap items-center"
+                    : ""
+                }
+                adornment={<HeadingTags {...pageTags} />}
+              >
+                {frontmatter.title}
+              </Typography>
+            ) : null}
 
-          {content}
+            {content}
 
-          <EditOnGitHub href={githubEditUrl(`content/docs/${rel}`)} />
+            <EditOnGitHub href={githubEditUrl(`content/docs/${rel}`)} />
 
-          {gitMeta ? (
-            <DocPageMeta
-              isoDate={gitMeta.isoDate}
-              displayDate={gitMeta.displayDate}
-              author={gitMeta.author}
-            />
-          ) : null}
-        </article>
+            {gitMeta ? (
+              <DocPageMeta
+                isoDate={gitMeta.isoDate}
+                displayDate={gitMeta.displayDate}
+                author={gitMeta.author}
+              />
+            ) : null}
+          </article>
+        </RouteBody>
       </main>
       <TableOfContents
         fallbackMarkdown={fallbackMarkdown}

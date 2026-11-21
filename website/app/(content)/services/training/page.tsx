@@ -21,6 +21,7 @@ import {
   schemaId,
   schemaRef,
 } from "@/src/helpers/structuredData";
+import { RouteBody } from "@/src/i18n/RouteBody";
 
 const META_DESCRIPTION =
   "Book GraphQL training for your .NET team, with Hot Chocolate, Fusion, schema design, performance, and client topics shaped for beginner or advanced engineers.";
@@ -74,7 +75,7 @@ const FAQ = createFaqNode(PAGE.path, TRAINING_FAQ_ITEMS);
 
 export default function TrainingPage() {
   return (
-    <>
+    <RouteBody path={PAGE.path}>
       <PageStructuredData
         title={PAGE.title}
         description={PAGE.description}
@@ -96,6 +97,6 @@ export default function TrainingPage() {
       <FunBand />
       <TrainingFaq />
       <TrainingClosingCta />
-    </>
+    </RouteBody>
   );
 }

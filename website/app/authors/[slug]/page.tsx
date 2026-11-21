@@ -20,6 +20,7 @@ import { GitHubIcon } from "@/src/icons/GitHub";
 import { LinkedInIcon } from "@/src/icons/LinkedIn";
 import { XIcon } from "@/src/icons/X";
 import { textLanguage } from "@/src/i18n/locale";
+import { RouteBody } from "@/src/i18n/RouteBody";
 
 interface Params {
   readonly slug: string;
@@ -93,7 +94,7 @@ export default async function AuthorPage({ params }: PageProps) {
   const person = createAuthorPersonNode(author);
 
   return (
-    <>
+    <RouteBody path={profilePath}>
       <PageStructuredData
         title={`${author.name}, ChilliCream author`}
         description={author.bio}
@@ -169,6 +170,6 @@ export default async function AuthorPage({ params }: PageProps) {
           </section>
         </div>
       </div>
-    </>
+    </RouteBody>
   );
 }

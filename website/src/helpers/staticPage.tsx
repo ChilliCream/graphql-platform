@@ -6,6 +6,7 @@ import { Typography } from "@/src/design-system/Typography";
 import { compileDoc } from "@/src/helpers/compileDoc";
 import { pageMetadata } from "@/src/helpers/pageMetadata";
 import { readFrontmatter } from "@/src/helpers/readFrontmatter";
+import { RouteBody } from "@/src/i18n/RouteBody";
 
 /**
  * Wires up a static markdown page: reads frontmatter for the window title and
@@ -41,7 +42,7 @@ export function createStaticPage(relPath: string) {
     const dateModified = readVisibleModifiedDate(absPath);
 
     return (
-      <>
+      <RouteBody path={pagePath}>
         {title ? (
           <PageStructuredData
             title={title}
@@ -53,7 +54,7 @@ export function createStaticPage(relPath: string) {
         ) : null}
         {title ? <Typography variant="h1">{title}</Typography> : null}
         {content}
-      </>
+      </RouteBody>
     );
   }
 

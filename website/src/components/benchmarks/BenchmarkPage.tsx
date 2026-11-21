@@ -8,7 +8,10 @@ import {
   federationBenchmarkHistory as history,
   federationBenchmarks as report,
 } from "@/src/data/federationBenchmarks";
-import { BENCHMARK_PAGE as PAGE } from "@/src/components/benchmarks/benchmarkRoutes";
+import {
+  BENCHMARK_PAGE as PAGE,
+  BENCHMARK_SCENARIO_PATHS,
+} from "@/src/components/benchmarks/benchmarkRoutes";
 import {
   benchmarkPageDescription,
   isShownVariant,
@@ -22,6 +25,7 @@ import {
   createBenchmarkDatasetNode,
 } from "@/src/helpers/benchmarkStructuredData";
 import { schemaRef } from "@/src/helpers/structuredData";
+import { RouteBody } from "@/src/i18n/RouteBody";
 
 interface BenchmarkPageProps {
   readonly initialScenario: ScenarioId;
@@ -52,7 +56,7 @@ export function BenchmarkPage({ initialScenario }: BenchmarkPageProps) {
   );
 
   return (
-    <>
+    <RouteBody path={BENCHMARK_SCENARIO_PATHS[initialScenario]}>
       <PageStructuredData
         {...PAGE}
         description={benchmarkPageDescription(report)}
@@ -85,6 +89,6 @@ export function BenchmarkPage({ initialScenario }: BenchmarkPageProps) {
       {/* Holds the first paint until the page is parsed, so a reload restores its scroll position without showing the top first. */}
       <link rel="expect" href="#benchmark-page-end" blocking="render" />
       <div id="benchmark-page-end" />
-    </>
+    </RouteBody>
   );
 }

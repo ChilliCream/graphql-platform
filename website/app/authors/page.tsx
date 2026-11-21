@@ -11,6 +11,7 @@ import {
   authorPageUrl,
 } from "@/src/data/authors";
 import { pageMetadata } from "@/src/helpers/pageMetadata";
+import { RouteBody } from "@/src/i18n/RouteBody";
 
 const PAGE = {
   title: "ChilliCream authors",
@@ -23,7 +24,7 @@ export const metadata = pageMetadata(PAGE);
 
 export default function AuthorsPage() {
   return (
-    <>
+    <RouteBody path={PAGE.path}>
       <PageStructuredData
         title={PAGE.title}
         description={PAGE.description}
@@ -63,6 +64,6 @@ export default function AuthorsPage() {
           ))}
         </CardGrid>
       </Section>
-    </>
+    </RouteBody>
   );
 }

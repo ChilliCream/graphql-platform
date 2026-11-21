@@ -11,6 +11,7 @@ import {
   schemaId,
   schemaRef,
 } from "@/src/helpers/structuredData";
+import { RouteBody } from "@/src/i18n/RouteBody";
 
 const PAGE = {
   title: "GraphQL Help for Hot Chocolate and Fusion",
@@ -43,7 +44,7 @@ const FAQ = createFaqNode(PAGE.path, HELP_FAQ_ITEMS);
 
 export default function HelpPage() {
   return (
-    <>
+    <RouteBody path={PAGE.path}>
       <PageStructuredData
         title={PAGE.title}
         description={PAGE.description}
@@ -57,6 +58,6 @@ export default function HelpPage() {
       <SelfServeGrid />
       <HelpFaq />
       <HelpClosing />
-    </>
+    </RouteBody>
   );
 }

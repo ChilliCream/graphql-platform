@@ -9,6 +9,12 @@ import { DEFAULT_LOCALE } from "./config.mjs";
 /** @typedef {import("./config.mjs").Locale} Locale */
 
 /**
+ * @typedef {object} CanonicalTarget
+ * @property {Locale} locale The locale whose site holds the canonical page.
+ * @property {string} path Path of the canonical page without base path.
+ */
+
+/**
  * @typedef {object} RouteSource
  * @property {"document" | "page"} kind A Markdown document or a TSX page.
  * @property {string} file The English source that decides the translation
@@ -52,6 +58,7 @@ export const CHROME_STRING_SETS = Object.freeze([
   "src/components/DocsPageActions.strings.ts",
   "src/components/NotFoundContent.strings.ts",
   "src/design-system/Admonition.strings.ts",
+  "src/i18n/TranslationNotice.strings.ts",
 ]);
 
 /**
@@ -293,4 +300,30 @@ export function isTranslatedRoute(routePath, locale, projectRoot) {
       ? translatedContentFile(source.file, locale)
       : translatedStringSet(source.file, locale);
   return fs.existsSync(path.join(projectRoot, translation));
+}
+
+/**
+ * The page a route consolidates to in a build of `locale`. A route that is
+ * not translated consolidates to the English page of its canonical target. A
+ * translated route consolidates to its canonical target in its own locale
+ * when that target is translated as well, and to itself otherwise.
+ *
+ * @param {string} routePath Path of the rendered route without base path.
+ * @param {string} canonicalPath Path of the route the page consolidates to
+ *   in the English site. It is `routePath` for a page that is its own
+ *   canonical target.
+ * @param {Locale} locale
+ * @param {string} projectRoot
+ * @returns {CanonicalTarget}
+ */
+export function canonicalTarget(routePath, canonicalPath, locale, projectRoot) {
+  if (!isTranslatedRoute(routePath, locale, projectRoot)) {
+    return { locale: DEFAULT_LOCALE, path: canonicalPath };
+  }
+  return {
+    locale,
+    path: isTranslatedRoute(canonicalPath, locale, projectRoot)
+      ? canonicalPath
+      : routePath,
+  };
 }

@@ -9,6 +9,7 @@ import { HeroSection } from "./HeroSection";
 import { ImpactSection } from "./ImpactSection";
 import { PipelineSection } from "./PipelineSection";
 import { TimelineSection } from "./TimelineSection";
+import { RouteBody } from "@/src/i18n/RouteBody";
 
 const PAGE = {
   title: "GraphQL Schema Checks for Safer Releases",
@@ -33,25 +34,27 @@ export const metadata = pageMetadata(PAGE);
 
 export default function ReleaseSafetyPage() {
   return (
-    <div className="flex flex-col gap-24 py-6 sm:gap-28">
-      <PageStructuredData
-        title={PAGE.title}
-        description={PAGE.description}
-        path={PAGE.path}
-        breadcrumbs={[
-          { name: "Home", path: "/" },
-          { name: "Platform", path: "/platform" },
-          { name: "Release Safety" },
-        ]}
-        about={schemaRef(schemaId("/products/nitro", "product"))}
-      />
-      <HeroSection />
-      <CheckCardSection />
-      <ImpactSection />
-      <GateSection />
-      <PipelineSection />
-      <TimelineSection />
-      <ClosingCta />
-    </div>
+    <RouteBody path={PAGE.path}>
+      <div className="flex flex-col gap-24 py-6 sm:gap-28">
+        <PageStructuredData
+          title={PAGE.title}
+          description={PAGE.description}
+          path={PAGE.path}
+          breadcrumbs={[
+            { name: "Home", path: "/" },
+            { name: "Platform", path: "/platform" },
+            { name: "Release Safety" },
+          ]}
+          about={schemaRef(schemaId("/products/nitro", "product"))}
+        />
+        <HeroSection />
+        <CheckCardSection />
+        <ImpactSection />
+        <GateSection />
+        <PipelineSection />
+        <TimelineSection />
+        <ClosingCta />
+      </div>
+    </RouteBody>
   );
 }

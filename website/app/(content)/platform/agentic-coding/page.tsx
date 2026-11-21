@@ -10,6 +10,7 @@ import { Eyebrow } from "@/src/design-system/Eyebrow";
 import { pageMetadata } from "@/src/helpers/pageMetadata";
 
 import { ReviewSection } from "./ReviewSection";
+import { RouteBody } from "@/src/i18n/RouteBody";
 
 const PAGE = {
   title: "Agentic Development for .NET GraphQL",
@@ -489,7 +490,7 @@ function ClosingCta() {
 
 export default function AgenticCodingPage() {
   return (
-    <>
+    <RouteBody path={PAGE.path}>
       <PageStructuredData
         title={PAGE.title}
         description={PAGE.description}
@@ -521,6 +522,6 @@ export default function AgenticCodingPage() {
         <McpSection />
         <ClosingCta />
       </div>
-    </>
+    </RouteBody>
   );
 }

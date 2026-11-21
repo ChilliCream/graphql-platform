@@ -7,6 +7,7 @@ import {
   type VideoSummary,
 } from "@/src/helpers/videos";
 import { ArrowRightIcon } from "@/src/icons/ArrowRight";
+import { languageAttribute } from "@/src/i18n/locale";
 import { VideoPoster } from "./VideoPoster";
 
 interface MoreVideosProps {
@@ -30,7 +31,11 @@ export function MoreVideos({ videos, className = "" }: MoreVideosProps) {
       </Eyebrow>
       <ul className="m-0 flex list-none flex-col gap-1 p-0">
         {videos.map((video) => (
-          <li key={video.stem} className="m-0 p-0">
+          <li
+            key={video.stem}
+            {...languageAttribute(video.lang)}
+            className="m-0 p-0"
+          >
             <Link
               href={video.href}
               prefetch={false}

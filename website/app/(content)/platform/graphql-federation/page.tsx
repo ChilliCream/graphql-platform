@@ -9,6 +9,7 @@ import {
 
 import { ExplainerPage } from "./ExplainerPage";
 import { FEDERATION_DEFINITION } from "./terms";
+import { RouteBody } from "@/src/i18n/RouteBody";
 
 const PAGE = {
   title: "GraphQL Federation: what, why, and how",
@@ -65,7 +66,7 @@ const ARTICLE = {
 
 export default function GraphQLFederationPage() {
   return (
-    <>
+    <RouteBody path={PAGE.path}>
       <PageStructuredData
         title={PAGE.title}
         description={PAGE.description}
@@ -80,6 +81,6 @@ export default function GraphQLFederationPage() {
         additionalNodes={[ARTICLE, GRAPHQL_FEDERATION_TERM]}
       />
       <ExplainerPage />
-    </>
+    </RouteBody>
   );
 }

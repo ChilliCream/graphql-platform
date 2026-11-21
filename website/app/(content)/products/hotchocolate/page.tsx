@@ -13,6 +13,7 @@ import {
   schemaId,
   schemaRef,
 } from "@/src/helpers/structuredData";
+import { RouteBody } from "@/src/i18n/RouteBody";
 
 const PAGE = {
   title: "Hot Chocolate: GraphQL Server for .NET",
@@ -84,7 +85,7 @@ const FEATURES = [
 
 export default function HotChocolatePage() {
   return (
-    <>
+    <RouteBody path={PAGE.path}>
       <PageStructuredData
         title={PAGE.title}
         description={PAGE.description}
@@ -134,6 +135,6 @@ export default function HotChocolatePage() {
         </OutlineButton>
         <OutlineButton href="/docs/fusion">Scale Out with Fusion</OutlineButton>
       </div>
-    </>
+    </RouteBody>
   );
 }

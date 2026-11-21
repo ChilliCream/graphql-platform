@@ -17,7 +17,7 @@ The website in `website/` is built once per locale. English is the source locale
 | Link resolution (`resolveLink`), dev server per locale, English output comparison                                                                                | Built   |
 | Glossary and style guide (draft)                                                                                                                                 | Built   |
 | `structure.yaml` titles, title languages in sidebars and tables of contents, English share cards, `i18n:check` in the build and in CI                            | Built   |
-| `RouteBody`, notice, indexable route inventory, `routeAlternates`, Chinese sitemap, `i18n:check-output`                                                          | Slice 2 |
+| `RouteBody`, notice, indexable route inventory, `routeAlternates`, Chinese sitemap, `i18n:check-output`                                                          | Built   |
 | nginx, Dockerfile, workflows                                                                                                                                     | Slice 3 |
 | `i18n:sync`, string sets of the remaining chrome, language switcher                                                                                              | Slice 4 |
 | `hreflang`, `og:locale`, `inLanguage`, robots, RSS                                                                                                               | Slice 5 |
@@ -289,10 +289,17 @@ Linting. markdownlint covers `content/` and `content-zh-cn/`. `website/.markdown
 
 Every English route exists in the Chinese site. `RouteBody` in `src/i18n/RouteBody.tsx` wraps the body of every page and takes the route path. For a route that is not translated it renders:
 
-- the notice in Chinese that the page is not translated yet, with a link to the English page, marked `data-translation-notice`, in the static HTML,
-- the body inside an element with `lang="en"`.
+- the notice in Chinese that the page is not translated yet (`src/i18n/TranslationNotice.tsx`, a chrome string set), with a link to the English page, marked `data-translation-notice`, in the static HTML,
+- the body inside `<div lang="en" class="contents">`, which adds no box to the layout.
 
-The notice comes from the page and not from a layout, so a 404 document shows none.
+For a translated route, and for every route of the English build, it returns its children as they are.
+
+- A TSX page wraps what it returns. A new page does the same: `<RouteBody path={PAGE.path}>` in place of the fragment around its sections.
+- A page that renders a document inside a frame of its own (docs pages, blog posts, comparison articles) wraps its `<article>` element, so the notice sits above the reading column and the sidebar, toolbar and table of contents stay outside.
+- `RouteBody` takes the place of the fragment a page returns, or wraps exactly one element. Then the English build renders the same tree as without it. Around several children of another element it regroups them in the React payload of the English page, which `compare-english-output.mjs` reports for long documents.
+- The edit link and the page meta of a docs page are inside its `<article>` and therefore inside the English body. They carry their own language once they have a string set (see Language of a block).
+- `createStaticPage` and `BenchmarkPage` wrap for the pages they render. Each benchmark variant passes its own path.
+- The notice comes from the page and not from a layout, so a 404 document shows none. A branch that renders `NotFoundContent` and a route of `REDIRECT_ROUTES` do not use `RouteBody`.
 
 ### Language of a block
 
@@ -301,16 +308,20 @@ Text carries the `lang` of what it is, at the element that renders it, whatever 
 | Text                                                                                                                                                   | Attribute                                                                                                                        |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
 | The body of a route that is not translated                                                                                                             | `lang="en"` from `RouteBody`                                                                                                     |
-| An item of a list (a teaser of a post, a video or an article)                                                                                          | `{...routeLanguage(item.href)}`: the item's own language, `zh-CN` or `en`                                                        |
+| An item of a list (a teaser of a post, a video or an article)                                                                                          | `{...languageAttribute(item.lang)}` on the root element of the teaser: the item's own language, `zh-CN` or `en`                  |
 | Any other text that can differ in language from what surrounds it: a string of a string set, a sidebar or table-of-contents title, an author biography | `{...textLanguage(text)}` on the element that renders exactly that text: `zh-CN` when it has a Chinese character, `en` otherwise |
 
+- The loaders set `lang` on each item they list: `listCollectionSummaries()` (blog posts and comparison articles) and `listVideos()` spread `routeLanguage(href)` into the summary. The key is absent in the English build. A teaser reads it from the item, because `routeLanguage` is server only and the teaser components also render in Storybook, in a browser. A client component that receives the item writes `lang={item.lang}`.
+- `routeLanguageTag(routePath)` in `@/src/i18n/translated` returns the tag of a route as this build renders it, `zh-CN` or `en`, for `inLanguage`.
 - `textLanguage` takes the text as it is rendered: the strings the element shows, after `format`, never the whole string set and never the template. An entry that `i18n:sync` added in English is then marked as English inside a set that is otherwise Chinese.
 - Both directions occur. Chinese text inside an English body carries `zh-CN` and overrides the inherited language: the label of an admonition in an English document, an author biography on a page that is not translated. English text inside a Chinese page carries `en`: a sidebar title without a translation, `PackageInstallation` until it is translated.
 - The attribute goes on the element that holds the text, not on an element that also holds other content of the page.
 
 ## SEO
 
-`listIndexableRoutes()` is the one inventory of the routes that are indexable and their own canonical target. `app/sitemap.ts` is built from it: the English sitemap lists all of them, the Chinese sitemap those that are translated. `routeAlternates(routePath, { canonicalPath })` builds `alternates` for the metadata of every page. `routePath` is the rendered route and decides the status. `canonicalPath` is the route the page consolidates to (the benchmark variants name their parent) and defaults to the rendered route. Pages do not write canonical URLs or `hreflang` themselves.
+`listIndexableRoutes()` in `src/helpers/indexableRoutes.ts` is the one inventory of the routes that are indexable and their own canonical target: the home page, the docs hub, the pages of the `(content)` route group except those it excludes, docs pages, blog and comparison archives and articles, videos and authors. An entry is the path and, for a Markdown document, the English file that dates it. `app/sitemap.ts` is built from it: the English sitemap lists all of them, the Chinese sitemap those that are translated, and it is empty when none is.
+
+`routeAlternates(routePath, { canonicalPath })` in `@/src/i18n/translated` builds `alternates` for the metadata of every page, and `og:url` is its `canonical`. `routePath` is the rendered route and decides the status. `canonicalPath` is the route the page consolidates to (the benchmark variants name their parent) and defaults to the rendered route. `pageMetadata({ path, canonicalPath })` passes both on. Pages do not write canonical URLs or `hreflang` themselves. The decision is `canonicalTarget()` in `translations.mjs`, which scripts use as well:
 
 | Rendered route | Canonical target | Canonical URL                     |
 | -------------- | ---------------- | --------------------------------- |
@@ -392,7 +403,14 @@ NEXT_PUBLIC_SITE_URL=https://chillicream.com NEXT_PUBLIC_PUBLISH_ZH_CN=true npm 
 - Both builds use `.next/` for build artifacts and cannot run at the same time.
 - With `NEXT_PUBLIC_SITE_URL_ZH_CN=https://chillicream.cn` the same command writes `out/` for the English origin and `out-zh-cn/` for the Chinese origin, each a complete site.
 - `node scripts/i18n/compare-english-output.mjs <baseline out> [<out>] [--additions]` compares the English pages of `out/` with an earlier build. Without `--additions` (switch off) a page must be the same page, apart from the build id, hashed asset names and the hash Next.js appends to the URL of a share-card image. With `--additions` (switch on) the markup in `ALLOWED_ADDITIONS` is removed first.
-- `npm run i18n:check-output` reads the built output and verifies what this document states: the Chinese pages while Chinese is published, and the absence of any Chinese output and of any reference to it while it is not (Slice 2 and later). It takes directories, sitemaps and URLs from `resolveSite()`, so it checks the prefixed and the standalone layout alike, one `robots.txt` and its sitemaps per origin. The publish workflow runs it between the build and the image.
+- `npm run i18n:check-output` (`scripts/i18n/check-output.mjs`) reads the built output and verifies what this document states. It loads the `.env` files like the build and takes directories, sitemaps and URLs from `resolveSite()`, so it checks the prefixed and the standalone layout alike. The publish workflow runs it between the build and the image (Slice 3).
+  - Chinese not published: no output of either Chinese layout exists, and the English sitemap and every English page name no path under `/zh-cn`, no `hreflang`, no `og:locale:alternate` and no language switcher.
+  - Chinese published: no output of the layout that is not configured exists, and the Chinese site has exactly the routes of the English site (`listSiteRoutes()` in `scripts/built-pages.mjs`).
+  - Every Chinese page has `<html lang="zh-CN">`. A route of `REDIRECT_ROUTES` is a redirect page and is exempt from this and the rest. A 404 document shows no notice and is exempt from the rest.
+  - A route that is not translated has one notice, an element with `lang="en"` in its body and the canonical URL of the English page at the same route, and is not in the Chinese sitemap.
+  - A translated route has no notice and the canonical URL the table in SEO gives, with the canonical URL of the English page as the target, and is in the Chinese sitemap exactly when the English sitemap has the route.
+  - `robots.txt` of the English origin names no sitemap other than those of the published locales.
+  - The `hreflang` set of each eligible route is added to the check with Slice 5.
 
 ### Development
 

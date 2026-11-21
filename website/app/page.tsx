@@ -17,6 +17,7 @@ import { ProtocolCards } from "@/src/components/home/ProtocolCards";
 import { pageMetadata } from "@/src/helpers/pageMetadata";
 import { SITE_TITLE } from "@/src/helpers/site";
 import { ORGANIZATION_ID, schemaRef } from "@/src/helpers/structuredData";
+import { RouteBody } from "@/src/i18n/RouteBody";
 
 const PAGE = {
   title: SITE_TITLE,
@@ -30,7 +31,7 @@ export const metadata = pageMetadata(PAGE);
 
 export default function Home() {
   return (
-    <>
+    <RouteBody path={PAGE.path}>
       <PageStructuredData
         title={PAGE.title}
         description={PAGE.description}
@@ -79,6 +80,6 @@ export default function Home() {
           <FromOurBlog />
         </div>
       </div>
-    </>
+    </RouteBody>
   );
 }

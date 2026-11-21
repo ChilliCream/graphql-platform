@@ -8,6 +8,7 @@ import { pageMetadata } from "@/src/helpers/pageMetadata";
 import { schemaRef } from "@/src/helpers/structuredData";
 
 import { ClientPage } from "./ClientPage";
+import { RouteBody } from "@/src/i18n/RouteBody";
 
 const PAGE = {
   title: "Nitro: GraphQL Observability Platform",
@@ -30,7 +31,7 @@ const PRODUCT = createNitroProductNode(PAGE.description, OFFERS);
 
 export default function NitroPage() {
   return (
-    <>
+    <RouteBody path={PAGE.path}>
       <PageStructuredData
         title={PAGE.title}
         description={PAGE.description}
@@ -46,6 +47,6 @@ export default function NitroPage() {
         additionalNodes={[PRODUCT, ...OFFERS]}
       />
       <ClientPage />
-    </>
+    </RouteBody>
   );
 }

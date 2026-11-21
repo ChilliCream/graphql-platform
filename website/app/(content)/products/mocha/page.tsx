@@ -9,6 +9,7 @@ import {
 } from "@/src/helpers/structuredData";
 
 import { ClientPage } from "./ClientPage";
+import { RouteBody } from "@/src/i18n/RouteBody";
 
 const PAGE = {
   title: "Mocha: Messaging Framework for .NET",
@@ -46,7 +47,7 @@ const SOFTWARE = {
 
 export default function MochaPage() {
   return (
-    <>
+    <RouteBody path={PAGE.path}>
       <PageStructuredData
         title={PAGE.title}
         description={PAGE.description}
@@ -58,6 +59,6 @@ export default function MochaPage() {
         additionalNodes={[SOFTWARE]}
       />
       <ClientPage />
-    </>
+    </RouteBody>
   );
 }

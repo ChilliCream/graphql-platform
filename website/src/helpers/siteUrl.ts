@@ -1,4 +1,4 @@
-import { isSharedPublicPath } from "@/src/i18n/config.mjs";
+import { isSharedPublicPath, pageUrl } from "@/src/i18n/config.mjs";
 import { SITE } from "@/src/i18n/locale";
 
 /**
@@ -29,7 +29,5 @@ export function toAbsoluteUrl(pathOrUrl: string, siteUrl = SITE_URL): string {
   if (isSharedPublicPath(pathOrUrl)) {
     return new URL(`${SITE_ORIGIN}${pathOrUrl}`).href;
   }
-  // The root page of a site served under a prefix is the prefix itself.
-  const pagePath = pathOrUrl.replace(/^\/(?=$|[?#])/, "");
-  return new URL(`${siteUrl}${pagePath}`).href;
+  return pageUrl(pathOrUrl, siteUrl);
 }

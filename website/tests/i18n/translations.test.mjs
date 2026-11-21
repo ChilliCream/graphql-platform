@@ -17,6 +17,7 @@ import {
 import {
   CHROME_STRING_SETS,
   REDIRECT_ROUTES,
+  canonicalTarget,
   isTranslatedRoute,
   listStringSets,
   missingChromeStringSets,
@@ -155,6 +156,77 @@ test("a route is translated when the translation of its source exists", () => {
   assert.equal(translated("/docs/fusion"), false);
   assert.equal(isTranslatedRoute("/help", "en", root), true);
   assert.throws(() => translated("/missing"), /No document or page/);
+});
+
+test("a route that is not translated consolidates to the English page of its target", () => {
+  const root = project({
+    "app/(content)/pricing/page.tsx": "",
+    "app/(content)/pricing/page.strings.ts": ENGLISH,
+  });
+
+  assert.deepEqual(canonicalTarget("/pricing", "/pricing", "zh-cn", root), {
+    locale: "en",
+    path: "/pricing",
+  });
+});
+
+test("a translated route with a translated target consolidates to the target in its locale", () => {
+  const root = project({
+    "app/(content)/pricing/page.tsx": "",
+    "app/(content)/pricing/page.strings.ts": ENGLISH,
+    "app/(content)/pricing/page.strings.zh-cn.ts": ENGLISH,
+    "app/(content)/pricing/plans/page.tsx": "",
+    "app/(content)/pricing/plans/page.strings.ts": ENGLISH,
+    "app/(content)/pricing/plans/page.strings.zh-cn.ts": ENGLISH,
+  });
+
+  assert.deepEqual(canonicalTarget("/pricing", "/pricing", "zh-cn", root), {
+    locale: "zh-cn",
+    path: "/pricing",
+  });
+  assert.deepEqual(
+    canonicalTarget("/pricing/plans", "/pricing", "zh-cn", root),
+    { locale: "zh-cn", path: "/pricing" },
+  );
+});
+
+test("a child that is not translated consolidates to the English parent, also when the parent is translated", () => {
+  const root = project({
+    "app/(content)/pricing/page.tsx": "",
+    "app/(content)/pricing/page.strings.ts": ENGLISH,
+    "app/(content)/pricing/page.strings.zh-cn.ts": ENGLISH,
+    "app/(content)/pricing/plans/page.tsx": "",
+    "app/(content)/pricing/plans/page.strings.ts": ENGLISH,
+  });
+
+  assert.deepEqual(
+    canonicalTarget("/pricing/plans", "/pricing", "zh-cn", root),
+    { locale: "en", path: "/pricing" },
+  );
+});
+
+test("a translated child of a parent that is not translated consolidates to itself", () => {
+  const root = project({
+    "app/(content)/pricing/page.tsx": "",
+    "app/(content)/pricing/page.strings.ts": ENGLISH,
+    "app/(content)/pricing/plans/page.tsx": "",
+    "app/(content)/pricing/plans/page.strings.ts": ENGLISH,
+    "app/(content)/pricing/plans/page.strings.zh-cn.ts": ENGLISH,
+  });
+
+  assert.deepEqual(
+    canonicalTarget("/pricing/plans", "/pricing", "zh-cn", root),
+    { locale: "zh-cn", path: "/pricing/plans" },
+  );
+});
+
+test("every route of the English build consolidates to its target", () => {
+  const root = project({ "app/(content)/pricing/page.tsx": "" });
+
+  assert.deepEqual(canonicalTarget("/pricing/plans", "/pricing", "en", root), {
+    locale: "en",
+    path: "/pricing",
+  });
 });
 
 test("a stale translation still counts: the recorded hash decides nothing", () => {
@@ -434,7 +506,8 @@ test("the translations in the repository answer for both kinds of route", () => 
   assert.equal(translated("/docs/nitro/workspaces"), true);
   assert.equal(translated("/docs/nitro/cli/login"), true);
   assert.equal(translated("/docs/nitro"), false);
-  assert.equal(translated("/blog"), false);
+  assert.equal(translated("/blog"), true);
+  assert.equal(translated("/blog/2"), false);
 });
 
 test("every listed redirect route is a page that only redirects", () => {

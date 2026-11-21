@@ -31,6 +31,8 @@ import {
 import { ArrowLeftIcon } from "@/src/icons/ArrowLeft";
 import { BranchIcon } from "@/src/icons/BranchIcon";
 import { YouTubeIcon } from "@/src/icons/YouTube";
+import { RouteBody } from "@/src/i18n/RouteBody";
+import { routeAlternates } from "@/src/i18n/translated";
 
 type Params = { slug: string };
 type PageProps = { params: Promise<Params> };
@@ -55,16 +57,17 @@ export async function generateMetadata({
 
   const images = [toAbsoluteUrl(videoPosterUrl(video.youtubeId))];
   const searchTitle = video.metaTitle ?? video.title;
+  const alternates = routeAlternates(video.href);
   return {
     title: searchTitle,
     description: video.description,
-    alternates: { canonical: video.href },
+    alternates,
     openGraph: {
       type: "video.other",
       siteName: SITE_NAME,
       title: searchTitle,
       description: video.description,
-      url: video.href,
+      url: alternates.canonical,
       images,
       videos: [
         {
@@ -105,73 +108,78 @@ export default async function VideoPage({ params }: PageProps) {
   }
 
   return (
-    <div className="px-5 py-8 sm:px-12">
-      <PageStructuredData
-        title={video.title}
-        description={video.description}
-        dateModified={lastModified?.toISOString()}
-        path={video.href}
-        pageType="ItemPage"
-        breadcrumbs={[
-          { name: "Home", path: "/" },
-          { name: "Videos", path: VIDEOS_PATH },
-          { name: video.title },
-        ]}
-        mainEntity={schemaRef(videoObjectId(video))}
-        additionalNodes={additionalNodes}
-      />
-      <div className="mx-auto grid max-w-7xl grid-cols-1 gap-12 lg:grid-cols-[minmax(0,1fr)_20rem] xl:gap-16">
-        <article className="min-w-0">
-          <Link
-            href={VIDEOS_PATH}
-            prefetch={false}
-            data-llms-ignore
-            className="text-cc-ink-dim hover:text-cc-heading inline-flex items-center gap-1.5 text-sm no-underline transition-colors print:hidden"
-          >
-            <ArrowLeftIcon className="size-3.5" />
-            All videos
-          </Link>
-          <YouTubeVideo
-            videoId={video.youtubeId}
-            playlabel={`Play ${video.title}`}
-            autoload
-            sizes="(max-width: 1023px) calc(100vw - 2.5rem), 880px"
-            className="mt-5 rounded-2xl"
-          />
-          <Eyebrow size="2xs" color="amber" className="mt-8">
-            Episode {formatEpisode(video.episode)}
-          </Eyebrow>
-          <h1 className="font-heading text-h5 text-cc-heading sm:text-h4 mt-2 tracking-tight">
-            {video.title}
-          </h1>
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
-            <VideoByline video={video} />
-            <div className="grid w-full gap-3 sm:inline-grid sm:w-auto sm:auto-cols-fr sm:grid-flow-col print:hidden">
-              {video.example ? (
-                <SolidButton
-                  href={video.example}
-                  className="gap-2 border border-transparent"
+    <RouteBody path={video.href}>
+      <div className="px-5 py-8 sm:px-12">
+        <PageStructuredData
+          title={video.title}
+          description={video.description}
+          dateModified={lastModified?.toISOString()}
+          path={video.href}
+          pageType="ItemPage"
+          breadcrumbs={[
+            { name: "Home", path: "/" },
+            { name: "Videos", path: VIDEOS_PATH },
+            { name: video.title },
+          ]}
+          mainEntity={schemaRef(videoObjectId(video))}
+          additionalNodes={additionalNodes}
+        />
+        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-12 lg:grid-cols-[minmax(0,1fr)_20rem] xl:gap-16">
+          <article className="min-w-0">
+            <Link
+              href={VIDEOS_PATH}
+              prefetch={false}
+              data-llms-ignore
+              className="text-cc-ink-dim hover:text-cc-heading inline-flex items-center gap-1.5 text-sm no-underline transition-colors print:hidden"
+            >
+              <ArrowLeftIcon className="size-3.5" />
+              All videos
+            </Link>
+            <YouTubeVideo
+              videoId={video.youtubeId}
+              playlabel={`Play ${video.title}`}
+              autoload
+              sizes="(max-width: 1023px) calc(100vw - 2.5rem), 880px"
+              className="mt-5 rounded-2xl"
+            />
+            <Eyebrow size="2xs" color="amber" className="mt-8">
+              Episode {formatEpisode(video.episode)}
+            </Eyebrow>
+            <h1 className="font-heading text-h5 text-cc-heading sm:text-h4 mt-2 tracking-tight">
+              {video.title}
+            </h1>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+              <VideoByline video={video} />
+              <div className="grid w-full gap-3 sm:inline-grid sm:w-auto sm:auto-cols-fr sm:grid-flow-col print:hidden">
+                {video.example ? (
+                  <SolidButton
+                    href={video.example}
+                    className="gap-2 border border-transparent"
+                  >
+                    <BranchIcon />
+                    Source code
+                  </SolidButton>
+                ) : null}
+                <OutlineButton
+                  href={youtubeWatchUrl(video.youtubeId)}
+                  className="gap-2"
                 >
-                  <BranchIcon />
-                  Source code
-                </SolidButton>
-              ) : null}
-              <OutlineButton
-                href={youtubeWatchUrl(video.youtubeId)}
-                className="gap-2"
-              >
-                <YouTubeIcon className="text-cc-youtube h-4 w-auto fill-current" />
-                Watch on YouTube
-              </OutlineButton>
+                  <YouTubeIcon className="text-cc-youtube h-4 w-auto fill-current" />
+                  Watch on YouTube
+                </OutlineButton>
+              </div>
             </div>
-          </div>
-          <Card className="mt-8 px-6 py-2 sm:px-8">
-            {content}
-            <TagList tags={video.tags.map(topicLabel)} className="mt-2 mb-6" />
-          </Card>
-        </article>
-        <MoreVideos videos={related} className="lg:pt-10" />
+            <Card className="mt-8 px-6 py-2 sm:px-8">
+              {content}
+              <TagList
+                tags={video.tags.map(topicLabel)}
+                className="mt-2 mb-6"
+              />
+            </Card>
+          </article>
+          <MoreVideos videos={related} className="lg:pt-10" />
+        </div>
       </div>
-    </div>
+    </RouteBody>
   );
 }

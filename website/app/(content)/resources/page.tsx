@@ -9,6 +9,7 @@ import {
   schemaId,
   schemaRef,
 } from "@/src/helpers/structuredData";
+import { RouteBody } from "@/src/i18n/RouteBody";
 
 const PAGE = {
   title: "Company Resources",
@@ -89,7 +90,7 @@ const ITEM_LIST = createItemListNode(
 
 export default function ResourcesPage() {
   return (
-    <>
+    <RouteBody path={PAGE.path}>
       <PageStructuredData
         title={PAGE.title}
         description={PAGE.description}
@@ -118,6 +119,6 @@ export default function ResourcesPage() {
           ))}
         </CardGrid>
       </Section>
-    </>
+    </RouteBody>
   );
 }

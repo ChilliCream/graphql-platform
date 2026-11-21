@@ -10,6 +10,7 @@ import {
 } from "@/src/helpers/comparisonStructuredData";
 import { pageMetadata } from "@/src/helpers/pageMetadata";
 import { schemaRef } from "@/src/helpers/structuredData";
+import { RouteBody } from "@/src/i18n/RouteBody";
 
 const PAGE = {
   title: "Comparison",
@@ -23,7 +24,11 @@ export default function ComparisonIndex() {
   const articles = listComparisonSummaries();
   const slice = paginate(articles, 1);
   if (slice === null) {
-    return <BlogIndexShell title="Comparison" posts={[]} />;
+    return (
+      <RouteBody path={PAGE.path}>
+        <BlogIndexShell title="Comparison" posts={[]} />
+      </RouteBody>
+    );
   }
 
   const articleList = createComparisonItemListNode(
@@ -33,7 +38,7 @@ export default function ComparisonIndex() {
   );
 
   return (
-    <>
+    <RouteBody path={PAGE.path}>
       <PageStructuredData
         {...PAGE}
         pageType="CollectionPage"
@@ -51,6 +56,6 @@ export default function ComparisonIndex() {
           hrefForPage: (p) => (p === 1 ? "/comparison" : `/comparison/${p}`),
         }}
       />
-    </>
+    </RouteBody>
   );
 }

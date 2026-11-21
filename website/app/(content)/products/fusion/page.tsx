@@ -9,6 +9,7 @@ import {
 } from "@/src/helpers/structuredData";
 
 import { FusionPage } from "./FusionPage";
+import { RouteBody } from "@/src/i18n/RouteBody";
 
 const PAGE = {
   title: "Fusion: GraphQL Federation Router (Gateway)",
@@ -60,7 +61,7 @@ const SOFTWARE = {
 
 export default function FusionProductPage() {
   return (
-    <>
+    <RouteBody path={PAGE.path}>
       <PageStructuredData
         title={PAGE.title}
         description={PAGE.description}
@@ -76,6 +77,6 @@ export default function FusionProductPage() {
         additionalNodes={[SOFTWARE]}
       />
       <FusionPage />
-    </>
+    </RouteBody>
   );
 }

@@ -51,14 +51,25 @@ function localeOutputs(projectRoot, locale) {
  *   site, or `null` when the locale is not published.
  */
 export function removeObsoleteOutput(projectRoot, locale, site) {
+  for (const target of obsoleteOutputs(projectRoot, locale, site)) {
+    fs.rmSync(target, { recursive: true, force: true });
+  }
+}
+
+/**
+ * The outputs of a locale that the current configuration does not use.
+ *
+ * @param {string} projectRoot
+ * @param {import("../../src/i18n/config.mjs").Locale} locale
+ * @param {import("../../src/i18n/config.mjs").Site | null} site The locale's
+ *   site, or `null` when the locale is not published.
+ */
+export function obsoleteOutputs(projectRoot, locale, site) {
   const outputs = localeOutputs(projectRoot, locale);
-  const obsolete = [
+  return [
     ...(site?.basePath ? [] : outputs.prefixed),
     ...(site && !site.basePath ? [] : outputs.standalone),
   ];
-  for (const target of obsolete) {
-    fs.rmSync(target, { recursive: true, force: true });
-  }
 }
 
 /**

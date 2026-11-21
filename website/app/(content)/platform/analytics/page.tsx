@@ -7,6 +7,7 @@ import { FindTheCause } from "./FindTheCause";
 import { FullOtelBand } from "./FullOtelBand";
 import { Hero } from "./Hero";
 import { ThreeQuestions } from "./ThreeQuestions";
+import { RouteBody } from "@/src/i18n/RouteBody";
 
 const PAGE = {
   title: "API Analytics and OpenTelemetry Observability",
@@ -31,7 +32,7 @@ export const metadata = pageMetadata(PAGE);
 
 export default function AnalyticsPage() {
   return (
-    <>
+    <RouteBody path={PAGE.path}>
       <PageStructuredData
         title={PAGE.title}
         description={PAGE.description}
@@ -48,6 +49,6 @@ export default function AnalyticsPage() {
       <ThreeQuestions />
       <FindTheCause />
       <ClosingCta />
-    </>
+    </RouteBody>
   );
 }

@@ -16,6 +16,7 @@ import {
   schemaId,
   schemaRef,
 } from "@/src/helpers/structuredData";
+import { RouteBody } from "@/src/i18n/RouteBody";
 
 const PAGE = {
   title: "GraphQL Consulting and Advisory",
@@ -67,7 +68,7 @@ const FAQ = createFaqNode(PAGE.path, ADVISORY_FAQ_ITEMS);
 
 export default function AdvisoryPage() {
   return (
-    <>
+    <RouteBody path={PAGE.path}>
       <PageStructuredData
         title={PAGE.title}
         description={PAGE.description}
@@ -87,6 +88,6 @@ export default function AdvisoryPage() {
       <TeamSection />
       <AdvisoryFaq />
       <ContactBand />
-    </>
+    </RouteBody>
   );
 }

@@ -9,6 +9,7 @@ import {
 } from "@/src/helpers/blogStructuredData";
 import { pageMetadata } from "@/src/helpers/pageMetadata";
 import { schemaRef } from "@/src/helpers/structuredData";
+import { RouteBody } from "@/src/i18n/RouteBody";
 
 type Params = { tag: string };
 type PageProps = { params: Promise<Params> };
@@ -56,7 +57,7 @@ export default async function TagIndex({ params }: PageProps) {
   );
 
   return (
-    <>
+    <RouteBody path={path}>
       <PageStructuredData
         title={title}
         description={description}
@@ -87,6 +88,6 @@ export default async function TagIndex({ params }: PageProps) {
             p === 1 ? `/blog/tags/${tag}` : `/blog/tags/${tag}/${p}`,
         }}
       />
-    </>
+    </RouteBody>
   );
 }

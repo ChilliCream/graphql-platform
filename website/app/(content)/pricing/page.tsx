@@ -19,6 +19,7 @@ import {
 } from "@/src/helpers/nitroStructuredData";
 import { pageMetadata } from "@/src/helpers/pageMetadata";
 import { createFaqNode, schemaRef } from "@/src/helpers/structuredData";
+import { RouteBody } from "@/src/i18n/RouteBody";
 
 const PAGE = {
   title: "Nitro Pricing and Deployment Plans",
@@ -45,7 +46,7 @@ const FAQ = createFaqNode(PAGE.path, PRICING_FAQ_ITEMS);
 
 export default function PricingPage() {
   return (
-    <>
+    <RouteBody path={PAGE.path}>
       <PageStructuredData
         title={PAGE.title}
         description={PAGE.description}
@@ -61,7 +62,7 @@ export default function PricingPage() {
       <PricingFaq />
       <RegulatedBand />
       <ClosingCta />
-    </>
+    </RouteBody>
   );
 }
 

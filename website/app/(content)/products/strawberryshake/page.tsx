@@ -13,6 +13,7 @@ import {
   schemaId,
   schemaRef,
 } from "@/src/helpers/structuredData";
+import { RouteBody } from "@/src/i18n/RouteBody";
 
 const PAGE = {
   title: "Strawberry Shake: GraphQL Client for .NET",
@@ -74,7 +75,7 @@ const FEATURES = [
 
 export default function StrawberryShakePage() {
   return (
-    <>
+    <RouteBody path={PAGE.path}>
       <PageStructuredData
         title={PAGE.title}
         description={PAGE.description}
@@ -129,6 +130,6 @@ export default function StrawberryShakePage() {
           Explore Reactive Caching
         </OutlineButton>
       </div>
-    </>
+    </RouteBody>
   );
 }

@@ -382,6 +382,7 @@ function LatestBlogPanel({
         href={post.href}
         prefetch={false}
         onClick={onNavigate}
+        lang={post.lang}
         className="group/blog text-cc-ink focus-visible:ring-cc-accent/50 flex flex-col gap-2 rounded-md no-underline focus-visible:ring-2 focus-visible:outline-none"
       >
         {image && (

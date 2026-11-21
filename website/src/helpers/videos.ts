@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { AUTHOR_PROFILES, type AuthorProfile } from "@/src/data/authors";
+import { routeLanguage } from "@/src/i18n/translated";
 import { getOptimizedImage } from "@/src/image-optimization/manifest";
 import { readFrontmatter } from "./readFrontmatter";
 
@@ -45,6 +46,12 @@ export type VideoSummary = {
   readonly author: AuthorProfile | null;
   /** Position in publish order, starting at 1 for the oldest video. */
   readonly episode: number;
+  /**
+   * Language tag of the video page as this build renders it, for the `lang`
+   * attribute of an element that shows the video in a list. Absent in the
+   * English build.
+   */
+  readonly lang?: string;
 };
 
 /**
@@ -181,9 +188,11 @@ function readVideo(fileName: string): Omit<VideoSummary, "episode"> {
 
   const [, year, month, day] = match;
   const date = `${year}-${month}-${day}`;
+  const href = videoUrl(stem);
   return {
     stem,
-    href: videoUrl(stem),
+    href,
+    ...routeLanguage(href),
     file,
     title: requiredString(frontmatter, "title", fileName),
     metaTitle: optionalString(frontmatter, "metaTitle", fileName),

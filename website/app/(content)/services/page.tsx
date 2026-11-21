@@ -11,6 +11,7 @@ import {
   schemaId,
   schemaRef,
 } from "@/src/helpers/structuredData";
+import { RouteBody } from "@/src/i18n/RouteBody";
 
 const PAGE = {
   title: "GraphQL Services for .NET Teams",
@@ -63,7 +64,7 @@ const ITEM_LIST = createItemListNode(
 
 export default function ServicesPage() {
   return (
-    <>
+    <RouteBody path={PAGE.path}>
       <PageStructuredData
         title={PAGE.title}
         description={PAGE.description}
@@ -100,6 +101,6 @@ export default function ServicesPage() {
           ))}
         </CardGrid>
       </Section>
-    </>
+    </RouteBody>
   );
 }

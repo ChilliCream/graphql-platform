@@ -7,10 +7,16 @@ import { benchmarkPageDescription } from "@/src/components/benchmarks/benchmarkV
 import { federationBenchmarks } from "@/src/data/federationBenchmarks";
 import { pageMetadata } from "@/src/helpers/pageMetadata";
 
-/** Returns the benchmark page metadata, including alternate links to the published JSON data. */
-export function benchmarkMetadata(): Metadata {
+/**
+ * Returns the metadata of the benchmark page rendered at `routePath`,
+ * including alternate links to the published JSON data. Every variant
+ * consolidates to the main benchmark page.
+ */
+export function benchmarkMetadata(routePath: string): Metadata {
   const metadata = pageMetadata({
     ...BENCHMARK_PAGE,
+    path: routePath,
+    canonicalPath: BENCHMARK_PAGE.path,
     description: benchmarkPageDescription(federationBenchmarks),
   });
   return {

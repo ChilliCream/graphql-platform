@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Eyebrow } from "@/src/design-system/Eyebrow";
 import { formatDate } from "@/src/helpers/formatDate";
 import { formatEpisode, type VideoSummary } from "@/src/helpers/videos";
+import { languageAttribute } from "@/src/i18n/locale";
 import { ArrowRightIcon } from "@/src/icons/ArrowRight";
 import { VideoPoster } from "./VideoPoster";
 
@@ -12,7 +13,10 @@ interface VideoCardProps {
 /** Teaser card linking to a video page. */
 export function VideoCard({ video }: VideoCardProps) {
   return (
-    <article className="group/video h-full w-full">
+    <article
+      {...languageAttribute(video.lang)}
+      className="group/video h-full w-full"
+    >
       <Link
         href={video.href}
         prefetch={false}

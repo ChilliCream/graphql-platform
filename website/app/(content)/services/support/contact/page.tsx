@@ -5,6 +5,7 @@ import { ORGANIZATION_ID, schemaRef } from "@/src/helpers/structuredData";
 
 import { ContactForm } from "./ContactForm";
 import { ContactIntro } from "./ContactIntro";
+import { RouteBody } from "@/src/i18n/RouteBody";
 
 const PAGE = {
   title: "Contact GraphQL Experts",
@@ -28,7 +29,7 @@ const SPECTRUM =
 
 export default function ContactPage() {
   return (
-    <>
+    <RouteBody path={PAGE.path}>
       <PageStructuredData
         title={PAGE.title}
         description={PAGE.description}
@@ -59,6 +60,6 @@ export default function ContactPage() {
           </div>
         </Card>
       </section>
-    </>
+    </RouteBody>
   );
 }

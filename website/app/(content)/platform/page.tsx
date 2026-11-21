@@ -11,6 +11,7 @@ import {
   schemaId,
   schemaRef,
 } from "@/src/helpers/structuredData";
+import { RouteBody } from "@/src/i18n/RouteBody";
 
 const PAGE = {
   title: "GraphQL API Lifecycle Tools for .NET",
@@ -78,7 +79,7 @@ const ITEM_LIST = createItemListNode(
 
 export default function PlatformPage() {
   return (
-    <>
+    <RouteBody path={PAGE.path}>
       <PageStructuredData
         title={PAGE.title}
         description={PAGE.description}
@@ -112,6 +113,6 @@ export default function PlatformPage() {
           ))}
         </CardGrid>
       </Section>
-    </>
+    </RouteBody>
   );
 }

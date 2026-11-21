@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { findAuthorProfile } from "@/src/data/authors";
+import { routeLanguage } from "@/src/i18n/translated";
 import { readFrontmatter } from "./readFrontmatter";
 import type { AuthorProfile } from "@/src/data/authors";
 
@@ -55,6 +56,12 @@ export type ArticleSummary = {
   authorUrl: string | null;
   authorImageUrl: string | null;
   authorProfile: AuthorProfile | null;
+  /**
+   * Language tag of the article as this build renders it, for the `lang`
+   * attribute of an element that shows it in a list. Absent in the English
+   * build.
+   */
+  lang?: string;
 };
 
 const DATED_STEM_RE = /^(\d{4})-(\d{2})-(\d{2})-(.+)$/;
@@ -229,9 +236,11 @@ export function listCollectionSummaries(
         : [];
       const featuredImageRaw =
         typeof fm.featuredImage === "string" ? fm.featuredImage : null;
+      const href = urlForEntry(collection, stem);
       return {
         stem,
-        href: urlForEntry(collection, stem),
+        href,
+        ...routeLanguage(href),
         title:
           typeof fm.title === "string" && fm.title.length > 0 ? fm.title : slug,
         description:
