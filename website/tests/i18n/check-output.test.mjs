@@ -289,6 +289,49 @@ test("a page that is not translated needs the notice, an English body and the En
   ]);
 });
 
+test("a page of a site under a prefix links to no page outside of it", async () => {
+  const links =
+    '<a href="/pricing">Pricing</a><a href="/zh-cn/blog">博客</a><a href="/zh-cn">首页</a>' +
+    '<a href="/zh-cn#top">顶部</a><a href="/images/logo.png">Logo</a>' +
+    '<a href="//cdn.example.com/x">CDN</a><a href="/zh-cnx">x</a><a href="/pricing">Again</a>';
+  const head =
+    '<link rel="stylesheet" href="/_next/static/chunks/a.css"/><link rel="manifest" href="/manifest.webmanifest"/>';
+  const problems = await checkOutput(
+    project({
+      ...PREFIXED_OUTPUT,
+      "out/zh-cn/blog.html": page({
+        lang: "zh-CN",
+        canonical: "https://chillicream.com/zh-cn/blog",
+        head,
+        body: links,
+      }),
+      "out/zh-cn/404.html": page({ lang: "zh-CN", body: links }),
+    }),
+    PREFIXED,
+  );
+
+  const message =
+    "these links leave the site under /zh-cn: /manifest.webmanifest, /pricing, /zh-cnx. Link to a page with next/link or the design-system Link.";
+  assert.deepEqual(problems, [
+    "/404: these links leave the site under /zh-cn: /pricing, /zh-cnx. Link to a page with next/link or the design-system Link.",
+    `/blog: ${message}`,
+  ]);
+});
+
+test("a site on an origin of its own links to its pages from the root", async () => {
+  const root = project(STANDALONE_OUTPUT);
+  fs.writeFileSync(
+    path.join(root, "out-zh-cn/blog.html"),
+    page({
+      lang: "zh-CN",
+      canonical: "https://chillicream.cn/blog",
+      body: '<a href="/pricing">价格</a>',
+    }),
+  );
+
+  assert.deepEqual(await checkOutput(root, STANDALONE), []);
+});
+
 test("a translated page needs its own canonical URL, no notice and its place in the sitemap", async () => {
   const problems = await checkOutput(
     project({

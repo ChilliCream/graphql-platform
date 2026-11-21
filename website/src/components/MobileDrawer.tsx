@@ -4,6 +4,7 @@ import { useEffect, useRef, type MouseEvent, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { createPortal } from "react-dom";
 import { IconButton } from "@/src/design-system/IconButton";
+import strings from "./MobileDrawer.strings";
 
 const DEFAULT_CLOSE_ICON = (
   <svg
@@ -56,7 +57,7 @@ export function MobileDrawer({
   onOpenChange,
   children,
   header,
-  closeLabel = "Close menu",
+  closeLabel = strings.close,
   closeOnPathnameChange = false,
   closeOnContentClickSelector,
   panelClassName,

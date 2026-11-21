@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { useId, type ComponentProps, type ReactNode } from "react";
 import { ChevronDownIcon } from "@/src/icons/ChevronDown";
+import { textLanguage } from "@/src/i18n/locale";
 import { DropdownAutoClose } from "./DropdownAutoClose";
 
 type DropdownProps = {
@@ -99,12 +100,18 @@ export function DropdownItem({
     active ? "bg-cc-accent/10 text-cc-accent" : "text-cc-ink hover:bg-cc-hover",
   ].join(" ");
 
+  // A label or description that is plain text carries its own language.
+  const language = (text: ReactNode) =>
+    typeof text === "string" ? textLanguage(text) : {};
   const content = (
     <>
-      <div className="text-sm font-medium">{children}</div>
+      <div className="text-sm font-medium" {...language(children)}>
+        {children}
+      </div>
       {description && (
         <div
           className={`text-xs ${active ? "text-cc-accent/80" : "text-cc-ink-dim"}`}
+          {...language(description)}
         >
           {description}
         </div>

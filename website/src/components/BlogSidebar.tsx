@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ArticleSummary } from "@/src/helpers/contentCollection";
-import { languageAttribute } from "@/src/i18n/locale";
+import { languageAttribute, textLanguage } from "@/src/i18n/locale";
+import strings from "./BlogSidebar.strings";
 
 interface BlogSidebarProps {
   readonly posts: ArticleSummary[];
@@ -17,11 +18,14 @@ interface BlogSidebarProps {
 export function BlogSidebar({
   posts,
   currentHref,
-  label = "Latest posts",
+  label = strings.latestPosts,
 }: BlogSidebarProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2 px-5 py-6 text-sm">
-      <p className="text-cc-ink-dim px-3 text-xs font-semibold tracking-widest uppercase">
+      <p
+        className="text-cc-ink-dim px-3 text-xs font-semibold tracking-widest uppercase"
+        {...textLanguage(label)}
+      >
         {label}
       </p>
       <nav className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">

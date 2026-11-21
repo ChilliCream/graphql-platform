@@ -1,4 +1,9 @@
-import { LOCALES, resolveSite, textLanguageTag } from "./config.mjs";
+import {
+  type Locale,
+  LOCALES,
+  resolveSite,
+  textLanguageTag,
+} from "./config.mjs";
 
 export type { Locale } from "./config.mjs";
 
@@ -10,6 +15,14 @@ export const LOCALE = SITE.locale;
 
 /** BCP 47 tag of {@link LOCALE} for `lang`, `hreflang` and `inLanguage`. */
 export const LANGUAGE_TAG = LOCALES[LOCALE].languageTag;
+
+/**
+ * The other locales that are published, which the language switcher links
+ * to. Empty while this build's locale is the only one.
+ */
+export const OTHER_LOCALES = (Object.keys(LOCALES) as Locale[]).filter(
+  (locale) => locale !== LOCALE && SITE.urls[locale] !== null,
+);
 
 /**
  * The `lang` attribute of an element, to spread onto it, from the strings it

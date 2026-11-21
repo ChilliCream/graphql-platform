@@ -1,11 +1,14 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { languageAttribute } from "@/src/i18n/locale";
 
 type CommonProps = {
   children: ReactNode;
   className?: string;
   /** Native browser tooltip shown on hover. */
   title?: string;
+  /** Language of the tooltip when it is not the one of the content around it. */
+  lang?: string;
 };
 
 type LinkTagProps = CommonProps & {
@@ -25,6 +28,7 @@ const INTERACTIVE_CLASSES =
 
 export function Tag(props: TagProps) {
   const { children, className, title } = props;
+  const language = languageAttribute(props.lang);
   const cls = [
     BASE_CLASSES,
     props.href ? INTERACTIVE_CLASSES : "",
@@ -35,13 +39,19 @@ export function Tag(props: TagProps) {
 
   if (props.href) {
     return (
-      <Link href={props.href} prefetch={false} className={cls} title={title}>
+      <Link
+        href={props.href}
+        prefetch={false}
+        className={cls}
+        title={title}
+        {...language}
+      >
         {children}
       </Link>
     );
   }
   return (
-    <span className={cls} title={title}>
+    <span className={cls} title={title} {...language}>
       {children}
     </span>
   );

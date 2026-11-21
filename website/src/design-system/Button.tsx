@@ -1,5 +1,6 @@
 import NextLink from "next/link";
 import type { ReactNode } from "react";
+import { languageAttribute } from "@/src/i18n/locale";
 
 export type ButtonProps = {
   children: ReactNode;
@@ -14,6 +15,8 @@ export type ButtonProps = {
   type?: "button" | "submit";
   /** Disabled state when rendered as a `<button>` (ignored for links). */
   disabled?: boolean;
+  /** Language of the label when it is not the one of the content around it. */
+  lang?: string;
 };
 
 const BASE_CLASSES =
@@ -28,13 +31,14 @@ const OUTLINE_CLASSES =
 
 function renderButton(variantClasses: string, props: ButtonProps) {
   const { children, href, className, type = "button", disabled } = props;
+  const language = languageAttribute(props.lang);
   const cls = [BASE_CLASSES, variantClasses, className ?? ""]
     .filter(Boolean)
     .join(" ");
 
   if (href === undefined) {
     return (
-      <button type={type} disabled={disabled} className={cls}>
+      <button type={type} disabled={disabled} className={cls} {...language}>
         {children}
       </button>
     );
@@ -42,7 +46,7 @@ function renderButton(variantClasses: string, props: ButtonProps) {
 
   if (href.startsWith("/")) {
     return (
-      <NextLink href={href} className={cls}>
+      <NextLink href={href} className={cls} {...language}>
         {children}
       </NextLink>
     );
@@ -54,14 +58,20 @@ function renderButton(variantClasses: string, props: ButtonProps) {
     href.startsWith("tel:")
   ) {
     return (
-      <a href={href} className={cls}>
+      <a href={href} className={cls} {...language}>
         {children}
       </a>
     );
   }
 
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={cls}>
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={cls}
+      {...language}
+    >
       {children}
     </a>
   );

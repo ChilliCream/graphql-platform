@@ -2,12 +2,13 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { MobileDrawer } from "@/src/components/MobileDrawer";
+import strings from "./SidebarDrawer.strings";
 
 export const SIDEBAR_OPEN_EVENT = "docs:open-sidebar";
 
 export function SidebarDrawer({
   children,
-  closeLabel = "Close documentation menu",
+  closeLabel = strings.close,
 }: {
   children: ReactNode;
   closeLabel?: string;

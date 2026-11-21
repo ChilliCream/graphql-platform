@@ -24,7 +24,6 @@ import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import prettier from "prettier";
 import {
   CONTENT_DIRECTORY,
   TRANSLATED_FRONTMATTER_KEYS,
@@ -33,6 +32,7 @@ import {
   translatedStringSet,
 } from "../../src/i18n/translations.mjs";
 import { listAnchors, listHeadings, withHeadingIds } from "./headings.mjs";
+import { loadStrings, printStringSet } from "./string-set.mjs";
 
 const PROJECT_ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -123,48 +123,6 @@ function describeSource(source, projectRoot) {
     );
   }
   return { file, kind, translation };
-}
-
-/**
- * The properties of a string set as lines of source, every string marked as
- * not translated yet.
- *
- * @param {Record<string, unknown>} strings
- * @param {string} indent
- * @returns {string[]}
- */
-function printStrings(strings, indent) {
-  return Object.entries(strings).flatMap(([key, value]) => {
-    const name = /^[A-Za-z_$][\w$]*$/.test(key) ? key : JSON.stringify(key);
-    return typeof value === "string"
-      ? [`${indent}${name}: ${JSON.stringify(value)}, // untranslated`]
-      : [
-          `${indent}${name}: {`,
-          ...printStrings(value, `${indent}  `),
-          `${indent}},`,
-        ];
-  });
-}
-
-/**
- * A new translation of a string set: the English strings of the snapshot
- * under its hash, typed against the source.
- *
- * @param {string} snapshot Path of the snapshot of the English string set.
- * @param {string} hash
- */
-async function newStringSet(snapshot, hash) {
-  const { default: strings } = await import(pathToFileURL(snapshot).href);
-  const name = path.basename(snapshot, ".ts");
-  return [
-    `// sourceHash: ${hash}`,
-    `import type source from "./${name}";`,
-    "",
-    "export default {",
-    ...printStrings(strings, "  "),
-    "} satisfies typeof source;",
-    "",
-  ].join("\n");
 }
 
 /** The body of a Markdown file, without its frontmatter. */
@@ -336,9 +294,13 @@ export async function startTranslation(source, projectRoot = PROJECT_ROOT) {
   } else {
     let content;
     if (kind === "stringSet") {
-      content = await prettier.format(await newStringSet(snapshot, hash), {
-        ...(await prettier.resolveConfig(target)),
-        filepath: target,
+      // Every string is the English one of the snapshot and is marked as
+      // not translated yet.
+      content = await printStringSet({
+        target,
+        hash,
+        strings: await loadStrings(snapshot, text),
+        untranslated: () => true,
       });
     } else if (kind === "structure") {
       content = `sourceHash: "${hash}"\n${text}`;

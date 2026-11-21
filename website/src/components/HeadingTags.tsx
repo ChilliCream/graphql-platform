@@ -1,4 +1,7 @@
 import { Tag } from "@/src/design-system/Tag";
+import { textLanguage } from "@/src/i18n/locale";
+import { Rich } from "@/src/i18n/Rich";
+import strings from "./HeadingTags.strings";
 
 /** Tags an author declared for a heading, in markdown or via frontmatter. */
 export type PageTags = {
@@ -9,10 +12,6 @@ export type PageTags = {
 };
 
 type HeadingTagsProps = PageTags;
-
-// Native tooltips render the newline, keeping the caveat on its own line.
-const NITRO_VERSION_TOOLTIP =
-  "Minimum Nitro backend version required.\nOnly relevant when self-hosting Nitro.";
 
 /**
  * Renders the tag line of a docs heading (see the `Since:` / `Nitro:`
@@ -27,10 +26,16 @@ export function HeadingTags({ since, requiresNitro }: HeadingTagsProps) {
   return (
     <span className="ml-2 inline-flex flex-wrap items-center gap-2 text-base leading-none font-normal">
       {since ? (
-        <Tag title="Minimum package/tool version required.">{since}+</Tag>
+        <Tag title={strings.sinceTitle} {...textLanguage(strings.sinceTitle)}>
+          <Rich text={strings.since} values={{ version: since }} />
+        </Tag>
       ) : null}
       {requiresNitro ? (
-        <Tag title={NITRO_VERSION_TOOLTIP}>Nitro {requiresNitro}+</Tag>
+        // Native tooltips render the newline of the title, keeping the
+        // caveat on its own line.
+        <Tag title={strings.nitroTitle} {...textLanguage(strings.nitroTitle)}>
+          <Rich text={strings.nitro} values={{ version: requiresNitro }} />
+        </Tag>
       ) : null}
     </span>
   );

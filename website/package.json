@@ -27,6 +27,7 @@
     "i18n:start": "node scripts/i18n/start-translation.mjs",
     "i18n:finish": "node scripts/i18n/finish-translation.mjs",
     "i18n:pin": "node scripts/i18n/pin-headings.mjs",
+    "i18n:sync": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/i18n/sync-strings.mjs",
     "i18n:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/i18n/check-translations.mjs",
     "i18n:check-output": "node scripts/i18n/check-output.mjs",
     "ci-local": "bash start-optimized.sh",

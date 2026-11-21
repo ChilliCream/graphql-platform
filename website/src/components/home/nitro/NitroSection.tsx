@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { ArrowLink } from "@/src/components/ArrowLink";
@@ -52,7 +53,7 @@ export function NitroSection() {
 
         <div className="mt-12 grid grid-cols-1 gap-6 sm:mt-16 lg:grid-cols-2">
           {SURFACES.map((surface) => (
-            <a
+            <Link
               key={surface.caption}
               href="/products/nitro"
               aria-label={`Nitro ${surface.caption}, learn more`}
@@ -72,7 +73,7 @@ export function NitroSection() {
               >
                 {surface.visual}
               </MockWindowChrome>
-            </a>
+            </Link>
           ))}
         </div>
       </RevealOnScroll>

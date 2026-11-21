@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { textLanguage } from "@/src/i18n/locale";
 
 export type IconButtonProps = {
   /** The icon to render, typically an SVG sized to ~1.25rem (`h-5 w-5`). */
@@ -32,6 +33,7 @@ export function IconButton({
       onClick={onClick}
       className={cls}
       aria-label={rest["aria-label"]}
+      {...textLanguage(rest["aria-label"])}
     >
       {children}
     </button>

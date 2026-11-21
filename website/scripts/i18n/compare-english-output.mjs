@@ -11,6 +11,13 @@
 // both in the order they resolve, so two builds of one source can differ in
 // that order and in the row ids that follow from it.
 //
+// Two rewrites of a page are the same page, in the markup and in the payload:
+// adjacent pieces of text count as one text, because a sentence that moved
+// from JSX into one string is no longer split where the JSX was, and an
+// element with a root-relative `href` counts as a link whatever renders it,
+// because a raw `<a>` to a page becomes a `next/link`, which is another
+// element type in the payload and writes `href` after the other attributes.
+//
 // Shiki loads the grammars of embedded languages on demand, so the token
 // spans of a code block can differ between two builds of one source. A page
 // whose markup differs only inside highlighted code blocks with the same
@@ -25,7 +32,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { parse } from "node-html-parser";
 import { DEFAULT_LOCALE, LOCALES } from "../../src/i18n/config.mjs";
 
@@ -56,6 +63,8 @@ const PAYLOAD_CHUNK = /self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)/g;
 const PAYLOAD_REFERENCE = /"\$([A-Z@]?)[0-9a-f]+(?=[":])/g;
 const HIGHLIGHTED_CODE = /^<pre class="shiki/;
 const TAG = /<[^>]+>/g;
+// React writes this comment between two adjacent pieces of text.
+const TEXT_SEPARATOR = /<!-- -->/g;
 
 function readBuildId(outputRoot) {
   const staticRoot = path.join(outputRoot, "_next", "static");
@@ -98,11 +107,15 @@ function maskBuild(html, buildId) {
     .replace(IMAGE_ROUTE_HASH, "$1?HASHED");
 }
 
+/** Whether a link target is a root-relative path. */
+const isPagePath = (href) =>
+  typeof href === "string" && href.startsWith("/") && !href.startsWith("//");
+
 /**
  * The rendered markup of a page: no asset references, no React payload, and
  * the children of `<head>` in a fixed order.
  */
-function renderedMarkup(maskedHtml, removeAdditions, plainCodeBlocks) {
+export function renderedMarkup(maskedHtml, removeAdditions, plainCodeBlocks) {
   const document = parse(maskedHtml, { comment: true });
   if (plainCodeBlocks) {
     // The parser keeps the content of <pre> as raw text.
@@ -113,6 +126,18 @@ function renderedMarkup(maskedHtml, removeAdditions, plainCodeBlocks) {
   if (removeAdditions) {
     for (const node of document.querySelectorAll(ALLOWED_ADDITIONS.join(","))) {
       node.remove();
+    }
+  }
+  // A link to a page has its attributes in the order of their names.
+  for (const link of document.querySelectorAll("a[href]")) {
+    if (isPagePath(link.getAttribute("href"))) {
+      link.setAttributes(
+        Object.fromEntries(
+          Object.entries(link.attributes).sort(([a], [b]) =>
+            a.localeCompare(b),
+          ),
+        ),
+      );
     }
   }
   for (const script of document.querySelectorAll("script")) {
@@ -136,7 +161,66 @@ function renderedMarkup(maskedHtml, removeAdditions, plainCodeBlocks) {
       .sort()
       .join("");
   }
-  return document.toString();
+  return document.toString().replace(TEXT_SEPARATOR, "");
+}
+
+/** Whether a value of the payload is a piece of text, not a reference. */
+const isText = (value) => typeof value === "string" && !value.startsWith("$");
+
+/**
+ * A value of a payload row with adjacent pieces of text among the children
+ * of an element joined, and with the type of every element that has a
+ * root-relative `href` replaced by one name.
+ *
+ * @param {unknown} value
+ * @param {boolean} children Whether the value is the children of an element.
+ */
+function normalizePayload(value, children) {
+  if (Array.isArray(value)) {
+    if (value[0] === "$" && value.length === 4) {
+      const [, type, key, props] = value;
+      return [
+        "$",
+        isPagePath(props?.href) ? "LINK" : type,
+        key,
+        normalizePayload(props, false),
+      ];
+    }
+    const items = value.map((item) => normalizePayload(item, children));
+    if (!children) {
+      return items;
+    }
+    const joined = items.reduce(
+      (texts, item) =>
+        isText(item) && isText(texts.at(-1))
+          ? [...texts.slice(0, -1), texts.at(-1) + item]
+          : [...texts, item],
+      [],
+    );
+    // Children that are one text are that text.
+    return joined.length === 1 && isText(joined[0]) ? joined[0] : joined;
+  }
+  if (value !== null && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [
+        key,
+        normalizePayload(item, key === "children"),
+      ]),
+    );
+  }
+  return value;
+}
+
+/** A payload row as it is compared. A row that is not JSON stays as it is. */
+function normalizeRow(body) {
+  if (!/^[[{]/.test(body)) {
+    return body;
+  }
+  try {
+    return JSON.stringify(normalizePayload(JSON.parse(body), true));
+  } catch {
+    return body;
+  }
 }
 
 /**
@@ -146,7 +230,7 @@ function renderedMarkup(maskedHtml, removeAdditions, plainCodeBlocks) {
  * `<id>:T<length>,<text>` with a text of that many bytes and no line break
  * after it. Hint rows have an empty id.
  */
-function payloadRows(maskedHtml, plainCodeBlocks) {
+export function payloadRows(maskedHtml, plainCodeBlocks) {
   const payload = Buffer.from(
     [...maskedHtml.matchAll(PAYLOAD_CHUNK)]
       .map((match) => JSON.parse(match[1]))
@@ -176,7 +260,7 @@ function payloadRows(maskedHtml, plainCodeBlocks) {
       const lineBreak = payload.indexOf("\n", colon);
       const end = lineBreak === -1 ? payload.length : lineBreak;
       rows.push(
-        `ID:${payload.toString("utf8", colon + 1, end).replace(PAYLOAD_REFERENCE, '"$$$1ID')}`,
+        `ID:${normalizeRow(payload.toString("utf8", colon + 1, end).replace(PAYLOAD_REFERENCE, '"$$$1ID'))}`,
       );
       offset = end + 1;
     }
@@ -196,98 +280,103 @@ function firstDifference(baseline, current) {
   );
 }
 
-const flags = process.argv.slice(2).filter((value) => value.startsWith("--"));
-const [baselineArgument, currentArgument] = process.argv
-  .slice(2)
-  .filter((value) => !value.startsWith("--"));
-const additions = flags.includes("--additions");
-if (!baselineArgument || flags.some((flag) => flag !== "--additions")) {
-  console.error(
-    "Usage: node scripts/i18n/compare-english-output.mjs <baseline out> [<out>] [--additions]",
-  );
-  process.exit(1);
-}
-
-const baselineRoot = path.resolve(baselineArgument);
-const currentRoot = path.resolve(
-  currentArgument ?? path.join(PROJECT_ROOT, "out"),
-);
-const baselineBuildId = readBuildId(baselineRoot);
-const currentBuildId = readBuildId(currentRoot);
-const baselineFiles = listHtml(baselineRoot);
-const currentFiles = new Set(listHtml(currentRoot));
-
-const problems = [];
-const highlighting = [];
-let identical = 0;
-let reordered = 0;
-for (const file of baselineFiles) {
-  if (!currentFiles.delete(file)) {
-    problems.push(`missing: ${file}`);
-    continue;
-  }
-  const baseline = maskBuild(
-    fs.readFileSync(path.join(baselineRoot, file), "utf8"),
-    baselineBuildId,
-  );
-  const current = maskBuild(
-    fs.readFileSync(path.join(currentRoot, file), "utf8"),
-    currentBuildId,
-  );
-  if (baseline === current) {
-    identical++;
-    continue;
-  }
-  const baselineMarkup = renderedMarkup(baseline, additions, false);
-  const currentMarkup = renderedMarkup(current, additions, false);
-  // Code blocks are reduced to their text only for a page whose markup
-  // differs, and such a page is reported.
-  const plainCodeBlocks = baselineMarkup !== currentMarkup;
-  if (
-    plainCodeBlocks &&
-    renderedMarkup(baseline, additions, true) !==
-      renderedMarkup(current, additions, true)
-  ) {
-    problems.push(
-      `markup differs: ${file}\n${firstDifference(baselineMarkup, currentMarkup)}`,
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href
+) {
+  const flags = process.argv.slice(2).filter((value) => value.startsWith("--"));
+  const [baselineArgument, currentArgument] = process.argv
+    .slice(2)
+    .filter((value) => !value.startsWith("--"));
+  const additions = flags.includes("--additions");
+  if (!baselineArgument || flags.some((flag) => flag !== "--additions")) {
+    console.error(
+      "Usage: node scripts/i18n/compare-english-output.mjs <baseline out> [<out>] [--additions]",
     );
-    continue;
+    process.exit(1);
   }
-  if (!additions) {
-    const baselineRows = payloadRows(baseline, plainCodeBlocks);
-    const currentRows = payloadRows(current, plainCodeBlocks);
-    if (baselineRows !== currentRows) {
+
+  const baselineRoot = path.resolve(baselineArgument);
+  const currentRoot = path.resolve(
+    currentArgument ?? path.join(PROJECT_ROOT, "out"),
+  );
+  const baselineBuildId = readBuildId(baselineRoot);
+  const currentBuildId = readBuildId(currentRoot);
+  const baselineFiles = listHtml(baselineRoot);
+  const currentFiles = new Set(listHtml(currentRoot));
+
+  const problems = [];
+  const highlighting = [];
+  let identical = 0;
+  let reordered = 0;
+  for (const file of baselineFiles) {
+    if (!currentFiles.delete(file)) {
+      problems.push(`missing: ${file}`);
+      continue;
+    }
+    const baseline = maskBuild(
+      fs.readFileSync(path.join(baselineRoot, file), "utf8"),
+      baselineBuildId,
+    );
+    const current = maskBuild(
+      fs.readFileSync(path.join(currentRoot, file), "utf8"),
+      currentBuildId,
+    );
+    if (baseline === current) {
+      identical++;
+      continue;
+    }
+    const baselineMarkup = renderedMarkup(baseline, additions, false);
+    const currentMarkup = renderedMarkup(current, additions, false);
+    // Code blocks are reduced to their text only for a page whose markup
+    // differs, and such a page is reported.
+    const plainCodeBlocks = baselineMarkup !== currentMarkup;
+    if (
+      plainCodeBlocks &&
+      renderedMarkup(baseline, additions, true) !==
+        renderedMarkup(current, additions, true)
+    ) {
       problems.push(
-        `payload differs: ${file}\n${firstDifference(baselineRows, currentRows)}`,
+        `markup differs: ${file}\n${firstDifference(baselineMarkup, currentMarkup)}`,
       );
       continue;
     }
+    if (!additions) {
+      const baselineRows = payloadRows(baseline, plainCodeBlocks);
+      const currentRows = payloadRows(current, plainCodeBlocks);
+      if (baselineRows !== currentRows) {
+        problems.push(
+          `payload differs: ${file}\n${firstDifference(baselineRows, currentRows)}`,
+        );
+        continue;
+      }
+    }
+    if (plainCodeBlocks) {
+      highlighting.push(file);
+    } else {
+      reordered++;
+    }
   }
-  if (plainCodeBlocks) {
-    highlighting.push(file);
-  } else {
-    reordered++;
+  for (const file of currentFiles) {
+    problems.push(`added: ${file}`);
   }
-}
-for (const file of currentFiles) {
-  problems.push(`added: ${file}`);
-}
 
-console.log(
-  `[i18n] ${baselineFiles.length} English pages in the baseline: ` +
-    `${identical} identical, ${reordered} ` +
-    (additions
-      ? "with the same markup apart from the allowed additions."
-      : "with the same markup and payload rows in another order."),
-);
-if (highlighting.length > 0) {
-  console.warn(
-    `[i18n] ${highlighting.length} pages differ only in the token spans of ` +
-      `highlighted code with the same text:\n  ${highlighting.join("\n  ")}`,
+  console.log(
+    `[i18n] ${baselineFiles.length} English pages in the baseline: ` +
+      `${identical} identical, ${reordered} ` +
+      (additions
+        ? "with the same markup apart from the allowed additions."
+        : "with the same markup and payload rows in another order."),
   );
-}
-if (problems.length > 0) {
-  console.error(problems.join("\n"));
-  console.error(`[i18n] ${problems.length} pages differ from the baseline.`);
-  process.exit(1);
+  if (highlighting.length > 0) {
+    console.warn(
+      `[i18n] ${highlighting.length} pages differ only in the token spans of ` +
+        `highlighted code with the same text:\n  ${highlighting.join("\n  ")}`,
+    );
+  }
+  if (problems.length > 0) {
+    console.error(problems.join("\n"));
+    console.error(`[i18n] ${problems.length} pages differ from the baseline.`);
+    process.exit(1);
+  }
 }

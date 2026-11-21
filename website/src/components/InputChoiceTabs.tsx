@@ -1,5 +1,6 @@
 import { Children, isValidElement, type FC, type ReactNode } from "react";
 import { Tab, Tabs } from "@/src/design-system/Tabs";
+import strings from "./InputChoiceTabs.strings";
 
 type WithChildren = { children?: ReactNode };
 
@@ -7,8 +8,8 @@ const CLI: FC<WithChildren> = () => null;
 const VisualStudio: FC<WithChildren> = () => null;
 
 const LABELS = new Map<unknown, string>([
-  [CLI, "CLI"],
-  [VisualStudio, "Visual Studio"],
+  [CLI, strings.cli],
+  [VisualStudio, strings.visualStudio],
 ]);
 
 const ORDER = [CLI, VisualStudio];

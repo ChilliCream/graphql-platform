@@ -91,6 +91,24 @@ test("every chrome string set exists and reports a missing translation", () => {
   assert.deepEqual(missingChromeStringSets("en", project({})), []);
 });
 
+test("the translated chrome marks no route as translated", () => {
+  // The chrome holds the copy of the 404 branches of the list templates. A
+  // `page.strings.ts` among the chrome sets would state that the routes of
+  // its page are translated.
+  assert.deepEqual(
+    CHROME_STRING_SETS.filter((stringSet) =>
+      /\/page\.strings\.ts$/.test(stringSet),
+    ),
+    [],
+  );
+  assert.deepEqual(missingChromeStringSets("zh-cn", WEBSITE_ROOT), []);
+  assert.equal(isTranslatedRoute("/blog/2", "zh-cn", WEBSITE_ROOT), false);
+  assert.equal(
+    isTranslatedRoute("/comparison/2", "zh-cn", WEBSITE_ROOT),
+    false,
+  );
+});
+
 test("a route is a document when the content tree has a file for its path", () => {
   const root = project({
     "app/docs/[...slug]/page.tsx": "",

@@ -6,6 +6,7 @@ import {
 } from "react";
 import { codeToHtml, type BundledTheme } from "shiki";
 import { ClipboardButton } from "@/src/components/ClipboardButton";
+import strings from "./CodeBlock.strings";
 import { CODE_THEME, LANGUAGES, STEP_PALETTE } from "./languages";
 import { parseCodeBlockMeta } from "@/src/helpers/parseCodeBlockMeta";
 
@@ -132,9 +133,9 @@ export async function CodeBlock({
     <figure className="ring-cc-card-border bg-cc-code-bg relative my-6 overflow-hidden rounded-lg shadow-md ring-1">
       <ClipboardButton
         value={code}
-        label="Copy code"
-        copiedLabel="Code copied"
-        errorLabel="Could not copy code"
+        label={strings.copy}
+        copiedLabel={strings.copied}
+        errorLabel={strings.copyFailed}
         analyticsEventName="copy_code_example"
         analyticsParameters={{ code_language: language }}
         className="border-cc-card-border bg-cc-code-header text-cc-ink-dim hover:text-cc-ink absolute top-2 right-2 z-10 size-7 border"

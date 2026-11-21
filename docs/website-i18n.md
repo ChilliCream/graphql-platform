@@ -1,6 +1,6 @@
 # Website internationalization
 
-<!-- spell-checker:ignore hreflang indexnow Josefin llms noindex opengraph prerendered sidecar sidecars Turbopack -->
+<!-- spell-checker:ignore docsearch hreflang indexnow Josefin llms noindex opengraph prerendered sidecar sidecars stargazers Turbopack -->
 
 The website in `website/` is built once per locale. English is the source locale and stays at the root of the site. Simplified Chinese is the second locale. This document is the contract for maintainers, for the engineers who implement the remaining slices, and for translators.
 
@@ -11,7 +11,9 @@ The website in `website/` is built once per locale. English is the source locale
 | Locale selection, site URLs, base path, one output directory per origin, the switch                                                                              | Built   |
 | String sets: picking the translation, `format`, `Rich`, `richTextProblem`, `textLanguage`, required chrome sets                                                  | Built   |
 | `i18n:start`, `i18n:finish` and `i18n:pin`: source snapshots, pinned heading ids and aliases                                                                     | Built   |
-| String sets of the 404 body, docs page actions, admonition labels, package installation (English only), web manifest, author biographies, support thank-you page | Built   |
+| String sets of the chrome: header and navigation, footer, 404 documents, docs chrome, components that Markdown renders, site title and description, web manifest | Built   |
+| String sets of the author biographies, the blog index and the support thank-you page                                                                             | Built   |
+| `i18n:sync`, language switcher, `check-hydration`                                                                                                                | Built   |
 | Translated Markdown: body, frontmatter, links (with redirects of moved targets), images and heading ids of a document                                            | Built   |
 | `isTranslated`, canonical URL in `pageMetadata` and on docs pages                                                                                                | Built   |
 | Link resolution (`resolveLink`), dev server per locale, English output comparison                                                                                | Built   |
@@ -19,7 +21,6 @@ The website in `website/` is built once per locale. English is the source locale
 | `structure.yaml` titles, title languages in sidebars and tables of contents, English share cards, `i18n:check` in the build and in CI                            | Built   |
 | `RouteBody`, notice, indexable route inventory, `routeAlternates`, Chinese sitemap, `i18n:check-output`                                                          | Built   |
 | nginx, Dockerfile, workflows, `check-nginx`                                                                                                                      | Built   |
-| `i18n:sync`, string sets of the remaining chrome, language switcher                                                                                              | Slice 4 |
 | `hreflang`, `og:locale`, `inLanguage`, robots, RSS                                                                                                               | Slice 5 |
 | Chinese typography, third parties, search                                                                                                                        | Slice 6 |
 | README, this document as built                                                                                                                                   | Slice 7 |
@@ -86,7 +87,7 @@ What gets the prefix in a prefixed build:
 | `/_next/static/...` scripts, styles and fonts         | Yes, by Next | Each locale has its own `_next/` directory.                      |
 | File-convention routes (`opengraph-image`, `icon`)    | Yes          | Exported per locale.                                             |
 | Files of `public/` (`/images/...`, `/_optimized/...`) | No           | Write the path as it is in `src`, `srcSet` and plain `<a href>`. |
-| A raw `<a href="/pricing">`                           | No           | Not allowed for pages. It leaves the Chinese site.               |
+| A raw `<a href="/pricing">`                           | No           | Not allowed for pages. `i18n:check-output` fails for it.         |
 | `fetch("/docs/x.md")` in client code                  | No           | Not allowed in a build of another locale.                        |
 
 ### Links and absolute URLs
@@ -153,40 +154,51 @@ Two rules apply to English files and not to translations, and `i18n:check` fails
 A string set is a module that exports one object of strings and sits next to the module that uses it.
 
 ```ts
-// Footer.strings.ts
+// DocPageMeta.strings.ts
 export default {
-  company: "Company",
-  rights: "© {year} ChilliCream, Inc. ・ All Rights Reserved",
-  terms: "By using this site you accept our <link>Terms of Service</link>.",
+  maintained: "Maintained by ChilliCream. ",
+  updated: "Last updated on <date>{date}</date> by <author>{author}</author>",
 };
 ```
 
 ```ts
-// Footer.strings.zh-cn.ts, created by i18n:start
+// DocPageMeta.strings.zh-cn.ts, created by i18n:start
 // sourceHash: 3f1c9a0b7d2e4856
-import type source from "./Footer.strings";
+import type source from "./DocPageMeta.strings";
 
 export default {
-  company: "...",
-  rights: "© {year} ChilliCream, Inc. ...",
-  terms: "...<link>...</link>...",
+  maintained: "由 ChilliCream 维护。",
+  updated: "由 <author>{author}</author> 最后更新于 <date>{date}</date>",
 } satisfies typeof source;
 ```
 
 ```tsx
-// Footer.tsx, a server or a client component
+// DocPageMeta.tsx, a server component. A client component reads its set the same way.
+import { textLanguage } from "@/src/i18n/locale";
 import { Rich } from "@/src/i18n/Rich";
-import { format } from "@/src/i18n/richText";
-import strings from "./Footer.strings";
+import strings from "./DocPageMeta.strings";
 
-<h3>{strings.company}</h3>
-<p aria-label={format(strings.rights, { year })}>
-  <Rich text={strings.rights} values={{ year }} />
-</p>
-<Rich
-  text={strings.terms}
-  tags={{ link: (children) => <Link href="/legal/terms-of-service">{children}</Link> }}
-/>
+<span {...textLanguage(strings.maintained)}>{strings.maintained}</span>
+<span {...textLanguage(strings.updated)}>
+  <Rich
+    text={strings.updated}
+    values={{ date, author }}
+    tags={{
+      date: (children) => <time dateTime={isoDate}><strong>{children}</strong></time>,
+      author: (children) => <strong>{children}</strong>,
+    }}
+  />
+</span>
+```
+
+```tsx
+// GitHubStarButton.tsx: a string with a placeholder in an attribute
+import { format } from "@/src/i18n/richText";
+
+const stargazers = format(strings.stargazers, { count });
+<a aria-label={stargazers} {...textLanguage(stargazers)}>
+  {count}
+</a>;
 ```
 
 | Syntax             | Meaning                                    | Rendered by                               |
@@ -209,6 +221,7 @@ Where copy lives:
 | A layout, `app/manifest.ts`, `src/helpers/site.ts`                      | A string set next to the module, like any other                                               |
 | A component that Markdown renders (`Admonition`, `PackageInstallation`) | `Admonition.strings.ts` next to the component                                                 |
 | A data module (`src/data/authors.ts`, `components/header/navData`)      | A string set next to the module with one key per record, read as `strings["<record id>"].bio` |
+| `src/data/products.ts` (descriptions in the product selector)           | Not extracted yet. The descriptions stay English and carry `lang="en"`                        |
 
 How a build picks the file:
 
@@ -221,10 +234,21 @@ Keeping a Chinese string set valid:
 
 - `satisfies typeof source` makes the type check fail when a Chinese set misses a key or has one the source does not have. `next build` runs that type check.
 - An English change that only edits text needs nothing else. The Chinese set is stale and stays in use.
-- An English change that adds, removes or renames a key, or changes the placeholders or tags of a string, runs `npm run i18n:sync -- <English file>`. It removes dropped keys and writes the English text with the comment `// untranslated` for new keys and for strings whose placeholders or tags no longer match. It does not touch the hash. Nobody has to translate to make an English change.
+- An English change that adds, removes or renames a key, or changes the placeholders or tags of a string, runs `npm run i18n:sync -- <English file>...` (`scripts/i18n/sync-strings.mjs`). It removes dropped keys and writes the English text with the comment `// untranslated` for new keys and for strings that `richTextProblem` rejects. A renamed key is a new key. It does not touch the hash, so the set stays stale. Nobody has to translate to make an English change.
+- `i18n:sync` writes the whole file again: the line of the hash, the import of the source type, and the strings in the order of the source. It keeps the marker of a string that has one and drops every other comment. `i18n:start` writes a new translation with the same printer.
 - A translator removes `// untranslated` from a string when it is translated. `i18n:check` counts the marked strings.
+- A string that is added in English is rendered in English inside the Chinese set. Its element carries `lang="en"`, and its neighbors `lang="zh-CN"` (see Language of a block).
 
-Chrome string sets: `CHROME_STRING_SETS` in `src/i18n/translations.mjs` lists the string sets of the chrome every page shares. `scripts/i18n/locale.mjs` fails the build of a locale that misses the translation of one of them. A slice that converts chrome adds its sets to the list.
+Chrome string sets: `CHROME_STRING_SETS` in `src/i18n/translations.mjs` lists the string sets of the chrome every page shares: the root layout and the site title, the web manifest, header and navigation, footer, search, the 404 body, the docs chrome (sidebar, toolbar, table of contents, page meta, edit link, page actions, heading tags), the notice, and the components that Markdown renders (admonitions, package installation, tabs, the copy button of a code block). `scripts/i18n/locale.mjs` fails the build of a locale that misses the translation of one of them and names the file. A change that converts chrome adds its sets to the list. No `page.strings.ts` is in the list.
+
+What the chrome passes on:
+
+- A client component gets a label from a page through a prop (`SidebarDrawer`, `DocsToolbar`, `BlogSidebar` on the blog and comparison article pages). The page reads the label from the string set of that component (`SidebarDrawer.strings.ts`), so the prop is the same text as before in the English payload and the page needs no string set of its own.
+- The 404 titles and the labels of the second link of a 404 document are keys of `NotFoundContent.strings.ts` (`pageTitle`, `docs`, `productDocs`, `blog`, `comparison`). The three `[...slug]` pages name the label by its key.
+- A design-system component that renders a label it is given takes the language of that label: `Tabs`, `IconButton` and `DropdownItem` call `textLanguage` on it, and `SolidButton`, `OutlineButton` and `Tag` take a `lang` prop that the caller spreads from `textLanguage`.
+- The translations of the DocSearch modal are the object `modal` in `Search.strings.ts`, with the keys and English texts of `@docsearch/react`. They are passed to the modal in every locale.
+- `DocPageMeta` writes the date of the last change with `Intl.DateTimeFormat(LANGUAGE_TAG)` in a build of another locale. The English build shows the date the git metadata carries.
+- The edit link of a docs page opens the translated file when the document is translated, and the English file otherwise.
 
 Rules:
 
@@ -232,7 +256,8 @@ Rules:
 - One string set per module, named after it. There is no shared catalog. A data module that several translators would work on at once is split into modules first.
 - A string set has no imports except the type import in the Chinese file, and no logic. Values are strings or nested objects of strings. Do not use arrays.
 - A sentence is one string. Do not build a sentence from several keys or by concatenation.
-- Render interpolated element content with `Rich`. It produces the same children as the JSX expression it replaces, so the markup and the React payload of the English page do not change.
+- Render interpolated element content with `Rich`. It produces the children of the JSX expression it replaces, except that text is split only at a placeholder or a tag. JSX that wrote a space as `{" "}` next to text had two pieces of text there, which React separates with `<!-- -->` in the markup. The English page then differs in those separators and nowhere else, and `compare-english-output.mjs` treats adjacent text as one text (see Comparing the English output).
+- A value that is rendered next to text keeps its own place: `"{version}+"` with `Rich`, not `format`, where the JSX was `{since}+`.
 - An attribute that only a build of another locale renders is spread from an object (`{...textLanguage(strings.title)}`). A prop with the value `undefined` is written into the React payload and changes the English page.
 - Behavior that differs by locale branches on `LOCALE` or on a property of `LOCALES[LOCALE]`.
 
@@ -353,8 +378,11 @@ nginx serves a prerendered 404 document (`/404`, `/docs/404`, `/docs/<product>/4
 
 - `usePathname()` returns the prerendered path on the server and the path of the address bar during hydration. Rendering anything from it in the chrome is a hydration error on a 404 document.
 - `useSelectedLayoutSegments()` and `useParams()` return the route tree of the prerendered document on the server and during hydration.
-- The language switcher is a client component in the header and the footer. It builds the path of the page from `useSelectedLayoutSegments()` (route groups dropped, catch-all values split) and links to that path on the other locale's site with a plain `<a>`, marked `data-language-switcher`. On a 404 document the target is the parent section: the `404` segment is dropped, and the root 404 links to the home page.
-- The switcher is rendered only when the other locale is published.
+- The language switcher (`src/components/LanguageSwitcher.tsx`) is a client component in the header, in the mobile navigation drawer and in the footer. `routePathFromSegments()` in `src/i18n/routePath.ts`, a module without imports, builds the path of the page from `useSelectedLayoutSegments()`: route groups are dropped and the value of a catch-all segment is split. The switcher links to that path on the site of each other published locale (`OTHER_LOCALES` in `@/src/i18n/locale`) with a plain `<a>` that carries `hrefLang`, `lang` and `data-language-switcher`, labeled with `LOCALES[locale].name`. The target is an absolute URL, so it is right for a site under a prefix and for a site on an origin of its own.
+- On a 404 document the target is the parent section: the `404` segment is dropped (`/docs/fusion/404` leads to `/docs/fusion`), and the root 404 (`/_not-found`) links to the home page.
+- The switcher is rendered only when another locale is published. A server component (`Header`, `Footer`) decides that itself and renders the element it had before when there is none: `{OTHER_LOCALES.length > 0 ? <>{search}<LanguageSwitcher /></> : search}`. A child that renders nothing would still be written into the React payload of the English page.
+- Nothing that is rendered reads `usePathname()`. `MobileDrawer` reads it in an effect, to close itself after a navigation.
+- `node scripts/i18n/check-hydration.mjs <base URL> [--standalone]` checks this against a running container. On each site it loads two unknown URLs (one below the docs of a product, one elsewhere), the home page and a docs page in Chromium. It fails when React reports an error (`Minified React error`), when a link of the switcher in the served HTML differs from the one in the DOM after hydration, or when it does not lead to the same page of the other site. Every page it loads hydrates `Rich` in a client component (the navigation panel of the header). No client component renders two links from one string yet. The first page that does is added to `pagesOf()` in the script.
 
 ## Routes that redirect
 
@@ -404,15 +432,31 @@ NEXT_PUBLIC_SITE_URL=https://chillicream.com NEXT_PUBLIC_PUBLISH_ZH_CN=true npm 
 - The English build always runs first, because it recreates `out/`. `build:zh-cn` fails for a prefixed site when `out/index.html` is missing, and for a missing chrome string set.
 - Both builds use `.next/` for build artifacts and cannot run at the same time. Each one prints how long it took (`[i18n] Built the "zh-cn" site into out/zh-cn/ in 14.1 s.`).
 - With `NEXT_PUBLIC_SITE_URL_ZH_CN=https://chillicream.cn` the same command writes `out/` for the English origin and `out-zh-cn/` for the Chinese origin, each a complete site.
-- `node scripts/i18n/compare-english-output.mjs <baseline out> [<out>] [--additions]` compares the English pages of `out/` with an earlier build. Without `--additions` (switch off) a page must be the same page, apart from the build id, hashed asset names and the hash Next.js appends to the URL of a share-card image. With `--additions` (switch on) the markup in `ALLOWED_ADDITIONS` is removed first.
 - `npm run i18n:check-output` (`scripts/i18n/check-output.mjs`) reads the built output and verifies what this document states. It loads the `.env` files like the build and takes directories, sitemaps and URLs from `resolveSite()`, so it checks the prefixed and the standalone layout alike. The publish workflow runs it between the build and the image.
   - Chinese not published: no output of either Chinese layout exists, and the English sitemap and every English page name no path under `/zh-cn`, no `hreflang`, no `og:locale:alternate` and no language switcher.
   - Chinese published: no output of the layout that is not configured exists, and the Chinese site has exactly the routes of the English site (`listSiteRoutes()` in `scripts/built-pages.mjs`).
   - Every Chinese page has `<html lang="zh-CN">`. A route of `REDIRECT_ROUTES` is a redirect page and is exempt from this and the rest. A 404 document shows no notice and is exempt from the rest.
+  - A page of a site under a prefix, 404 documents included, has no `href` that starts with `/` and is outside the prefix, unless it addresses a file of `public/` (`isSharedPublicPath`) or `/_next/`. This is what finds a raw `<a>` to a page.
   - A route that is not translated has one notice, an element with `lang="en"` in its body and the canonical URL of the English page at the same route, and is not in the Chinese sitemap.
   - A translated route has no notice and the canonical URL the table in SEO gives, with the canonical URL of the English page as the target, and is in the Chinese sitemap exactly when the English sitemap has the route.
   - `robots.txt` of the English origin names no sitemap other than those of the published locales.
   - The `hreflang` set of each eligible route is added to the check with Slice 5.
+
+### Comparing the English output
+
+`node scripts/i18n/compare-english-output.mjs <baseline out> [<out>] [--additions]` compares the English pages of `out/` with an earlier build, page by page, in the rendered markup and in the React payload.
+
+- Without `--additions` (switch off) a page must be the same page, apart from the build id, hashed asset names and the hash Next.js appends to the URL of a share-card image.
+- With `--additions` (switch on) the markup in `ALLOWED_ADDITIONS` is removed first, and the payload, which carries that markup too, is not compared.
+
+Two differences are allowed in both modes, because this work causes them without changing what a page shows or where it leads:
+
+| Allowed difference                                                                                                  | Cause                                                                                                                                                                                                               |
+| ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Adjacent pieces of text count as one text: the `<!-- -->` React writes between them, and their split in the payload | `Rich` merges text that the JSX split with `{" "}`. `DocPageMeta` had `Last updated on{" "}<time>`, which is now one string.                                                                                        |
+| An element with a root-relative `href` counts as a link whatever renders it, with its attributes in any order       | The raw `<a href="/products/nitro">` in `src/components/home/nitro/NitroSection.tsx` became a `next/link`, which is another element type in the payload and writes `href` after the other attributes in the markup. |
+
+A page whose text, link target or any other attribute differs still fails. `tests/i18n/compare.test.mjs` covers both rules and those failures.
 
 ### Development
 
@@ -427,10 +471,10 @@ The Chinese dev server serves a standalone site at the root of its port, whateve
 
 `npm run test:i18n` runs the node tests in `tests/i18n/`. CI (`website-tests` in `.github/workflows/ci.yml`) runs them and `i18n:check`, and builds twice in one workspace:
 
-1. With the switch on: `npm run build`, `i18n:check-output`, the image, and `validate:structured-data` and `check-nginx` against its container.
+1. With the switch on: `npm run build`, `i18n:check-output`, the image, and `validate:structured-data`, `check-nginx` and `check-hydration` against its container.
 2. With the switch off, after leaving an `out-zh-cn/` behind: `npm run build` and `i18n:check-output`, which proves that the Chinese output of the first build and of a standalone build is removed. The image of this output gets the same container checks, and the visual tests run as before.
 
-`validate:structured-data` covers the English routes (its inventory is `listSiteRoutes()` of the English site), and `i18n:check-output` and `check-nginx` cover the Chinese ones. The origin and the indexing policy (`NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_NOINDEX`) are set for the whole job and the switch for every step of a phase, so a build and every check after it resolve the same site. The job summary lists the duration of each locale's build and the size of both images.
+`validate:structured-data` covers the English routes (its inventory is `listSiteRoutes()` of the English site), and `i18n:check-output`, `check-nginx` and `check-hydration` cover the Chinese ones. The origin and the indexing policy (`NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_NOINDEX`) are set for the whole job and the switch for every step of a phase, so a build and every check after it resolve the same site. The job summary lists the duration of each locale's build and the size of both images.
 
 The publish workflow sets `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SITE_URL_ZH_CN`, `NEXT_PUBLIC_PUBLISH_ZH_CN` (the repository variable of that name) and `NEXT_PUBLIC_NOINDEX` for the whole job.
 

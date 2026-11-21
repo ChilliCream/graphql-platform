@@ -1,6 +1,7 @@
 import { textLanguage } from "@/src/i18n/locale";
 import { DocsPageActions } from "./DocsPageActions";
 import { TocActive } from "./TocActive";
+import strings from "./TableOfContents.strings";
 import { TocDrawer } from "./TocDrawer";
 
 export type HeadingItem = {
@@ -91,8 +92,11 @@ export function TableOfContents({
 
 function TocHeader() {
   return (
-    <p className="text-cc-ink-dim mb-3 text-xs font-semibold tracking-widest uppercase">
-      On this page
+    <p
+      className="text-cc-ink-dim mb-3 text-xs font-semibold tracking-widest uppercase"
+      {...textLanguage(strings.onThisPage)}
+    >
+      {strings.onThisPage}
     </p>
   );
 }

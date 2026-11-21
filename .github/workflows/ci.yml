@@ -260,6 +260,12 @@ jobs:
         env:
           NEXT_PUBLIC_PUBLISH_ZH_CN: "true"
 
+      - name: Check Hydration With Chinese
+        run: node scripts/i18n/check-hydration.mjs http://localhost:3002
+        working-directory: website
+        env:
+          NEXT_PUBLIC_PUBLISH_ZH_CN: "true"
+
       - name: Remove Website Container With Chinese
         if: ${{ always() }}
         run: docker rm --force website-zh-cn-${{ github.run_id }} || true

@@ -9,6 +9,7 @@ import { PageStructuredData } from "@/src/components/PageStructuredData";
 import { TableOfContents } from "@/src/components/TableOfContents";
 import { Typography } from "@/src/design-system/Typography";
 import { NotFoundContent } from "@/src/components/NotFoundContent";
+import notFoundStrings from "@/src/components/NotFoundContent.strings";
 import { docBreadcrumbs } from "@/src/helpers/buildContentTree";
 import { compileDoc } from "@/src/helpers/compileDoc";
 import {
@@ -28,7 +29,7 @@ import { SITE_NAME, TWITTER_HANDLE } from "@/src/helpers/site";
 import { readFrontmatter } from "@/src/helpers/readFrontmatter";
 import { toAbsoluteUrl } from "@/src/helpers/siteUrl";
 import { RouteBody } from "@/src/i18n/RouteBody";
-import { routeAlternates } from "@/src/i18n/translated";
+import { routeAlternates, translatedFile } from "@/src/i18n/translated";
 import {
   ORGANIZATION_ID,
   schemaId,
@@ -64,15 +65,15 @@ export function generateStaticParams(): Params[] {
 /** Builds the secondary link for a 404 slug, or `null` if it is not one. */
 function notFoundSecondary(
   slug: string[],
-): { href: string; label: string } | null {
+): { href: string; label: "docs" | "productDocs" } | null {
   if (slug[slug.length - 1] !== NOT_FOUND_SEGMENT) {
     return null;
   }
   if (slug.length > 1) {
     const product = slug[0];
-    return { href: `/docs/${product}`, label: "Read the docs" };
+    return { href: `/docs/${product}`, label: "productDocs" };
   }
-  return { href: "/docs", label: "Browse the docs" };
+  return { href: "/docs", label: "docs" };
 }
 
 function isHumanContributor(author: string): boolean {
@@ -89,7 +90,10 @@ export async function generateMetadata({
 }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   if (notFoundSecondary(slug) !== null) {
-    return { title: "Page not found", robots: { index: false, follow: false } };
+    return {
+      title: notFoundStrings.pageTitle,
+      robots: { index: false, follow: false },
+    };
   }
   const rel = resolveFile(slug);
   if (rel === null) {
@@ -274,7 +278,14 @@ export default async function DocPage({ params }: PageProps) {
 
             {content}
 
-            <EditOnGitHub href={githubEditUrl(`content/docs/${rel}`)} />
+            <EditOnGitHub
+              href={githubEditUrl(
+                path.relative(
+                  process.cwd(),
+                  translatedFile(absolutePath) ?? absolutePath,
+                ),
+              )}
+            />
 
             {gitMeta ? (
               <DocPageMeta

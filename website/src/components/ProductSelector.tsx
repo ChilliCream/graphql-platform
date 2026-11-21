@@ -1,5 +1,7 @@
 import { Dropdown, DropdownItem } from "../design-system/Dropdown";
 import { PRODUCTS } from "@/src/data/products";
+import { textLanguage } from "@/src/i18n/locale";
+import strings from "./ProductSelector.strings";
 
 type ProductSelectorProps = {
   activeSlug: string;
@@ -14,10 +16,16 @@ export function ProductSelector({ activeSlug }: ProductSelectorProps) {
       panelClassName="p-1"
       trigger={
         <span className="flex flex-col">
-          <span className="text-cc-ink-dim text-xs font-semibold tracking-wide uppercase">
-            Product
+          <span
+            className="text-cc-ink-dim text-xs font-semibold tracking-wide uppercase"
+            {...textLanguage(strings.label)}
+          >
+            {strings.label}
           </span>
-          <span className="text-cc-ink text-sm font-semibold">
+          <span
+            className="text-cc-ink text-sm font-semibold"
+            {...textLanguage(active.title)}
+          >
             {active.title}
           </span>
         </span>

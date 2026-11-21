@@ -7,9 +7,12 @@ import { BlogShareBar } from "@/src/components/BlogShareBar";
 import { BlogSidebar } from "@/src/components/BlogSidebar";
 import { BlogTags } from "@/src/components/BlogTags";
 import { DocsToolbar } from "@/src/components/DocsToolbar";
+import toolbarStrings from "@/src/components/DocsToolbar.strings";
 import { NotFoundContent } from "@/src/components/NotFoundContent";
+import notFoundStrings from "@/src/components/NotFoundContent.strings";
 import { PageStructuredData } from "@/src/components/PageStructuredData";
 import { SidebarDrawer } from "@/src/components/SidebarDrawer";
+import drawerStrings from "@/src/components/SidebarDrawer.strings";
 import { TableOfContents } from "@/src/components/TableOfContents";
 import { Picture } from "@/src/design-system/Picture";
 import { SimilarPosts } from "@/src/components/SimilarPosts";
@@ -106,7 +109,10 @@ export async function generateMetadata({
 }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   if (isNotFoundSlug(slug)) {
-    return { title: "Page not found", robots: { index: false, follow: false } };
+    return {
+      title: notFoundStrings.pageTitle,
+      robots: { index: false, follow: false },
+    };
   }
   if (isPaginationSlug(slug)) {
     const pageNum = Number(slug[0]);
@@ -195,11 +201,7 @@ export default async function BlogSlugPage({ params }: PageProps) {
   const { slug } = await params;
 
   if (isNotFoundSlug(slug)) {
-    return (
-      <NotFoundContent
-        secondary={{ href: "/blog", label: "Browse the blog" }}
-      />
-    );
+    return <NotFoundContent secondary={{ href: "/blog", label: "blog" }} />;
   }
 
   if (isPaginationSlug(slug)) {
@@ -293,13 +295,13 @@ export default async function BlogSlugPage({ params }: PageProps) {
       data-docs-layout
       className="cc-content-dark grid h-full grid-cols-1 lg:grid-cols-[20rem_1fr]"
     >
-      <SidebarDrawer closeLabel="Close latest posts">
+      <SidebarDrawer closeLabel={drawerStrings.closeLatestPosts}>
         <BlogSidebar posts={sidebarPosts} currentHref={currentHref} />
       </SidebarDrawer>
       <div className="min-w-0">
         <DocsToolbar
-          menuLabel="Open latest posts"
-          menuPillLabel="Latest posts"
+          menuLabel={toolbarStrings.openLatestPosts}
+          menuPillLabel={toolbarStrings.latestPosts}
         />
         <div className="grid grid-cols-1 2xl:grid-cols-[1fr_20rem]">
           <main className="min-w-0 px-5 pt-16 pb-8 sm:px-12 2xl:pt-8">

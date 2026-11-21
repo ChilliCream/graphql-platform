@@ -54,10 +54,32 @@ const STRING_SET = /\.strings\.ts$/;
  * locale is never English by accident.
  */
 export const CHROME_STRING_SETS = Object.freeze([
+  "app/layout.strings.ts",
   "app/manifest.strings.ts",
+  "src/components/BlogSidebar.strings.ts",
+  "src/components/DocPageMeta.strings.ts",
   "src/components/DocsPageActions.strings.ts",
+  "src/components/DocsToolbar.strings.ts",
+  "src/components/EditOnGitHub.strings.ts",
+  "src/components/Footer.strings.ts",
+  "src/components/GitHubStarButton.strings.ts",
+  "src/components/Header.strings.ts",
+  "src/components/HeadingTags.strings.ts",
+  "src/components/InputChoiceTabs.strings.ts",
+  "src/components/MobileDrawer.strings.ts",
+  "src/components/MobileNav.strings.ts",
   "src/components/NotFoundContent.strings.ts",
+  "src/components/PackageInstallation.strings.ts",
+  "src/components/ProductSelector.strings.ts",
+  "src/components/Search.strings.ts",
+  "src/components/SidebarDrawer.strings.ts",
+  "src/components/TableOfContents.strings.ts",
+  "src/components/TocDrawer.strings.ts",
+  "src/components/header/HeaderNav.strings.ts",
+  "src/components/header/navData.strings.ts",
   "src/design-system/Admonition.strings.ts",
+  "src/design-system/CodeBlock.strings.ts",
+  "src/helpers/site.strings.ts",
   "src/i18n/TranslationNotice.strings.ts",
 ]);
 

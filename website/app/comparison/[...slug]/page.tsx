@@ -5,11 +5,15 @@ import { BlogIndexShell } from "@/src/components/BlogIndexShell";
 import { BlogMetadata } from "@/src/components/BlogMetadata";
 import { BlogShareBar } from "@/src/components/BlogShareBar";
 import { BlogSidebar } from "@/src/components/BlogSidebar";
+import sidebarStrings from "@/src/components/BlogSidebar.strings";
 import { BlogTags } from "@/src/components/BlogTags";
 import { DocsToolbar } from "@/src/components/DocsToolbar";
+import toolbarStrings from "@/src/components/DocsToolbar.strings";
 import { NotFoundContent } from "@/src/components/NotFoundContent";
+import notFoundStrings from "@/src/components/NotFoundContent.strings";
 import { PageStructuredData } from "@/src/components/PageStructuredData";
 import { SidebarDrawer } from "@/src/components/SidebarDrawer";
+import drawerStrings from "@/src/components/SidebarDrawer.strings";
 import { SimilarPosts } from "@/src/components/SimilarPosts";
 import { TableOfContents } from "@/src/components/TableOfContents";
 import { YouTubeVideo } from "@/src/components/YouTubeVideo";
@@ -108,7 +112,10 @@ export async function generateMetadata({
 }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   if (isNotFoundSlug(slug)) {
-    return { title: "Page not found", robots: { index: false, follow: false } };
+    return {
+      title: notFoundStrings.pageTitle,
+      robots: { index: false, follow: false },
+    };
   }
   if (isPaginationSlug(slug)) {
     const pageNum = Number(slug[0]);
@@ -186,7 +193,7 @@ export default async function ComparisonSlugPage({ params }: PageProps) {
   if (isNotFoundSlug(slug)) {
     return (
       <NotFoundContent
-        secondary={{ href: "/comparison", label: "Browse comparisons" }}
+        secondary={{ href: "/comparison", label: "comparison" }}
       />
     );
   }
@@ -284,17 +291,17 @@ export default async function ComparisonSlugPage({ params }: PageProps) {
       data-docs-layout
       className="cc-content-dark grid h-full grid-cols-1 lg:grid-cols-[20rem_1fr]"
     >
-      <SidebarDrawer closeLabel="Close latest comparisons">
+      <SidebarDrawer closeLabel={drawerStrings.closeLatestComparisons}>
         <BlogSidebar
           posts={sidebarArticles}
           currentHref={currentHref}
-          label="Latest comparisons"
+          label={sidebarStrings.latestComparisons}
         />
       </SidebarDrawer>
       <div className="min-w-0">
         <DocsToolbar
-          menuLabel="Open latest comparisons"
-          menuPillLabel="Latest comparisons"
+          menuLabel={toolbarStrings.openLatestComparisons}
+          menuPillLabel={toolbarStrings.latestComparisons}
         />
         <div className="grid grid-cols-1 2xl:grid-cols-[1fr_20rem]">
           <main className="min-w-0 px-5 pt-16 pb-8 sm:px-12 2xl:pt-8">

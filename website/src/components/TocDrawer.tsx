@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { MobileDrawer } from "@/src/components/MobileDrawer";
+import strings from "./TocDrawer.strings";
 
 export const TOC_OPEN_EVENT = "docs:open-toc";
 
@@ -23,7 +24,7 @@ export function TocDrawer({ children }: { children: ReactNode }) {
       closeOnPathnameChange
       closeOnContentClickSelector="a[href^='#']"
       panelClassName="flex flex-col"
-      closeLabel="Close table of contents"
+      closeLabel={strings.close}
     >
       <div className="px-5 py-4">{children}</div>
     </MobileDrawer>

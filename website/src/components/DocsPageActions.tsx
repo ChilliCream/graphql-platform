@@ -5,6 +5,7 @@ import { sendAnalyticsEvent } from "@/src/helpers/analytics";
 import { CheckIcon } from "@/src/icons/Check";
 import { ShareIcon } from "@/src/icons/Share";
 import { WarningIcon } from "@/src/icons/Warning";
+import { textLanguage } from "@/src/i18n/locale";
 import { ClipboardButton } from "./ClipboardButton";
 import strings from "./DocsPageActions.strings";
 
@@ -73,6 +74,7 @@ export function DocsPageActions({
       role="group"
       className="flex flex-wrap items-center gap-2 print:hidden"
       aria-label={strings.groupLabel}
+      {...textLanguage(strings.groupLabel)}
     >
       <ClipboardButton
         sourceUrl={markdownUrl}
@@ -91,6 +93,7 @@ export function DocsPageActions({
         title={shareLabel}
         data-share-status={shareStatus}
         className={`focus-visible:ring-cc-accent/50 inline-flex cursor-pointer items-center justify-center gap-2 rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none ${ACTION_CLASS_NAME}`}
+        {...textLanguage(shareLabel)}
       >
         {shareStatus === "shared" || shareStatus === "copied" ? (
           <CheckIcon className="size-4" />

@@ -81,6 +81,24 @@ On the first mention in a document a term may be followed by the English term in
 | Caution (admonition) | 小心       |                                              |
 | Experimental         | 实验性     |                                              |
 
+Terms of the site chrome (navigation, footer, docs chrome):
+
+| English               | Chinese        | Note                            |
+| --------------------- | -------------- | ------------------------------- |
+| Acceptable Use Policy | 可接受使用政策 |                                 |
+| blog                  | 博客           | A post is 文章                  |
+| comparison            | 对比           | The comparison articles         |
+| Contact Us            | 联系我们       | Also for the menu entry Contact |
+| Cookie Policy         | Cookie 政策    |                                 |
+| license               | 许可证         |                                 |
+| On this page          | 本页内容       |                                 |
+| pricing               | 价格           |                                 |
+| Privacy Policy        | 隐私政策       |                                 |
+| search                | 搜索           |                                 |
+| Star (GitHub)         | Star           | Not translated: 点 Star         |
+| table of contents     | 目录           |                                 |
+| Terms of Service      | 服务条款       |                                 |
+
 ## Adding a term
 
 Add a row when a term appears for the second time or when two translations of it are in use. Keep the table sorted by the English term within its group, and change existing translations in the same commit.

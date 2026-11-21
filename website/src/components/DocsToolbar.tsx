@@ -2,6 +2,8 @@
 
 import { ListBulletsIcon } from "@/src/icons/ListBullets";
 import { MenuLinesIcon } from "@/src/icons/MenuLines";
+import { textLanguage } from "@/src/i18n/locale";
+import strings from "./DocsToolbar.strings";
 import { SIDEBAR_OPEN_EVENT } from "./SidebarDrawer";
 import { TOC_OPEN_EVENT } from "./TocDrawer";
 
@@ -11,8 +13,8 @@ interface DocsToolbarProps {
 }
 
 export function DocsToolbar({
-  menuLabel = "Open documentation menu",
-  menuPillLabel = "Menu",
+  menuLabel = strings.openMenu,
+  menuPillLabel = strings.menu,
 }: DocsToolbarProps) {
   return (
     <div className="pointer-events-none fixed inset-x-0 top-18 z-20 flex items-start justify-between px-4 py-3 print:hidden">
@@ -26,9 +28,9 @@ export function DocsToolbar({
       </PillButton>
       <div className="pointer-events-auto flex items-center gap-2">
         <PillButton
-          ariaLabel="Open table of contents"
+          ariaLabel={strings.openTableOfContents}
           event={TOC_OPEN_EVENT}
-          label="On this page"
+          label={strings.onThisPage}
           iconPosition="right"
           className="2xl:hidden"
         >
@@ -62,6 +64,7 @@ function PillButton({
       aria-label={ariaLabel}
       onClick={() => window.dispatchEvent(new CustomEvent(event))}
       className={`border-cc-card-border bg-cc-bg/95 text-cc-ink-dim hover:bg-cc-bg pointer-events-auto inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-xs font-medium shadow-sm backdrop-blur transition-colors ${className}`}
+      {...textLanguage(ariaLabel, label)}
     >
       {iconPosition === "left" && children}
       {label}

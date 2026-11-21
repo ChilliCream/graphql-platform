@@ -7,6 +7,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
+import { textLanguage } from "@/src/i18n/locale";
 
 type TabProps = {
   label: string;
@@ -70,6 +71,7 @@ export function Tabs({ children, defaultIndex = 0 }: TabsProps) {
               aria-selected={selected}
               tabIndex={selected ? 0 : -1}
               onClick={() => setActive(i)}
+              {...textLanguage(tab.props.label)}
               className={`-mb-px cursor-pointer border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
                 selected
                   ? "border-cc-accent text-cc-accent"

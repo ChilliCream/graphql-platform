@@ -27,6 +27,7 @@ import {
   translatedStringSet,
 } from "../../src/i18n/translations.mjs";
 import { listAnchors, listHeadings, resolveLinks } from "./headings.mjs";
+import { flatten, loadStrings } from "./string-set.mjs";
 
 /** @typedef {import("../../src/i18n/config.mjs").Locale} Locale */
 
@@ -87,35 +88,6 @@ function listFiles(projectRoot, directory) {
         .join("/"),
     )
     .sort();
-}
-
-/**
- * The strings of a string set by the path of their keys, e.g. `links.terms`.
- *
- * @param {unknown} strings
- * @param {string} prefix
- * @returns {[string, unknown][]}
- */
-function flatten(strings, prefix = "") {
-  return Object.entries(strings).flatMap(([key, value]) =>
-    value !== null && typeof value === "object" && !Array.isArray(value)
-      ? flatten(value, `${prefix}${key}.`)
-      : [[`${prefix}${key}`, value]],
-  );
-}
-
-/**
- * The default export of a string set. The hash of the text is part of the
- * URL, so a file that changed is loaded again.
- *
- * @param {string} file Absolute path.
- * @param {string} text
- */
-async function loadStrings(file, text) {
-  const { default: strings } = await import(
-    `${pathToFileURL(file).href}?${sourceHash(text)}`
-  );
-  return strings;
 }
 
 /**

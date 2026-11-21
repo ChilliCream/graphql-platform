@@ -13,6 +13,10 @@ import { ProductArtworkIcon } from "@/src/components/ProductArtworkIcon";
 import { formatDate } from "@/src/helpers/formatDate";
 import type { BlogPostSummary } from "@/src/helpers/blogPosts";
 import { ChevronDownIcon } from "@/src/icons/ChevronDown";
+import { textLanguage } from "@/src/i18n/locale";
+import { Rich } from "@/src/i18n/Rich";
+import { format } from "@/src/i18n/richText";
+import strings from "./HeaderNav.strings";
 import {
   NAV_ITEMS,
   type NavItem,
@@ -102,6 +106,7 @@ function NavSimple({ item }: { item: NavItem }) {
         href={item.href}
         prefetch={false}
         className="text-cc-heading flex items-center px-4 text-sm font-medium no-underline max-[1200px]:px-2.5"
+        {...textLanguage(item.label)}
       >
         {item.label}
       </Link>
@@ -126,6 +131,7 @@ function NavWithSubmenu({
 }: NavWithSubmenuProps) {
   const panelId = useId();
   const pressRef = useRef<boolean | null>(null);
+  const showMenu = format(strings.showMenu, { label: item.label });
 
   const handleNavigate: NavigateHandler = (e) => {
     if (navigatesInCurrentTab(e)) {
@@ -156,12 +162,13 @@ function NavWithSubmenu({
         prefetch={false}
         onClick={handleNavigate}
         className="text-cc-heading flex items-center pl-4 text-sm font-medium no-underline max-[1200px]:pl-2.5"
+        {...textLanguage(item.label)}
       >
         {item.label}
       </Link>
       <button
         type="button"
-        aria-label={`Show ${item.label} menu`}
+        aria-label={showMenu}
         aria-expanded={expanded}
         aria-controls={panelId}
         // A mouse or pen press follows the hover-open and keeps it open; touch fires a
@@ -183,6 +190,7 @@ function NavWithSubmenu({
           onExpandedChange(next);
         }}
         className="text-cc-heading focus-visible:ring-cc-accent/50 mr-2.5 cursor-pointer self-center rounded-md p-1.5 focus-visible:ring-2 focus-visible:outline-none max-[1200px]:mr-1"
+        {...textLanguage(showMenu)}
       >
         <ChevronDownIcon className="h-3 w-3 fill-current" />
       </button>
@@ -280,6 +288,7 @@ function SubGroupBlock({
         role="heading"
         aria-level={2}
         className="text-cc-ink-dim mb-3 text-xs font-semibold tracking-[0.18em] uppercase"
+        {...textLanguage(group.title)}
       >
         {group.title}
       </div>
@@ -349,9 +358,17 @@ function SubLinkRow({
         </span>
       )}
       <div>
-        <div className="text-cc-ink text-sm font-medium">{link.label}</div>
+        <div
+          className="text-cc-ink text-sm font-medium"
+          {...textLanguage(link.label)}
+        >
+          {link.label}
+        </div>
         {link.description && (
-          <div className="text-cc-ink-dim text-xs font-normal">
+          <div
+            className="text-cc-ink-dim text-xs font-normal"
+            {...textLanguage(link.description)}
+          >
             {link.description}
           </div>
         )}
@@ -375,8 +392,9 @@ function LatestBlogPanel({
         role="heading"
         aria-level={2}
         className="text-cc-ink-dim text-xs font-semibold tracking-[0.18em] uppercase"
+        {...textLanguage(strings.latestBlogPost)}
       >
-        Latest Blog Post
+        {strings.latestBlogPost}
       </div>
       <Link
         href={post.href}
@@ -406,20 +424,30 @@ function GetInTouchPanel() {
         role="heading"
         aria-level={2}
         className="text-cc-ink-dim text-xs font-semibold tracking-[0.18em] uppercase"
+        {...textLanguage(strings.getInTouch)}
       >
-        Get in touch
+        {strings.getInTouch}
       </div>
       <div className="border-cc-white/10 flex h-45 items-center justify-center rounded-md border bg-(image:--cc-promo-gradient)">
-        <div className="text-cc-ink text-center text-sm leading-snug font-medium">
-          Your technology journey.
-          <br />
-          Our expertise.
+        <div
+          className="text-cc-ink text-center text-sm leading-snug font-medium"
+          {...textLanguage(strings.journey)}
+        >
+          <Rich text={strings.journey} />
         </div>
       </div>
-      <p className="text-cc-ink-dim text-xs leading-relaxed">
-        <span className="text-cc-ink font-semibold">ChilliCream</span> helps you
-        unlock your full potential, delivering on its promise to transform your
-        business.
+      <p
+        className="text-cc-ink-dim text-xs leading-relaxed"
+        {...textLanguage(strings.promise)}
+      >
+        <Rich
+          text={strings.promise}
+          tags={{
+            brand: (children) => (
+              <span className="text-cc-ink font-semibold">{children}</span>
+            ),
+          }}
+        />
       </p>
     </div>
   );

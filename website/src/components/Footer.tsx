@@ -9,8 +9,13 @@ import { LinkedInIcon } from "@/src/icons/LinkedIn";
 import { SlackIcon } from "@/src/icons/Slack";
 import { XIcon } from "@/src/icons/X";
 import { YouTubeIcon } from "@/src/icons/YouTube";
+import { OTHER_LOCALES, textLanguage } from "@/src/i18n/locale";
+import { Rich } from "@/src/i18n/Rich";
+import { format } from "@/src/i18n/richText";
 
+import strings from "./Footer.strings";
 import { GitHubStarButton } from "./GitHubStarButton";
+import { LanguageSwitcher } from "./LanguageSwitcher";
 
 const tools = {
   blog: "/blog",
@@ -22,24 +27,36 @@ const tools = {
   x: COMPANY_SOCIAL_LINKS.x,
 };
 
+const { platform, services, documentation, company, social } = strings;
+
 const products: { path: string; title: string }[] = [
-  { path: "nitro", title: "Nitro" },
-  { path: "fusion", title: "Fusion" },
-  { path: "hotchocolate", title: "Hot Chocolate" },
-  { path: "strawberryshake", title: "Strawberry Shake" },
-  { path: "mocha", title: "Mocha" },
-  { path: "skills", title: "Skills" },
+  { path: "nitro", title: documentation.nitro },
+  { path: "fusion", title: documentation.fusion },
+  { path: "hotchocolate", title: documentation.hotChocolate },
+  { path: "strawberryshake", title: documentation.strawberryShake },
+  { path: "mocha", title: documentation.mocha },
+  { path: "skills", title: documentation.skills },
 ];
 
 const basicPages: { path: string; title: string }[] = [
-  { path: "legal/acceptable-use-policy", title: "Acceptable Use Policy" },
-  { path: "legal/cookie-policy", title: "Cookie Policy" },
-  { path: "legal/privacy-policy", title: "Privacy Policy" },
-  { path: "legal/terms-of-service", title: "Terms of Service" },
-  { path: "licensing/chillicream-license", title: "ChilliCream License" },
+  { path: "legal/acceptable-use-policy", title: company.acceptableUsePolicy },
+  { path: "legal/cookie-policy", title: company.cookiePolicy },
+  { path: "legal/privacy-policy", title: company.privacyPolicy },
+  { path: "legal/terms-of-service", title: company.termsOfService },
+  { path: "licensing/chillicream-license", title: company.license },
 ];
 
 export default function Footer() {
+  const year = new Date().getFullYear();
+  const rights = (
+    <p
+      className="text-cc-ink-dim"
+      {...textLanguage(format(strings.rights, { year }))}
+    >
+      <Rich text={strings.rights} values={{ year }} />
+    </p>
+  );
+
   return (
     <footer className="border-cc-card-border bg-cc-card-bg text-cc-ink-dim mt-10 w-full border-t px-4 pt-14 pb-14 text-sm backdrop-blur-sm">
       <div className="mx-auto flex max-w-7xl flex-col gap-12 lg:gap-8">
@@ -48,47 +65,47 @@ export default function Footer() {
             <span className="text-cc-heading inline-flex leading-none">
               <ChilliCreamText className="h-8 w-auto fill-current" />
             </span>
-            <address className="not-italic">
-              1207 Delaware Ave #3567
-              <br />
-              Wilmington, DE 19806
-              <br />
-              United States
+            <address className="not-italic" {...textLanguage(strings.address)}>
+              <Rich text={strings.address} />
             </address>
             <div className="flex">
               <GitHubStarButton />
             </div>
           </div>
           <div className="grid flex-4 grid-cols-2 gap-8 md:grid-cols-4">
-            <LinkColumn title="Platform">
-              <NavLink href="/platform/analytics">Analytics</NavLink>
-              <NavLink href="/platform/release-safety">Release Safety</NavLink>
+            <LinkColumn title={platform.title}>
+              <NavLink href="/platform/analytics">{platform.analytics}</NavLink>
+              <NavLink href="/platform/release-safety">
+                {platform.releaseSafety}
+              </NavLink>
               <NavLink href="/platform/agentic-coding">
-                Agentic Development
+                {platform.agenticDevelopment}
               </NavLink>
               <NavLink href="/platform/graphql-federation">
-                GraphQL Federation
+                {platform.graphqlFederation}
               </NavLink>
-              <NavLink href="/platform/ecosystem">Ecosystem</NavLink>
-              <NavLink href="/products/nitro">Nitro</NavLink>
-              <NavLink href="/products/fusion">Fusion</NavLink>
-              <NavLink href="/products/mocha">Mocha</NavLink>
+              <NavLink href="/platform/ecosystem">{platform.ecosystem}</NavLink>
+              <NavLink href="/products/nitro">{platform.nitro}</NavLink>
+              <NavLink href="/products/fusion">{platform.fusion}</NavLink>
+              <NavLink href="/products/mocha">{platform.mocha}</NavLink>
             </LinkColumn>
-            <LinkColumn title="Services">
-              <NavLink href="/services/advisory">Advisory</NavLink>
-              <NavLink href="/services/support">Support</NavLink>
-              <NavLink href="/services/training">Training</NavLink>
+            <LinkColumn title={services.title}>
+              <NavLink href="/services/advisory">{services.advisory}</NavLink>
+              <NavLink href="/services/support">{services.support}</NavLink>
+              <NavLink href="/services/training">{services.training}</NavLink>
             </LinkColumn>
-            <LinkColumn title="Documentation">
+            <LinkColumn title={documentation.title}>
               {products.map((product) => (
                 <NavLink key={product.path} href={`/docs/${product.path}`}>
                   {product.title}
                 </NavLink>
               ))}
             </LinkColumn>
-            <LinkColumn title="Company">
-              <NavLink href="/services/support/contact">Contact</NavLink>
-              <NavLink href={tools.shop}>Shop</NavLink>
+            <LinkColumn title={company.title}>
+              <NavLink href="/services/support/contact">
+                {company.contact}
+              </NavLink>
+              <NavLink href={tools.shop}>{company.shop}</NavLink>
               {basicPages.map((page) => (
                 <NavLink key={page.path} href={`/${page.path}`}>
                   {page.title}
@@ -99,34 +116,38 @@ export default function Footer() {
         </Section>
         <Section>
           <nav className="text-cc-ink-dim flex flex-row gap-4">
-            <SocialLink href={tools.blog} label="ChilliCream Blog">
+            <SocialLink href={tools.blog} label={social.blog}>
               <BlogIcon className="h-6 w-auto fill-current" />
             </SocialLink>
-            <SocialLink href={tools.github} label="ChilliCream on GitHub">
+            <SocialLink href={tools.github} label={social.github}>
               <GitHubIcon className="h-7 w-auto fill-current" />
             </SocialLink>
-            <SocialLink href={tools.slack} label="ChilliCream Slack Community">
+            <SocialLink href={tools.slack} label={social.slack}>
               <SlackIcon className="h-6 w-auto fill-current" />
             </SocialLink>
-            <SocialLink
-              href={tools.youtube}
-              label="ChilliCream YouTube Channel"
-            >
+            <SocialLink href={tools.youtube} label={social.youtube}>
               <YouTubeIcon className="h-6 w-auto fill-current" />
             </SocialLink>
-            <SocialLink href={tools.x} label="ChilliCream on X">
+            <SocialLink href={tools.x} label={social.x}>
               <XIcon className="h-6 w-auto fill-current" />
             </SocialLink>
-            <SocialLink href={tools.linkedIn} label="ChilliCream on LinkedIn">
+            <SocialLink href={tools.linkedIn} label={social.linkedIn}>
               <LinkedInIcon className="h-6 w-auto fill-current" />
             </SocialLink>
           </nav>
         </Section>
         <Section>
-          <p className="text-cc-ink-dim">
-            © {new Date().getFullYear()} ChilliCream, Inc. ・ All Rights
-            Reserved
-          </p>
+          {/* A child that renders nothing would still be written into the
+              React payload of the English site while no other locale is
+              published. */}
+          {OTHER_LOCALES.length > 0 ? (
+            <>
+              {rights}
+              <LanguageSwitcher className="text-cc-ink-dim hover:text-cc-heading no-underline transition-colors" />
+            </>
+          ) : (
+            rights
+          )}
         </Section>
       </div>
     </footer>
@@ -146,7 +167,10 @@ function LinkColumn({
 }) {
   return (
     <div className="flex min-w-36 flex-col gap-6">
-      <h3 className="text-cc-heading flex h-8 items-end text-base font-semibold">
+      <h3
+        className="text-cc-heading flex h-8 items-end text-base font-semibold"
+        {...textLanguage(title)}
+      >
         {title}
       </h3>
       <nav className="flex flex-col gap-2.5">{children}</nav>
@@ -154,13 +178,14 @@ function LinkColumn({
   );
 }
 
-function NavLink({ href, children }: { href: string; children: ReactNode }) {
+function NavLink({ href, children }: { href: string; children: string }) {
   const className =
     "text-cc-ink-dim no-underline transition-colors hover:text-cc-heading";
+  const language = textLanguage(children);
 
   if (href.startsWith("/")) {
     return (
-      <Link href={href} className={className}>
+      <Link href={href} className={className} {...language}>
         {children}
       </Link>
     );
@@ -168,7 +193,7 @@ function NavLink({ href, children }: { href: string; children: ReactNode }) {
 
   if (href.startsWith("mailto:") || href.startsWith("#")) {
     return (
-      <a href={href} className={className}>
+      <a href={href} className={className} {...language}>
         {children}
       </a>
     );
@@ -180,6 +205,7 @@ function NavLink({ href, children }: { href: string; children: ReactNode }) {
       target="_blank"
       rel="noopener noreferrer"
       className={className}
+      {...language}
     >
       {children}
     </a>
@@ -197,10 +223,11 @@ function SocialLink({
 }) {
   const className =
     "inline-flex items-center justify-center transition-colors hover:text-cc-heading";
+  const language = textLanguage(label);
 
   if (href.startsWith("/")) {
     return (
-      <Link href={href} aria-label={label} className={className}>
+      <Link href={href} aria-label={label} className={className} {...language}>
         {children}
         <span className="sr-only">{label}</span>
       </Link>
@@ -214,6 +241,7 @@ function SocialLink({
       rel="noopener noreferrer"
       aria-label={label}
       className={className}
+      {...language}
     >
       {children}
       <span className="sr-only">{label}</span>

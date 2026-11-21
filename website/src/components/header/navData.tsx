@@ -35,6 +35,9 @@ import { VideoIcon } from "@/src/icons/Video";
 import { XIcon } from "@/src/icons/X";
 import { YouTubeIcon } from "@/src/icons/YouTube";
 import type { ComponentType, SVGProps } from "react";
+import strings from "./navData.strings";
+
+const { items, groups, links } = strings;
 
 export const TOOLS = {
   blog: "/blog",
@@ -82,66 +85,58 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   {
     href: "/platform",
-    label: "Platform",
+    label: items.platform,
     panelWidth: "w-[820px]",
     aside: "blog",
     groups: [
       {
-        title: "Platform",
+        title: groups.platform,
         links: [
           {
             href: "/platform/analytics",
-            label: "Analytics",
-            description: "Instant Insights. Enhanced Performance.",
+            ...links.analytics,
             icon: WavePulseIcon,
           },
           {
             href: "/platform/release-safety",
-            label: "Release Safety",
-            description: "Innovate with Confidence. Deliver with Quality.",
+            ...links.releaseSafety,
             icon: SparklesIcon,
           },
           {
             href: "/platform/agentic-coding",
-            label: "Agentic Development",
-            description: "Consistently Good Code, from Any Agent.",
+            ...links.agenticDevelopment,
             icon: RobotIcon,
           },
           {
             href: "/platform/graphql-federation",
-            label: "GraphQL Federation",
-            description: "Many Services. One Graph.",
+            ...links.graphqlFederation,
             icon: NetworkIcon,
           },
           {
             href: "/platform/ecosystem",
-            label: "Ecosystem",
-            description: "An Ecosystem You Trust and Love.",
+            ...links.ecosystem,
             icon: CloudIcon,
           },
         ],
       },
       {
-        title: "Products",
+        title: groups.products,
         links: [
           {
             href: "/products/nitro",
-            label: "Nitro",
-            description: "Observability, governance, and delivery.",
+            ...links.nitro,
             icon: Nitro,
             iconSize: NITRO_ARTWORK,
           },
           {
             href: "/products/fusion",
-            label: "Fusion",
-            description: "The router for GraphQL Federation.",
+            ...links.fusion,
             icon: Fusion,
             iconSize: FUSION_ARTWORK,
           },
           {
             href: "/products/mocha",
-            label: "Mocha",
-            description: "Messaging for .NET.",
+            ...links.mocha,
             icon: Mocha,
             iconSize: MOCHA_ARTWORK,
           },
@@ -151,29 +146,26 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     href: "/services",
-    label: "Services",
+    label: items.services,
     panelWidth: "w-[780px]",
     aside: "get-in-touch",
     groups: [
       {
-        title: "Services",
+        title: groups.services,
         links: [
           {
             href: "/services/advisory",
-            label: "Advisory",
-            description: "Consulting / Contracting",
+            ...links.advisory,
             icon: HandshakeAngleIcon,
           },
           {
             href: "/services/support",
-            label: "Support",
-            description: "Get Help from Experts",
+            ...links.support,
             icon: ServerIcon,
           },
           {
             href: "/services/training",
-            label: "Training",
-            description: "Increase Your Team's Productivity",
+            ...links.training,
             icon: BuildingIcon,
           },
         ],
@@ -182,116 +174,116 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     href: "/docs",
-    label: "Developers",
+    label: items.developers,
     panelWidth: "w-[840px]",
     aside: "blog",
     groups: [
       {
-        title: "Documentation",
+        title: groups.documentation,
         links: [
           {
             href: "/docs/hotchocolate",
-            label: "Hot Chocolate",
+            ...links.hotChocolateDocs,
             icon: HotChocolate,
             iconSize: HOT_CHOCOLATE_ARTWORK,
           },
           {
             href: "/docs/strawberryshake",
-            label: "Strawberry Shake",
+            ...links.strawberryShakeDocs,
             icon: StrawberryShake,
             iconSize: STRAWBERRY_SHAKE_ARTWORK,
           },
           {
             href: "/docs/mocha",
-            label: "Mocha",
+            ...links.mochaDocs,
             icon: Mocha,
             iconSize: MOCHA_ARTWORK,
           },
           {
             href: "/docs/fusion",
-            label: "Fusion",
+            ...links.fusionDocs,
             icon: Fusion,
             iconSize: FUSION_ARTWORK,
           },
           {
             href: "/docs/nitro",
-            label: "Nitro",
+            ...links.nitroDocs,
             icon: Nitro,
             iconSize: NITRO_ARTWORK,
           },
           {
             href: "/docs/skills",
-            label: "Skills",
+            ...links.skillsDocs,
             icon: Skills,
             iconSize: SKILLS_ARTWORK,
           },
         ],
       },
       {
-        title: "Additional Resources",
+        title: groups.resources,
         links: [
-          { href: TOOLS.blog, label: "Blog", icon: BlogIcon },
-          { href: TOOLS.videos, label: "Videos", icon: VideoIcon },
+          { href: TOOLS.blog, ...links.blog, icon: BlogIcon },
+          { href: TOOLS.videos, ...links.videos, icon: VideoIcon },
           {
             href: TOOLS.comparison,
-            label: "Comparison",
+            ...links.comparison,
             icon: ColumnsCompareIcon,
           },
-          { href: TOOLS.github, label: "GitHub", icon: GitHubIcon },
-          { href: TOOLS.slack, label: "Slack / Community", icon: SlackIcon },
-          { href: TOOLS.youtube, label: "YouTube Channel", icon: YouTubeIcon },
-          { href: TOOLS.x, label: "X (Formerly Twitter)", icon: XIcon },
-          { href: TOOLS.linkedIn, label: "LinkedIn", icon: LinkedInIcon },
+          { href: TOOLS.github, ...links.github, icon: GitHubIcon },
+          { href: TOOLS.slack, ...links.slack, icon: SlackIcon },
+          { href: TOOLS.youtube, ...links.youtube, icon: YouTubeIcon },
+          { href: TOOLS.x, ...links.x, icon: XIcon },
+          { href: TOOLS.linkedIn, ...links.linkedIn, icon: LinkedInIcon },
         ],
       },
     ],
   },
   {
     href: "/resources",
-    label: "Company",
+    label: items.company,
     panelWidth: "w-[760px]",
     aside: "get-in-touch",
     groups: [
       {
-        title: "Company",
+        title: groups.company,
         links: [
           {
             href: "/services/support/contact",
-            label: "Contact",
+            ...links.contact,
             icon: EnvelopeIcon,
           },
-          { href: TOOLS.shop, label: "Shop", icon: ShoppingBagIcon },
+          { href: TOOLS.shop, ...links.shop, icon: ShoppingBagIcon },
           {
             href: "/legal/acceptable-use-policy",
-            label: "Acceptable Use Policy",
+            ...links.acceptableUsePolicy,
             icon: ClipboardCheckIcon,
           },
           {
             href: "/legal/cookie-policy",
-            label: "Cookie Policy",
+            ...links.cookiePolicy,
             icon: CookieIcon,
           },
           {
             href: "/legal/privacy-policy",
-            label: "Privacy Policy",
+            ...links.privacyPolicy,
             icon: UserShieldIcon,
           },
           {
             href: "/legal/terms-of-service",
-            label: "Terms of Service",
+            ...links.termsOfService,
             icon: FileContractIcon,
           },
           {
             href: "/licensing/chillicream-license",
-            label: "ChilliCream License",
+            ...links.license,
             icon: ScaleBalancedIcon,
           },
         ],
       },
     ],
   },
-  { href: "/pricing", label: "Pricing" },
-  { href: "/help", label: "Help" },
+  { href: "/pricing", label: items.pricing },
+  { href: "/help", label: items.help },
 ];
 
 export const MOBILE_ITEMS = NAV_ITEMS.map((i) => ({

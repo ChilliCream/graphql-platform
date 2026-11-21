@@ -16,15 +16,13 @@ import {
 } from "@/src/helpers/site";
 import { SITE_URL } from "@/src/helpers/siteUrl";
 import { LANGUAGE_TAG } from "@/src/i18n/locale";
+import strings from "./layout.strings";
 
 const josefinSans = Josefin_Sans({
   subsets: ["latin"],
   display: "swap",
   variable: "--font-josefin-sans",
 });
-
-const DESCRIPTION =
-  "Unify, manage, and monitor APIs across any stack with ChilliCream’s GraphQL federation platform, open-source Fusion router (gateway), and Nitro API control plane.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -36,24 +34,24 @@ export const metadata: Metadata = {
     default: SITE_TITLE,
     template: TITLE_TEMPLATE,
   },
-  description: DESCRIPTION,
+  description: strings.description,
   applicationName: SITE_NAME,
   manifest: "/manifest.webmanifest",
   openGraph: {
     type: "website",
     siteName: SITE_NAME,
     url: SITE_URL,
-    description: DESCRIPTION,
+    description: strings.description,
   },
   twitter: {
     card: "summary_large_image",
     site: TWITTER_HANDLE,
-    description: DESCRIPTION,
+    description: strings.description,
   },
   alternates: {
     types: {
       "application/rss+xml": [
-        { url: "/blog/rss.xml", title: "ChilliCream Blog" },
+        { url: "/blog/rss.xml", title: strings.feedTitle },
       ],
     },
   },

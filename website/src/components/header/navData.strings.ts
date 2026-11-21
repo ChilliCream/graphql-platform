@@ -1,0 +1,85 @@
+export default {
+  items: {
+    platform: "Platform",
+    services: "Services",
+    developers: "Developers",
+    company: "Company",
+    pricing: "Pricing",
+    help: "Help",
+  },
+  groups: {
+    platform: "Platform",
+    products: "Products",
+    services: "Services",
+    documentation: "Documentation",
+    resources: "Additional Resources",
+    company: "Company",
+  },
+  links: {
+    analytics: {
+      label: "Analytics",
+      description: "Instant Insights. Enhanced Performance.",
+    },
+    releaseSafety: {
+      label: "Release Safety",
+      description: "Innovate with Confidence. Deliver with Quality.",
+    },
+    agenticDevelopment: {
+      label: "Agentic Development",
+      description: "Consistently Good Code, from Any Agent.",
+    },
+    graphqlFederation: {
+      label: "GraphQL Federation",
+      description: "Many Services. One Graph.",
+    },
+    ecosystem: {
+      label: "Ecosystem",
+      description: "An Ecosystem You Trust and Love.",
+    },
+    nitro: {
+      label: "Nitro",
+      description: "Observability, governance, and delivery.",
+    },
+    fusion: {
+      label: "Fusion",
+      description: "The router for GraphQL Federation.",
+    },
+    mocha: {
+      label: "Mocha",
+      description: "Messaging for .NET.",
+    },
+    advisory: {
+      label: "Advisory",
+      description: "Consulting / Contracting",
+    },
+    support: {
+      label: "Support",
+      description: "Get Help from Experts",
+    },
+    training: {
+      label: "Training",
+      description: "Increase Your Team's Productivity",
+    },
+    hotChocolateDocs: { label: "Hot Chocolate" },
+    strawberryShakeDocs: { label: "Strawberry Shake" },
+    mochaDocs: { label: "Mocha" },
+    fusionDocs: { label: "Fusion" },
+    nitroDocs: { label: "Nitro" },
+    skillsDocs: { label: "Skills" },
+    blog: { label: "Blog" },
+    videos: { label: "Videos" },
+    comparison: { label: "Comparison" },
+    github: { label: "GitHub" },
+    slack: { label: "Slack / Community" },
+    youtube: { label: "YouTube Channel" },
+    x: { label: "X (Formerly Twitter)" },
+    linkedIn: { label: "LinkedIn" },
+    contact: { label: "Contact" },
+    shop: { label: "Shop" },
+    acceptableUsePolicy: { label: "Acceptable Use Policy" },
+    cookiePolicy: { label: "Cookie Policy" },
+    privacyPolicy: { label: "Privacy Policy" },
+    termsOfService: { label: "Terms of Service" },
+    license: { label: "ChilliCream License" },
+  },
+};

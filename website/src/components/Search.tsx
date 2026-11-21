@@ -19,6 +19,8 @@ import { createPortal } from "react-dom";
 import { PRODUCTS } from "@/src/data/products";
 import { sendAnalyticsEvent } from "@/src/helpers/analytics";
 import { SearchIcon } from "@/src/icons/Search";
+import { textLanguage } from "@/src/i18n/locale";
+import strings from "./Search.strings";
 
 // The DocSearch modal (and its ~120 KB of JS plus CSS) is code-split into its
 // own chunk and loaded on demand, so it stays out of every page's first load.
@@ -140,7 +142,7 @@ type HitProps = {
 
 export function Search({
   className,
-  ariaLabel = "Search",
+  ariaLabel = strings.label,
 }: {
   className?: string;
   ariaLabel?: string;
@@ -207,12 +209,12 @@ export function Search({
         onPointerDown={IS_CONFIGURED ? loadSearchModal : undefined}
         onFocus={IS_CONFIGURED ? loadSearchModal : undefined}
         aria-disabled={IS_CONFIGURED ? undefined : true}
-        title={
-          IS_CONFIGURED
-            ? undefined
-            : "Search is unavailable — Algolia credentials are not configured"
-        }
+        title={IS_CONFIGURED ? undefined : strings.unavailable}
         className={className}
+        {...textLanguage(
+          ariaLabel,
+          ...(IS_CONFIGURED ? [] : [strings.unavailable]),
+        )}
       >
         <SearchIcon className="h-5 w-5 fill-current" aria-hidden="true" />
       </button>
@@ -225,7 +227,8 @@ export function Search({
               appId={APP_ID!}
               apiKey={API_KEY!}
               indices={[INDEX_NAME!]}
-              placeholder="Search docs and blog..."
+              placeholder={strings.placeholder}
+              translations={strings.modal}
               hitComponent={Hit}
               transformItems={addProductContext}
               initialScrollY={initialScrollY}

@@ -7,7 +7,7 @@
 // the English site may not refer to it. While it is published, its site has
 // the routes of the English site, and every page carries the language, the
 // notice, the canonical URL and the sitemap membership of its translation
-// status.
+// status. A page of a site under a prefix links to no page outside of it.
 //
 // Directories, sitemap files and URLs come from the site each locale
 // resolves to, so the script checks a site under a prefix and a site on an
@@ -20,6 +20,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { parse } from "node-html-parser";
 import {
   DEFAULT_LOCALE,
+  isSharedPublicPath,
   LOCALES,
   pageUrl,
   readEnvironment,
@@ -231,6 +232,13 @@ async function checkPublished(projectRoot, english, site) {
       );
     }
 
+    const leaving = linksOutsideSite(page, site.basePath);
+    if (leaving.length > 0) {
+      fail(
+        `these links leave the site under ${site.basePath}: ${leaving.join(", ")}. Link to a page with next/link or the design-system Link.`,
+      );
+    }
+
     const notices = page.querySelectorAll("[data-translation-notice]").length;
     if (isNotFoundRoute(route)) {
       if (notices > 0) {
@@ -313,6 +321,37 @@ async function checkPublished(projectRoot, english, site) {
   }
 
   return problems;
+}
+
+/**
+ * The root-relative link targets of a page that are outside its site: not
+ * below the prefix the site is served under, not a file of `public/`, which
+ * every site of the origin shares, and not an asset of a build. A site at the
+ * root of its origin has none.
+ *
+ * @param {ReturnType<typeof parse>} page
+ * @param {string} basePath
+ * @returns {string[]}
+ */
+function linksOutsideSite(page, basePath) {
+  if (basePath === "") {
+    return [];
+  }
+  const inside = (href) =>
+    href === basePath ||
+    ["/", "?", "#"].some((end) => href.startsWith(`${basePath}${end}`));
+  const targets = page
+    .querySelectorAll("[href]")
+    .map((element) => element.getAttribute("href") ?? "")
+    .filter(
+      (href) =>
+        href.startsWith("/") &&
+        !href.startsWith("//") &&
+        !inside(href) &&
+        !isSharedPublicPath(href) &&
+        !href.startsWith("/_next/"),
+    );
+  return [...new Set(targets)].sort();
 }
 
 /**

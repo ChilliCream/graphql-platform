@@ -5,6 +5,7 @@ import { sendAnalyticsEvent } from "@/src/helpers/analytics";
 import { CheckIcon } from "@/src/icons/Check";
 import { CopyIcon } from "@/src/icons/Copy";
 import { WarningIcon } from "@/src/icons/Warning";
+import { textLanguage } from "@/src/i18n/locale";
 
 type CopyStatus = "idle" | "copied" | "error";
 
@@ -100,6 +101,7 @@ export function ClipboardButton({
       title={statusLabel}
       data-copy-status={status}
       className={`focus-visible:ring-cc-accent/50 inline-flex cursor-pointer items-center justify-center gap-2 rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none ${className}`}
+      {...textLanguage(statusLabel)}
     >
       {status === "copied" ? (
         <CheckIcon className="size-4" />

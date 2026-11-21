@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { SITE } from "@/src/i18n/locale";
 import strings from "./manifest.strings";
 
 export const dynamic = "force-static";
@@ -8,7 +9,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: strings.name,
     short_name: "ChilliCream",
     description: strings.description,
-    start_url: "/",
+    start_url: SITE.basePath || "/",
     display: "standalone",
     background_color: "#0b0f1a",
     theme_color: "#0b0f1a",
