@@ -7,13 +7,13 @@ namespace Mocha.EntityFrameworkCore;
 
 /// <summary>
 /// Provides extension methods on <see cref="IEntityFrameworkCoreBuilder"/> for registering
-/// core outbox interceptors that signal the outbox processor after save and transaction commit.
+/// the core outbox services of a context.
 /// </summary>
 public static class OutboxEntityFrameworkCorePersistenceBuilderExtensions
 {
     /// <summary>
-    /// Registers the core outbox infrastructure, including the outbox signal of the context and EF Core
-    /// interceptors that signal the outbox processor when changes are saved or transactions are committed.
+    /// Registers the core outbox infrastructure of the context: its outbox signal, and the EF Core interceptor
+    /// that raises the signal when a transaction in which the context wrote outbox messages commits.
     /// </summary>
     /// <param name="builder">The Entity Framework Core builder to configure.</param>
     /// <returns>The same <paramref name="builder"/> instance for chaining.</returns>
@@ -33,8 +33,8 @@ public static class OutboxEntityFrameworkCorePersistenceBuilderExtensions
 
         builder.ConfigureEntityFrameworkServices(static services =>
         {
+            services.AddScoped<DbContextOutboxState>();
             services.AddSingleton<IInterceptor, OutboxDbTransactionInterceptor>();
-            services.AddSingleton<IInterceptor, OutboxSaveChangesInterceptor>();
         });
 
         return builder;

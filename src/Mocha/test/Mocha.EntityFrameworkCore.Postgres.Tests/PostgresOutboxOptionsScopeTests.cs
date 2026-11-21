@@ -34,13 +34,12 @@ public sealed class PostgresOutboxOptionsScopeTests(PostgresFixture fixture) : I
         using var outbox = CreateOutbox(provider, db);
         await using var transaction = await db.Database.BeginTransactionAsync(TestToken);
         await outbox.PersistAsync(CreateEnvelope(), TestToken);
-        var signalsBeforeCommit = signal.SetCallCount;
 
         // act
         await transaction.CommitAsync(TestToken);
 
         // assert
-        Assert.Equal(1, signal.SetCallCount - signalsBeforeCommit);
+        Assert.Equal(1, signal.SetCallCount);
     }
 
     [Fact]
@@ -162,7 +161,7 @@ public sealed class PostgresOutboxOptionsScopeTests(PostgresFixture fixture) : I
             services => services.AddKeyedSingleton<IOutboxSignal>(typeof(ScopeDbContext), signal),
             static ef => ef.UsePostgresOutbox());
 
-    // The outbox gets a signal of its own, so that only the interceptors of the context raise the application's signal.
+    // The outbox gets a signal of its own, so that only the commit of the context reaches the application's signal.
     private static PostgresMessageOutbox CreateOutbox(IServiceProvider provider, ScopeDbContext db)
     {
         var options = provider

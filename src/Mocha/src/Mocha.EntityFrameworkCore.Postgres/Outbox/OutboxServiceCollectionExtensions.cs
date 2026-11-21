@@ -24,7 +24,8 @@ public static class OutboxServiceCollectionExtensions
     /// </summary>
     /// <remarks>
     /// This method also calls <see cref="OutboxEntityFrameworkCorePersistenceBuilderExtensions.UseOutboxCore"/>
-    /// to register the EF Core interceptors that signal the processor on save and commit.
+    /// to register the EF Core interceptor that signals the processor when a transaction that wrote an outbox
+    /// message commits.
     /// </remarks>
     /// <param name="builder">The Entity Framework Core builder to configure.</param>
     /// <returns>The same <paramref name="builder"/> instance for chaining.</returns>
