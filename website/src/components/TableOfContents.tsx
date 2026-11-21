@@ -1,3 +1,4 @@
+import { textLanguage } from "@/src/i18n/locale";
 import { DocsPageActions } from "./DocsPageActions";
 import { TocActive } from "./TocActive";
 import { TocDrawer } from "./TocDrawer";
@@ -110,6 +111,7 @@ export function TocNav({ sections }: { sections: TocSection[] }) {
               href={`#${section.h2.id}`}
               data-toc-link={section.h2.id}
               className="text-cc-nav-text hover:text-cc-white block border-l-2 border-transparent py-1 pl-3 transition-colors"
+              {...textLanguage(section.h2.text)}
             >
               {section.h2.text}
             </a>
@@ -125,6 +127,7 @@ export function TocNav({ sections }: { sections: TocSection[] }) {
                       href={`#${node.h3.id}`}
                       data-toc-link={node.h3.id}
                       className="text-cc-nav-text hover:text-cc-white block border-l-2 border-transparent py-1 pl-6 transition-colors"
+                      {...textLanguage(node.h3.text)}
                     >
                       {node.h3.text}
                     </a>
@@ -136,6 +139,7 @@ export function TocNav({ sections }: { sections: TocSection[] }) {
                               href={`#${h4.id}`}
                               data-toc-link={h4.id}
                               className="text-cc-nav-text hover:text-cc-white block border-l-2 border-transparent py-1 pl-9 transition-colors"
+                              {...textLanguage(h4.text)}
                             >
                               {h4.text}
                             </a>

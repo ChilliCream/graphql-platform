@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { load } from "js-yaml";
+import { translatedFile } from "@/src/i18n/translated";
+import { withTranslatedTitles } from "@/src/i18n/translations.mjs";
 
 export type TreeNode = {
   title: string;
@@ -43,7 +45,10 @@ function readMeta(dirRel: string): Meta {
   if (!parsed || typeof parsed.title !== "string" || !parsed.title.trim()) {
     throw new Error(`Invalid ${META_FILE} in ${dirRel}: missing 'title'`);
   }
-  return parsed;
+  const translation = translatedFile(metaPath);
+  return translation === null
+    ? parsed
+    : withTranslatedTitles(parsed, load(fs.readFileSync(translation, "utf-8")));
 }
 
 function walk(dirRel: string, urlPrefix: string): TreeNode[] {

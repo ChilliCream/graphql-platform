@@ -92,12 +92,46 @@ export function translatedContentFile(file, locale) {
 }
 
 /**
- * The English string sets under the project root, as paths relative to it
- * with `/` separators, sorted.
+ * A `structure.yaml` with the titles of its translation: the title of the
+ * directory and the titles of the items, matched by `path`. A title the
+ * translation does not have stays English, and a path the source does not
+ * have is ignored.
+ *
+ * @template {{ title: string, items?: { path: string, title: string }[] }} T
+ * @param {T} source The parsed English file.
+ * @param {unknown} translation The parsed translation.
+ * @returns {T}
+ */
+export function withTranslatedTitles(source, translation) {
+  const isTitle = (value) => typeof value === "string" && value.trim() !== "";
+  const items = Array.isArray(translation?.items) ? translation.items : [];
+  const titles = new Map(
+    items
+      .filter((item) => isTitle(item?.title))
+      .map((item) => [item.path, item.title]),
+  );
+  return {
+    ...source,
+    ...(isTitle(translation?.title) ? { title: translation.title } : {}),
+    ...(source.items
+      ? {
+          items: source.items.map((item) =>
+            titles.has(item.path)
+              ? { ...item, title: titles.get(item.path) }
+              : item,
+          ),
+        }
+      : {}),
+  };
+}
+
+/**
+ * The files of the directories that hold components, as paths relative to
+ * the project root with `/` separators, sorted.
  *
  * @param {string} projectRoot
  */
-export function listStringSets(projectRoot) {
+export function listSourceFiles(projectRoot) {
   const files = [];
   const pending = SOURCE_ROOTS.map((root) =>
     path.join(projectRoot, root),
@@ -108,7 +142,7 @@ export function listStringSets(projectRoot) {
       const absolute = path.join(directory, entry.name);
       if (entry.isDirectory()) {
         pending.push(absolute);
-      } else if (STRING_SET.test(entry.name)) {
+      } else {
         files.push(
           path.relative(projectRoot, absolute).split(path.sep).join("/"),
         );
@@ -116,6 +150,16 @@ export function listStringSets(projectRoot) {
     }
   }
   return files.sort();
+}
+
+/**
+ * The English string sets under the project root, as paths relative to it
+ * with `/` separators, sorted.
+ *
+ * @param {string} projectRoot
+ */
+export function listStringSets(projectRoot) {
+  return listSourceFiles(projectRoot).filter((file) => STRING_SET.test(file));
 }
 
 /**

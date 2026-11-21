@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ArticleSummary } from "@/src/helpers/contentCollection";
+import { textLanguage } from "@/src/i18n/locale";
 
 interface BlogSidebarProps {
   readonly posts: ArticleSummary[];
@@ -38,6 +39,7 @@ export function BlogSidebar({
                       ? "bg-cc-white/10 text-cc-white font-medium"
                       : "text-cc-nav-text hover:bg-cc-white/5 hover:text-cc-white"
                   }`}
+                  {...textLanguage(post.title)}
                 >
                   {post.title}
                 </Link>

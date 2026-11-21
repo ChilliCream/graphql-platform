@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ProductSelector } from "@/src/components/ProductSelector";
 import type { TreeNode } from "@/src/helpers/buildContentTree";
+import { textLanguage } from "@/src/i18n/locale";
 
 export function Sidebar({
   tree,
@@ -56,6 +57,7 @@ function NodeView({
           : "text-cc-nav-text hover:bg-cc-white/5 hover:text-cc-white"
       }`}
       style={{ paddingLeft: padLeft }}
+      {...textLanguage(node.title)}
     >
       {node.title}
     </Link>
@@ -63,6 +65,7 @@ function NodeView({
     <span
       className="text-cc-nav-text hover:bg-cc-white/5 hover:text-cc-white block flex-1 cursor-pointer rounded px-3 py-1.5 text-left transition-colors"
       style={{ paddingLeft: padLeft }}
+      {...textLanguage(node.title)}
     >
       {node.title}
     </span>

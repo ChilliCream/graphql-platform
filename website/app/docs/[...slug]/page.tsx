@@ -1,4 +1,3 @@
-import fs from "node:fs/promises";
 import path from "node:path";
 import matter from "gray-matter";
 import type { Metadata } from "next";
@@ -169,16 +168,17 @@ export default async function DocPage({ params }: PageProps) {
   }
 
   const absolutePath = path.join(CONTENT_ROOT, rel);
-  const fallbackMarkdownBody =
-    process.env.NODE_ENV === "development"
-      ? matter(await fs.readFile(absolutePath, "utf8")).content.trim()
-      : undefined;
   const {
     content,
+    source,
     frontmatter,
     toc,
     tags: pageTags,
   } = await compileDoc(absolutePath);
+  const fallbackMarkdownBody =
+    process.env.NODE_ENV === "development"
+      ? matter(source).content.trim()
+      : undefined;
   const gitMeta = await getGitMetadata(absolutePath);
   const lastModified = await getLastModifiedFromGit(absolutePath);
 

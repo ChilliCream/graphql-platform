@@ -18,7 +18,7 @@ GraphQL Federation offers a different approach. Instead of requiring every clien
 
 **The goal isn't to replace individual APIs. It's to make them work together as one coherent graph.**
 
-# Working with individual APIs
+# Working with individual APIs {/* #working-with-individual-apis */}
 
 Connecting clients directly to backend APIs is often the simplest architecture.
 
@@ -30,7 +30,7 @@ It also avoids introducing an additional gateway or aggregation layer.
 
 However, as the number of services and clients grows, applications may need to understand more of the underlying architecture.
 
-# The challenge of integrating multiple APIs
+# The challenge of integrating multiple APIs {/* #the-challenge-of-integrating-multiple-apis */}
 
 Consider an application that displays an order with customer information, purchased products, and shipping details.
 
@@ -45,7 +45,7 @@ As more clients consume these services, several challenges can emerge:
 
 These challenges don't make individual APIs a bad architectural choice. They arise when clients become responsible for coordinating data across an increasingly distributed system.
 
-# How GraphQL Federation changes the picture
+# How GraphQL Federation changes the picture {/* #how-graphql-federation-changes-the-picture */}
 
 GraphQL Federation introduces a unified GraphQL API in front of independently developed services.
 
@@ -80,7 +80,7 @@ Because GraphQL allows clients to select the fields they need, different applica
 
 **The complexity of connecting services moves out of individual clients and into a shared API architecture.**
 
-# Keep your existing services and APIs
+# Keep your existing services and APIs {/* #keep-your-existing-services-and-apis */}
 
 Adopting GraphQL Federation doesn't mean abandoning your existing APIs or technology stack.
 
@@ -94,7 +94,7 @@ Fusion can integrate existing GraphQL, REST, and gRPC APIs into the same graph, 
 
 This makes federation particularly valuable for organizations with established API landscapes, where replacing existing services would be expensive or unnecessary.
 
-# Federation doesn't replace every API interaction
+# Federation doesn't replace every API interaction {/* #federation-doesn-t-replace-every-api-interaction */}
 
 Not every interaction benefits from going through a federated GraphQL gateway.
 
@@ -106,7 +106,7 @@ For applications consuming only a small number of independent APIs, this additio
 
 The value of federation grows when multiple clients need access to connected data distributed across independently owned services.
 
-# GraphQL Federation vs. Individual APIs at a glance
+# GraphQL Federation vs. Individual APIs at a glance {/* #graphql-federation-vs-individual-apis-at-a-glance */}
 
 | Capability              | Individual APIs                              | GraphQL Federation                                |
 | ----------------------- | -------------------------------------------- | ------------------------------------------------- |
@@ -118,7 +118,7 @@ The value of federation grows when multiple clients need access to connected dat
 | Cross-service execution | Managed by consumers or other services       | Coordinated by the gateway                        |
 | Operational complexity  | Lower without an aggregation layer           | Additional gateway and composition infrastructure |
 
-# When should you use GraphQL Federation?
+# When should you use GraphQL Federation? {/* #when-should-you-use-graphql-federation */}
 
 **Use individual APIs directly** when clients interact with a small number of services, their data requirements are straightforward, and introducing a unified API would add unnecessary complexity.
 
@@ -128,7 +128,7 @@ The two approaches can also coexist. Services can continue exposing their APIs d
 
 Ultimately, federation is about making distributed systems easier to consume without sacrificing the independence of the services behind them.
 
-# Bring your APIs together with Fusion
+# Bring your APIs together with Fusion {/* #bring-your-apis-together-with-fusion */}
 
 Fusion is a high-performance GraphQL gateway that connects GraphQL, REST, and gRPC APIs into one coherent graph.
 

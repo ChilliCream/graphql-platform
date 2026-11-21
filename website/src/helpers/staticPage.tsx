@@ -60,6 +60,10 @@ export function createStaticPage(relPath: string) {
   return { generateMetadata, Page };
 }
 
+/**
+ * The date of the "Last updated" line of the English file. The date is the
+ * same in every locale, and a translation writes it in its own format.
+ */
 function readVisibleModifiedDate(absPath: string): string | undefined {
   const source = fs.readFileSync(absPath, "utf8");
   const match = /^Last updated: (\d{1,2}) ([A-Za-z]+) (\d{4})$/m.exec(source);

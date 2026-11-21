@@ -1,0 +1,37 @@
+sourceHash: "dcc3c32209d753c4"
+title: Nitro
+items:
+  - path: index
+    title: 简介
+  - path: getting-started
+    title: 快速入门
+  - path: explore-the-ui
+    title: 探索界面
+  - path: documents
+    title: 文档
+  - path: apis
+    title: API
+  - path: open-telemetry
+    title: Open Telemetry
+  - path: environments
+    title: 环境
+  - path: organizations
+    title: 组织
+  - path: workspaces
+    title: 工作区
+  - path: nitro-services
+    title: 连接你的 API
+  - path: cli
+    title: CLI
+  - path: subscriptions
+    title: "订阅与计费"
+  - path: integrations
+    title: 集成
+  - path: adapters
+    title: 适配器
+  - path: analyzers
+    title: 分析器
+  - path: settings
+    title: 设置
+  - path: migration
+    title: 迁移

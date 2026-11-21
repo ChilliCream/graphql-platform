@@ -16,7 +16,7 @@ The website in `website/` is built once per locale. English is the source locale
 | `isTranslated`, canonical URL in `pageMetadata` and on docs pages                                                                                                | Built   |
 | Link resolution (`resolveLink`), dev server per locale, English output comparison                                                                                | Built   |
 | Glossary and style guide (draft)                                                                                                                                 | Built   |
-| `structure.yaml` titles, share cards, `i18n:check`                                                                                                               | Slice 1 |
+| `structure.yaml` titles, title languages in sidebars and tables of contents, English share cards, `i18n:check` in the build and in CI                            | Built   |
 | `RouteBody`, notice, indexable route inventory, `routeAlternates`, Chinese sitemap, `i18n:check-output`                                                          | Slice 2 |
 | nginx, Dockerfile, workflows                                                                                                                                     | Slice 3 |
 | `i18n:sync`, string sets of the remaining chrome, language switcher                                                                                              | Slice 4 |
@@ -123,15 +123,22 @@ A translation is used when its file exists. Nothing registers it and no file lis
 
 `npm run build` runs `i18n:check` first, so a malformed or orphaned translation never reaches a build. Malformed is:
 
-- a string set without a `// sourceHash: <hash>` first line, with keys that differ from its source, or with a string that `richTextProblem` rejects (see UI strings),
+- a string set without a `// sourceHash: <hash>` first line, that cannot be loaded, with keys that differ from its source, with a value that is not a string, or with a string that `richTextProblem` rejects (see UI strings),
 - a Markdown translation without a well-formed `sourceHash`, with a frontmatter key other than `title`, `metaTitle`, `description` and `sourceHash`, with one of those that is not a non-empty string, or without a `title` its source has,
-- a Markdown translation whose body equals the English body once the heading ids are removed (a scaffold nobody touched). This is not a measure of coverage,
+- a Markdown translation whose body is not empty and equals the English body once the heading ids are removed (a scaffold nobody touched). This is not a measure of coverage,
 - a Markdown translation with a heading that has no id or with an id used twice, or, when it is current, without one of the anchors (ids and aliases) of its source,
 - a Markdown translation with a link or an image that the build rejects (see Translated content),
-- a `structure.yaml` translation without `sourceHash`, with a `title` that is not a non-empty string, or, when it is current, with a `path` its source does not have,
+- a `structure.yaml` translation without a well-formed `sourceHash`, with a `title` that is not a non-empty string, or, when it is current, with a `path` its source does not have,
 - a file with the locale suffix that is not a string set (`Name.zh-cn.ts`). The Chinese build would load it in place of `Name.ts`.
 
-One rule applies to the English file and not to its translation: an English Markdown file that has a translation carries an id on every heading (see Translated content). `i18n:check` fails for a heading without one and names `npm run i18n:pin -- <file>`, which writes it. This holds whether the translation is current or stale.
+Orphaned is a string set translation without its `Name.strings.ts`, and a file below a directory of `content-zh-cn/` without a file at the same path in `content/`. Files at the top of `content-zh-cn/` are not content and are ignored.
+
+Two rules apply to English files and not to translations, and `i18n:check` fails for them as well:
+
+- An English Markdown file that has a translation carries an id on every heading (see Translated content). The message names `npm run i18n:pin -- <file>`, which writes the ids. This holds whether the translation is current or stale.
+- The `opengraph-image.tsx` next to a `page.strings.ts` does not read its title from `./page` (see Share cards).
+
+`npm run i18n:check` (`scripts/i18n/check-translations.mjs`) prints, per locale, the number of current, stale and missing translations of string sets, Markdown files and `structure.yaml` files, the number of strings marked `// untranslated`, each stale source with the anchors its translation lacks, each missing source, and the `page.tsx` files of TSX routes that have no `page.strings.ts` yet. It exits 1 only for what is malformed or orphaned. CI runs it before the build.
 
 ### Starting and updating a translation
 
@@ -234,10 +241,10 @@ Rules:
 Translated Markdown lives in `website/content-zh-cn/`, a sibling of `website/content/` with the same relative paths and file names. It covers `docs` (with `structure.yaml`), `blog`, `comparison`, `legal`, `licensing` and `videos`. The loaders read only those collection directories, so `content-zh-cn/GLOSSARY.md`, the glossary and style guide, is not content.
 
 - The English tree defines the routes, slugs, order, tags and sidebar structure. The translated tree never adds, removes or renames a route.
-- `readFrontmatter()` and `compileDoc()` take the English path and are the only places that read a translation. Every loader goes through them.
+- `readFrontmatter()` and `compileDoc()` take the English path and are the only places that read a translated Markdown file. Every loader goes through them. `compileDoc()` returns the text it compiled as `source`, for whatever is derived from the text that is shown: the reading time and `wordCount` of an article, where each Han character counts as a word, and the Markdown the docs page copies in development.
 - Frontmatter: a translation carries `title`, `metaTitle` and `description` where its source has them, and `sourceHash`. Every other key is read from the English file, also for a stale translation.
-- `readSourceFrontmatter()` reads the English file in every locale. The share-card routes (`opengraph-image`) use it, because the share-card fonts have no Chinese glyphs.
-- A translated `structure.yaml` supplies titles only. The loader matches its items to the English items by `path` and keeps the English title where the translation has none.
+- `readSourceFrontmatter()` reads the English file in every locale, for what stays English (see Share cards).
+- A translated `structure.yaml` supplies titles only. `readMeta()` in `src/helpers/buildContentTree.ts` matches its items to the English items by `path` (`withTranslatedTitles()`), keeps the English title where the translation has none and ignores a path the source does not have. Sidebars, breadcrumbs and the product name in a docs title all read it.
 - Links and images are resolved as if the translation sat at its English path. Keep every link target and image path as it is in the source. An image resolves to the same file the English page uses, and a link to the same route inside the Chinese site.
 
 Link targets. `src/remark/rewriteMdLinks.mjs` is the one resolver, for English content, for translations and for `i18n:check` (`resolveLinks`). It resolves and checks inline links, images and reference definitions: relative links to Markdown files under `content/docs`, `content/blog` and `content/videos`, root-relative links to pages, and relative paths into `public/`. It keeps the fragment and the query. It does not check absolute URLs, root-relative image paths or fragments, and a relative link to a comparison, legal or licensing file is not supported in either language.
@@ -255,6 +262,13 @@ Heading ids. An id is the identity of a section. It follows neither the text nor
 - Every heading of a translation ends with the marker of its English heading. The translator keeps it. Ids are never derived from translated text.
 - When an update finds that the source lost an id, the translator keeps it as an alias where the section still exists, so links from pages that are still stale keep working. Checking that each id sits on the right section is part of the review of a translation. The tools check that ids exist and are unique, not where they are.
 - A current translation has every anchor of its source, so every anchor that works on the English page works on the Chinese page. A stale translation can lack the anchor of a section the source gained. A link to it opens the Chinese page at its top, and `i18n:check` lists the missing anchors of each stale translation.
+
+Share cards. The share-card fonts have no Chinese glyphs, so a share card (`opengraph-image.tsx`, `src/og`) carries English text in every locale.
+
+- A card of a Markdown document reads its title with `readSourceFrontmatter()`: `app/docs-og` for docs pages, `createDocumentShareCardImage("legal/privacy-policy.md")` for a page that `createStaticPage` renders.
+- `createPageShareCardImage(page)` reads the title from the metadata of `./page`. That title is Chinese in a Chinese build once it comes from a string set. The card of a page that has a `page.strings.ts` therefore names its English title itself with `createSectionShareCardImage("Pricing")`, in the commit that adds the string set. `i18n:check` fails until it does.
+
+Linting. markdownlint covers `content/` and `content-zh-cn/`. `website/.markdownlint.yml` extends the configuration of the repository and turns off MD037 for the website, because the rule reads the marker of a heading id as emphasis with spaces inside. cspell checks `content/` only and skips the markers (`ignoreRegExpList` in `cspell.json`), so an id never needs a dictionary entry.
 
 ## Translation status
 
@@ -367,7 +381,7 @@ NEXT_PUBLIC_SITE_URL=https://chillicream.com NEXT_PUBLIC_PUBLISH_ZH_CN=true npm 
 | Step of `npm run build`      | Result                                                                          |
 | ---------------------------- | ------------------------------------------------------------------------------- |
 | `validate:benchmarks`        | Unchanged.                                                                      |
-| `i18n:check`                 | Fails on a malformed or orphaned translation (Slice 1).                         |
+| `i18n:check`                 | Lists stale and missing translations. Fails on a malformed or orphaned one.     |
 | `build:en`                   | English site in `out/`. Recreates `out/`.                                       |
 | `generate:llms`              | English catalogs and sidecars.                                                  |
 | `validate:llms`              | Unchanged.                                                                      |
@@ -377,7 +391,7 @@ NEXT_PUBLIC_SITE_URL=https://chillicream.com NEXT_PUBLIC_PUBLISH_ZH_CN=true npm 
 - The English build always runs first, because it recreates `out/`. `build:zh-cn` fails for a prefixed site when `out/index.html` is missing, and for a missing chrome string set.
 - Both builds use `.next/` for build artifacts and cannot run at the same time.
 - With `NEXT_PUBLIC_SITE_URL_ZH_CN=https://chillicream.cn` the same command writes `out/` for the English origin and `out-zh-cn/` for the Chinese origin, each a complete site.
-- `node scripts/i18n/compare-english-output.mjs <baseline out> [<out>] [--additions]` compares the English pages of `out/` with an earlier build. Without `--additions` (switch off) a page must be the same page. With `--additions` (switch on) the markup in `ALLOWED_ADDITIONS` is removed first.
+- `node scripts/i18n/compare-english-output.mjs <baseline out> [<out>] [--additions]` compares the English pages of `out/` with an earlier build. Without `--additions` (switch off) a page must be the same page, apart from the build id, hashed asset names and the hash Next.js appends to the URL of a share-card image. With `--additions` (switch on) the markup in `ALLOWED_ADDITIONS` is removed first.
 - `npm run i18n:check-output` reads the built output and verifies what this document states: the Chinese pages while Chinese is published, and the absence of any Chinese output and of any reference to it while it is not (Slice 2 and later). It takes directories, sitemaps and URLs from `resolveSite()`, so it checks the prefixed and the standalone layout alike, one `robots.txt` and its sitemaps per origin. The publish workflow runs it between the build and the image.
 
 ### Development

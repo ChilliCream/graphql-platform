@@ -1,4 +1,3 @@
-import fs from "node:fs/promises";
 import path from "node:path";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -201,12 +200,12 @@ export default async function ComparisonSlugPage({ params }: PageProps) {
   }
 
   const absPath = path.join(COMPARISON_ROOT, rel);
-  const [{ content, frontmatter, toc }, raw, lastModified] = await Promise.all([
-    compileDoc<ComparisonFrontmatter>(absPath),
-    fs.readFile(absPath, "utf-8"),
-    getLastModifiedFromGit(absPath),
-  ]);
-  const readingTime = estimateReadingTime(raw);
+  const [{ content, source, frontmatter, toc }, lastModified] =
+    await Promise.all([
+      compileDoc<ComparisonFrontmatter>(absPath),
+      getLastModifiedFromGit(absPath),
+    ]);
+  const readingTime = estimateReadingTime(source);
 
   const summaries = listComparisonSummaries();
   const stem = stemForSlug(slug);

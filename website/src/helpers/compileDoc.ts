@@ -18,6 +18,8 @@ type Frontmatter = {
 
 export type CompiledDoc<T extends Frontmatter = Frontmatter> = {
   content: React.ReactElement;
+  /** Text of the file that was compiled: the translation when there is one. */
+  source: string;
   frontmatter: T;
   toc: HeadingItem[];
   tags: PageTags;
@@ -30,10 +32,7 @@ export async function compileDoc<T extends Frontmatter = Frontmatter>(
   // tooling that reads them (e.g. cspell `<!-- spell-checker:ignore ... -->`)
   // but get stripped before MDX compilation.
   const translation = translatedFile(absPath);
-  const source = (await fs.readFile(translation ?? absPath, "utf-8")).replace(
-    /<!--[\s\S]*?-->/g,
-    "",
-  );
+  const source = await fs.readFile(translation ?? absPath, "utf-8");
   const captured: { toc: HeadingItem[]; tags: PageTags } = {
     toc: [],
     tags: {},
@@ -56,7 +55,7 @@ export async function compileDoc<T extends Frontmatter = Frontmatter>(
   };
 
   const { content, frontmatter } = await compileMDX<T>({
-    source,
+    source: source.replace(/<!--[\s\S]*?-->/g, ""),
     options: {
       parseFrontmatter: true,
       blockJS: false,
@@ -80,6 +79,7 @@ export async function compileDoc<T extends Frontmatter = Frontmatter>(
 
   return {
     content,
+    source,
     frontmatter: translation ? (readFrontmatter(absPath) as T) : frontmatter,
     toc: captured.toc,
     tags: captured.tags,

@@ -1,4 +1,3 @@
-import fs from "node:fs/promises";
 import path from "node:path";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -212,12 +211,12 @@ export default async function BlogSlugPage({ params }: PageProps) {
   }
 
   const absPath = path.join(BLOG_ROOT, rel);
-  const [{ content, frontmatter, toc }, raw, lastModified] = await Promise.all([
-    compileDoc<BlogFrontmatter>(absPath),
-    fs.readFile(absPath, "utf-8"),
-    getLastModifiedFromGit(absPath),
-  ]);
-  const readingTime = estimateReadingTime(raw);
+  const [{ content, source, frontmatter, toc }, lastModified] =
+    await Promise.all([
+      compileDoc<BlogFrontmatter>(absPath),
+      getLastModifiedFromGit(absPath),
+    ]);
+  const readingTime = estimateReadingTime(source);
 
   const summaries = listBlogPostSummaries();
   const stem = stemForSlug(slug);

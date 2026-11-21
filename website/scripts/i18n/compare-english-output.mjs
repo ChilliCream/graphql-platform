@@ -4,8 +4,9 @@
 //   node scripts/i18n/compare-english-output.mjs <baseline out> [<out>] [--additions]
 //
 // Without `--additions` (a build that publishes no other locale) a page must
-// be the same page: identical once the build id and the hashed names of
-// `/_next/static` assets are masked, or, failing that, the same rendered
+// be the same page: identical once the build id, the hashed names of
+// `/_next/static` assets and the hash in the URL of a share-card image are
+// masked, or, failing that, the same rendered
 // markup and the same React payload rows in another order. Next.js streams
 // both in the order they resolve, so two builds of one source can differ in
 // that order and in the row ids that follow from it.
@@ -48,6 +49,9 @@ const ALLOWED_ADDITIONS = [
 ];
 
 const HASHED_ASSET = /\/_next\/static\/(chunks|media)\/[^"'\\\s)]+/g;
+// Next.js appends a hash of the module of an image route to its URL. It
+// changes with the source of the route, also when the image stays the same.
+const IMAGE_ROUTE_HASH = /(\/(?:opengraph|twitter)-image[\w-]*)\?[0-9a-f]{16}/g;
 const PAYLOAD_CHUNK = /self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)/g;
 const PAYLOAD_REFERENCE = /"\$([A-Z@]?)[0-9a-f]+(?=[":])/g;
 const HIGHLIGHTED_CODE = /^<pre class="shiki/;
@@ -90,7 +94,8 @@ function listHtml(outputRoot) {
 function maskBuild(html, buildId) {
   return html
     .replaceAll(buildId, "BUILD_ID")
-    .replace(HASHED_ASSET, "/_next/static/$1/HASHED");
+    .replace(HASHED_ASSET, "/_next/static/$1/HASHED")
+    .replace(IMAGE_ROUTE_HASH, "$1?HASHED");
 }
 
 /**

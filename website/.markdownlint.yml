@@ -1,0 +1,7 @@
+# https://github.com/DavidAnson/markdownlint
+
+extends: ../.markdownlint.yml
+
+# Rationale: A heading carries its id as an MDX comment (`# Setup {/* #setup */}`),
+# which the rule reads as emphasis markers with spaces inside.
+MD037: false

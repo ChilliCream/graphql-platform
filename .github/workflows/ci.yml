@@ -133,7 +133,7 @@ jobs:
           node-version: 24
       - run: npm install -g markdownlint-cli2@0.23.3
         name: Install markdownlint-cli2
-      - run: markdownlint-cli2 "*.md" "website/content/**/*.md" "docs/**/*.md"
+      - run: markdownlint-cli2 "*.md" "website/content/**/*.md" "website/content-zh-cn/**/*.md" "docs/**/*.md"
         name: run Markdownlint
 
   website-tests:
@@ -194,6 +194,10 @@ jobs:
 
       - name: Generate Agent Skills
         run: npm run generate-agent-skills
+        working-directory: website
+
+      - name: Check Translations
+        run: npm run i18n:check
         working-directory: website
 
       - name: Build

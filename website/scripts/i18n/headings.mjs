@@ -20,6 +20,27 @@ function withoutComments(body) {
 }
 
 /**
+ * Compiles a body with the given plugins. A failure is thrown with the
+ * reason alone, without the frame next-mdx-remote puts around it.
+ *
+ * @param {string} body
+ * @param {unknown[]} remarkPlugins
+ */
+async function compile(body, remarkPlugins) {
+  try {
+    await serialize(withoutComments(body), {
+      blockJS: false,
+      mdxOptions: { remarkPlugins },
+    });
+  } catch (error) {
+    const reason = String(error?.message ?? error)
+      .replace(/^\[next-mdx-remote\] error compiling MDX:\n/, "")
+      .replace(/\n+More information: \S+\s*$/, "");
+    throw new Error(reason, { cause: error });
+  }
+}
+
+/**
  * The headings of a Markdown body without frontmatter, in document order,
  * with the ids the site gives them.
  *
@@ -38,19 +59,14 @@ export async function listHeadings(body, { translation = false } = {}) {
   const capture = () => (_tree, file) => {
     headings = file.data.headings;
   };
-  await serialize(withoutComments(body), {
-    blockJS: false,
-    mdxOptions: {
-      remarkPlugins: [
-        mark,
-        remarkGfm,
-        inlineCodeLanguage,
-        demoteHeadings,
-        extractToc,
-        capture,
-      ],
-    },
-  });
+  await compile(body, [
+    mark,
+    remarkGfm,
+    inlineCodeLanguage,
+    demoteHeadings,
+    extractToc,
+    capture,
+  ]);
   return headings;
 }
 
@@ -89,8 +105,8 @@ export async function listAnchors(body, options) {
 
 /**
  * The targets of the links, images and reference definitions of a Markdown
- * body, resolved by the plugin the build uses. Rejects with the message of the first target the
- * build would reject.
+ * body, resolved by the plugin the build uses. Rejects with the message of
+ * the first target the build would reject.
  *
  * @param {string} body
  * @param {object} options
@@ -119,9 +135,6 @@ export async function resolveLinks(
     };
     visit(tree);
   };
-  await serialize(withoutComments(body), {
-    blockJS: false,
-    mdxOptions: { remarkPlugins: [place, remarkGfm, rewriteMdLinks, capture] },
-  });
+  await compile(body, [place, remarkGfm, rewriteMdLinks, capture]);
   return targets;
 }

@@ -1,6 +1,5 @@
-import * as page from "./page";
 import {
-  createPageShareCardImage,
+  createDocumentShareCardImage,
   shareCardContentType,
   shareCardSize,
 } from "@/src/og/pageShareCardImage";
@@ -11,4 +10,4 @@ export const alt = "ChilliCream GraphQL Platform";
 export const size = shareCardSize;
 export const contentType = shareCardContentType;
 
-export default createPageShareCardImage(page);
+export default createDocumentShareCardImage("licensing/chillicream-license.md");
