@@ -20,25 +20,34 @@ const MARKER = /^\/\*((?:\s*#[\w-]+)+)\s*\*\/$/;
  */
 export default function remarkExtractToc() {
   return (tree, file) => {
+    const found = [];
+    walk(tree, (node) => {
+      if (node.type === "heading") {
+        const end = node.children.at(-1)?.position?.end.offset;
+        found.push({ node, end, ids: takeIds(node) });
+      }
+    });
+
+    // The ids of the markers are reserved before any id is derived, so a
+    // derived id never takes one that a heading further down carries.
+    const reserved = new Set();
+    for (const { node, ids } of found) {
+      for (const id of ids) {
+        if (reserved.has(id)) {
+          file.fail(`The heading id "${id}" is used twice`, node, RULE_ID);
+        }
+        reserved.add(id);
+      }
+    }
+
     const seen = new Map();
     const toc = [];
     const headings = [];
-    walk(tree, (node) => {
-      if (node.type !== "heading") {
-        return;
-      }
-      const end = node.children.at(-1)?.position?.end.offset;
-      const ids = takeIds(node);
+    for (const { node, end, ids } of found) {
       const text = nodeText(node).trim();
-      for (const id of ids) {
-        if (seen.has(id)) {
-          file.fail(`The heading id "${id}" is used twice`, node, RULE_ID);
-        }
-        seen.set(id, 1);
-      }
       if (ids.length === 0) {
         if (!text) {
-          return;
+          continue;
         }
         if (file.data?.translation) {
           file.fail(
@@ -48,7 +57,7 @@ export default function remarkExtractToc() {
           );
         }
       }
-      const [id = uniqueSlug(seen, slugify(text)), ...aliases] = ids;
+      const [id = uniqueSlug(seen, reserved, slugify(text)), ...aliases] = ids;
       node.data ??= {};
       node.data.hProperties ??= {};
       node.data.hProperties.id = id;
@@ -66,7 +75,7 @@ export default function remarkExtractToc() {
       if (text && node.depth >= 2 && node.depth <= 4) {
         toc.push({ id, text, depth: node.depth });
       }
-    });
+    }
     file.data ??= {};
     file.data.toc = toc;
     file.data.headings = headings;
@@ -123,8 +132,13 @@ function slugify(text) {
     .replace(/^-+|-+$/g, "");
 }
 
-function uniqueSlug(seen, base) {
-  const count = seen.get(base) ?? 0;
-  seen.set(base, count + 1);
-  return count === 0 ? base : `${base}-${count + 1}`;
+function uniqueSlug(seen, reserved, base) {
+  let count = seen.get(base) ?? 0;
+  let id;
+  do {
+    id = count === 0 ? base : `${base}-${count + 1}`;
+    count += 1;
+  } while (reserved.has(id));
+  seen.set(base, count);
+  return id;
 }

@@ -11,13 +11,13 @@ For non-interactive environments such as CI/CD, skip `nitro login` entirely and 
 nitro login
 ```
 
-# Arguments
+# Arguments {/* #arguments */}
 
 | Argument | Description                                                                     |
 | -------- | ------------------------------------------------------------------------------- |
 | `<url>`  | URL of the Nitro backend. Only needed for self-hosted or dedicated deployments. |
 
-# Examples
+# Examples {/* #examples */}
 
 Log in against the default Nitro Cloud:
 

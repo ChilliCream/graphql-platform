@@ -88,8 +88,8 @@ export async function listAnchors(body, options) {
 }
 
 /**
- * The targets of the links and images of a Markdown body, resolved by the
- * plugin the build uses. Rejects with the message of the first target the
+ * The targets of the links, images and reference definitions of a Markdown
+ * body, resolved by the plugin the build uses. Rejects with the message of the first target the
  * build would reject.
  *
  * @param {string} body
@@ -112,7 +112,7 @@ export async function resolveLinks(
   };
   const capture = () => (tree) => {
     const visit = (node) => {
-      if (node.type === "link" || node.type === "image") {
+      if (["link", "image", "definition"].includes(node.type)) {
         targets.push(node.url);
       }
       node.children?.forEach(visit);

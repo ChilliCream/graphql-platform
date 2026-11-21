@@ -8,6 +8,10 @@
 // that text to a snapshot outside the repository. The translator works from
 // the snapshot, never from the English file in the checkout.
 //
+// Before the snapshot of a Markdown file is taken, every heading of the
+// English file gets its id written as a marker, so the ids no longer follow
+// the text or the order of the headings.
+//
 // A translation that does not exist is created from the snapshot with its
 // hash, ready to be translated in place. One that exists is not touched: the
 // script prints what changed between the source it records and the snapshot,
@@ -49,6 +53,8 @@ const RECORDED_HASH = /^(?:\/\/ )?sourceHash: "?([0-9a-f]{16})"?$/m;
  * @typedef {object} StartedTranslation
  * @property {string} translation The translation, relative to the project root.
  * @property {boolean} created Whether the translation was created.
+ * @property {boolean} pinned Whether heading ids were written into the
+ *   English file. That change is committed with the translation.
  * @property {string} hash Hash of the snapshot.
  * @property {string} snapshot Path of the English text the hash names. The
  *   translator reads this file, not the one in the checkout.
@@ -169,21 +175,43 @@ function documentBody(text) {
 
 /**
  * A new translation of a Markdown file: the frontmatter keys a translation
- * supplies, the hash of the source, and the English body with the id of
- * every heading written at its end.
+ * supplies, the hash of the source, and the English body, whose headings
+ * carry their ids.
  *
  * @param {string} text The English file.
  * @param {string} hash
  */
-async function newDocument(text, hash) {
+function newDocument(text, hash) {
   const frontmatter = FRONTMATTER.exec(text);
   // A top-level key and the lines that continue its value form one entry.
   const entries = (frontmatter?.[1] ?? "").split(/\r?\n(?=[^\s#])/);
   const kept = entries.filter((entry) =>
     TRANSLATED_FRONTMATTER_KEYS.includes(entry.split(":", 1)[0]),
   );
-  const body = await withHeadingIds(documentBody(text));
-  return `---\n${[...kept, `sourceHash: "${hash}"`].join("\n")}\n---\n${body}`;
+  return `---\n${[...kept, `sourceHash: "${hash}"`].join("\n")}\n---\n${documentBody(text)}`;
+}
+
+/**
+ * Writes the id of every heading of an English Markdown file into the file
+ * as a marker, where the heading has none. From then on the ids are fixed:
+ * they follow neither the text nor the order of the headings. The rendered
+ * page does not change.
+ *
+ * @param {string} source Path of the English Markdown file.
+ * @returns {Promise<boolean>} Whether the file changed.
+ */
+export async function pinHeadingIds(source) {
+  const file = path.resolve(source);
+  const text = fs.readFileSync(file, "utf8");
+  const head = FRONTMATTER.exec(text)?.[0] ?? "";
+  const body = await withHeadingIds(text.slice(head.length));
+  // Rejects ids that are used twice before anything is written.
+  await listHeadings(body);
+  if (head + body === text) {
+    return false;
+  }
+  fs.writeFileSync(file, head + body);
+  return true;
 }
 
 /**
@@ -263,6 +291,10 @@ function recordedSource(file, recorded, projectRoot) {
  */
 export async function startTranslation(source, projectRoot = PROJECT_ROOT) {
   const { file, kind, translation } = describeSource(source, projectRoot);
+  const pinned =
+    kind === "document"
+      ? await pinHeadingIds(path.join(projectRoot, file))
+      : false;
 
   // The English file is read once. Everything below works on this text.
   const text = fs.readFileSync(path.join(projectRoot, file), "utf8");
@@ -311,7 +343,7 @@ export async function startTranslation(source, projectRoot = PROJECT_ROOT) {
     } else if (kind === "structure") {
       content = `sourceHash: "${hash}"\n${text}`;
     } else {
-      content = await newDocument(text, hash);
+      content = newDocument(text, hash);
     }
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, content);
@@ -320,6 +352,7 @@ export async function startTranslation(source, projectRoot = PROJECT_ROOT) {
   return {
     translation,
     created,
+    pinned,
     hash,
     snapshot,
     changes,
@@ -377,6 +410,11 @@ if (
   for (const source of sources) {
     try {
       const started = await startTranslation(source);
+      if (started.pinned) {
+        console.log(
+          `[i18n] Wrote heading ids into ${source}. Commit that change with the translation.`,
+        );
+      }
       if (started.created) {
         console.log(
           `[i18n] Created ${started.translation} from ${started.snapshot}. Translate it in place.`,

@@ -1,7 +1,7 @@
 ---
 title: login 命令
 description: "使用 `nitro login` 以交互方式完成 Nitro CLI 的身份验证：通过浏览器登录，选择默认工作区，并将会话保存在本地。"
-sourceHash: "2437251a17ff332f"
+sourceHash: "5c380951166bd23c"
 ---
 
 `nitro login` 命令会通过默认浏览器以交互方式完成登录。身份验证完成后，CLI 会提示你选择默认工作区（只有一个工作区时会跳过这一步），并将会话保存在本地，这样后续命令就不再需要 `--api-key`。

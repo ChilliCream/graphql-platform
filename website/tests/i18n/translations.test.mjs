@@ -11,6 +11,7 @@ import {
 } from "../../scripts/i18n/headings.mjs";
 import {
   finishTranslation,
+  pinHeadingIds,
   startTranslation,
 } from "../../scripts/i18n/start-translation.mjs";
 import {
@@ -216,9 +217,13 @@ test("starting a translation creates it from the source and records the hash", a
   );
 });
 
-test("a new Markdown translation carries the id of every English heading", async () => {
+test("starting a Markdown translation pins the ids in the English file first", async () => {
   const document =
     "---\ntitle: Title\n---\n\n# Setup\n\n<!-- a comment -->\n\n## Use `#!csharp List<T>` here\n\nText\n\n## Setup\n";
+  const pinned =
+    "---\ntitle: Title\n---\n\n# Setup {/* #setup */}\n\n<!-- a comment -->\n\n" +
+    "## Use `#!csharp List<T>` here {/* #use-list-t-here */}\n\nText\n\n" +
+    "## Setup {/* #setup-2 */}\n";
   const root = project({ "content/docs/fusion/guide.md": document });
 
   const started = await startTranslation(
@@ -226,21 +231,52 @@ test("a new Markdown translation carries the id of every English heading", async
     root,
   );
 
+  assert.equal(started.pinned, true);
+  assert.equal(read(root, "content/docs/fusion/guide.md"), pinned);
+  assert.equal(fs.readFileSync(started.snapshot, "utf8"), pinned);
   assert.equal(
     read(root, "content-zh-cn/docs/fusion/guide.md"),
-    `---\ntitle: Title\nsourceHash: "${sourceHash(document)}"\n---\n\n` +
-      "# Setup {/* #setup */}\n\n<!-- a comment -->\n\n" +
-      "## Use `#!csharp List<T>` here {/* #use-list-t-here */}\n\nText\n\n" +
-      "## Setup {/* #setup-2 */}\n",
+    `---\ntitle: Title\nsourceHash: "${sourceHash(pinned)}"\n---\n` +
+      pinned.slice("---\ntitle: Title\n---\n".length),
   );
   assert.deepEqual(started.headings, [
     "#setup  Setup",
     "#use-list-t-here  Use List<T> here",
     "#setup-2  Setup",
   ]);
+});
+
+test("a pinned id stays with its section when a heading with the same title is added", async () => {
+  const root = project({
+    "content/docs/fusion/cli.md": "## Syntax\n\nfirst\n\n## Syntax\n\nsecond\n",
+  });
+  const file = path.join(root, "content/docs/fusion/cli.md");
+
+  await pinHeadingIds(file);
+  fs.writeFileSync(
+    file,
+    read(root, "content/docs/fusion/cli.md").replace(
+      "first\n",
+      "first\n\n## Syntax\n\nadded\n",
+    ),
+  );
+  assert.equal(await pinHeadingIds(file), true);
+
   assert.equal(
-    sourceHash(fs.readFileSync(started.snapshot, "utf8")),
-    sourceHash(document),
+    read(root, "content/docs/fusion/cli.md"),
+    "## Syntax {/* #syntax */}\n\nfirst\n\n## Syntax {/* #syntax-3 */}\n\nadded\n\n## Syntax {/* #syntax-2 */}\n\nsecond\n",
+  );
+  assert.equal(await pinHeadingIds(file), false);
+});
+
+test("a derived id never takes an id that a marker reserves", async () => {
+  const headings = await listHeadings(
+    "# Foo\n\n# Bar {/* #foo-2 */}\n\n# Foo\n\n# Foo\n",
+  );
+
+  assert.deepEqual(
+    headings.map(({ id }) => id),
+    ["foo", "foo-2", "foo-3", "foo-4"],
   );
 });
 
@@ -250,10 +286,11 @@ test("an English heading that carries its id keeps it in a new translation", asy
 
   await startTranslation(path.join(root, "content/docs/fusion/guide.md"), root);
 
+  const pinned = "# Installation {/* #setup */}\n\n## Usage {/* #usage */}\n";
+  assert.equal(read(root, "content/docs/fusion/guide.md"), pinned);
   assert.equal(
     read(root, "content-zh-cn/docs/fusion/guide.md"),
-    `---\nsourceHash: "${sourceHash(document)}"\n---\n` +
-      "# Installation {/* #setup */}\n\n## Usage {/* #usage */}\n",
+    `---\nsourceHash: "${sourceHash(pinned)}"\n---\n${pinned}`,
   );
 });
 
@@ -410,14 +447,18 @@ test("every listed redirect route is a page that only redirects", () => {
   }
 });
 
-test("a link of a translation to a moved file follows the redirect of its route", async () => {
+test("a link of a translation to a moved file follows the redirects to a page", async () => {
   const root = project({
     "app/docs/[...slug]/page.tsx": "",
     "content/docs/fusion/index.md": DOCUMENT,
     "content/docs/fusion/new.md": DOCUMENT,
+    "content/docs/skills/intro.md": DOCUMENT,
     "nginx/conf.d/redirects.conf":
-      "rewrite ^/docs/fusion/old/?$ /docs/fusion/new permanent;\n" +
-      'rewrite "^/docs/skillz/(.+?)/?$" /docs/skills/$1 permanent;\n',
+      "rewrite ^/docs/fusion/old/?$ /docs/fusion/moved permanent;\n" +
+      "rewrite ^/docs/fusion/moved/?$ /docs/fusion/new permanent;\n" +
+      'rewrite "^/docs/skillz/(.+?)/?$" /docs/skills/$1 permanent;\n' +
+      "rewrite ^/docs/fusion/a/?$ /docs/fusion/b permanent;\n" +
+      "rewrite ^/docs/fusion/b/?$ /docs/fusion/a permanent;\n",
   });
   const resolve = (body, translation) =>
     resolveLinks(body, {
@@ -428,12 +469,26 @@ test("a link of a translation to a moved file follows the redirect of its route"
 
   assert.deepEqual(
     await resolve(
-      "[a](./old.md#part) [b](../skillz/intro.md) [c](./new.md)",
+      "[a](./old.md#part?tab=1) [b](../skillz/intro.md) [c](./new.md) [d][ref]\n\n[ref]: ./new.md#top\n",
       true,
     ),
-    ["/docs/fusion/new#part", "/docs/skills/intro", "/docs/fusion/new"],
+    [
+      "/docs/fusion/new#part?tab=1",
+      "/docs/skills/intro",
+      "/docs/fusion/new",
+      "/docs/fusion/new#top",
+    ],
   );
-  await assert.rejects(resolve("[a](./gone.md)", true), /has no redirect/);
+  // A rule matches, but the page it leads to does not exist.
+  await assert.rejects(
+    resolve("[a](../skillz/no-such-page.md)", true),
+    /do not lead to a page/,
+  );
+  await assert.rejects(resolve("[a](./a.md)", true), /do not lead to a page/);
+  await assert.rejects(
+    resolve("[a](./gone.md)", true),
+    /do not lead to a page/,
+  );
   await assert.rejects(resolve("[a](./old.md)", false), /file not found/);
 });
 

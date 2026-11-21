@@ -31,7 +31,9 @@ export default function remarkRewriteMdLinks() {
     const publicDir = path.join(cwd, "public");
 
     walk(tree, (node) => {
-      const isLink = node.type === "link";
+      // A reference definition (`[id]: ./page.md`) is the target of the
+      // links that name it and is resolved like one.
+      const isLink = node.type === "link" || node.type === "definition";
       const isImage = node.type === "image";
       if ((!isLink && !isImage) || typeof node.url !== "string") {
         return;
@@ -149,7 +151,8 @@ export default function remarkRewriteMdLinks() {
         return;
       }
 
-      const [, filePart, hashPart = ""] = match;
+      const [, filePart, hashPart = "", queryPart = ""] = match;
+      const suffix = `${hashPart}${queryPart}`;
       const absResolved = path.resolve(sourceDir, filePart);
 
       // A translation may still link to a file that moved after it was
@@ -191,17 +194,17 @@ export default function remarkRewriteMdLinks() {
           );
           return;
         }
-        node.url = `${missing ? redirected(blogUrl) : blogUrl}${hashPart}`;
+        node.url = `${missing ? redirected(blogUrl) : blogUrl}${suffix}`;
         return;
       }
 
-      node.url = `${missing ? redirected(`/${urlRel}`) : `/${urlRel}`}${hashPart}`;
+      node.url = `${missing ? redirected(`/${urlRel}`) : `/${urlRel}`}${suffix}`;
 
       function redirected(url) {
-        const target = redirectTarget(cwd, url);
+        const target = redirectTarget(cwd, appDir, url);
         if (target === null) {
           file.fail(
-            `Broken markdown link "${node.url}" — file not found at ${path.relative(cwd, absResolved)}, and ${url} has no redirect in ${REDIRECTS_FILE}`,
+            `Broken markdown link "${node.url}" — file not found at ${path.relative(cwd, absResolved)}, and the redirects of ${url} in ${REDIRECTS_FILE} do not lead to a page`,
             node,
             RULE_ID,
           );
@@ -213,22 +216,64 @@ export default function remarkRewriteMdLinks() {
 }
 
 /**
- * Where the site redirects a route that has no page anymore, from the
- * `rewrite` rules nginx serves. `null` when no rule matches.
+ * The page the site redirects a route to that has no page anymore, from the
+ * `rewrite` rules nginx serves. Redirects are followed until a route with a
+ * page is reached. `null` when no rule matches, when the redirects end at a
+ * route without a page, or when they run in a circle.
  */
-function redirectTarget(cwd, url) {
+function redirectTarget(cwd, appDir, url) {
   const file = path.join(cwd, REDIRECTS_FILE);
   if (!fs.existsSync(file)) {
     return null;
   }
-  for (const line of fs.readFileSync(file, "utf8").split("\n")) {
-    const rule = REDIRECT_RULE.exec(line);
-    const match = rule ? new RegExp(rule[1]).exec(url) : null;
-    if (match) {
-      return rule[2].replace(/\$(\d)/g, (_, group) => match[group] ?? "");
+  const rules = fs
+    .readFileSync(file, "utf8")
+    .split("\n")
+    .map((line) => REDIRECT_RULE.exec(line))
+    .filter(Boolean)
+    .map(([, pattern, target]) => ({ pattern: new RegExp(pattern), target }));
+
+  const visited = new Set([url]);
+  for (let current = url; ;) {
+    const rule = rules.find(({ pattern }) => pattern.test(current));
+    if (!rule) {
+      return null;
     }
+    const match = rule.pattern.exec(current);
+    const next = rule.target.replace(
+      /\$(\d)/g,
+      (_, group) => match[group] ?? "",
+    );
+    if (visited.has(next)) {
+      return null;
+    }
+    if (routeExists(cwd, appDir, next)) {
+      return next;
+    }
+    visited.add(next);
+    current = next;
   }
-  return null;
+}
+
+/** Whether a root-relative route has a page: a content file or a page in `app/`. */
+function routeExists(cwd, appDir, route) {
+  const segments = route.split(/[#?]/, 1)[0].split("/").filter(Boolean);
+  const [section, ...rest] = segments;
+  if (section === "docs" && rest.length > 0) {
+    return docsFileExists(cwd, rest);
+  }
+  if (section === "blog" && rest.length > 0) {
+    return blogsRouteExists(cwd, rest) || appRouteExists(appDir, segments);
+  }
+  if (section === "videos" && rest.length > 0) {
+    return videosRouteExists(cwd, rest);
+  }
+  if (section === "comparison" && rest.length === 1) {
+    return [`${rest[0]}.md`, `${rest[0]}/${rest[0]}.md`].some((candidate) =>
+      fs.existsSync(path.join(cwd, "content", "comparison", candidate)),
+    );
+  }
+  return appRouteExists(appDir, segments);
 }
 
 /**

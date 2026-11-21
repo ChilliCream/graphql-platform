@@ -19,6 +19,7 @@ import { ArrowRightIcon } from "@/src/icons/ArrowRight";
 import { GitHubIcon } from "@/src/icons/GitHub";
 import { LinkedInIcon } from "@/src/icons/LinkedIn";
 import { XIcon } from "@/src/icons/X";
+import { textLanguage } from "@/src/i18n/locale";
 
 interface Params {
   readonly slug: string;
@@ -128,7 +129,10 @@ export default async function AuthorPage({ params }: PageProps) {
               <h1 className="text-cc-heading font-heading text-h1 font-semibold tracking-tight">
                 {author.name}
               </h1>
-              <p className="text-cc-ink-dim mt-4 max-w-2xl text-base leading-relaxed">
+              <p
+                {...textLanguage(author.bio)}
+                className="text-cc-ink-dim mt-4 max-w-2xl text-base leading-relaxed"
+              >
                 {author.bio}
               </p>
               <ul

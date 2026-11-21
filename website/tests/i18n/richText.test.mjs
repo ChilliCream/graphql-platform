@@ -112,3 +112,29 @@ test("a plain string with literal syntax is compared by its tokens only", () => 
     /differ from the source/,
   );
 });
+
+test("a translation keeps the nesting of its source and may reorder siblings", () => {
+  const source = "See <link>docs</link> and <link>blog</link>, <b>now</b>.";
+
+  assert.equal(
+    richTextProblem(
+      source,
+      "<b>现在</b>查看<link>博客</link>和<link>文档</link>。",
+    ),
+    null,
+  );
+  assert.match(
+    richTextProblem(
+      source,
+      "查看<link>文档<link>博客</link></link><b>现在</b>",
+    ),
+    /nested differently/,
+  );
+  assert.match(
+    richTextProblem(
+      source,
+      "查看<link>文档<b>现在</b></link>和<link>博客</link>",
+    ),
+    /nested differently/,
+  );
+});

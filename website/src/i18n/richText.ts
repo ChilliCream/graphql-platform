@@ -81,11 +81,29 @@ export function richTextTokens(text: string): string[] {
 }
 
 /**
- * What keeps a translated string from being rendered where its source is:
- * other tokens than the source, or tags that are not balanced where the
- * source is well-formed rich text. `null` when nothing does. A source that
- * is not well-formed (`List<T>`) is a plain string, and only its tokens are
- * compared.
+ * The nesting of a parsed string without its text: every placeholder and tag
+ * with what it contains, siblings sorted. Two strings with the same shape
+ * differ only in their text and in the order of siblings.
+ */
+function richTextShape(nodes: readonly RichNode[]): string[] {
+  return nodes
+    .flatMap((node) =>
+      node.type === "text"
+        ? []
+        : node.type === "placeholder"
+          ? [`{${node.name}}`]
+          : [`<${node.name}>(${richTextShape(node.children).join(",")})`],
+    )
+    .sort();
+}
+
+/**
+ * What keeps a translated string from being rendered where its source is,
+ * or `null` when nothing does. Where the source is well-formed rich text,
+ * the translation is too, and it nests the same placeholders and tags in the
+ * same tags, in any order: two links stay two links next to each other. A
+ * source that is not well-formed (`List<T>`) is a plain string, and only its
+ * tokens are compared.
  */
 export function richTextProblem(
   source: string,
@@ -95,15 +113,17 @@ export function richTextProblem(
   if (expected.join(" ") !== richTextTokens(translation).join(" ")) {
     return `placeholders and tags differ from the source (${expected.join(" ") || "none"})`;
   }
+  let shape: string;
   try {
-    parseRichText(source);
+    shape = richTextShape(parseRichText(source)).join(",");
   } catch {
     return null;
   }
   try {
-    parseRichText(translation);
+    return richTextShape(parseRichText(translation)).join(",") === shape
+      ? null
+      : "tags are nested differently than in the source";
   } catch (error) {
     return error instanceof Error ? error.message : String(error);
   }
-  return null;
 }
