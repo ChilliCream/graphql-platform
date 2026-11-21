@@ -149,6 +149,20 @@ export function sitemapUrl(locale, urls) {
 }
 
 /**
+ * Public URLs of the sitemaps an origin serves, which its `robots.txt`
+ * lists: those of the published locales whose site is on that origin.
+ *
+ * @param {string} origin
+ * @param {SiteUrls} urls
+ * @returns {string[]}
+ */
+export function originSitemapUrls(origin, urls) {
+  return Object.keys(LOCALES)
+    .map((locale) => sitemapUrl(locale, urls))
+    .filter((url) => url !== null && new URL(url).origin === origin);
+}
+
+/**
  * Origins that authored content uses for absolute links into the site.
  */
 export const SOURCE_ORIGINS = Object.freeze([
@@ -198,6 +212,7 @@ export function readEnvironment() {
     siteUrl: process.env.NEXT_PUBLIC_SITE_URL,
     zhCnUrl: process.env.NEXT_PUBLIC_SITE_URL_ZH_CN,
     publishZhCn: process.env.NEXT_PUBLIC_PUBLISH_ZH_CN,
+    noindex: process.env.NEXT_PUBLIC_NOINDEX,
     development: process.env.NODE_ENV === "development",
     port: process.env.PORT,
   };

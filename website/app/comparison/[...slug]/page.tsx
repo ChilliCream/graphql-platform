@@ -40,7 +40,11 @@ import {
 } from "@/src/helpers/comparisonStructuredData";
 import { compileDoc } from "@/src/helpers/compileDoc";
 import { getLastModifiedFromGit } from "@/src/helpers/gitMetadata";
-import { pageMetadata } from "@/src/helpers/pageMetadata";
+import {
+  pageMetadata,
+  routeAlternates,
+  routeOpenGraphLocale,
+} from "@/src/helpers/pageMetadata";
 import { readFrontmatter } from "@/src/helpers/readFrontmatter";
 import { estimateReadingTime } from "@/src/helpers/readingTime";
 import { SITE_NAME, TWITTER_HANDLE } from "@/src/helpers/site";
@@ -53,7 +57,7 @@ import {
 } from "@/src/helpers/structuredData";
 import { getShareImageSrc } from "@/src/image-optimization/manifest";
 import { RouteBody } from "@/src/i18n/RouteBody";
-import { routeAlternates } from "@/src/i18n/translated";
+import { routeLanguageTag } from "@/src/i18n/translated";
 
 type ComparisonFrontmatter = {
   title?: string;
@@ -160,6 +164,7 @@ export async function generateMetadata({
     openGraph: {
       type: "article",
       siteName: SITE_NAME,
+      ...(summary ? routeOpenGraphLocale(summary.href) : {}),
       title: metaTitle ?? title,
       description,
       images,
@@ -249,7 +254,7 @@ export default async function ComparisonSlugPage({ params }: PageProps) {
     ...(current.tags.length > 0 ? { keywords: current.tags } : {}),
     wordCount: readingTime.words,
     timeRequired: `PT${readingTime.minutes}M`,
-    inLanguage: "en",
+    inLanguage: routeLanguageTag(currentHref),
     isAccessibleForFree: true,
   };
   const author: JsonLdNode | null = current.authorProfile

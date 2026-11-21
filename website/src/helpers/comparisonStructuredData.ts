@@ -7,6 +7,7 @@ import {
   schemaRef,
 } from "@/src/helpers/structuredData";
 import type { JsonLdNode } from "@/src/helpers/structuredData";
+import { routeLanguageTag } from "@/src/i18n/translated";
 import { getShareImageSrc } from "@/src/image-optimization/manifest";
 
 /** The comparison section itself, the entity every article is part of. */
@@ -25,7 +26,7 @@ export function createComparisonCollectionNode(
     name: "ChilliCream Comparisons",
     description,
     publisher: schemaRef(ORGANIZATION_ID),
-    inLanguage: "en",
+    inLanguage: routeLanguageTag("/comparison"),
   };
 }
 
@@ -75,7 +76,7 @@ export function createComparisonItemListNode(
               }
             : {}),
         isPartOf: schemaRef(COMPARISON_ID),
-        inLanguage: "en",
+        inLanguage: routeLanguageTag(article.href),
         isAccessibleForFree: true,
       },
     })),

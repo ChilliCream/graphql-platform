@@ -20,6 +20,7 @@ import {
   schemaId,
   schemaRef,
 } from "@/src/helpers/structuredData";
+import { routeLanguageTag } from "@/src/i18n/translated";
 
 export const BENCHMARK_DATASET_ID = schemaId(BENCHMARK_PAGE.path, "dataset");
 
@@ -80,7 +81,7 @@ export function createBenchmarkDatasetNode(
     license: "https://opensource.org/licenses/MIT",
     isAccessibleForFree: true,
     isBasedOn: BENCHMARK_REPOSITORY,
-    inLanguage: "en",
+    inLanguage: routeLanguageTag(BENCHMARK_PAGE.path),
     keywords: [
       "GraphQL",
       "GraphQL federation",

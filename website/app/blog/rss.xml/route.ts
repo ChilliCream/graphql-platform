@@ -1,12 +1,14 @@
-import { listBlogPostSummaries } from "@/src/helpers/blogPosts";
-import { SITE_URL } from "@/src/helpers/siteUrl";
+import { BLOG_FEED_PATH, listBlogFeedPosts } from "@/src/helpers/blogPosts";
+import { toAbsoluteUrl } from "@/src/helpers/siteUrl";
+import { DEFAULT_LOCALE } from "@/src/i18n/config.mjs";
+import { LANGUAGE_TAG, LOCALE } from "@/src/i18n/locale";
 import { getShareImageSrc } from "@/src/image-optimization/manifest";
+import strings from "./route.strings";
 
 export const dynamic = "force-static";
 
-const FEED_TITLE = "ChilliCream Blog";
-const FEED_DESCRIPTION =
-  "Announcements, deep dives, and how-tos from the ChilliCream GraphQL Platform team.";
+// The English feed keeps the value it has always declared.
+const FEED_LANGUAGE = LOCALE === DEFAULT_LOCALE ? "en-us" : LANGUAGE_TAG;
 
 function escape(text: string): string {
   return text
@@ -36,18 +38,18 @@ function asRfc822(iso: string): string {
 }
 
 export function GET() {
-  const posts = listBlogPostSummaries();
+  const posts = listBlogFeedPosts();
   const buildDate = posts[0]?.date ?? new Date().toISOString();
 
   const items = posts
     .map((post) => {
-      const url = `${SITE_URL}${post.href}`;
+      const url = toAbsoluteUrl(post.href);
       const description = post.description ?? "";
       const shareImage = post.featuredImage
         ? getShareImageSrc(post.featuredImage)
         : null;
       const enclosure = shareImage
-        ? `<enclosure url="${SITE_URL}${escape(shareImage)}" type="${imageMimeType(shareImage)}" />`
+        ? `<enclosure url="${escape(toAbsoluteUrl(shareImage))}" type="${imageMimeType(shareImage)}" />`
         : "";
       const categories = post.tags
         .map((tag) => `<category>${escape(tag)}</category>`)
@@ -68,11 +70,11 @@ export function GET() {
   const body = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
-    <title>${escape(FEED_TITLE)}</title>
-    <link>${SITE_URL}/blog</link>
-    <atom:link href="${SITE_URL}/blog/rss.xml" rel="self" type="application/rss+xml" />
-    <description>${escape(FEED_DESCRIPTION)}</description>
-    <language>en-us</language>
+    <title>${escape(strings.title)}</title>
+    <link>${escape(toAbsoluteUrl("/blog"))}</link>
+    <atom:link href="${escape(toAbsoluteUrl(BLOG_FEED_PATH))}" rel="self" type="application/rss+xml" />
+    <description>${escape(strings.description)}</description>
+    <language>${FEED_LANGUAGE}</language>
     <lastBuildDate>${asRfc822(buildDate)}</lastBuildDate>
 ${items}
   </channel>

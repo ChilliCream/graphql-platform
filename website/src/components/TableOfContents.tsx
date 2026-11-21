@@ -33,7 +33,9 @@ export function TableOfContents({
   markdownUrl,
   title,
 }: TableOfContentsProps) {
-  const hasActions = markdownUrl !== undefined && title !== undefined;
+  const hasActions =
+    (markdownUrl !== undefined || fallbackMarkdown !== undefined) &&
+    title !== undefined;
   if (items.length === 0 && !hasActions) {
     return null;
   }

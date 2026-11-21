@@ -480,9 +480,10 @@ function servedPath(url, served) {
 }
 
 /**
- * Canonical URLs of the Chinese site as they are served: a page of the
- * sitemap names itself, a page that is not translated names the English
- * page, and that page exists.
+ * Canonical URLs and alternate-language links of the Chinese site as they
+ * are served: a page of the sitemap names itself and every page its
+ * alternate-language links name answers 200 without a redirect, a page that
+ * is not translated names the English page, and that page exists.
  *
  * @param {Served} served The Chinese site.
  * @param {Served | null} servedEnglish The English site when the container
@@ -492,6 +493,8 @@ async function checkChineseCoverage(served, servedEnglish) {
   const { site } = served;
   const page = { status: 200, cacheControl: REVALIDATE, contentType: HTML };
 
+  const englishRoutes = new Set(await listSiteRoutes(PROJECT_ROOT, english));
+  const alternateStatus = new Map();
   const sitemapPath = new URL(sitemapUrl(site.locale, site.urls)).pathname;
   const sitemap = await expect(sitemapPath, { status: 200 });
   for (const url of parseSitemapUrls(sitemap)) {
@@ -500,11 +503,38 @@ async function checkChineseCoverage(served, servedEnglish) {
       problems.push(`${sitemapPath}: ${url} is not a page of ${site.url}.`);
       continue;
     }
-    const canonical = readCanonical(await expect(pathname, page));
+    const body = await expect(pathname, page);
+    const canonical = readCanonical(body);
     if (canonical !== url) {
       problems.push(
         `${pathname}: the canonical URL is ${canonical}, expected ${url}, as the sitemap lists it.`,
       );
+    }
+    for (const link of parse(body).querySelectorAll(
+      'link[rel="alternate"][hreflang]',
+    )) {
+      const href = link.getAttribute("href") ?? "";
+      const target =
+        servedPath(href, served) ??
+        (servedEnglish === null ? null : servedPath(href, servedEnglish));
+      if (target === null) {
+        // A container of a Chinese origin does not serve the English page.
+        const { origin, pathname: route } = new URL(href);
+        if (origin !== english.origin || !englishRoutes.has(route)) {
+          problems.push(
+            `${pathname}: the alternate-language link ${href} is not a page of ${english.outputDirectory}.`,
+          );
+        }
+        continue;
+      }
+      if (!alternateStatus.has(target)) {
+        alternateStatus.set(target, (await request(target)).status);
+      }
+      if (alternateStatus.get(target) !== 200) {
+        problems.push(
+          `${pathname}: the alternate-language link ${href} answers ${alternateStatus.get(target)} at ${target}.`,
+        );
+      }
     }
   }
 
@@ -518,7 +548,6 @@ async function checkChineseCoverage(served, servedEnglish) {
     1,
     Math.floor(untranslated.length / UNTRANSLATED_SAMPLE),
   );
-  const englishRoutes = new Set(await listSiteRoutes(PROJECT_ROOT, english));
   for (const route of untranslated.filter((_, index) => index % step === 0)) {
     const pathname = pagePath(served, route);
     const canonical = readCanonical(await expect(pathname, page));

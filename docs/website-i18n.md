@@ -21,7 +21,7 @@ The website in `website/` is built once per locale. English is the source locale
 | `structure.yaml` titles, title languages in sidebars and tables of contents, English share cards, `i18n:check` in the build and in CI                            | Built   |
 | `RouteBody`, notice, indexable route inventory, `routeAlternates`, Chinese sitemap, `i18n:check-output`                                                          | Built   |
 | nginx, Dockerfile, workflows, `check-nginx`                                                                                                                      | Built   |
-| `hreflang`, `og:locale`, `inLanguage`, robots, RSS                                                                                                               | Slice 5 |
+| `hreflang`, `og:locale`, `inLanguage`, robots, RSS                                                                                                               | Built   |
 | Chinese typography, third parties, search                                                                                                                        | Slice 6 |
 | README, this document as built                                                                                                                                   | Slice 7 |
 
@@ -346,7 +346,7 @@ Text carries the `lang` of what it is, at the element that renders it, whatever 
 
 `listIndexableRoutes()` in `src/helpers/indexableRoutes.ts` is the one inventory of the routes that are indexable and their own canonical target: the home page, the docs hub, the pages of the `(content)` route group except those it excludes, docs pages, blog and comparison archives and articles, videos and authors. An entry is the path and, for a Markdown document, the English file that dates it. `app/sitemap.ts` is built from it: the English sitemap lists all of them, the Chinese sitemap those that are translated, and it is empty when none is.
 
-`routeAlternates(routePath, { canonicalPath })` in `@/src/i18n/translated` builds `alternates` for the metadata of every page, and `og:url` is its `canonical`. `routePath` is the rendered route and decides the status. `canonicalPath` is the route the page consolidates to (the benchmark variants name their parent) and defaults to the rendered route. `pageMetadata({ path, canonicalPath })` passes both on. Pages do not write canonical URLs or `hreflang` themselves. The decision is `canonicalTarget()` in `translations.mjs`, which scripts use as well:
+`routeAlternates(routePath, { canonicalPath })` in `@/src/helpers/pageMetadata` builds `alternates` for the metadata of every page, and `og:url` is its `canonical`. `routePath` is the rendered route and decides the status. `canonicalPath` is the route the page consolidates to (the benchmark variants name their parent) and defaults to the rendered route. `pageMetadata({ path, canonicalPath })` passes both on. Pages do not write canonical URLs or `hreflang` themselves. The function reads the inventory, and the loaders of the inventory read the translation status, so it lives with `pageMetadata` and not in `@/src/i18n/translated`, which the loaders import. The decisions are `canonicalTarget()` and `languageAlternates()` in `translations.mjs`, which scripts use as well:
 
 | Rendered route | Canonical target | Canonical URL                     |
 | -------------- | ---------------- | --------------------------------- |
@@ -363,14 +363,15 @@ Text carries the `lang` of what it is, at the element that renders it, whatever 
 | JSON-LD `inLanguage` | `en`                                 | `zh-CN`                    | `en`                                |
 | Sitemap              | `/sitemap.xml`                       | The Chinese sitemap        | Not listed                          |
 
-- `hreflang` is `en`, `zh-CN` and `x-default` (the English URL), the same three absolute URLs on both locales. It is emitted while Chinese is published, for a route of the inventory that is translated in Chinese. These are exactly the routes of the Chinese sitemap, by construction. A page outside the inventory (tag archives, the thank-you page, the benchmark variants, 404 documents) never has it. `i18n:check-output` requires the set on both pages of each eligible route and on no other page.
-- A preview deployment (`NEXT_PUBLIC_NOINDEX=true`) has no `hreflang` on any page, and its `robots.txt` disallows everything and names no sitemap, as today. Canonical URLs follow the same rules as in a public build.
-- `inLanguage` is per node: the page node has the language of the rendered route, an article or item node inside a list has the language of its own document, and a `VideoObject` has the language of the recording, which is English.
-- `robots.txt` exists once per origin and lists the sitemap URLs from `sitemapUrl()`.
-- The Chinese blog feed is `/zh-cn/blog/rss.xml`. It lists translated posts only and declares `zh-CN`. Next.js replaces `alternates` as a whole when a page sets it, so the Chinese blog index adds the feed to its own `alternates` while the feed has an item. English metadata does not change.
+- `hreflang` is `en`, `zh-CN` and `x-default` (the English URL), the same three absolute URLs on both locales, also when the Chinese site is on an origin of its own. `languageAlternates()` returns them when all of this holds: Chinese is published, the deployment is indexed, the rendered route is in `listIndexableRoutes()`, and the route is translated in Chinese. These are exactly the routes of the Chinese sitemap, by construction. A page outside the inventory (tag archives, the thank-you page, the benchmark variants, 404 documents) never has it.
+- A preview deployment (`NEXT_PUBLIC_NOINDEX=true`) has no `hreflang` on any page, and its `robots.txt` disallows everything and names no sitemap, as today. Canonical URLs follow the same rules as in a public build. `npm run build` stops at `generate:llms` for such a deployment, because that script rejects a sitemap page that is marked `noindex`, as it did before this work. A preview is built with `npm run build:en` and `npm run build:zh-cn`.
+- `og:locale` comes from `routeOpenGraphLocale(routePath)` in `@/src/helpers/pageMetadata`, which `pageMetadata` and the templates that build `openGraph` themselves (docs pages, blog posts, comparison articles, videos) spread into it. A page without metadata of its own (a 404 document) has the locale of the build from the root layout. While Chinese is not published no page has `og:locale`.
+- `inLanguage` is per node, and each node has the language of the route it describes (`routeLanguageTag(path)`): the page node that of the rendered route, an article node that of its document, the `Blog` and comparison collection nodes that of their index page, and an entry of a list that of its own document, not of the list. The site node in the root layout has `LANGUAGE_TAG`. A `VideoObject` has the language of the recording, which is English.
+- `robots.txt` exists once per origin and lists the sitemaps of the published sites on that origin (`originSitemapUrls()` in `config.mjs`): two lines on an origin with a Chinese site under a prefix, one line on each origin of a standalone setup.
+- The Chinese blog feed is `/zh-cn/blog/rss.xml`. It lists translated posts only (`listBlogFeedPosts()`), declares `zh-CN`, takes its title and description from `app/blog/rss.xml/route.strings.ts`, and exists without an item while no post is translated. Next.js replaces `alternates` as a whole when a page sets it, so the Chinese blog index adds the feed to its own `alternates` while the feed has an item, and the root layout advertises a feed in the English build only. English metadata and the English feed do not change.
 - `llms.txt`, `llms-full.txt` and the Markdown sidecars are English and exist only in the English output. The Chinese site has none.
 - The IndexNow manifest lists the English sitemap. Chinese pages are not submitted.
-- The docs action that copies a page as Markdown copies the Markdown embedded in the page in a build of another locale. It does not fetch a sidecar there.
+- The docs action that copies a page as Markdown copies the Markdown embedded in the page in a build of another locale: the docs page passes the text it rendered and no sidecar URL, so nothing is fetched there.
 
 ## 404 documents and the language switcher
 
@@ -433,30 +434,18 @@ NEXT_PUBLIC_SITE_URL=https://chillicream.com NEXT_PUBLIC_PUBLISH_ZH_CN=true npm 
 - Both builds use `.next/` for build artifacts and cannot run at the same time. Each one prints how long it took (`[i18n] Built the "zh-cn" site into out/zh-cn/ in 14.1 s.`).
 - With `NEXT_PUBLIC_SITE_URL_ZH_CN=https://chillicream.cn` the same command writes `out/` for the English origin and `out-zh-cn/` for the Chinese origin, each a complete site.
 - `npm run i18n:check-output` (`scripts/i18n/check-output.mjs`) reads the built output and verifies what this document states. It loads the `.env` files like the build and takes directories, sitemaps and URLs from `resolveSite()`, so it checks the prefixed and the standalone layout alike. The publish workflow runs it between the build and the image.
-  - Chinese not published: no output of either Chinese layout exists, and the English sitemap and every English page name no path under `/zh-cn`, no `hreflang`, no `og:locale:alternate` and no language switcher.
+  - Chinese not published: no output of either Chinese layout exists, and the English sitemap and every English page name no path under `/zh-cn`, no `hreflang`, no `og:locale`, no `og:locale:alternate` and no language switcher.
   - Chinese published: no output of the layout that is not configured exists, and the Chinese site has exactly the routes of the English site (`listSiteRoutes()` in `scripts/built-pages.mjs`).
-  - Every Chinese page has `<html lang="zh-CN">`. A route of `REDIRECT_ROUTES` is a redirect page and is exempt from this and the rest. A 404 document shows no notice and is exempt from the rest.
+  - Every Chinese page has `<html lang="zh-CN">`. A route of `REDIRECT_ROUTES` is a redirect page and is exempt from this and the rest. A 404 document shows no notice and is exempt from the rest, except for the links below.
   - A page of a site under a prefix, 404 documents included, has no `href` that starts with `/` and is outside the prefix, unless it addresses a file of `public/` (`isSharedPublicPath`) or `/_next/`. This is what finds a raw `<a>` to a page.
   - A route that is not translated has one notice, an element with `lang="en"` in its body and the canonical URL of the English page at the same route, and is not in the Chinese sitemap.
   - A translated route has no notice and the canonical URL the table in SEO gives, with the canonical URL of the English page as the target, and is in the Chinese sitemap exactly when the English sitemap has the route.
-  - `robots.txt` of the English origin names no sitemap other than those of the published locales.
-  - The `hreflang` set of each eligible route is added to the check with Slice 5.
-
-### Comparing the English output
-
-`node scripts/i18n/compare-english-output.mjs <baseline out> [<out>] [--additions]` compares the English pages of `out/` with an earlier build, page by page, in the rendered markup and in the React payload.
-
-- Without `--additions` (switch off) a page must be the same page, apart from the build id, hashed asset names and the hash Next.js appends to the URL of a share-card image.
-- With `--additions` (switch on) the markup in `ALLOWED_ADDITIONS` is removed first, and the payload, which carries that markup too, is not compared.
-
-Two differences are allowed in both modes, because this work causes them without changing what a page shows or where it leads:
-
-| Allowed difference                                                                                                  | Cause                                                                                                                                                                                                               |
-| ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Adjacent pieces of text count as one text: the `<!-- -->` React writes between them, and their split in the payload | `Rich` merges text that the JSX split with `{" "}`. `DocPageMeta` had `Last updated on{" "}<time>`, which is now one string.                                                                                        |
-| An element with a root-relative `href` counts as a link whatever renders it, with its attributes in any order       | The raw `<a href="/products/nitro">` in `src/components/home/nitro/NitroSection.tsx` became a `next/link`, which is another element type in the payload and writes `href` after the other attributes in the markup. |
-
-A page whose text, link target or any other attribute differs still fails. `tests/i18n/compare.test.mjs` covers both rules and those failures.
+  - For each translated route of the Chinese sitemap, the English page and the Chinese page carry exactly the three `hreflang` links with the URLs of both sites. Every other page of both sites, 404 documents included, carries none.
+  - `og:locale`, `og:locale:alternate` and the `inLanguage` of the page node (the node whose id ends in `#webpage`, where a page has one) match the table in SEO, on every English page and on every Chinese page that is not a 404 document.
+  - The `robots.txt` of each origin lists exactly the sitemaps of the published sites on that origin.
+  - The Chinese feed exists and lists only translated posts of the Chinese site. The Chinese blog index links to it exactly when it has an item, and no other Chinese page links to a feed.
+  - The Chinese output has no `llms*.txt` and no `.md` file outside the directories of `public/`, and `out/indexnow-manifest.json` names no page of the Chinese site.
+  - Preview deployment (`NEXT_PUBLIC_NOINDEX=true`): no page carries `hreflang` and no `robots.txt` names a sitemap. Everything else, canonical URLs included, is checked as in a public build.
 
 ### Development
 
@@ -519,5 +508,5 @@ Chinese paths are never negotiated to Markdown and get no canonical `Link` heade
 
 - Without `--standalone` the container serves `out/`: the English site and, when it is published under a prefix, the Chinese site. With `--standalone` it serves `out-zh-cn/` of a Chinese site on an origin of its own.
 - Direct requests, never following a redirect: pages, the manifest, a payload and a segment file, an asset and an image, each 404 document (the body must be the file of the output), redirects of every section of `redirects.conf` with their `Location`, and `Accept: text/markdown` on a docs page. A response has no `Link` header unless the check names one, so a Chinese site sends none.
-- Chinese coverage: every URL of the Chinese sitemap answers 200 with itself as canonical URL. A sample of pages that are not translated names an English URL as canonical, and that page answers 200 (in the container, or exists in `out/` for a standalone site).
+- Chinese coverage: every URL of the Chinese sitemap answers 200 with itself as canonical URL, and every `hreflang` link of that page answers 200 without a redirect (in the container, or exists in `out/` when the container does not serve the English site). A sample of pages that are not translated names an English URL as canonical, and that page answers 200 (in the container, or exists in `out/` for a standalone site).
 - Client navigation in Chromium from the root page of each site: a click on a header link and back. Every `.txt` and `__next.` response has status 200, the document is not replaced, and the address is the start page again.

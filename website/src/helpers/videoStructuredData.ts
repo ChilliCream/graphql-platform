@@ -44,6 +44,7 @@ export function createVideoObjectNode(video: VideoSummary): JsonLdNode {
       ? { author: schemaRef(authorPersonId(video.author)) }
       : {}),
     ...(video.tags.length > 0 ? { keywords: video.tags } : {}),
+    // The language of the recording, whatever the language of the page.
     inLanguage: "en",
     isAccessibleForFree: true,
   };

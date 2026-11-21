@@ -8,6 +8,13 @@
 // the routes of the English site, and every page carries the language, the
 // notice, the canonical URL and the sitemap membership of its translation
 // status. A page of a site under a prefix links to no page outside of it.
+// Both pages of a route of the locale's sitemap carry the same
+// alternate-language links, and no other page carries one. `og:locale` and
+// the language of the page node follow the status, the feed of the locale
+// lists translated posts only, and the site has no Markdown export. The
+// `robots.txt` of each origin lists the sitemaps of its sites. A preview
+// deployment (NEXT_PUBLIC_NOINDEX=true) has no alternate-language link and
+// lists no sitemap.
 //
 // Directories, sitemap files and URLs come from the site each locale
 // resolves to, so the script checks a site under a prefix and a site on an
@@ -22,6 +29,7 @@ import {
   DEFAULT_LOCALE,
   isSharedPublicPath,
   LOCALES,
+  originSitemapUrls,
   pageUrl,
   readEnvironment,
   resolveSite,
@@ -43,14 +51,20 @@ const PROJECT_ROOT = path.resolve(
   "..",
 );
 
-/** Markup that advertises another locale. */
+/** Markup that exists only while another locale is published. */
 const LOCALE_ADVERTISEMENT = [
   'link[rel="alternate"][hreflang]',
+  'meta[property="og:locale"]',
   'meta[property="og:locale:alternate"]',
   "[data-language-switcher]",
 ].join(",");
 
 const ENGLISH_TAG = LOCALES[DEFAULT_LOCALE].languageTag;
+const ENGLISH_OPEN_GRAPH_LOCALE = LOCALES[DEFAULT_LOCALE].openGraphLocale;
+
+const FEED_PATH = "/blog/rss.xml";
+const FEED_LINK = 'link[rel="alternate"][type="application/rss+xml"]';
+const INDEXNOW_MANIFEST = "out/indexnow-manifest.json";
 
 /**
  * @typedef {ReturnType<typeof readEnvironment>} Environment
@@ -69,6 +83,8 @@ const ENGLISH_TAG = LOCALES[DEFAULT_LOCALE].languageTag;
 export async function checkOutput(projectRoot, environment) {
   const urls = resolveSiteUrls(environment);
   const english = resolveSite({ ...environment, locale: DEFAULT_LOCALE });
+  const noindex = environment.noindex === "true";
+  const origins = [english];
   const problems = [];
 
   for (const locale of Object.keys(LOCALES)) {
@@ -89,11 +105,16 @@ export async function checkOutput(projectRoot, environment) {
     problems.push(
       ...(site === null
         ? await checkUnpublished(projectRoot, english, locale)
-        : await checkPublished(projectRoot, english, site)),
+        : await checkPublished(projectRoot, english, site, noindex)),
     );
+    if (site !== null && site.origin !== english.origin) {
+      origins.push(site);
+    }
   }
 
-  problems.push(...checkRobots(projectRoot, english, urls));
+  for (const site of origins) {
+    problems.push(...checkRobots(projectRoot, site, noindex));
+  }
 
   return problems;
 }
@@ -141,28 +162,39 @@ async function checkUnpublished(projectRoot, english, locale) {
 }
 
 /**
- * `robots.txt` of the English origin names no sitemap other than those of
- * the published locales.
+ * `robots.txt` of an origin lists exactly the sitemaps of the published
+ * sites on that origin, and none in a preview deployment.
  *
  * @param {string} projectRoot
- * @param {Site} english
- * @param {import("../../src/i18n/config.mjs").SiteUrls} urls
+ * @param {Site} site A site at the root of the origin.
+ * @param {boolean} noindex
  */
-function checkRobots(projectRoot, english, urls) {
-  const file = path.join(projectRoot, english.outputDirectory, "robots.txt");
+function checkRobots(projectRoot, site, noindex) {
+  const file = path.join(projectRoot, site.outputDirectory, "robots.txt");
   if (!fs.existsSync(file)) {
     return [`${relative(projectRoot, file)} does not exist.`];
   }
-  const published = Object.keys(LOCALES).map((locale) =>
-    sitemapUrl(locale, urls),
-  );
-  return [...fs.readFileSync(file, "utf8").matchAll(/^Sitemap:\s*(\S+)/gim)]
-    .map((match) => match[1])
-    .filter((url) => !published.includes(url))
-    .map(
-      (url) =>
-        `${relative(projectRoot, file)} names the sitemap ${url}, which no published locale has.`,
-    );
+  const expected = noindex ? [] : originSitemapUrls(site.origin, site.urls);
+  const listed = [
+    ...fs.readFileSync(file, "utf8").matchAll(/^Sitemap:\s*(\S+)/gim),
+  ].map((match) => match[1]);
+  return [
+    ...listed
+      .filter((url) => !expected.includes(url))
+      .map(
+        (url) =>
+          `${relative(projectRoot, file)} names the sitemap ${url}, ` +
+          (noindex
+            ? "but a preview deployment lists none."
+            : "which no published site of its origin has."),
+      ),
+    ...expected
+      .filter((url) => !listed.includes(url))
+      .map(
+        (url) =>
+          `${relative(projectRoot, file)} does not name the sitemap ${url}.`,
+      ),
+  ];
 }
 
 /**
@@ -172,8 +204,9 @@ function checkRobots(projectRoot, english, urls) {
  * @param {string} projectRoot
  * @param {Site} english
  * @param {Site} site
+ * @param {boolean} noindex Whether the output is a preview deployment.
  */
-async function checkPublished(projectRoot, english, site) {
+async function checkPublished(projectRoot, english, site, noindex) {
   const problems = [];
   const { locale } = site;
   const languageTag = LOCALES[locale].languageTag;
@@ -211,6 +244,51 @@ async function checkPublished(projectRoot, english, site) {
     }
   }
 
+  // Both pages of a translated route of the locale's sitemap carry these
+  // links, and no other page carries one. A preview deployment has none.
+  // A route that nothing renders is reported with its page below.
+  const isTranslated = (route) => {
+    try {
+      return isTranslatedRoute(route, locale, projectRoot);
+    } catch {
+      return false;
+    }
+  };
+  const eligible = new Set(
+    noindex
+      ? []
+      : [...sitemap].filter(
+          (route) => routes.includes(route) && isTranslated(route),
+        ),
+  );
+  const alternatesOf = (route) =>
+    eligible.has(route)
+      ? {
+          [ENGLISH_TAG]: pageUrl(route, english.url),
+          [languageTag]: pageUrl(route, site.url),
+          "x-default": pageUrl(route, english.url),
+        }
+      : {};
+  const feedUrl = pageUrl(FEED_PATH, site.url);
+  const feedItems = checkFeed(projectRoot, site, problems);
+  problems.push(...checkExports(projectRoot, site));
+
+  for (const route of englishRoutes) {
+    if (REDIRECT_ROUTES.includes(route)) {
+      continue;
+    }
+    const page = parse(readPage(projectRoot, english, route));
+    const fail = (message) =>
+      problems.push(`${route}: the English page ${message}`);
+    checkAlternates(page, alternatesOf(route), fail);
+    checkLanguage(
+      page,
+      { locale: ENGLISH_OPEN_GRAPH_LOCALE, alternateLocales: [] },
+      ENGLISH_TAG,
+      fail,
+    );
+  }
+
   for (const route of routes.filter((route) => englishRoutes.has(route))) {
     const html = readPage(projectRoot, site, route);
     const page = parse(html);
@@ -236,6 +314,21 @@ async function checkPublished(projectRoot, english, site) {
     if (leaving.length > 0) {
       fail(
         `these links leave the site under ${site.basePath}: ${leaving.join(", ")}. Link to a page with next/link or the design-system Link.`,
+      );
+    }
+
+    checkAlternates(page, alternatesOf(route), (message) =>
+      fail(`the page ${message}`),
+    );
+    const feedLinks = page
+      .querySelectorAll(FEED_LINK)
+      .map((link) => link.getAttribute("href"));
+    const expectedFeedLinks =
+      route === "/blog" && feedItems > 0 ? [feedUrl] : [];
+    if (feedLinks.join(" ") !== expectedFeedLinks.join(" ")) {
+      fail(
+        `the page links to the feeds [${feedLinks.join(", ")}], expected [${expectedFeedLinks.join(", ")}]. ` +
+          `Only the blog index links to the feed of the "${locale}" site, while the feed has an item.`,
       );
     }
 
@@ -269,6 +362,18 @@ async function checkPublished(projectRoot, english, site) {
       fail(error.message);
       continue;
     }
+
+    checkLanguage(
+      page,
+      translated
+        ? {
+            locale: LOCALES[locale].openGraphLocale,
+            alternateLocales: [ENGLISH_OPEN_GRAPH_LOCALE],
+          }
+        : { locale: ENGLISH_OPEN_GRAPH_LOCALE, alternateLocales: [] },
+      translated ? languageTag : ENGLISH_TAG,
+      (message) => fail(`the page ${message}`),
+    );
 
     if (!translated) {
       if (notices !== 1) {
@@ -306,7 +411,7 @@ async function checkPublished(projectRoot, english, site) {
     }
     const target = canonicalTarget(route, canonicalPath, locale, projectRoot);
     const expected = pageUrl(target.path, site.url);
-    if (canonical !== expected) {
+    if (normalizeUrl(canonical) !== normalizeUrl(expected)) {
       fail(
         `the page is translated and its canonical URL is ${canonical}, expected ${expected}.`,
       );
@@ -320,6 +425,155 @@ async function checkPublished(projectRoot, english, site) {
     }
   }
 
+  return problems;
+}
+
+/**
+ * The alternate-language links of a page are exactly the expected ones.
+ *
+ * @param {ReturnType<typeof parse>} page
+ * @param {Record<string, string>} expected Absolute URL by `hreflang` value.
+ * @param {(message: string) => void} fail
+ */
+function checkAlternates(page, expected, fail) {
+  const describe = (links) =>
+    links
+      .map(([language, url]) => `${language}: ${normalizeUrl(url)}`)
+      .sort()
+      .join(", ") || "none";
+  const actual = describe(
+    page
+      .querySelectorAll('link[rel="alternate"][hreflang]')
+      .map((link) => [
+        link.getAttribute("hreflang"),
+        link.getAttribute("href") ?? "",
+      ]),
+  );
+  if (actual !== describe(Object.entries(expected))) {
+    fail(
+      `has the alternate-language links ${actual}, expected ${describe(Object.entries(expected))}.`,
+    );
+  }
+}
+
+/**
+ * `og:locale` of a page and the language of its page node in the structured
+ * data are those of the language the page is rendered in. A page without a
+ * page node has only the first.
+ *
+ * @param {ReturnType<typeof parse>} page
+ * @param {{ locale: string, alternateLocales: string[] }} openGraph
+ * @param {string} languageTag
+ * @param {(message: string) => void} fail
+ */
+function checkLanguage(page, openGraph, languageTag, fail) {
+  const content = (property) =>
+    page
+      .querySelectorAll(`meta[property="${property}"]`)
+      .map((meta) => meta.getAttribute("content"))
+      .join(", ");
+  const locale = content("og:locale");
+  if (locale !== openGraph.locale) {
+    fail(`has the og:locale "${locale}", expected "${openGraph.locale}".`);
+  }
+  const alternateLocales = content("og:locale:alternate");
+  if (alternateLocales !== openGraph.alternateLocales.join(", ")) {
+    fail(
+      `has the og:locale:alternate "${alternateLocales}", expected "${openGraph.alternateLocales.join(", ")}".`,
+    );
+  }
+  const language = readPageLanguage(page);
+  if (language !== undefined && language !== languageTag) {
+    fail(
+      `has the inLanguage "${language}" on its page node, expected "${languageTag}".`,
+    );
+  }
+}
+
+/**
+ * `inLanguage` of the page node in the structured data of a page, or
+ * `undefined` when the page has no page node.
+ *
+ * @param {ReturnType<typeof parse>} page
+ */
+function readPageLanguage(page) {
+  const script = page.querySelector("script#page-structured-data");
+  if (script === null) {
+    return undefined;
+  }
+  const graph = JSON.parse(script.textContent)["@graph"] ?? [];
+  return graph.find((node) => node["@id"]?.endsWith("#webpage"))?.inLanguage;
+}
+
+/**
+ * The feed of a site in another locale lists translated posts only. Returns
+ * the number of its items.
+ *
+ * @param {string} projectRoot
+ * @param {Site} site
+ * @param {string[]} problems
+ */
+function checkFeed(projectRoot, site, problems) {
+  const file = path.join(projectRoot, site.outputDirectory, FEED_PATH);
+  if (!fs.existsSync(file)) {
+    problems.push(`${relative(projectRoot, file)} does not exist.`);
+    return 0;
+  }
+  const links = [
+    ...fs
+      .readFileSync(file, "utf8")
+      .matchAll(/<item>[\s\S]*?<link>([^<]*)<\/link>/g),
+  ].map((match) => match[1].replaceAll("&amp;", "&"));
+  for (const url of links) {
+    const route = routeOfUrl(url, site);
+    if (route === null) {
+      problems.push(
+        `${relative(projectRoot, file)} lists ${url}, which is not a page of ${site.url}.`,
+      );
+    } else if (!isTranslatedRoute(route, site.locale, projectRoot)) {
+      problems.push(
+        `${relative(projectRoot, file)} lists ${url}, which is not translated.`,
+      );
+    }
+  }
+  return links.length;
+}
+
+/**
+ * A site in another locale has no `llms*.txt` and no Markdown sidecar, and
+ * the IndexNow manifest names none of its pages.
+ *
+ * @param {string} projectRoot
+ * @param {Site} site
+ */
+function checkExports(projectRoot, site) {
+  const root = path.join(projectRoot, site.outputDirectory);
+  const problems = fs
+    .readdirSync(root, { recursive: true })
+    .map((file) => `/${file.split(path.sep).join("/")}`)
+    .filter(
+      (file) =>
+        /\/llms[^/]*\.txt$/.test(file) ||
+        (file.endsWith(".md") && !isSharedPublicPath(file)),
+    )
+    .sort()
+    .map(
+      (file) =>
+        `${site.outputDirectory}${file} exists, but the "${site.locale}" site has no llms file and no Markdown sidecar.`,
+    );
+
+  const manifest = path.join(projectRoot, INDEXNOW_MANIFEST);
+  if (fs.existsSync(manifest)) {
+    for (const url of Object.keys(
+      JSON.parse(fs.readFileSync(manifest, "utf8")),
+    )) {
+      if (routeOfUrl(url, site) !== null) {
+        problems.push(
+          `${INDEXNOW_MANIFEST} names ${url}, a page of the "${site.locale}" site.`,
+        );
+      }
+    }
+  }
   return problems;
 }
 
@@ -438,6 +692,11 @@ function readPage(projectRoot, site, route) {
     .map((candidate) => path.join(root, candidate))
     .find((candidate) => fs.existsSync(candidate));
   return fs.readFileSync(file, "utf8");
+}
+
+/** A URL as Next.js writes it into a link: without a trailing slash. */
+function normalizeUrl(url) {
+  return url.replace(/\/$/, "");
 }
 
 /** The canonical URL of a page, or `null` when it has none or several. */

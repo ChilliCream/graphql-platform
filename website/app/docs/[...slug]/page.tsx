@@ -25,11 +25,17 @@ import {
   getLastModifiedFromGit,
 } from "@/src/helpers/gitMetadata";
 import { githubEditUrl } from "@/src/helpers/githubEditUrl";
+import {
+  routeAlternates,
+  routeOpenGraphLocale,
+} from "@/src/helpers/pageMetadata";
 import { SITE_NAME, TWITTER_HANDLE } from "@/src/helpers/site";
 import { readFrontmatter } from "@/src/helpers/readFrontmatter";
 import { toAbsoluteUrl } from "@/src/helpers/siteUrl";
 import { RouteBody } from "@/src/i18n/RouteBody";
-import { routeAlternates, translatedFile } from "@/src/i18n/translated";
+import { DEFAULT_LOCALE } from "@/src/i18n/config.mjs";
+import { LOCALE } from "@/src/i18n/locale";
+import { routeLanguageTag, translatedFile } from "@/src/i18n/translated";
 import {
   ORGANIZATION_ID,
   schemaId,
@@ -119,7 +125,8 @@ export async function generateMetadata({
     metaTitle ??
     (title && product && title !== product ? `${title} - ${product}` : title);
 
-  const alternates = routeAlternates(`/docs/${slug.join("/")}`);
+  const route = `/docs/${slug.join("/")}`;
+  const alternates = routeAlternates(route);
 
   const id = encodeDocId(slug);
   const ogImage = {
@@ -139,6 +146,7 @@ export async function generateMetadata({
     openGraph: {
       type: "article",
       siteName: SITE_NAME,
+      ...routeOpenGraphLocale(route),
       title: pageTitle,
       description,
       images: [ogImage],
@@ -178,8 +186,10 @@ export default async function DocPage({ params }: PageProps) {
     toc,
     tags: pageTags,
   } = await compileDoc(absolutePath);
+  // A site in another locale has no Markdown sidecar to fetch, so the page
+  // carries the Markdown it renders.
   const fallbackMarkdownBody =
-    process.env.NODE_ENV === "development"
+    process.env.NODE_ENV === "development" || LOCALE !== DEFAULT_LOCALE
       ? matter(source).content.trim()
       : undefined;
   const gitMeta = await getGitMetadata(absolutePath);
@@ -228,7 +238,7 @@ export default async function DocPage({ params }: PageProps) {
       : {}),
     publisher: schemaRef(ORGANIZATION_ID),
     mainEntityOfPage: schemaRef(schemaId(pageHref, "webpage")),
-    inLanguage: "en",
+    inLanguage: routeLanguageTag(pageHref),
     isAccessibleForFree: true,
   };
   const image: JsonLdNode = {
@@ -300,7 +310,9 @@ export default async function DocPage({ params }: PageProps) {
       <TableOfContents
         fallbackMarkdown={fallbackMarkdown}
         items={toc}
-        markdownUrl={`${pageHref}.md`}
+        {...(LOCALE === DEFAULT_LOCALE
+          ? { markdownUrl: `${pageHref}.md` }
+          : {})}
         title={title}
       />
     </div>

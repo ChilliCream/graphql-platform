@@ -1,22 +1,9 @@
 import "server-only";
 import fs from "node:fs";
 import path from "node:path";
-import { toAbsoluteUrl } from "@/src/helpers/siteUrl";
 import { DEFAULT_LOCALE, LOCALES } from "./config.mjs";
-import { LANGUAGE_TAG, languageAttribute, LOCALE, SITE } from "./locale";
-import {
-  canonicalTarget,
-  isTranslatedRoute,
-  translatedContentFile,
-} from "./translations.mjs";
-
-interface RouteAlternatesOptions {
-  /**
-   * Path of the route the page consolidates to in the English site. Defaults
-   * to the rendered route.
-   */
-  readonly canonicalPath?: string;
-}
+import { LANGUAGE_TAG, languageAttribute, LOCALE } from "./locale";
+import { isTranslatedRoute, translatedContentFile } from "./translations.mjs";
 
 /**
  * Whether this build renders the route in its own language. Always true in
@@ -25,29 +12,6 @@ interface RouteAlternatesOptions {
  */
 export function isTranslated(routePath: string): boolean {
   return isTranslatedRoute(routePath, LOCALE, process.cwd());
-}
-
-/**
- * The `alternates` metadata of a page. `routePath` is the rendered route and
- * decides the status. A route that is not translated consolidates to the
- * English page, a translated one to the page of this build's site.
- */
-export function routeAlternates(
-  routePath: string,
-  { canonicalPath = routePath }: RouteAlternatesOptions = {},
-): { canonical: string } {
-  const target = canonicalTarget(
-    routePath,
-    canonicalPath,
-    LOCALE,
-    process.cwd(),
-  );
-  return {
-    canonical: toAbsoluteUrl(
-      target.path,
-      target.locale === LOCALE ? SITE.url : SITE.urls.en,
-    ),
-  };
 }
 
 /**

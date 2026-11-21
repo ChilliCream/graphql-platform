@@ -8,6 +8,7 @@ import {
   type JsonLdGraph,
   WEBSITE_ID,
 } from "@/src/helpers/structuredData";
+import { LANGUAGE_TAG } from "@/src/i18n/locale";
 
 import { JsonLd } from "./JsonLd";
 
@@ -62,7 +63,7 @@ const STRUCTURED_DATA: JsonLdGraph = {
       alternateName: "ChilliCream GraphQL Platform",
       url: SITE_URL,
       publisher: { "@id": ORGANIZATION_ID },
-      inLanguage: "en",
+      inLanguage: LANGUAGE_TAG,
     },
     ...createProductGroupNodes(),
   ],

@@ -12,6 +12,10 @@ import { TagList } from "@/src/design-system/TagList";
 import { createAuthorPersonNode } from "@/src/data/authors";
 import { compileDoc } from "@/src/helpers/compileDoc";
 import { getLastModifiedFromGit } from "@/src/helpers/gitMetadata";
+import {
+  routeAlternates,
+  routeOpenGraphLocale,
+} from "@/src/helpers/pageMetadata";
 import { SITE_NAME, TWITTER_HANDLE } from "@/src/helpers/site";
 import { toAbsoluteUrl } from "@/src/helpers/siteUrl";
 import { schemaRef } from "@/src/helpers/structuredData";
@@ -32,7 +36,6 @@ import { ArrowLeftIcon } from "@/src/icons/ArrowLeft";
 import { BranchIcon } from "@/src/icons/BranchIcon";
 import { YouTubeIcon } from "@/src/icons/YouTube";
 import { RouteBody } from "@/src/i18n/RouteBody";
-import { routeAlternates } from "@/src/i18n/translated";
 
 type Params = { slug: string };
 type PageProps = { params: Promise<Params> };
@@ -65,6 +68,7 @@ export async function generateMetadata({
     openGraph: {
       type: "video.other",
       siteName: SITE_NAME,
+      ...routeOpenGraphLocale(video.href),
       title: searchTitle,
       description: video.description,
       url: alternates.canonical,

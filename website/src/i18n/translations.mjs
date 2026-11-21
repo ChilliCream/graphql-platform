@@ -4,9 +4,10 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { DEFAULT_LOCALE } from "./config.mjs";
+import { DEFAULT_LOCALE, LOCALES, pageUrl } from "./config.mjs";
 
 /** @typedef {import("./config.mjs").Locale} Locale */
+/** @typedef {import("./config.mjs").SiteUrls} SiteUrls */
 
 /**
  * @typedef {object} CanonicalTarget
@@ -347,5 +348,53 @@ export function canonicalTarget(routePath, canonicalPath, locale, projectRoot) {
     path: isTranslatedRoute(canonicalPath, locale, projectRoot)
       ? canonicalPath
       : routePath,
+  };
+}
+
+/**
+ * The alternate-language links of a route, as absolute URLs by `hreflang`
+ * value: one per locale and `x-default`, which is the English page. `null`
+ * for a route that has none. A route has them when it is indexable and its
+ * own canonical target, the deployment is indexed, and more than one
+ * published locale renders it in its own language. Every site emits the same
+ * links for a route.
+ *
+ * @param {string} routePath Path of the rendered route without base path.
+ * @param {object} options
+ * @param {SiteUrls} options.urls Base URL of each locale's site.
+ * @param {boolean} options.noindex Whether the deployment opts out of
+ *   indexing (`NEXT_PUBLIC_NOINDEX`).
+ * @param {(routePath: string) => boolean} options.isIndexable Whether the
+ *   inventory of indexable routes has the route.
+ * @param {string} options.projectRoot
+ * @returns {Record<string, string> | null}
+ */
+export function languageAlternates(
+  routePath,
+  { urls, noindex, isIndexable, projectRoot },
+) {
+  if (noindex) {
+    return null;
+  }
+  const published = Object.keys(LOCALES).filter(
+    (locale) => urls[locale] !== null,
+  );
+  if (published.length < 2) {
+    return null;
+  }
+  const locales = published.filter((locale) =>
+    isTranslatedRoute(routePath, locale, projectRoot),
+  );
+  if (locales.length < 2 || !isIndexable(routePath)) {
+    return null;
+  }
+  return {
+    ...Object.fromEntries(
+      locales.map((locale) => [
+        LOCALES[locale].languageTag,
+        pageUrl(routePath, urls[locale]),
+      ]),
+    ),
+    "x-default": pageUrl(routePath, urls[DEFAULT_LOCALE]),
   };
 }

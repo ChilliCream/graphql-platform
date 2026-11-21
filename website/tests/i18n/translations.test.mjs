@@ -19,6 +19,7 @@ import {
   REDIRECT_ROUTES,
   canonicalTarget,
   isTranslatedRoute,
+  languageAlternates,
   listStringSets,
   missingChromeStringSets,
   routeSource,
@@ -245,6 +246,83 @@ test("every route of the English build consolidates to its target", () => {
     locale: "en",
     path: "/pricing",
   });
+});
+
+/**
+ * A project whose blog index, thank-you page, tag archive and benchmark
+ * variant are translated, and whose pricing page is not. The inventory of
+ * indexable routes has the blog index and the pricing page.
+ */
+function alternatesProject() {
+  const translated = (directory) => ({
+    [`${directory}/page.tsx`]: "",
+    [`${directory}/page.strings.ts`]: ENGLISH,
+    [`${directory}/page.strings.zh-cn.ts`]: ENGLISH,
+  });
+  return project({
+    ...translated("app/blog"),
+    ...translated("app/blog/tags/[tag]"),
+    ...translated("app/(content)/services/support/thank-you"),
+    ...translated("app/(content)/benchmarks/graphql-federation/synthetic"),
+    "app/(content)/pricing/page.tsx": "",
+  });
+}
+
+const INDEXABLE = ["/blog", "/pricing"];
+const PUBLISHED_URLS = {
+  en: "https://chillicream.com",
+  "zh-cn": "https://chillicream.com/zh-cn",
+};
+
+function alternates(routePath, options = {}) {
+  return languageAlternates(routePath, {
+    urls: PUBLISHED_URLS,
+    noindex: false,
+    isIndexable: (route) => INDEXABLE.includes(route),
+    projectRoot: alternatesProject(),
+    ...options,
+  });
+}
+
+test("a translated route of the inventory has an alternate link per locale and a default", () => {
+  assert.deepEqual(alternates("/blog"), {
+    en: "https://chillicream.com/blog",
+    "zh-CN": "https://chillicream.com/zh-cn/blog",
+    "x-default": "https://chillicream.com/blog",
+  });
+});
+
+test("the alternate links name the origin of a Chinese site of its own", () => {
+  const urls = {
+    en: "https://chillicream.com",
+    "zh-cn": "https://chillicream.cn",
+  };
+
+  assert.deepEqual(alternates("/blog", { urls }), {
+    en: "https://chillicream.com/blog",
+    "zh-CN": "https://chillicream.cn/blog",
+    "x-default": "https://chillicream.com/blog",
+  });
+});
+
+test("a translated route outside the inventory has no alternate links", () => {
+  assert.equal(alternates("/services/support/thank-you"), null);
+  assert.equal(alternates("/blog/tags/fusion"), null);
+  assert.equal(alternates("/benchmarks/graphql-federation/synthetic"), null);
+});
+
+test("a route that is not translated has no alternate links", () => {
+  assert.equal(alternates("/pricing"), null);
+});
+
+test("a preview deployment has no alternate links", () => {
+  assert.equal(alternates("/blog", { noindex: true }), null);
+});
+
+test("no route has alternate links while Chinese is not published", () => {
+  const urls = { en: "https://chillicream.com", "zh-cn": null };
+
+  assert.equal(alternates("/blog", { urls }), null);
 });
 
 test("a stale translation still counts: the recorded hash decides nothing", () => {

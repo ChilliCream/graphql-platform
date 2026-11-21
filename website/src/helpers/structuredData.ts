@@ -1,5 +1,6 @@
 import productGroups from "@/src/data/productGroups.json";
 import { toAbsoluteUrl } from "@/src/helpers/siteUrl";
+import { routeLanguageTag } from "@/src/i18n/translated";
 
 export type JsonLdScalar = string | number | boolean | null;
 
@@ -147,7 +148,7 @@ export function createPageGraph({
     ...(dateModified ? { dateModified } : {}),
     isPartOf: schemaRef(WEBSITE_ID),
     publisher: schemaRef(ORGANIZATION_ID),
-    inLanguage: "en",
+    inLanguage: routeLanguageTag(path),
     ...(breadcrumb ? { breadcrumb: schemaRef(breadcrumb["@id"]!) } : {}),
     ...(mainEntity ? { mainEntity } : {}),
     ...(about ? { about } : {}),

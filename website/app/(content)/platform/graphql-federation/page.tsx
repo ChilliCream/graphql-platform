@@ -10,6 +10,7 @@ import {
 import { ExplainerPage } from "./ExplainerPage";
 import { FEDERATION_DEFINITION } from "./terms";
 import { RouteBody } from "@/src/i18n/RouteBody";
+import { routeLanguageTag } from "@/src/i18n/translated";
 
 const PAGE = {
   title: "GraphQL Federation: what, why, and how",
@@ -57,7 +58,7 @@ const ARTICLE = {
   "@id": ARTICLE_ID,
   headline: PAGE.title,
   description: PAGE.description,
-  inLanguage: "en",
+  inLanguage: routeLanguageTag(PAGE.path),
   image: schemaRef(LOGO_ID),
   publisher: schemaRef(ORGANIZATION_ID),
   mainEntityOfPage: schemaRef(schemaId(PAGE.path, "webpage")),

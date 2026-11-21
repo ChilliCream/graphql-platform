@@ -1,6 +1,14 @@
 import type { Metadata } from "next";
+import { listIndexableRoutes } from "@/src/helpers/indexableRoutes";
 import { SITE_NAME, TWITTER_HANDLE } from "@/src/helpers/site";
-import { routeAlternates } from "@/src/i18n/translated";
+import { toAbsoluteUrl } from "@/src/helpers/siteUrl";
+import { DEFAULT_LOCALE, LOCALES } from "@/src/i18n/config.mjs";
+import { LOCALE, OTHER_LOCALES, SITE } from "@/src/i18n/locale";
+import { isTranslated } from "@/src/i18n/translated";
+import {
+  canonicalTarget,
+  languageAlternates,
+} from "@/src/i18n/translations.mjs";
 
 interface PageMetadataInput {
   /**
@@ -55,6 +63,7 @@ export function pageMetadata({
     openGraph: {
       type: "website",
       siteName: SITE_NAME,
+      ...routeOpenGraphLocale(path),
       url: alternates.canonical,
       title: socialTitle,
       description,
@@ -66,4 +75,77 @@ export function pageMetadata({
       description,
     },
   };
+}
+
+interface RouteAlternatesOptions {
+  /**
+   * Path of the route the page consolidates to in the English site. Defaults
+   * to the rendered route.
+   */
+  readonly canonicalPath?: string;
+}
+
+/**
+ * The `alternates` metadata of a page. `routePath` is the rendered route and
+ * decides the status. A route that is not translated consolidates to the
+ * English page, a translated one to the page of this build's site.
+ * `languages` holds the `hreflang` links, the same on every site, and is
+ * absent for a route that has none.
+ */
+export function routeAlternates(
+  routePath: string,
+  { canonicalPath = routePath }: RouteAlternatesOptions = {},
+): { canonical: string; languages?: Record<string, string> } {
+  const target = canonicalTarget(
+    routePath,
+    canonicalPath,
+    LOCALE,
+    process.cwd(),
+  );
+  const languages = languageAlternates(routePath, {
+    urls: SITE.urls,
+    noindex: process.env.NEXT_PUBLIC_NOINDEX === "true",
+    isIndexable,
+    projectRoot: process.cwd(),
+  });
+  return {
+    canonical: toAbsoluteUrl(
+      target.path,
+      target.locale === LOCALE ? SITE.url : SITE.urls.en,
+    ),
+    ...(languages ? { languages } : {}),
+  };
+}
+
+/**
+ * The `og:locale` of a page, to spread into its `openGraph` metadata: the
+ * language the route is rendered in, with English as the alternate of a
+ * translated page. Empty while no other locale is published.
+ */
+export function routeOpenGraphLocale(routePath: string): {
+  locale?: string;
+  alternateLocale?: string[];
+} {
+  const english = LOCALES[DEFAULT_LOCALE].openGraphLocale;
+  if (OTHER_LOCALES.length === 0) {
+    return {};
+  }
+  if (LOCALE === DEFAULT_LOCALE || !isTranslated(routePath)) {
+    return { locale: english };
+  }
+  return {
+    locale: LOCALES[LOCALE].openGraphLocale,
+    alternateLocale: [english],
+  };
+}
+
+let indexablePaths: Set<string> | undefined;
+
+function isIndexable(routePath: string): boolean {
+  // A dev server reads the inventory on every request, so a route that is
+  // added while it runs is found.
+  if (indexablePaths === undefined || process.env.NODE_ENV === "development") {
+    indexablePaths = new Set(listIndexableRoutes().map((route) => route.path));
+  }
+  return indexablePaths.has(routePath);
 }

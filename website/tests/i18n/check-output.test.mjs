@@ -36,12 +36,111 @@ const SOURCES = {
   "content-zh-cn/blog/2024-01-01-post.md": DOCUMENT,
 };
 
-function page({ lang, canonical, body = "", head = "" }) {
+const ENGLISH_URL = "https://chillicream.com";
+
+/** The routes of the Chinese sitemap: translated and indexable. */
+const ALTERNATE_ROUTES = ["/blog", "/blog/2024-01-01-post"];
+
+function alternatesOf(route, chineseUrl) {
+  return {
+    en: `${ENGLISH_URL}${route}`,
+    "zh-CN": `${chineseUrl}${route}`,
+    "x-default": `${ENGLISH_URL}${route}`,
+  };
+}
+
+function feedLink(chineseUrl) {
+  return `<link rel="alternate" type="application/rss+xml" href="${chineseUrl}/blog/rss.xml"/>`;
+}
+
+/**
+ * A built page. `openGraph` is its `og:locale` followed by its alternates,
+ * `alternates` its `hreflang` links and `language` the `inLanguage` of its
+ * page node. Each is left out when absent.
+ */
+function page({
+  lang,
+  canonical,
+  body = "",
+  head = "",
+  openGraph = [],
+  alternates = {},
+  language,
+}) {
+  const [locale, ...alternateLocales] = openGraph;
   return (
     `<!DOCTYPE html><html lang="${lang}"><head>` +
     (canonical ? `<link rel="canonical" href="${canonical}"/>` : "") +
-    `${head}</head><body>${body}</body></html>`
+    Object.entries(alternates)
+      .map(
+        ([hreflang, href]) =>
+          `<link rel="alternate" hrefLang="${hreflang}" href="${href}"/>`,
+      )
+      .join("") +
+    (locale ? `<meta property="og:locale" content="${locale}"/>` : "") +
+    alternateLocales
+      .map(
+        (alternate) =>
+          `<meta property="og:locale:alternate" content="${alternate}"/>`,
+      )
+      .join("") +
+    `${head}</head><body>` +
+    (language
+      ? `<script id="page-structured-data" type="application/ld+json">${JSON.stringify(
+          {
+            "@graph": [{ "@id": `${canonical}#webpage`, inLanguage: language }],
+          },
+        )}</script>`
+      : "") +
+    `${body}</body></html>`
   );
+}
+
+/**
+ * A page of the English site. While Chinese is published at `chineseUrl` it
+ * carries `og:locale` and, for a route of the Chinese sitemap, the
+ * alternate-language links.
+ */
+function englishPage(route, chineseUrl, overrides = {}) {
+  return page({
+    lang: "en",
+    canonical: `${ENGLISH_URL}${route}`,
+    language: "en",
+    ...(chineseUrl
+      ? {
+          openGraph: ["en_US"],
+          alternates: ALTERNATE_ROUTES.includes(route)
+            ? alternatesOf(route, chineseUrl)
+            : {},
+        }
+      : {}),
+    ...overrides,
+  });
+}
+
+/** A page of the Chinese site at `chineseUrl` that is translated. */
+function translatedPage(route, chineseUrl, overrides = {}) {
+  return page({
+    lang: "zh-CN",
+    canonical: `${chineseUrl}${route}`,
+    openGraph: ["zh_CN", "en_US"],
+    alternates: alternatesOf(route, chineseUrl),
+    language: "zh-CN",
+    head: route === "/blog" ? feedLink(chineseUrl) : "",
+    ...overrides,
+  });
+}
+
+/** A page of the Chinese site that is not translated. */
+function untranslatedPage(canonical, overrides = {}) {
+  return page({
+    lang: "zh-CN",
+    canonical,
+    openGraph: ["en_US"],
+    language: "en",
+    body: NOTICE + ENGLISH_BODY,
+    ...overrides,
+  });
 }
 
 function sitemap(urls) {
@@ -52,17 +151,32 @@ function robots(sitemaps) {
   return `User-Agent: *\nAllow: /\n\n${sitemaps.map((url) => `Sitemap: ${url}\n`).join("")}`;
 }
 
-/** The English site of the project, as the files of its output directory. */
-function englishOutput() {
-  const url = "https://chillicream.com";
-  const english = (canonical) => page({ lang: "en", canonical });
+function feed(urls) {
+  return `<rss><channel><link>x</link>${urls.map((url) => `<item><title>t</title><link>${url}</link></item>`).join("")}</channel></rss>`;
+}
+
+/**
+ * The English site of the project, as the files of its output directory.
+ * `chineseUrl` is the URL of the Chinese site while it is published, and
+ * `sitemaps` are the sitemaps of the English origin.
+ */
+function englishOutput(chineseUrl, sitemaps = [`${ENGLISH_URL}/sitemap.xml`]) {
+  const url = ENGLISH_URL;
   return {
-    "out/index.html": english(`${url}/`),
-    "out/404.html": page({ lang: "en" }),
-    "out/blog.html": english(`${url}/blog`),
-    "out/blog/2024-01-01-post.html": english(`${url}/blog/2024-01-01-post`),
-    "out/pricing.html": english(`${url}/pricing`),
-    "out/pricing/plans.html": english(`${url}/pricing`),
+    "out/index.html": englishPage("/", chineseUrl),
+    "out/404.html": page({
+      lang: "en",
+      openGraph: chineseUrl ? ["en_US"] : [],
+    }),
+    "out/blog.html": englishPage("/blog", chineseUrl),
+    "out/blog/2024-01-01-post.html": englishPage(
+      "/blog/2024-01-01-post",
+      chineseUrl,
+    ),
+    "out/pricing.html": englishPage("/pricing", chineseUrl),
+    "out/pricing/plans.html": englishPage("/pricing/plans", chineseUrl, {
+      canonical: `${url}/pricing`,
+    }),
     "out/platform/continuous-integration.html": REDIRECT,
     "out/sitemap.xml": sitemap([
       `${url}/`,
@@ -70,7 +184,7 @@ function englishOutput() {
       `${url}/blog/2024-01-01-post`,
       `${url}/pricing`,
     ]),
-    "out/robots.txt": robots([`${url}/sitemap.xml`]),
+    "out/robots.txt": robots(sitemaps),
   };
 }
 
@@ -79,42 +193,37 @@ function englishOutput() {
  * at `sitemapFile`.
  */
 function chineseOutput(root, url, sitemapFile) {
-  const untranslated = (canonical) =>
-    page({ lang: "zh-CN", canonical, body: NOTICE + ENGLISH_BODY });
   return {
-    [`${root}/index.html`]: untranslated("https://chillicream.com/"),
-    [`${root}/404.html`]: page({ lang: "zh-CN" }),
-    [`${root}/blog.html`]: page({ lang: "zh-CN", canonical: `${url}/blog` }),
-    [`${root}/blog/2024-01-01-post.html`]: page({
-      lang: "zh-CN",
-      canonical: `${url}/blog/2024-01-01-post`,
-    }),
-    [`${root}/pricing.html`]: untranslated("https://chillicream.com/pricing"),
-    [`${root}/pricing/plans.html`]: untranslated(
-      "https://chillicream.com/pricing",
+    [`${root}/index.html`]: untranslatedPage(`${ENGLISH_URL}/`),
+    [`${root}/404.html`]: page({ lang: "zh-CN", openGraph: ["zh_CN"] }),
+    [`${root}/blog.html`]: translatedPage("/blog", url),
+    [`${root}/blog/2024-01-01-post.html`]: translatedPage(
+      "/blog/2024-01-01-post",
+      url,
     ),
+    [`${root}/blog/rss.xml`]: feed([`${url}/blog/2024-01-01-post`]),
+    [`${root}/pricing.html`]: untranslatedPage(`${ENGLISH_URL}/pricing`),
+    [`${root}/pricing/plans.html`]: untranslatedPage(`${ENGLISH_URL}/pricing`),
     [`${root}/platform/continuous-integration.html`]: REDIRECT,
     [sitemapFile]: sitemap([`${url}/blog`, `${url}/blog/2024-01-01-post`]),
   };
 }
 
+const PREFIXED_URL = "https://chillicream.com/zh-cn";
+const STANDALONE_URL = "https://chillicream.cn";
+
 const PREFIXED_OUTPUT = {
-  ...englishOutput(),
-  ...chineseOutput(
-    "out/zh-cn",
-    "https://chillicream.com/zh-cn",
-    "out/sitemap-zh-cn.xml",
-  ),
+  ...englishOutput(PREFIXED_URL, [
+    `${ENGLISH_URL}/sitemap.xml`,
+    `${ENGLISH_URL}/sitemap-zh-cn.xml`,
+  ]),
+  ...chineseOutput("out/zh-cn", PREFIXED_URL, "out/sitemap-zh-cn.xml"),
 };
 
 const STANDALONE_OUTPUT = {
-  ...englishOutput(),
-  ...chineseOutput(
-    "out-zh-cn",
-    "https://chillicream.cn",
-    "out-zh-cn/sitemap.xml",
-  ),
-  "out-zh-cn/robots.txt": robots(["https://chillicream.cn/sitemap.xml"]),
+  ...englishOutput(STANDALONE_URL),
+  ...chineseOutput("out-zh-cn", STANDALONE_URL, "out-zh-cn/sitemap.xml"),
+  "out-zh-cn/robots.txt": robots([`${STANDALONE_URL}/sitemap.xml`]),
 };
 
 function project(files) {
@@ -155,7 +264,11 @@ test("an English output without another locale passes while the switch is off", 
 
 test("output of either Chinese layout fails while the switch is off", async () => {
   const problems = await checkOutput(
-    project({ ...PREFIXED_OUTPUT, "out-zh-cn/index.html": "" }),
+    project({
+      ...englishOutput(),
+      ...chineseOutput("out/zh-cn", PREFIXED_URL, "out/sitemap-zh-cn.xml"),
+      "out-zh-cn/index.html": "",
+    }),
     SWITCH_OFF,
   );
 
@@ -186,6 +299,11 @@ test("an English site that refers to the Chinese site fails while the switch is 
         canonical: `${url}/pricing`,
         body: '<a href="/zh-cn/pricing">简体中文</a>',
       }),
+      "out/pricing/plans.html": page({
+        lang: "en",
+        canonical: `${url}/pricing`,
+        openGraph: ["en_US"],
+      }),
       "out/sitemap.xml": sitemap([`${url}/`, `${url}/zh-cn/blog`]),
       "out/robots.txt": robots([
         `${url}/sitemap.xml`,
@@ -200,7 +318,8 @@ test("an English site that refers to the Chinese site fails while the switch is 
     '/: the English page refers to the "zh-cn" site, which is not published.',
     '/blog: the English page refers to the "zh-cn" site, which is not published.',
     '/pricing: the English page refers to the "zh-cn" site, which is not published.',
-    "out/robots.txt names the sitemap https://chillicream.com/sitemap-zh-cn.xml, which no published locale has.",
+    '/pricing/plans: the English page refers to the "zh-cn" site, which is not published.',
+    "out/robots.txt names the sitemap https://chillicream.com/sitemap-zh-cn.xml, which no published site of its origin has.",
   ]);
 });
 
@@ -258,15 +377,14 @@ test("a page that is not translated needs the notice, an English body and the En
   const problems = await checkOutput(
     project({
       ...PREFIXED_OUTPUT,
-      "out/zh-cn/pricing.html": page({
-        lang: "en",
-        canonical: "https://chillicream.com/zh-cn/pricing",
-      }),
-      "out/zh-cn/pricing/plans.html": page({
-        lang: "zh-CN",
-        canonical: "https://chillicream.com/pricing/plans",
-        body: NOTICE + NOTICE + ENGLISH_BODY,
-      }),
+      "out/zh-cn/pricing.html": untranslatedPage(
+        "https://chillicream.com/zh-cn/pricing",
+        { lang: "en", body: "" },
+      ),
+      "out/zh-cn/pricing/plans.html": untranslatedPage(
+        "https://chillicream.com/pricing/plans",
+        { body: NOTICE + NOTICE + ENGLISH_BODY },
+      ),
       "out/zh-cn/index.html": page({ lang: "zh-CN", body: NOTICE }),
       "out/sitemap-zh-cn.xml": sitemap([
         "https://chillicream.com/zh-cn/blog",
@@ -299,10 +417,8 @@ test("a page of a site under a prefix links to no page outside of it", async () 
   const problems = await checkOutput(
     project({
       ...PREFIXED_OUTPUT,
-      "out/zh-cn/blog.html": page({
-        lang: "zh-CN",
-        canonical: "https://chillicream.com/zh-cn/blog",
-        head,
+      "out/zh-cn/blog.html": translatedPage("/blog", PREFIXED_URL, {
+        head: feedLink(PREFIXED_URL) + head,
         body: links,
       }),
       "out/zh-cn/404.html": page({ lang: "zh-CN", body: links }),
@@ -322,9 +438,7 @@ test("a site on an origin of its own links to its pages from the root", async ()
   const root = project(STANDALONE_OUTPUT);
   fs.writeFileSync(
     path.join(root, "out-zh-cn/blog.html"),
-    page({
-      lang: "zh-CN",
-      canonical: "https://chillicream.cn/blog",
+    translatedPage("/blog", STANDALONE_URL, {
       body: '<a href="/pricing">价格</a>',
     }),
   );
@@ -336,11 +450,20 @@ test("a translated page needs its own canonical URL, no notice and its place in 
   const problems = await checkOutput(
     project({
       ...PREFIXED_OUTPUT,
-      "out/zh-cn/blog.html": page({
-        lang: "zh-CN",
+      "out/zh-cn/blog.html": translatedPage("/blog", PREFIXED_URL, {
         canonical: "https://chillicream.com/blog",
         body: NOTICE,
       }),
+      "out/zh-cn/blog/2024-01-01-post.html": translatedPage(
+        "/blog/2024-01-01-post",
+        PREFIXED_URL,
+        { alternates: {} },
+      ),
+      "out/blog/2024-01-01-post.html": englishPage(
+        "/blog/2024-01-01-post",
+        PREFIXED_URL,
+        { alternates: {} },
+      ),
       "out/sitemap-zh-cn.xml": sitemap(["https://chillicream.com/zh-cn/blog"]),
     }),
     PREFIXED,
@@ -363,7 +486,11 @@ test("a translated variant of a page that is not translated is its own canonical
     checkOutput(
       project({
         ...output,
-        "out/zh-cn/pricing/plans.html": page({ lang: "zh-CN", canonical: url }),
+        "out/zh-cn/pricing/plans.html": translatedPage(
+          "/pricing/plans",
+          PREFIXED_URL,
+          { canonical: url, alternates: {} },
+        ),
       }),
       PREFIXED,
     );
@@ -392,5 +519,254 @@ test("a listed redirect route must redirect and a 404 document shows no notice",
   assert.deepEqual(problems, [
     "/404: a 404 document shows the notice of a page that is not translated.",
     "/platform/continuous-integration: the route is listed in REDIRECT_ROUTES, but its page does not redirect.",
+  ]);
+});
+
+test("both pages of a route of the Chinese sitemap carry the same alternate-language links, and no other page carries one", async () => {
+  const links = alternatesOf("/pricing", PREFIXED_URL);
+  const problems = await checkOutput(
+    project({
+      ...PREFIXED_OUTPUT,
+      "out/blog.html": englishPage("/blog", PREFIXED_URL, { alternates: {} }),
+      "out/zh-cn/blog/2024-01-01-post.html": translatedPage(
+        "/blog/2024-01-01-post",
+        PREFIXED_URL,
+        {
+          alternates: {
+            ...alternatesOf("/blog/2024-01-01-post", PREFIXED_URL),
+            "zh-CN": "https://chillicream.com/blog/2024-01-01-post",
+          },
+        },
+      ),
+      "out/pricing.html": englishPage("/pricing", PREFIXED_URL, {
+        alternates: links,
+      }),
+      "out/zh-cn/pricing.html": untranslatedPage(
+        "https://chillicream.com/pricing",
+        { alternates: links },
+      ),
+    }),
+    PREFIXED,
+  );
+
+  assert.deepEqual(problems, [
+    "/blog: the English page has the alternate-language links none, expected en: https://chillicream.com/blog, x-default: https://chillicream.com/blog, zh-CN: https://chillicream.com/zh-cn/blog.",
+    "/pricing: the English page has the alternate-language links en: https://chillicream.com/pricing, x-default: https://chillicream.com/pricing, zh-CN: https://chillicream.com/zh-cn/pricing, expected none.",
+    "/blog/2024-01-01-post: the page has the alternate-language links en: https://chillicream.com/blog/2024-01-01-post, x-default: https://chillicream.com/blog/2024-01-01-post, zh-CN: https://chillicream.com/blog/2024-01-01-post, expected en: https://chillicream.com/blog/2024-01-01-post, x-default: https://chillicream.com/blog/2024-01-01-post, zh-CN: https://chillicream.com/zh-cn/blog/2024-01-01-post.",
+    "/pricing: the page has the alternate-language links en: https://chillicream.com/pricing, x-default: https://chillicream.com/pricing, zh-CN: https://chillicream.com/zh-cn/pricing, expected none.",
+  ]);
+});
+
+test("the alternate-language links of a Chinese site on an origin of its own cross the origins", async () => {
+  const root = project(STANDALONE_OUTPUT);
+  fs.writeFileSync(
+    path.join(root, "out/blog.html"),
+    englishPage("/blog", PREFIXED_URL),
+  );
+
+  assert.deepEqual(await checkOutput(root, STANDALONE), [
+    "/blog: the English page has the alternate-language links en: https://chillicream.com/blog, x-default: https://chillicream.com/blog, zh-CN: https://chillicream.com/zh-cn/blog, expected en: https://chillicream.com/blog, x-default: https://chillicream.com/blog, zh-CN: https://chillicream.cn/blog.",
+  ]);
+});
+
+/** The output of a preview deployment: no alternate link, no sitemap line. */
+function previewOutput() {
+  const withoutAlternates = (route) => ({
+    [`out${route}.html`]: englishPage(route, PREFIXED_URL, { alternates: {} }),
+    [`out/zh-cn${route}.html`]: translatedPage(route, PREFIXED_URL, {
+      alternates: {},
+    }),
+  });
+  return {
+    ...PREFIXED_OUTPUT,
+    ...withoutAlternates("/blog"),
+    ...withoutAlternates("/blog/2024-01-01-post"),
+    "out/robots.txt": "User-Agent: *\nDisallow: /\n\n",
+  };
+}
+
+test("a preview deployment without alternate-language links and sitemap lines passes", async () => {
+  assert.deepEqual(
+    await checkOutput(project(previewOutput()), {
+      ...PREFIXED,
+      noindex: "true",
+    }),
+    [],
+  );
+});
+
+test("a preview deployment has no alternate-language link, lists no sitemap and keeps the canonical URLs", async () => {
+  const problems = await checkOutput(
+    project({
+      ...previewOutput(),
+      "out/blog.html": englishPage("/blog", PREFIXED_URL),
+      "out/zh-cn/pricing.html": untranslatedPage(
+        "https://chillicream.com/zh-cn/pricing",
+      ),
+      "out/robots.txt": robots(["https://chillicream.com/sitemap.xml"]),
+    }),
+    { ...PREFIXED, noindex: "true" },
+  );
+
+  assert.deepEqual(problems, [
+    "/blog: the English page has the alternate-language links en: https://chillicream.com/blog, x-default: https://chillicream.com/blog, zh-CN: https://chillicream.com/zh-cn/blog, expected none.",
+    "/pricing: the page is not translated and its canonical URL is https://chillicream.com/zh-cn/pricing, expected https://chillicream.com/pricing.",
+    "out/robots.txt names the sitemap https://chillicream.com/sitemap.xml, but a preview deployment lists none.",
+  ]);
+});
+
+test("og:locale and the language of the page node follow the language a page is rendered in", async () => {
+  const problems = await checkOutput(
+    project({
+      ...PREFIXED_OUTPUT,
+      "out/pricing.html": englishPage("/pricing", PREFIXED_URL, {
+        openGraph: [],
+        language: "zh-CN",
+      }),
+      "out/zh-cn/blog.html": translatedPage("/blog", PREFIXED_URL, {
+        openGraph: ["en_US"],
+        language: "en",
+      }),
+      "out/zh-cn/pricing.html": untranslatedPage(
+        "https://chillicream.com/pricing",
+        { openGraph: ["zh_CN", "en_US"], language: "zh-CN" },
+      ),
+    }),
+    PREFIXED,
+  );
+
+  assert.deepEqual(problems, [
+    '/pricing: the English page has the og:locale "", expected "en_US".',
+    '/pricing: the English page has the inLanguage "zh-CN" on its page node, expected "en".',
+    '/blog: the page has the og:locale "en_US", expected "zh_CN".',
+    '/blog: the page has the og:locale:alternate "", expected "en_US".',
+    '/blog: the page has the inLanguage "en" on its page node, expected "zh-CN".',
+    '/pricing: the page has the og:locale "zh_CN", expected "en_US".',
+    '/pricing: the page has the og:locale:alternate "en_US", expected "".',
+    '/pricing: the page has the inLanguage "zh-CN" on its page node, expected "en".',
+  ]);
+});
+
+test("the robots.txt of each origin lists exactly the sitemaps of its sites", async () => {
+  const prefixed = await checkOutput(
+    project({
+      ...PREFIXED_OUTPUT,
+      "out/robots.txt": robots(["https://chillicream.com/sitemap.xml"]),
+    }),
+    PREFIXED,
+  );
+  const standalone = await checkOutput(
+    project({
+      ...STANDALONE_OUTPUT,
+      "out/robots.txt": robots([
+        "https://chillicream.com/sitemap.xml",
+        "https://chillicream.cn/sitemap.xml",
+      ]),
+      "out-zh-cn/robots.txt": robots([]),
+    }),
+    STANDALONE,
+  );
+
+  assert.deepEqual(prefixed, [
+    "out/robots.txt does not name the sitemap https://chillicream.com/sitemap-zh-cn.xml.",
+  ]);
+  assert.deepEqual(standalone, [
+    "out/robots.txt names the sitemap https://chillicream.cn/sitemap.xml, which no published site of its origin has.",
+    "out-zh-cn/robots.txt does not name the sitemap https://chillicream.cn/sitemap.xml.",
+  ]);
+});
+
+test("the Chinese feed lists translated posts only, and only the blog index links to it", async () => {
+  const problems = await checkOutput(
+    project({
+      ...PREFIXED_OUTPUT,
+      "content/blog/2024-02-02-other.md": DOCUMENT,
+      "out/zh-cn/blog/rss.xml": feed([
+        "https://chillicream.com/zh-cn/blog/2024-01-01-post",
+        "https://chillicream.com/zh-cn/blog/2024-02-02-other",
+        "https://chillicream.com/blog/2024-01-01-post",
+      ]),
+      "out/zh-cn/blog.html": translatedPage("/blog", PREFIXED_URL, {
+        head: "",
+      }),
+      "out/zh-cn/404.html": page({
+        lang: "zh-CN",
+        head: feedLink(PREFIXED_URL),
+      }),
+    }),
+    PREFIXED,
+  );
+
+  const rule =
+    'Only the blog index links to the feed of the "zh-cn" site, while the feed has an item.';
+  assert.deepEqual(problems, [
+    "out/zh-cn/blog/rss.xml lists https://chillicream.com/zh-cn/blog/2024-02-02-other, which is not translated.",
+    "out/zh-cn/blog/rss.xml lists https://chillicream.com/blog/2024-01-01-post, which is not a page of https://chillicream.com/zh-cn.",
+    `/404: the page links to the feeds [https://chillicream.com/zh-cn/blog/rss.xml], expected []. ${rule}`,
+    `/blog: the page links to the feeds [], expected [https://chillicream.com/zh-cn/blog/rss.xml]. ${rule}`,
+  ]);
+});
+
+test("the blog index of a Chinese site with an empty feed does not link to it", async () => {
+  const output = {
+    ...PREFIXED_OUTPUT,
+    "out/zh-cn/blog/rss.xml": feed([]),
+  };
+  const withoutFeed = fs.mkdtempSync(path.join(os.tmpdir(), "i18n-"));
+  fs.cpSync(project(output), withoutFeed, { recursive: true });
+  fs.rmSync(path.join(withoutFeed, "out/zh-cn/blog/rss.xml"));
+
+  const rule =
+    'Only the blog index links to the feed of the "zh-cn" site, while the feed has an item.';
+  const linked = `/blog: the page links to the feeds [https://chillicream.com/zh-cn/blog/rss.xml], expected []. ${rule}`;
+  assert.deepEqual(await checkOutput(project(output), PREFIXED), [linked]);
+  assert.deepEqual(await checkOutput(withoutFeed, PREFIXED), [
+    "out/zh-cn/blog/rss.xml does not exist.",
+    linked,
+  ]);
+});
+
+test("a Chinese site has no llms file and no Markdown sidecar, and the IndexNow manifest names none of its pages", async () => {
+  const manifest = (urls) =>
+    JSON.stringify(Object.fromEntries(urls.map((url) => [url, "hash"])));
+  const prefixed = await checkOutput(
+    project({
+      ...PREFIXED_OUTPUT,
+      "out/llms.txt": "",
+      "out/blog.md": "",
+      "out/zh-cn/llms.txt": "",
+      "out/zh-cn/docs/llms-full.txt": "",
+      "out/zh-cn/blog.md": "",
+      "out/indexnow-manifest.json": manifest([
+        "https://chillicream.com/blog",
+        "https://chillicream.com/zh-cn/blog",
+      ]),
+    }),
+    PREFIXED,
+  );
+  const standalone = await checkOutput(
+    project({
+      ...STANDALONE_OUTPUT,
+      "out-zh-cn/.well-known/agent-skills/nitro/SKILL.md": "",
+      "out-zh-cn/index.md": "",
+      "out/indexnow-manifest.json": manifest([
+        "https://chillicream.com/blog",
+        "https://chillicream.cn/blog",
+      ]),
+    }),
+    STANDALONE,
+  );
+
+  const rule =
+    'exists, but the "zh-cn" site has no llms file and no Markdown sidecar.';
+  assert.deepEqual(prefixed, [
+    `out/zh-cn/blog.md ${rule}`,
+    `out/zh-cn/docs/llms-full.txt ${rule}`,
+    `out/zh-cn/llms.txt ${rule}`,
+    'out/indexnow-manifest.json names https://chillicream.com/zh-cn/blog, a page of the "zh-cn" site.',
+  ]);
+  assert.deepEqual(standalone, [
+    `out-zh-cn/index.md ${rule}`,
+    'out/indexnow-manifest.json names https://chillicream.cn/blog, a page of the "zh-cn" site.',
   ]);
 });

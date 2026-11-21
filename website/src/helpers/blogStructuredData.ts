@@ -7,6 +7,7 @@ import {
 } from "@/src/helpers/structuredData";
 import type { JsonLdNode } from "@/src/helpers/structuredData";
 import { toAbsoluteUrl } from "@/src/helpers/siteUrl";
+import { routeLanguageTag } from "@/src/i18n/translated";
 import { getShareImageSrc } from "@/src/image-optimization/manifest";
 
 export const BLOG_ID = schemaId("/blog", "blog");
@@ -23,7 +24,7 @@ export function createBlogNode(
     name: "ChilliCream Blog",
     description,
     publisher: schemaRef(ORGANIZATION_ID),
-    inLanguage: "en",
+    inLanguage: routeLanguageTag("/blog"),
   };
 }
 
@@ -76,7 +77,7 @@ export function createBlogItemListNode(
               }
             : {}),
         isPartOf: schemaRef(BLOG_ID),
-        inLanguage: "en",
+        inLanguage: routeLanguageTag(post.href),
         isAccessibleForFree: true,
       },
     })),

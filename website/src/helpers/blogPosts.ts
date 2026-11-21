@@ -4,8 +4,12 @@ import {
   listCollectionSummaries,
 } from "./contentCollection";
 import type { ArticleSummary } from "./contentCollection";
+import { isTranslated } from "@/src/i18n/translated";
 
 export type BlogPostSummary = ArticleSummary;
+
+/** Path of the blog feed. */
+export const BLOG_FEED_PATH = "/blog/rss.xml";
 
 /**
  * Lists all blog posts with their summary metadata. Sorted newest-first by
@@ -15,6 +19,14 @@ export type BlogPostSummary = ArticleSummary;
  */
 export function listBlogPostSummaries(): BlogPostSummary[] {
   return listCollectionSummaries(BLOG_COLLECTION);
+}
+
+/**
+ * The posts of the blog feed, newest first: those this build renders in its
+ * own language. Every post in the English build.
+ */
+export function listBlogFeedPosts(): BlogPostSummary[] {
+  return listBlogPostSummaries().filter((post) => isTranslated(post.href));
 }
 
 export function getLatestBlogPost(): BlogPostSummary | null {

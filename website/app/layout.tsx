@@ -15,7 +15,8 @@ import {
   TWITTER_HANDLE,
 } from "@/src/helpers/site";
 import { SITE_URL } from "@/src/helpers/siteUrl";
-import { LANGUAGE_TAG } from "@/src/i18n/locale";
+import { DEFAULT_LOCALE, LOCALES } from "@/src/i18n/config.mjs";
+import { LANGUAGE_TAG, LOCALE, OTHER_LOCALES } from "@/src/i18n/locale";
 import strings from "./layout.strings";
 
 const josefinSans = Josefin_Sans({
@@ -40,6 +41,9 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: SITE_NAME,
+    ...(OTHER_LOCALES.length > 0
+      ? { locale: LOCALES[LOCALE].openGraphLocale }
+      : {}),
     url: SITE_URL,
     description: strings.description,
   },
@@ -48,13 +52,19 @@ export const metadata: Metadata = {
     site: TWITTER_HANDLE,
     description: strings.description,
   },
-  alternates: {
-    types: {
-      "application/rss+xml": [
-        { url: "/blog/rss.xml", title: strings.feedTitle },
-      ],
-    },
-  },
+  // The feed of a site in another locale lists translated posts only, and
+  // its blog index advertises it once it has one.
+  ...(LOCALE === DEFAULT_LOCALE
+    ? {
+        alternates: {
+          types: {
+            "application/rss+xml": [
+              { url: "/blog/rss.xml", title: strings.feedTitle },
+            ],
+          },
+        },
+      }
+    : {}),
 };
 
 export const viewport: Viewport = {

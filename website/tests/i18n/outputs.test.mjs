@@ -6,7 +6,11 @@ import path from "node:path";
 import process from "node:process";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { resolveSite, sitemapUrl } from "../../src/i18n/config.mjs";
+import {
+  originSitemapUrls,
+  resolveSite,
+  sitemapUrl,
+} from "../../src/i18n/config.mjs";
 import {
   finishPrefixedSite,
   removeObsoleteOutput,
@@ -120,6 +124,28 @@ test("the sitemap of a site under a prefix is served from the root of the origin
     "https://chillicream.com/sitemap.xml",
   );
   assert.equal(sitemapUrl("zh-cn", resolveSite({}).urls), null);
+});
+
+test("an origin lists the sitemaps of the published sites it serves", () => {
+  assert.deepEqual(
+    originSitemapUrls("https://chillicream.com", PREFIXED.urls),
+    [
+      "https://chillicream.com/sitemap.xml",
+      "https://chillicream.com/sitemap-zh-cn.xml",
+    ],
+  );
+  assert.deepEqual(
+    originSitemapUrls("https://chillicream.com", STANDALONE.urls),
+    ["https://chillicream.com/sitemap.xml"],
+  );
+  assert.deepEqual(
+    originSitemapUrls("https://chillicream.cn", STANDALONE.urls),
+    ["https://chillicream.cn/sitemap.xml"],
+  );
+  assert.deepEqual(
+    originSitemapUrls("https://chillicream.com", resolveSite({}).urls),
+    ["https://chillicream.com/sitemap.xml"],
+  );
 });
 
 test("a site under a prefix keeps its pages and loses what the origin serves", () => {

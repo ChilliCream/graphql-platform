@@ -12,8 +12,10 @@ import strings from "./DocsPageActions.strings";
 type ShareStatus = "idle" | "shared" | "copied" | "error";
 
 interface DocsPageActionsProps {
+  /** Markdown of the page. When absent it is fetched from `markdownUrl`. */
   readonly fallbackMarkdown?: string;
-  readonly markdownUrl: string;
+  /** URL of the Markdown sidecar. Absent on a site without sidecars. */
+  readonly markdownUrl?: string;
   readonly title: string;
 }
 
@@ -77,8 +79,9 @@ export function DocsPageActions({
       {...textLanguage(strings.groupLabel)}
     >
       <ClipboardButton
-        sourceUrl={markdownUrl}
-        fallbackValue={fallbackMarkdown}
+        {...(markdownUrl === undefined
+          ? { value: fallbackMarkdown ?? "" }
+          : { sourceUrl: markdownUrl, fallbackValue: fallbackMarkdown })}
         label={strings.copyMarkdown}
         copiedLabel={strings.markdownCopied}
         errorLabel={strings.copyMarkdownFailed}

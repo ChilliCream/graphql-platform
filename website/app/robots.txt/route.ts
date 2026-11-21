@@ -1,4 +1,6 @@
-import { SITE_URL } from "@/src/helpers/siteUrl";
+import { SITE_ORIGIN } from "@/src/helpers/siteUrl";
+import { originSitemapUrls } from "@/src/i18n/config.mjs";
+import { SITE } from "@/src/i18n/locale";
 
 export const dynamic = "force-static";
 
@@ -11,7 +13,9 @@ export function GET(): Response {
         "Allow: /\n" +
         "Content-Signal: ai-train=yes, search=yes, ai-input=yes\n" +
         "\n" +
-        `Sitemap: ${SITE_URL}/sitemap.xml\n`;
+        originSitemapUrls(SITE_ORIGIN, SITE.urls)
+          .map((url) => `Sitemap: ${url}\n`)
+          .join("");
 
   return new Response(body, {
     headers: { "Content-Type": "text/plain" },
