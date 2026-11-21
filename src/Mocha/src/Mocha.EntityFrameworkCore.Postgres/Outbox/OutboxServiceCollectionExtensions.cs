@@ -45,6 +45,12 @@ public static class OutboxServiceCollectionExtensions
         var contextType = builder.ContextType;
         builder.Services.AddOptions<PostgresOutboxOptions>(builder.Name).Configure(configure);
 
+        builder.Services.AddOptions<PostgresOutboxOptions>(builder.Name)
+            .Validate(
+                options => options.PollingInterval > TimeSpan.Zero,
+                $"{nameof(PostgresOutboxOptions)}.{nameof(PostgresOutboxOptions.PollingInterval)} "
+                + "must be greater than zero.");
+
         builder
             .Services.AddOptions<PostgresTableInfo>(builder.Name)
             .Configure<IServiceProvider>((options, sp) =>
@@ -68,7 +74,9 @@ public static class OutboxServiceCollectionExtensions
 
                 var tableInfo = tableInfoMonitor.Get(builder.Name);
                 options.Queries = PostgresMessageOutboxQueries.From(tableInfo.Outbox);
-            });
+            })
+            .Configure<IOptionsMonitor<PostgresOutboxOptions>>((options, outboxOptions) =>
+                options.PollingInterval = outboxOptions.Get(builder.Name).PollingInterval);
 
         builder.Services.AddSingleton(sp =>
         {
