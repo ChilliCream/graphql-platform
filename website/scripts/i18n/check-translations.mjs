@@ -13,7 +13,7 @@ import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import matter from "gray-matter";
 import { load } from "js-yaml";
-import { DEFAULT_LOCALE, LOCALES } from "../../src/i18n/config.mjs";
+import { DEFAULT_LOCALE, LOCALES, sitePath } from "../../src/i18n/config.mjs";
 import { richTextProblem } from "../../src/i18n/richText.ts";
 import {
   CONTENT_DIRECTORY,
@@ -49,8 +49,20 @@ import { isNested, isTypedAgainstSource, loadStrings } from "./string-set.mjs";
  * @property {number} untranslated Number of strings marked `// untranslated`.
  * @property {string[]} pagesWithoutStrings The `page.tsx` files of TSX routes
  *   that have no `page.strings.ts` yet.
+ * @property {{ file: string, message: string }[]} warnings Links whose
+ *   fragment a stale translation does not have yet. They open the page at
+ *   its top and take no translation out of use.
  * @property {{ file: string, message: string }[]} errors What is malformed or
  *   orphaned. Empty when every translation can be used.
+ */
+
+/**
+ * @typedef {object} PageAnchors The anchors of the document a link leads to.
+ * @property {string} file The English file.
+ * @property {string[]} rendered Anchors of the file a build of the locale
+ *   renders: the translation when there is one, the English file otherwise.
+ * @property {string[]} english Anchors of the English file.
+ * @property {boolean} stale Whether the rendered file is a stale translation.
  */
 
 const PROJECT_ROOT = path.resolve(
@@ -103,13 +115,15 @@ export async function checkTranslations(projectRoot, locale) {
     translations: [],
     untranslated: 0,
     pagesWithoutStrings: [],
+    warnings: [],
     errors: [],
   };
   const read = (file) => fs.readFileSync(path.join(projectRoot, file), "utf8");
   const exists = (file) => fs.existsSync(path.join(projectRoot, file));
   const fail = (file, message) => report.errors.push({ file, message });
+  const warn = (file, message) => report.warnings.push({ file, message });
   const sourceFiles = listSourceFiles(projectRoot);
-  /** @type {Map<string, Promise<{ file: string, anchors: string[] } | null>>} */
+  /** @type {Map<string, Promise<PageAnchors | null>>} */
   const documentAnchors = new Map();
 
   for (const source of listStringSets(projectRoot)) {
@@ -203,6 +217,7 @@ export async function checkTranslations(projectRoot, locale) {
         english: read(source),
         text: read(translation),
         fail,
+        warn,
         anchorsOf,
       }),
     );
@@ -289,14 +304,12 @@ export async function checkTranslations(projectRoot, locale) {
   return report;
 
   /**
-   * The anchors a link to a document can name: those of the English file
-   * and those of its translation, which keeps ids its source lost while
-   * pages that are still stale link to them. `null` for a route that no
+   * The anchors of the document a route renders. `null` for a route that no
    * document renders, and for a document that cannot be read, which is
    * reported for the file itself.
    *
    * @param {string} route
-   * @returns {Promise<{ file: string, anchors: string[] } | null>}
+   * @returns {Promise<PageAnchors | null>}
    */
   function anchorsOf(route) {
     if (!documentAnchors.has(route)) {
@@ -314,16 +327,17 @@ export async function checkTranslations(projectRoot, locale) {
       return null;
     }
     const translation = translatedContentFile(source.file, locale);
+    const text = read(source.file);
+    const english = await listAnchors(matter(text).content);
+    if (!exists(translation)) {
+      return { file: source.file, rendered: english, english, stale: false };
+    }
+    const translated = matter(read(translation));
     return {
       file: source.file,
-      anchors: [
-        ...(await listAnchors(matter(read(source.file)).content)),
-        ...(exists(translation)
-          ? await listAnchors(matter(read(translation)).content, {
-              translation: true,
-            })
-          : []),
-      ],
+      rendered: await listAnchors(translated.content, { translation: true }),
+      english,
+      stale: translated.data.sourceHash !== sourceHash(text),
     };
   }
 
@@ -352,14 +366,15 @@ export async function checkTranslations(projectRoot, locale) {
  * @param {string} context.english Text of the English file.
  * @param {string} context.text Text of the translation.
  * @param {(file: string, message: string) => void} context.fail
- * @param {(route: string) => Promise<{ file: string, anchors: string[] } | null>} context.anchorsOf
+ * @param {(file: string, message: string) => void} context.warn
+ * @param {(route: string) => Promise<PageAnchors | null>} context.anchorsOf
  *   The anchors of the document a route renders.
  * @returns {Promise<Translation>}
  */
 async function checkDocument(
   source,
   translation,
-  { projectRoot, english, text, fail, anchorsOf },
+  { projectRoot, english, text, fail, warn, anchorsOf },
 ) {
   /** @type {Translation} */
   const result = {
@@ -480,29 +495,41 @@ async function checkDocument(
     }
   }
 
-  // A fragment names an anchor of the page the link leads to: this document
-  // for a link that is a fragment alone, a document of the site otherwise.
+  // A fragment names an anchor of the page the link leads to, as a build of
+  // the locale renders it: this translation for a link that is a fragment
+  // alone, the document of the route otherwise.
+  /** @type {PageAnchors | null} */
   const own =
     anchors === null || headings === null
       ? null
       : {
           file: source,
-          anchors: [
-            ...anchors,
-            ...headings.flatMap(({ id, aliases }) => [id, ...aliases]),
-          ],
+          rendered: anchors,
+          english: headings.flatMap(({ id, aliases }) => [id, ...aliases]),
+          stale: result.state === "stale",
         };
   for (const { url, target, image } of links) {
+    // A link into the site that is written as an absolute URL is rendered
+    // as a link to the page of this locale and is checked like one.
     const [, route, fragment] =
-      /^(\/[^?#]*)?(?:\?[^#]*)?#(.+)$/.exec(target) ?? [];
+      /^(\/[^?#]*)?(?:\?[^#]*)?#(.+)$/.exec(sitePath(target) ?? target) ?? [];
     if (image || fragment === undefined) {
       continue;
     }
     const page = route === undefined ? own : await anchorsOf(route);
-    if (page !== null && !page.anchors.includes(decodeFragment(fragment))) {
+    const anchor = decodeFragment(fragment);
+    if (page === null || page.rendered.includes(anchor)) {
+      continue;
+    }
+    if (page.stale && page.english.includes(anchor)) {
+      warn(
+        translation,
+        `The link "${url}" names the anchor #${fragment}, which the stale translation of ${page.file} does not have yet. The link opens that page at its top until the translation is updated.`,
+      );
+    } else {
       fail(
         translation,
-        `The link "${url}" names the anchor #${fragment}, which ${page.file} does not have. ${repair}`,
+        `The link "${url}" names the anchor #${fragment}, which the page of ${page.file} does not have. ${repair}`,
       );
     }
   }
@@ -634,6 +661,13 @@ export function formatReport(report, locale) {
       "",
       "Pages without page.strings.ts: their copy is not extracted yet.",
       ...report.pagesWithoutStrings.map((page) => `  ${page}`),
+    );
+  }
+  if (report.warnings.length > 0) {
+    lines.push(
+      "",
+      "Broken links: the translation they lead to is stale. Both stay in use.",
+      ...report.warnings.map(({ file, message }) => `  ${file}: ${message}`),
     );
   }
   if (report.errors.length > 0) {

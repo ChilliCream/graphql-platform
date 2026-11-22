@@ -84,6 +84,47 @@ test("a commit that changes the text of a heading with its id is the last change
   });
 });
 
+test("a commit that changes an id, adds an alias or edits marker text in code is the last change", () => {
+  const changes = [
+    // The anchor of the section changes.
+    ["# Setup {/* #setup */}\n", "# Setup {/* #install */}\n"],
+    ["# Setup\n", "# Setup {/* #install */}\n"],
+    // The section answers another anchor.
+    ["# Setup {/* #setup */}\n", "# Setup {/* #setup #install */}\n"],
+    // The text of a code block is rendered.
+    [
+      "# Setup {/* #setup */}\n\n```md\n## Use\n```\n",
+      "# Setup {/* #setup */}\n\n```md\n## Use {/* #use */}\n```\n",
+    ],
+  ];
+  for (const [before, after] of changes) {
+    const { commit, metadata } = repository();
+    commit("Ann", "01", { [SOURCE]: before });
+    commit("Bob", "02", { [SOURCE]: after });
+
+    assert.deepEqual(
+      metadata(),
+      { [SOURCE]: { date: "2026-01-02T12:00:00Z", author: "Bob" } },
+      after,
+    );
+  }
+});
+
+test("a commit that writes the ids below frontmatter is not the last change", () => {
+  const { commit, metadata } = repository();
+  commit("Ann", "01", {
+    [SOURCE]: "---\ntitle: Setup\n---\n\n# Setup\n\n## Setup\n",
+  });
+  commit("Bob", "02", {
+    [SOURCE]:
+      "---\ntitle: Setup\n---\n\n# Setup {/* #setup */}\n\n## Setup {/* #setup-2 */}\n",
+  });
+
+  assert.deepEqual(metadata(), {
+    [SOURCE]: { date: "2026-01-01T12:00:00Z", author: "Ann" },
+  });
+});
+
 test("a later change of the translation dates the translation alone", () => {
   const { commit, metadata } = repository();
   commit("Ann", "01", {

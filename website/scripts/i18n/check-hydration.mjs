@@ -11,9 +11,14 @@
 // product, one elsewhere), the home page and a docs page in Chromium. It
 // fails when React reports an error, or when a link of the language switcher
 // in the served HTML differs from the one React renders after hydration, or
-// does not lead to the same page of the other site. The link React renders is
-// read from the props of the element: React leaves an attribute that differs
-// in the DOM as it was served and reports no error for it.
+// does not lead to the same page of the other site. The header and the
+// footer are checked each on its own. The link React renders is read from
+// the props of the element: React leaves an attribute that differs in the DOM
+// as it was served and reports no error for it.
+//
+// The navigation drawer renders its switcher in the browser once it is
+// opened. On each 404 document the script opens it at a mobile viewport and
+// checks where its switcher leads.
 //
 // The sites and their URLs come from the environment, as for the build.
 // Without `--standalone` the container serves the output of the English
@@ -32,7 +37,10 @@ import {
   resolveSite,
   resolveSiteUrls,
 } from "../../src/i18n/config.mjs";
-import { switcherProblems } from "./container-checks.mjs";
+import {
+  drawerSwitcherProblem,
+  switcherProblems,
+} from "./container-checks.mjs";
 import { loadEnvironment } from "./outputs.mjs";
 
 const PROJECT_ROOT = path.resolve(
@@ -44,6 +52,13 @@ const PROJECT_ROOT = path.resolve(
 const REACT_ERROR = "Minified React error";
 const SWITCHER = "[data-language-switcher]";
 const UNKNOWN = "no-such-page-for-the-hydration-check";
+// The places of the switcher in the served HTML.
+const PLACES = ["header", "footer"];
+// The button that opens the navigation drawer, the one button of the header
+// that states whether it is expanded and shows at a mobile viewport.
+const DRAWER_BUTTON = "header button[aria-expanded]";
+const DESKTOP = { width: 1440, height: 900 };
+const MOBILE = { width: 390, height: 844 };
 
 /**
  * @typedef {object} Served
@@ -146,19 +161,107 @@ function pagesOf(served) {
   ];
 }
 
+/** URL of a loaded page in the container. */
+function urlOf(served, loaded) {
+  return new URL(
+    `${served.prefix}${loaded.path}`.replace(/(?<=.)\/$/, ""),
+    baseUrl,
+  ).href;
+}
+
+/**
+ * The links every place of the switcher has on a loaded page: one per other
+ * published locale, to the same page of its site.
+ *
+ * @param {Served} served
+ * @param {LoadedPage} loaded
+ */
+function expectedLinks(served, loaded) {
+  return Object.keys(LOCALES)
+    .filter(
+      (locale) =>
+        locale !== served.site.locale && served.site.urls[locale] !== null,
+    )
+    .map((locale) => pageUrl(loaded.route, served.site.urls[locale]));
+}
+
+/**
+ * Opens a page of the container that collects the errors React reports and
+ * asks no other host, and waits until it is hydrated.
+ *
+ * @param {import("playwright").BrowserContext} context
+ * @param {string} url
+ */
+async function openHydrated(context, url) {
+  const page = await context.newPage();
+  const errors = [];
+  page.on("console", (message) => {
+    if (message.type() === "error" && message.text().includes(REACT_ERROR)) {
+      errors.push(message.text());
+    }
+  });
+  page.on("pageerror", (error) => {
+    if (String(error.message).includes(REACT_ERROR)) {
+      errors.push(error.message);
+    }
+  });
+  // The check covers what the container serves, so no other host is asked.
+  await page.route(
+    (requested) => requested.origin !== baseUrl.origin,
+    (route) => route.abort(),
+  );
+  await page.goto(url, { waitUntil: "networkidle" });
+  // React attaches its props to an element once the element is hydrated.
+  await page.waitForFunction(() => {
+    const header = document.querySelector("header");
+    return (
+      header !== null &&
+      Object.keys(header).some((key) => key.startsWith("__reactProps"))
+    );
+  });
+  return { page, errors };
+}
+
+/**
+ * The `href` React rendered each link of the switcher with, by the place of
+ * the link: `header`, `footer`, or `drawer` for a link outside of both. React
+ * keeps the props it rendered an element with on the element. `null` for a
+ * link React did not render.
+ *
+ * @param {import("playwright").Page} page
+ * @returns {Promise<Record<string, (string | null)[]>>}
+ */
+function renderedLinks(page) {
+  return page.evaluate(
+    ([selector, places]) => {
+      const links = Object.fromEntries(
+        [...places, "drawer"].map((place) => [place, []]),
+      );
+      for (const link of document.querySelectorAll(selector)) {
+        const props = Object.keys(link).find((key) =>
+          key.startsWith("__reactProps"),
+        );
+        const place = places.find((name) => link.closest(name)) ?? "drawer";
+        links[place].push(
+          props === undefined ? null : (link[props].href ?? ""),
+        );
+      }
+      return links;
+    },
+    [SWITCHER, PLACES],
+  );
+}
+
 /**
  * Loads one page and compares the language switcher of the served HTML with
- * the one of the hydrated page.
+ * the one of the hydrated page, in the header and in the footer.
  *
  * @param {import("playwright").BrowserContext} context
  * @param {Served} served
  * @param {LoadedPage} loaded
  */
 async function checkPage(context, served, loaded) {
-  const url = new URL(
-    `${served.prefix}${loaded.path}`.replace(/(?<=.)\/$/, ""),
-    baseUrl,
-  ).href;
+  const url = urlOf(served, loaded);
   const fail = (message) => problems.push(`${url}: ${message}`);
 
   const response = await fetch(url, { redirect: "manual" });
@@ -166,63 +269,66 @@ async function checkPage(context, served, loaded) {
     fail(`answered ${response.status}, expected ${loaded.status}.`);
     return;
   }
-  const servedLinks = parse(await response.text())
-    .querySelectorAll(SWITCHER)
-    .map((link) => link.getAttribute("href") ?? "");
+  const document = parse(await response.text());
+  const expected = expectedLinks(served, loaded);
 
-  // Every other published locale has one link in the header and one in the
-  // footer, to the same page of its site.
-  const expected = Object.keys(LOCALES)
-    .filter(
-      (locale) =>
-        locale !== served.site.locale && served.site.urls[locale] !== null,
-    )
-    .map((locale) => pageUrl(loaded.route, served.site.urls[locale]))
-    .flatMap((href) => [href, href]);
-
-  const page = await context.newPage();
+  const { page, errors } = await openHydrated(context, url);
   try {
-    const errors = [];
-    page.on("console", (message) => {
-      if (message.type() === "error" && message.text().includes(REACT_ERROR)) {
-        errors.push(message.text());
-      }
-    });
-    page.on("pageerror", (error) => {
-      if (String(error.message).includes(REACT_ERROR)) {
-        errors.push(error.message);
-      }
-    });
-    // The check covers what the container serves, so no other host is asked.
-    await page.route(
-      (requested) => requested.origin !== baseUrl.origin,
-      (route) => route.abort(),
-    );
-    await page.goto(url, { waitUntil: "networkidle" });
-    // React attaches its props to an element once the element is hydrated.
-    await page.waitForFunction(() => {
-      const header = document.querySelector("header");
-      return (
-        header !== null &&
-        Object.keys(header).some((key) => key.startsWith("__reactProps"))
-      );
-    });
-    // React keeps the props it rendered an element with on the element.
-    const hydratedLinks = await page.evaluate(
-      (selector) =>
-        [...document.querySelectorAll(selector)].map((link) => {
-          const props = Object.keys(link).find((key) =>
-            key.startsWith("__reactProps"),
-          );
-          return props === undefined ? null : (link[props].href ?? "");
-        }),
-      SWITCHER,
-    );
-    switcherProblems({
+    const hydrated = await renderedLinks(page);
+    for (const place of PLACES) {
+      switcherProblems({
+        place,
+        expected,
+        served: document
+          .querySelectorAll(`${place} ${SWITCHER}`)
+          .map((link) => link.getAttribute("href") ?? ""),
+        hydrated: hydrated[place],
+      }).forEach(fail);
+    }
+    for (const error of errors) {
+      fail(`React reported an error: ${error.split("\n")[0]}`);
+    }
+  } catch (error) {
+    fail(error.message);
+  } finally {
+    await page.close();
+  }
+}
+
+/**
+ * Opens the navigation drawer of a page at a mobile viewport and checks
+ * where its language switcher leads.
+ *
+ * @param {import("playwright").BrowserContext} context A mobile context.
+ * @param {Served} served
+ * @param {LoadedPage} loaded
+ */
+async function checkDrawer(context, served, loaded) {
+  const url = urlOf(served, loaded);
+  const fail = (message) => problems.push(`${url}: ${message}`);
+  const expected = expectedLinks(served, loaded);
+
+  const { page, errors } = await openHydrated(context, url);
+  try {
+    await page
+      .locator(DRAWER_BUTTON)
+      .and(page.locator(":visible"))
+      .click({ timeout: 5_000 });
+    // Without another published locale the drawer has no switcher to wait for.
+    if (expected.length > 0) {
+      await page
+        .locator(`body > div ${SWITCHER}`)
+        .first()
+        .waitFor({ timeout: 5_000 })
+        .catch(() => {});
+    }
+    const problem = drawerSwitcherProblem({
       expected,
-      served: servedLinks,
-      hydrated: hydratedLinks,
-    }).forEach(fail);
+      rendered: (await renderedLinks(page)).drawer,
+    });
+    if (problem !== null) {
+      fail(problem);
+    }
     for (const error of errors) {
       fail(`React reported an error: ${error.split("\n")[0]}`);
     }
@@ -234,15 +340,19 @@ async function checkPage(context, served, loaded) {
 }
 
 let loadedPages = 0;
+let openedDrawers = 0;
 const browser = await chromium.launch();
 try {
-  const context = await browser.newContext({
-    viewport: { width: 1440, height: 900 },
-  });
+  const context = await browser.newContext({ viewport: DESKTOP });
+  const mobile = await browser.newContext({ viewport: MOBILE });
   for (const served of sites) {
     for (const loaded of pagesOf(served)) {
       await checkPage(context, served, loaded);
       loadedPages++;
+      if (loaded.status === 404) {
+        await checkDrawer(mobile, served, loaded);
+        openedDrawers++;
+      }
     }
   }
 } finally {
@@ -259,5 +369,5 @@ if (problems.length > 0) {
   process.exit(1);
 }
 console.log(
-  `[i18n] ${loadedPages} pages of ${baseUrl.origin} hydrate to what was prerendered (${sites.map((served) => `"${served.site.locale}"`).join(", ")}).`,
+  `[i18n] ${loadedPages} pages of ${baseUrl.origin} hydrate to what was prerendered, and the navigation drawer of ${openedDrawers} 404 documents links to the other site (${sites.map((served) => `"${served.site.locale}"`).join(", ")}).`,
 );

@@ -9,12 +9,18 @@ on:
       - .github/workflows/publish-website.yml
       - website/**
       - src/Mocha/src/mocha-visualizer/**
+  # A change of a repository variable starts no run. Run the workflow by hand
+  # after NEXT_PUBLIC_PUBLISH_ZH_CN or NEXT_PUBLIC_ALGOLIA_INDEX_ZH_CN changed,
+  # to publish or to take down what the variable controls.
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   build-and-deploy:
+    # A run that is started by hand deploys main and nothing else.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
     # The site is resolved from these variables by the build and by every step
     # after it, so they are set for the whole job.

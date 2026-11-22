@@ -6,6 +6,7 @@ import { Typography } from "@/src/design-system/Typography";
 import { compileDoc } from "@/src/helpers/compileDoc";
 import { pageMetadata } from "@/src/helpers/pageMetadata";
 import { readFrontmatter } from "@/src/helpers/readFrontmatter";
+import { CONTENT_DIRECTORY, documentRoute } from "@/src/i18n/documents.mjs";
 import { RouteBody } from "@/src/i18n/RouteBody";
 
 /**
@@ -17,10 +18,16 @@ import { RouteBody } from "@/src/i18n/RouteBody";
  * (e.g. `legal/privacy-policy.md`).
  */
 export function createStaticPage(relPath: string) {
-  const absPath = path.join(process.cwd(), "content", relPath);
-  // The content tree mirrors the route tree (minus route groups), so the URL
-  // path is the relative content path without its `.md` extension.
-  const pagePath = `/${relPath.replace(/\.md$/, "")}`;
+  const absPath = path.join(process.cwd(), CONTENT_DIRECTORY, relPath);
+  // The route of the page is the one the file is the document of, so the
+  // translation status of that route is the one of this file.
+  const route = documentRoute(`${CONTENT_DIRECTORY}/${relPath}`);
+  if (route === null) {
+    throw new Error(
+      `Static page "${relPath}" is no document of a route (src/i18n/documents.mjs).`,
+    );
+  }
+  const pagePath: string = route;
 
   async function generateMetadata(): Promise<Metadata> {
     const { title, description } = readFrontmatter(absPath);

@@ -8,14 +8,14 @@ type SecondaryLink = {
   label: "docs" | "productDocs" | "blog" | "comparison";
 };
 
-type NotFoundContentProps = {
+interface NotFoundContentProps {
   /**
    * Optional context-aware link rendered next to "Take me home" (e.g. the docs
    * index or a specific product). Rendered on the server so it is present in the
    * static HTML with no layout shift.
    */
-  secondary?: SecondaryLink | null;
-};
+  readonly secondary?: SecondaryLink | null;
+}
 
 /**
  * Shared 404 body. Used by the global `not-found` page and by the per-section

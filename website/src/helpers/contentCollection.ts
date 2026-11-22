@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { findAuthorProfile } from "@/src/data/authors";
+import { DATED_STEM, routeDocument } from "@/src/i18n/documents.mjs";
 import { reachableImageSrc } from "@/src/image-optimization/manifest";
 import { routeLanguage } from "@/src/i18n/translated";
 import { readFrontmatter } from "./readFrontmatter";
@@ -65,10 +66,8 @@ export type ArticleSummary = {
   lang?: string;
 };
 
-const DATED_STEM_RE = /^(\d{4})-(\d{2})-(\d{2})-(.+)$/;
-
 export function parseDatedStem(stem: string): DatedStem | null {
-  const match = DATED_STEM_RE.exec(stem);
+  const match = DATED_STEM.exec(stem);
   if (!match) {
     return null;
   }
@@ -180,22 +179,13 @@ export function resolveCollectionFile(
   collection: ContentCollection,
   slug: string[],
 ): string | null {
-  if (slug.length !== 1) {
-    return null;
-  }
-  const stem = slug[0];
-  if (!parseCollectionStem(collection, stem)) {
-    return null;
-  }
-  const candidates = [
-    `${stem}.md`,
-    `${stem}.mdx`,
-    `${stem}/${stem}.md`,
-    `${stem}/${stem}.mdx`,
-  ];
-  return (
-    candidates.find((c) => fs.existsSync(path.join(collection.root, c))) ?? null
+  const document = routeDocument(
+    `${collection.basePath}/${slug.join("/")}`,
+    process.cwd(),
   );
+  return document === null
+    ? null
+    : path.relative(collection.root, path.join(process.cwd(), document));
 }
 
 /**

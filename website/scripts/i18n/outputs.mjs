@@ -6,6 +6,7 @@ import path from "node:path";
 import {
   DEFAULT_LOCALE,
   SHARED_PUBLIC_DIRECTORIES,
+  SHARED_PUBLIC_FILES,
 } from "../../src/i18n/config.mjs";
 
 const require = createRequire(import.meta.url);
@@ -27,11 +28,22 @@ export function loadEnvironment(projectRoot, development) {
   loadEnvConfig(projectRoot, development, { info() {}, error: console.error });
 }
 
+/** Default port of each locale's dev server. */
+const DEV_PORTS = { en: "3002", "zh-cn": "3003" };
+
 /**
- * Port of each locale's dev server. Every dev server knows both, so the
- * language switcher of one links to the other.
+ * Port of each locale's dev server: `DEV_PORT_EN` and `DEV_PORT_ZH_CN`, or
+ * the defaults. Both dev servers read the same two variables, so the
+ * language switcher of one links to the other on whatever ports they run.
+ *
+ * @returns {Record<import("../../src/i18n/config.mjs").Locale, string>}
  */
-const DEV_PORTS = { en: 3002, "zh-cn": 3003 };
+export function devPorts(environment = process.env) {
+  return {
+    en: environment.DEV_PORT_EN || DEV_PORTS.en,
+    "zh-cn": environment.DEV_PORT_ZH_CN || DEV_PORTS["zh-cn"],
+  };
+}
 
 /**
  * What the dev server of a locale runs with: its port and the variables that
@@ -41,13 +53,13 @@ const DEV_PORTS = { en: 3002, "zh-cn": 3003 };
  * advertises Chinese only when the switch is on.
  *
  * @param {import("../../src/i18n/config.mjs").Locale} locale
- * @param {string} [port] Port that replaces the one of this locale's server.
+ * @param {Record<import("../../src/i18n/config.mjs").Locale, string>} [ports]
+ *   Port of each locale's dev server, see {@link devPorts}.
  * @returns {{ port: string, variables: Record<string, string> }}
  */
-export function devEnvironment(locale, port) {
-  const ports = { ...DEV_PORTS, ...(port ? { [locale]: port } : {}) };
+export function devEnvironment(locale, ports = devPorts()) {
   return {
-    port: String(ports[locale]),
+    port: ports[locale],
     variables: {
       NEXT_PUBLIC_SITE_LOCALE: locale,
       NEXT_PUBLIC_SITE_URL: `http://localhost:${ports.en}`,
@@ -121,12 +133,14 @@ export function finishPrefixedSite(projectRoot, site) {
   const siteRoot = path.join(projectRoot, site.outputDirectory);
   const publicRoot = path.join(projectRoot, "public");
   for (const entry of fs.readdirSync(publicRoot, { withFileTypes: true })) {
-    if (
-      entry.isDirectory() &&
-      !SHARED_PUBLIC_DIRECTORIES.includes(entry.name)
-    ) {
+    const [inventory, name] = entry.isDirectory()
+      ? [SHARED_PUBLIC_DIRECTORIES, "SHARED_PUBLIC_DIRECTORIES"]
+      : [SHARED_PUBLIC_FILES, "SHARED_PUBLIC_FILES"];
+    // A hidden file (`.DS_Store`) is no file of the site and is only removed.
+    const hidden = entry.isFile() && entry.name.startsWith(".");
+    if (!hidden && !inventory.includes(entry.name)) {
       throw new Error(
-        `public/${entry.name} is not listed in SHARED_PUBLIC_DIRECTORIES ` +
+        `public/${entry.name} is not listed in ${name} ` +
           `(src/i18n/config.mjs). Add it, so URLs into it resolve at the root of the origin.`,
       );
     }

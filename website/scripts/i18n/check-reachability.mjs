@@ -19,7 +19,8 @@
 // Search asks Algolia, so it is checked on its own. With a Chinese index
 // (NEXT_PUBLIC_ALGOLIA_APP_ID, NEXT_PUBLIC_ALGOLIA_API_KEY and
 // NEXT_PUBLIC_ALGOLIA_INDEX_ZH_CN, as for the build) the modal opens, takes a
-// query and closes on Escape while the request of the query is still open.
+// query, says in Chinese that search did not answer once the deadline of the
+// query has passed while the request is still open, and closes on Escape.
 // Without one the site has no search button and the shortcuts open nothing.
 //
 // The site and its URLs come from the environment, as for the build. Without
@@ -32,6 +33,7 @@ import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import {
+  RESTRICTED_SEARCH_DEADLINE,
   readEnvironment,
   resolveSite,
   resolveSiteUrls,
@@ -52,6 +54,10 @@ const LOAD_TIMEOUT = 5_000;
 const SETTLE_TIME = 2_000;
 const SEARCH_HOSTS = /(^|\.)(algolia\.net|algolianet\.com)$/;
 const SEARCH_MODAL = ".DocSearch-Container";
+// The modal has no screen of its own for a query that failed. The one for a
+// query without hits states the failure.
+const SEARCH_FAILURE = ".DocSearch-NoResults .DocSearch-Title";
+const SEARCH_STRINGS = "src/components/Search.strings.zh-cn.ts";
 // The string sets of the components that render a search button.
 const SEARCH_LABELS = [
   "src/components/Header.strings.zh-cn.ts",
@@ -258,8 +264,9 @@ async function checkPage(context, route) {
 }
 
 /**
- * With an index, search opens, takes a query and closes while the request of
- * the query is open. Without one the site offers no search.
+ * With an index, search opens, takes a query, says that it failed once the
+ * deadline has passed while the request of the query is open, and closes.
+ * Without one the site offers no search.
  *
  * @param {import("playwright").BrowserContext} context
  */
@@ -309,8 +316,25 @@ async function checkSearch(context) {
     await button.click();
     await page.locator(SEARCH_MODAL).waitFor({ timeout: LOAD_TIMEOUT });
     await page.keyboard.type("graphql");
-    // The query is sent after a pause in typing.
-    await page.waitForTimeout(SETTLE_TIME);
+    const searchStrings = path.join(PROJECT_ROOT, SEARCH_STRINGS);
+    const { unanswered } = await loadStrings(
+      searchStrings,
+      fs.readFileSync(searchStrings, "utf8"),
+    );
+    const expected = `${unanswered} "graphql"`;
+    // While the query is open the screen says that nothing was found. The
+    // query gives up at its deadline although no host has answered, and the
+    // screen then says so.
+    const title = page.locator(SEARCH_FAILURE);
+    await title
+      .getByText(expected, { exact: true })
+      .waitFor({ timeout: SETTLE_TIME + RESTRICTED_SEARCH_DEADLINE })
+      .catch(async () => {
+        const shown = await title.textContent().catch(() => null);
+        fail(
+          `an unanswered query shows ${shown === null ? "no message" : JSON.stringify(shown)} after ${RESTRICTED_SEARCH_DEADLINE / 1000} seconds, expected ${JSON.stringify(expected)}.`,
+        );
+      });
     if (!requested.some((host) => SEARCH_HOSTS.test(host))) {
       fail("typing a query asks no Algolia host, so nothing was held open.");
     }
@@ -363,6 +387,6 @@ if (problems.length > 0) {
 console.log(
   `[i18n] ${routes.length} pages of the "${LOCALE}" site at ${urlOf("/")} load within ${LOAD_TIMEOUT / 1000} seconds, without an error, a layout shift or a request to another host. ` +
     (searchConfigured
-      ? "Search opens and closes while Algolia does not answer."
+      ? `Search says within ${RESTRICTED_SEARCH_DEADLINE / 1000} seconds that Algolia does not answer, and closes.`
       : "The site has no index and offers no search."),
 );

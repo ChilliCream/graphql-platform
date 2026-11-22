@@ -420,9 +420,16 @@ async function checkPublished(projectRoot, english, site, noindex) {
           `the page is not translated and shows ${notices} notices, expected 1.`,
         );
       }
-      if (page.querySelector(`body [lang="${ENGLISH_TAG}"]`) === null) {
+      // The element `RouteBody` puts around the English body. Any other
+      // element in English, such as a link of the language switcher, does
+      // not stand for it.
+      const bodies = page.querySelectorAll("[data-untranslated-body]");
+      if (
+        bodies.length !== 1 ||
+        bodies[0].getAttribute("lang") !== ENGLISH_TAG
+      ) {
         fail(
-          `the page is not translated and its body has no element with lang="${ENGLISH_TAG}".`,
+          `the page is not translated and its body is not in one element with data-untranslated-body and lang="${ENGLISH_TAG}".`,
         );
       }
       if (canonical !== englishCanonical) {

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { AUTHOR_PROFILES, type AuthorProfile } from "@/src/data/authors";
+import { VIDEO_STEM } from "@/src/i18n/documents.mjs";
 import { RESTRICTED_NETWORK } from "@/src/i18n/locale";
 import { routeLanguage } from "@/src/i18n/translated";
 import { getOptimizedImage } from "@/src/image-optimization/manifest";
@@ -11,7 +12,6 @@ export const VIDEOS_PATH = "/videos";
 export const CHILLICREAM_TV_CHANNEL_URL =
   "https://www.youtube.com/@chillicreamtv";
 
-const STEM_RE = /^(\d{4})-(\d{2})-(\d{2})-[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const YOUTUBE_ID_RE = /^[A-Za-z0-9_-]{11}$/;
 const UPLOAD_DATE_RE =
   /^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
@@ -97,10 +97,6 @@ export function videoUrl(stem: string): string {
   return `${VIDEOS_PATH}/${stem}`;
 }
 
-export function youtubeWatchUrl(youtubeId: string): string {
-  return `https://www.youtube.com/watch?v=${youtubeId}`;
-}
-
 /**
  * URL of the video's poster image for metadata: the self-hosted copy when the
  * image pipeline produced one. Otherwise it is YouTube's always-available
@@ -159,7 +155,7 @@ export function listVideoTags(videos: readonly VideoSummary[]): string[] {
 
 function readVideo(fileName: string): Omit<VideoSummary, "episode"> {
   const stem = fileName.slice(0, -".md".length);
-  const match = STEM_RE.exec(stem);
+  const match = VIDEO_STEM.exec(stem);
   if (!match) {
     return invalid(
       fileName,

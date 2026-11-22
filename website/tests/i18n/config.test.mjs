@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import {
   LOCALES,
   SHARED_PUBLIC_DIRECTORIES,
+  SHARED_PUBLIC_FILES,
   isSharedPublicPath,
   resolveLink,
   resolveSearchUrls,
@@ -139,6 +140,10 @@ test("paths into public/ are shared, page paths are not", () => {
   assert.equal(isSharedPublicPath("/_optimized/images/a.avif"), true);
   assert.equal(isSharedPublicPath("/docs/fusion"), false);
   assert.equal(isSharedPublicPath("/"), false);
+  // A file at the top of public/, also with a query or a fragment.
+  assert.equal(isSharedPublicPath(`/${SHARED_PUBLIC_FILES[0]}`), true);
+  assert.equal(isSharedPublicPath(`/${SHARED_PUBLIC_FILES[0]}?v=1#top`), true);
+  assert.equal(isSharedPublicPath("/robots.txt"), false);
 });
 
 test("every directory of public/ is listed as shared", () => {
@@ -151,6 +156,16 @@ test("every directory of public/ is listed as shared", () => {
     directories.filter((name) => !SHARED_PUBLIC_DIRECTORIES.includes(name)),
     [],
   );
+});
+
+test("the files at the top of public/ are the ones listed as shared", () => {
+  // A hidden file (`.DS_Store`) is no file of the site.
+  const files = fs
+    .readdirSync(PUBLIC_ROOT, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && !entry.name.startsWith("."))
+    .map((entry) => entry.name);
+
+  assert.deepEqual(files.sort(), [...SHARED_PUBLIC_FILES].sort());
 });
 
 test("authored links resolve to pages, shared files and external targets", () => {
@@ -171,6 +186,10 @@ test("authored links resolve to pages, shared files and external targets", () =>
       "https://github.com/ChilliCream/graphql-platform",
       "//cdn.example/a.js",
       "mailto:contact@chillicream.com",
+      "//chillicream.com/docs/nitro",
+      "//www.chillicream.com/images/blog/a.png",
+      "//staging.example/pricing",
+      `/${SHARED_PUBLIC_FILES[0]}`,
     ].map((href) => resolveLink(href, site)),
     [
       { kind: "page", href: "/docs/nitro#apis" },
@@ -185,6 +204,11 @@ test("authored links resolve to pages, shared files and external targets", () =>
       },
       { kind: "external", href: "//cdn.example/a.js" },
       { kind: "external", href: "mailto:contact@chillicream.com" },
+      // A protocol-relative URL on the site leads into it like an absolute one.
+      { kind: "page", href: "/docs/nitro" },
+      { kind: "file", href: "/images/blog/a.png" },
+      { kind: "page", href: "/pricing" },
+      { kind: "file", href: `/${SHARED_PUBLIC_FILES[0]}` },
     ],
   );
 });

@@ -11,8 +11,10 @@ import { useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
+  type ComponentProps,
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
@@ -21,10 +23,16 @@ import { sendAnalyticsEvent } from "@/src/helpers/analytics";
 import { SearchIcon } from "@/src/icons/Search";
 import {
   DEFAULT_LOCALE,
+  RESTRICTED_SEARCH_DEADLINE,
   resolveSearchUrls,
   searchHitPath,
 } from "@/src/i18n/config.mjs";
-import { LOCALE, type Locale, textLanguage } from "@/src/i18n/locale";
+import {
+  LOCALE,
+  type Locale,
+  RESTRICTED_NETWORK,
+  textLanguage,
+} from "@/src/i18n/locale";
 import strings from "./Search.strings";
 
 // The DocSearch modal (and its ~120 KB of JS plus CSS) is code-split into its
@@ -40,6 +48,9 @@ import strings from "./Search.strings";
 // module ourselves during idle and keeping the resolved component, the first
 // open renders it synchronously, exactly like the working re-open.
 type SearchModalComponent = (typeof import("./SearchModal"))["default"];
+type SearchClient = Parameters<
+  NonNullable<ComponentProps<SearchModalComponent>["transformSearchClient"]>
+>[0];
 
 let loadedModal: SearchModalComponent | null = null;
 let modalImport: Promise<SearchModalComponent> | undefined;
@@ -78,6 +89,59 @@ type ProductSearchHit = Pick<DocSearchHit, "url" | "hierarchy">;
  */
 function hitPath(url: string): string | null {
   return searchHitPath(url, LOCALE, CRAWLED_URLS);
+}
+
+/**
+ * The search client with a deadline on every query. A blocked host never
+ * answers, and the client would wait for each of its hosts in turn. A query
+ * that is not answered in time ends without hits, and `onSettled` learns
+ * whether the latest query was answered, so the modal can say that search
+ * failed where it would say that nothing was found.
+ */
+function withDeadline(
+  client: SearchClient,
+  onSettled: (answered: boolean) => void,
+): SearchClient {
+  type Search = SearchClient["search"];
+  let latest = 0;
+  const search = ((...args: Parameters<Search>) => {
+    const query = ++latest;
+    const settle = (answered: boolean) => {
+      if (query === latest) {
+        onSettled(answered);
+      }
+    };
+    const [params] = args;
+    const requests = Array.isArray(params) ? params : params.requests;
+    return new Promise((resolve, reject) => {
+      // An answer that arrives after the deadline is dropped: the modal has
+      // shown the failure of this query already.
+      let expired = false;
+      const deadline = setTimeout(() => {
+        expired = true;
+        settle(false);
+        resolve({ results: requests.map(() => ({ hits: [] })) });
+      }, RESTRICTED_SEARCH_DEADLINE);
+      client
+        .search(...args)
+        .then(
+          (response) => {
+            if (!expired) {
+              settle(true);
+              resolve(response);
+            }
+          },
+          (error: unknown) => {
+            if (!expired) {
+              settle(false);
+              reject(error);
+            }
+          },
+        )
+        .finally(() => clearTimeout(deadline));
+    });
+  }) as Search;
+  return { ...client, search };
 }
 
 function getProduct(hit: ProductSearchHit): string {
@@ -207,6 +271,27 @@ function ConfiguredSearch({
     useState<SearchModalComponent | null>(() => loadedModal);
   const router = useRouter();
   const searchButtonRef = useRef<HTMLButtonElement>(null);
+  // Whether the latest query of a site on a restricted network was answered.
+  const [answered, setAnswered] = useState(true);
+  const transformSearchClient = useCallback(
+    (client: SearchClient) => withDeadline(client, setAnswered),
+    [],
+  );
+  // The modal has no screen of its own for a query that failed, so the one
+  // for a query without hits says so.
+  const translations = useMemo(
+    () =>
+      answered
+        ? strings.modal
+        : {
+            ...strings.modal,
+            noResultsScreen: {
+              ...strings.modal.noResultsScreen,
+              noResultsText: strings.unanswered,
+            },
+          },
+    [answered],
+  );
 
   // Prefetch and resolve the modal once the page is idle so the first tap can
   // mount it synchronously and focus the input within the gesture's turn (see
@@ -272,17 +357,23 @@ function ConfiguredSearch({
               apiKey={API_KEY!}
               indices={[INDEX_NAME!]}
               placeholder={strings.placeholder}
-              translations={strings.modal}
+              translations={translations}
               hitComponent={Hit}
               transformItems={transformHits}
+              transformSearchClient={
+                RESTRICTED_NETWORK ? transformSearchClient : undefined
+              }
+              // The modal shows stored hits without `transformItems`. The
+              // site an index of another locale is crawled from is
+              // configured and can move, which leaves stored hits of the
+              // old site behind, so such a site stores none.
+              disableUserPersonalization={LOCALE !== DEFAULT_LOCALE}
               initialScrollY={initialScrollY}
               onClose={onClose}
               navigator={{
                 navigate({ itemUrl }) {
                   const path = hitPath(itemUrl);
-                  if (path === null) {
-                    window.location.assign(itemUrl);
-                  } else {
+                  if (path !== null) {
                     router.push(path);
                   }
                 },
@@ -297,9 +388,9 @@ function ConfiguredSearch({
 
 function Hit({ hit, children }: HitProps) {
   const to = hitPath(hit.url);
-  // A stored hit that is not a page of this site keeps the link to its URL.
+  // A hit that is not a page of this site is shown without a link.
   if (to === null) {
-    return <a href={hit.url}>{children}</a>;
+    return <>{children}</>;
   }
   return (
     <Link

@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { translatedFile } from "@/src/i18n/translated";
 import { formatDate } from "./formatDate";
 
 const DISPLAY_DATE_OPTIONS: Intl.DateTimeFormatOptions = {
@@ -39,16 +40,26 @@ function loadManifest(): Record<string, Entry> {
 }
 
 /**
- * Returns the raw last-commit date for a file, or `undefined` if the generated
- * manifest has no record of it. Used by callers (e.g. sitemap generation) that
- * want to fall back to filesystem mtime when git attribution is unavailable.
+ * The manifest entry of the file a page renders for a content file: its
+ * translation in this build's locale when there is one, the file itself
+ * otherwise. A translated page then has the date and the author of the last
+ * change to its own text.
+ */
+function renderedEntry(absoluteFilePath: string): Entry | undefined {
+  const rendered = translatedFile(absoluteFilePath) ?? absoluteFilePath;
+  return loadManifest()[path.relative(WEBSITE_ROOT, rendered)];
+}
+
+/**
+ * Returns the raw last-commit date for the file a page renders (see
+ * `renderedEntry`), or `undefined` if the generated manifest has no record of
+ * it. Used by callers (e.g. sitemap generation) that want to fall back to
+ * filesystem mtime when git attribution is unavailable.
  */
 export async function getLastModifiedFromGit(
   absoluteFilePath: string,
 ): Promise<Date | undefined> {
-  const manifest = loadManifest();
-  const key = path.relative(WEBSITE_ROOT, absoluteFilePath);
-  const entry = manifest[key];
+  const entry = renderedEntry(absoluteFilePath);
   if (!entry) {
     return undefined;
   }
@@ -59,9 +70,7 @@ export async function getLastModifiedFromGit(
 export async function getGitMetadata(
   absoluteFilePath: string,
 ): Promise<GitMetadata | undefined> {
-  const manifest = loadManifest();
-  const key = path.relative(WEBSITE_ROOT, absoluteFilePath);
-  const entry = manifest[key];
+  const entry = renderedEntry(absoluteFilePath);
 
   if (!entry) {
     return undefined;

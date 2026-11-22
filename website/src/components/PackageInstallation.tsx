@@ -8,17 +8,17 @@ import { textLanguage } from "@/src/i18n/locale";
 import { Rich } from "@/src/i18n/Rich";
 import strings from "./PackageInstallation.strings";
 
-type Props = {
-  packageName?: string;
-  packagename?: string;
-  external?: boolean;
-};
+interface PackageInstallationProps {
+  readonly packageName?: string;
+  readonly packagename?: string;
+  readonly external?: boolean;
+}
 
 export function PackageInstallation({
   packageName,
   packagename,
   external,
-}: Props) {
+}: PackageInstallationProps) {
   const name = packageName ?? packagename ?? "";
   const code = (children: ReactNode) => <InlineCode>{children}</InlineCode>;
 

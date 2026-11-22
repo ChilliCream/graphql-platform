@@ -372,11 +372,23 @@ npm run dev:zh-cn
    with the translation.
 3. `npm run i18n:check` lists what is current, stale and missing, and fails on a
    translation that is malformed or orphaned. It names the file and the rule.
-4. `npm run dev:zh-cn` serves the Chinese site at `http://localhost:3003`
-   (`PORT=<n> npm run dev:zh-cn` moves it). It runs next to `npm run dev`, and a
-   translation that is added or edited shows on the next request. With
-   `NEXT_PUBLIC_PUBLISH_ZH_CN=true`, the language switcher of `npm run dev`
-   leads to it.
+4. `npm run dev:zh-cn` serves the Chinese site at `http://localhost:3003`. It
+   runs next to `npm run dev`, and a translation that is added or edited shows
+   on the next request. With `NEXT_PUBLIC_PUBLISH_ZH_CN=true`, the language
+   switcher of `npm run dev` leads to it. `DEV_PORT_EN` and `DEV_PORT_ZH_CN`
+   move the two servers. Set both for both commands, in the shell or in
+   `.env.development.local`, so each server links to the other:
+   `DEV_PORT_EN=3110 DEV_PORT_ZH_CN=3111 npm run dev:zh-cn`.
+5. Format the files of your task and nothing else, for example
+   `npx prettier --write content-zh-cn/docs/nitro/environments.md`. Do not run
+   `npm run format` in a translation task: it rewrites the whole checkout, the
+   files other tasks are working on included.
+
+To resume a translation that was interrupted, run `i18n:start` for its source
+again. It prints the path of the snapshot and says whether the file is still
+untranslated (strings marked `// untranslated`, an English body or English
+titles). A translation records the hash of its source from the start, so a
+current hash does not mean the work is done.
 
 To update a translation that `i18n:check` lists as stale, run `i18n:start` for
 its source again. It does not touch the translation. It prints the diff of the
@@ -410,8 +422,16 @@ Markdown:
 - Keep link targets and image paths exactly as they are in the English file,
   with their fragment. They resolve as if the translation sat at the English
   path. Translate the link text and the alternative text. `i18n:check` fails
-  for a fragment that is no heading id of the document the link leads to. When
-  the English link is the one that is wrong, repair it in both files.
+  for a fragment that is no heading id of the page the link leads to, which is
+  the translation of that page when it has one. When the English link is the
+  one that is wrong, repair it in both files. A fragment that is missing only
+  because the translation of the target is stale is listed as a broken link
+  and fails nothing: it works again once that translation is updated.
+- A link to another document is a relative link to its Markdown file, in every
+  collection (`../comparison/graphql-federation-vs-bff.md`), or the
+  root-relative route. A link into the site that is written as an absolute URL
+  (`https://chillicream.com/docs/nitro`) is checked like its path, and an
+  image path into `public/` has to name a file that exists.
 - Keep the marker at the end of every heading: `# 参数 {/* #arguments */}`. It
   is the id of the section, so anchors that work on the English page work on the
   Chinese page. Never derive an id from the translated text.
@@ -437,6 +457,10 @@ changed is stale and stays in use until a translator updates it.
   `npm run i18n:pin -- content/docs/nitro/workspaces.md`. It writes the id of
   the heading into the file, and `i18n:check` fails until it has run. A commit
   that only writes ids does not change the date or the author the page shows.
+  The new heading never gets an id the translation still answers for a section
+  that is gone, so do not remove a marker to have it written again: restore it
+  from the history. A heading without a letter or a digit (`## ++`) needs an id
+  written by hand.
 - When you change the text of a heading that carries an id
   (`# Arguments {/* #arguments */}`), keep the id. To change an id, write the
   new one first and keep the old one as an alias.
@@ -449,6 +473,10 @@ changed is stale and stays in use until a translator updates it.
 - When you remove a file under `content/`, or move or remove one under
   `public/`, repair the links and image paths to it in `content-zh-cn/` in the
   same commit. Paths are the same in both trees, and the build names the file.
+- A new file or directory at the top of `public/` is added to
+  `SHARED_PUBLIC_FILES` or `SHARED_PUBLIC_DIRECTORIES` in
+  `src/i18n/config.mjs`. The Chinese build and `npm run test:i18n` fail until
+  it is.
 - A change that adds a string set of the chrome adds it to `CHROME_STRING_SETS`
   in `src/i18n/translations.mjs` and creates its Chinese file with
   `npm run i18n:start -- <file>`. The file starts with the English texts marked

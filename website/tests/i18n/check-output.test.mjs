@@ -14,7 +14,9 @@ const STANDALONE = { ...PREFIXED, zhCnUrl: "https://chillicream.cn" };
 const STRINGS = 'export default {\n  title: "Title",\n};\n';
 const DOCUMENT = "---\ntitle: Title\n---\n\nBody\n";
 const NOTICE = "<p data-translation-notice>尚未翻译</p>";
-const ENGLISH_BODY = '<div lang="en">Body</div>';
+const ENGLISH_BODY = '<div lang="en" data-untranslated-body>Body</div>';
+const ENGLISH_SWITCHER =
+  '<a lang="en" hrefLang="en" data-language-switcher href="https://chillicream.com/pricing">English</a>';
 const REDIRECT =
   '<!DOCTYPE html><html id="__next_error__"><head></head><body><script>"NEXT_REDIRECT;replace;/platform/release-safety;308;"</script></body></html>';
 
@@ -408,11 +410,39 @@ test("a page that is not translated needs the notice, an English body and the En
     "/: the page has no canonical link, or more than one.",
     '/pricing: <html lang> is "en", expected "zh-CN".',
     "/pricing: the page is not translated and shows 0 notices, expected 1.",
-    '/pricing: the page is not translated and its body has no element with lang="en".',
+    '/pricing: the page is not translated and its body is not in one element with data-untranslated-body and lang="en".',
     "/pricing: the page is not translated and its canonical URL is https://chillicream.com/zh-cn/pricing, expected https://chillicream.com/pricing.",
     '/pricing: the page is not translated and is listed in the "zh-cn" sitemap.',
     "/pricing/plans: the page is not translated and shows 2 notices, expected 1.",
     "/pricing/plans: the page is not translated and its canonical URL is https://chillicream.com/pricing/plans, expected https://chillicream.com/pricing.",
+  ]);
+});
+
+test("the English link of the language switcher does not stand for the English body", async () => {
+  const problem =
+    'the page is not translated and its body is not in one element with data-untranslated-body and lang="en".';
+  const problems = await checkOutput(
+    project({
+      ...PREFIXED_OUTPUT,
+      // The body lost its language, and the switcher still has its own.
+      "out/zh-cn/pricing.html": untranslatedPage(
+        "https://chillicream.com/pricing",
+        {
+          body: `${ENGLISH_SWITCHER}${NOTICE}<div data-untranslated-body>Body</div>`,
+        },
+      ),
+      // The body lost the element around it.
+      "out/zh-cn/pricing/plans.html": untranslatedPage(
+        "https://chillicream.com/pricing",
+        { body: `${ENGLISH_SWITCHER}${NOTICE}<div>Body</div>` },
+      ),
+    }),
+    PREFIXED,
+  );
+
+  assert.deepEqual(problems, [
+    `/pricing: ${problem}`,
+    `/pricing/plans: ${problem}`,
   ]);
 });
 

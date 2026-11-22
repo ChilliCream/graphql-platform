@@ -30,8 +30,8 @@ import {
   topicLabel,
   VIDEOS_PATH,
   videoPosterUrl,
-  youtubeWatchUrl,
 } from "@/src/helpers/videos";
+import { youtubeWatchUrl } from "@/src/helpers/youtube";
 import { ArrowLeftIcon } from "@/src/icons/ArrowLeft";
 import { BranchIcon } from "@/src/icons/BranchIcon";
 import { YouTubeIcon } from "@/src/icons/YouTube";

@@ -71,6 +71,14 @@ export const LOCALES = Object.freeze({
 });
 
 /**
+ * Milliseconds a search query of a site on a restricted network waits for
+ * an answer before the modal says that search did not answer. The search
+ * client would otherwise try each of its hosts in turn with a timeout of its
+ * own.
+ */
+export const RESTRICTED_SEARCH_DEADLINE = 5_000;
+
+/**
  * Language tag of the texts an element renders in a build of `locale`, for
  * its `lang` attribute: the tag of the locale when one of the texts is
  * written in its script, the English tag otherwise. `undefined` in the
@@ -103,6 +111,15 @@ export const SHARED_PUBLIC_DIRECTORIES = Object.freeze([
 ]);
 
 /**
+ * Files at the top of `public/`. With {@link SHARED_PUBLIC_DIRECTORIES} this
+ * is the inventory of `public/` that link validation, link resolution and the
+ * cleanup of a site under a prefix share.
+ */
+export const SHARED_PUBLIC_FILES = Object.freeze([
+  "9609c75d0e404670b8d4f4ce7d70f871.txt",
+]);
+
+/**
  * @param {unknown} value
  * @returns {value is Locale}
  */
@@ -117,8 +134,10 @@ export function isLocale(value) {
  * @param {string} path
  */
 export function isSharedPublicPath(path) {
-  return SHARED_PUBLIC_DIRECTORIES.some((directory) =>
-    path.startsWith(`/${directory}/`),
+  return (
+    SHARED_PUBLIC_DIRECTORIES.some((directory) =>
+      path.startsWith(`/${directory}/`),
+    ) || SHARED_PUBLIC_FILES.includes(path.split(/[?#]/, 1)[0].slice(1))
   );
 }
 
@@ -176,33 +195,57 @@ export const SOURCE_ORIGINS = Object.freeze([
 ]);
 
 /**
+ * The root-relative path a link target has inside the site it was written
+ * for, with its query and fragment, or `null` for a target outside of it. A
+ * root-relative path is one already. An absolute HTTP(S) URL counts when its
+ * origin is one of `origins`, and a protocol-relative URL (`//host/path`)
+ * when it is with either protocol.
+ *
+ * @param {string} href
+ * @param {readonly string[]} [origins]
+ * @returns {string | null}
+ */
+export function sitePath(href, origins = SOURCE_ORIGINS) {
+  if (href.startsWith("/") && !href.startsWith("//")) {
+    return href;
+  }
+  const candidates = href.startsWith("//")
+    ? [`https:${href}`, `http:${href}`]
+    : /^https?:\/\//i.test(href)
+      ? [href]
+      : [];
+  for (const candidate of candidates) {
+    let url;
+    try {
+      url = new URL(candidate);
+    } catch {
+      return null;
+    }
+    if (origins.includes(url.origin)) {
+      return `${url.pathname}${url.search}${url.hash}`;
+    }
+  }
+  return null;
+}
+
+/**
  * Classifies a link target that was written for the English site, so a site
  * in another locale can address its own page or the shared file instead. An
- * absolute URL on the English origin or on one of {@link SOURCE_ORIGINS}
- * counts as a link into the site.
+ * absolute or protocol-relative URL on the English origin or on one of
+ * {@link SOURCE_ORIGINS} counts as a link into the site.
  *
  * @param {string} href
  * @param {Site} site
  * @returns {Link}
  */
 export function resolveLink(href, site) {
-  let path = href;
-  if (/^https?:\/\//i.test(href)) {
-    let url;
-    try {
-      url = new URL(href);
-    } catch {
-      return { kind: "external", href };
-    }
-    const origins = [...SOURCE_ORIGINS, new URL(site.urls.en).origin];
-    if (!origins.includes(url.origin)) {
-      return { kind: "external", href };
-    }
-    path = `${url.pathname}${url.search}${url.hash}`;
-  } else if (!href.startsWith("/") || href.startsWith("//")) {
+  const path = sitePath(href, [
+    ...SOURCE_ORIGINS,
+    new URL(site.urls.en).origin,
+  ]);
+  if (path === null) {
     return { kind: "external", href };
   }
-
   return { kind: isSharedPublicPath(path) ? "file" : "page", href: path };
 }
 

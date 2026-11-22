@@ -3,6 +3,7 @@
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import prettier from "prettier";
+import ts from "typescript";
 import { sourceHash } from "../../src/i18n/translations.mjs";
 
 /** Whether a value of a string set is a nested object of strings. */
@@ -26,23 +27,45 @@ export function flatten(strings, prefix = "") {
 }
 
 /**
- * Whether the text of a translation types its strings against its source,
- * the way `printStringSet` writes it: the type import of the source and
- * `satisfies` on the exported object. The type check then fails for a key
- * that is missing, added or not a string.
+ * Whether a translation types its strings against its source: its default
+ * export is an object literal with `satisfies typeof <name>`, and `<name>`
+ * is the default type import of the source. The type check then fails for a
+ * key that is missing, added or not a string. The syntax tree is inspected,
+ * so formatting and comments do not matter.
  *
  * @param {string} text Text of the translation.
  * @param {string} target Path of the translation.
  */
 export function isTypedAgainstSource(text, target) {
-  const source = path
-    .basename(target)
-    .replace(/\.[^.]+\.ts$/, "")
-    .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(
-    `^import type (\\w+) from "\\./${source}";$[\\s\\S]*^export default \\{[\\s\\S]*^\\} satisfies typeof \\1;$`,
-    "m",
-  ).test(text);
+  // `Footer.strings.zh-cn.ts` is the translation of `./Footer.strings`.
+  const source = `./${path.basename(target).replace(/\.[^.]+\.ts$/, "")}`;
+  const { statements } = ts.createSourceFile(
+    target,
+    text,
+    ts.ScriptTarget.Latest,
+  );
+  const exported = statements.find(
+    (statement) =>
+      ts.isExportAssignment(statement) && !statement.isExportEquals,
+  )?.expression;
+  if (
+    !exported ||
+    !ts.isSatisfiesExpression(exported) ||
+    !ts.isObjectLiteralExpression(exported.expression) ||
+    !ts.isTypeQueryNode(exported.type) ||
+    !ts.isIdentifier(exported.type.exprName)
+  ) {
+    return false;
+  }
+  const name = exported.type.exprName.text;
+  return statements.some(
+    (statement) =>
+      ts.isImportDeclaration(statement) &&
+      statement.importClause?.isTypeOnly === true &&
+      statement.importClause.name?.text === name &&
+      ts.isStringLiteral(statement.moduleSpecifier) &&
+      statement.moduleSpecifier.text === source,
+  );
 }
 
 /**

@@ -307,12 +307,26 @@ test("a string set that is not typed against its source is malformed", async () 
     `// sourceHash: ${sourceHash(STRINGS)}\nexport default {\n${body}};\n`,
     `// sourceHash: ${sourceHash(STRINGS)}\nimport type source from "./Header.strings";\n\nexport default {\n${body}} satisfies typeof source;\n`,
     `// sourceHash: ${sourceHash(STRINGS)}\nimport type source from "./Footer.strings";\n\nexport default {\n${body}} as typeof source;\n`,
+    // The syntax in a comment types nothing.
+    `// sourceHash: ${sourceHash(STRINGS)}\n/*\nimport type source from "./Footer.strings";\n\nexport default {\n} satisfies typeof source;\n*/\nexport default {\n${body}};\n`,
   ]) {
     assert.deepEqual(await problem({ [STRING_SET]: untyped }), {
       file: STRING_SET,
       message,
     });
   }
+});
+
+test("a string set is typed against its source whatever its formatting", async () => {
+  const empty = "export default {};\n";
+  const report = await check({
+    "src/components/Footer.strings.ts": STRINGS,
+    "src/components/Empty.strings.ts": empty,
+    "src/components/Empty.strings.zh-cn.ts": `// sourceHash: ${sourceHash(empty)}\nimport type source from "./Empty.strings";\n\nexport default {} satisfies typeof source;\n`,
+    [STRING_SET]: `// sourceHash: ${sourceHash(STRINGS)}\nimport type english from './Footer.strings'\nexport default { title: "标题", terms: "参见 {year} 年的<link>条款</link>。",\n  links: { home: "首页" } } satisfies typeof english\n`,
+  });
+
+  assert.deepEqual(report.errors, []);
 });
 
 test("a string set that cannot be loaded is malformed", async () => {
@@ -674,7 +688,7 @@ test("a fragment of a translated link names an anchor of the page it leads to", 
         ...SOURCES,
         ...files,
         [TRANSLATED_DOCUMENT]: linking(
-          "[a](#use) [b](#usage) [c](./guide.md#arguments) [d](/pricing#plans) [e](https://example.com/#x) [f][ref]\n\n[ref]: ./guide.md#guide",
+          "[a](#use) [b](#usage) [c](./guide.md#arguments) [d](/pricing#plans) [e](https://example.com/#x) [f][ref] [g](https://chillicream.com/docs/fusion/guide#arguments)\n\n[ref]: ./guide.md#guide",
         ),
       })
     ).errors,
@@ -689,24 +703,28 @@ test("a fragment of a translated link names an anchor of the page it leads to", 
           "# 指南 {/* #guide */}\n\n## 参数 {/* #arguments */}\n",
         ),
         [TRANSLATED_DOCUMENT]: linking(
-          "[a](#uses) [b](./guide.md#argument) [c](./guide.md#arguments)",
+          "[a](#uses) [b](./guide.md#argument) [c](./guide.md#arguments) [d](https://chillicream.com/docs/fusion/guide#made-up)",
         ),
       })
     ).errors,
     [
       {
         file: TRANSLATED_DOCUMENT,
-        message: `The link "#uses" names the anchor #uses, which content/docs/fusion/index.md does not have. ${hint}`,
+        message: `The link "#uses" names the anchor #uses, which the page of content/docs/fusion/index.md does not have. ${hint}`,
       },
       {
         file: TRANSLATED_DOCUMENT,
-        message: `The link "./guide.md#argument" names the anchor #argument, which content/docs/fusion/guide.md does not have. ${hint}`,
+        message: `The link "./guide.md#argument" names the anchor #argument, which the page of content/docs/fusion/guide.md does not have. ${hint}`,
+      },
+      {
+        file: TRANSLATED_DOCUMENT,
+        message: `The link "https://chillicream.com/docs/fusion/guide#made-up" names the anchor #made-up, which the page of content/docs/fusion/guide.md does not have. ${hint}`,
       },
     ],
   );
 });
 
-test("a fragment that only the source or only a stale translation of the target has passes", async () => {
+test("a fragment is checked against the page that is rendered, and a stale target only warns", async () => {
   const guide =
     "---\ntitle: Guide\n---\n\n# Guide {/* #guide */}\n\n## Options {/* #options */}\n";
   const report = await check({
@@ -714,21 +732,58 @@ test("a fragment that only the source or only a stale translation of the target 
     "app/docs/[...slug]/page.tsx": "",
     "content/docs/fusion/guide.md": guide,
     // The translation was made before the source gained #options and lost
-    // #arguments, which it keeps.
+    // #arguments, which it keeps. It is the page a Chinese reader gets.
     "content-zh-cn/docs/fusion/guide.md":
       '---\ntitle: 指南\nsourceHash: "0123456789abcdef"\n---\n\n# 指南 {/* #guide */}\n\n## 参数 {/* #arguments */}\n',
     [TRANSLATED_DOCUMENT]: document({
       body: "# 安装 {/* #setup */}\n\n## 使用 {/* #use #usage */}\n\n[a](./guide.md#options) [b](./guide.md#arguments)\n",
     }),
   });
+  const warning = {
+    file: TRANSLATED_DOCUMENT,
+    message:
+      'The link "./guide.md#options" names the anchor #options, which the stale translation of content/docs/fusion/guide.md does not have yet. The link opens that page at its top until the translation is updated.',
+  };
 
   assert.deepEqual(report.errors, []);
+  assert.deepEqual(report.warnings, [warning]);
   assert.deepEqual(
     report.translations.find(
       ({ source }) => source === "content/docs/fusion/guide.md",
     ).missingAnchors,
     ["options"],
   );
+  assert.deepEqual(formatReport(report, "zh-cn").slice(-3), [
+    "",
+    "Broken links: the translation they lead to is stale. Both stay in use.",
+    `  ${warning.file}: ${warning.message}`,
+  ]);
+});
+
+test("a fragment of a stale translation to a section of its own that it lacks only warns", async () => {
+  const report = await check({
+    ...SOURCES,
+    [TRANSLATED_DOCUMENT]: document({
+      hash: 'sourceHash: "0000000000000000"',
+      body: "# 安装 {/* #setup */}\n\n[a](#use) [b](#gone)\n",
+    }),
+  });
+  const hint =
+    "Paths are the same in both trees: repair this one in content/docs/fusion/index.md and in content-zh-cn/docs/fusion/index.md.";
+
+  assert.deepEqual(report.warnings, [
+    {
+      file: TRANSLATED_DOCUMENT,
+      message:
+        'The link "#use" names the anchor #use, which the stale translation of content/docs/fusion/index.md does not have yet. The link opens that page at its top until the translation is updated.',
+    },
+  ]);
+  assert.deepEqual(report.errors, [
+    {
+      file: TRANSLATED_DOCUMENT,
+      message: `The link "#gone" names the anchor #gone, which the page of content/docs/fusion/index.md does not have. ${hint}`,
+    },
+  ]);
 });
 
 test("a translation that does not compile is reported once", async () => {

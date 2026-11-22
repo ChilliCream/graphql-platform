@@ -1,5 +1,5 @@
 import { BrokenMedia } from "@/src/design-system/BrokenMedia";
-import { youtubeWatchUrl } from "@/src/helpers/videos";
+import { youtubeWatchUrl } from "@/src/helpers/youtube";
 import { RESTRICTED_NETWORK, textLanguage } from "@/src/i18n/locale";
 import { VideoFacade } from "./VideoFacade";
 import { YouTubePlayButton } from "./YouTubePlayButton";

@@ -103,9 +103,9 @@ function build(locale) {
 }
 
 function dev(locale) {
+  // The ports of both dev servers come from the shell or the `.env` files.
   loadEnvironment(PROJECT_ROOT, true);
-  // `PORT` moves this server to another port.
-  const { port, variables } = devEnvironment(locale, process.env.PORT);
+  const { port, variables } = devEnvironment(locale);
   Object.assign(process.env, variables);
 
   next(["dev", "-p", port]);

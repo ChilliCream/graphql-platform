@@ -12,7 +12,8 @@ interface RouteBodyProps {
 /**
  * The body of a page. A route that this build does not render in its own
  * language shows the notice that it is not translated, followed by the body
- * marked as English. It takes the place of the fragment a page returns, or
+ * marked as English, in an element that carries `data-untranslated-body` for
+ * the check of the output. It takes the place of the fragment a page returns, or
  * wraps exactly one element. Around several children of another element it
  * would regroup them in the React payload and change the English page.
  */
@@ -23,7 +24,11 @@ export function RouteBody({ path, children }: RouteBodyProps) {
   return (
     <>
       <TranslationNotice path={path} />
-      <div lang={LOCALES[DEFAULT_LOCALE].languageTag} className="contents">
+      <div
+        lang={LOCALES[DEFAULT_LOCALE].languageTag}
+        className="contents"
+        data-untranslated-body
+      >
         {children}
       </div>
     </>

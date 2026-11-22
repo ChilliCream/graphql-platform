@@ -7,12 +7,14 @@ import process from "node:process";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
+  SHARED_PUBLIC_FILES,
   originSitemapUrls,
   resolveSite,
   sitemapUrl,
 } from "../../src/i18n/config.mjs";
 import {
   devEnvironment,
+  devPorts,
   finishPrefixedSite,
   removeObsoleteOutput,
 } from "../../scripts/i18n/outputs.mjs";
@@ -34,6 +36,8 @@ const STANDALONE = resolveSite({
   zhCnUrl: "https://chillicream.cn",
   publishZhCn: "true",
 });
+
+const [KEY_FILE] = SHARED_PUBLIC_FILES;
 
 function project(files) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "i18n-"));
@@ -89,11 +93,13 @@ test("both dev servers resolve the same two origins, and only the Chinese one pu
     NEXT_PUBLIC_SITE_URL_ZH_CN: "http://localhost:3003",
   };
 
-  assert.deepEqual(devEnvironment("en"), {
+  const ports = devPorts({});
+
+  assert.deepEqual(devEnvironment("en", ports), {
     port: "3002",
     variables: { NEXT_PUBLIC_SITE_LOCALE: "en", ...origins },
   });
-  assert.deepEqual(devEnvironment("zh-cn"), {
+  assert.deepEqual(devEnvironment("zh-cn", ports), {
     port: "3003",
     variables: {
       NEXT_PUBLIC_SITE_LOCALE: "zh-cn",
@@ -104,7 +110,7 @@ test("both dev servers resolve the same two origins, and only the Chinese one pu
 });
 
 test("the language switcher of the English dev server leads to the Chinese dev server", () => {
-  const { variables } = devEnvironment("en");
+  const { variables } = devEnvironment("en", devPorts({}));
   const environment = {
     development: true,
     locale: variables.NEXT_PUBLIC_SITE_LOCALE,
@@ -120,21 +126,30 @@ test("the language switcher of the English dev server leads to the Chinese dev s
   });
 });
 
-test("PORT moves the dev server of its own locale", () => {
-  assert.deepEqual(devEnvironment("zh-cn", "3110"), {
+test("both dev servers read the same pair of ports and link to each other", () => {
+  const ports = devPorts({ DEV_PORT_EN: "3110", DEV_PORT_ZH_CN: "3111" });
+  const origins = {
+    NEXT_PUBLIC_SITE_URL: "http://localhost:3110",
+    NEXT_PUBLIC_SITE_URL_ZH_CN: "http://localhost:3111",
+  };
+
+  assert.deepEqual(devEnvironment("en", ports), {
     port: "3110",
+    variables: { NEXT_PUBLIC_SITE_LOCALE: "en", ...origins },
+  });
+  assert.deepEqual(devEnvironment("zh-cn", ports), {
+    port: "3111",
     variables: {
       NEXT_PUBLIC_SITE_LOCALE: "zh-cn",
-      NEXT_PUBLIC_SITE_URL: "http://localhost:3002",
-      NEXT_PUBLIC_SITE_URL_ZH_CN: "http://localhost:3110",
+      ...origins,
       NEXT_PUBLIC_PUBLISH_ZH_CN: "true",
     },
   });
-  assert.equal(devEnvironment("en", "3111").port, "3111");
-  assert.equal(
-    devEnvironment("en", "3111").variables.NEXT_PUBLIC_SITE_URL,
-    "http://localhost:3111",
-  );
+  // One variable moves one server, and the other server still learns of it.
+  assert.deepEqual(devPorts({ DEV_PORT_ZH_CN: "3111" }), {
+    en: "3002",
+    "zh-cn": "3111",
+  });
 });
 
 test("the switch and the layout are read from .env files as Next.js reads them", () => {
@@ -206,13 +221,15 @@ test("an origin lists the sitemaps of the published sites it serves", () => {
 test("a site under a prefix keeps its pages and loses what the origin serves", () => {
   const root = project({
     "public/images/a.png": "",
-    "public/key.txt": "",
+    [`public/${KEY_FILE}`]: "",
+    "public/.DS_Store": "",
     "out/index.html": "",
     "out/images/a.png": "",
     "out/zh-cn/index.html": "",
     "out/zh-cn/_next/static/a.js": "",
     "out/zh-cn/images/a.png": "",
-    "out/zh-cn/key.txt": "",
+    [`out/zh-cn/${KEY_FILE}`]: "",
+    "out/zh-cn/.DS_Store": "",
     "out/zh-cn/robots.txt": "",
     "out/zh-cn/sitemap.xml": "",
   });
@@ -237,6 +254,18 @@ test("a directory of public/ that is not listed as shared stops the build", () =
   assert.throws(() => finishPrefixedSite(root, PREFIXED), {
     message:
       "public/downloads is not listed in SHARED_PUBLIC_DIRECTORIES (src/i18n/config.mjs). Add it, so URLs into it resolve at the root of the origin.",
+  });
+});
+
+test("a file at the top of public/ that is not listed as shared stops the build", () => {
+  const root = project({
+    "public/key.txt": "",
+    "out/zh-cn/sitemap.xml": "",
+  });
+
+  assert.throws(() => finishPrefixedSite(root, PREFIXED), {
+    message:
+      "public/key.txt is not listed in SHARED_PUBLIC_FILES (src/i18n/config.mjs). Add it, so URLs into it resolve at the root of the origin.",
   });
 });
 

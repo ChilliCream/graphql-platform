@@ -6,10 +6,11 @@
 // file at build time; when it is absent it falls back to static placeholder
 // metadata.
 //
-// A commit that only writes or changes the id markers of headings
-// (`## Setup {/* #setup */}`) does not change the rendered page and is not
-// the last change of a Markdown file. The translated content trees are
-// tracked as well, so a translation has the date of its own last change.
+// A commit that only writes the ids its headings already have as markers
+// (`## Setup {/* #setup */}`) does not change the rendered page or its
+// anchors and is not the last change of a Markdown file. The translated
+// content trees are tracked as well, so a translation has the date of its
+// own last change.
 //
 // A shallow checkout cannot produce accurate attribution, so this fails hard
 // instead of silently degrading. Use `actions/checkout` with `fetch-depth: 0`.
@@ -18,10 +19,8 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { DEFAULT_LOCALE, LOCALES } from "../src/i18n/config.mjs";
-import {
-  CONTENT_DIRECTORY,
-  withoutHeadingIds,
-} from "../src/i18n/translations.mjs";
+import { CONTENT_DIRECTORY } from "../src/i18n/translations.mjs";
+import { withPinnedHeadings } from "./i18n/headings.mjs";
 
 const WEBSITE_ROOT = process.cwd();
 const OUTPUT_PATH = path.join(WEBSITE_ROOT, "git-metadata.generated.json");
@@ -69,10 +68,13 @@ function isTrackedFile(repoRelativeFile) {
 }
 
 /**
- * Whether a commit changed nothing in a Markdown file but the id markers of
- * its headings.
+ * Whether a commit changed nothing in a Markdown file but wrote ids of its
+ * headings as markers: both revisions are the same text once every heading
+ * carries the id the site gives it. A changed id, a new alias or a change of
+ * any other text, marker-shaped text in a code block included, is a change
+ * of the page. So is a revision the site cannot compile.
  */
-function changesOnlyHeadingIds(repoRoot, commit, repoRelativeFile) {
+async function writesOnlyHeadingIds(repoRoot, commit, repoRelativeFile) {
   const [before, after] = [`${commit}^`, commit].map((revision) =>
     spawnSync("git", ["show", `${revision}:${repoRelativeFile}`], {
       cwd: repoRoot,
@@ -80,14 +82,20 @@ function changesOnlyHeadingIds(repoRoot, commit, repoRelativeFile) {
       maxBuffer: 64 * 1024 * 1024,
     }),
   );
-  return (
-    before.status === 0 &&
-    after.status === 0 &&
-    withoutHeadingIds(before.stdout) === withoutHeadingIds(after.stdout)
-  );
+  if (before.status !== 0 || after.status !== 0) {
+    return false;
+  }
+  try {
+    return (
+      (await withPinnedHeadings(before.stdout)) ===
+      (await withPinnedHeadings(after.stdout))
+    );
+  } catch {
+    return false;
+  }
 }
 
-function buildManifest(repoRoot) {
+async function buildManifest(repoRoot) {
   const trackedPaths = TRACKED_DIRS.map((p) => path.relative(repoRoot, p));
 
   const stdout = execFileSync(
@@ -143,7 +151,7 @@ function buildManifest(repoRoot) {
     if (
       /\.mdx?$/.test(file) &&
       added === removed &&
-      changesOnlyHeadingIds(repoRoot, currentCommit, file)
+      (await writesOnlyHeadingIds(repoRoot, currentCommit, file))
     ) {
       continue;
     }
@@ -156,7 +164,7 @@ function buildManifest(repoRoot) {
 try {
   const repoRoot = gitRoot();
   assertNotShallow(repoRoot);
-  const manifest = buildManifest(repoRoot);
+  const manifest = await buildManifest(repoRoot);
   fs.writeFileSync(OUTPUT_PATH, JSON.stringify(manifest, null, 2));
   console.log(
     `[git-metadata] wrote ${Object.keys(manifest).length} entries to ` +

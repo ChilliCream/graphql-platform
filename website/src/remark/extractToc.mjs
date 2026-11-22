@@ -17,6 +17,9 @@ const MARKER = /^\/\*((?:\s*#[\w-]+)+)\s*\*\/$/;
  * own text is not the source of the anchor. `file.data.headings` lists every
  * heading that has an id with its aliases, its text, the offset where its
  * content ends and whether the id comes from a marker.
+ *
+ * `file.data.reservedHeadingIds` lists ids that no derived id may take: the
+ * ids of sections the document had before, which pages may still link to.
  */
 export default function remarkExtractToc() {
   return (tree, file) => {
@@ -38,6 +41,9 @@ export default function remarkExtractToc() {
         }
         taken.add(id);
       }
+    }
+    for (const id of file.data?.reservedHeadingIds ?? []) {
+      taken.add(id);
     }
 
     const seen = new Map();
@@ -134,8 +140,8 @@ function slugify(text) {
 
 /**
  * The slug of a heading, numbered when its text repeats, and numbered on
- * when the id is taken: by a marker, or by a heading whose own text ends in
- * that number (`Setup`, `Setup`, `Setup 2`).
+ * when the id is taken: by a marker, by a reserved id, or by a heading whose
+ * own text ends in that number (`Setup`, `Setup`, `Setup 2`).
  */
 function uniqueSlug(seen, taken, base) {
   let count = seen.get(base) ?? 0;

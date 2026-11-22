@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   alternateLinkProblem,
+  drawerSwitcherProblem,
   servedPath,
   switcherProblems,
 } from "../../scripts/i18n/container-checks.mjs";
@@ -88,23 +89,43 @@ test("an alternate-language link to a page the container does not serve must be 
   );
 });
 
-const HEADER_AND_FOOTER = [
-  "https://chillicream.com/zh-cn/docs/fusion",
-  "https://chillicream.com/zh-cn/docs/fusion",
-];
+const LINK = "https://chillicream.com/zh-cn/docs/fusion";
+
+/** The problems of a page by the links of its header and of its footer. */
+function placementProblems({ served, hydrated = served }) {
+  return ["header", "footer"].flatMap((place) =>
+    switcherProblems({
+      place,
+      expected: [LINK],
+      served: served[place],
+      hydrated: hydrated[place],
+    }),
+  );
+}
 
 test("a language switcher that hydrates to what was served passes", () => {
   assert.deepEqual(
-    switcherProblems({
-      expected: HEADER_AND_FOOTER,
-      served: HEADER_AND_FOOTER,
-      hydrated: HEADER_AND_FOOTER,
-    }),
+    placementProblems({ served: { header: [LINK], footer: [LINK] } }),
     [],
   );
   assert.deepEqual(
-    switcherProblems({ expected: [], served: [], hydrated: [] }),
+    switcherProblems({
+      place: "header",
+      expected: [],
+      served: [],
+      hydrated: [],
+    }),
     [],
+  );
+});
+
+test("two links in the header do not stand for the one of the footer", () => {
+  assert.deepEqual(
+    placementProblems({ served: { header: [LINK, LINK], footer: [] } }),
+    [
+      `the served language switcher of the header links to ${LINK} ${LINK}, expected ${LINK}.`,
+      `the served language switcher of the footer links to none, expected ${LINK}.`,
+    ],
   );
 });
 
@@ -114,36 +135,49 @@ test("a link that only React renders differently fails, although the DOM keeps t
   const fromAddress = "https://chillicream.com/zh-cn/docs/fusion/no-such-page";
 
   assert.deepEqual(
-    switcherProblems({
-      expected: HEADER_AND_FOOTER,
-      served: HEADER_AND_FOOTER,
-      hydrated: [fromAddress, fromAddress],
+    placementProblems({
+      served: { header: [LINK], footer: [LINK] },
+      hydrated: { header: [fromAddress], footer: [LINK] },
     }),
     [
-      `React renders the language switcher with links to ${fromAddress} ${fromAddress} after hydration, the served HTML has ${HEADER_AND_FOOTER.join(" ")}.`,
+      `React renders the language switcher of the header with links to ${fromAddress} after hydration, the served HTML has ${LINK}.`,
     ],
   );
 });
 
 test("a switcher React did not hydrate, and one that leads elsewhere, fail", () => {
   assert.deepEqual(
-    switcherProblems({
-      expected: HEADER_AND_FOOTER,
-      served: HEADER_AND_FOOTER,
-      hydrated: [HEADER_AND_FOOTER[0], null],
+    placementProblems({
+      served: { header: [LINK], footer: [LINK] },
+      hydrated: { header: [LINK], footer: [null] },
     }),
     [
-      `React renders the language switcher with links to ${HEADER_AND_FOOTER[0]} a link React did not hydrate after hydration, the served HTML has ${HEADER_AND_FOOTER.join(" ")}.`,
+      `React renders the language switcher of the footer with links to a link React did not hydrate after hydration, the served HTML has ${LINK}.`,
     ],
   );
   assert.deepEqual(
-    switcherProblems({
-      expected: HEADER_AND_FOOTER,
-      served: ["https://chillicream.com/zh-cn"],
-      hydrated: ["https://chillicream.com/zh-cn"],
+    placementProblems({
+      served: { header: ["https://chillicream.com/zh-cn"], footer: [LINK] },
     }),
     [
-      `the served language switcher links to https://chillicream.com/zh-cn, expected ${HEADER_AND_FOOTER.join(" ")}.`,
+      `the served language switcher of the header links to https://chillicream.com/zh-cn, expected ${LINK}.`,
     ],
+  );
+});
+
+test("the switcher of the open navigation drawer leads to the page the document stands for", () => {
+  const fromAddress = "https://chillicream.com/zh-cn/docs/fusion/no-such-page";
+
+  assert.equal(
+    drawerSwitcherProblem({ expected: [LINK], rendered: [LINK] }),
+    null,
+  );
+  assert.equal(
+    drawerSwitcherProblem({ expected: [LINK], rendered: [fromAddress] }),
+    `the language switcher of the open navigation drawer links to ${fromAddress}, expected ${LINK}.`,
+  );
+  assert.equal(
+    drawerSwitcherProblem({ expected: [LINK], rendered: [] }),
+    `the language switcher of the open navigation drawer links to none, expected ${LINK}.`,
   );
 });

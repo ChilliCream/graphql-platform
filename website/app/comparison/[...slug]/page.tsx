@@ -60,7 +60,7 @@ import {
   IMAGE_PLACEHOLDER_SRC,
 } from "@/src/image-optimization/manifest";
 import { RouteBody } from "@/src/i18n/RouteBody";
-import { routeLanguageTag } from "@/src/i18n/translated";
+import { routeLanguageTag, translatedFile } from "@/src/i18n/translated";
 
 type ComparisonFrontmatter = {
   title?: string;
@@ -234,8 +234,12 @@ export default async function ComparisonSlugPage({ params }: PageProps) {
 
   const sidebarArticles = summaries.slice(0, 10);
   const currentHref = current.href;
+  // An `updated` date is the one of the English text. A translation has the
+  // date of its own last change.
   const dateModified =
-    normalizeStructuredDate(frontmatter.updated) ?? lastModified?.toISOString();
+    (translatedFile(absPath) === null
+      ? normalizeStructuredDate(frontmatter.updated)
+      : undefined) ?? lastModified?.toISOString();
   const articleId = schemaId(currentHref, "article");
   const authorId = current.authorProfile
     ? authorPersonId(current.authorProfile)

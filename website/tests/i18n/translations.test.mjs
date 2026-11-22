@@ -15,6 +15,7 @@ import {
   pinHeadingIds,
   startTranslation,
 } from "../../scripts/i18n/start-translation.mjs";
+import { SHARED_PUBLIC_FILES } from "../../src/i18n/config.mjs";
 import {
   CHROME_STRING_SETS,
   REDIRECT_ROUTES,
@@ -111,12 +112,21 @@ test("the translated chrome marks no route as translated", () => {
   );
 });
 
-test("a route is a document when the content tree has a file for its path", () => {
+test("a route is a document when the loader of its collection renders a file for it", () => {
   const root = project({
+    "app/docs/page.tsx": "",
     "app/docs/[...slug]/page.tsx": "",
     "app/blog/page.tsx": "",
     "app/blog/[...slug]/page.tsx": "",
+    "app/videos/page.tsx": "",
+    "app/videos/[slug]/page.tsx": "",
     "app/(content)/legal/privacy/page.tsx": "",
+    "app/(content)/pricing/page.tsx": "",
+    "content/docs/index.md": DOCUMENT,
+    "content/blog/index.md": DOCUMENT,
+    "content/blog/notes/notes.md": DOCUMENT,
+    "content/videos/videos.md": DOCUMENT,
+    "content/pricing.md": DOCUMENT,
     "content/docs/fusion/index.md": DOCUMENT,
     "content/docs/fusion/guide.md": DOCUMENT,
     "content/blog/2024-01-01-post/2024-01-01-post.md": DOCUMENT,
@@ -133,6 +143,12 @@ test("a route is a document when the content tree has a file for its path", () =
   assert.equal(source("/legal/privacy"), "content/legal/privacy.md");
   assert.equal(source("/blog"), "app/blog/page.strings.ts");
   assert.equal(source("/blog/2"), "app/blog/[...slug]/page.strings.ts");
+  // A file at a path that the loader of the collection does not render is
+  // not the document of a TSX page.
+  assert.equal(source("/docs"), "app/docs/page.strings.ts");
+  assert.equal(source("/blog/notes"), "app/blog/[...slug]/page.strings.ts");
+  assert.equal(source("/videos"), "app/videos/page.strings.ts");
+  assert.equal(source("/pricing"), "app/(content)/pricing/page.strings.ts");
 });
 
 test("a page route is found through route groups, dynamic and catch-all segments", () => {
@@ -538,6 +554,55 @@ test("a derived id never takes an id that a marker reserves", async () => {
   );
 });
 
+test("a new heading never takes the id of a section its translation still answers", async () => {
+  const guide = "content/docs/fusion/guide.md";
+  const root = project({
+    [guide]:
+      "# Setup {/* #setup */}\n\nfirst\n\n## Setup {/* #setup-2 */}\n\nsecond\n",
+  });
+  const file = path.join(root, guide);
+  await startTranslation(file, root);
+
+  // The section with #setup-2 is removed, and an unrelated heading with the
+  // same text is added.
+  const edited = "# Setup {/* #setup */}\n\nfirst\n\n## Setup\n\nother\n";
+  fs.writeFileSync(file, edited);
+  assert.equal((await pinHeadingIds(file, root)).changed, true);
+  assert.equal(
+    read(root, guide),
+    "# Setup {/* #setup */}\n\nfirst\n\n## Setup {/* #setup-3 */}\n\nother\n",
+  );
+
+  // The source the translation records reserves the id as well, also when
+  // the translation itself no longer carries it.
+  fs.writeFileSync(file, edited);
+  fs.writeFileSync(
+    path.join(root, "content-zh-cn/docs/fusion/guide.md"),
+    read(root, "content-zh-cn/docs/fusion/guide.md").replace(
+      "## Setup {/* #setup-2 */}\n\nsecond\n",
+      "",
+    ),
+  );
+  await pinHeadingIds(file, root);
+  assert.match(read(root, guide), /## Setup \{\/\* #setup-3 \*\/\}/);
+});
+
+test("pinning rejects a heading without an id and writes neither file", async () => {
+  const guide = "content/docs/fusion/guide.md";
+  const document = "# Operators\n\n## ++\n";
+  const root = project({ [guide]: document });
+
+  await assert.rejects(startTranslation(path.join(root, guide), root), {
+    message:
+      'The heading "++" has no letter or digit to derive an id from. Write its id by hand at the end of the heading, e.g. {/* #increment */}',
+  });
+  assert.equal(read(root, guide), document);
+  assert.equal(
+    fs.existsSync(path.join(root, "content-zh-cn/docs/fusion/guide.md")),
+    false,
+  );
+});
+
 test("an English heading that carries its id keeps it in a new translation", async () => {
   const document = "# Installation {/* #setup */}\n\n## Usage\n";
   const root = project({ "content/docs/fusion/guide.md": document });
@@ -655,6 +720,73 @@ test("starting an update leaves the translation as it is until it is finished", 
   assert.equal(
     read(root, "content-zh-cn/legal/privacy.md"),
     `---\ntitle: 标题\nsourceHash: "${sourceHash(DOCUMENT)}"\n---\n\n正文\n`,
+  );
+});
+
+test("an update is compared with the snapshot the translation was made from", async () => {
+  const root = project({ "src/components/Footer.strings.ts": ENGLISH });
+  const source = path.join(root, "src/components/Footer.strings.ts");
+  await startTranslation(source, root);
+
+  // The text the translator read was never committed. Only its snapshot has it.
+  fs.writeFileSync(source, 'export default {\n  title: "Other",\n};\n');
+  const update = await startTranslation(source, root);
+
+  assert.equal(update.created, false);
+  assert.match(
+    update.changes,
+    /^- {2}title: "Title",\n\+ {2}title: "Other",$/m,
+  );
+});
+
+test("a translation that records the current source can still be unfinished", async () => {
+  const structure = "title: Docs\nitems:\n  - path: index\n    title: Intro\n";
+  const root = project({
+    "src/components/Footer.strings.ts": ENGLISH,
+    "content/docs/fusion/index.md": DOCUMENT,
+    "content/docs/fusion/structure.yaml": structure,
+  });
+  const sources = [
+    "src/components/Footer.strings.ts",
+    "content/docs/fusion/index.md",
+    "content/docs/fusion/structure.yaml",
+  ].map((file) => path.join(root, file));
+  const resume = async () => {
+    const started = [];
+    for (const source of sources) {
+      started.push(await startTranslation(source, root));
+    }
+    return started;
+  };
+  await resume();
+
+  // An interrupted translation is resumed: nothing changed in the sources,
+  // and nothing is translated.
+  const scaffolds = await resume();
+  assert.deepEqual(
+    scaffolds.map(({ changes, unfinished }) => [changes, unfinished]),
+    [
+      ["", "1 string(s) marked // untranslated"],
+      ["", "the body is the English body"],
+      ["", "the titles are the English ones"],
+    ],
+  );
+  for (const { snapshot } of scaffolds) {
+    assert.equal(fs.existsSync(snapshot), true);
+  }
+
+  const translate = (file, from, to) =>
+    fs.writeFileSync(path.join(root, file), read(root, file).replace(from, to));
+  translate(
+    "src/components/Footer.strings.zh-cn.ts",
+    '"Title", // untranslated',
+    '"标题",',
+  );
+  translate("content-zh-cn/docs/fusion/index.md", "Body", "正文");
+  translate("content-zh-cn/docs/fusion/structure.yaml", "Intro", "简介");
+  assert.deepEqual(
+    (await resume()).map(({ unfinished }) => unfinished),
+    [null, null, null],
   );
 });
 
@@ -920,16 +1052,150 @@ test("a reference definition is resolved as what uses it, and a file of public/ 
       { url: "/pricing#plans", target: "/pricing#plans", image: false },
     ],
   );
-  // An image that only a reference names is still not a page.
+  // A path into public/ names a file that exists, for an image and a link.
+  await assert.rejects(resolve("![a][gone]\n\n[gone]: /images/gone.webp\n"), {
+    message:
+      'Broken link "/images/gone.webp" — file not found at public/images/gone.webp',
+  });
+  await assert.rejects(resolve("[a](/images/gone.webp)"), {
+    message:
+      'Broken link "/images/gone.webp" — file not found at public/images/gone.webp',
+  });
+  await assert.rejects(resolve("![a](/pricing)"), {
+    message: 'Broken image "/pricing" — file not found at public/pricing',
+  });
+});
+
+test("a file at the top of public/ is a file when the inventory lists it", async () => {
+  const [listed] = SHARED_PUBLIC_FILES;
+  const root = project({
+    "content/docs/fusion/index.md": DOCUMENT,
+    [`public/${listed}`]: "",
+    "public/unlisted.txt": "",
+  });
+  const resolve = (body) =>
+    resolveLinks(body, {
+      sourcePath: path.join(root, "content/docs/fusion/index.md"),
+      projectRoot: root,
+    });
+
   assert.deepEqual(
-    (await resolve("![a][gone]\n\n[gone]: /images/gone.webp\n")).map(
-      ({ target }) => target,
-    ),
-    ["/images/gone.webp"],
+    (await resolve(`[a](/${listed})`)).map(({ target }) => target),
+    [`/${listed}`],
   );
+  // A site under a prefix would render this link as a link to a page.
+  await assert.rejects(resolve("[a](/unlisted.txt)"), {
+    message:
+      'The link "/unlisted.txt" leads to public/unlisted.txt, which is not listed in SHARED_PUBLIC_FILES (src/i18n/config.mjs). Add it, so the link resolves at the root of the origin',
+  });
+});
+
+test("a link resolves against the documents and pages that render routes", async () => {
+  const root = project({
+    "app/docs/page.tsx": "",
+    "app/docs/[...slug]/page.tsx": "",
+    "app/blog/[...slug]/page.tsx": "",
+    "app/comparison/[...slug]/page.tsx": "",
+    "app/videos/[slug]/page.tsx": "",
+    "app/authors/[slug]/page.tsx": "",
+    "app/(content)/legal/privacy/page.tsx": "",
+    "content/docs/index.md": DOCUMENT,
+    "content/docs/fusion/index.md": DOCUMENT,
+    "content/blog/2024-01-01-post.md": DOCUMENT,
+    "content/comparison/a-vs-b.md": DOCUMENT,
+    "content/comparison/c-vs-d/c-vs-d.md": DOCUMENT,
+    "content/legal/privacy.md": DOCUMENT,
+    "content/videos/2025-01-01-talk.md": DOCUMENT,
+  });
+  const resolve = async (body, source = "content/comparison/a-vs-b.md") =>
+    (
+      await resolveLinks(body, {
+        sourcePath: path.join(root, source),
+        projectRoot: root,
+      })
+    ).map(({ target }) => target);
+
+  // A comparison article is a document behind a catch-all page, and every
+  // collection takes a relative link to its file.
+  assert.deepEqual(
+    await resolve(
+      "[a](/comparison/c-vs-d#why) [b](./c-vs-d/c-vs-d.md#why) [c](../legal/privacy.md) [d](../videos/2025-01-01-talk.md) [e](../blog/2024-01-01-post.md) [f](../docs/fusion/index.md) [g](/docs) [h](/authors/glen)",
+    ),
+    [
+      "/comparison/c-vs-d#why",
+      "/comparison/c-vs-d#why",
+      "/legal/privacy",
+      "/videos/2025-01-01-talk",
+      "/blog/2024-01-01-post",
+      "/docs/fusion",
+      "/docs",
+      "/authors/glen",
+    ],
+  );
+  // Below a collection only its documents are routes.
+  for (const route of [
+    "/comparison/e-vs-f",
+    "/videos/2025-01-01-other",
+    "/blog/2024-01-01-other",
+    "/docs/fusion/index",
+  ]) {
+    await assert.rejects(resolve(`[a](${route})`), {
+      message: `Broken link "${route}" — no document under content/ and no page in app/ renders ${route}`,
+    });
+  }
+  await assert.rejects(resolve("[a](../docs/fusion/structure.md)"), {
+    message:
+      'Broken markdown link "../docs/fusion/structure.md" — file not found at content/docs/fusion/structure.md',
+  });
+  // A file that exists and that no loader renders as a route.
+  await assert.rejects(resolve("[a](../docs/index.md)"), {
+    message:
+      'Markdown link "../docs/index.md" resolves to content/docs/index.md, which is no document of a route under content/',
+  });
+});
+
+test("an absolute or protocol-relative link into the site is checked like its path", async () => {
+  const root = project({
+    "app/docs/[...slug]/page.tsx": "",
+    "content/docs/fusion/index.md": DOCUMENT,
+    "public/images/a.png": "",
+  });
+  const resolve = async (body) =>
+    (
+      await resolveLinks(body, {
+        sourcePath: path.join(root, "content/docs/fusion/index.md"),
+        projectRoot: root,
+      })
+    ).map(({ target }) => target);
+
+  // The link stays as it is written, and the rule for relative links does
+  // not cover it.
+  assert.deepEqual(
+    await resolve(
+      "[a](https://chillicream.com/docs/fusion#setup) [b](//chillicream.com/docs/fusion) [c](https://www.chillicream.com/images/a.png) [d](https://example.com/docs/gone) [e](//example.com/x)",
+    ),
+    [
+      "https://chillicream.com/docs/fusion#setup",
+      "//chillicream.com/docs/fusion",
+      "https://www.chillicream.com/images/a.png",
+      "https://example.com/docs/gone",
+      "//example.com/x",
+    ],
+  );
+  await assert.rejects(resolve("[a](https://chillicream.com/docs/gone)"), {
+    message:
+      'Broken link "https://chillicream.com/docs/gone" — no document under content/ and no page in app/ renders /docs/gone',
+  });
+  await assert.rejects(resolve("[a](//chillicream.com/docs/gone)"), {
+    message:
+      'Broken link "//chillicream.com/docs/gone" — no document under content/ and no page in app/ renders /docs/gone',
+  });
   await assert.rejects(
-    resolve("[a][gone]\n\n[gone]: /images/gone.webp\n"),
-    /no matching page found in app/,
+    resolve("![a](https://chillicream.com/images/gone.png)"),
+    {
+      message:
+        'Broken link "https://chillicream.com/images/gone.png" — file not found at public/images/gone.png',
+    },
   );
 });
 

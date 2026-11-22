@@ -10,7 +10,8 @@
 //
 // Before the snapshot of a Markdown file is taken, every heading of the
 // English file gets its id written as a marker, so the ids no longer follow
-// the text or the order of the headings.
+// the text or the order of the headings. A new heading never gets an id that
+// the translation or the source it records still carries.
 //
 // A translation that does not exist is created from the snapshot with its
 // hash, ready to be translated in place. One that exists is not touched: the
@@ -31,7 +32,12 @@ import {
   translatedContentFile,
   translatedStringSet,
 } from "../../src/i18n/translations.mjs";
-import { listAnchors, listHeadings, withHeadingIds } from "./headings.mjs";
+import {
+  listAnchors,
+  listHeadings,
+  splitFrontmatter,
+  withPinnedHeadings,
+} from "./headings.mjs";
 import { loadStrings, printStringSet } from "./string-set.mjs";
 
 const PROJECT_ROOT = path.resolve(
@@ -45,6 +51,7 @@ const LOCALE = "zh-cn";
 
 const STRING_SET = /\.strings\.ts$/;
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/;
+const UNTRANSLATED = /\/\/ untranslated[ \t]*$/gm;
 const HASH_COMMENT = /^\/\/ sourceHash: .*\r?\n/;
 const HASH_KEY = /^sourceHash: .*$/m;
 const RECORDED_HASH = /^(?:\/\/ )?sourceHash: "?([0-9a-f]{16})"?$/m;
@@ -60,8 +67,12 @@ const RECORDED_HASH = /^(?:\/\/ )?sourceHash: "?([0-9a-f]{16})"?$/m;
  *   translator reads this file, not the one in the checkout.
  * @property {string | null} changes For an existing translation, what
  *   changed from the source it records to the snapshot: a diff, an empty
- *   string when nothing changed, `null` when the recorded source is not in
- *   the git history.
+ *   string when nothing changed, `null` when the recorded source is neither
+ *   a snapshot nor in the git history.
+ * @property {string | null} unfinished For an existing translation, what
+ *   shows that it is not translated yet, whatever hash it records: strings
+ *   marked `// untranslated`, a body or titles that are still the English
+ *   ones. `null` when nothing does.
  * @property {string[]} headings For a Markdown file, the headings of the
  *   snapshot with their ids, e.g. `#arguments  Arguments`.
  * @property {{ removed: string[], added: string[] } | null} anchors For an
@@ -137,8 +148,32 @@ function describeSource(source, projectRoot) {
 
 /** The body of a Markdown file, without its frontmatter. */
 function documentBody(text) {
-  const frontmatter = FRONTMATTER.exec(text);
-  return frontmatter ? text.slice(frontmatter[0].length) : text;
+  return splitFrontmatter(text).body;
+}
+
+/**
+ * What shows that a translation is not translated yet, or `null`. A
+ * translation records the hash of its source from the moment it is created,
+ * so the hash does not tell.
+ *
+ * @param {string} text The translation.
+ * @param {string} source The English text it is compared with.
+ * @param {"stringSet" | "document" | "structure"} kind
+ */
+function unfinishedWork(text, source, kind) {
+  if (kind === "stringSet") {
+    const marked = text.match(UNTRANSLATED)?.length ?? 0;
+    return marked > 0 ? `${marked} string(s) marked // untranslated` : null;
+  }
+  if (kind === "structure") {
+    return text.replace(HASH_KEY, "").trim() === source.trim()
+      ? "the titles are the English ones"
+      : null;
+  }
+  const body = (file) => documentBody(file).replace(/\r\n/g, "\n").trim();
+  return body(text) !== "" && body(text) === body(source)
+    ? "the body is the English body"
+    : null;
 }
 
 /**
@@ -165,18 +200,23 @@ function newDocument(text, hash) {
  * they follow neither the text nor the order of the headings. The rendered
  * page does not change.
  *
+ * A new heading does not take an id that the translation of the file or the
+ * source that translation records carries: such an id names a section the
+ * source lost, and the translation, which stays live, still answers it.
+ *
  * @param {string} source Path of the English Markdown file.
+ * @param {string} projectRoot
  * @returns {Promise<{ text: string, changed: boolean }>} The text of the
  *   file with the ids, and whether the file was written.
  */
-export async function pinHeadingIds(source) {
+export async function pinHeadingIds(source, projectRoot = PROJECT_ROOT) {
   const file = path.resolve(source);
   const text = fs.readFileSync(file, "utf8");
-  const head = FRONTMATTER.exec(text)?.[0] ?? "";
-  const body = await withHeadingIds(text.slice(head.length));
-  // Rejects ids that are used twice before anything is written.
-  await listHeadings(body);
-  if (head + body === text) {
+  const pinned = await withPinnedHeadings(
+    text,
+    await retiredHeadingIds(file, projectRoot),
+  );
+  if (pinned === text) {
     return { text, changed: false };
   }
   // The file was read before the passes above. An edit that was saved while
@@ -186,8 +226,43 @@ export async function pinHeadingIds(source) {
       `${source} changed while its heading ids were computed. Nothing was written. Run the command again.`,
     );
   }
-  fs.writeFileSync(file, head + body);
-  return { text: head + body, changed: true };
+  fs.writeFileSync(file, pinned);
+  return { text: pinned, changed: true };
+}
+
+/**
+ * The heading ids the translation of an English Markdown file carries, and
+ * those of the source that translation records. Empty for a file without a
+ * translation.
+ *
+ * @param {string} source Absolute path of the English Markdown file.
+ * @param {string} projectRoot
+ * @returns {Promise<string[]>}
+ */
+async function retiredHeadingIds(source, projectRoot) {
+  const file = path.relative(projectRoot, source).split(path.sep).join("/");
+  const translation = translatedContentFile(file, LOCALE);
+  const target = translation && path.join(projectRoot, translation);
+  if (!target || !fs.existsSync(target)) {
+    return [];
+  }
+  const translated = fs.readFileSync(target, "utf8");
+  const recorded = recordedSource(
+    file,
+    RECORDED_HASH.exec(translated)?.[1],
+    projectRoot,
+  );
+  try {
+    return [
+      ...(await listAnchors(documentBody(translated))),
+      ...(recorded === null ? [] : await listAnchors(documentBody(recorded))),
+    ];
+  } catch (error) {
+    throw new Error(
+      `The heading ids of ${translation} and of the source it records cannot be read: ${error.message}`,
+      { cause: error },
+    );
+  }
 }
 
 /**
@@ -227,10 +302,11 @@ function git(projectRoot, ...args) {
 }
 
 /**
- * The English source a translation records: the revision of the file in the
- * git history that has the recorded hash. The history is followed through
- * renames, a staged one included, and each revision is read at the path it
- * had. `null` when there is none.
+ * The English source a translation records: the snapshot of the file with
+ * the recorded hash when this checkout still has it, or else the revision of
+ * the file in the git history with that hash. The history is followed
+ * through renames, a staged one included, and each revision is read at the
+ * path it had. `null` when there is none.
  *
  * @param {string} file The English file, relative to the project root.
  * @param {string | undefined} recorded The hash the translation records.
@@ -239,6 +315,15 @@ function git(projectRoot, ...args) {
 function recordedSource(file, recorded, projectRoot) {
   if (recorded === undefined) {
     return null;
+  }
+  // The snapshot is the exact text the translator read, also when that text
+  // was never committed.
+  const snapshot = snapshotPath(projectRoot, recorded, file);
+  if (fs.existsSync(snapshot)) {
+    const text = fs.readFileSync(snapshot, "utf8");
+    if (sourceHash(text) === recorded) {
+      return text;
+    }
   }
   // Paths of the history are relative to the root of the repository.
   const prefix = git(projectRoot, "rev-parse", "--show-prefix").stdout?.trim();
@@ -298,7 +383,7 @@ export async function startTranslation(source, projectRoot = PROJECT_ROOT) {
   // which for a Markdown file is the one with the heading ids.
   const { text, changed: pinned } =
     kind === "document"
-      ? await pinHeadingIds(path.join(projectRoot, file))
+      ? await pinHeadingIds(path.join(projectRoot, file), projectRoot)
       : {
           text: fs.readFileSync(path.join(projectRoot, file), "utf8"),
           changed: false,
@@ -312,8 +397,11 @@ export async function startTranslation(source, projectRoot = PROJECT_ROOT) {
 
   let changes = null;
   let anchors = null;
+  let unfinished = null;
   if (!created) {
-    const recorded = RECORDED_HASH.exec(fs.readFileSync(target, "utf8"))?.[1];
+    const translated = fs.readFileSync(target, "utf8");
+    unfinished = unfinishedWork(translated, text, kind);
+    const recorded = RECORDED_HASH.exec(translated)?.[1];
     const earlier =
       recorded === hash ? text : recordedSource(file, recorded, projectRoot);
     if (earlier !== null) {
@@ -364,6 +452,7 @@ export async function startTranslation(source, projectRoot = PROJECT_ROOT) {
     hash,
     snapshot,
     changes,
+    unfinished,
     headings: headings.map(
       ({ id, aliases, text: heading }) =>
         `${[id, ...aliases].map((anchor) => `#${anchor}`).join(" ")}  ${heading}`,
@@ -432,7 +521,10 @@ if (
       }
       if (started.changes === "") {
         console.log(
-          `[i18n] ${started.translation} records the current source. Nothing to update.`,
+          `[i18n] ${started.translation} records the current source, whose snapshot is ${started.snapshot}. ` +
+            (started.unfinished === null
+              ? "The source did not change since."
+              : `It is not translated yet (${started.unfinished}). Translate it in place.`),
         );
         continue;
       }
@@ -451,7 +543,7 @@ if (
       }
       console.log(
         started.changes === null
-          ? "The source it records is not in the git history. Compare the whole text."
+          ? "The source it records is neither a snapshot of this checkout nor in the git history. Compare the whole text."
           : `Changes of the source:\n${started.changes}`,
       );
     } catch (error) {

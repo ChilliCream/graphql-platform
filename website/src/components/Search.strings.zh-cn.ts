@@ -1,10 +1,11 @@
-// sourceHash: 02186f0820c35f82
+// sourceHash: 9f6a18299b4303a0
 import type source from "./Search.strings";
 
 export default {
   label: "搜索",
   unavailable: "搜索不可用：尚未配置 Algolia 凭据",
   placeholder: "搜索文档和博客…",
+  unanswered: "搜索服务没有响应，请检查你的网络连接。未能搜索",
   modal: {
     searchBox: {
       clearButtonTitle: "清除",

@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { collectionDocument } from "@/src/i18n/documents.mjs";
 
 /**
  * Root directory that holds all docs markdown content. Shared by the docs page
@@ -70,20 +71,7 @@ export function listDocProducts(): string[] {
  * or `null` when no matching file exists.
  */
 export function resolveFile(slug: string[]): string | null {
-  const joined = slug.join("/");
-  const candidates = [
-    `${joined}.md`,
-    `${joined}.mdx`,
-    `${joined}/index.md`,
-    `${joined}/index.mdx`,
-  ];
-
-  for (const c of candidates) {
-    if (fs.existsSync(path.join(CONTENT_ROOT, c))) {
-      return c;
-    }
-  }
-  return null;
+  return collectionDocument("docs", slug, process.cwd());
 }
 
 function walk(dir: string): string[] {

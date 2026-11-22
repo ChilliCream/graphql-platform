@@ -1,14 +1,20 @@
 import fs from "node:fs";
 import path from "node:path";
+import { isSharedPublicPath, sitePath } from "../i18n/config.mjs";
+import {
+  CONTENT_DIRECTORY,
+  documentRoute,
+  isCollection,
+  routeDocument,
+} from "../i18n/documents.mjs";
 
+// The collections whose pages link to each other with relative Markdown links.
 const CONTENT_ROOTS = ["content/docs", "content/blog", "content/videos"];
 const RULE_ID = "remark-rewrite-md-links";
 const REDIRECTS_FILE = "nginx/conf.d/redirects.conf";
 const REDIRECT_RULE =
   /^rewrite\s+"?(\^[^"\s]+)"?\s+(\/\S*)\s+(?:permanent|redirect);/;
 const PAGE_FILE_RE = /^page\.(tsx?|jsx?|mdx?)$/;
-const BLOG_STEM_RE = /^(\d{4})-(\d{2})-(\d{2})-(.+)$/;
-const VIDEO_STEM_RE = /^\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 export default function remarkRewriteMdLinks() {
   return (tree, file) => {
@@ -48,121 +54,40 @@ export default function remarkRewriteMdLinks() {
         return;
       }
 
-      // Skip absolute URLs, protocol-relative, hash-only.
-      if (/^([a-z]+:|\/\/|#)/i.test(node.url)) {
+      // A fragment alone stays in its document.
+      if (node.url.startsWith("#")) {
+        return;
+      }
+
+      // An absolute or protocol-relative URL is checked when it leads into
+      // the site, where a build of another locale renders it as a link to
+      // its own page. It is written as it is. Every other one is external.
+      if (/^([a-z][a-z0-9+.-]*:|\/\/)/i.test(node.url)) {
+        const target = sitePath(node.url);
+        if (target !== null) {
+          checkRooted(target, false);
+        }
+        return;
+      }
+
+      if (node.url.startsWith("/")) {
+        checkRooted(node.url, true);
         return;
       }
 
       // Relative reference that resolves into public/ — rewrite to a rooted
       // URL (e.g. "../../../public/image.png" -> "/image.png"). Applies to both
       // links and image sources.
-      if (!node.url.startsWith("/")) {
-        const publicUrl = rewritePublicAsset(
-          node.url,
-          sourceDir,
-          publicDir,
-          cwd,
-          file,
-          node,
-        );
-        if (publicUrl !== null) {
-          node.url = publicUrl;
-          return;
-        }
-      }
-
-      // Root-absolute asset sources (e.g. an image at "/image.png") are already
-      // rooted; only links get route-existence validation below.
-      if (node.url.startsWith("/") && !isLink) {
-        return;
-      }
-
-      // Root-absolute: check content roots for /docs, /blog, and /videos,
-      // otherwise verify a matching literal/dynamic route exists in app/.
-      if (node.url.startsWith("/")) {
-        const pathPart = node.url.split(/[#?]/, 1)[0];
-        const segments = pathPart.split("/").filter(Boolean);
-
-        // A file of public/ is served as it is and is no page.
-        if (
-          fs
-            .statSync(path.join(publicDir, ...segments), {
-              throwIfNoEntry: false,
-            })
-            ?.isFile()
-        ) {
-          return;
-        }
-
-        // Forbid root-absolute /blog/, /docs/, and /videos/ links in content
-        // pages. Authors must link relatively so the URLs stay verifiable and
-        // survive restructuring (the relative target is rewritten below).
-        if (
-          sourceUnderContent &&
-          (segments[0] === "blog" ||
-            segments[0] === "docs" ||
-            (segments[0] === "videos" && segments.length > 1))
-        ) {
-          file.fail(
-            `Root-absolute link "${node.url}" is not allowed in content pages — ` +
-              `use a relative markdown link to the target file instead`,
-            node,
-            RULE_ID,
-          );
-          return;
-        }
-
-        if (segments[0] === "docs") {
-          const subSegments = segments.slice(1);
-          if (subSegments.length === 0) {
-            file.fail(
-              `Broken root-absolute link "${node.url}" — /docs has no index page`,
-              node,
-              RULE_ID,
-            );
-            return;
-          }
-          if (!docsFileExists(cwd, subSegments)) {
-            file.fail(
-              `Broken root-absolute link "${node.url}" — no matching file found under docs/`,
-              node,
-              RULE_ID,
-            );
-          }
-          return;
-        }
-
-        if (segments[0] === "blog") {
-          if (!blogsRouteExists(cwd, segments.slice(1))) {
-            file.fail(
-              `Broken root-absolute link "${node.url}" — no matching post found under blog/ ` +
-                `(expected /blog/YYYY-MM-DD-slug)`,
-              node,
-              RULE_ID,
-            );
-          }
-          return;
-        }
-
-        if (segments[0] === "videos" && segments.length > 1) {
-          if (!videosRouteExists(cwd, segments.slice(1))) {
-            file.fail(
-              `Broken root-absolute link "${node.url}" — no matching video found under videos/ ` +
-                `(expected /videos/YYYY-MM-DD-slug)`,
-              node,
-              RULE_ID,
-            );
-          }
-          return;
-        }
-
-        if (!appRouteExists(appDir, segments)) {
-          file.fail(
-            `Broken root-absolute link "${node.url}" — no matching page found in app/`,
-            node,
-            RULE_ID,
-          );
-        }
+      const publicUrl = rewritePublicAsset(
+        node.url,
+        sourceDir,
+        publicDir,
+        cwd,
+        file,
+        node,
+      );
+      if (publicUrl !== null) {
+        node.url = publicUrl;
         return;
       }
 
@@ -187,41 +112,16 @@ export default function remarkRewriteMdLinks() {
       }
 
       const rel = path.relative(cwd, absResolved).split(path.sep).join("/");
-      const root = CONTENT_ROOTS.find(
-        (r) => rel === r || rel.startsWith(`${r}/`),
-      );
-      if (!root) {
+      const route = documentRoute(rel);
+      if (route === null) {
         file.fail(
-          `Markdown link "${node.url}" resolves outside the content roots (${CONTENT_ROOTS.join(", ")}): ${rel}`,
+          `Markdown link "${node.url}" resolves to ${rel}, which is no document of a route under ${CONTENT_DIRECTORY}/`,
           node,
           RULE_ID,
         );
       }
 
-      const cleanRel = rel.replace(/\.mdx?$/i, "").replace(/\/index$/, "");
-      // Strip the on-disk "content/" prefix to produce the public URL.
-      const urlRel = cleanRel.replace(/^content\//, "");
-
-      if (root === "content/blog") {
-        const blogUrl = blogUrlFromCleanRel(urlRel);
-        if (blogUrl === null) {
-          file.fail(
-            `Markdown link "${node.url}" resolves to a blog file with an invalid name "${urlRel}". ` +
-              `Expected content/blog/YYYY-MM-DD-slug.md or content/blog/YYYY-MM-DD-slug/YYYY-MM-DD-slug.md`,
-            node,
-            RULE_ID,
-          );
-          return;
-        }
-        node.url = missing
-          ? redirected(blogUrl)
-          : `${blogUrl}${query}${fragment}`;
-        return;
-      }
-
-      node.url = missing
-        ? redirected(`/${urlRel}`)
-        : `/${urlRel}${query}${fragment}`;
+      node.url = missing ? redirected(route) : `${route}${query}${fragment}`;
 
       // The target of the redirects with the query and the fragment of the
       // link, as a browser follows a redirect: a fragment of the target
@@ -242,6 +142,76 @@ export default function remarkRewriteMdLinks() {
             ? `${targetQuery}&${query.slice(1)}`
             : targetQuery || query;
         return `${targetPath}${joinedQuery}${targetFragment || fragment}`;
+      }
+
+      /**
+       * Checks a root-relative target: a file of public/ exists, and a link
+       * to a page names a route that a document or a page in app/ renders.
+       * `authored` is false for a target that was written as an absolute
+       * URL, which the rule for relative links does not cover.
+       */
+      function checkRooted(target, authored) {
+        const pathPart = target.split(/[#?]/, 1)[0];
+        const segments = pathPart.split("/").filter(Boolean);
+        const inPublic = fs
+          .statSync(path.join(publicDir, ...segments), {
+            throwIfNoEntry: false,
+          })
+          ?.isFile();
+
+        // A file of public/ is served as it is and is no page. The inventory
+        // of public/ decides, because a site under a prefix resolves the
+        // link with it.
+        if (isSharedPublicPath(pathPart)) {
+          if (!inPublic) {
+            file.fail(
+              `Broken link "${node.url}" — file not found at public${pathPart}`,
+              node,
+              RULE_ID,
+            );
+          }
+          return;
+        }
+        if (inPublic) {
+          file.fail(
+            `The link "${node.url}" leads to public${pathPart}, which is not listed in SHARED_PUBLIC_FILES (src/i18n/config.mjs). Add it, so the link resolves at the root of the origin`,
+            node,
+            RULE_ID,
+          );
+        }
+        if (!isLink) {
+          file.fail(
+            `Broken image "${node.url}" — file not found at public${pathPart}`,
+            node,
+            RULE_ID,
+          );
+        }
+
+        // Forbid root-absolute /blog/, /docs/, and /videos/ links in content
+        // pages. Authors must link relatively so the URLs stay verifiable and
+        // survive restructuring (the relative target is rewritten above).
+        if (
+          authored &&
+          sourceUnderContent &&
+          (segments[0] === "blog" ||
+            segments[0] === "docs" ||
+            (segments[0] === "videos" && segments.length > 1))
+        ) {
+          file.fail(
+            `Root-absolute link "${node.url}" is not allowed in content pages — ` +
+              `use a relative markdown link to the target file instead`,
+            node,
+            RULE_ID,
+          );
+        }
+
+        if (!routeExists(cwd, appDir, pathPart)) {
+          file.fail(
+            `Broken link "${node.url}" — no document under ${CONTENT_DIRECTORY}/ and no page in app/ renders ${pathPart}`,
+            node,
+            RULE_ID,
+          );
+        }
       }
     });
   };
@@ -287,25 +257,19 @@ function redirectTarget(cwd, appDir, url) {
   }
 }
 
-/** Whether a root-relative route has a page: a content file or a page in `app/`. */
+/**
+ * Whether a root-relative route has a page: a document of a collection, by
+ * the mapping the loaders use, or a page in `app/`. Below a collection a
+ * dynamic segment renders the documents and nothing else, so only a literal
+ * page counts there.
+ */
 function routeExists(cwd, appDir, route) {
-  const segments = route.split(/[#?]/, 1)[0].split("/").filter(Boolean);
-  const [section, ...rest] = segments;
-  if (section === "docs" && rest.length > 0) {
-    return docsFileExists(cwd, rest);
-  }
-  if (section === "blog" && rest.length > 0) {
-    return blogsRouteExists(cwd, rest) || appRouteExists(appDir, segments);
-  }
-  if (section === "videos" && rest.length > 0) {
-    return videosRouteExists(cwd, rest);
-  }
-  if (section === "comparison" && rest.length === 1) {
-    return [`${rest[0]}.md`, `${rest[0]}/${rest[0]}.md`].some((candidate) =>
-      fs.existsSync(path.join(cwd, "content", "comparison", candidate)),
-    );
-  }
-  return appRouteExists(appDir, segments);
+  const pathPart = route.split(/[#?]/, 1)[0];
+  const segments = pathPart.split("/").filter(Boolean);
+  return (
+    routeDocument(pathPart, cwd) !== null ||
+    appRouteExists(appDir, segments, !isCollection(segments[0]))
+  );
 }
 
 /**
@@ -343,29 +307,14 @@ function rewritePublicAsset(url, sourceDir, publicDir, cwd, file, node) {
   return `/${urlPath}${suffix}`;
 }
 
-/** Convert a path relative to cwd (without extension) under blog/ into the
- *  canonical /blog/YYYY-MM-DD-slug URL, or null if it doesn't match. */
-function blogUrlFromCleanRel(cleanRel) {
-  // cleanRel looks like "blog/2019-06-05-foo" or "blog/2019-06-05-foo/2019-06-05-foo"
-  const segments = cleanRel.split("/");
-  if (segments[0] !== "blog") {
-    return null;
-  }
-  const stem = segments[1];
-  if (!stem || !BLOG_STEM_RE.test(stem)) {
-    return null;
-  }
-  return `/blog/${stem}`;
-}
-
-function appRouteExists(appDir, segments) {
+function appRouteExists(appDir, segments, dynamic) {
   if (!fs.existsSync(appDir)) {
     return false;
   }
-  return resolveSegments(appDir, segments);
+  return resolveSegments(appDir, segments, dynamic);
 }
 
-function resolveSegments(dir, segments) {
+function resolveSegments(dir, segments, dynamic) {
   let entries;
   try {
     entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -381,7 +330,7 @@ function resolveSegments(dir, segments) {
     for (const entry of entries) {
       if (!entry.isDirectory()) continue;
       if (entry.name.startsWith("(") && entry.name.endsWith(")")) {
-        if (resolveSegments(path.join(dir, entry.name), segments)) {
+        if (resolveSegments(path.join(dir, entry.name), segments, dynamic)) {
           return true;
         }
       }
@@ -397,65 +346,23 @@ function resolveSegments(dir, segments) {
     const sub = path.join(dir, name);
 
     if (name === head) {
-      if (resolveSegments(sub, rest)) return true;
+      if (resolveSegments(sub, rest, dynamic)) return true;
     } else if (name.startsWith("(") && name.endsWith(")")) {
       // Route group: transparent, does not consume a segment.
-      if (resolveSegments(sub, segments)) return true;
+      if (resolveSegments(sub, segments, dynamic)) return true;
     } else if (
+      dynamic &&
       name.startsWith("[") &&
       name.endsWith("]") &&
       !name.startsWith("[...") &&
       !name.startsWith("[[...")
     ) {
       // Dynamic single segment. Catch-all routes are intentionally ignored.
-      if (resolveSegments(sub, rest)) return true;
+      if (resolveSegments(sub, rest, dynamic)) return true;
     }
   }
 
   return false;
-}
-
-function docsFileExists(cwd, subSegments) {
-  const joined = subSegments.join("/");
-  const candidates = [
-    `${joined}.md`,
-    `${joined}.mdx`,
-    `${joined}/index.md`,
-    `${joined}/index.mdx`,
-  ];
-  return candidates.some((c) =>
-    fs.existsSync(path.join(cwd, "content", "docs", c)),
-  );
-}
-
-/** Verify that /blog/YYYY-MM-DD-slug maps to an actual blog file on disk. */
-function blogsRouteExists(cwd, subSegments) {
-  if (subSegments.length !== 1) {
-    return false;
-  }
-  const stem = subSegments[0];
-  if (!BLOG_STEM_RE.test(stem)) {
-    return false;
-  }
-  const candidates = [
-    `${stem}.md`,
-    `${stem}.mdx`,
-    `${stem}/${stem}.md`,
-    `${stem}/${stem}.mdx`,
-  ];
-  return candidates.some((c) =>
-    fs.existsSync(path.join(cwd, "content", "blog", c)),
-  );
-}
-
-/** Verify that /videos/YYYY-MM-DD-slug maps to an actual video file on disk. */
-function videosRouteExists(cwd, subSegments) {
-  if (subSegments.length !== 1 || !VIDEO_STEM_RE.test(subSegments[0])) {
-    return false;
-  }
-  return fs.existsSync(
-    path.join(cwd, "content", "videos", `${subSegments[0]}.md`),
-  );
 }
 
 function walk(node, fn) {

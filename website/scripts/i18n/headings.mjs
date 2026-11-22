@@ -54,21 +54,41 @@ async function compile(body, remarkPlugins) {
   }
 }
 
+const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/;
+
+/**
+ * The frontmatter block of a Markdown file with its delimiters, and the body
+ * after it.
+ *
+ * @param {string} text
+ * @returns {{ head: string, body: string }}
+ */
+export function splitFrontmatter(text) {
+  const head = FRONTMATTER.exec(text)?.[0] ?? "";
+  return { head, body: text.slice(head.length) };
+}
+
 /**
  * The headings of a Markdown body without frontmatter, in document order,
  * with the ids the site gives them.
  *
  * @param {string} body
- * @param {{ translation?: boolean }} [options] `translation` requires an id
- *   marker on every heading, as the build does for a translation.
+ * @param {{ translation?: boolean, reserved?: readonly string[] }} [options]
+ *   `translation` requires an id marker on every heading, as the build does
+ *   for a translation. `reserved` lists ids that no heading without a marker
+ *   may take.
  * @returns {Promise<{ id: string, aliases: string[], text: string, end: number, explicit: boolean }[]>}
  *   `end` is the offset in `body` where the content of the heading ends,
  *   `explicit` whether the heading carries its id in a marker.
  */
-export async function listHeadings(body, { translation = false } = {}) {
+export async function listHeadings(
+  body,
+  { translation = false, reserved = [] } = {},
+) {
   let headings = [];
   const mark = () => (_tree, file) => {
     file.data.translation = translation;
+    file.data.reservedHeadingIds = reserved;
   };
   const capture = () => (_tree, file) => {
     headings = file.data.headings;
@@ -92,13 +112,23 @@ export async function listHeadings(body, { translation = false } = {}) {
 /**
  * The body with the id of every heading written at its end as
  * `{/* #id *\/}`, which is how a translation keeps the English anchors. A
- * heading that carries a marker already keeps it.
+ * heading that carries a marker already keeps it. Rejects when a heading has
+ * no id to write, or when the result does not carry every id in a marker
+ * the site reads.
  *
  * @param {string} body
+ * @param {readonly string[]} [reserved] Ids that no heading without a marker
+ *   may take: those of sections the document had before.
  */
-export async function withHeadingIds(body) {
-  const headings = await listHeadings(body);
-  return headings
+export async function withHeadingIds(body, reserved = []) {
+  const headings = await listHeadings(body, { reserved });
+  const unnamed = headings.find((heading) => heading.id === "");
+  if (unnamed) {
+    throw new Error(
+      `The heading "${unnamed.text}" has no letter or digit to derive an id from. Write its id by hand at the end of the heading, e.g. {/* #increment */}`,
+    );
+  }
+  const pinned = headings
     .filter((heading) => !heading.explicit)
     .toSorted((left, right) => right.end - left.end)
     .reduce(
@@ -106,6 +136,35 @@ export async function withHeadingIds(body) {
         `${text.slice(0, end)} {/* #${id} */}${text.slice(end)}`,
       body,
     );
+
+  const anchors = (list) =>
+    list.map(({ id, aliases, text }) => [id, ...aliases, text].join("\n"));
+  const written = await listHeadings(pinned);
+  if (
+    written.some((heading) => !heading.explicit) ||
+    anchors(written).join("\n\n") !== anchors(headings).join("\n\n")
+  ) {
+    const broken =
+      written.find((heading) => !heading.explicit) ??
+      headings.find((heading, index) => written[index]?.id !== heading.id);
+    throw new Error(
+      `The id of the heading "${broken?.text}" cannot be written as a marker the site reads. Write its id by hand at the end of the heading, e.g. {/* #setup */}`,
+    );
+  }
+  return pinned;
+}
+
+/**
+ * A Markdown file with the id of every heading written as a marker, see
+ * {@link withHeadingIds}. Two revisions of a file whose results are equal
+ * render the same page with the same anchors.
+ *
+ * @param {string} text The file with its frontmatter.
+ * @param {readonly string[]} [reserved]
+ */
+export async function withPinnedHeadings(text, reserved = []) {
+  const { head, body } = splitFrontmatter(text);
+  return head + (await withHeadingIds(body, reserved));
 }
 
 /**

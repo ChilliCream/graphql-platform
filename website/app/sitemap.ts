@@ -44,9 +44,8 @@ async function sitemapEntry(
 // unverifiable timestamp. A translated document is the page of its
 // translation, which changes when that file changes and not with its source.
 async function lastModifiedOf(file: string): Promise<Date | undefined> {
-  const translation = translatedFile(file);
-  if (translation !== null) {
-    return getLastModifiedFromGit(translation);
+  if (translatedFile(file) !== null) {
+    return getLastModifiedFromGit(file);
   }
   const { updated } = readFrontmatter(file);
   const explicit =

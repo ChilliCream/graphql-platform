@@ -60,33 +60,58 @@ export function alternateLinkProblem(
 }
 
 /**
- * What is wrong with the language switcher of a page that was loaded in a
- * browser. React does not correct an attribute that differs from what it
- * renders while it hydrates in production, and reports no error for it. The
- * DOM then still has the served `href`. The check therefore compares the
- * served links with the `href` React rendered each link with.
+ * What is wrong with the language switcher in one place of a page that was
+ * loaded in a browser, the header or the footer. React does not correct an
+ * attribute that differs from what it renders while it hydrates in
+ * production, and reports no error for it. The DOM then still has the served
+ * `href`. The check therefore compares the served links with the `href`
+ * React rendered each link with.
  *
  * @param {object} switcher
- * @param {string[]} switcher.expected The links the page must have.
- * @param {string[]} switcher.served `href` of each link in the served HTML.
+ * @param {string} switcher.place Where the links are, e.g. `header`.
+ * @param {string[]} switcher.expected The links the place must have.
+ * @param {string[]} switcher.served `href` of each link of the place in the
+ *   served HTML.
  * @param {(string | null)[]} switcher.hydrated The `href` React rendered each
- *   link with after hydration, `null` for a link React did not hydrate.
+ *   link of the place with after hydration, `null` for a link React did not
+ *   hydrate.
  * @returns {string[]}
  */
-export function switcherProblems({ expected, served, hydrated }) {
-  const list = (links) =>
-    links.map((link) => link ?? "a link React did not hydrate").join(" ") ||
-    "none";
+export function switcherProblems({ place, expected, served, hydrated }) {
   const problems = [];
   if (list(served) !== list(expected)) {
     problems.push(
-      `the served language switcher links to ${list(served)}, expected ${list(expected)}.`,
+      `the served language switcher of the ${place} links to ${list(served)}, expected ${list(expected)}.`,
     );
   }
   if (list(hydrated) !== list(served)) {
     problems.push(
-      `React renders the language switcher with links to ${list(hydrated)} after hydration, the served HTML has ${list(served)}.`,
+      `React renders the language switcher of the ${place} with links to ${list(hydrated)} after hydration, the served HTML has ${list(served)}.`,
     );
   }
   return problems;
+}
+
+/**
+ * What is wrong with the language switcher of the navigation drawer, which
+ * React renders in the browser once the drawer is opened, or `null`.
+ *
+ * @param {object} switcher
+ * @param {string[]} switcher.expected The links the drawer must have.
+ * @param {(string | null)[]} switcher.rendered The `href` React rendered each
+ *   link of the open drawer with.
+ * @returns {string | null}
+ */
+export function drawerSwitcherProblem({ expected, rendered }) {
+  return list(rendered) === list(expected)
+    ? null
+    : `the language switcher of the open navigation drawer links to ${list(rendered)}, expected ${list(expected)}.`;
+}
+
+/** @param {(string | null)[]} links */
+function list(links) {
+  return (
+    links.map((link) => link ?? "a link React did not hydrate").join(" ") ||
+    "none"
+  );
 }

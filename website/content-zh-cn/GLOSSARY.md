@@ -102,7 +102,7 @@ Admonitions:
 
 Tables:
 
-- Keep the columns, the rows and their order. Run `npm run format` to align them.
+- Keep the columns, the rows and their order. Run `npx prettier --write <the files of your task>` from `website/` to align them, for example `npx prettier --write content-zh-cn/docs/nitro/workspaces.md`. Do not run `npm run format`: it rewrites the whole checkout, the files other tasks are working on included.
 - A table that defines terms carries the English term in the term cell: `**查询类型（Query type）**`.
 
 ## UI strings

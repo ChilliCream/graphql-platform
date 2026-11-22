@@ -2,6 +2,8 @@ export default {
   label: "Search",
   unavailable: "Search is unavailable — Algolia credentials are not configured",
   placeholder: "Search docs and blog...",
+  unanswered:
+    "Search did not answer. Check your network connection. No results for",
   modal: {
     searchBox: {
       clearButtonTitle: "Clear",

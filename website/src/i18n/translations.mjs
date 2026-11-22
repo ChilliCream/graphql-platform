@@ -5,6 +5,9 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { DEFAULT_LOCALE, LOCALES, pageUrl } from "./config.mjs";
+import { CONTENT_DIRECTORY, routeDocument } from "./documents.mjs";
+
+export { CONTENT_DIRECTORY };
 
 /** @typedef {import("./config.mjs").Locale} Locale */
 /** @typedef {import("./config.mjs").SiteUrls} SiteUrls */
@@ -25,9 +28,6 @@ import { DEFAULT_LOCALE, LOCALES, pageUrl } from "./config.mjs";
 
 /** Directories that hold components, relative to the project root. */
 const SOURCE_ROOTS = ["app", "src"];
-
-/** Directory of the English Markdown content, relative to the project root. */
-export const CONTENT_DIRECTORY = "content";
 
 /**
  * Routes whose page only redirects. They are exported in every locale, are
@@ -226,36 +226,21 @@ export function missingChromeStringSets(locale, projectRoot) {
 }
 
 /**
- * The English source of a route: its Markdown document when the content tree
- * has one for the path, the string set of its `page.tsx` otherwise. `null`
- * when nothing renders the path.
+ * The English source of a route: its Markdown document when the loader of a
+ * collection renders one for the path (`routeDocument`), the string set of
+ * its `page.tsx` otherwise. `null` when nothing renders the path.
  *
  * @param {string} routePath Path of the route without base path, e.g. `/pricing`.
  * @param {string} projectRoot
  * @returns {RouteSource | null}
  */
 export function routeSource(routePath, projectRoot) {
-  const segments = routePath.split("/").filter(Boolean);
-  const exists = (file) =>
-    fs.statSync(path.join(projectRoot, file), { throwIfNoEntry: false });
-
-  if (segments.length > 0) {
-    // A document is a file named after the route, the index of a directory
-    // (docs), or a file named after its own directory (blog, comparison).
-    const base = [CONTENT_DIRECTORY, ...segments].join("/");
-    const document = [
-      `${base}.md`,
-      `${base}.mdx`,
-      `${base}/index.md`,
-      `${base}/index.mdx`,
-      `${base}/${segments.at(-1)}.md`,
-      `${base}/${segments.at(-1)}.mdx`,
-    ].find((file) => exists(file)?.isFile());
-    if (document) {
-      return { kind: "document", file: document };
-    }
+  const document = routeDocument(routePath, projectRoot);
+  if (document !== null) {
+    return { kind: "document", file: document };
   }
 
+  const segments = routePath.split("/").filter(Boolean);
   const page = findPage(projectRoot, "app", segments);
   return page === null
     ? null
