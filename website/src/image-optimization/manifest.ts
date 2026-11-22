@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { RESTRICTED_NETWORK } from "@/src/i18n/locale";
 
 export interface OptimizedVariant {
   w: number;
@@ -63,5 +64,43 @@ export function getOptimizedImage(src: string): OptimizedImage | null {
   // Absolute URLs match the manifest key exactly (query strings are part of the
   // key, e.g. avatar `?v=4`); local paths still strip query/hash.
   const clean = /^https?:\/\//i.test(src) ? src : src.split(/[?#]/)[0];
-  return m[clean] ?? null;
+  return m[clean] ?? selfHostedCopies(m).get(clean) ?? null;
+}
+
+let selfHosted: Map<string, OptimizedImage> | undefined;
+
+/**
+ * The remote images by the path of their self-hosted copy, which is how a
+ * site on a restricted network names them (see `reachableImageSrc`).
+ */
+function selfHostedCopies(
+  images: Record<string, OptimizedImage>,
+): Map<string, OptimizedImage> {
+  selfHosted ??= new Map(
+    Object.values(images).flatMap((image) =>
+      image.fallbackSrc ? [[image.fallbackSrc, image] as const] : [],
+    ),
+  );
+  return selfHosted;
+}
+
+/**
+ * `src` of the image that stands in for a remote image without a self-hosted
+ * copy on a site on a restricted network: a neutral fill that scales to the
+ * box of the image it replaces.
+ */
+export const IMAGE_PLACEHOLDER_SRC =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1' preserveAspectRatio='none'%3E%3Crect width='1' height='1' fill='%23f5f1ea' fill-opacity='.08'/%3E%3C/svg%3E";
+
+/**
+ * `src` of an image as this build's site names it, in markup and in data. A
+ * remote image is its self-hosted copy on a site on a restricted network, or
+ * `IMAGE_PLACEHOLDER_SRC` there when the image pipeline produced none. Every
+ * other image is `src` itself.
+ */
+export function reachableImageSrc(src: string): string {
+  if (!RESTRICTED_NETWORK || !/^https?:\/\//i.test(src)) {
+    return src;
+  }
+  return getOptimizedImage(src)?.fallbackSrc ?? IMAGE_PLACEHOLDER_SRC;
 }

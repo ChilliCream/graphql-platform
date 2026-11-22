@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { AUTHOR_PROFILES, type AuthorProfile } from "@/src/data/authors";
+import { RESTRICTED_NETWORK } from "@/src/i18n/locale";
 import { routeLanguage } from "@/src/i18n/translated";
 import { getOptimizedImage } from "@/src/image-optimization/manifest";
 import { readFrontmatter } from "./readFrontmatter";
@@ -101,8 +102,9 @@ export function youtubeWatchUrl(youtubeId: string): string {
 }
 
 /**
- * Absolute URL of the video's poster image: the self-hosted copy when the
- * image pipeline produced one, otherwise YouTube's always-available thumbnail.
+ * URL of the video's poster image for metadata: the self-hosted copy when the
+ * image pipeline produced one. Otherwise it is YouTube's always-available
+ * thumbnail, or the share card of the site on a restricted network.
  */
 export function videoPosterUrl(youtubeId: string): string {
   const optimized = getOptimizedImage(
@@ -110,7 +112,9 @@ export function videoPosterUrl(youtubeId: string): string {
   );
   return (
     optimized?.fallbackSrc ??
-    `https://i.ytimg.com/vi/${youtubeId}/hqdefault.jpg`
+    (RESTRICTED_NETWORK
+      ? "/opengraph-image"
+      : `https://i.ytimg.com/vi/${youtubeId}/hqdefault.jpg`)
   );
 }
 

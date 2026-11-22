@@ -522,6 +522,49 @@ test("a listed redirect route must redirect and a 404 document shows no notice",
   ]);
 });
 
+test("a page of the Chinese site names no host its readers cannot reach", async () => {
+  const consent =
+    '<link rel="preconnect" href="https://consent.cookiebot.com"/>';
+  const loads =
+    '<img src="https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg"/>' +
+    '<img srcset="https://avatars.githubusercontent.com/u/1?v=4 2x"/>' +
+    '<script>self.__next_f.push([1,"https://www.youtube-nocookie.com/embed/abcdefghijk"])</script>';
+  // Text that names a host and a link to a page of that host load nothing.
+  const harmless =
+    "<p>googletagmanager</p>" +
+    '<a href="https://www.youtube.com/watch?v=abcdefghijk">YouTube</a>' +
+    '<a href="https://github.com/ChilliCream">GitHub</a>';
+  const problems = await checkOutput(
+    project({
+      ...PREFIXED_OUTPUT,
+      "out/pricing.html": englishPage("/pricing", PREFIXED_URL, {
+        head: consent,
+        body: loads,
+      }),
+      "out/zh-cn/pricing.html": untranslatedPage(`${ENGLISH_URL}/pricing`, {
+        body: NOTICE + ENGLISH_BODY + loads + harmless,
+      }),
+      "out/zh-cn/blog.html": translatedPage("/blog", PREFIXED_URL, {
+        body: harmless,
+      }),
+      "out/zh-cn/404.html": page({
+        lang: "zh-CN",
+        openGraph: ["zh_CN"],
+        head: consent,
+        body: '<script src="https://www.googletagmanager.com/gtm.js"></script>',
+      }),
+    }),
+    PREFIXED,
+  );
+
+  const reason =
+    'in a src, srcset, href or inline script. The "zh-cn" site loads nothing from there, because its readers cannot reach it.';
+  assert.deepEqual(problems, [
+    `/404: the page refers to cookiebot, googletagmanager ${reason}`,
+    `/pricing: the page refers to youtube-nocookie.com/embed, ytimg.com, githubusercontent.com ${reason}`,
+  ]);
+});
+
 test("both pages of a route of the Chinese sitemap carry the same alternate-language links, and no other page carries one", async () => {
   const links = alternatesOf("/pricing", PREFIXED_URL);
   const problems = await checkOutput(

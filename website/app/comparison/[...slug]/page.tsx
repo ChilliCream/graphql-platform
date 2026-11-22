@@ -55,7 +55,10 @@ import {
   schemaRef,
   type JsonLdNode,
 } from "@/src/helpers/structuredData";
-import { getShareImageSrc } from "@/src/image-optimization/manifest";
+import {
+  getShareImageSrc,
+  IMAGE_PLACEHOLDER_SRC,
+} from "@/src/image-optimization/manifest";
 import { RouteBody } from "@/src/i18n/RouteBody";
 import { routeLanguageTag } from "@/src/i18n/translated";
 
@@ -267,7 +270,8 @@ export default async function ComparisonSlugPage({ params }: PageProps) {
           ...(current.authorUrl
             ? { url: current.authorUrl, sameAs: [current.authorUrl] }
             : {}),
-          ...(current.authorImageUrl
+          ...(current.authorImageUrl &&
+          current.authorImageUrl !== IMAGE_PLACEHOLDER_SRC
             ? { image: toAbsoluteUrl(current.authorImageUrl) }
             : {}),
         }

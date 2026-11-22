@@ -1,5 +1,9 @@
 import { schemaId, type JsonLdNode } from "@/src/helpers/structuredData";
 import { toAbsoluteUrl } from "@/src/helpers/siteUrl";
+import {
+  IMAGE_PLACEHOLDER_SRC,
+  reachableImageSrc,
+} from "@/src/image-optimization/manifest";
 import strings from "./authors.strings";
 
 export interface AuthorProfile {
@@ -28,7 +32,9 @@ export const AUTHOR_PROFILES = [
     name: "Glen",
     bio: strings.glen.bio,
     externalUrl: "https://github.com/glen-84",
-    imageUrl: "https://avatars.githubusercontent.com/u/261509?v=4",
+    imageUrl: reachableImageSrc(
+      "https://avatars.githubusercontent.com/u/261509?v=4",
+    ),
     profileLinks: [{ provider: "github", url: "https://github.com/glen-84" }],
   },
   {
@@ -36,7 +42,9 @@ export const AUTHOR_PROFILES = [
     name: "Michael Staib",
     bio: strings["michael-staib"].bio,
     externalUrl: "https://github.com/michaelstaib",
-    imageUrl: "https://avatars1.githubusercontent.com/u/9714350?s=100&v=4",
+    imageUrl: reachableImageSrc(
+      "https://avatars1.githubusercontent.com/u/9714350?s=100&v=4",
+    ),
     profileLinks: [
       { provider: "github", url: "https://github.com/michaelstaib" },
       {
@@ -51,7 +59,9 @@ export const AUTHOR_PROFILES = [
     name: "Pascal Senn",
     bio: strings["pascal-senn"].bio,
     externalUrl: "https://github.com/pascalsenn",
-    imageUrl: "https://avatars.githubusercontent.com/u/14233220?v=4",
+    imageUrl: reachableImageSrc(
+      "https://avatars.githubusercontent.com/u/14233220?v=4",
+    ),
     profileLinks: [
       { provider: "github", url: "https://github.com/pascalsenn" },
       {
@@ -66,7 +76,9 @@ export const AUTHOR_PROFILES = [
     name: "Rafael Staib",
     bio: strings["rafael-staib"].bio,
     externalUrl: "https://github.com/rstaib",
-    imageUrl: "https://avatars0.githubusercontent.com/u/4325318?s=100&v=4",
+    imageUrl: reachableImageSrc(
+      "https://avatars0.githubusercontent.com/u/4325318?s=100&v=4",
+    ),
     profileLinks: [
       { provider: "github", url: "https://github.com/rstaib" },
       {
@@ -80,7 +92,9 @@ export const AUTHOR_PROFILES = [
     name: "Salome Ruckstuhl",
     bio: strings["salome-ruckstuhl"].bio,
     externalUrl: "https://github.com/sal-ome",
-    imageUrl: "https://avatars.githubusercontent.com/u/67280421?v=4",
+    imageUrl: reachableImageSrc(
+      "https://avatars.githubusercontent.com/u/67280421?v=4",
+    ),
     profileLinks: [
       { provider: "github", url: "https://github.com/sal-ome" },
       {
@@ -94,7 +108,9 @@ export const AUTHOR_PROFILES = [
     name: "Tobias Tengler",
     bio: strings["tobias-tengler"].bio,
     externalUrl: "https://github.com/tobias-tengler",
-    imageUrl: "https://avatars.githubusercontent.com/u/45513122?v=4",
+    imageUrl: reachableImageSrc(
+      "https://avatars.githubusercontent.com/u/45513122?v=4",
+    ),
     profileLinks: [
       { provider: "github", url: "https://github.com/tobias-tengler" },
       {
@@ -136,7 +152,9 @@ export function createAuthorPersonNode(author: AuthorProfile): JsonLdNode {
     name: author.name,
     description: author.bio,
     url: toAbsoluteUrl(authorPageUrl(author)),
-    image: toAbsoluteUrl(author.imageUrl),
+    ...(author.imageUrl === IMAGE_PLACEHOLDER_SRC
+      ? {}
+      : { image: toAbsoluteUrl(author.imageUrl) }),
     sameAs: author.profileLinks.map(({ url }) => url),
   };
 }

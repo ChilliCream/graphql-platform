@@ -1,5 +1,6 @@
 import { authorPersonId } from "@/src/data/authors";
 import { toAbsoluteUrl } from "@/src/helpers/siteUrl";
+import { RESTRICTED_NETWORK } from "@/src/i18n/locale";
 import {
   ORGANIZATION_ID,
   schemaId,
@@ -18,9 +19,15 @@ function isoDuration(seconds: number): string {
   return `PT${hours}H${minutes}M${seconds % 60}S`;
 }
 
-/** The privacy-enhanced YouTube player URL for the video. */
-function videoEmbedUrl(video: VideoSummary): string {
-  return `https://www.youtube-nocookie.com/embed/${video.youtubeId}`;
+/**
+ * The privacy-enhanced YouTube player URL for the video, as the `embedUrl`
+ * of its node. A site on a restricted network embeds no player and names
+ * none.
+ */
+function videoEmbed(video: VideoSummary): { embedUrl?: string } {
+  return RESTRICTED_NETWORK
+    ? {}
+    : { embedUrl: `https://www.youtube-nocookie.com/embed/${video.youtubeId}` };
 }
 
 export function videoObjectId(video: VideoSummary): string {
@@ -38,7 +45,7 @@ export function createVideoObjectNode(video: VideoSummary): JsonLdNode {
     thumbnailUrl: [toAbsoluteUrl(videoPosterUrl(video.youtubeId))],
     uploadDate: video.uploadDate,
     duration: isoDuration(video.duration),
-    embedUrl: videoEmbedUrl(video),
+    ...videoEmbed(video),
     publisher: schemaRef(ORGANIZATION_ID),
     ...(video.author
       ? { author: schemaRef(authorPersonId(video.author)) }
@@ -74,7 +81,7 @@ export function createVideoItemListNode(
         thumbnailUrl: [toAbsoluteUrl(videoPosterUrl(video.youtubeId))],
         uploadDate: video.uploadDate,
         duration: isoDuration(video.duration),
-        embedUrl: videoEmbedUrl(video),
+        ...videoEmbed(video),
       },
     })),
   };

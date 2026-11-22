@@ -17,6 +17,12 @@ export const LOCALE = SITE.locale;
 export const LANGUAGE_TAG = LOCALES[LOCALE].languageTag;
 
 /**
+ * Whether the readers of this build's site cannot rely on hosts of other
+ * parties. Such a site loads nothing from another host.
+ */
+export const RESTRICTED_NETWORK = LOCALES[LOCALE].restrictedNetwork;
+
+/**
  * The other locales that are published, which the language switcher links
  * to. Empty while this build's locale is the only one.
  */

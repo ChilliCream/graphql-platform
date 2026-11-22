@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { findAuthorProfile } from "@/src/data/authors";
+import { reachableImageSrc } from "@/src/image-optimization/manifest";
 import { routeLanguage } from "@/src/i18n/translated";
 import { readFrontmatter } from "./readFrontmatter";
 import type { AuthorProfile } from "@/src/data/authors";
@@ -257,7 +258,9 @@ export function listCollectionSummaries(
         author: typeof fm.author === "string" ? fm.author : null,
         authorUrl: typeof fm.authorUrl === "string" ? fm.authorUrl : null,
         authorImageUrl:
-          typeof fm.authorImageUrl === "string" ? fm.authorImageUrl : null,
+          typeof fm.authorImageUrl === "string"
+            ? reachableImageSrc(fm.authorImageUrl)
+            : null,
         authorProfile: findAuthorProfile(
           typeof fm.author === "string" ? fm.author : null,
           typeof fm.authorUrl === "string" ? fm.authorUrl : null,

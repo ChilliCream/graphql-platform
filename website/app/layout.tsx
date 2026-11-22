@@ -16,8 +16,22 @@ import {
 } from "@/src/helpers/site";
 import { SITE_URL } from "@/src/helpers/siteUrl";
 import { DEFAULT_LOCALE, LOCALES } from "@/src/i18n/config.mjs";
-import { LANGUAGE_TAG, LOCALE, OTHER_LOCALES } from "@/src/i18n/locale";
+import {
+  LANGUAGE_TAG,
+  LOCALE,
+  OTHER_LOCALES,
+  RESTRICTED_NETWORK,
+} from "@/src/i18n/locale";
 import strings from "./layout.strings";
+
+// Only the Chinese build loads the Chinese typography, because one more
+// stylesheet import makes Turbopack split the one stylesheet of an English
+// page in two. The condition reads the variable itself, which the bundler
+// replaces with its value, so the English build drops the branch.
+if (process.env.NEXT_PUBLIC_SITE_LOCALE === "zh-cn") {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  require("./typography-zh-cn");
+}
 
 const josefinSans = Josefin_Sans({
   subsets: ["latin"],
@@ -80,10 +94,18 @@ export default function RootLayout({
   return (
     <html lang={LANGUAGE_TAG} className={`${josefinSans.variable} font-sans`}>
       <head>
-        <link rel="preconnect" href="https://consent.cookiebot.com" />
-        <link rel="preconnect" href="https://consentcdn.cookiebot.com" />
-        <link rel="dns-prefetch" href="https://www.googletagmanager.com" />
-        <StructuredData />
+        {/* The condition is the only child, so the English site renders the
+            same four children as without it. */}
+        {RESTRICTED_NETWORK ? (
+          <StructuredData />
+        ) : (
+          <>
+            <link rel="preconnect" href="https://consent.cookiebot.com" />
+            <link rel="preconnect" href="https://consentcdn.cookiebot.com" />
+            <link rel="dns-prefetch" href="https://www.googletagmanager.com" />
+            <StructuredData />
+          </>
+        )}
       </head>
       <body className="flex min-h-screen flex-col">
         <AnalyticsScripts />

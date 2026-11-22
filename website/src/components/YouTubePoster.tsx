@@ -1,5 +1,9 @@
 import { Image } from "@/src/design-system/Image";
-import { getOptimizedImage } from "@/src/image-optimization/manifest";
+import { RESTRICTED_NETWORK } from "@/src/i18n/locale";
+import {
+  getOptimizedImage,
+  IMAGE_PLACEHOLDER_SRC,
+} from "@/src/image-optimization/manifest";
 
 interface YouTubePosterProps {
   /** 11-character YouTube video id. */
@@ -12,7 +16,9 @@ interface YouTubePosterProps {
 
 /**
  * Renders the poster image of a YouTube video, using the self-hosted, optimized
- * AVIF/WebP variants when the image pipeline produced them.
+ * AVIF/WebP variants when the image pipeline produced them. Without them a
+ * site on a restricted network shows a neutral fill, every other site
+ * YouTube's thumbnail.
  */
 export function YouTubePoster({
   videoId,
@@ -32,7 +38,11 @@ export function YouTubePoster({
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
-        src={`https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`}
+        src={
+          RESTRICTED_NETWORK
+            ? IMAGE_PLACEHOLDER_SRC
+            : `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`
+        }
         sizes={sizes}
         alt=""
         loading={loading}

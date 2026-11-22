@@ -11,6 +11,7 @@ import {
 
 import { SolidButton } from "@/src/design-system/Button";
 import { sendAnalyticsEvent } from "@/src/helpers/analytics";
+import { RESTRICTED_NETWORK } from "@/src/i18n/locale";
 import { ChevronDownIcon } from "@/src/icons/ChevronDown";
 import { CircleArrowDownIcon } from "@/src/icons/CircleArrowDown";
 
@@ -243,8 +244,11 @@ function useOS(): OS | null {
 // detected OS is exposed while the fetch is pending so the split button can
 // render its final footprint immediately. If the OS can't be detected,
 // nothing is fetched (the matrix is loaded lazily when the dropdown opens).
+// A site on a restricted network fetches nothing either and offers the web
+// version, as it does without a detectable OS.
 function useActiveAppInfo(): ActiveAppInfoStatus {
-  const os = useOS();
+  const detectedOS = useOS();
+  const os = RESTRICTED_NETWORK ? null : detectedOS;
   const [fetched, setFetched] = useState<{
     readonly activeStable?: ActiveAppInfo;
   } | null>(null);

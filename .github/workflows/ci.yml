@@ -207,6 +207,9 @@ jobs:
         run: npm run i18n:check
         working-directory: website
 
+      # The Chinese site of this build has search, so the reachability check
+      # can open it. The index does not exist: that check answers no request
+      # to Algolia, and no other step searches.
       - name: Build With Chinese
         shell: bash
         run: |
@@ -218,6 +221,9 @@ jobs:
         working-directory: website
         env:
           NEXT_PUBLIC_PUBLISH_ZH_CN: "true"
+          NEXT_PUBLIC_ALGOLIA_APP_ID: "REACHABILITY"
+          NEXT_PUBLIC_ALGOLIA_API_KEY: "reachability-check"
+          NEXT_PUBLIC_ALGOLIA_INDEX_ZH_CN: "reachability-check"
 
       - name: Check Built Output With Chinese
         run: npm run i18n:check-output
@@ -265,6 +271,17 @@ jobs:
         working-directory: website
         env:
           NEXT_PUBLIC_PUBLISH_ZH_CN: "true"
+
+      # The Algolia variables are those of the build, so the check expects
+      # the search that was built.
+      - name: Check Reachability With Chinese
+        run: npm run i18n:check-reachability -- http://localhost:3002
+        working-directory: website
+        env:
+          NEXT_PUBLIC_PUBLISH_ZH_CN: "true"
+          NEXT_PUBLIC_ALGOLIA_APP_ID: "REACHABILITY"
+          NEXT_PUBLIC_ALGOLIA_API_KEY: "reachability-check"
+          NEXT_PUBLIC_ALGOLIA_INDEX_ZH_CN: "reachability-check"
 
       - name: Remove Website Container With Chinese
         if: ${{ always() }}

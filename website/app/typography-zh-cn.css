@@ -1,0 +1,144 @@
+/* ---- Simplified Chinese typography ----
+   The stylesheet of the Chinese build. The root layout imports it after
+   `globals.css` in that build only, so the English build has the styles it
+   had without it.
+
+   Chinese text is every element whose language is `zh-CN`: a page of the
+   Chinese site outside its `lang="en"` blocks. The rules outside `@layer`
+   win over utilities such as `uppercase` or `tracking-wide`. */
+:lang(zh-CN) {
+  /* System fonts for Simplified Chinese, so no font is fetched. Latin text in
+     a heading keeps Josefin Sans. */
+  --font-cjk:
+    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC",
+    "Source Han Sans SC";
+  --font-heading: var(--font-josefin-sans), var(--font-cjk), sans-serif;
+  --font-body: var(--font-cjk), sans-serif;
+  --font-sans: var(--font-body);
+  --font-mono:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
+    "Courier New", var(--font-cjk), monospace;
+  /* Tailwind derives these names at the root, where they hold the stacks of
+     the root's language, so each language states them again. */
+  --default-font-family: var(--font-sans);
+  --default-mono-font-family: var(--font-mono);
+
+  /* A Han character fills its em box, so display sizes are smaller and
+     every line has more room than the English scale gives it. */
+  --text-hero: 4.5rem;
+  --text-hero--line-height: 1.25;
+  --text-h1: 3.5rem;
+  --text-h1--line-height: 1.3;
+  --text-h2: 2.75rem;
+  --text-h2--line-height: 1.3;
+  --text-h3: 2.125rem;
+  --text-h3--line-height: 1.35;
+  --text-h4: 1.75rem;
+  --text-h4--line-height: 1.4;
+  --text-h5: 1.375rem;
+  --text-h5--line-height: 1.5;
+  --text-h6--line-height: 1.6;
+  --text-lead: 1.5rem;
+  --text-lead--line-height: 1.6;
+  --text-body--line-height: 1.75;
+  --text-caption--line-height: 1.6;
+  /* The display sizes of Tailwind's own scale, which the docs headings use. */
+  --text-3xl--line-height: 1.3;
+  --text-4xl--line-height: 1.3;
+  --text-5xl--line-height: 1.25;
+  --text-6xl--line-height: 1.25;
+  --text-7xl--line-height: 1.25;
+
+  /* Tracking, capitals and italics are Latin conventions. */
+  letter-spacing: 0;
+  text-transform: none;
+  font-style: normal;
+}
+
+body:lang(zh-CN) {
+  line-height: var(--text-body--line-height);
+}
+
+.hero:lang(zh-CN) {
+  line-height: var(--text-hero--line-height);
+}
+
+.lead:lang(zh-CN) {
+  line-height: var(--text-lead--line-height);
+}
+
+.caption:lang(zh-CN) {
+  line-height: var(--text-caption--line-height);
+}
+
+/* A line height below 1.2 that a utility writes as a number, such as
+   `leading-[1.05]`, is too tight for Han characters. */
+:lang(zh-CN):is([class*="leading-[1.0"], [class*="leading-[1.1"]) {
+  line-height: 1.25;
+}
+
+/* Without italics, emphasis shows as weight. */
+em:lang(zh-CN) {
+  font-weight: 600;
+}
+
+/* English text inside Chinese text, for example the body of a page that is
+   not translated, gets the English values back. They repeat the values of
+   `@theme` in `globals.css` and of Tailwind's theme, and
+   tests/i18n/typography.test.mjs fails when the two differ. */
+:lang(zh-CN) :lang(en) {
+  --font-heading:
+    var(--font-josefin-sans), "Futura", "Trebuchet MS", sans-serif;
+  --font-body:
+    system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-sans: var(--font-body);
+  --font-mono:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
+    "Courier New", monospace;
+  --default-font-family: var(--font-sans);
+  --default-mono-font-family: var(--font-mono);
+
+  --text-hero: 6.5rem;
+  --text-hero--line-height: 1;
+  --text-h1: 4.875rem;
+  --text-h1--line-height: 1.05;
+  --text-h2: 3.625rem;
+  --text-h2--line-height: 1.1;
+  --text-h3: 2.75rem;
+  --text-h3--line-height: 1.15;
+  --text-h4: 2rem;
+  --text-h4--line-height: 1.25;
+  --text-h5: 1.5rem;
+  --text-h5--line-height: 1.3;
+  --text-h6--line-height: 1.4;
+  --text-lead: 2rem;
+  --text-lead--line-height: 1.25;
+  --text-body--line-height: 1.6;
+  --text-caption--line-height: 1.5;
+  --text-3xl--line-height: calc(2.25 / 1.875);
+  --text-4xl--line-height: calc(2.5 / 2.25);
+  --text-5xl--line-height: 1;
+  --text-6xl--line-height: 1;
+  --text-7xl--line-height: 1;
+}
+
+@layer base {
+  /* An element in another language than its parent starts from the body
+     font of its own language. It is in the base layer, so a font utility on
+     the element still wins. */
+  :lang(zh-CN) > :lang(en),
+  :lang(en) > :lang(zh-CN) {
+    font-family: var(--font-body);
+  }
+
+  /* A block also starts from the body line height of its language. An
+     inline element stays on the line of its parent. */
+  :is(:lang(zh-CN) > :lang(en), :lang(en) > :lang(zh-CN)):is(
+    div,
+    article,
+    section,
+    li
+  ) {
+    line-height: var(--text-body--line-height);
+  }
+}

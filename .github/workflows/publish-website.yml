@@ -23,6 +23,9 @@ jobs:
       NEXT_PUBLIC_SITE_URL_ZH_CN: "https://chillicream.com/zh-cn"
       NEXT_PUBLIC_PUBLISH_ZH_CN: ${{ vars.NEXT_PUBLIC_PUBLISH_ZH_CN }}
       NEXT_PUBLIC_NOINDEX: "false"
+      # The Algolia index of the Chinese site. While the repository variable
+      # is not set, the Chinese site has no search.
+      NEXT_PUBLIC_ALGOLIA_INDEX_ZH_CN: ${{ vars.NEXT_PUBLIC_ALGOLIA_INDEX_ZH_CN }}
 
     steps:
       - name: Checkout

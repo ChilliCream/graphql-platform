@@ -76,6 +76,7 @@ export const CHROME_STRING_SETS = Object.freeze([
   "src/components/SidebarDrawer.strings.ts",
   "src/components/TableOfContents.strings.ts",
   "src/components/TocDrawer.strings.ts",
+  "src/components/YouTubeVideo.strings.ts",
   "src/components/header/HeaderNav.strings.ts",
   "src/components/header/navData.strings.ts",
   "src/design-system/Admonition.strings.ts",

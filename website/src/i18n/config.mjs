@@ -12,6 +12,9 @@
  * @property {string} name The language's own name, as the language switcher shows it.
  * @property {RegExp} script Matches a character of the script the language is
  *   written in. Text without one is not in this language.
+ * @property {boolean} restrictedNetwork Whether the readers of the locale's
+ *   site are in mainland China, where hosts of other parties are blocked or
+ *   unreliable. Such a site loads nothing from another host.
  */
 
 /**
@@ -55,6 +58,7 @@ export const LOCALES = Object.freeze({
     openGraphLocale: "en_US",
     name: "English",
     script: /\p{Script=Latin}/u,
+    restrictedNetwork: false,
   },
   "zh-cn": {
     id: "zh-cn",
@@ -62,6 +66,7 @@ export const LOCALES = Object.freeze({
     openGraphLocale: "zh_CN",
     name: "简体中文",
     script: /\p{Script=Han}/u,
+    restrictedNetwork: true,
   },
 });
 
@@ -199,6 +204,44 @@ export function resolveLink(href, site) {
   }
 
   return { kind: isSharedPublicPath(path) ? "file" : "page", href: path };
+}
+
+/**
+ * Path of a search hit inside a site, without the base path, or `null` for a
+ * hit that is not a page of the site: a URL outside the base path, or a page
+ * of the site another locale has under a prefix of the same origin. The
+ * origin of the hit is not compared, because a preview or a dev server
+ * searches the index that was crawled from the production site.
+ *
+ * @param {string} hitUrl URL of the hit as the index stores it.
+ * @param {Pick<Site, "locale" | "origin" | "basePath">} site
+ * @returns {string | null}
+ */
+export function searchHitPath(hitUrl, site) {
+  let url;
+  try {
+    url = new URL(hitUrl, site.origin);
+  } catch {
+    return null;
+  }
+  if (!/^https?:$/.test(url.protocol)) {
+    return null;
+  }
+
+  const isAtOrBelow = (prefix) =>
+    url.pathname === prefix || url.pathname.startsWith(`${prefix}/`);
+  const otherSites = Object.keys(LOCALES)
+    .filter((locale) => locale !== site.locale && locale !== DEFAULT_LOCALE)
+    .map((locale) => `/${locale}`);
+  if (
+    (site.basePath !== "" && !isAtOrBelow(site.basePath)) ||
+    otherSites.some(isAtOrBelow)
+  ) {
+    return null;
+  }
+
+  const path = url.pathname.slice(site.basePath.length) || "/";
+  return `${path}${url.search}${url.hash}`;
 }
 
 /**

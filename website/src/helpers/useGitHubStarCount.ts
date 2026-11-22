@@ -1,12 +1,21 @@
 import { useEffect, useState } from "react";
+import { RESTRICTED_NETWORK } from "@/src/i18n/locale";
 
 const GITHUB_REPO_API =
   "https://api.github.com/repos/ChilliCream/graphql-platform";
 
+/**
+ * The star count of the repository, or `null` until the GitHub API answered.
+ * It stays `null` on a site on a restricted network, which does not ask.
+ */
 export function useGitHubStarCount(): number | null {
   const [count, setCount] = useState<number | null>(null);
 
   useEffect(() => {
+    if (RESTRICTED_NETWORK) {
+      return;
+    }
+
     let active = true;
 
     void resolveStarCount().then((resolved) => {

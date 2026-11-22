@@ -1,8 +1,14 @@
+import { reachableImageSrc } from "@/src/image-optimization/manifest";
+
 const GITHUB_CONTRIBUTORS_API =
   "https://api.github.com/repos/ChilliCream/graphql-platform/contributors?per_page=40";
 
 export interface GitHubContributor {
   readonly login: string;
+  /**
+   * `src` of the avatar. A site on a restricted network shows the self-hosted
+   * copy, or a neutral fill when the image pipeline produced none.
+   */
   readonly avatarUrl: string;
 }
 
@@ -47,7 +53,12 @@ export async function getGitHubContributors(): Promise<ReadonlyArray<GitHubContr
         typeof entry.avatar_url === "string" &&
         entry.type !== "Bot" &&
         !entry.login.includes("[bot]")
-          ? [{ login: entry.login, avatarUrl: entry.avatar_url }]
+          ? [
+              {
+                login: entry.login,
+                avatarUrl: reachableImageSrc(entry.avatar_url),
+              },
+            ]
           : [],
       )
       .slice(0, 24);

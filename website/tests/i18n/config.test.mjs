@@ -4,10 +4,12 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+  LOCALES,
   SHARED_PUBLIC_DIRECTORIES,
   isSharedPublicPath,
   resolveLink,
   resolveSite,
+  searchHitPath,
   textLanguageTag,
 } from "../../src/i18n/config.mjs";
 
@@ -198,4 +200,78 @@ test("an entry that is not translated yet is English inside a Chinese set", () =
 
   assert.equal(textLanguageTag([strings.title], "zh-cn"), "zh-CN");
   assert.equal(textLanguageTag([strings.added], "zh-cn"), "en");
+});
+
+test("only the Chinese site is on a restricted network", () => {
+  assert.equal(LOCALES.en.restrictedNetwork, false);
+  assert.equal(LOCALES["zh-cn"].restrictedNetwork, true);
+});
+
+test("a search hit of the Chinese site is a path below its prefix", () => {
+  const site = resolveSite({
+    siteUrl: "https://chillicream.com",
+    publishZhCn: "true",
+    locale: "zh-cn",
+  });
+  assert.deepEqual(
+    [
+      "https://chillicream.com/zh-cn",
+      "https://chillicream.com/zh-cn/",
+      "https://chillicream.com/zh-cn/docs/fusion/v16?tab=cli#install",
+      "/zh-cn/blog",
+      "https://chillicream.com/zh-cnx",
+      "https://chillicream.com/zh-cnx/docs",
+      "https://chillicream.com/docs/fusion/v16",
+      "https://chillicream.com/",
+      "javascript:alert(1)",
+      "https://",
+    ].map((url) => searchHitPath(url, site)),
+    [
+      "/",
+      "/",
+      "/docs/fusion/v16?tab=cli#install",
+      "/blog",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+    ],
+  );
+});
+
+test("a search hit of the English site is not below the prefix of another site", () => {
+  const site = resolveSite({
+    siteUrl: "https://chillicream.com",
+    publishZhCn: "true",
+  });
+  assert.deepEqual(
+    [
+      "https://chillicream.com/",
+      "https://chillicream.com/docs/fusion/v16#install",
+      "https://chillicream.com/zh-cnx",
+      "https://chillicream.com/zh-cn",
+      "https://chillicream.com/zh-cn/docs/fusion/v16",
+    ].map((url) => searchHitPath(url, site)),
+    ["/", "/docs/fusion/v16#install", "/zh-cnx", null, null],
+  );
+});
+
+test("a search hit is followed by its path, whatever origin was crawled", () => {
+  const preview = resolveSite({ siteUrl: "https://preview.example" });
+  const standalone = resolveSite({
+    siteUrl: "https://chillicream.com",
+    zhCnUrl: "https://chillicream.cn",
+    publishZhCn: "true",
+    locale: "zh-cn",
+  });
+  assert.equal(
+    searchHitPath("https://chillicream.com/docs/nitro", preview),
+    "/docs/nitro",
+  );
+  assert.equal(
+    searchHitPath("https://chillicream.cn/docs/nitro#apis", standalone),
+    "/docs/nitro#apis",
+  );
 });

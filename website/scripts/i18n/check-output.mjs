@@ -11,8 +11,9 @@
 // Both pages of a route of the locale's sitemap carry the same
 // alternate-language links, and no other page carries one. `og:locale` and
 // the language of the page node follow the status, the feed of the locale
-// lists translated posts only, and the site has no Markdown export. The
-// `robots.txt` of each origin lists the sitemaps of its sites. A preview
+// lists translated posts only, and the site has no Markdown export. A page of
+// a site on a restricted network refers to none of the hosts its readers
+// cannot reach. The `robots.txt` of each origin lists the sitemaps of its sites. A preview
 // deployment (NEXT_PUBLIC_NOINDEX=true) has no alternate-language link and
 // lists no sitemap.
 //
@@ -61,6 +62,19 @@ const LOCALE_ADVERTISEMENT = [
 
 const ENGLISH_TAG = LOCALES[DEFAULT_LOCALE].languageTag;
 const ENGLISH_OPEN_GRAPH_LOCALE = LOCALES[DEFAULT_LOCALE].openGraphLocale;
+
+/**
+ * What a page of a site on a restricted network may not name in a `src`,
+ * `srcset` or `href` or in an inline script: the consent and analytics
+ * scripts, the YouTube player and its images, and images served by GitHub.
+ */
+const UNREACHABLE_REFERENCES = [
+  "cookiebot",
+  "googletagmanager",
+  "youtube-nocookie.com/embed",
+  "ytimg.com",
+  "githubusercontent.com",
+];
 
 const FEED_PATH = "/blog/rss.xml";
 const FEED_LINK = 'link[rel="alternate"][type="application/rss+xml"]';
@@ -293,6 +307,16 @@ async function checkPublished(projectRoot, english, site, noindex) {
     const html = readPage(projectRoot, site, route);
     const page = parse(html);
     const fail = (message) => problems.push(`${route}: ${message}`);
+
+    if (LOCALES[locale].restrictedNetwork) {
+      const unreachable = unreachableReferences(page);
+      if (unreachable.length > 0) {
+        fail(
+          `the page refers to ${unreachable.join(", ")} in a src, srcset, href or inline script. ` +
+            `The "${locale}" site loads nothing from there, because its readers cannot reach it.`,
+        );
+      }
+    }
 
     if (REDIRECT_ROUTES.includes(route)) {
       if (!isRedirectPage(page, html)) {
@@ -606,6 +630,28 @@ function linksOutsideSite(page, basePath) {
         !href.startsWith("/_next/"),
     );
   return [...new Set(targets)].sort();
+}
+
+/**
+ * The entries of `UNREACHABLE_REFERENCES` that a page names in a `src`,
+ * `srcset` or `href` or in an inline script. The React payload and the
+ * structured data are inline scripts.
+ *
+ * @param {ReturnType<typeof parse>} page
+ * @returns {string[]}
+ */
+function unreachableReferences(page) {
+  const references = page
+    .querySelectorAll("[src], [srcset], [href], script")
+    .flatMap((element) => [
+      element.getAttribute("src") ?? "",
+      element.getAttribute("srcset") ?? "",
+      element.getAttribute("href") ?? "",
+      element.tagName === "SCRIPT" ? element.textContent : "",
+    ]);
+  return UNREACHABLE_REFERENCES.filter((name) =>
+    references.some((reference) => reference.includes(name)),
+  );
 }
 
 /**

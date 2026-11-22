@@ -19,7 +19,8 @@ import { createPortal } from "react-dom";
 import { PRODUCTS } from "@/src/data/products";
 import { sendAnalyticsEvent } from "@/src/helpers/analytics";
 import { SearchIcon } from "@/src/icons/Search";
-import { textLanguage } from "@/src/i18n/locale";
+import { DEFAULT_LOCALE, searchHitPath } from "@/src/i18n/config.mjs";
+import { LOCALE, type Locale, SITE, textLanguage } from "@/src/i18n/locale";
 import strings from "./Search.strings";
 
 // The DocSearch modal (and its ~120 KB of JS plus CSS) is code-split into its
@@ -47,9 +48,15 @@ function loadSearchModal(): Promise<SearchModalComponent> {
   return modalImport;
 }
 
+// Each locale searches an index of its own pages.
+const INDEX_NAMES: Record<Locale, string | undefined> = {
+  en: process.env.NEXT_PUBLIC_ALGOLIA_INDEX,
+  "zh-cn": process.env.NEXT_PUBLIC_ALGOLIA_INDEX_ZH_CN,
+};
+
 const APP_ID = process.env.NEXT_PUBLIC_ALGOLIA_APP_ID;
 const API_KEY = process.env.NEXT_PUBLIC_ALGOLIA_API_KEY;
-const INDEX_NAME = process.env.NEXT_PUBLIC_ALGOLIA_INDEX;
+const INDEX_NAME = INDEX_NAMES[LOCALE];
 const IS_CONFIGURED = Boolean(APP_ID && API_KEY && INDEX_NAME);
 
 const PRODUCT_TITLES_BY_SLUG = new Map(
@@ -60,17 +67,22 @@ const DOCS_PATH_PATTERN = /^\/docs\/([^/]+)/;
 
 type ProductSearchHit = Pick<DocSearchHit, "url" | "hierarchy">;
 
-function getProduct(hit: ProductSearchHit): string {
-  try {
-    const pathname = new URL(hit.url, "https://chillicream.com").pathname;
-    const productSlug = DOCS_PATH_PATTERN.exec(pathname)?.[1]?.toLowerCase();
-    const product = productSlug && PRODUCT_TITLES_BY_SLUG.get(productSlug);
+/**
+ * Path of a hit inside this site, or `null` for a hit that is not one of its
+ * pages. Results, their links and keyboard navigation all go through it.
+ */
+function hitPath(url: string): string | null {
+  return searchHitPath(url, SITE);
+}
 
-    if (product) {
-      return product;
-    }
-  } catch {
-    // Fall back to Algolia's category below.
+function getProduct(hit: ProductSearchHit): string {
+  const productSlug = DOCS_PATH_PATTERN.exec(
+    hitPath(hit.url) ?? "",
+  )?.[1]?.toLowerCase();
+  const product = productSlug && PRODUCT_TITLES_BY_SLUG.get(productSlug);
+
+  if (product) {
+    return product;
   }
 
   const category = hit.hierarchy?.lvl0?.trim() ?? "";
@@ -87,6 +99,10 @@ function joinProductContext(pageTitle: string, product: string): string {
   }
 
   return `${pageTitle} · ${product}`;
+}
+
+function transformHits(items: DocSearchHit[]): DocSearchHit[] {
+  return addProductContext(items.filter((hit) => hitPath(hit.url) !== null));
 }
 
 function addProductContext(items: DocSearchHit[]): DocSearchHit[] {
@@ -140,13 +156,44 @@ type HitProps = {
   children: ReactNode;
 };
 
-export function Search({
+interface SearchProps {
+  readonly className?: string;
+  readonly ariaLabel?: string;
+}
+
+/**
+ * The search button and its modal. Without an index the site of another
+ * locale has no search at all, because it is published before its index
+ * exists. The English site shows the button disabled.
+ */
+export function Search(props: SearchProps) {
+  if (IS_CONFIGURED) {
+    return <ConfiguredSearch {...props} />;
+  }
+  return LOCALE === DEFAULT_LOCALE ? <UnavailableSearch {...props} /> : null;
+}
+
+function UnavailableSearch({
   className,
   ariaLabel = strings.label,
-}: {
-  className?: string;
-  ariaLabel?: string;
-}) {
+}: SearchProps) {
+  return (
+    <button
+      type="button"
+      aria-label={ariaLabel}
+      aria-disabled
+      title={strings.unavailable}
+      className={className}
+    >
+      <SearchIcon className="h-5 w-5 fill-current" aria-hidden="true" />
+    </button>
+  );
+}
+
+function ConfiguredSearch({
+  className,
+  ariaLabel = strings.label,
+}: SearchProps) {
   const [open, setOpen] = useState(false);
   const [initialScrollY, setInitialScrollY] = useState(0);
   // Seed from the module-level cache so later instances (and re-renders) start
@@ -160,7 +207,7 @@ export function Search({
   // mount it synchronously and focus the input within the gesture's turn (see
   // note above). Runs after first paint, so it does not regress initial load.
   useEffect(() => {
-    if (!IS_CONFIGURED || ModalComponent) {
+    if (ModalComponent) {
       return;
     }
     const request = window.requestIdleCallback ?? ((cb) => setTimeout(cb, 1));
@@ -204,24 +251,16 @@ export function Search({
         ref={searchButtonRef}
         type="button"
         aria-label={ariaLabel}
-        onClick={IS_CONFIGURED ? onOpen : undefined}
-        onPointerEnter={IS_CONFIGURED ? loadSearchModal : undefined}
-        onPointerDown={IS_CONFIGURED ? loadSearchModal : undefined}
-        onFocus={IS_CONFIGURED ? loadSearchModal : undefined}
-        aria-disabled={IS_CONFIGURED ? undefined : true}
-        title={IS_CONFIGURED ? undefined : strings.unavailable}
+        onClick={onOpen}
+        onPointerEnter={loadSearchModal}
+        onPointerDown={loadSearchModal}
+        onFocus={loadSearchModal}
         className={className}
-        {...textLanguage(
-          ariaLabel,
-          ...(IS_CONFIGURED ? [] : [strings.unavailable]),
-        )}
+        {...textLanguage(ariaLabel)}
       >
         <SearchIcon className="h-5 w-5 fill-current" aria-hidden="true" />
       </button>
-      {IS_CONFIGURED &&
-      open &&
-      ModalComponent &&
-      typeof document !== "undefined"
+      {open && ModalComponent && typeof document !== "undefined"
         ? createPortal(
             <ModalComponent
               appId={APP_ID!}
@@ -230,12 +269,17 @@ export function Search({
               placeholder={strings.placeholder}
               translations={strings.modal}
               hitComponent={Hit}
-              transformItems={addProductContext}
+              transformItems={transformHits}
               initialScrollY={initialScrollY}
               onClose={onClose}
               navigator={{
                 navigate({ itemUrl }) {
-                  router.push(itemUrl);
+                  const path = hitPath(itemUrl);
+                  if (path === null) {
+                    window.location.assign(itemUrl);
+                  } else {
+                    router.push(path);
+                  }
                 },
               }}
             />,
@@ -247,11 +291,10 @@ export function Search({
 }
 
 function Hit({ hit, children }: HitProps) {
-  let to: string;
-  try {
-    to = new URL(hit.url).pathname + (new URL(hit.url).hash ?? "");
-  } catch {
-    to = hit.url;
+  const to = hitPath(hit.url);
+  // A stored hit that is not a page of this site keeps the link to its URL.
+  if (to === null) {
+    return <a href={hit.url}>{children}</a>;
   }
   return (
     <Link

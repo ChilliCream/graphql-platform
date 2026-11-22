@@ -1,6 +1,6 @@
 # Website internationalization
 
-<!-- spell-checker:ignore docsearch hreflang indexnow Josefin llms noindex opengraph prerendered sidecar sidecars stargazers Turbopack -->
+<!-- spell-checker:ignore docsearch googletagmanager Hiragino hreflang indexnow Josefin llms noindex Noto opengraph prerendered sidecar sidecars stargazers Turbopack ytimg -->
 
 The website in `website/` is built once per locale. English is the source locale and stays at the root of the site. Simplified Chinese is the second locale. This document is the contract for maintainers, for the engineers who implement the remaining slices, and for translators.
 
@@ -22,7 +22,7 @@ The website in `website/` is built once per locale. English is the source locale
 | `RouteBody`, notice, indexable route inventory, `routeAlternates`, Chinese sitemap, `i18n:check-output`                                                          | Built   |
 | nginx, Dockerfile, workflows, `check-nginx`                                                                                                                      | Built   |
 | `hreflang`, `og:locale`, `inLanguage`, robots, RSS                                                                                                               | Built   |
-| Chinese typography, third parties, search                                                                                                                        | Slice 6 |
+| Chinese typography, third parties, search, `i18n:check-reachability`                                                                                             | Built   |
 | README, this document as built                                                                                                                                   | Slice 7 |
 
 A slice that lands sets its rows to Built and corrects the sections it implements where the result differs.
@@ -42,12 +42,13 @@ A slice that lands sets its rows to Built and corrects the sections it implement
 
 The locale is a constant of the build. One `next build` renders one locale. The route tree in `app/` exists once and is built again for each locale. Nothing passes a locale through props, params or context, and no route file is duplicated per locale.
 
-| Variable                     | Meaning                                                                | Default                        |
-| ---------------------------- | ---------------------------------------------------------------------- | ------------------------------ |
-| `NEXT_PUBLIC_SITE_LOCALE`    | Locale this build renders. Set by the build script, not by hand.       | `en`                           |
-| `NEXT_PUBLIC_SITE_URL`       | Origin of the English site.                                            | `https://chillicream.com`      |
-| `NEXT_PUBLIC_SITE_URL_ZH_CN` | Base URL of the Chinese site.                                          | `<NEXT_PUBLIC_SITE_URL>/zh-cn` |
-| `NEXT_PUBLIC_PUBLISH_ZH_CN`  | `true` publishes the Chinese locale. This is the only switch for that. | not published                  |
+| Variable                          | Meaning                                                                | Default                        |
+| --------------------------------- | ---------------------------------------------------------------------- | ------------------------------ |
+| `NEXT_PUBLIC_SITE_LOCALE`         | Locale this build renders. Set by the build script, not by hand.       | `en`                           |
+| `NEXT_PUBLIC_SITE_URL`            | Origin of the English site.                                            | `https://chillicream.com`      |
+| `NEXT_PUBLIC_SITE_URL_ZH_CN`      | Base URL of the Chinese site.                                          | `<NEXT_PUBLIC_SITE_URL>/zh-cn` |
+| `NEXT_PUBLIC_PUBLISH_ZH_CN`       | `true` publishes the Chinese locale. This is the only switch for that. | not published                  |
+| `NEXT_PUBLIC_ALGOLIA_INDEX_ZH_CN` | Algolia index of the Chinese site. It is no part of the site's URLs.   | the Chinese site has no search |
 
 - The variables come from the shell or from the `.env` files Next.js reads. A variable of the shell wins. `scripts/i18n/locale.mjs` loads the `.env` files before it resolves the site, and every other script that resolves the site calls `loadEnvironment()` from `scripts/i18n/outputs.mjs` first.
 - `resolveSite()` in `src/i18n/config.mjs` turns the variables into a `Site`: `locale`, `urls` (base URL per locale, `null` for a locale that is not published), `url`, `origin`, `basePath` and `outputDirectory`. `config.mjs` has no imports, so `next.config.ts`, client code and node scripts can load it.
@@ -239,7 +240,7 @@ Keeping a Chinese string set valid:
 - A translator removes `// untranslated` from a string when it is translated. `i18n:check` counts the marked strings.
 - A string that is added in English is rendered in English inside the Chinese set. Its element carries `lang="en"`, and its neighbors `lang="zh-CN"` (see Language of a block).
 
-Chrome string sets: `CHROME_STRING_SETS` in `src/i18n/translations.mjs` lists the string sets of the chrome every page shares: the root layout and the site title, the web manifest, header and navigation, footer, search, the 404 body, the docs chrome (sidebar, toolbar, table of contents, page meta, edit link, page actions, heading tags), the notice, and the components that Markdown renders (admonitions, package installation, tabs, the copy button of a code block). `scripts/i18n/locale.mjs` fails the build of a locale that misses the translation of one of them and names the file. A change that converts chrome adds its sets to the list. No `page.strings.ts` is in the list.
+Chrome string sets: `CHROME_STRING_SETS` in `src/i18n/translations.mjs` lists the string sets of the chrome every page shares: the root layout and the site title, the web manifest, header and navigation, footer, search, the 404 body, the docs chrome (sidebar, toolbar, table of contents, page meta, edit link, page actions, heading tags), the notice, and the components that Markdown renders (admonitions, package installation, tabs, the copy button of a code block, the link of a video on the Chinese site). `scripts/i18n/locale.mjs` fails the build of a locale that misses the translation of one of them and names the file. A change that converts chrome adds its sets to the list. No `page.strings.ts` is in the list.
 
 What the chrome passes on:
 
@@ -395,17 +396,54 @@ nginx serves a prerendered 404 document (`/404`, `/docs/404`, `/docs/<product>/4
 
 ## Typography
 
-- Chinese rules are scoped with `:lang(zh-CN)` in `app/globals.css`. Rules without that scope are English and do not change.
-- Chinese text uses a system font stack for Simplified Chinese. No font is requested from a third party at runtime. Josefin Sans stays self-hosted by `next/font` for the English site and for content inside `lang="en"`.
+All of it is in `app/typography-zh-cn.css`, and every rule in it is scoped with `:lang(zh-CN)`. `app/globals.css` is English and did not change.
+
+- Only the Chinese build loads the stylesheet, after `globals.css`. The root layout requires `app/typography-zh-cn.ts`, which imports it, inside `if (process.env.NEXT_PUBLIC_SITE_LOCALE === "zh-cn")`. The bundler replaces the variable with its value and drops the branch from the English build. An import in every build would change the English pages: Turbopack merges the font stylesheet of `next/font` into `globals.css` only while both are small, and one more stylesheet makes it emit two. `compare-english-output.mjs` fails for that.
+- `:lang(zh-CN)` matches every element whose language is Chinese: a page of the Chinese site outside its `lang="en"` blocks. It sets the names of the theme again, so every utility that reads them (`text-h1`, `font-heading`, `font-mono`) gets the Chinese value on such an element.
+- Fonts: `--font-cjk` is the system stack for Simplified Chinese (`"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC"`). The body uses it, a heading puts Josefin Sans in front of it for its Latin text, and code falls back to it after the monospace fonts. No font is requested from another host: Josefin Sans stays self-hosted by `next/font`.
+- Scale: the display sizes are smaller (hero 4.5rem, h1 3.5rem, h2 2.75rem, h3 2.125rem) and no line height is below 1.25. Body text has a line height of 1.75. A utility that writes a tighter line height as a number (`leading-[1.05]`) is raised to 1.25.
+- `letter-spacing` is 0, and Chinese text has no uppercase transform and no italics. Emphasis shows as weight. These rules are outside the cascade layers, so they win over `tracking-*`, `uppercase` and `italic`.
+- `:lang(zh-CN) :lang(en)` gives English text inside Chinese text the English values back, name by name. An element whose language differs from its parent's also starts from the body font of its own language, and a block (`div`, `article`, `section`, `li`) from its body line height. Chinese text inside that English text matches `:lang(zh-CN)` again.
+- A name that the theme derives from another name (`--font-sans`, `--default-font-family`, `--default-mono-font-family`) is resolved where it is declared, at the root. Both blocks therefore state it again.
+- `tests/i18n/typography.test.mjs` fails when a name that `:lang(zh-CN)` changes is not restored to the value of `@theme` or of Tailwind's theme, when a derived name is missing in a block, when a Chinese line height is below 1.25, when a stylesheet names another host, when `globals.css` has a `:lang()` rule, or when the layout imports the Chinese stylesheet in another way. A change to the English scale in `@theme` is repeated in the `:lang(zh-CN) :lang(en)` block.
 
 ## Third parties and search on the Chinese site
 
-The Chinese site does not wait for a host that is blocked or unreliable in mainland China, and no layout depends on its response. Components branch on `LOCALES[LOCALE].restrictedNetwork`.
+In mainland China the hosts of other parties are blocked or unreliable. `LOCALES[locale].restrictedNetwork` says that the readers of a locale's site are there. It is `true` for `zh-cn`, and app code reads it as `RESTRICTED_NETWORK` from `@/src/i18n/locale`. Such a site asks no other host for anything while a page loads, so nothing blocks, hangs or shifts because a host does not answer.
 
-- Cookiebot and Google Tag Manager are not loaded, and their preconnect hints are not rendered.
-- A YouTube video renders a poster served by this site and a link to the video. The player and images from YouTube are not loaded.
-- The GitHub star count and the Nitro release manifest are not fetched in the browser.
-- Search uses a separate Algolia index, named by `NEXT_PUBLIC_ALGOLIA_INDEX_ZH_CN`. Without that variable the Chinese site has no search at all: no button, no keyboard shortcut, no modal code. A result is followed only when its URL is inside the Chinese site. English search drops results under `/zh-cn`.
+| On the English site                                                   | On the Chinese site                                                                                                                                            |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cookiebot and Google Tag Manager, with their hints in the `<head>`    | Not rendered (`AnalyticsScripts`, `app/layout.tsx`). Nothing sets a cookie that needs consent, and nothing is measured.                                        |
+| A YouTube video: the poster, and the player after consent             | The poster as a link that opens the video on YouTube in a new tab (`YouTubeVideo`). No player. The structured data of a video has no `embedUrl`.               |
+| A poster without a self-hosted copy: the thumbnail from `ytimg.com`   | A neutral fill of the same box (`IMAGE_PLACEHOLDER_SRC`), and the share card of the site as `thumbnailUrl` and `og:image` (`videoPosterUrl`).                  |
+| The GitHub star count, fetched in the browser                         | Not fetched (`useGitHubStarCount`). The star button and the pill of the ecosystem page render as they do before a count arrives, and stay that way.            |
+| The Nitro release manifest, fetched in the browser                    | Not fetched (`NitroDownload`). The button offers the web version, as it does where no operating system is detected.                                            |
+| An author image from GitHub (`src/data/authors.ts`, blog frontmatter) | The self-hosted copy of the image pipeline, or the neutral fill when there is none. The data carries that `src`, so markup, structured data and props have it. |
+| The contributor avatars of the ecosystem page, from GitHub            | The neutral fill at the same fixed size. The image pipeline has no copy of them.                                                                               |
+
+- `reachableImageSrc(src)` in `src/image-optimization/manifest.ts` is the one place that decides the `src` of a remote image. A data module calls it where it states the URL. `getOptimizedImage()` finds a remote image by its URL and by the path of its self-hosted copy, so `Picture` renders the same sources from either.
+- The image pipeline reads no manifest in development, so `npm run dev:zh-cn` shows the neutral fill for every remote image.
+- Links to other hosts stay links. A reader who cannot reach the host gets the error of the browser after a click, and the page is not affected.
+
+Search:
+
+- Each locale has an Algolia index of its own. The Chinese site reads `NEXT_PUBLIC_ALGOLIA_INDEX_ZH_CN`, next to the `NEXT_PUBLIC_ALGOLIA_APP_ID` and `NEXT_PUBLIC_ALGOLIA_API_KEY` both sites share. Without an index the Chinese site has no search: `Search` returns `null` before a hook runs, so there is no button, no keyboard shortcut and no import of the modal. The English site without an index shows the disabled button, as before.
+- `searchHitPath(url, site)` in `config.mjs` maps the URL of a hit to a path inside the site, or `null`. A hit of the Chinese site is at the base path or below it (`/zh-cn`, `/zh-cn/docs`, not `/zh-cnx`), and the base path is removed. A hit of the English site is not at or below `/zh-cn`. The origin of the hit is not compared, because a preview and a dev server search the index that was crawled from production.
+- `Search.tsx` uses it in `transformItems` (a hit with `null` is dropped), for the `href` of a hit and in `navigator.navigate`, so a click, the Enter key and a stored recent hit lead to the same path.
+- A request to Algolia that is never answered leaves the modal usable: it opens, takes a query and closes on Escape.
+
+Checks:
+
+- `i18n:check-output` fails when a page of a site on a restricted network names `cookiebot`, `googletagmanager`, `youtube-nocookie.com/embed`, `ytimg.com` or `githubusercontent.com` in a `src`, `srcset` or `href` or in an inline script. The React payload and the structured data are inline scripts, so a URL that is only passed to a client component counts.
+- `npm run i18n:check-reachability -- <base URL> [--standalone]` (`scripts/i18n/check-reachability.mjs`) loads the Chinese site of a running container in Chromium and never answers a request to another host. The home page, a video, a docs page, the ecosystem page, an author page and a blog post each reach `load` within 5 seconds, log no error, do not shift after `load` and ask no other host. With `NEXT_PUBLIC_ALGOLIA_INDEX_ZH_CN` and the two shared variables set as for the build, it opens search, types a query and closes it with Escape while the request is open. Without them it expects no search button and that the shortcuts open nothing.
+
+Open for the business:
+
+- The Algolia crawler is configured outside this repository. The Chinese site needs an index of its own that is fed from the Chinese sitemap (`/sitemap-zh-cn.xml`, or `/sitemap.xml` of an origin of its own), and the crawler of the English index has to exclude `/zh-cn`. Until both are done, `NEXT_PUBLIC_ALGOLIA_INDEX_ZH_CN` stays unset. Whether Algolia answers reliably in mainland China is not known and decides whether the Chinese site gets search at all.
+- The Chinese site has no analytics and no consent banner. A service that works in mainland China, and what consent it needs, is to be chosen.
+- Videos open on YouTube, which readers in mainland China cannot reach. A host for the videos that they can reach is to be chosen.
+- The header, the footer and the ecosystem page link to GitHub, Slack, X, LinkedIn and YouTube, and the contact form posts to `forms.chillicream.com`. Which of these channels the Chinese site offers, and whether the hosts of ChilliCream itself (`nitro.chillicream.com`, `cdn.chillicream.com`, `forms.chillicream.com`, `slack.chillicream.com`, `store.chillicream.com`) answer there, is to be decided and measured.
+- The contributor avatars of the ecosystem page and the Nitro download buttons are replaced by a neutral fill and the web version. Self-hosting the avatars and the release manifest would bring both back.
 
 ## Build
 
@@ -445,6 +483,7 @@ NEXT_PUBLIC_SITE_URL=https://chillicream.com NEXT_PUBLIC_PUBLISH_ZH_CN=true npm 
   - The `robots.txt` of each origin lists exactly the sitemaps of the published sites on that origin.
   - The Chinese feed exists and lists only translated posts of the Chinese site. The Chinese blog index links to it exactly when it has an item, and no other Chinese page links to a feed.
   - The Chinese output has no `llms*.txt` and no `.md` file outside the directories of `public/`, and `out/indexnow-manifest.json` names no page of the Chinese site.
+  - No page of the Chinese site, 404 documents and redirect pages included, names a host its readers cannot reach (see Third parties and search on the Chinese site).
   - Preview deployment (`NEXT_PUBLIC_NOINDEX=true`): no page carries `hreflang` and no `robots.txt` names a sitemap. Everything else, canonical URLs included, is checked as in a public build.
 
 ### Development
@@ -460,12 +499,12 @@ The Chinese dev server serves a standalone site at the root of its port, whateve
 
 `npm run test:i18n` runs the node tests in `tests/i18n/`. CI (`website-tests` in `.github/workflows/ci.yml`) runs them and `i18n:check`, and builds twice in one workspace:
 
-1. With the switch on: `npm run build`, `i18n:check-output`, the image, and `validate:structured-data`, `check-nginx` and `check-hydration` against its container.
+1. With the switch on: `npm run build`, `i18n:check-output`, the image, and `validate:structured-data`, `check-nginx`, `check-hydration` and `i18n:check-reachability` against its container. The build and the reachability check of this phase name an Algolia index that does not exist, so the Chinese site has search and the check can open it.
 2. With the switch off, after leaving an `out-zh-cn/` behind: `npm run build` and `i18n:check-output`, which proves that the Chinese output of the first build and of a standalone build is removed. The image of this output gets the same container checks, and the visual tests run as before.
 
-`validate:structured-data` covers the English routes (its inventory is `listSiteRoutes()` of the English site), and `i18n:check-output`, `check-nginx` and `check-hydration` cover the Chinese ones. The origin and the indexing policy (`NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_NOINDEX`) are set for the whole job and the switch for every step of a phase, so a build and every check after it resolve the same site. The job summary lists the duration of each locale's build and the size of both images.
+`validate:structured-data` covers the English routes (its inventory is `listSiteRoutes()` of the English site), and `i18n:check-output`, `check-nginx`, `check-hydration` and `i18n:check-reachability` cover the Chinese ones. The origin and the indexing policy (`NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_NOINDEX`) are set for the whole job and the switch for every step of a phase, so a build and every check after it resolve the same site. The job summary lists the duration of each locale's build and the size of both images.
 
-The publish workflow sets `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SITE_URL_ZH_CN`, `NEXT_PUBLIC_PUBLISH_ZH_CN` (the repository variable of that name) and `NEXT_PUBLIC_NOINDEX` for the whole job.
+The publish workflow sets `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SITE_URL_ZH_CN`, `NEXT_PUBLIC_PUBLISH_ZH_CN`, `NEXT_PUBLIC_ALGOLIA_INDEX_ZH_CN` (the repository variables of those names) and `NEXT_PUBLIC_NOINDEX` for the whole job.
 
 ## nginx and Docker
 

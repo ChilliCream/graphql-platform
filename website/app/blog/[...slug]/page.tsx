@@ -49,7 +49,10 @@ import {
 import { readFrontmatter } from "@/src/helpers/readFrontmatter";
 import { estimateReadingTime } from "@/src/helpers/readingTime";
 import { SITE_NAME, TWITTER_HANDLE } from "@/src/helpers/site";
-import { getShareImageSrc } from "@/src/image-optimization/manifest";
+import {
+  getShareImageSrc,
+  IMAGE_PLACEHOLDER_SRC,
+} from "@/src/image-optimization/manifest";
 import { toAbsoluteUrl } from "@/src/helpers/siteUrl";
 import { shareCardSize } from "@/src/og/pageShareCardImage";
 import {
@@ -274,7 +277,8 @@ export default async function BlogSlugPage({ params }: PageProps) {
           ...(current.authorUrl
             ? { url: current.authorUrl, sameAs: [current.authorUrl] }
             : {}),
-          ...(current.authorImageUrl
+          ...(current.authorImageUrl &&
+          current.authorImageUrl !== IMAGE_PLACEHOLDER_SRC
             ? { image: toAbsoluteUrl(current.authorImageUrl) }
             : {}),
         }

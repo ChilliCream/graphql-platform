@@ -1,4 +1,5 @@
 import Script from "next/script";
+import { RESTRICTED_NETWORK } from "@/src/i18n/locale";
 
 const COOKIEBOT_CBID = process.env.NEXT_PUBLIC_COOKIEBOT_CBID;
 const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID;
@@ -34,9 +35,12 @@ const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID;
  *
  * A `preconnect` to the consent origins (in the root layout) keeps the
  * connection cost of the Cookiebot script low.
+ *
+ * A site on a restricted network loads neither: its readers cannot reach
+ * Cookiebot reliably and cannot reach Google at all.
  */
 export function AnalyticsScripts() {
-  if (!COOKIEBOT_CBID) {
+  if (!COOKIEBOT_CBID || RESTRICTED_NETWORK) {
     return null;
   }
 
