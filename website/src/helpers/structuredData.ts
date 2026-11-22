@@ -74,7 +74,13 @@ interface PageStructuredDataInput {
   readonly title: string;
   readonly description?: string;
   readonly dateModified?: string;
+  /** Path of the rendered route. It decides the language of the page node. */
   readonly path: string;
+  /**
+   * Path of the route the page consolidates to, when that is another route.
+   * The page node has its URL. Defaults to `path`.
+   */
+  readonly canonicalPath?: string;
   readonly pageType?: string | readonly string[];
   readonly breadcrumbs?: readonly BreadcrumbItem[];
   readonly mainEntity?: JsonLdNode;
@@ -126,17 +132,18 @@ export function createPageGraph({
   description,
   dateModified,
   path,
+  canonicalPath = path,
   pageType = "WebPage",
   breadcrumbs,
   mainEntity,
   about,
   additionalNodes = [],
 }: PageStructuredDataInput): JsonLdGraph {
-  const url = toAbsoluteUrl(path);
-  const pageId = schemaId(path, "webpage");
+  const url = toAbsoluteUrl(canonicalPath);
+  const pageId = schemaId(canonicalPath, "webpage");
   const breadcrumb =
     breadcrumbs && breadcrumbs.length >= 1
-      ? createBreadcrumbNode(path, breadcrumbs)
+      ? createBreadcrumbNode(canonicalPath, breadcrumbs)
       : null;
 
   const page: JsonLdNode = {

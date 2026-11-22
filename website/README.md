@@ -350,7 +350,9 @@ without a translation shows the English body with a notice in Chinese.
 
 Read [content-zh-cn/GLOSSARY.md](./content-zh-cn/GLOSSARY.md) first. It is the
 glossary and style guide: voice, punctuation, what stays English, and the terms.
-Add a term when you use it for the second time.
+Do not edit it in a translation task. Name a term that is missing, or that has
+two translations in use, in the report of your task. The owner of the glossary
+applies those proposals between two waves of translations.
 
 Translate one file at a time, from `website/`:
 
@@ -372,7 +374,9 @@ npm run dev:zh-cn
    translation that is malformed or orphaned. It names the file and the rule.
 4. `npm run dev:zh-cn` serves the Chinese site at `http://localhost:3003`
    (`PORT=<n> npm run dev:zh-cn` moves it). It runs next to `npm run dev`, and a
-   translation that is added or edited shows on the next request.
+   translation that is added or edited shows on the next request. With
+   `NEXT_PUBLIC_PUBLISH_ZH_CN=true`, the language switcher of `npm run dev`
+   leads to it.
 
 To update a translation that `i18n:check` lists as stale, run `i18n:start` for
 its source again. It does not touch the translation. It prints the diff of the
@@ -385,7 +389,7 @@ npm run i18n:finish -- content/docs/nitro/workspaces.md 89b49d8afe7d5012
 ```
 
 Never write or change a `sourceHash` by hand. `i18n:finish` accepts only the
-hash of a snapshot that `i18n:start` wrote.
+hash of a snapshot that `i18n:start` wrote for that source in this checkout.
 
 String sets (`Name.strings.zh-cn.ts`):
 
@@ -403,9 +407,11 @@ Markdown:
 - The frontmatter of a translation has `title`, `metaTitle` and `description`
   where the English file has them, and `sourceHash`. Do not add another key:
   every other value is read from the English file.
-- Keep link targets and image paths exactly as they are in the English file.
-  They resolve as if the translation sat at the English path. Translate the link
-  text and the alternative text.
+- Keep link targets and image paths exactly as they are in the English file,
+  with their fragment. They resolve as if the translation sat at the English
+  path. Translate the link text and the alternative text. `i18n:check` fails
+  for a fragment that is no heading id of the document the link leads to. When
+  the English link is the one that is wrong, repair it in both files.
 - Keep the marker at the end of every heading: `# 参数 {/* #arguments */}`. It
   is the id of the section, so anchors that work on the English page work on the
   Chinese page. Never derive an id from the translated text.
@@ -414,7 +420,8 @@ Markdown:
   `# 安装 {/* #installation #setup */}`. Both anchors then work.
 - Keep code, commands and MDX components as they are, and follow the
   [authoring rules](#authoring-markdown-content) of English content.
-- A translated `structure.yaml` supplies titles only. Keep every `path`.
+- A translated `structure.yaml` supplies titles only. Keep every `path`, each
+  one once, and give every item a `title`.
 
 ### For English authors
 
@@ -428,7 +435,8 @@ changed is stale and stays in use until a translator updates it.
   set in line and marks what is new as `// untranslated`.
 - After adding a heading to a Markdown file that has a translation, run
   `npm run i18n:pin -- content/docs/nitro/workspaces.md`. It writes the id of
-  the heading into the file, and `i18n:check` fails until it has run.
+  the heading into the file, and `i18n:check` fails until it has run. A commit
+  that only writes ids does not change the date or the author the page shows.
 - When you change the text of a heading that carries an id
   (`# Arguments {/* #arguments */}`), keep the id. To change an id, write the
   new one first and keep the old one as an alias.

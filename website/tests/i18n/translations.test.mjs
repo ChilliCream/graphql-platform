@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -428,13 +429,102 @@ test("a pinned id stays with its section when a heading with the same title is a
       "first\n\n## Syntax\n\nadded\n",
     ),
   );
-  assert.equal(await pinHeadingIds(file), true);
+  assert.equal((await pinHeadingIds(file)).changed, true);
 
   assert.equal(
     read(root, "content/docs/fusion/cli.md"),
     "## Syntax {/* #syntax */}\n\nfirst\n\n## Syntax {/* #syntax-3 */}\n\nadded\n\n## Syntax {/* #syntax-2 */}\n\nsecond\n",
   );
-  assert.equal(await pinHeadingIds(file), false);
+  assert.equal((await pinHeadingIds(file)).changed, false);
+});
+
+test("a derived id never takes the id of a heading whose own text ends in a number", async () => {
+  const ids = async (body) => (await listHeadings(body)).map(({ id }) => id);
+
+  assert.deepEqual(await ids("## Setup\n\n## Setup\n\n## Setup 2\n"), [
+    "setup",
+    "setup-2",
+    "setup-2-2",
+  ]);
+  assert.deepEqual(await ids("## Setup 2\n\n## Setup\n\n## Setup\n"), [
+    "setup-2",
+    "setup",
+    "setup-3",
+  ]);
+  // A heading that is added to a pinned page takes none of the pinned ids.
+  assert.deepEqual(
+    await ids(
+      "## Setup {/* #setup */}\n\n## Setup\n\n## Setup 2 {/* #setup-2 */}\n\n## Setup 2\n",
+    ),
+    ["setup", "setup-3", "setup-2", "setup-2-2"],
+  );
+});
+
+test("pinning writes ids that are unique when texts collide with numbered slugs", async () => {
+  const root = project({
+    "content/docs/fusion/cli.md": "## Setup\n\n## Setup\n\n## Setup 2\n",
+  });
+  const file = path.join(root, "content/docs/fusion/cli.md");
+
+  await pinHeadingIds(file);
+
+  assert.equal(
+    read(root, "content/docs/fusion/cli.md"),
+    "## Setup {/* #setup */}\n\n## Setup {/* #setup-2 */}\n\n## Setup 2 {/* #setup-2-2 */}\n",
+  );
+});
+
+test("pinning keeps the id a heading with a comment inside renders with", async () => {
+  const document =
+    "<!-- spell-checker:ignore foo -->\n\n## Set<!-- a comment -->up\n\nText <!-- one --> text\n\n## Use <!-- two -->\n\n## Done<!-- three -->\n";
+  const root = project({ "content/docs/fusion/cli.md": document });
+  const file = path.join(root, "content/docs/fusion/cli.md");
+
+  // The site removes comments before it compiles, so the id is `setup`.
+  assert.deepEqual(
+    (await listHeadings(document)).map(({ id }) => id),
+    ["setup", "use", "done"],
+  );
+  await pinHeadingIds(file);
+
+  const pinned =
+    "<!-- spell-checker:ignore foo -->\n\n## Set<!-- a comment -->up {/* #setup */}\n\nText <!-- one --> text\n\n## Use {/* #use */} <!-- two -->\n\n## Done {/* #done */}<!-- three -->\n";
+  assert.equal(read(root, "content/docs/fusion/cli.md"), pinned);
+  assert.deepEqual(
+    (await listHeadings(pinned)).map(({ id, explicit }) => [id, explicit]),
+    [
+      ["setup", true],
+      ["use", true],
+      ["done", true],
+    ],
+  );
+});
+
+test("pinning does not overwrite an edit that is saved while the ids are computed", async () => {
+  const root = project({ "content/docs/fusion/cli.md": "## Setup\n" });
+  const file = path.join(root, "content/docs/fusion/cli.md");
+
+  // The file is read when the call starts and compiled asynchronously.
+  const pinning = pinHeadingIds(file);
+  fs.writeFileSync(file, "## Setup\n\nA new paragraph.\n");
+
+  await assert.rejects(pinning, /changed while its heading ids were computed/);
+  assert.equal(
+    read(root, "content/docs/fusion/cli.md"),
+    "## Setup\n\nA new paragraph.\n",
+  );
+  await assert.rejects(
+    (async () => {
+      const starting = startTranslation(file, root);
+      fs.writeFileSync(file, "## Setup\n\nAnother paragraph.\n");
+      await starting;
+    })(),
+    /changed while its heading ids were computed/,
+  );
+  assert.equal(
+    fs.existsSync(path.join(root, "content-zh-cn/docs/fusion/cli.md")),
+    false,
+  );
 });
 
 test("a derived id never takes an id that a marker reserves", async () => {
@@ -585,6 +675,112 @@ test("a translation is finished only against a snapshot that exists", async () =
   );
 });
 
+test("a translation is not finished against the snapshot of another source", async () => {
+  const root = project({
+    "content/docs/fusion/index.md": "# Fusion {/* #fusion */}\n",
+    "content/docs/nitro/index.md": "# Nitro {/* #nitro */}\n",
+    "app/pricing/page.strings.ts": ENGLISH,
+    "app/blog/page.strings.ts": ENGLISH,
+  });
+  const source = (file) => path.join(root, file);
+
+  const fusion = await startTranslation(
+    source("content/docs/fusion/index.md"),
+    root,
+  );
+  await startTranslation(source("content/docs/nitro/index.md"), root);
+  // Two sources with the same name, and here also the same text and hash.
+  const pricing = await startTranslation(
+    source("app/pricing/page.strings.ts"),
+    root,
+  );
+  fs.writeFileSync(source("app/blog/page.strings.zh-cn.ts"), ENGLISH);
+
+  assert.throws(
+    () =>
+      finishTranslation(
+        source("content/docs/nitro/index.md"),
+        fusion.hash,
+        root,
+      ),
+    /no snapshot of .*nitro\/index\.md with the hash/,
+  );
+  assert.throws(
+    () =>
+      finishTranslation(source("app/blog/page.strings.ts"), pricing.hash, root),
+    /no snapshot of .*blog\/page\.strings\.ts with the hash/,
+  );
+  assert.equal(
+    read(root, "content-zh-cn/docs/nitro/index.md"),
+    `---\nsourceHash: "${sourceHash("# Nitro {/* #nitro */}\n")}"\n---\n# Nitro {/* #nitro */}\n`,
+  );
+  assert.equal(read(root, "app/blog/page.strings.zh-cn.ts"), ENGLISH);
+  // The same hash in another checkout names no snapshot either.
+  const other = project({
+    "content/docs/fusion/index.md": "# Fusion {/* #fusion */}\n",
+    "content-zh-cn/docs/fusion/index.md": "# Fusion {/* #fusion */}\n",
+  });
+  assert.throws(
+    () =>
+      finishTranslation(
+        path.join(other, "content/docs/fusion/index.md"),
+        fusion.hash,
+        other,
+      ),
+    /no snapshot/,
+  );
+});
+
+for (const committed of [true, false]) {
+  test(`an update finds the source a translation records after a ${committed ? "committed" : "staged"} move of both files`, async () => {
+    const before =
+      "---\ntitle: Title\n---\n\n# Setup {/* #setup */}\n\n## Use {/* #use */}\n";
+    const after = before.replace("## Use {/* #use */}", "## Run {/* #run */}");
+    // The project is a directory of its repository, as `website/` is.
+    const repository = project({
+      "website/content/docs/fusion/old.md": before,
+      "website/content-zh-cn/docs/fusion/old.md": `---\ntitle: 标题\nsourceHash: "${sourceHash(before)}"\n---\n\n# 安装 {/* #setup */}\n\n## 使用 {/* #use */}\n`,
+    });
+    const root = path.join(repository, "website");
+    const git = (...args) => {
+      const result = spawnSync(
+        "git",
+        [
+          "-c",
+          "user.name=Test",
+          "-c",
+          "user.email=test@example.com",
+          "-c",
+          "commit.gpgsign=false",
+          ...args,
+        ],
+        { cwd: root, encoding: "utf8" },
+      );
+      assert.equal(result.status, 0, result.stderr);
+    };
+    git("init", "--quiet", repository);
+    git("add", "--all");
+    git("commit", "--quiet", "-m", "Add the page");
+    for (const tree of ["content", "content-zh-cn"]) {
+      git("mv", `${tree}/docs/fusion/old.md`, `${tree}/docs/fusion/new.md`);
+    }
+    if (committed) {
+      git("commit", "--quiet", "-m", "Move the page");
+    }
+    fs.writeFileSync(path.join(root, "content/docs/fusion/new.md"), after);
+
+    const started = await startTranslation(
+      path.join(root, "content/docs/fusion/new.md"),
+      root,
+    );
+
+    assert.equal(started.created, false);
+    assert.deepEqual(started.anchors, { removed: ["use"], added: ["run"] });
+    assert.match(started.changes, /^-## Use \{\/\* #use \*\/\}$/m);
+    assert.match(started.changes, /^\+## Run \{\/\* #run \*\/\}$/m);
+  });
+}
+
 test("only string sets and content files can be translated", async () => {
   const root = project({ "src/components/Footer.tsx": "" });
 
@@ -626,15 +822,19 @@ test("a link of a translation to a moved file follows the redirects to a page", 
       "rewrite ^/docs/fusion/old/?$ /docs/fusion/moved permanent;\n" +
       "rewrite ^/docs/fusion/moved/?$ /docs/fusion/new permanent;\n" +
       'rewrite "^/docs/skillz/(.+?)/?$" /docs/skills/$1 permanent;\n' +
+      "rewrite ^/docs/fusion/node/?$ /docs/fusion/new#global-ids permanent;\n" +
+      "rewrite ^/docs/fusion/query/?$ /docs/fusion/new?view=all permanent;\n" +
       "rewrite ^/docs/fusion/a/?$ /docs/fusion/b permanent;\n" +
       "rewrite ^/docs/fusion/b/?$ /docs/fusion/a permanent;\n",
   });
-  const resolve = (body, translation) =>
-    resolveLinks(body, {
-      sourcePath: path.join(root, "content/docs/fusion/index.md"),
-      projectRoot: root,
-      translation,
-    });
+  const resolve = async (body, translation) =>
+    (
+      await resolveLinks(body, {
+        sourcePath: path.join(root, "content/docs/fusion/index.md"),
+        projectRoot: root,
+        translation,
+      })
+    ).map(({ target }) => target);
 
   assert.deepEqual(
     await resolve(
@@ -648,6 +848,21 @@ test("a link of a translation to a moved file follows the redirects to a page", 
       "/docs/fusion/new#top",
     ],
   );
+  // The link keeps its query and its fragment where the target has none. A
+  // fragment of the target replaces the one of the link.
+  assert.deepEqual(
+    await resolve(
+      "[a](./old.md?tab=1#part) [b](./node.md#node) [c](./node.md) [d](./node.md?tab=1#node) [e](./query.md?tab=1#part)",
+      true,
+    ),
+    [
+      "/docs/fusion/new?tab=1#part",
+      "/docs/fusion/new#global-ids",
+      "/docs/fusion/new#global-ids",
+      "/docs/fusion/new?tab=1#global-ids",
+      "/docs/fusion/new?view=all&tab=1#part",
+    ],
+  );
   // A rule matches, but the page it leads to does not exist.
   await assert.rejects(
     resolve("[a](../skillz/no-such-page.md)", true),
@@ -659,6 +874,63 @@ test("a link of a translation to a moved file follows the redirects to a page", 
     /do not lead to a page/,
   );
   await assert.rejects(resolve("[a](./old.md)", false), /file not found/);
+});
+
+test("a reference definition is resolved as what uses it, and a file of public/ is no page", async () => {
+  const root = project({
+    "app/(content)/pricing/page.tsx": "",
+    "content/docs/fusion/index.md": DOCUMENT,
+    "public/images/nitro-docs/workspace-0.webp": "",
+    "public/resources/report.pdf": "",
+  });
+  const resolve = (body) =>
+    resolveLinks(body, {
+      sourcePath: path.join(root, "content/docs/fusion/index.md"),
+      projectRoot: root,
+    });
+
+  assert.deepEqual(
+    await resolve(
+      "![a](/images/nitro-docs/workspace-0.webp) ![b][shot] ![c][relative] [d][pricing] [e](/resources/report.pdf) [f][shot]\n\n" +
+        "[shot]: /images/nitro-docs/workspace-0.webp\n" +
+        "[relative]: ../../../public/images/nitro-docs/workspace-0.webp\n" +
+        "[pricing]: /pricing#plans\n",
+    ),
+    [
+      {
+        url: "/images/nitro-docs/workspace-0.webp",
+        target: "/images/nitro-docs/workspace-0.webp",
+        image: true,
+      },
+      {
+        url: "/resources/report.pdf",
+        target: "/resources/report.pdf",
+        image: false,
+      },
+      {
+        url: "/images/nitro-docs/workspace-0.webp",
+        target: "/images/nitro-docs/workspace-0.webp",
+        image: false,
+      },
+      {
+        url: "../../../public/images/nitro-docs/workspace-0.webp",
+        target: "/images/nitro-docs/workspace-0.webp",
+        image: false,
+      },
+      { url: "/pricing#plans", target: "/pricing#plans", image: false },
+    ],
+  );
+  // An image that only a reference names is still not a page.
+  assert.deepEqual(
+    (await resolve("![a][gone]\n\n[gone]: /images/gone.webp\n")).map(
+      ({ target }) => target,
+    ),
+    ["/images/gone.webp"],
+  );
+  await assert.rejects(
+    resolve("[a][gone]\n\n[gone]: /images/gone.webp\n"),
+    /no matching page found in app/,
+  );
 });
 
 test("every nginx redirect has the shape the link resolver reads", () => {

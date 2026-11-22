@@ -1,5 +1,8 @@
 import type { ComponentPropsWithoutRef, ElementType, ReactNode } from "react";
 import { getText, slugify } from "@/src/helpers/slugify";
+import { textLanguage } from "@/src/i18n/locale";
+import { format } from "@/src/i18n/richText";
+import strings from "./Typography.strings";
 
 export type TypographyVariant =
   "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "body" | "strong" | "em" | "del";
@@ -86,6 +89,9 @@ export function Typography({
   const isHeading = HEADING_VARIANTS.has(variant);
   const resolvedId =
     id ?? (isHeading && anchor ? slugify(children) : undefined);
+  const permalinkLabel = format(strings.permalink, {
+    heading: getText(children),
+  });
 
   return (
     <Tag
@@ -98,7 +104,8 @@ export function Typography({
         <a
           href={`#${resolvedId}`}
           className="heading-anchor"
-          aria-label={`Link to ${getText(children)}`}
+          aria-label={permalinkLabel}
+          {...textLanguage(permalinkLabel)}
         >
           #
         </a>

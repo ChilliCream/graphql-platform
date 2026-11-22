@@ -73,6 +73,8 @@ function project(files) {
 
 const check = (files) => checkTranslations(project(files), "zh-cn");
 
+const SYNC = " Run npm run i18n:sync -- src/components/Footer.strings.ts";
+
 /** The state of each English source of the report by its path. */
 const states = (report) =>
   Object.fromEntries(
@@ -212,7 +214,10 @@ test("a string set with a value that is not a string is malformed", async () => 
         '  title: 5,\n  terms: "参见 {year} 年的<link>条款</link>。",\n  links: { home: "首页" },\n',
       ),
     }),
-    { file: STRING_SET, message: '"title" is not a string.' },
+    {
+      file: STRING_SET,
+      message: `"title" is not a string.${SYNC}`,
+    },
   );
 });
 
@@ -225,8 +230,7 @@ test("a string that loses a placeholder or nests tags differently is malformed",
     }),
     {
       file: STRING_SET,
-      message:
-        '"terms": placeholders and tags differ from the source (</link> <link> {year}).',
+      message: `"terms": placeholders and tags differ from the source (</link> <link> {year}).${SYNC}`,
     },
   );
   assert.deepEqual(
@@ -237,9 +241,78 @@ test("a string that loses a placeholder or nests tags differently is malformed",
     }),
     {
       file: STRING_SET,
-      message: '"terms": tags are nested differently than in the source.',
+      message: `"terms": tags are nested differently than in the source.${SYNC}`,
     },
   );
+});
+
+test("a nested key and a key with a dot in its name are told apart", async () => {
+  const source =
+    'export default {\n  "links.home": "Home",\n  links: { blog: "Blog" },\n};\n';
+  const translation = (body) =>
+    `// sourceHash: ${sourceHash(source)}\nimport type source from "./Footer.strings";\n\nexport default {\n${body}} satisfies typeof source;\n`;
+  const errors = async (body) =>
+    (
+      await check({
+        "src/components/Footer.strings.ts": source,
+        [STRING_SET]: translation(body),
+      })
+    ).errors.map(({ message }) => message);
+
+  assert.deepEqual(
+    await errors('  "links.home": "首页",\n  links: { blog: "博客" },\n'),
+    [],
+  );
+  // Flattened, both sets would have the keys "links.home" and "links.blog".
+  assert.deepEqual(
+    await errors('  "links.blog": "博客",\n  links: { home: "首页" },\n'),
+    [
+      `Lacks the key "links.home" of its source.${SYNC}`,
+      `Has the key "links.blog" that its source does not have.${SYNC}`,
+      `Lacks the key "links.blog" of its source.${SYNC}`,
+      `Has the key "links.home" that its source does not have.${SYNC}`,
+    ],
+  );
+});
+
+test("an object where the source has a string, and the reverse, is malformed", async () => {
+  assert.deepEqual(
+    await problem({
+      [STRING_SET]: strings(
+        '  title: {},\n  terms: "参见 {year} 年的<link>条款</link>。",\n  links: { home: "首页" },\n',
+      ),
+    }),
+    { file: STRING_SET, message: `"title" is not a string.${SYNC}` },
+  );
+  assert.deepEqual(
+    await problem({
+      [STRING_SET]: strings(
+        '  title: "标题",\n  terms: "参见 {year} 年的<link>条款</link>。",\n  links: "首页",\n',
+      ),
+    }),
+    {
+      file: STRING_SET,
+      message: `"links" is not an object of strings, as it is in its source.${SYNC}`,
+    },
+  );
+});
+
+test("a string set that is not typed against its source is malformed", async () => {
+  const body =
+    '  title: "标题",\n  terms: "参见 {year} 年的<link>条款</link>。",\n  links: { home: "首页" },\n';
+  const message =
+    "Is not typed against its source with `satisfies typeof source`, so the type check does not cover it. Run npm run i18n:sync -- src/components/Footer.strings.ts";
+
+  for (const untyped of [
+    `// sourceHash: ${sourceHash(STRINGS)}\nexport default {\n${body}};\n`,
+    `// sourceHash: ${sourceHash(STRINGS)}\nimport type source from "./Header.strings";\n\nexport default {\n${body}} satisfies typeof source;\n`,
+    `// sourceHash: ${sourceHash(STRINGS)}\nimport type source from "./Footer.strings";\n\nexport default {\n${body}} as typeof source;\n`,
+  ]) {
+    assert.deepEqual(await problem({ [STRING_SET]: untyped }), {
+      file: STRING_SET,
+      message,
+    });
+  }
 });
 
 test("a string set that cannot be loaded is malformed", async () => {
@@ -312,7 +385,7 @@ test("a Markdown translation with a frontmatter key of the source is malformed",
   assert.deepEqual(
     await problem({
       [TRANSLATED_DOCUMENT]: document({
-        frontmatter: "title: 标题\ntags:\n  - one",
+        frontmatter: 'title: 标题\ndescription: "文本"\ntags:\n  - one',
       }),
     }),
     {
@@ -338,7 +411,7 @@ test("a Markdown translation with a frontmatter value of the wrong type is malfo
   assert.deepEqual(
     await problem({
       [TRANSLATED_DOCUMENT]: document({
-        frontmatter: 'title: 标题\nmetaTitle: ""',
+        frontmatter: 'title: 标题\ndescription: "文本"\nmetaTitle: ""',
       }),
     }),
     {
@@ -356,6 +429,62 @@ test("a Markdown translation without the title of its source is malformed", asyn
     {
       file: TRANSLATED_DOCUMENT,
       message: 'Lacks the "title" its source has.',
+    },
+  );
+});
+
+test("a current translation carries every translated key its source has", async () => {
+  const source = DOCUMENT.replace(
+    "title: Title",
+    "title: Title\nmetaTitle: Meta",
+  );
+  const translation = (frontmatter, hash = sourceHash(source)) => ({
+    "content/docs/fusion/index.md": source,
+    [TRANSLATED_DOCUMENT]: document({
+      frontmatter,
+      hash: `sourceHash: "${hash}"`,
+    }),
+  });
+
+  assert.deepEqual(
+    (await check({ ...SOURCES, ...translation("title: 标题") })).errors,
+    [
+      {
+        file: TRANSLATED_DOCUMENT,
+        message: 'Lacks the "metaTitle" its source has.',
+      },
+      {
+        file: TRANSLATED_DOCUMENT,
+        message: 'Lacks the "description" its source has.',
+      },
+    ],
+  );
+  // English gained the keys after the translation was made.
+  assert.deepEqual(
+    (
+      await check({
+        ...SOURCES,
+        ...translation("title: 标题", "0123456789abcdef"),
+      })
+    ).errors,
+    [],
+  );
+});
+
+test("a translation without a body of a document that has one is malformed", async () => {
+  // Without headings no anchor is missing, so nothing else reports the file.
+  const source = "---\ntitle: Article\n---\n\nText without a heading.\n";
+  const translation = "content-zh-cn/comparison/article.md";
+
+  assert.deepEqual(
+    await problem({
+      "content/comparison/article.md": source,
+      [translation]: `---\ntitle: 文章\nsourceHash: "${sourceHash(source)}"\n---\n`,
+    }),
+    {
+      file: translation,
+      message:
+        "The body is empty, and its source has one. Translate it or remove the file.",
     },
   );
 });
@@ -520,6 +649,88 @@ test("a translation with a broken link or image names both trees", async () => {
   );
 });
 
+test("a fragment of a translated link names an anchor of the page it leads to", async () => {
+  const guide =
+    "---\ntitle: Guide\n---\n\n# Guide {/* #guide */}\n\n## Arguments {/* #arguments */}\n";
+  const translatedGuide = (body, hash = sourceHash(guide)) =>
+    `---\ntitle: 指南\nsourceHash: "${hash}"\n---\n\n${body}`;
+  const linking = (links) =>
+    document({
+      body: `# 安装 {/* #setup */}\n\n## 使用 {/* #use #usage */}\n\n${links}\n`,
+    });
+  const hint =
+    "Paths are the same in both trees: repair this one in content/docs/fusion/index.md and in content-zh-cn/docs/fusion/index.md.";
+  const files = {
+    "app/docs/[...slug]/page.tsx": "",
+    "app/(content)/pricing/page.tsx": "",
+    "content/docs/fusion/guide.md": guide,
+  };
+
+  // An id, an alias, an anchor of a document without a translation, and what
+  // nothing can check: a TSX page and another site.
+  assert.deepEqual(
+    (
+      await check({
+        ...SOURCES,
+        ...files,
+        [TRANSLATED_DOCUMENT]: linking(
+          "[a](#use) [b](#usage) [c](./guide.md#arguments) [d](/pricing#plans) [e](https://example.com/#x) [f][ref]\n\n[ref]: ./guide.md#guide",
+        ),
+      })
+    ).errors,
+    [],
+  );
+  assert.deepEqual(
+    (
+      await check({
+        ...SOURCES,
+        ...files,
+        "content-zh-cn/docs/fusion/guide.md": translatedGuide(
+          "# 指南 {/* #guide */}\n\n## 参数 {/* #arguments */}\n",
+        ),
+        [TRANSLATED_DOCUMENT]: linking(
+          "[a](#uses) [b](./guide.md#argument) [c](./guide.md#arguments)",
+        ),
+      })
+    ).errors,
+    [
+      {
+        file: TRANSLATED_DOCUMENT,
+        message: `The link "#uses" names the anchor #uses, which content/docs/fusion/index.md does not have. ${hint}`,
+      },
+      {
+        file: TRANSLATED_DOCUMENT,
+        message: `The link "./guide.md#argument" names the anchor #argument, which content/docs/fusion/guide.md does not have. ${hint}`,
+      },
+    ],
+  );
+});
+
+test("a fragment that only the source or only a stale translation of the target has passes", async () => {
+  const guide =
+    "---\ntitle: Guide\n---\n\n# Guide {/* #guide */}\n\n## Options {/* #options */}\n";
+  const report = await check({
+    ...SOURCES,
+    "app/docs/[...slug]/page.tsx": "",
+    "content/docs/fusion/guide.md": guide,
+    // The translation was made before the source gained #options and lost
+    // #arguments, which it keeps.
+    "content-zh-cn/docs/fusion/guide.md":
+      '---\ntitle: 指南\nsourceHash: "0123456789abcdef"\n---\n\n# 指南 {/* #guide */}\n\n## 参数 {/* #arguments */}\n',
+    [TRANSLATED_DOCUMENT]: document({
+      body: "# 安装 {/* #setup */}\n\n## 使用 {/* #use #usage */}\n\n[a](./guide.md#options) [b](./guide.md#arguments)\n",
+    }),
+  });
+
+  assert.deepEqual(report.errors, []);
+  assert.deepEqual(
+    report.translations.find(
+      ({ source }) => source === "content/docs/fusion/guide.md",
+    ).missingAnchors,
+    ["options"],
+  );
+});
+
 test("a translation that does not compile is reported once", async () => {
   const { file, message } = await problem({
     [TRANSLATED_DOCUMENT]: document({
@@ -588,6 +799,47 @@ test("a current structure.yaml translation with a path its source lacks is malfo
       file: TRANSLATED_STRUCTURE,
       message: 'Has the path "removed" that its source does not have.',
     },
+  );
+});
+
+test("a structure.yaml translation with items of the wrong shape is malformed, also when stale", async () => {
+  const stale = 'sourceHash: "0123456789abcdef"\n';
+  const errors = async (body, hash) =>
+    (
+      await check({ ...SOURCES, [TRANSLATED_STRUCTURE]: structure(body, hash) })
+    ).errors.map(({ message }) => message);
+
+  for (const hash of [undefined, stale]) {
+    assert.deepEqual(
+      await errors("title: 文档\nitems:\n  index: 简介\n", hash),
+      ['"items" is not a list.'],
+    );
+    assert.deepEqual(
+      await errors(
+        "title: 文档\nitems:\n  - path: index\n    title: 2026\n  - title: 安装\n  - 简介\n",
+        hash,
+      ),
+      [
+        'Item 1 needs a "path" and a "title" that are non-empty strings.',
+        'Item 2 needs a "path" and a "title" that are non-empty strings.',
+        'Item 3 needs a "path" and a "title" that are non-empty strings.',
+      ],
+    );
+    assert.deepEqual(
+      await errors(
+        "title: 文档\nitems:\n  - path: index\n    title: 简介\n  - path: index\n    title: 概述\n",
+        hash,
+      ),
+      ['Lists the path "index" twice.'],
+    );
+  }
+  // A stale translation may still list a path its source no longer has.
+  assert.deepEqual(
+    await errors(
+      "title: 文档\nitems:\n  - path: removed\n    title: 已移除\n",
+      stale,
+    ),
+    [],
   );
 });
 

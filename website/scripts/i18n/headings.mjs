@@ -4,19 +4,33 @@ import { serialize } from "next-mdx-remote/serialize";
 import remarkGfm from "remark-gfm";
 import demoteHeadings from "../../src/remark/demoteHeadings.mjs";
 import extractToc from "../../src/remark/extractToc.mjs";
+import { HTML_COMMENT } from "../../src/remark/htmlComments.mjs";
 import inlineCodeLanguage from "../../src/remark/inlineCodeLanguage.mjs";
 import rewriteMdLinks from "../../src/remark/rewriteMdLinks.mjs";
 
-const COMMENT = /<!--[\s\S]*?-->/g;
-
 /**
- * MDX rejects HTML comments, and the site removes them before it compiles.
- * Here they are blanked instead, so the offsets stay those of the body.
+ * A body without its HTML comments, which is the text the site compiles, and
+ * the function that maps an offset in that text to the offset in the body.
  *
  * @param {string} body
+ * @returns {{ text: string, toSource: (offset: number) => number }}
  */
 function withoutComments(body) {
-  return body.replace(COMMENT, (comment) => comment.replace(/[^\n]/g, " "));
+  const removed = [];
+  let text = "";
+  let end = 0;
+  for (const comment of body.matchAll(HTML_COMMENT)) {
+    text += body.slice(end, comment.index);
+    end = comment.index + comment[0].length;
+    removed.push({ offset: text.length, shift: end - text.length });
+  }
+  text += body.slice(end);
+  return {
+    text,
+    toSource: (offset) =>
+      offset +
+      (removed.findLast((comment) => comment.offset < offset)?.shift ?? 0),
+  };
 }
 
 /**
@@ -28,7 +42,7 @@ function withoutComments(body) {
  */
 async function compile(body, remarkPlugins) {
   try {
-    await serialize(withoutComments(body), {
+    await serialize(withoutComments(body).text, {
       blockJS: false,
       mdxOptions: { remarkPlugins },
     });
@@ -67,7 +81,12 @@ export async function listHeadings(body, { translation = false } = {}) {
     extractToc,
     capture,
   ]);
-  return headings;
+  // The plugins see the text without comments. `end` is an offset in `body`.
+  const { toSource } = withoutComments(body);
+  return headings.map((heading) => ({
+    ...heading,
+    end: toSource(heading.end),
+  }));
 }
 
 /**
@@ -104,9 +123,9 @@ export async function listAnchors(body, options) {
 }
 
 /**
- * The targets of the links, images and reference definitions of a Markdown
- * body, resolved by the plugin the build uses. Rejects with the message of
- * the first target the build would reject.
+ * The links, images and reference definitions of a Markdown body, each with
+ * the target the build resolves it to, by the plugin the build uses. Rejects
+ * with the message of the first target the build would reject.
  *
  * @param {string} body
  * @param {object} options
@@ -114,27 +133,31 @@ export async function listAnchors(body, options) {
  *   body belongs to. A translation resolves against the path of its source.
  * @param {string} options.projectRoot
  * @param {boolean} [options.translation]
- * @returns {Promise<string[]>}
+ * @returns {Promise<{ url: string, target: string, image: boolean }[]>}
+ *   `url` is the target as it is written, `image` whether it is an inline
+ *   image. A reference definition is not, whatever uses it.
  */
 export async function resolveLinks(
   body,
   { sourcePath, projectRoot, translation = false },
 ) {
-  const targets = [];
-  const place = () => (_tree, file) => {
+  const found = [];
+  const visit = (node, fn) => {
+    if (["link", "image", "definition"].includes(node.type)) {
+      fn(node);
+    }
+    node.children?.forEach((child) => visit(child, fn));
+  };
+  const place = () => (tree, file) => {
     file.path = sourcePath;
     file.cwd = projectRoot;
     file.data.translation = translation;
+    visit(tree, (node) => found.push({ node, url: node.url }));
   };
-  const capture = () => (tree) => {
-    const visit = (node) => {
-      if (["link", "image", "definition"].includes(node.type)) {
-        targets.push(node.url);
-      }
-      node.children?.forEach(visit);
-    };
-    visit(tree);
-  };
-  await compile(body, [place, remarkGfm, rewriteMdLinks, capture]);
-  return targets;
+  await compile(body, [place, remarkGfm, rewriteMdLinks]);
+  return found.map(({ node, url }) => ({
+    url,
+    target: node.url,
+    image: node.type === "image",
+  }));
 }

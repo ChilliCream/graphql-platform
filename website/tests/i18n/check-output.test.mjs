@@ -151,6 +151,14 @@ function robots(sitemaps) {
   return `User-Agent: *\nAllow: /\n\n${sitemaps.map((url) => `Sitemap: ${url}\n`).join("")}`;
 }
 
+/** The web manifest of a site at a path of its origin. */
+function manifest(pathname) {
+  return JSON.stringify({
+    start_url: pathname,
+    ...(pathname === "/" ? {} : { scope: pathname }),
+  });
+}
+
 function feed(urls) {
   return `<rss><channel><link>x</link>${urls.map((url) => `<item><title>t</title><link>${url}</link></item>`).join("")}</channel></rss>`;
 }
@@ -205,6 +213,7 @@ function chineseOutput(root, url, sitemapFile) {
     [`${root}/pricing.html`]: untranslatedPage(`${ENGLISH_URL}/pricing`),
     [`${root}/pricing/plans.html`]: untranslatedPage(`${ENGLISH_URL}/pricing`),
     [`${root}/platform/continuous-integration.html`]: REDIRECT,
+    [`${root}/manifest.webmanifest`]: manifest(new URL(url).pathname),
     [sitemapFile]: sitemap([`${url}/blog`, `${url}/blog/2024-01-01-post`]),
   };
 }
@@ -522,18 +531,22 @@ test("a listed redirect route must redirect and a 404 document shows no notice",
   ]);
 });
 
-test("a page of the Chinese site names no host its readers cannot reach", async () => {
+test("a page of the Chinese site loads nothing from another host", async () => {
   const consent =
     '<link rel="preconnect" href="https://consent.cookiebot.com"/>';
   const loads =
     '<img src="https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg"/>' +
-    '<img srcset="https://avatars.githubusercontent.com/u/1?v=4 2x"/>' +
-    '<script>self.__next_f.push([1,"https://www.youtube-nocookie.com/embed/abcdefghijk"])</script>';
-  // Text that names a host and a link to a page of that host load nothing.
+    '<img srcset="/images/a.png 1x, https://avatars.githubusercontent.com/u/1?v=4 2x"/>' +
+    '<iframe src="//player.example/embed/abcdefghijk"></iframe>';
+  // A link to click, text, code and the React payload request nothing, and
+  // neither do the files of the origin itself.
   const harmless =
     "<p>googletagmanager</p>" +
-    '<a href="https://www.youtube.com/watch?v=abcdefghijk">YouTube</a>' +
-    '<a href="https://github.com/ChilliCream">GitHub</a>';
+    '<a href="https://raw.githubusercontent.com/ChilliCream/x/main/a.json">GitHub</a>' +
+    '<code>&lt;script src="https://www.googletagmanager.com/gtm.js"&gt;</code>' +
+    '<script>self.__next_f.push([1,"https://www.youtube-nocookie.com/embed/abcdefghijk"])</script>' +
+    '<img src="/images/a.png"/><img src="data:image/gif;base64,AAAA"/>' +
+    '<script src="/zh-cn/_next/static/chunks/main.js"></script>';
   const problems = await checkOutput(
     project({
       ...PREFIXED_OUTPUT,
@@ -558,10 +571,42 @@ test("a page of the Chinese site names no host its readers cannot reach", async 
   );
 
   const reason =
-    'in a src, srcset, href or inline script. The "zh-cn" site loads nothing from there, because its readers cannot reach it.';
+    'The "zh-cn" site loads nothing from another host, because its readers cannot rely on one.';
   assert.deepEqual(problems, [
-    `/404: the page refers to cookiebot, googletagmanager ${reason}`,
-    `/pricing: the page refers to youtube-nocookie.com/embed, ytimg.com, githubusercontent.com ${reason}`,
+    `/404: the page loads from consent.cookiebot.com, www.googletagmanager.com. ${reason}`,
+    `/pricing: the page loads from avatars.githubusercontent.com, i.ytimg.com, player.example. ${reason}`,
+  ]);
+});
+
+test("the manifest of a site under a prefix starts at the prefix and is scoped to it", async () => {
+  const problems = await checkOutput(
+    project({
+      ...PREFIXED_OUTPUT,
+      "out/zh-cn/manifest.webmanifest": JSON.stringify({ start_url: "/zh-cn" }),
+    }),
+    PREFIXED,
+  );
+
+  assert.deepEqual(problems, [
+    'out/zh-cn/manifest.webmanifest: "scope" is undefined, expected "/zh-cn".',
+  ]);
+});
+
+test("the manifest of a site at the root of its origin names no scope", async () => {
+  const problems = await checkOutput(
+    project({
+      ...STANDALONE_OUTPUT,
+      "out-zh-cn/manifest.webmanifest": JSON.stringify({
+        start_url: "/zh-cn",
+        scope: "/zh-cn",
+      }),
+    }),
+    STANDALONE,
+  );
+
+  assert.deepEqual(problems, [
+    'out-zh-cn/manifest.webmanifest: "start_url" is "/zh-cn", expected "/".',
+    'out-zh-cn/manifest.webmanifest: "scope" is "/zh-cn", expected undefined.',
   ]);
 });
 

@@ -2,22 +2,22 @@ import NextLink from "next/link";
 import type { ReactNode } from "react";
 import { languageAttribute } from "@/src/i18n/locale";
 
-export type ButtonProps = {
-  children: ReactNode;
+interface ButtonProps {
+  readonly children: ReactNode;
   /**
    * Optional destination. Internal paths (`/...`) render a Next.js `Link`,
    * `#`/`mailto:`/`tel:` links stay in the same tab, and any other URL opens in
    * a new tab. When omitted the button renders as a `<button>`.
    */
-  href?: string;
-  className?: string;
+  readonly href?: string;
+  readonly className?: string;
   /** Button type when rendered as a `<button>` (ignored for links). */
-  type?: "button" | "submit";
+  readonly type?: "button" | "submit";
   /** Disabled state when rendered as a `<button>` (ignored for links). */
-  disabled?: boolean;
+  readonly disabled?: boolean;
   /** Language of the label when it is not the one of the content around it. */
-  lang?: string;
-};
+  readonly lang?: string;
+}
 
 const BASE_CLASSES =
   "inline-flex cursor-pointer items-center justify-center rounded-full px-7 py-3 text-sm font-medium no-underline transition-colors disabled:cursor-not-allowed disabled:opacity-60";

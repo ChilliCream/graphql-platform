@@ -19,8 +19,12 @@ import { createPortal } from "react-dom";
 import { PRODUCTS } from "@/src/data/products";
 import { sendAnalyticsEvent } from "@/src/helpers/analytics";
 import { SearchIcon } from "@/src/icons/Search";
-import { DEFAULT_LOCALE, searchHitPath } from "@/src/i18n/config.mjs";
-import { LOCALE, type Locale, SITE, textLanguage } from "@/src/i18n/locale";
+import {
+  DEFAULT_LOCALE,
+  resolveSearchUrls,
+  searchHitPath,
+} from "@/src/i18n/config.mjs";
+import { LOCALE, type Locale, textLanguage } from "@/src/i18n/locale";
 import strings from "./Search.strings";
 
 // The DocSearch modal (and its ~120 KB of JS plus CSS) is code-split into its
@@ -58,6 +62,7 @@ const APP_ID = process.env.NEXT_PUBLIC_ALGOLIA_APP_ID;
 const API_KEY = process.env.NEXT_PUBLIC_ALGOLIA_API_KEY;
 const INDEX_NAME = INDEX_NAMES[LOCALE];
 const IS_CONFIGURED = Boolean(APP_ID && API_KEY && INDEX_NAME);
+const CRAWLED_URLS = resolveSearchUrls();
 
 const PRODUCT_TITLES_BY_SLUG = new Map(
   PRODUCTS.map(({ slug, title }) => [slug, title] as const),
@@ -72,7 +77,7 @@ type ProductSearchHit = Pick<DocSearchHit, "url" | "hierarchy">;
  * pages. Results, their links and keyboard navigation all go through it.
  */
 function hitPath(url: string): string | null {
-  return searchHitPath(url, SITE);
+  return searchHitPath(url, LOCALE, CRAWLED_URLS);
 }
 
 function getProduct(hit: ProductSearchHit): string {

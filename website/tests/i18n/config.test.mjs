@@ -8,6 +8,7 @@ import {
   SHARED_PUBLIC_DIRECTORIES,
   isSharedPublicPath,
   resolveLink,
+  resolveSearchUrls,
   resolveSite,
   searchHitPath,
   textLanguageTag,
@@ -207,30 +208,61 @@ test("only the Chinese site is on a restricted network", () => {
   assert.equal(LOCALES["zh-cn"].restrictedNetwork, true);
 });
 
-test("a search hit of the Chinese site is a path below its prefix", () => {
-  const site = resolveSite({
-    siteUrl: "https://chillicream.com",
-    publishZhCn: "true",
-    locale: "zh-cn",
+const PREFIXED_SEARCH = resolveSearchUrls({});
+const STANDALONE_SEARCH = resolveSearchUrls({
+  searchUrlZhCn: "https://chillicream.cn",
+});
+
+test("the indexes are crawled from the sites of production", () => {
+  assert.deepEqual(PREFIXED_SEARCH, {
+    en: "https://chillicream.com",
+    "zh-cn": "https://chillicream.com/zh-cn",
   });
+  assert.deepEqual(STANDALONE_SEARCH, {
+    en: "https://chillicream.com",
+    "zh-cn": "https://chillicream.cn",
+  });
+  // A preview and a dev server search the same indexes.
+  assert.deepEqual(
+    resolveSearchUrls({
+      siteUrl: "https://preview.example",
+      zhCnUrl: "http://localhost:3003",
+      publishZhCn: "true",
+      development: true,
+    }),
+    PREFIXED_SEARCH,
+  );
+  assert.throws(
+    () => resolveSearchUrls({ searchUrlZhCn: "https://chillicream.cn/zh" }),
+    /NEXT_PUBLIC_ALGOLIA_SITE_URL_ZH_CN must be/,
+  );
+});
+
+test("a search hit of the Chinese site is a path below the prefix that was crawled", () => {
   assert.deepEqual(
     [
       "https://chillicream.com/zh-cn",
       "https://chillicream.com/zh-cn/",
       "https://chillicream.com/zh-cn/docs/fusion/v16?tab=cli#install",
+      "https://www.chillicream.com/zh-cn/docs/nitro/workspaces",
       "/zh-cn/blog",
       "https://chillicream.com/zh-cnx",
       "https://chillicream.com/zh-cnx/docs",
       "https://chillicream.com/docs/fusion/v16",
       "https://chillicream.com/",
+      "https://chillicream.cn/zh-cn/docs/nitro/workspaces",
+      "http://chillicream.com/zh-cn/docs/nitro/workspaces",
       "javascript:alert(1)",
       "https://",
-    ].map((url) => searchHitPath(url, site)),
+    ].map((url) => searchHitPath(url, "zh-cn", PREFIXED_SEARCH)),
     [
       "/",
       "/",
       "/docs/fusion/v16?tab=cli#install",
+      "/docs/nitro/workspaces",
       "/blog",
+      null,
+      null,
       null,
       null,
       null,
@@ -242,36 +274,67 @@ test("a search hit of the Chinese site is a path below its prefix", () => {
 });
 
 test("a search hit of the English site is not below the prefix of another site", () => {
-  const site = resolveSite({
-    siteUrl: "https://chillicream.com",
-    publishZhCn: "true",
-  });
   assert.deepEqual(
     [
       "https://chillicream.com/",
       "https://chillicream.com/docs/fusion/v16#install",
+      "https://www.chillicream.com/docs/fusion/v16",
       "https://chillicream.com/zh-cnx",
       "https://chillicream.com/zh-cn",
       "https://chillicream.com/zh-cn/docs/fusion/v16",
-    ].map((url) => searchHitPath(url, site)),
-    ["/", "/docs/fusion/v16#install", "/zh-cnx", null, null],
+    ].map((url) => searchHitPath(url, "en", PREFIXED_SEARCH)),
+    [
+      "/",
+      "/docs/fusion/v16#install",
+      "/docs/fusion/v16",
+      "/zh-cnx",
+      null,
+      null,
+    ],
   );
 });
 
-test("a search hit is followed by its path, whatever origin was crawled", () => {
-  const preview = resolveSite({ siteUrl: "https://preview.example" });
-  const standalone = resolveSite({
-    siteUrl: "https://chillicream.com",
-    zhCnUrl: "https://chillicream.cn",
-    publishZhCn: "true",
-    locale: "zh-cn",
-  });
+test("a hit leads to the same page on the site of production and on a dev server at the root", () => {
+  // The path is what the router of the build is given: Next.js adds the base
+  // path of a site under a prefix, and a dev server has none.
   assert.equal(
-    searchHitPath("https://chillicream.com/docs/nitro", preview),
-    "/docs/nitro",
+    searchHitPath(
+      "https://chillicream.com/zh-cn/docs/nitro/workspaces",
+      "zh-cn",
+      PREFIXED_SEARCH,
+    ),
+    "/docs/nitro/workspaces",
   );
   assert.equal(
-    searchHitPath("https://chillicream.cn/docs/nitro#apis", standalone),
-    "/docs/nitro#apis",
+    searchHitPath(
+      "https://chillicream.cn/docs/nitro/workspaces#apis",
+      "zh-cn",
+      STANDALONE_SEARCH,
+    ),
+    "/docs/nitro/workspaces#apis",
+  );
+});
+
+test("with a Chinese site on an origin of its own, neither site takes a hit of the other", () => {
+  assert.equal(
+    searchHitPath(
+      "https://chillicream.com/docs/nitro/workspaces",
+      "zh-cn",
+      STANDALONE_SEARCH,
+    ),
+    null,
+  );
+  assert.equal(
+    searchHitPath(
+      "https://chillicream.cn/docs/nitro/workspaces",
+      "en",
+      STANDALONE_SEARCH,
+    ),
+    null,
+  );
+  // The English origin has no Chinese site below it in this layout.
+  assert.equal(
+    searchHitPath("https://chillicream.com/zh-cn", "en", STANDALONE_SEARCH),
+    "/zh-cn",
   );
 });

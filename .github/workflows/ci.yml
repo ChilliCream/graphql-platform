@@ -116,8 +116,13 @@ jobs:
       - name: Install cspell
         run: npm install -g cspell@10.3.3
 
-      - name: run cspell (website and docs)
-        run: cspell --config ./cspell.json "website/content/**/*.md" "docs/**/*.md" --no-progress --no-cache
+      # The website has a configuration of its own, which adds what its
+      # Markdown needs to the one of the repository.
+      - name: run cspell (website)
+        run: cspell --config ./website/cspell.json "website/content/**/*.md" --no-progress --no-cache
+
+      - name: run cspell (docs)
+        run: cspell --config ./cspell.json "docs/**/*.md" --no-progress --no-cache
 
   linting:
     name: "Markdown linting"
@@ -142,9 +147,11 @@ jobs:
     if: needs.check-changes.outputs.website_changes == 'true'
     runs-on: ubuntu-26.04
     # The origin and the indexing policy hold for the whole job, so every build
-    # and every check after it resolve the same site. The job builds twice in
-    # one workspace: with the Chinese locale published, then without it. The
-    # steps of each phase set NEXT_PUBLIC_PUBLISH_ZH_CN.
+    # and every check after it resolve the same site. The job builds three
+    # times in one workspace: with the Chinese site under /zh-cn, with the
+    # Chinese site on an origin of its own, then without Chinese. The steps of
+    # each phase set NEXT_PUBLIC_PUBLISH_ZH_CN, and those of the second phase
+    # NEXT_PUBLIC_SITE_URL_ZH_CN.
     env:
       NEXT_PUBLIC_SITE_URL: "https://chillicream.com"
       NEXT_PUBLIC_NOINDEX: "false"
@@ -287,12 +294,83 @@ jobs:
         if: ${{ always() }}
         run: docker rm --force website-zh-cn-${{ github.run_id }} || true
 
-      # The second build has to remove the Chinese site of the first one, and
-      # the output of a Chinese site on an origin of its own.
-      - name: Leave Output of a Standalone Chinese Site
-        run: mkdir -p out-zh-cn && touch out-zh-cn/index.html
+      # The Chinese site on an origin of its own, without a search index, as
+      # it is deployed until its index exists. The English site is built
+      # again, because its pages name the URLs of the Chinese site. The build
+      # has to remove the Chinese site the first one left under out/zh-cn.
+      - name: Build With Standalone Chinese
+        shell: bash
+        run: |
+          npm run build 2>&1 | tee "$RUNNER_TEMP/website-build-standalone.log"
+          {
+            echo "### Website with Chinese on an origin of its own"
+            grep -F "[i18n] Built" "$RUNNER_TEMP/website-build-standalone.log" | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
+        working-directory: website
+        env:
+          NEXT_PUBLIC_PUBLISH_ZH_CN: "true"
+          NEXT_PUBLIC_SITE_URL_ZH_CN: "https://chillicream.cn"
+
+      - name: Check Built Output With Standalone Chinese
+        run: npm run i18n:check-output
+        working-directory: website
+        env:
+          NEXT_PUBLIC_PUBLISH_ZH_CN: "true"
+          NEXT_PUBLIC_SITE_URL_ZH_CN: "https://chillicream.cn"
+
+      - name: Build Website Image of the Standalone Chinese Site
+        shell: bash
+        run: |
+          docker build -f Dockerfile -t website-standalone:${{ github.run_id }} \
+            --build-arg OUTPUT_DIRECTORY=out-zh-cn --build-arg MARKDOWN_SIDECARS=off .
+          size=$(docker image inspect --format '{{.Size}}' website-standalone:${{ github.run_id }})
+          echo "- Image: $(numfmt --to=iec-i --suffix=B "$size")" >> "$GITHUB_STEP_SUMMARY"
         working-directory: website
 
+      - name: Start Website Container of the Standalone Chinese Site
+        shell: bash
+        run: |
+          docker run --detach --name website-standalone-${{ github.run_id }} \
+            --publish 127.0.0.1:3002:80 website-standalone:${{ github.run_id }}
+          for _ in $(seq 1 30); do
+            if curl --fail --silent --output /dev/null http://localhost:3002/; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs website-standalone-${{ github.run_id }}
+          echo "Website container did not become healthy." >&2
+          exit 1
+
+      - name: Check nginx of the Standalone Chinese Site
+        run: node scripts/i18n/check-nginx.mjs http://localhost:3002 --standalone
+        working-directory: website
+        env:
+          NEXT_PUBLIC_PUBLISH_ZH_CN: "true"
+          NEXT_PUBLIC_SITE_URL_ZH_CN: "https://chillicream.cn"
+
+      - name: Check Hydration of the Standalone Chinese Site
+        run: node scripts/i18n/check-hydration.mjs http://localhost:3002 --standalone
+        working-directory: website
+        env:
+          NEXT_PUBLIC_PUBLISH_ZH_CN: "true"
+          NEXT_PUBLIC_SITE_URL_ZH_CN: "https://chillicream.cn"
+
+      # This build names no index, so the check expects a site without a
+      # search button and shortcuts that open nothing.
+      - name: Check Reachability of the Standalone Chinese Site
+        run: npm run i18n:check-reachability -- http://localhost:3002 --standalone
+        working-directory: website
+        env:
+          NEXT_PUBLIC_PUBLISH_ZH_CN: "true"
+          NEXT_PUBLIC_SITE_URL_ZH_CN: "https://chillicream.cn"
+
+      - name: Remove Website Container of the Standalone Chinese Site
+        if: ${{ always() }}
+        run: docker rm --force website-standalone-${{ github.run_id }} || true
+
+      # The last build has to remove the Chinese site the build before it
+      # left in out-zh-cn.
       - name: Build
         shell: bash
         run: |

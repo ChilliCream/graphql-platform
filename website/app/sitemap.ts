@@ -6,7 +6,7 @@ import {
 } from "@/src/helpers/indexableRoutes";
 import { readFrontmatter } from "@/src/helpers/readFrontmatter";
 import { toAbsoluteUrl } from "@/src/helpers/siteUrl";
-import { isTranslated } from "@/src/i18n/translated";
+import { isTranslated, translatedFile } from "@/src/i18n/translated";
 
 export const dynamic = "force-static";
 
@@ -41,8 +41,13 @@ async function sitemapEntry(
 // touching the file. Filesystem mtimes are deliberately not used: checkout
 // and container-copy times change without the document changing. A route
 // without a file has no `<lastmod>`, which is more useful than an
-// unverifiable timestamp.
+// unverifiable timestamp. A translated document is the page of its
+// translation, which changes when that file changes and not with its source.
 async function lastModifiedOf(file: string): Promise<Date | undefined> {
+  const translation = translatedFile(file);
+  if (translation !== null) {
+    return getLastModifiedFromGit(translation);
+  }
   const { updated } = readFrontmatter(file);
   const explicit =
     typeof updated === "string" && updated.length > 0

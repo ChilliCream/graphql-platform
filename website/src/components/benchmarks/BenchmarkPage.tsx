@@ -58,7 +58,9 @@ export function BenchmarkPage({ initialScenario }: BenchmarkPageProps) {
   return (
     <RouteBody path={BENCHMARK_SCENARIO_PATHS[initialScenario]}>
       <PageStructuredData
-        {...PAGE}
+        title={PAGE.title}
+        path={BENCHMARK_SCENARIO_PATHS[initialScenario]}
+        canonicalPath={PAGE.path}
         description={benchmarkPageDescription(report)}
         dateModified={
           report.run.completedAt ?? report.run.startedAt ?? undefined

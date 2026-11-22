@@ -23,6 +23,7 @@ import {
 } from "../../src/i18n/config.mjs";
 import { missingChromeStringSets } from "../../src/i18n/translations.mjs";
 import {
+  devEnvironment,
   finishPrefixedSite,
   loadEnvironment,
   removeObsoleteOutput,
@@ -34,10 +35,6 @@ const PROJECT_ROOT = path.resolve(
   "..",
 );
 const NEXT_BIN = createRequire(import.meta.url).resolve("next/dist/bin/next");
-
-// Each locale's dev server has its own port, so both can be linked to each
-// other by the language switcher.
-const DEV_PORTS = { en: 3002, "zh-cn": 3003 };
 
 function fail(message) {
   console.error(`[i18n] ${message}`);
@@ -107,19 +104,11 @@ function build(locale) {
 
 function dev(locale) {
   loadEnvironment(PROJECT_ROOT, true);
-  process.env.NEXT_PUBLIC_SITE_LOCALE = locale;
-  process.env.NEXT_PUBLIC_PUBLISH_ZH_CN = "true";
-  // Each dev server serves its locale from the root of its own local origin,
-  // whatever site URLs the `.env` files configure for production. `PORT`
-  // moves this server to another port.
-  const ports = {
-    ...DEV_PORTS,
-    [locale]: process.env.PORT ?? DEV_PORTS[locale],
-  };
-  process.env.NEXT_PUBLIC_SITE_URL = `http://localhost:${ports.en}`;
-  process.env.NEXT_PUBLIC_SITE_URL_ZH_CN = `http://localhost:${ports["zh-cn"]}`;
+  // `PORT` moves this server to another port.
+  const { port, variables } = devEnvironment(locale, process.env.PORT);
+  Object.assign(process.env, variables);
 
-  next(["dev", "-p", String(ports[locale])]);
+  next(["dev", "-p", port]);
 }
 
 const [command, locale] = process.argv.slice(2);

@@ -38,6 +38,7 @@ import {
 } from "../../src/i18n/translations.mjs";
 import { isNotFoundRoute, listSiteRoutes } from "../built-pages.mjs";
 import { parseSitemapUrls } from "../parse-sitemap.mjs";
+import { alternateLinkProblem, servedPath } from "./container-checks.mjs";
 import { loadEnvironment } from "./outputs.mjs";
 
 const PROJECT_ROOT = path.resolve(
@@ -467,18 +468,6 @@ function readCanonical(html) {
  * @param {string} url
  * @param {Served} served
  */
-function servedPath(url, served) {
-  const { origin, pathname } = new URL(url);
-  const { basePath } = served.site;
-  if (
-    origin !== served.site.origin ||
-    (pathname !== basePath && !pathname.startsWith(`${basePath}/`))
-  ) {
-    return null;
-  }
-  return `${served.prefix}${pathname.slice(basePath.length)}` || "/";
-}
-
 /**
  * Canonical URLs and alternate-language links of the Chinese site as they
  * are served: a page of the sitemap names itself and every page its
@@ -514,26 +503,21 @@ async function checkChineseCoverage(served, servedEnglish) {
       'link[rel="alternate"][hreflang]',
     )) {
       const href = link.getAttribute("href") ?? "";
+      // A container of a Chinese origin does not serve the English page.
       const target =
         servedPath(href, served) ??
         (servedEnglish === null ? null : servedPath(href, servedEnglish));
-      if (target === null) {
-        // A container of a Chinese origin does not serve the English page.
-        const { origin, pathname: route } = new URL(href);
-        if (origin !== english.origin || !englishRoutes.has(route)) {
-          problems.push(
-            `${pathname}: the alternate-language link ${href} is not a page of ${english.outputDirectory}.`,
-          );
-        }
-        continue;
-      }
-      if (!alternateStatus.has(target)) {
+      if (target !== null && !alternateStatus.has(target)) {
         alternateStatus.set(target, (await request(target)).status);
       }
-      if (alternateStatus.get(target) !== 200) {
-        problems.push(
-          `${pathname}: the alternate-language link ${href} answers ${alternateStatus.get(target)} at ${target}.`,
-        );
+      const problem = alternateLinkProblem(href, {
+        path: target,
+        status: alternateStatus.get(target),
+        english,
+        englishRoutes,
+      });
+      if (problem !== null) {
+        problems.push(`${pathname}: ${problem}`);
       }
     }
   }

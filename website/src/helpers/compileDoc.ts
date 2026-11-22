@@ -9,6 +9,7 @@ import type { HeadingItem } from "@/src/components/TableOfContents";
 import type { PageTags } from "@/src/components/HeadingTags";
 import { readFrontmatter } from "@/src/helpers/readFrontmatter";
 import { translatedFile } from "@/src/i18n/translated";
+import { HTML_COMMENT } from "@/src/remark/htmlComments.mjs";
 
 type Frontmatter = {
   title?: string;
@@ -55,7 +56,7 @@ export async function compileDoc<T extends Frontmatter = Frontmatter>(
   };
 
   const { content, frontmatter } = await compileMDX<T>({
-    source: source.replace(/<!--[\s\S]*?-->/g, ""),
+    source: source.replace(HTML_COMMENT, ""),
     options: {
       parseFrontmatter: true,
       blockJS: false,

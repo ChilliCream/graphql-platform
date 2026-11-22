@@ -19,7 +19,7 @@ if (sources.length === 0) {
 for (const source of sources) {
   try {
     console.log(
-      (await pinHeadingIds(source))
+      (await pinHeadingIds(source)).changed
         ? `[i18n] Wrote heading ids into ${source}.`
         : `[i18n] Every heading of ${source} has its id.`,
     );

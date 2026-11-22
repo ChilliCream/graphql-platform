@@ -10,6 +10,7 @@ interface PageStructuredDataProps {
   readonly description?: string;
   readonly dateModified?: string;
   readonly path: string;
+  readonly canonicalPath?: string;
   readonly pageType?: string | readonly string[];
   readonly breadcrumbs?: readonly BreadcrumbItem[];
   readonly mainEntity?: JsonLdNode;

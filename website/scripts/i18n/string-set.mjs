@@ -26,6 +26,26 @@ export function flatten(strings, prefix = "") {
 }
 
 /**
+ * Whether the text of a translation types its strings against its source,
+ * the way `printStringSet` writes it: the type import of the source and
+ * `satisfies` on the exported object. The type check then fails for a key
+ * that is missing, added or not a string.
+ *
+ * @param {string} text Text of the translation.
+ * @param {string} target Path of the translation.
+ */
+export function isTypedAgainstSource(text, target) {
+  const source = path
+    .basename(target)
+    .replace(/\.[^.]+\.ts$/, "")
+    .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(
+    `^import type (\\w+) from "\\./${source}";$[\\s\\S]*^export default \\{[\\s\\S]*^\\} satisfies typeof \\1;$`,
+    "m",
+  ).test(text);
+}
+
+/**
  * The default export of a string set. The hash of the text is part of the
  * URL, so a file that changed is loaded again.
  *

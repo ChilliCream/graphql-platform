@@ -22,7 +22,6 @@
   "ignoreRegExpList": [
     "featuredVideoId:(.*)", // video hash
     "youtubeId:(.*)", // video hash
-    "videoId=\"(.*)\"", // video hash
-    "\\{/\\*(\\s*#[\\w-]+)+\\s*\\*/\\}" // heading id of a website page
+    "videoId=\"(.*)\"" // video hash
   ]
 }

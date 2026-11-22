@@ -2,24 +2,16 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { languageAttribute } from "@/src/i18n/locale";
 
-type CommonProps = {
-  children: ReactNode;
-  className?: string;
+interface TagProps {
+  readonly children: ReactNode;
+  readonly className?: string;
+  /** Destination. With one the tag is a link. */
+  readonly href?: string;
   /** Native browser tooltip shown on hover. */
-  title?: string;
+  readonly title?: string;
   /** Language of the tooltip when it is not the one of the content around it. */
-  lang?: string;
-};
-
-type LinkTagProps = CommonProps & {
-  href: string;
-};
-
-type StaticTagProps = CommonProps & {
-  href?: undefined;
-};
-
-export type TagProps = LinkTagProps | StaticTagProps;
+  readonly lang?: string;
+}
 
 const BASE_CLASSES =
   "inline-flex items-center rounded-full border border-cc-card-border bg-cc-hover px-3 py-1 text-xs font-medium text-cc-ink-dim no-underline transition-colors";

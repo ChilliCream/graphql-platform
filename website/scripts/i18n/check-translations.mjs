@@ -25,9 +25,10 @@ import {
   sourceHash,
   translatedContentFile,
   translatedStringSet,
+  withoutHeadingIds,
 } from "../../src/i18n/translations.mjs";
 import { listAnchors, listHeadings, resolveLinks } from "./headings.mjs";
-import { flatten, loadStrings } from "./string-set.mjs";
+import { isNested, isTypedAgainstSource, loadStrings } from "./string-set.mjs";
 
 /** @typedef {import("../../src/i18n/config.mjs").Locale} Locale */
 
@@ -61,7 +62,6 @@ const PROJECT_ROOT = path.resolve(
 const HASH = /^[0-9a-f]{16}$/;
 const HASH_LINE = /^\/\/ sourceHash: ([0-9a-f]{16})\r?\n/;
 const UNTRANSLATED = /\/\/ untranslated[ \t]*$/gm;
-const HEADING_MARKER = /[ \t]*\{\/\*(?:\s*#[\w-]+)+\s*\*\/\}[ \t]*$/gm;
 const SHARE_CARD_OF_PAGE = /\bcreatePageShareCardImage\(/;
 
 const isText = (value) => typeof value === "string" && value.trim() !== "";
@@ -109,6 +109,8 @@ export async function checkTranslations(projectRoot, locale) {
   const exists = (file) => fs.existsSync(path.join(projectRoot, file));
   const fail = (file, message) => report.errors.push({ file, message });
   const sourceFiles = listSourceFiles(projectRoot);
+  /** @type {Map<string, Promise<{ file: string, anchors: string[] } | null>>} */
+  const documentAnchors = new Map();
 
   for (const source of listStringSets(projectRoot)) {
     const translation = translatedStringSet(source, locale);
@@ -134,42 +136,25 @@ export async function checkTranslations(projectRoot, locale) {
     );
     report.untranslated += text.match(UNTRANSLATED)?.length ?? 0;
 
+    if (!isTypedAgainstSource(text, translation)) {
+      fail(
+        translation,
+        `Is not typed against its source with \`satisfies typeof source\`, so the type check does not cover it. Run npm run i18n:sync -- ${source}`,
+      );
+    }
+
     let strings;
     let translated;
     try {
-      strings = new Map(
-        flatten(await loadStrings(path.join(projectRoot, source), english)),
-      );
-      translated = new Map(
-        flatten(await loadStrings(path.join(projectRoot, translation), text)),
-      );
+      strings = await loadStrings(path.join(projectRoot, source), english);
+      translated = await loadStrings(path.join(projectRoot, translation), text);
     } catch (error) {
       fail(translation, `The string set cannot be loaded: ${error.message}`);
       continue;
     }
-    for (const key of strings.keys()) {
-      if (!translated.has(key)) {
-        fail(
-          translation,
-          `Lacks the key "${key}" of its source. Run npm run i18n:sync -- ${source}`,
-        );
-      }
-    }
-    for (const [key, value] of translated) {
-      if (!strings.has(key)) {
-        fail(
-          translation,
-          `Has the key "${key}" that its source does not have. Run npm run i18n:sync -- ${source}`,
-        );
-      } else if (typeof value !== "string") {
-        fail(translation, `"${key}" is not a string.`);
-      } else if (typeof strings.get(key) === "string") {
-        const problem = richTextProblem(strings.get(key), value);
-        if (problem !== null) {
-          fail(translation, `"${key}": ${problem}.`);
-        }
-      }
-    }
+    checkStrings(strings, translated, [], (message) =>
+      fail(translation, `${message} Run npm run i18n:sync -- ${source}`),
+    );
   }
 
   const suffix = `.${locale}.ts`;
@@ -218,6 +203,7 @@ export async function checkTranslations(projectRoot, locale) {
         english: read(source),
         text: read(translation),
         fail,
+        anchorsOf,
       }),
     );
   }
@@ -255,16 +241,31 @@ export async function checkTranslations(projectRoot, locale) {
     if (!isText(translated.title)) {
       fail(translation, '"title" is not a non-empty string.');
     }
-    if (current) {
-      const paths = (load(english)?.items ?? []).map((item) => item.path);
-      const items = Array.isArray(translated.items) ? translated.items : [];
-      for (const item of items) {
-        if (!paths.includes(item?.path)) {
-          fail(
-            translation,
-            `Has the path "${item?.path}" that its source does not have.`,
-          );
-        }
+    if (translated.items !== undefined && !Array.isArray(translated.items)) {
+      fail(translation, '"items" is not a list.');
+      continue;
+    }
+    // A path the source no longer has is ignored by the sidebar. Only a
+    // current translation has to be free of them.
+    const paths = (load(english)?.items ?? []).map((item) => item.path);
+    const listed = new Set();
+    for (const [index, item] of (translated.items ?? []).entries()) {
+      if (!isText(item?.path) || !isText(item.title)) {
+        fail(
+          translation,
+          `Item ${index + 1} needs a "path" and a "title" that are non-empty strings.`,
+        );
+        continue;
+      }
+      if (listed.has(item.path)) {
+        fail(translation, `Lists the path "${item.path}" twice.`);
+      }
+      listed.add(item.path);
+      if (current && !paths.includes(item.path)) {
+        fail(
+          translation,
+          `Has the path "${item.path}" that its source does not have.`,
+        );
       }
     }
   }
@@ -286,6 +287,45 @@ export async function checkTranslations(projectRoot, locale) {
   }
 
   return report;
+
+  /**
+   * The anchors a link to a document can name: those of the English file
+   * and those of its translation, which keeps ids its source lost while
+   * pages that are still stale link to them. `null` for a route that no
+   * document renders, and for a document that cannot be read, which is
+   * reported for the file itself.
+   *
+   * @param {string} route
+   * @returns {Promise<{ file: string, anchors: string[] } | null>}
+   */
+  function anchorsOf(route) {
+    if (!documentAnchors.has(route)) {
+      documentAnchors.set(
+        route,
+        readAnchors(route).catch(() => null),
+      );
+    }
+    return documentAnchors.get(route);
+  }
+
+  async function readAnchors(route) {
+    const source = routeSource(route, projectRoot);
+    if (source?.kind !== "document") {
+      return null;
+    }
+    const translation = translatedContentFile(source.file, locale);
+    return {
+      file: source.file,
+      anchors: [
+        ...(await listAnchors(matter(read(source.file)).content)),
+        ...(exists(translation)
+          ? await listAnchors(matter(read(translation)).content, {
+              translation: true,
+            })
+          : []),
+      ],
+    };
+  }
 
   /** @returns {Translation} */
   function status(kind, source, state) {
@@ -312,12 +352,14 @@ export async function checkTranslations(projectRoot, locale) {
  * @param {string} context.english Text of the English file.
  * @param {string} context.text Text of the translation.
  * @param {(file: string, message: string) => void} context.fail
+ * @param {(route: string) => Promise<{ file: string, anchors: string[] } | null>} context.anchorsOf
+ *   The anchors of the document a route renders.
  * @returns {Promise<Translation>}
  */
 async function checkDocument(
   source,
   translation,
-  { projectRoot, english, text, fail },
+  { projectRoot, english, text, fail, anchorsOf },
 ) {
   /** @type {Translation} */
   const result = {
@@ -351,16 +393,28 @@ async function checkDocument(
       fail(translation, `"${key}" is not a non-empty string.`);
     }
   }
-  if ("title" in englishFile.data && !("title" in frontmatter)) {
-    fail(translation, 'Lacks the "title" its source has.');
+  // A stale translation stays valid when its source gains a key. The title
+  // is the one key a page cannot do without.
+  for (const key of TRANSLATED_FRONTMATTER_KEYS) {
+    if (
+      key in englishFile.data &&
+      !(key in frontmatter) &&
+      (key === "title" || result.state === "current")
+    ) {
+      fail(translation, `Lacks the "${key}" its source has.`);
+    }
   }
 
   const withoutMarkers = (body) =>
-    body.replace(/\r\n/g, "\n").replace(HEADING_MARKER, "").trim();
-  if (
-    withoutMarkers(file.content) !== "" &&
-    withoutMarkers(file.content) === withoutMarkers(englishFile.content)
-  ) {
+    withoutHeadingIds(body.replace(/\r\n/g, "\n")).trim();
+  const body = withoutMarkers(file.content);
+  const englishBody = withoutMarkers(englishFile.content);
+  if (body === "" && englishBody !== "") {
+    fail(
+      translation,
+      "The body is empty, and its source has one. Translate it or remove the file.",
+    );
+  } else if (body !== "" && body === englishBody) {
     fail(
       translation,
       "The body is the English body. Translate it or remove the file.",
@@ -412,22 +466,95 @@ async function checkDocument(
     }
   }
 
+  const repair = `Paths are the same in both trees: repair this one in ${source} and in ${translation}.`;
+  let links = [];
   try {
-    await resolveLinks(file.content, {
+    links = await resolveLinks(file.content, {
       sourcePath: path.join(projectRoot, source),
       projectRoot,
       translation: true,
     });
   } catch (error) {
     if (!reported.has(error.message)) {
+      fail(translation, `${error.message}. ${repair}`);
+    }
+  }
+
+  // A fragment names an anchor of the page the link leads to: this document
+  // for a link that is a fragment alone, a document of the site otherwise.
+  const own =
+    anchors === null || headings === null
+      ? null
+      : {
+          file: source,
+          anchors: [
+            ...anchors,
+            ...headings.flatMap(({ id, aliases }) => [id, ...aliases]),
+          ],
+        };
+  for (const { url, target, image } of links) {
+    const [, route, fragment] =
+      /^(\/[^?#]*)?(?:\?[^#]*)?#(.+)$/.exec(target) ?? [];
+    if (image || fragment === undefined) {
+      continue;
+    }
+    const page = route === undefined ? own : await anchorsOf(route);
+    if (page !== null && !page.anchors.includes(decodeFragment(fragment))) {
       fail(
         translation,
-        `${error.message}. Paths are the same in both trees: repair this one in ${source} and in ${translation}.`,
+        `The link "${url}" names the anchor #${fragment}, which ${page.file} does not have. ${repair}`,
       );
     }
   }
 
   return result;
+}
+
+/**
+ * Checks the strings of a translation against those of its source, object
+ * by object: the same keys, an object where the source has one, and a
+ * string that fits its source everywhere else.
+ *
+ * @param {Record<string, unknown>} source
+ * @param {Record<string, unknown>} translated
+ * @param {string[]} keys Path of the object that is checked.
+ * @param {(message: string) => void} fail
+ */
+function checkStrings(source, translated, keys, fail) {
+  const name = (key) => `"${[...keys, key].join(".")}"`;
+  for (const key of Object.keys(source)) {
+    if (!Object.hasOwn(translated, key)) {
+      fail(`Lacks the key ${name(key)} of its source.`);
+    }
+  }
+  for (const [key, value] of Object.entries(translated)) {
+    if (!Object.hasOwn(source, key)) {
+      fail(`Has the key ${name(key)} that its source does not have.`);
+    } else if (isNested(source[key])) {
+      if (isNested(value)) {
+        checkStrings(source[key], value, [...keys, key], fail);
+      } else {
+        fail(
+          `${name(key)} is not an object of strings, as it is in its source.`,
+        );
+      }
+    } else if (typeof value !== "string") {
+      fail(`${name(key)} is not a string.`);
+    } else if (typeof source[key] === "string") {
+      const problem = richTextProblem(source[key], value);
+      if (problem !== null) {
+        fail(`${name(key)}: ${problem}.`);
+      }
+    }
+  }
+}
+
+function decodeFragment(fragment) {
+  try {
+    return decodeURIComponent(fragment);
+  } catch {
+    return fragment;
+  }
 }
 
 /**

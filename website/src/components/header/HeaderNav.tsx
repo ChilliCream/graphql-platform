@@ -408,7 +408,10 @@ function LatestBlogPanel({
             {image}
           </div>
         )}
-        <div className="text-cc-ink-dim text-xs">{formatDate(post.date)}</div>
+        {/* The date is part of the post and is written in its language. */}
+        <div className="text-cc-ink-dim text-xs">
+          {formatDate(post.date, undefined, post.lang)}
+        </div>
         <div className="text-cc-ink group-hover/blog:text-cc-accent text-sm leading-snug font-medium">
           {post.title}
         </div>

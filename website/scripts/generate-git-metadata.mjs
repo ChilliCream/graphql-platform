@@ -6,12 +6,22 @@
 // file at build time; when it is absent it falls back to static placeholder
 // metadata.
 //
+// A commit that only writes or changes the id markers of headings
+// (`## Setup {/* #setup */}`) does not change the rendered page and is not
+// the last change of a Markdown file. The translated content trees are
+// tracked as well, so a translation has the date of its own last change.
+//
 // A shallow checkout cannot produce accurate attribution, so this fails hard
 // instead of silently degrading. Use `actions/checkout` with `fetch-depth: 0`.
 import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { DEFAULT_LOCALE, LOCALES } from "../src/i18n/config.mjs";
+import {
+  CONTENT_DIRECTORY,
+  withoutHeadingIds,
+} from "../src/i18n/translations.mjs";
 
 const WEBSITE_ROOT = process.cwd();
 const OUTPUT_PATH = path.join(WEBSITE_ROOT, "git-metadata.generated.json");
@@ -22,6 +32,9 @@ const TRACKED_DIRS = [
   path.join(WEBSITE_ROOT, "content", "blog"),
   path.join(WEBSITE_ROOT, "content", "videos"),
   path.join(WEBSITE_ROOT, "app", "(content)"),
+  ...Object.keys(LOCALES)
+    .filter((locale) => locale !== DEFAULT_LOCALE)
+    .map((locale) => path.join(WEBSITE_ROOT, `${CONTENT_DIRECTORY}-${locale}`)),
 ];
 
 function gitRoot() {
@@ -55,6 +68,25 @@ function isTrackedFile(repoRelativeFile) {
   return path.basename(repoRelativeFile) === "page.tsx";
 }
 
+/**
+ * Whether a commit changed nothing in a Markdown file but the id markers of
+ * its headings.
+ */
+function changesOnlyHeadingIds(repoRoot, commit, repoRelativeFile) {
+  const [before, after] = [`${commit}^`, commit].map((revision) =>
+    spawnSync("git", ["show", `${revision}:${repoRelativeFile}`], {
+      cwd: repoRoot,
+      encoding: "utf-8",
+      maxBuffer: 64 * 1024 * 1024,
+    }),
+  );
+  return (
+    before.status === 0 &&
+    after.status === 0 &&
+    withoutHeadingIds(before.stdout) === withoutHeadingIds(after.stdout)
+  );
+}
+
 function buildManifest(repoRoot) {
   const trackedPaths = TRACKED_DIRS.map((p) => path.relative(repoRoot, p));
 
@@ -64,10 +96,13 @@ function buildManifest(repoRoot) {
       "-c",
       "core.quotePath=false",
       "log",
-      "--name-only",
+      // A rename is listed as the addition of the new path, with the
+      // numbers of added and removed lines like every other change.
+      "--numstat",
+      "--no-renames",
       "--no-merges",
-      "--diff-filter=AMR",
-      `--format=${HEADER}%aI%x09%an`,
+      "--diff-filter=AM",
+      `--format=${HEADER}%H%x09%aI%x09%an`,
       "--",
       ...trackedPaths,
     ],
@@ -80,6 +115,7 @@ function buildManifest(repoRoot) {
   );
 
   const out = {};
+  let currentCommit = null;
   let currentDate = null;
   let currentAuthor = null;
 
@@ -88,18 +124,27 @@ function buildManifest(repoRoot) {
       continue;
     }
     if (line.startsWith(HEADER)) {
-      const rest = line.slice(HEADER.length);
-      const tab = rest.indexOf("\t");
-      currentDate = tab === -1 ? rest : rest.slice(0, tab);
-      currentAuthor = tab === -1 ? "" : rest.slice(tab + 1);
+      [currentCommit, currentDate, currentAuthor = ""] = line
+        .slice(HEADER.length)
+        .split("\t");
       continue;
     }
-    if (currentDate === null || !isTrackedFile(line)) {
+    const [added, removed, file] = line.split("\t");
+    if (currentDate === null || file === undefined || !isTrackedFile(file)) {
       continue;
     }
-    const abs = path.join(repoRoot, line);
+    const abs = path.join(repoRoot, file);
     const key = path.relative(WEBSITE_ROOT, abs);
     if (key.startsWith("..") || out[key]) {
+      continue;
+    }
+    // A marker is written into the line of its heading, so such a commit
+    // removes as many lines as it adds. Only then are the texts compared.
+    if (
+      /\.mdx?$/.test(file) &&
+      added === removed &&
+      changesOnlyHeadingIds(repoRoot, currentCommit, file)
+    ) {
       continue;
     }
     out[key] = { date: currentDate, author: currentAuthor ?? "" };

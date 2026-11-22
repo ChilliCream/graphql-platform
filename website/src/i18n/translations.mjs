@@ -48,6 +48,18 @@ export const TRANSLATED_FRONTMATTER_KEYS = Object.freeze([
 ]);
 
 const STRING_SET = /\.strings\.ts$/;
+const HEADING_MARKER = /[ \t]*\{\/\*(?:\s*#[\w-]+)+\s*\*\/\}[ \t]*(?=\r?$)/gm;
+
+/**
+ * A Markdown text without the markers that carry the ids of its headings
+ * (`## Setup {/* #setup *\/}`). Two texts that are equal without them render
+ * the same page.
+ *
+ * @param {string} text
+ */
+export function withoutHeadingIds(text) {
+  return text.replace(HEADING_MARKER, "");
+}
 
 /**
  * The string sets of the chrome every page shares. A build of a published
@@ -81,6 +93,7 @@ export const CHROME_STRING_SETS = Object.freeze([
   "src/components/header/navData.strings.ts",
   "src/design-system/Admonition.strings.ts",
   "src/design-system/CodeBlock.strings.ts",
+  "src/design-system/Typography.strings.ts",
   "src/helpers/site.strings.ts",
   "src/i18n/TranslationNotice.strings.ts",
 ]);

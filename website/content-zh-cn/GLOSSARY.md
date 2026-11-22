@@ -395,6 +395,8 @@ Site chrome (navigation, footer, docs chrome):
 
 ## Adding a term
 
-- Add a row when a term that is not in a table appears for the second time, or when you find two translations of one term in use.
-- Keep each table sorted by the English term, and change the existing translations in the same commit.
+- A translation task does not edit this file. Many translations are written at the same time, and each task changes only its own files.
+- When a term that is not in a table appears, or when you find two translations of one term in use, translate it by the rules of this file and name the term, your translation and the file in the report of your task: the result an agent returns, or the description of a pull request.
+- The owner of this file collects those proposals and applies the approved ones between two waves of translations, in a commit of its own that also changes the existing translations.
+- Each table stays sorted by the English term.
 - A term that developers in mainland China use in English goes into "Terms that stay in English", not into a table with the English word as its translation.

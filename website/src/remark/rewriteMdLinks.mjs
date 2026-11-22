@@ -30,11 +30,20 @@ export default function remarkRewriteMdLinks() {
 
     const publicDir = path.join(cwd, "public");
 
+    // A reference definition (`[id]: ./page.md`) is the target of the
+    // references that name it and is resolved like them: as an image when
+    // only images use it, as a link otherwise.
+    const references = { linkReference: new Set(), imageReference: new Set() };
+    walk(tree, (node) => references[node.type]?.add(node.identifier));
+    const isImageDefinition = (node) =>
+      node.type === "definition" &&
+      references.imageReference.has(node.identifier) &&
+      !references.linkReference.has(node.identifier);
+
     walk(tree, (node) => {
-      // A reference definition (`[id]: ./page.md`) is the target of the
-      // links that name it and is resolved like one.
-      const isLink = node.type === "link" || node.type === "definition";
-      const isImage = node.type === "image";
+      const isImage = node.type === "image" || isImageDefinition(node);
+      const isLink =
+        node.type === "link" || (node.type === "definition" && !isImage);
       if ((!isLink && !isImage) || typeof node.url !== "string") {
         return;
       }
@@ -73,6 +82,17 @@ export default function remarkRewriteMdLinks() {
       if (node.url.startsWith("/")) {
         const pathPart = node.url.split(/[#?]/, 1)[0];
         const segments = pathPart.split("/").filter(Boolean);
+
+        // A file of public/ is served as it is and is no page.
+        if (
+          fs
+            .statSync(path.join(publicDir, ...segments), {
+              throwIfNoEntry: false,
+            })
+            ?.isFile()
+        ) {
+          return;
+        }
 
         // Forbid root-absolute /blog/, /docs/, and /videos/ links in content
         // pages. Authors must link relatively so the URLs stay verifiable and
@@ -146,13 +166,12 @@ export default function remarkRewriteMdLinks() {
         return;
       }
 
-      const match = /^([^#?]+\.mdx?)(#[^?]*)?(\?.*)?$/i.exec(node.url);
+      const match = /^([^#?]+\.mdx?)(\?[^#]*)?(#.*)?$/i.exec(node.url);
       if (!match) {
         return;
       }
 
-      const [, filePart, hashPart = "", queryPart = ""] = match;
-      const suffix = `${hashPart}${queryPart}`;
+      const [, filePart, query = "", fragment = ""] = match;
       const absResolved = path.resolve(sourceDir, filePart);
 
       // A translation may still link to a file that moved after it was
@@ -194,12 +213,19 @@ export default function remarkRewriteMdLinks() {
           );
           return;
         }
-        node.url = `${missing ? redirected(blogUrl) : blogUrl}${suffix}`;
+        node.url = missing
+          ? redirected(blogUrl)
+          : `${blogUrl}${query}${fragment}`;
         return;
       }
 
-      node.url = `${missing ? redirected(`/${urlRel}`) : `/${urlRel}`}${suffix}`;
+      node.url = missing
+        ? redirected(`/${urlRel}`)
+        : `/${urlRel}${query}${fragment}`;
 
+      // The target of the redirects with the query and the fragment of the
+      // link, as a browser follows a redirect: a fragment of the target
+      // replaces the one of the link, and the queries are joined.
       function redirected(url) {
         const target = redirectTarget(cwd, appDir, url);
         if (target === null) {
@@ -209,7 +235,13 @@ export default function remarkRewriteMdLinks() {
             RULE_ID,
           );
         }
-        return target;
+        const [, targetPath, targetQuery = "", targetFragment = ""] =
+          /^([^#?]*)(\?[^#]*)?(#.*)?$/.exec(target);
+        const joinedQuery =
+          targetQuery && query
+            ? `${targetQuery}&${query.slice(1)}`
+            : targetQuery || query;
+        return `${targetPath}${joinedQuery}${targetFragment || fragment}`;
       }
     });
   };

@@ -71,23 +71,33 @@ const RECORDED_HASH = /^(?:\/\/ )?sourceHash: "?([0-9a-f]{16})"?$/m;
 
 /**
  * Path of the snapshot of a source: below the temporary directory, in a
- * directory named after the hash of its text.
+ * directory named after the project and the hash of the text, at the path
+ * of the source. A hash therefore names the snapshot of one source of one
+ * checkout, also when another source has the same file name or text.
  *
+ * @param {string} projectRoot
  * @param {string} hash
- * @param {string} name File name of the source.
+ * @param {string} file The source, relative to the project root.
  */
-function snapshotPath(hash, name) {
-  return path.join(os.tmpdir(), "website-i18n", hash, name);
+function snapshotPath(projectRoot, hash, file) {
+  return path.join(
+    os.tmpdir(),
+    "website-i18n",
+    sourceHash(path.resolve(projectRoot)),
+    hash,
+    ...file.split("/"),
+  );
 }
 
 /**
- * Writes a text as a snapshot and returns the path.
+ * Writes a text as a snapshot of a source and returns the path.
  *
+ * @param {string} projectRoot
  * @param {string} text
- * @param {string} name File name of the source.
+ * @param {string} file The source, relative to the project root.
  */
-function writeSnapshot(text, name) {
-  const snapshot = snapshotPath(sourceHash(text), name);
+function writeSnapshot(projectRoot, text, file) {
+  const snapshot = snapshotPath(projectRoot, sourceHash(text), file);
   fs.mkdirSync(path.dirname(snapshot), { recursive: true });
   fs.writeFileSync(snapshot, text);
   return snapshot;
@@ -156,7 +166,8 @@ function newDocument(text, hash) {
  * page does not change.
  *
  * @param {string} source Path of the English Markdown file.
- * @returns {Promise<boolean>} Whether the file changed.
+ * @returns {Promise<{ text: string, changed: boolean }>} The text of the
+ *   file with the ids, and whether the file was written.
  */
 export async function pinHeadingIds(source) {
   const file = path.resolve(source);
@@ -166,10 +177,17 @@ export async function pinHeadingIds(source) {
   // Rejects ids that are used twice before anything is written.
   await listHeadings(body);
   if (head + body === text) {
-    return false;
+    return { text, changed: false };
+  }
+  // The file was read before the passes above. An edit that was saved while
+  // they ran is not in `text` and must not be overwritten.
+  if (fs.readFileSync(file, "utf8") !== text) {
+    throw new Error(
+      `${source} changed while its heading ids were computed. Nothing was written. Run the command again.`,
+    );
   }
   fs.writeFileSync(file, head + body);
-  return true;
+  return { text: head + body, changed: true };
 }
 
 /**
@@ -210,7 +228,9 @@ function git(projectRoot, ...args) {
 
 /**
  * The English source a translation records: the revision of the file in the
- * git history that has the recorded hash. `null` when there is none.
+ * git history that has the recorded hash. The history is followed through
+ * renames, a staged one included, and each revision is read at the path it
+ * had. `null` when there is none.
  *
  * @param {string} file The English file, relative to the project root.
  * @param {string | undefined} recorded The hash the translation records.
@@ -220,17 +240,42 @@ function recordedSource(file, recorded, projectRoot) {
   if (recorded === undefined) {
     return null;
   }
-  const revisions = git(
+  // Paths of the history are relative to the root of the repository.
+  const prefix = git(projectRoot, "rev-parse", "--show-prefix").stdout?.trim();
+  let current = `${prefix ?? ""}${file}`;
+  const staged = git(
+    projectRoot,
+    "diff",
+    "--cached",
+    "--name-status",
+    "--find-renames",
+    "--diff-filter=R",
+  );
+  for (const line of staged.stdout?.split("\n") ?? []) {
+    const [, from, to] = line.split("\t");
+    if (to === current) {
+      current = from;
+    }
+  }
+
+  const history = git(
     projectRoot,
     "log",
+    "--follow",
     "--format=%H",
+    "--name-only",
     "-n",
     "200",
     "--",
-    file,
+    `:/${current}`,
   );
-  for (const revision of revisions.stdout?.split("\n").filter(Boolean) ?? []) {
-    const earlier = git(projectRoot, "show", `${revision}:./${file}`);
+  let revision = null;
+  for (const line of history.stdout?.split("\n").filter(Boolean) ?? []) {
+    if (/^[0-9a-f]{40,}$/.test(line)) {
+      revision = line;
+      continue;
+    }
+    const earlier = git(projectRoot, "show", `${revision}:${line}`);
     if (earlier.status === 0 && sourceHash(earlier.stdout) === recorded) {
       return earlier.stdout;
     }
@@ -249,16 +294,17 @@ function recordedSource(file, recorded, projectRoot) {
  */
 export async function startTranslation(source, projectRoot = PROJECT_ROOT) {
   const { file, kind, translation } = describeSource(source, projectRoot);
-  const pinned =
+  // The English file is read once. Everything below works on this text,
+  // which for a Markdown file is the one with the heading ids.
+  const { text, changed: pinned } =
     kind === "document"
       ? await pinHeadingIds(path.join(projectRoot, file))
-      : false;
-
-  // The English file is read once. Everything below works on this text.
-  const text = fs.readFileSync(path.join(projectRoot, file), "utf8");
+      : {
+          text: fs.readFileSync(path.join(projectRoot, file), "utf8"),
+          changed: false,
+        };
   const hash = sourceHash(text);
-  const name = path.posix.basename(file);
-  const snapshot = writeSnapshot(text, name);
+  const snapshot = writeSnapshot(projectRoot, text, file);
   const target = path.join(projectRoot, translation);
   const created = !fs.existsSync(target);
   const headings =
@@ -279,7 +325,7 @@ export async function startTranslation(source, projectRoot = PROJECT_ROOT) {
               "diff",
               "--no-index",
               "--no-color",
-              writeSnapshot(earlier, name),
+              writeSnapshot(projectRoot, earlier, file),
               snapshot,
             ).stdout;
       if (kind === "document") {
@@ -329,7 +375,8 @@ export async function startTranslation(source, projectRoot = PROJECT_ROOT) {
 /**
  * Records the hash of a snapshot in the translation that was brought in
  * line with it. The English file in the checkout is not read: the hash names
- * the snapshot `startTranslation` wrote, which must still exist.
+ * the snapshot `startTranslation` wrote for this source, which must still
+ * exist.
  *
  * @param {string} source Path of the English source.
  * @param {string} hash Hash of the snapshot the translation was made from.
@@ -338,13 +385,13 @@ export async function startTranslation(source, projectRoot = PROJECT_ROOT) {
  */
 export function finishTranslation(source, hash, projectRoot = PROJECT_ROOT) {
   const { file, kind, translation } = describeSource(source, projectRoot);
-  const snapshot = snapshotPath(hash, path.posix.basename(file));
+  const snapshot = snapshotPath(projectRoot, hash, file);
   if (
     !fs.existsSync(snapshot) ||
     sourceHash(fs.readFileSync(snapshot, "utf8")) !== hash
   ) {
     throw new Error(
-      `There is no snapshot of ${source} with the hash ${hash}. Run i18n:start again and work from the snapshot it names.`,
+      `There is no snapshot of ${source} with the hash ${hash}. Run i18n:start for this source again and work from the snapshot it names.`,
     );
   }
   const target = path.join(projectRoot, translation);

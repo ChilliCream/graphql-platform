@@ -126,12 +126,12 @@ const config: Record<
   },
 };
 
-type AdmonitionProps = {
-  kind: AdmonitionKind;
+interface AdmonitionProps {
+  readonly kind: AdmonitionKind;
   /** Language of the body when it is not the one of the content around it. */
-  lang?: string;
-  children: ReactNode;
-};
+  readonly lang?: string;
+  readonly children: ReactNode;
+}
 
 export function Admonition({ kind, lang, children }: AdmonitionProps) {
   const { label, containerClass, labelClass, icon } = config[kind];

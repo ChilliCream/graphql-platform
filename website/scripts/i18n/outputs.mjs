@@ -3,7 +3,10 @@
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { SHARED_PUBLIC_DIRECTORIES } from "../../src/i18n/config.mjs";
+import {
+  DEFAULT_LOCALE,
+  SHARED_PUBLIC_DIRECTORIES,
+} from "../../src/i18n/config.mjs";
 
 const require = createRequire(import.meta.url);
 // `@next/env` is the loader Next.js itself uses, so it is taken from the
@@ -22,6 +25,38 @@ const { loadEnvConfig } = createRequire(require.resolve("next/package.json"))(
  */
 export function loadEnvironment(projectRoot, development) {
   loadEnvConfig(projectRoot, development, { info() {}, error: console.error });
+}
+
+/**
+ * Port of each locale's dev server. Every dev server knows both, so the
+ * language switcher of one links to the other.
+ */
+const DEV_PORTS = { en: 3002, "zh-cn": 3003 };
+
+/**
+ * What the dev server of a locale runs with: its port and the variables that
+ * replace those of the `.env` files. Each server serves its locale from the
+ * root of its own local origin, and both resolve the same two origins. The
+ * Chinese server publishes Chinese for its own process. The English server
+ * advertises Chinese only when the switch is on.
+ *
+ * @param {import("../../src/i18n/config.mjs").Locale} locale
+ * @param {string} [port] Port that replaces the one of this locale's server.
+ * @returns {{ port: string, variables: Record<string, string> }}
+ */
+export function devEnvironment(locale, port) {
+  const ports = { ...DEV_PORTS, ...(port ? { [locale]: port } : {}) };
+  return {
+    port: String(ports[locale]),
+    variables: {
+      NEXT_PUBLIC_SITE_LOCALE: locale,
+      NEXT_PUBLIC_SITE_URL: `http://localhost:${ports.en}`,
+      NEXT_PUBLIC_SITE_URL_ZH_CN: `http://localhost:${ports["zh-cn"]}`,
+      ...(locale === DEFAULT_LOCALE
+        ? {}
+        : { NEXT_PUBLIC_PUBLISH_ZH_CN: "true" }),
+    },
+  };
 }
 
 /**

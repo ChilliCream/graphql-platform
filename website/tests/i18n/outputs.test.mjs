@@ -12,6 +12,7 @@ import {
   sitemapUrl,
 } from "../../src/i18n/config.mjs";
 import {
+  devEnvironment,
   finishPrefixedSite,
   removeObsoleteOutput,
 } from "../../scripts/i18n/outputs.mjs";
@@ -81,6 +82,60 @@ function resolveWithEnvironment(projectRoot, shell) {
   assert.equal(result.status, 0, result.stderr);
   return JSON.parse(result.stdout);
 }
+
+test("both dev servers resolve the same two origins, and only the Chinese one publishes Chinese", () => {
+  const origins = {
+    NEXT_PUBLIC_SITE_URL: "http://localhost:3002",
+    NEXT_PUBLIC_SITE_URL_ZH_CN: "http://localhost:3003",
+  };
+
+  assert.deepEqual(devEnvironment("en"), {
+    port: "3002",
+    variables: { NEXT_PUBLIC_SITE_LOCALE: "en", ...origins },
+  });
+  assert.deepEqual(devEnvironment("zh-cn"), {
+    port: "3003",
+    variables: {
+      NEXT_PUBLIC_SITE_LOCALE: "zh-cn",
+      ...origins,
+      NEXT_PUBLIC_PUBLISH_ZH_CN: "true",
+    },
+  });
+});
+
+test("the language switcher of the English dev server leads to the Chinese dev server", () => {
+  const { variables } = devEnvironment("en");
+  const environment = {
+    development: true,
+    locale: variables.NEXT_PUBLIC_SITE_LOCALE,
+    siteUrl: variables.NEXT_PUBLIC_SITE_URL,
+    zhCnUrl: variables.NEXT_PUBLIC_SITE_URL_ZH_CN,
+  };
+
+  // Chinese is advertised only when the switch is on for the English server.
+  assert.equal(resolveSite(environment).urls["zh-cn"], null);
+  assert.deepEqual(resolveSite({ ...environment, publishZhCn: "true" }).urls, {
+    en: "http://localhost:3002",
+    "zh-cn": "http://localhost:3003",
+  });
+});
+
+test("PORT moves the dev server of its own locale", () => {
+  assert.deepEqual(devEnvironment("zh-cn", "3110"), {
+    port: "3110",
+    variables: {
+      NEXT_PUBLIC_SITE_LOCALE: "zh-cn",
+      NEXT_PUBLIC_SITE_URL: "http://localhost:3002",
+      NEXT_PUBLIC_SITE_URL_ZH_CN: "http://localhost:3110",
+      NEXT_PUBLIC_PUBLISH_ZH_CN: "true",
+    },
+  });
+  assert.equal(devEnvironment("en", "3111").port, "3111");
+  assert.equal(
+    devEnvironment("en", "3111").variables.NEXT_PUBLIC_SITE_URL,
+    "http://localhost:3111",
+  );
+});
 
 test("the switch and the layout are read from .env files as Next.js reads them", () => {
   const root = project({

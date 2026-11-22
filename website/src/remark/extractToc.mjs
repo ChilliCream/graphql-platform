@@ -28,15 +28,15 @@ export default function remarkExtractToc() {
       }
     });
 
-    // The ids of the markers are reserved before any id is derived, so a
+    // The ids of the markers are taken before any id is derived, so a
     // derived id never takes one that a heading further down carries.
-    const reserved = new Set();
+    const taken = new Set();
     for (const { node, ids } of found) {
       for (const id of ids) {
-        if (reserved.has(id)) {
+        if (taken.has(id)) {
           file.fail(`The heading id "${id}" is used twice`, node, RULE_ID);
         }
-        reserved.add(id);
+        taken.add(id);
       }
     }
 
@@ -57,7 +57,7 @@ export default function remarkExtractToc() {
           );
         }
       }
-      const [id = uniqueSlug(seen, reserved, slugify(text)), ...aliases] = ids;
+      const [id = uniqueSlug(seen, taken, slugify(text)), ...aliases] = ids;
       node.data ??= {};
       node.data.hProperties ??= {};
       node.data.hProperties.id = id;
@@ -132,13 +132,19 @@ function slugify(text) {
     .replace(/^-+|-+$/g, "");
 }
 
-function uniqueSlug(seen, reserved, base) {
+/**
+ * The slug of a heading, numbered when its text repeats, and numbered on
+ * when the id is taken: by a marker, or by a heading whose own text ends in
+ * that number (`Setup`, `Setup`, `Setup 2`).
+ */
+function uniqueSlug(seen, taken, base) {
   let count = seen.get(base) ?? 0;
   let id;
   do {
     id = count === 0 ? base : `${base}-${count + 1}`;
     count += 1;
-  } while (reserved.has(id));
+  } while (taken.has(id));
   seen.set(base, count);
+  taken.add(id);
   return id;
 }

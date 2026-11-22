@@ -207,41 +207,73 @@ export function resolveLink(href, site) {
 }
 
 /**
- * Path of a search hit inside a site, without the base path, or `null` for a
- * hit that is not a page of the site: a URL outside the base path, or a page
- * of the site another locale has under a prefix of the same origin. The
- * origin of the hit is not compared, because a preview or a dev server
- * searches the index that was crawled from the production site.
+ * Path of a search hit inside the site of a locale, without the base path of
+ * the site that was crawled, or `null` for a hit that is not a page of that
+ * site. A hit is compared with the site its index is crawled from and not
+ * with the site of the build, because a preview or a dev server searches the
+ * index of production. A `www.` in front of the host names the same site.
  *
  * @param {string} hitUrl URL of the hit as the index stores it.
- * @param {Pick<Site, "locale" | "origin" | "basePath">} site
+ * @param {Locale} locale The locale whose index returned the hit.
+ * @param {Record<Locale, string>} crawledUrls Base URL of the site each
+ *   locale's index is crawled from, see {@link resolveSearchUrls}.
  * @returns {string | null}
  */
-export function searchHitPath(hitUrl, site) {
+export function searchHitPath(hitUrl, locale, crawledUrls) {
+  const crawled = new URL(crawledUrls[locale]);
   let url;
   try {
-    url = new URL(hitUrl, site.origin);
+    url = new URL(hitUrl, crawled.origin);
   } catch {
     return null;
   }
-  if (!/^https?:$/.test(url.protocol)) {
+  const site = ({ protocol, host }) =>
+    `${protocol}//${host.replace(/^www\./, "")}`;
+  if (site(url) !== site(crawled)) {
     return null;
   }
 
   const isAtOrBelow = (prefix) =>
     url.pathname === prefix || url.pathname.startsWith(`${prefix}/`);
-  const otherSites = Object.keys(LOCALES)
-    .filter((locale) => locale !== site.locale && locale !== DEFAULT_LOCALE)
-    .map((locale) => `/${locale}`);
+  const basePath = crawled.pathname === "/" ? "" : crawled.pathname;
+  // A site at the root of an origin does not hold the pages of a site that
+  // another locale has under a prefix of the same origin.
+  const nestedSites = Object.keys(LOCALES)
+    .filter((other) => other !== locale)
+    .map((other) => new URL(crawledUrls[other]))
+    .filter((other) => site(other) === site(crawled) && other.pathname !== "/")
+    .map((other) => other.pathname);
   if (
-    (site.basePath !== "" && !isAtOrBelow(site.basePath)) ||
-    otherSites.some(isAtOrBelow)
+    (basePath !== "" && !isAtOrBelow(basePath)) ||
+    (basePath === "" && nestedSites.some(isAtOrBelow))
   ) {
     return null;
   }
 
-  const path = url.pathname.slice(site.basePath.length) || "/";
+  const path = url.pathname.slice(basePath.length) || "/";
   return `${path}${url.search}${url.hash}`;
+}
+
+/**
+ * Base URL of the site each locale's search index is crawled from. These are
+ * the sites of production, whatever site the build is: the English index is
+ * crawled from the first of {@link SOURCE_ORIGINS}, and the Chinese one from
+ * `NEXT_PUBLIC_ALGOLIA_SITE_URL_ZH_CN`, which is `/zh-cn` of the English
+ * site when unset.
+ *
+ * @returns {Record<Locale, string>}
+ */
+export function resolveSearchUrls(environment = readEnvironment()) {
+  const [englishUrl] = SOURCE_ORIGINS;
+  return {
+    en: englishUrl,
+    "zh-cn": resolveLocaleUrl(
+      "NEXT_PUBLIC_ALGOLIA_SITE_URL_ZH_CN",
+      environment.searchUrlZhCn ?? `${englishUrl}/zh-cn`,
+      "zh-cn",
+      englishUrl,
+    ),
+  };
 }
 
 /**
@@ -255,6 +287,7 @@ export function readEnvironment() {
     siteUrl: process.env.NEXT_PUBLIC_SITE_URL,
     zhCnUrl: process.env.NEXT_PUBLIC_SITE_URL_ZH_CN,
     publishZhCn: process.env.NEXT_PUBLIC_PUBLISH_ZH_CN,
+    searchUrlZhCn: process.env.NEXT_PUBLIC_ALGOLIA_SITE_URL_ZH_CN,
     noindex: process.env.NEXT_PUBLIC_NOINDEX,
     development: process.env.NODE_ENV === "development",
     port: process.env.PORT,

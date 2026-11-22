@@ -12,8 +12,8 @@
 // alternate-language links, and no other page carries one. `og:locale` and
 // the language of the page node follow the status, the feed of the locale
 // lists translated posts only, and the site has no Markdown export. A page of
-// a site on a restricted network refers to none of the hosts its readers
-// cannot reach. The `robots.txt` of each origin lists the sitemaps of its sites. A preview
+// a site on a restricted network loads nothing from another host. The
+// `robots.txt` of each origin lists the sitemaps of its sites. A preview
 // deployment (NEXT_PUBLIC_NOINDEX=true) has no alternate-language link and
 // lists no sitemap.
 //
@@ -64,17 +64,31 @@ const ENGLISH_TAG = LOCALES[DEFAULT_LOCALE].languageTag;
 const ENGLISH_OPEN_GRAPH_LOCALE = LOCALES[DEFAULT_LOCALE].openGraphLocale;
 
 /**
- * What a page of a site on a restricted network may not name in a `src`,
- * `srcset` or `href` or in an inline script: the consent and analytics
- * scripts, the YouTube player and its images, and images served by GitHub.
+ * The attributes whose URL a browser requests while it loads the page, by
+ * the selector of the elements that carry them. A link to click and a URL in
+ * text, in code or in a script are not among them.
  */
-const UNREACHABLE_REFERENCES = [
-  "cookiebot",
-  "googletagmanager",
-  "youtube-nocookie.com/embed",
-  "ytimg.com",
-  "githubusercontent.com",
+const LOADED_URLS = [
+  ["[src]", "src"],
+  ["[srcset]", "srcset"],
+  ["link[imagesrcset]", "imagesrcset"],
+  ["video[poster]", "poster"],
+  ["object[data]", "data"],
+  ["image[href], use[href]", "href"],
 ];
+
+/** The `rel` values of a `<link>` that loads its `href` or connects to it. */
+const LOADING_RELATIONS = new Set([
+  "apple-touch-icon",
+  "dns-prefetch",
+  "icon",
+  "manifest",
+  "modulepreload",
+  "preconnect",
+  "prefetch",
+  "preload",
+  "stylesheet",
+]);
 
 const FEED_PATH = "/blog/rss.xml";
 const FEED_LINK = 'link[rel="alternate"][type="application/rss+xml"]';
@@ -286,6 +300,7 @@ async function checkPublished(projectRoot, english, site, noindex) {
   const feedUrl = pageUrl(FEED_PATH, site.url);
   const feedItems = checkFeed(projectRoot, site, problems);
   problems.push(...checkExports(projectRoot, site));
+  problems.push(...checkManifest(projectRoot, site));
 
   for (const route of englishRoutes) {
     if (REDIRECT_ROUTES.includes(route)) {
@@ -309,11 +324,11 @@ async function checkPublished(projectRoot, english, site, noindex) {
     const fail = (message) => problems.push(`${route}: ${message}`);
 
     if (LOCALES[locale].restrictedNetwork) {
-      const unreachable = unreachableReferences(page);
-      if (unreachable.length > 0) {
+      const hosts = loadedHosts(page, site);
+      if (hosts.length > 0) {
         fail(
-          `the page refers to ${unreachable.join(", ")} in a src, srcset, href or inline script. ` +
-            `The "${locale}" site loads nothing from there, because its readers cannot reach it.`,
+          `the page loads from ${hosts.join(", ")}. ` +
+            `The "${locale}" site loads nothing from another host, because its readers cannot rely on one.`,
         );
       }
     }
@@ -602,6 +617,36 @@ function checkExports(projectRoot, site) {
 }
 
 /**
+ * The web manifest of a site starts at the root page of the site. Under a
+ * prefix it names the prefix as its scope, because the default scope is the
+ * directory of the start URL, which is the whole origin there.
+ *
+ * @param {string} projectRoot
+ * @param {Site} site
+ */
+function checkManifest(projectRoot, site) {
+  const file = path.join(
+    projectRoot,
+    site.outputDirectory,
+    "manifest.webmanifest",
+  );
+  if (!fs.existsSync(file)) {
+    return [`${relative(projectRoot, file)} does not exist.`];
+  }
+  const manifest = JSON.parse(fs.readFileSync(file, "utf8"));
+  const expected = {
+    start_url: site.basePath || "/",
+    scope: site.basePath || undefined,
+  };
+  return Object.entries(expected)
+    .filter(([key, value]) => manifest[key] !== value)
+    .map(
+      ([key, value]) =>
+        `${relative(projectRoot, file)}: "${key}" is ${JSON.stringify(manifest[key])}, expected ${JSON.stringify(value)}.`,
+    );
+}
+
+/**
  * The root-relative link targets of a page that are outside its site: not
  * below the prefix the site is served under, not a file of `public/`, which
  * every site of the origin shares, and not an asset of a build. A site at the
@@ -633,25 +678,47 @@ function linksOutsideSite(page, basePath) {
 }
 
 /**
- * The entries of `UNREACHABLE_REFERENCES` that a page names in a `src`,
- * `srcset` or `href` or in an inline script. The React payload and the
- * structured data are inline scripts.
+ * The hosts other than the one of its site that a page requests while it
+ * loads: the URLs of {@link LOADED_URLS} and the `href` of a `<link>` with
+ * one of {@link LOADING_RELATIONS}. What a script requests is not visible in
+ * the markup and is covered by `check-reachability.mjs` in a browser.
  *
  * @param {ReturnType<typeof parse>} page
+ * @param {Site} site
  * @returns {string[]}
  */
-function unreachableReferences(page) {
-  const references = page
-    .querySelectorAll("[src], [srcset], [href], script")
-    .flatMap((element) => [
-      element.getAttribute("src") ?? "",
-      element.getAttribute("srcset") ?? "",
-      element.getAttribute("href") ?? "",
-      element.tagName === "SCRIPT" ? element.textContent : "",
-    ]);
-  return UNREACHABLE_REFERENCES.filter((name) =>
-    references.some((reference) => reference.includes(name)),
+function loadedHosts(page, site) {
+  const values = LOADED_URLS.flatMap(([selector, attribute]) =>
+    page.querySelectorAll(selector).flatMap((element) => {
+      const value = element.getAttribute(attribute) ?? "";
+      // Each candidate of a source set starts with its URL.
+      return attribute.endsWith("srcset")
+        ? value.split(",").map((candidate) => candidate.trim().split(/\s+/)[0])
+        : [value];
+    }),
   );
+  for (const link of page.querySelectorAll("link[rel][href]")) {
+    const relations = (link.getAttribute("rel") ?? "")
+      .toLowerCase()
+      .split(/\s+/);
+    if (relations.some((relation) => LOADING_RELATIONS.has(relation))) {
+      values.push(link.getAttribute("href") ?? "");
+    }
+  }
+
+  const hosts = new Set();
+  for (const value of values) {
+    let url;
+    try {
+      url = new URL(value, site.url);
+    } catch {
+      continue;
+    }
+    if (/^https?:$/.test(url.protocol) && url.origin !== site.origin) {
+      hosts.add(url.host);
+    }
+  }
+  return [...hosts].sort();
 }
 
 /**

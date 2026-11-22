@@ -26,8 +26,9 @@ export interface IndexableRoute {
   /** Path of the route without base path, e.g. `/pricing`. */
   readonly path: string;
   /**
-   * Absolute path of the English Markdown file whose history dates the
-   * route. Absent for a route without a verifiable modification date.
+   * Absolute path of the English Markdown file of the route. Its history, or
+   * that of its translation, dates the route. Absent for a route without a
+   * verifiable modification date.
    */
   readonly file?: string;
 }

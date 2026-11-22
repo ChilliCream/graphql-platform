@@ -10,8 +10,10 @@
 // each site the container serves, two unknown URLs (one below the docs of a
 // product, one elsewhere), the home page and a docs page in Chromium. It
 // fails when React reports an error, or when a link of the language switcher
-// differs between the served HTML and the DOM after hydration, or does not
-// lead to the same page of the other site.
+// in the served HTML differs from the one React renders after hydration, or
+// does not lead to the same page of the other site. The link React renders is
+// read from the props of the element: React leaves an attribute that differs
+// in the DOM as it was served and reports no error for it.
 //
 // The sites and their URLs come from the environment, as for the build.
 // Without `--standalone` the container serves the output of the English
@@ -30,6 +32,7 @@ import {
   resolveSite,
   resolveSiteUrls,
 } from "../../src/i18n/config.mjs";
+import { switcherProblems } from "./container-checks.mjs";
 import { loadEnvironment } from "./outputs.mjs";
 
 const PROJECT_ROOT = path.resolve(
@@ -163,7 +166,6 @@ async function checkPage(context, served, loaded) {
     fail(`answered ${response.status}, expected ${loaded.status}.`);
     return;
   }
-  const switcher = (links) => links.join(" ") || "none";
   const servedLinks = parse(await response.text())
     .querySelectorAll(SWITCHER)
     .map((link) => link.getAttribute("href") ?? "");
@@ -177,11 +179,6 @@ async function checkPage(context, served, loaded) {
     )
     .map((locale) => pageUrl(loaded.route, served.site.urls[locale]))
     .flatMap((href) => [href, href]);
-  if (switcher(servedLinks) !== switcher(expected)) {
-    fail(
-      `the served language switcher links to ${switcher(servedLinks)}, expected ${switcher(expected)}.`,
-    );
-  }
 
   const page = await context.newPage();
   try {
@@ -210,18 +207,22 @@ async function checkPage(context, served, loaded) {
         Object.keys(header).some((key) => key.startsWith("__reactProps"))
       );
     });
+    // React keeps the props it rendered an element with on the element.
     const hydratedLinks = await page.evaluate(
       (selector) =>
-        [...document.querySelectorAll(selector)].map(
-          (link) => link.getAttribute("href") ?? "",
-        ),
+        [...document.querySelectorAll(selector)].map((link) => {
+          const props = Object.keys(link).find((key) =>
+            key.startsWith("__reactProps"),
+          );
+          return props === undefined ? null : (link[props].href ?? "");
+        }),
       SWITCHER,
     );
-    if (switcher(hydratedLinks) !== switcher(servedLinks)) {
-      fail(
-        `the language switcher links to ${switcher(hydratedLinks)} after hydration, the served HTML to ${switcher(servedLinks)}.`,
-      );
-    }
+    switcherProblems({
+      expected,
+      served: servedLinks,
+      hydrated: hydratedLinks,
+    }).forEach(fail);
     for (const error of errors) {
       fail(`React reported an error: ${error.split("\n")[0]}`);
     }
