@@ -18,6 +18,6 @@ export default {
     bio: "Salome 撰写有关 GraphQL 社区、联邦、AI 智能体以及塑造整个生态系统的标准的文章。",
   },
   "tobias-tengler": {
-    bio: "Tobias 在 ChilliCream 负责 GraphQL 平台和文档，专注于联邦、模式设计、REST 和 OpenAPI。",
+    bio: "Tobias 在 ChilliCream 负责 GraphQL 平台和文档，专注于联邦、schema 设计、REST 和 OpenAPI。",
   },
 } satisfies typeof source;

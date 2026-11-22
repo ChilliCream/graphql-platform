@@ -25,7 +25,7 @@ Dear ChilliCream Community,
 
 It has been more than a year since our last major platform cycle, and May was worth the wait. Hot Chocolate 16 and Fusion 16 are both out, we added new adapters for MCP and OpenAPI, we pushed Semantic Introspection forward for AI-driven schema discovery, we released `skillz` on NuGet to help you bring your conventions to your AI agents, and many of us got to see each other in person again at GraphQLConf 2026. It was one of our biggest months yet, and it was shaped by the people reading this. Here is what we shipped and what comes next.
 
-# Fusion 16
+# Fusion 16 {/* #fusion-16 */}
 
 GraphQL gateway performance is often framed as a Rust or Go story. With Fusion 16, it is also a .NET story.
 
@@ -37,19 +37,19 @@ The result is a fast gateway without giving up the .NET platform. Your gateway r
 
 Read the full post: [What's new in Fusion 16](./2026-05-15-fusion-16.md).
 
-# Hot Chocolate 16
+# Hot Chocolate 16 {/* #hot-chocolate-16 */}
 
 Hot Chocolate 16 is our first major GraphQL server release in over a year, and it touches some of the deepest parts of the server. We reworked the type system, tightened scalar contracts, improved batching, adopted new GraphQL spec proposals, and made the defaults safer.
 
 Read the full post: [What's new for Hot Chocolate 16](./2026-05-11-hot-chocolate-16.md).
 
-# OpenAPI adapter
+# OpenAPI adapter {/* #openapi-adapter */}
 
 Every GraphQL project eventually meets a consumer that needs REST: a partner integration, a legacy system, or a tool that cannot speak GraphQL. The new OpenAPI adapter lets you expose selected parts of your graph as REST endpoints without building and maintaining a second API.
 
 Read the full post: [Open Your GraphQL API for the REST](./2026-06-11-open-your-graphql-api-for-the-rest.md).
 
-# MCP adapter
+# MCP adapter {/* #mcp-adapter */}
 
 Agents are becoming API consumers, and with v16 you can give them an MCP server built directly on top of your data graph. Tools are authored as GraphQL operations, so they reuse the schema, validation, authorization, and execution pipeline you already have.
 
@@ -57,7 +57,7 @@ But that is not all. The new MCP adapter also supports the MCP Apps standard, so
 
 Read the full post: [From GraphQL to MCP in Two Lines](./2026-05-28-mcp-hotchocolate-fusion.md).
 
-# skillz
+# skillz {/* #skillz */}
 
 `skillz` is a .NET CLI for installing, updating, and authoring Agent Skills. You package your team's conventions once as a skill, and any compatible agent loads it when a matching task comes up, so you stop re-explaining the same context every session. It runs one-shot with `dnx`, the way `npx` runs a package from npm.
 
@@ -71,7 +71,7 @@ Read the announcement: [Introducing skillz](./2026-06-05-introducing-skillz.md).
 
 The CLI is now named `skills`; use the current [Skills documentation](../docs/skills/index.md) for installation and commands.
 
-# Semantic Introspection
+# Semantic Introspection {/* #semantic-introspection */}
 
 Classic GraphQL introspection tells a client everything about a schema. That works well for developer tools, but it is too much context for agents working against large APIs. Semantic Introspection adds a search layer to introspection, so an agent can find the schema members relevant to a task and then fetch the exact definitions it needs.
 
@@ -81,7 +81,7 @@ With Nitro, Semantic Introspection can go beyond BM25 by adding embeddings to yo
 
 Read the full post: [Semantic Introspection](./2026-04-22-semantic-introspection.md).
 
-# From the community
+# From the community {/* #from-the-community */}
 
 None of this lands without you. Two major releases in a single cycle meant a long preview period, and the people who ran those previews against real workloads, filed the issues that caught the rough edges, sent pull requests, and argued schema design with us in the open are the reason v16 feels solid on day one. Your feedback shaped real decisions in the type system, the scalar contracts, and the new Fusion engine. Thank you for that.
 
@@ -89,7 +89,7 @@ It was also great to see so many of you in person at GraphQLConf 2026. Putting f
 
 We would love to hear what you are building. If you have shipped something with Hot Chocolate, Fusion, or Nitro that you are proud of, tell us about it. Come share it, ask questions, and join the conversation with the rest of the community on [Slack](https://slack.chillicream.com).
 
-# Thank you
+# Thank you {/* #thank-you */}
 
 May was a release month, but the work continues. We will keep publishing more Agent Skills, more v16 documentation, and more guidance for building production GraphQL systems on .NET.
 

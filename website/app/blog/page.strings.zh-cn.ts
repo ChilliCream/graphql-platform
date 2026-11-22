@@ -3,7 +3,7 @@ import type source from "./page.strings";
 
 export default {
   title: "博客",
-  description: "ChilliCream 博客：发布公告、深度解析与实用教程。",
+  description: "ChilliCream 博客：公告、深度解析与操作指南。",
   breadcrumbs: {
     home: "首页",
     blog: "博客",

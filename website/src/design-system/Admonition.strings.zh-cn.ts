@@ -2,9 +2,9 @@
 import type source from "./Admonition.strings";
 
 export default {
-  note: "注意",
+  note: "备注",
   tip: "提示",
   warning: "警告",
-  caution: "小心",
+  caution: "注意",
   experimental: "实验性",
 } satisfies typeof source;

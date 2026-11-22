@@ -24,7 +24,7 @@ export default {
       description: "即时洞察，提升性能。",
     },
     releaseSafety: {
-      label: "发布安全",
+      label: "安全发布",
       description: "放心创新，高质量交付。",
     },
     agenticDevelopment: {
@@ -52,7 +52,7 @@ export default {
       description: "面向 .NET 的消息传递。",
     },
     advisory: {
-      label: "咨询",
+      label: "顾问服务",
       description: "咨询 / 合同开发",
     },
     support: {

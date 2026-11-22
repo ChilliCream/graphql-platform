@@ -6,7 +6,7 @@ export default {
   platform: {
     title: "平台",
     analytics: "分析",
-    releaseSafety: "发布安全",
+    releaseSafety: "安全发布",
     agenticDevelopment: "智能体开发",
     graphqlFederation: "GraphQL Federation",
     ecosystem: "生态系统",
@@ -16,7 +16,7 @@ export default {
   },
   services: {
     title: "服务",
-    advisory: "咨询",
+    advisory: "顾问服务",
     support: "支持",
     training: "培训",
   },

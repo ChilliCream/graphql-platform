@@ -36,15 +36,15 @@ GraphQL Federation 提供了另一种做法。它不要求每个客户端都了�
 - **多处集成**：每个客户端都必须知道哪些服务提供它所需的数据。
 - **重复聚合**：不同的应用可能各自实现服务之间的同一种关系。
 - **网络开销**：相互依赖的请求会带来额外的往返，在移动网络上尤其明显。
-- **更紧的耦合**：后端 API 的变更可能需要多个客户端同步更新。
+- **更紧的耦合**：后端 API 的更改可能需要多个客户端同步更新。
 
-这些挑战并不意味着独立 API 是糟糕的架构选择。它们出现在这样的时候：系统越来越分散，而协调数据的责任落到了客户端身上。
+这些挑战并不意味着独立 API 是糟糕的架构选择。只有当系统越来越分散、协调数据的责任落到客户端身上时，它们才会出现。
 
 # GraphQL Federation 带来的改变 {/* #how-graphql-federation-changes-the-picture */}
 
-GraphQL Federation 在各自独立开发的服务之前引入了一个统一的 GraphQL API。
+GraphQL Federation 在各自独立开发的服务前面引入了一个统一的 GraphQL API。
 
-每个参与的服务都提供一个源模式（source schema），描述它提供的类型和字段。模式组合把这些定义合并为一个组合模式（composite schema），GraphQL 网关则负责在其后的服务之间协调请求。
+每个参与的服务都提供一个源 schema（source schema），描述它提供的类型和字段。Schema 组合把这些定义合并为一个组合 schema（composite schema），GraphQL 网关则负责在它背后的服务之间协调请求。
 
 客户端不必知道哪些服务提供哪部分信息，只需查询一张相互连接的图。
 
@@ -95,11 +95,11 @@ Fusion 可以把现有的 GraphQL、REST 和 gRPC API 集成到同一张图中�
 
 对于服务之间的通信、事件处理、批量数据传输，以及需要访问某个特定服务的集成，直接调用 API 仍然很有用。
 
-联邦还会引入额外的基础设施，包括网关和模式组合流程。分布式查询可能涉及多个网络请求，需要仔细考虑性能和服务边界。
+联邦还会引入额外的基础设施，包括网关和 schema 组合流程。分布式查询可能涉及多个网络请求，需要仔细考虑性能和服务边界。
 
 对于只使用少数几个独立 API 的应用，这些额外的复杂性可能并不值得。
 
-当多个客户端需要访问分布在各自独立归属的服务中的关联数据时，联邦的价值才会不断增长。
+当多个客户端需要访问分布在各自独立归属的服务中的关联数据时，联邦的价值会随之增长。
 
 # GraphQL Federation 与独立 API 一览 {/* #graphql-federation-vs-individual-apis-at-a-glance */}
 
@@ -127,7 +127,7 @@ Fusion 可以把现有的 GraphQL、REST 和 gRPC API 集成到同一张图中�
 
 Fusion 是一个高性能的 GraphQL 网关，可以把 GraphQL、REST 和 gRPC API 连接成一张连贯的图。
 
-它同时支持 GraphQL Federation 规范和 Apollo Federation，让组织在联邦现有服务的同时保住已有的技术投入。
+它同时支持 GraphQL Federation 规范和 Apollo Federation，让组织在把现有服务纳入联邦的同时保住已有的技术投入。
 
 有了 Fusion，团队可以继续独立开发各自的服务，客户端则受益于一个统一、互联的 API。
 

@@ -4,7 +4,7 @@ description: "我们一起来了解即将随 Banana Cake Pop 5 推出的全新 A
 sourceHash: "b7d0cd0d12083758"
 ---
 
-即将到来的第 5 版中，最大的变化是 **API**：它带来了一种全新的方式来重新组织你的文档。我们来看看，在 **Banana Cake Pop** 中使用 GraphQL API 时，它会带来哪些改变。前往 [bananacakepop.com](https://bananacakepop.com)，试用最新的 Insider 版应用或网页版，抢先体验 API。观看视频，进一步了解 API 是什么以及它如何工作。
+即将到来的第 5 版中，最大的变化是 **API**：它将带来一种彻底重新组织文档的方式。我们来看看，在 **Banana Cake Pop** 中使用 GraphQL API 时，它会带来哪些改变。前往 [bananacakepop.com](https://bananacakepop.com)，试用最新的 Insider 版应用或网页版，抢先体验 API。观看视频，进一步了解 API 是什么以及它如何工作。
 
 # 订阅 {/* #subscribe */}
 

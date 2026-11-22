@@ -6,7 +6,7 @@ sourceHash: "5c380951166bd23c"
 
 `nitro login` 命令会通过默认浏览器以交互方式完成登录。身份验证完成后，CLI 会提示你选择默认工作区（只有一个工作区时会跳过这一步），并将会话保存在本地，这样后续命令就不再需要 `--api-key`。
 
-对于 CI/CD 等非交互式环境，请完全跳过 `nitro login`，改为在每次调用时使用 `--api-key` 进行身份验证（参见[全局选项](./global-options.md)）。
+对于 CI/CD 等非交互式环境，请完全跳过 `nitro login`，改为在每次调用时使用 `--api-key` 进行身份验证（参阅[全局选项](./global-options.md)）。
 
 ```shell
 nitro login

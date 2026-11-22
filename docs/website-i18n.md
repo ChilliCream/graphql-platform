@@ -15,7 +15,7 @@ The website in `website/` is built once per locale. English is the source locale
 | Canonical URLs, `hreflang`, `og:locale`, `inLanguage`, sitemaps, robots, RSS, English share cards, `i18n:check-output`                                                         | Built |
 | nginx, Dockerfile, workflows, `check-nginx`, English output comparison                                                                                                         | Built |
 | Chinese typography, third parties, search, `i18n:check-reachability`                                                                                                           | Built |
-| Glossary and style guide (draft), README, this document                                                                                                                        | Built |
+| Glossary and style guide, README, this document                                                                                                                                | Built |
 
 ## Locales
 
@@ -226,7 +226,7 @@ Heading ids. An id is the identity of a section. It follows neither the text nor
 
 - A heading that ends with `{/* #id */}` has that id. More ids in the marker are aliases: `## Installation {/* #installation #setup */}` answers both anchors. The marker is not rendered.
 - A heading without a marker gets the slug of its text, numbered when the text repeats, and never an id that a marker of the document carries. Such an id changes when the text changes or when a heading with the same text is added before it.
-- An English file that has a translation therefore has a marker on every heading. `i18n:start` writes the markers with the ids the page has at that moment, so the rendered page does not change. `npm run i18n:pin -- <file>` writes them for headings that are added later. From then on a section keeps its id when its heading is renamed, moved, or joined by another heading with the same text.
+- An English file that has a translation therefore has a marker on every heading. `i18n:start` writes the markers with the ids the page has at that moment, so the rendered page does not change. `npm run i18n:pin -- <file>` writes them for headings that are added later. From then on a section keeps its id when its heading is renamed, moved, or joined by another heading with the same text. Writing the markers is a change to the English file, so the commit that carries it becomes the last change of that page: its `dateModified`, `article:modified_time` and the date in the page meta move to that commit, and nothing else in the rendered page changes.
 - To give a section a new id, write the new id first and keep the old one as an alias. Nothing can check an id that is changed by hand without an alias.
 - Every heading of a translation ends with the marker of its English heading. The translator keeps it. Ids are never derived from translated text. When an update finds that the source lost an id, the translator keeps it as an alias where the section still exists, so links from pages that are still stale keep working. The tools check that ids exist and are unique, not that each one sits on the right section. That is part of the review of a translation.
 - A current translation has every anchor of its source, so every anchor that works on the English page works on the Chinese page. A stale translation can lack the anchor of a section the source gained. A link to it opens the Chinese page at its top.
