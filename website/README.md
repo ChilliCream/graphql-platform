@@ -76,7 +76,7 @@ enforced at build time and will fail the build if violated).
 
 ### File layout
 
-```
+```text
 content/docs/<product>/<section>/<page>.md
 content/docs/<product>/<section>/structure.yaml   # sidebar for that directory
 content/docs/<product>/index.md                   # the product/section landing page
@@ -155,7 +155,7 @@ the correct route at build time, and **fails the build on broken links**.
 
 Store images under a product namespace in `public/`, **not** next to the docs:
 
-```
+```text
 public/images/<product>-docs/<name>.webp
 ```
 
@@ -324,3 +324,124 @@ Hot Chocolate version used in this video: [15.1.4](https://www.nuget.org/package
   self-hosts it.
 - An invalid file name or frontmatter fails the build with a message naming the
   file.
+
+## Translations
+
+The site is built once per locale. English is the source, and Simplified Chinese
+(`zh-cn`) is the second locale. A translation is a file of its own that is used
+as soon as it exists. Nothing registers it. The architecture and every rule a
+check enforces are in [docs/website-i18n.md](../docs/website-i18n.md).
+
+| English source                      | Translation                               |
+| ----------------------------------- | ----------------------------------------- |
+| `src/components/Footer.strings.ts`  | `src/components/Footer.strings.zh-cn.ts`  |
+| `app/blog/page.strings.ts`          | `app/blog/page.strings.zh-cn.ts`          |
+| `content/docs/nitro/workspaces.md`  | `content-zh-cn/docs/nitro/workspaces.md`  |
+| `content/docs/nitro/structure.yaml` | `content-zh-cn/docs/nitro/structure.yaml` |
+| `content/blog/2023-08-15-fusion.md` | `content-zh-cn/blog/2023-08-15-fusion.md` |
+
+`content-zh-cn/` mirrors `content/` for `docs`, `blog`, `comparison`, `legal`,
+`licensing` and `videos`, with the same relative paths and file names. A
+document is translated when its file exists there, and a TSX page when the
+translation of the `page.strings.ts` next to its `page.tsx` exists. A route
+without a translation shows the English body with a notice in Chinese.
+
+### For translators
+
+Read [content-zh-cn/GLOSSARY.md](./content-zh-cn/GLOSSARY.md) first. It is the
+glossary and style guide: voice, punctuation, what stays English, and the terms.
+Add a term when you use it for the second time.
+
+Translate one file at a time, from `website/`:
+
+```bash
+npm run i18n:start -- content/docs/nitro/environments.md
+npm run i18n:check
+npm run dev:zh-cn
+```
+
+1. `npm run i18n:start -- <English source>...` takes a string set, a Markdown
+   file or a `structure.yaml`. It writes the English text to a snapshot outside
+   the repository and prints its path. **Work from the snapshot**, not from the
+   English file in the checkout, which can change while you translate.
+2. For a new translation the command creates the file with the hash of the
+   snapshot (`sourceHash`). Translate it in place. For a Markdown file it also
+   writes an id onto every heading of the English file. Commit that change
+   with the translation.
+3. `npm run i18n:check` lists what is current, stale and missing, and fails on a
+   translation that is malformed or orphaned. It names the file and the rule.
+4. `npm run dev:zh-cn` serves the Chinese site at `http://localhost:3003`
+   (`PORT=<n> npm run dev:zh-cn` moves it). It runs next to `npm run dev`, and a
+   translation that is added or edited shows on the next request.
+
+To update a translation that `i18n:check` lists as stale, run `i18n:start` for
+its source again. It does not touch the translation. It prints the diff of the
+English source since the translation was made, the headings with their ids, and
+the hash of the new snapshot. Bring the translation in line with the snapshot,
+then record that hash:
+
+```bash
+npm run i18n:finish -- content/docs/nitro/workspaces.md 89b49d8afe7d5012
+```
+
+Never write or change a `sourceHash` by hand. `i18n:finish` accepts only the
+hash of a snapshot that `i18n:start` wrote.
+
+String sets (`Name.strings.zh-cn.ts`):
+
+- Translate the values. Keep every key, the `// sourceHash:` line, the import
+  and `satisfies typeof source`.
+- Keep every placeholder and tag of the English string: `{name}`,
+  `<link>...</link>`, `<br/>`. They may move within the sentence, and a
+  placeholder stays inside the tag that holds it in English.
+- A string that is marked `// untranslated` is still English. Remove the marker
+  when you translate the string.
+- A sentence is one string. Do not split it or join it with another.
+
+Markdown:
+
+- The frontmatter of a translation has `title`, `metaTitle` and `description`
+  where the English file has them, and `sourceHash`. Do not add another key:
+  every other value is read from the English file.
+- Keep link targets and image paths exactly as they are in the English file.
+  They resolve as if the translation sat at the English path. Translate the link
+  text and the alternative text.
+- Keep the marker at the end of every heading: `# 参数 {/* #arguments */}`. It
+  is the id of the section, so anchors that work on the English page work on the
+  Chinese page. Never derive an id from the translated text.
+- When an update reports that the source lost an id, keep that id as an alias
+  after the new one where the section still exists:
+  `# 安装 {/* #installation #setup */}`. Both anchors then work.
+- Keep code, commands and MDX components as they are, and follow the
+  [authoring rules](#authoring-markdown-content) of English content.
+- A translated `structure.yaml` supplies titles only. Keep every `path`.
+
+### For English authors
+
+You never have to write Chinese to change English. A translation whose source
+changed is stale and stays in use until a translator updates it.
+
+- A change to the text of a string or a document needs nothing else.
+- After adding, removing or renaming a key of a string set, or changing the
+  placeholders or tags of a string, run
+  `npm run i18n:sync -- src/components/Footer.strings.ts`. It brings the Chinese
+  set in line and marks what is new as `// untranslated`.
+- After adding a heading to a Markdown file that has a translation, run
+  `npm run i18n:pin -- content/docs/nitro/workspaces.md`. It writes the id of
+  the heading into the file, and `i18n:check` fails until it has run.
+- When you change the text of a heading that carries an id
+  (`# Arguments {/* #arguments */}`), keep the id. To change an id, write the
+  new one first and keep the old one as an alias.
+- Move a translation with its source: `git mv` the file in `content/` and in
+  `content-zh-cn/`, or the string set and its `.zh-cn.ts` file. A translation
+  without its source fails `i18n:check`.
+- When a document moves, add a redirect from its old route to
+  `nginx/conf.d/redirects.conf`. Links in translations that are still stale
+  follow it.
+- When you remove a file under `content/`, or move or remove one under
+  `public/`, repair the links and image paths to it in `content-zh-cn/` in the
+  same commit. Paths are the same in both trees, and the build names the file.
+- A change that adds a string set of the chrome adds it to `CHROME_STRING_SETS`
+  in `src/i18n/translations.mjs` and creates its Chinese file with
+  `npm run i18n:start -- <file>`. The file starts with the English texts marked
+  `// untranslated`, and the Chinese build fails without it.

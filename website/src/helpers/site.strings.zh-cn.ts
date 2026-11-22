@@ -2,5 +2,5 @@
 import type source from "./site.strings";
 
 export default {
-  title: "ChilliCream：GraphQL 联邦平台",
+  title: "ChilliCream：GraphQL Federation 平台",
 } satisfies typeof source;

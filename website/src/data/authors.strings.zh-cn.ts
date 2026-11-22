@@ -15,7 +15,7 @@ export default {
     bio: "Rafael 是 ChilliCream 的软件架构师和工程师，撰写有关 Nitro、Banana Cake Pop 以及 GraphQL 开发者工具的文章。",
   },
   "salome-ruckstuhl": {
-    bio: "Salome 撰写有关 GraphQL 社区、联邦、AI 智能体以及塑造整个生态的标准的文章。",
+    bio: "Salome 撰写有关 GraphQL 社区、联邦、AI 智能体以及塑造整个生态系统的标准的文章。",
   },
   "tobias-tengler": {
     bio: "Tobias 在 ChilliCream 负责 GraphQL 平台和文档，专注于联邦、模式设计、REST 和 OpenAPI。",

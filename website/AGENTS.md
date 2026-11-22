@@ -18,6 +18,11 @@ admonitions, Mermaid diagrams, and MDX gotchas.
 When creating or editing a video under `content/videos/`, also follow
 [README.md → Videos](./README.md#videos) for the file name and frontmatter.
 
+When translating, or when changing an English string set (`*.strings.ts`) or a
+Markdown file that has a translation under `content-zh-cn/`, follow
+[README.md → Translations](./README.md#translations). It covers the `i18n:*`
+commands, heading ids, and what an English change has to keep in line.
+
 # Components
 
 This site is built to be extended agent-first: adding a page or component should
