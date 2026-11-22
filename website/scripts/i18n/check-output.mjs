@@ -313,7 +313,16 @@ async function checkPublished(projectRoot, english, site, noindex) {
     }
   }
 
+  // The URL of a page under a prefix is on the English origin and reads as
+  // an English route, so only the routes of the site tell it apart.
   const englishSitemap = readSitemap(projectRoot, english, problems);
+  for (const route of englishSitemap) {
+    if (!englishRoutes.has(route)) {
+      problems.push(
+        `${route}: the English sitemap lists a route the English site does not have.`,
+      );
+    }
+  }
   const sitemap = readSitemap(projectRoot, site, problems);
   for (const route of sitemap) {
     if (!routes.includes(route)) {

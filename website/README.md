@@ -372,7 +372,8 @@ npm run dev:zh-cn
 2. For a new translation the command creates the file with the hash of the
    snapshot (`sourceHash`). Translate it in place. For a Markdown file it also
    writes an id onto every heading of the English file. Commit that change
-   with the translation.
+   with the translation. The frontmatter values of the new file are in double
+   quotes, also where the English file has none. Keep the quotes.
 3. `npm run i18n:check -- <your files>` reports on your files and fails when
    one of them is malformed. It names the file and the rule. Name the English
    sources or the translations. Without files the command checks the whole

@@ -404,6 +404,26 @@ test("a Chinese site with other routes than the English site fails", async () =>
   ]);
 });
 
+test("the English sitemap lists no page of the Chinese site while it is published", async () => {
+  const problems = await checkOutput(
+    project({
+      ...PREFIXED_OUTPUT,
+      "out/sitemap.xml": sitemap([
+        "https://chillicream.com/",
+        "https://chillicream.com/blog",
+        "https://chillicream.com/blog/2024-01-01-post",
+        "https://chillicream.com/pricing",
+        "https://chillicream.com/zh-cn/pricing",
+      ]),
+    }),
+    PREFIXED,
+  );
+
+  assert.deepEqual(problems, [
+    "/zh-cn/pricing: the English sitemap lists a route the English site does not have.",
+  ]);
+});
+
 test("a page that is not translated needs the notice, an English body and the English canonical URL", async () => {
   const problems = await checkOutput(
     project({

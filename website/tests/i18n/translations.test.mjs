@@ -6,6 +6,8 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { npmCommand } from "../../scripts/i18n/commands.mjs";
+import { readGlossary } from "../../scripts/i18n/glossary.mjs";
+import { lintFile } from "../../scripts/i18n/lint-translations.mjs";
 import {
   listAnchors,
   listHeadings,
@@ -483,11 +485,33 @@ test("starting a translation creates it from the source and records the hash", a
   );
   assert.equal(
     read(root, "content-zh-cn/docs/fusion/index.md"),
-    `---\ntitle: Title\ndescription: "Text"\nsourceHash: "${sourceHash(DOCUMENT)}"\n---\n\nBody\n`,
+    `---\ntitle: "Title"\ndescription: "Text"\nsourceHash: "${sourceHash(DOCUMENT)}"\n---\n\nBody\n`,
   );
   assert.equal(
     read(root, "content-zh-cn/docs/fusion/structure.yaml"),
     `sourceHash: "${sourceHash(structure)}"\n${structure}`,
+  );
+});
+
+test("a new Markdown translation has its frontmatter values in double quotes", async () => {
+  const translation = "content-zh-cn/docs/fusion/index.md";
+  const root = project({
+    "content/docs/fusion/index.md":
+      '---\ntitle: The "Fusion" Gateway\nmetaTitle: "Fusion"\ndescription: One sentence.\ntags:\n  - one\n---\n\nBody\n',
+  });
+
+  await startTranslation(path.join(root, "content/docs/fusion/index.md"), root);
+
+  assert.equal(
+    read(root, translation).split("\n").slice(1, 4).join("\n"),
+    'title: "The \\"Fusion\\" Gateway"\nmetaTitle: "Fusion"\ndescription: "One sentence."',
+  );
+  assert.deepEqual(
+    await lintFile(translation, {
+      projectRoot: root,
+      glossary: readGlossary(WEBSITE_ROOT),
+    }),
+    [],
   );
 });
 
@@ -510,7 +534,7 @@ test("starting a Markdown translation pins the ids in the English file first", a
   assert.equal(fs.readFileSync(started.snapshot, "utf8"), pinned);
   assert.equal(
     read(root, "content-zh-cn/docs/fusion/guide.md"),
-    `---\ntitle: Title\nsourceHash: "${sourceHash(pinned)}"\n---\n` +
+    `---\ntitle: "Title"\nsourceHash: "${sourceHash(pinned)}"\n---\n` +
       pinned.slice("---\ntitle: Title\n---\n".length),
   );
   assert.deepEqual(started.headings, [

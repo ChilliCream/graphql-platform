@@ -25,6 +25,7 @@ import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import matter from "gray-matter";
 import {
   CONTENT_DIRECTORY,
   TRANSLATED_FRONTMATTER_KEYS,
@@ -190,12 +191,12 @@ function unfinishedWork(text, source, kind) {
  * @param {string} hash
  */
 function newDocument(text, hash) {
-  const frontmatter = FRONTMATTER.exec(text);
-  // A top-level key and the lines that continue its value form one entry.
-  const entries = (frontmatter?.[1] ?? "").split(/\r?\n(?=[^\s#])/);
-  const kept = entries.filter((entry) =>
-    TRANSLATED_FRONTMATTER_KEYS.includes(entry.split(":", 1)[0]),
-  );
+  const { data } = matter(text);
+  // A JSON string is a YAML string in double quotes, which is the form
+  // `i18n:lint` asks of a translated value, however the source writes it.
+  const kept = Object.keys(data)
+    .filter((key) => TRANSLATED_FRONTMATTER_KEYS.includes(key))
+    .map((key) => `${key}: ${JSON.stringify(data[key])}`);
   return `---\n${[...kept, `sourceHash: "${hash}"`].join("\n")}\n---\n${documentBody(text)}`;
 }
 
