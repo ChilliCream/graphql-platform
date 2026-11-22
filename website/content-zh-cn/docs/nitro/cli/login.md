@@ -1,5 +1,5 @@
 ---
-title: login 命令
+title: "login 命令"
 description: "使用 `nitro login` 以交互方式完成 Nitro CLI 的身份验证：通过浏览器登录，选择默认工作区，并将会话保存在本地。"
 sourceHash: "5c380951166bd23c"
 ---

@@ -6,7 +6,12 @@
  *
  * Tiers, in order: Free (shared) -> Pay as you go (shared) -> Dedicated
  * (single-tenant, volume based) -> Self-Hosted (your infrastructure).
+ *
+ * The tiers, their order, prices and links are data. Their copy comes from
+ * the string set, one key per tier id.
  */
+
+import strings from "./pricingData.strings";
 
 export type TierId = "free" | "payg" | "dedicated" | "self";
 
@@ -35,71 +40,71 @@ export interface Tier {
 export const TIERS: readonly Tier[] = [
   {
     id: "free",
-    name: "Free",
-    tagline: "Shared cloud, fully managed.",
+    name: strings.free.name,
+    tagline: strings.free.tagline,
     price: "$0",
     monthlyPrice: 0,
     features: [
-      "Shared multi-tenant cloud",
-      "Schemas & environments included",
-      "1M operations / month",
-      "2 GB ingest / month",
-      "3-day log & trace retention",
-      "Community support",
+      strings.free.features.cloud,
+      strings.free.features.schemas,
+      strings.free.features.operations,
+      strings.free.features.ingest,
+      strings.free.features.retention,
+      strings.free.features.support,
     ],
-    cta: "Start Nitro for Free",
+    cta: strings.free.cta,
     ctaHref: "https://nitro.chillicream.com",
   },
   {
     id: "payg",
-    name: "Pay as you go",
-    tagline: "Shared cloud, usage based.",
+    name: strings.payg.name,
+    tagline: strings.payg.tagline,
     price: "$20",
-    priceNote: "per month",
+    priceNote: strings.payg.priceNote,
     monthlyPrice: 20,
     features: [
-      "Shared multi-tenant cloud",
-      "5M operations included, then $2 / million",
-      "2 GB ingest per 1M ops, then $1.15 / GB",
-      "60-day log & trace retention",
-      "Email support",
+      strings.payg.features.cloud,
+      strings.payg.features.operations,
+      strings.payg.features.ingest,
+      strings.payg.features.retention,
+      strings.payg.features.support,
     ],
-    cta: "Start Nitro for Free",
+    cta: strings.payg.cta,
     ctaHref: "https://nitro.chillicream.com",
   },
   {
     id: "dedicated",
-    name: "Dedicated",
-    tagline: "Single-tenant, volume based.",
-    price: "From $400",
-    priceNote: "per month",
+    name: strings.dedicated.name,
+    tagline: strings.dedicated.tagline,
+    price: strings.dedicated.price,
+    priceNote: strings.dedicated.priceNote,
     minimumMonthlyPrice: 400,
     features: [
-      "Single-tenant cloud or BYOC",
-      "Priced by instance size",
-      "Configurable retention",
-      "Private networking",
-      "SSO, audit log, role-based access",
+      strings.dedicated.features.cloud,
+      strings.dedicated.features.pricing,
+      strings.dedicated.features.retention,
+      strings.dedicated.features.networking,
+      strings.dedicated.features.access,
     ],
-    cta: "Discuss Dedicated",
+    cta: strings.dedicated.cta,
     ctaHref:
       "/services/support/contact?subject=Sales&context=Dedicated%20Nitro%20Deployment",
     popular: true,
-    popularLabel: "Dedicated Deployment",
+    popularLabel: strings.dedicated.popularLabel,
   },
   {
     id: "self",
-    name: "Self-Hosted",
-    tagline: "Your infrastructure.",
-    price: "Custom",
+    name: strings.self.name,
+    tagline: strings.self.tagline,
+    price: strings.self.price,
     features: [
-      "Run on your own infrastructure",
-      "Air-gapped & on-prem supported",
-      "Configurable retention",
-      "Priority engineering support",
-      "Long-term release channel",
+      strings.self.features.infrastructure,
+      strings.self.features.airGapped,
+      strings.self.features.retention,
+      strings.self.features.support,
+      strings.self.features.releases,
     ],
-    cta: "Discuss Self-Hosted",
+    cta: strings.self.cta,
     ctaHref:
       "/services/support/contact?subject=Sales&context=Self-Hosted%20Nitro",
   },

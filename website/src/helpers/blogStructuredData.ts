@@ -7,7 +7,7 @@ import {
 } from "@/src/helpers/structuredData";
 import type { JsonLdNode } from "@/src/helpers/structuredData";
 import { toAbsoluteUrl } from "@/src/helpers/siteUrl";
-import { routeLanguageTag } from "@/src/i18n/translated";
+import { canonicalUrl, routeLanguageTag } from "@/src/i18n/translated";
 import { getShareImageSrc } from "@/src/image-optimization/manifest";
 
 export const BLOG_ID = schemaId("/blog", "blog");
@@ -20,7 +20,7 @@ export function createBlogNode(
   return {
     "@type": "Blog",
     "@id": BLOG_ID,
-    url: toAbsoluteUrl("/blog"),
+    url: canonicalUrl("/blog"),
     name: "ChilliCream Blog",
     description,
     publisher: schemaRef(ORGANIZATION_ID),
@@ -43,11 +43,11 @@ export function createBlogItemListNode(
     itemListElement: posts.map((post, index) => ({
       "@type": "ListItem",
       position: startPosition + index,
-      url: toAbsoluteUrl(post.href),
+      url: canonicalUrl(post.href),
       item: {
         "@type": "BlogPosting",
         "@id": schemaId(post.href, "article"),
-        url: toAbsoluteUrl(post.href),
+        url: canonicalUrl(post.href),
         headline: post.title,
         ...(post.description ? { description: post.description } : {}),
         datePublished: post.date,
@@ -64,7 +64,7 @@ export function createBlogItemListNode(
                 "@type": "Person",
                 "@id": authorPersonId(post.authorProfile),
                 name: post.authorProfile.name,
-                url: toAbsoluteUrl(`/authors/${post.authorProfile.slug}`),
+                url: canonicalUrl(`/authors/${post.authorProfile.slug}`),
               },
             }
           : post.author

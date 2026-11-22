@@ -61,7 +61,11 @@ import {
   IMAGE_PLACEHOLDER_SRC,
 } from "@/src/image-optimization/manifest";
 import { RouteBody } from "@/src/i18n/RouteBody";
-import { routeLanguageTag, translatedFile } from "@/src/i18n/translated";
+import {
+  canonicalUrl,
+  routeLanguageTag,
+  translatedFile,
+} from "@/src/i18n/translated";
 
 type ComparisonFrontmatter = {
   title?: string;
@@ -242,7 +246,7 @@ export default async function ComparisonSlugPage({ params }: PageProps) {
   const article: JsonLdNode = {
     "@type": "TechArticle",
     "@id": articleId,
-    url: toAbsoluteUrl(currentHref),
+    url: canonicalUrl(currentHref),
     headline: current.title,
     ...(current.description ? { description: current.description } : {}),
     datePublished: current.date,
@@ -327,7 +331,7 @@ export default async function ComparisonSlugPage({ params }: PageProps) {
               about={schemaRef(COMPARISON_ID)}
               additionalNodes={additionalNodes}
             />
-            <RouteBody path={currentHref}>
+            <RouteBody path={currentHref} belowToolbar>
               <article className="mx-auto max-w-5xl">
                 {frontmatter.featuredVideoId ? (
                   <YouTubeVideo

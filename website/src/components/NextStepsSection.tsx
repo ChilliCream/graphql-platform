@@ -4,6 +4,7 @@ import { Band, type BandSkin } from "@/src/components/Band";
 import { ButtonRow } from "@/src/components/ButtonRow";
 import { SectionHeading } from "@/src/components/SectionHeading";
 import { OutlineButton, SolidButton } from "@/src/design-system/Button";
+import { textLanguage } from "@/src/i18n/locale";
 
 interface NextStepsProps {
   readonly title: string;
@@ -33,10 +34,24 @@ export function NextStepsSection({
     <Band skin={skin} layout="centered" className={className}>
       <SectionHeading align="center" title={title} description={text} />
       <ButtonRow align="center" className="mt-8">
-        <SolidButton href={primaryLink}>{primaryLinkText}</SolidButton>
-        <OutlineButton href={secondaryLink}>{secondaryLinkText}</OutlineButton>
+        <SolidButton href={primaryLink} {...textLanguage(primaryLinkText)}>
+          {primaryLinkText}
+        </SolidButton>
+        <OutlineButton
+          href={secondaryLink}
+          {...textLanguage(secondaryLinkText)}
+        >
+          {secondaryLinkText}
+        </OutlineButton>
       </ButtonRow>
-      {note && <p className="text-cc-ink-dim mt-6 font-mono text-xs">{note}</p>}
+      {note && (
+        <p
+          className="text-cc-ink-dim mt-6 font-mono text-xs"
+          {...(typeof note === "string" ? textLanguage(note) : {})}
+        >
+          {note}
+        </p>
+      )}
     </Band>
   );
 }

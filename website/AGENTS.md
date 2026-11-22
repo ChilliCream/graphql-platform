@@ -43,6 +43,17 @@ because an agent is doing the work.
   live in the parent's file. As soon as it is reused or is independently
   meaningful, move it to its own file under `src/components/`.
 
+## Copy
+
+User-visible copy goes into the string set next to the module
+(`Name.strings.ts` next to `Name.tsx`, `page.strings.ts` next to `page.tsx`),
+never into the TSX: JSX text, `aria-label`, `title`, `alt`, `placeholder`,
+metadata, breadcrumb names and names in structured data. Render it on an
+element that carries its language (`{...textLanguage(strings.key)}`, or a
+shared component that marks its string props). `npm run lint` fails with
+`i18n/no-hardcoded-copy` for copy in a file that has a string set. Follow
+[README.md → Extracting copy from a TSX file](./README.md#extracting-copy-from-a-tsx-file).
+
 ## Props
 
 - Declare props as an `interface` named `<Component>Props`.

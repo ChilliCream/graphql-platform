@@ -63,7 +63,11 @@ import {
   type JsonLdNode,
 } from "@/src/helpers/structuredData";
 import { RouteBody } from "@/src/i18n/RouteBody";
-import { routeLanguageTag, translatedFile } from "@/src/i18n/translated";
+import {
+  canonicalUrl,
+  routeLanguageTag,
+  translatedFile,
+} from "@/src/i18n/translated";
 
 type BlogFrontmatter = {
   title?: string;
@@ -249,7 +253,7 @@ export default async function BlogSlugPage({ params }: PageProps) {
   const article: JsonLdNode = {
     "@type": "BlogPosting",
     "@id": articleId,
-    url: toAbsoluteUrl(currentHref),
+    url: canonicalUrl(currentHref),
     headline: current.title,
     ...(current.description ? { description: current.description } : {}),
     datePublished: current.date,
@@ -328,7 +332,7 @@ export default async function BlogSlugPage({ params }: PageProps) {
               about={schemaRef(BLOG_ID)}
               additionalNodes={additionalNodes}
             />
-            <RouteBody path={currentHref}>
+            <RouteBody path={currentHref} belowToolbar>
               <article className="mx-auto max-w-5xl">
                 {frontmatter.featuredVideoId ? (
                   <YouTubeVideo

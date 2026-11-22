@@ -17,6 +17,7 @@ import {
   schemaRef,
 } from "@/src/helpers/structuredData";
 import { RouteBody } from "@/src/i18n/RouteBody";
+import { canonicalUrl } from "@/src/i18n/translated";
 
 const PAGE = {
   title: "GraphQL Support Plans for .NET Teams",
@@ -64,7 +65,7 @@ const SERVICE = {
   "@id": SERVICE_ID,
   name: "GraphQL support plans",
   description: PAGE.description,
-  url: toAbsoluteUrl(PAGE.path),
+  url: canonicalUrl(PAGE.path),
   serviceType: "Production support for Hot Chocolate, Fusion, and Nitro",
   provider: schemaRef(ORGANIZATION_ID),
   hasOfferCatalog: schemaRef(OFFER_CATALOG_ID),
@@ -74,7 +75,7 @@ const OFFER_CATALOG = {
   "@type": "OfferCatalog",
   "@id": OFFER_CATALOG_ID,
   name: "GraphQL support plans",
-  url: toAbsoluteUrl(PAGE.path),
+  url: canonicalUrl(PAGE.path),
   itemListElement: OFFERS.map((offer) => schemaRef(offer["@id"])),
 } as const;
 const FAQ = createFaqNode(PAGE.path, SUPPORT_FAQ_ITEMS);

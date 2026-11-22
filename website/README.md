@@ -349,16 +349,19 @@ without a translation shows the English body with a notice in Chinese.
 ### For translators
 
 Read [content-zh-cn/GLOSSARY.md](./content-zh-cn/GLOSSARY.md) first. It is the
-glossary and style guide: voice, punctuation, what stays English, and the terms.
-Do not edit it in a translation task. Name a term that is missing, or that has
-two translations in use, in the report of your task. The owner of the glossary
-applies those proposals between two waves of translations.
+glossary and style guide: voice, punctuation, numbers and prices, what stays
+English, and the terms. Do not edit it in a translation task. Name a term that
+is missing, or that has two translations in use, in the report of your task.
+The owner of the glossary applies those proposals between two waves of
+translations and runs `npm run i18n:terms` before a wave to find the frequent
+terms it does not cover yet.
 
 Translate one file at a time, from `website/`:
 
 ```bash
 npm run i18n:start -- content/docs/nitro/environments.md
-npm run i18n:check
+npm run i18n:check -- content/docs/nitro/environments.md
+npm run i18n:lint -- content-zh-cn/docs/nitro/environments.md
 npm run dev:zh-cn
 ```
 
@@ -370,8 +373,23 @@ npm run dev:zh-cn
    snapshot (`sourceHash`). Translate it in place. For a Markdown file it also
    writes an id onto every heading of the English file. Commit that change
    with the translation.
-3. `npm run i18n:check` lists what is current, stale and missing, and fails on a
-   translation that is malformed or orphaned. It names the file and the rule.
+3. `npm run i18n:check -- <your files>` reports on your files and fails when
+   one of them is malformed. It names the file and the rule. Name the English
+   sources or the translations. Without files the command checks the whole
+   tree, which fails while another task has a scaffold it has not translated
+   yet, so run that form only in a checkout of your own. A translation that
+   records the hash of its source must have the structure of its source: the
+   same paragraphs, headings, list items, tables, admonitions, components and
+   code blocks in the same order, the code blocks byte for byte, and the same
+   link targets, image paths and component attributes.
+   `npm run i18n:lint -- <your files>` checks the text against the rules of
+   the glossary that a script can decide: 您, quotation marks, dashes,
+   half-width punctuation, the space between Chinese and Latin text, headings,
+   frontmatter and admonitions. It takes the translation or its English
+   source. A violation (`file:line: rule: message`) fails the command: fix
+   every one. A warning (`file:line: warning: rule: message`) names text for
+   you to judge, such as a rendering the glossary bans for a term the source
+   uses: fix it, or say in your report why it stands.
 4. `npm run dev:zh-cn` serves the Chinese site at `http://localhost:3003`. It
    runs next to `npm run dev`, and a translation that is added or edited shows
    on the next request. With `NEXT_PUBLIC_PUBLISH_ZH_CN=true`, the language
@@ -379,6 +397,11 @@ npm run dev:zh-cn
    move the two servers. Set both for both commands, in the shell or in
    `.env.development.local`, so each server links to the other:
    `DEV_PORT_EN=3110 DEV_PORT_ZH_CN=3111 npm run dev:zh-cn`.
+   `npm run storybook:zh-cn` shows single components in Chinese at
+   `http://localhost:6007`, next to `npm run storybook`. A component with a
+   `Name.strings.zh-cn.ts` shows its Chinese strings with the Chinese
+   typography, and a string that is still English is typeset as English.
+   Restart it after you add or remove a Chinese string set.
 5. Format the files of your task and nothing else, for example
    `npx prettier --write content-zh-cn/docs/nitro/environments.md`, and then run
    `npm run format:check`, which writes nothing. Do not run `npm run format` in
@@ -448,6 +471,91 @@ Markdown:
 - A translated `structure.yaml` supplies titles only. Keep every `path`, each
   one once, and give every item a `title`.
 
+### Extracting copy from a TSX file
+
+Moving the copy of a `.tsx` file into a string set makes it translatable.
+`npm run i18n:copy` lists the files that still hold copy, with findings and
+words per file. A task takes files that no other task has. The worked examples
+are `/pricing` (`app/(content)/pricing/page.tsx` with the sections in
+`src/components/pricing/`) and, for a page that renders a Markdown document,
+`app/videos/[slug]/page.tsx`. The rules are under "UI strings" in
+[docs/website-i18n.md](../docs/website-i18n.md#ui-strings).
+
+1. Run `npm run i18n:copy -- <your files or directories>`. It prints each
+   finding with its line. Copy is every text a reader sees or hears: JSX text,
+   `aria-label`, `title`, `alt`, `placeholder`, props that carry text, the
+   title and description of the metadata, breadcrumb names and names in
+   structured data.
+2. These stay in the TSX: the `keywords` array, ids, links, class names,
+   product names inside a string, code samples, the mock UI text of an
+   illustration, and a value that is a number with its sign or unit alone
+   (`$0`, `2 GB`). A value with a word in it (`From $400`, `3 days`) is one
+   string with its number. Disable the rule for an illustration or a code
+   sample with a reason:
+   `/* eslint-disable i18n/no-hardcoded-copy -- illustration of the Nitro UI, stays English */`
+   for a file, `// eslint-disable-next-line i18n/no-hardcoded-copy -- <reason>`
+   for a line.
+3. Create `Name.strings.ts` next to each module: `page.strings.ts` for the
+   metadata, the breadcrumbs and what `page.tsx` writes itself, one set per
+   section component, one per data module with a key per record id. A page
+   that renders a Markdown document keeps the copy of its frame in
+   `document.strings.ts`. A set is one `export default` of string literals and
+   nested objects, with no imports, no arrays and no logic. From the moment
+   the set exists, `npx eslint <file>` fails for copy that is left in the file.
+4. Name a key after the prop or role that receives the string (`eyebrow`,
+   `title`, `description`, `label`), a button after its action (`start`,
+   `docs`), a list item after its record (`items.payg`). One sentence is one
+   string. Text that several cells share is one key.
+5. Keep order and ids in the TSX. Build a list once from the set
+   (`IDS.map((id) => strings.items[id])`) and give the same array to the
+   component and to `createFaqNode`, so the page and the structured data show
+   the same text.
+6. Replace each literal with `strings.key`. Add no element and no fragment, and
+   never pass `lang={undefined}`: the English page must stay as it is. A
+   sentence with a link, emphasis or a line break is one string rendered with
+   `Rich`. An attribute or metadata value with a placeholder uses `format`.
+7. Give every string an element that carries its language. A shared component
+   does that for its string props. On an element you write yourself, and on a
+   component that takes text as children, spread
+   `{...textLanguage(strings.key)}`.
+8. Point `opengraph-image.tsx` at the English file:
+   `import strings from "./page.strings.ts"` and
+   `createSectionShareCardImage(strings.title)`.
+9. Do not edit a shared component or a helper that another page uses. Name
+   what you need in your report.
+10. Read the file once for what the rule cannot see: strings under keys such
+    as `price`, `role` or `value`, arrays of strings rendered with `.map`,
+    strings passed to or returned by a function, imported constants, and the
+    `.ts` modules the file reads its data from.
+11. When the task also translates: run `npm run i18n:start -- <each set>` for
+    the sets of the sections, translate them by the glossary and remove each
+    `// untranslated`. Create `page.strings.zh-cn.ts` last, because its
+    existence marks the route as translated.
+12. Check: `npm run i18n:copy -- <your files>` ends with `Done: no finding.`
+    and names no directive `WITHOUT A REASON`; `npx eslint` and
+    `npx prettier --check` pass on your files; `npx tsc --noEmit -p tsconfig.json`,
+    `npm run test:i18n` and `npm run i18n:check -- <your sets>` pass.
+13. Prove that the English page did not change. Build in a worktree of your
+    own and compare with the baseline of the commit you started from:
+    `NEXT_PUBLIC_SITE_URL=https://chillicream.com npm run build:en` and
+    `npm run i18n:compare-english -- <baseline>/website/out out`. Creating the
+    worktree and the baseline is described under "Comparing the English
+    output" in [docs/website-i18n.md](../docs/website-i18n.md#build).
+14. When the page is translated, look at it on `npm run dev:zh-cn` at desktop
+    width and at 390 px: no notice, Chinese in every section, `lang="en"` only
+    on English text, structured data in Chinese, interactive parts working.
+    Restart the dev server before reading the structured data, because ids
+    that are computed when a module loads are cached from before the page was
+    translated.
+
+### Working in a wave
+
+Many tasks extract or translate at the same time. Each task has files that no
+other task has, commits only those, and reports glossary proposals and shared
+files that need a change instead of editing them. Units, checkouts, the order
+of steps and the template of the report are in
+[docs/website-i18n.md](../docs/website-i18n.md#waves-of-parallel-tasks).
+
 ### For English authors
 
 You never have to write Chinese to change English. A translation whose source
@@ -464,6 +572,15 @@ changed is stale and stays in use until a translator updates it.
 - The share card of a page with a `page.strings.ts` reads its English title
   from that file: `import strings from "./page.strings.ts"`, with the
   extension, and `createSectionShareCardImage(strings.title)`.
+- A `.tsx` file that has a string set holds no copy of its own:
+  `npm run lint` fails with `i18n/no-hardcoded-copy` for text, labels and
+  metadata written in it. Put the text into the string set. A component that
+  takes copy through a new prop adds the prop name to `COPY_PROPS` in
+  `scripts/i18n/eslint-no-hardcoded-copy.mjs`, unless it ends in `Label`,
+  `Title`, `Heading`, `Text` or `Description`.
+- A new `category` in the frontmatter of a blog post needs a key of the same
+  text under `categories` in `src/helpers/contentCollection.strings.ts`. The
+  build names the post until it has one.
 - After adding, removing or renaming a key of a string set, or changing the
   placeholders or tags of a string, run
   `npm run i18n:sync -- src/components/Footer.strings.ts`. It brings the Chinese

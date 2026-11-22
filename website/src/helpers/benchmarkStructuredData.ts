@@ -20,7 +20,7 @@ import {
   schemaId,
   schemaRef,
 } from "@/src/helpers/structuredData";
-import { routeLanguageTag } from "@/src/i18n/translated";
+import { canonicalUrl, routeLanguageTag } from "@/src/i18n/translated";
 
 export const BENCHMARK_DATASET_ID = schemaId(BENCHMARK_PAGE.path, "dataset");
 
@@ -75,7 +75,7 @@ export function createBenchmarkDatasetNode(
     "@id": BENCHMARK_DATASET_ID,
     name: "GraphQL Federation Benchmark Results",
     description: `Throughput, latency, memory, CPU and reliability measurements for the GraphQL federation routers and gateways ${gateways}, benchmarked on the same hardware with the same subgraphs and GraphQL operation in the ${scenarios} scenarios. Contains the full results of the latest run and six months of per-run history.`,
-    url: toAbsoluteUrl(BENCHMARK_PAGE.path),
+    url: canonicalUrl(BENCHMARK_PAGE.path),
     creator: schemaRef(ORGANIZATION_ID),
     publisher: schemaRef(ORGANIZATION_ID),
     license: "https://opensource.org/licenses/MIT",

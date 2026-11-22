@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import {
   checkTranslations,
   formatReport,
+  selectFiles,
 } from "../../scripts/i18n/check-translations.mjs";
 import { estimateReadingTime } from "../../src/helpers/readingTime.ts";
 import {
@@ -59,6 +60,22 @@ function structure(
   hash = `sourceHash: "${sourceHash(STRUCTURE)}"\n`,
 ) {
   return `${hash}${body}`;
+}
+
+/**
+ * The source and a current translation of it that both end with `links`, so
+ * the translation has the structure of its source.
+ */
+function linking(links) {
+  const source = `---\ntitle: Title\n---\n\n# Setup {/* #setup */}\n\n## Use {/* #use #usage */}\n\n${links}\n`;
+  return {
+    "content/docs/fusion/index.md": source,
+    [TRANSLATED_DOCUMENT]: document({
+      frontmatter: "title: 标题",
+      hash: `sourceHash: "${sourceHash(source)}"`,
+      body: `# 安装 {/* #setup */}\n\n## 使用 {/* #use #usage */}\n\n${links}\n`,
+    }),
+  };
 }
 
 function project(files) {
@@ -647,12 +664,37 @@ test("a stale translation without an anchor of its source is listed with it", as
       source: "content/docs/fusion/index.md",
       translation: TRANSLATED_DOCUMENT,
       state: "stale",
+      words: 5,
+      untranslated: 0,
       missingAnchors: ["use", "usage"],
+      lostAnchors: [],
     },
   );
   assert.deepEqual(
     formatReport(report, "zh-cn").filter((line) => line.includes("anchors")),
     ["  content/docs/fusion/index.md (lacks the anchors #use #usage)"],
+  );
+});
+
+test("an id the English file lost is listed with its stale translation", async () => {
+  // The marker of #use was removed and pinned again, and #usage was dropped.
+  const source = DOCUMENT.replace("{/* #use #usage */}", "{/* #use-2 */}");
+  const report = await check({
+    ...SOURCES,
+    "content/docs/fusion/index.md": source,
+    [TRANSLATED_DOCUMENT]: document(),
+  });
+
+  assert.deepEqual(report.errors, []);
+  const entry = report.translations.find(({ kind }) => kind === "document");
+  assert.equal(entry.state, "stale");
+  assert.deepEqual(entry.missingAnchors, ["use-2"]);
+  assert.deepEqual(entry.lostAnchors, ["use", "usage"]);
+  assert.deepEqual(
+    formatReport(report, "zh-cn").filter((line) => line.includes("anchors")),
+    [
+      "  content/docs/fusion/index.md (lacks the anchors #use-2; still answers #use #usage, which the source does not have: an id the English page lost breaks the links to it, so restore it or keep it as an alias)",
+    ],
   );
 });
 
@@ -760,10 +802,6 @@ test("a fragment of a translated link names an anchor of the page it leads to", 
     "---\ntitle: Guide\n---\n\n# Guide {/* #guide */}\n\n## Arguments {/* #arguments */}\n";
   const translatedGuide = (body, hash = sourceHash(guide)) =>
     `---\ntitle: 指南\nsourceHash: "${hash}"\n---\n\n${body}`;
-  const linking = (links) =>
-    document({
-      body: `# 安装 {/* #setup */}\n\n## 使用 {/* #use #usage */}\n\n${links}\n`,
-    });
   const hint =
     "Paths are the same in both trees: repair this one in content/docs/fusion/index.md and in content-zh-cn/docs/fusion/index.md.";
   const files = {
@@ -779,7 +817,7 @@ test("a fragment of a translated link names an anchor of the page it leads to", 
       await check({
         ...SOURCES,
         ...files,
-        [TRANSLATED_DOCUMENT]: linking(
+        ...linking(
           "[a](#use) [b](#usage) [c](./guide.md#arguments) [d](/pricing#plans) [e](https://example.com/#x) [f][ref] [g](https://chillicream.com/docs/fusion/guide#arguments)\n\n[ref]: ./guide.md#guide",
         ),
       })
@@ -794,9 +832,10 @@ test("a fragment of a translated link names an anchor of the page it leads to", 
         "content-zh-cn/docs/fusion/guide.md": translatedGuide(
           "# 指南 {/* #guide */}\n\n## 参数 {/* #arguments */}\n",
         ),
-        [TRANSLATED_DOCUMENT]: linking(
-          "[a](#uses) [b](./guide.md#argument) [c](./guide.md#arguments) [d](https://chillicream.com/docs/fusion/guide#made-up)",
-        ),
+        // The English file has no such link, so only the translation fails.
+        [TRANSLATED_DOCUMENT]: document({
+          body: "# 安装 {/* #setup */}\n\n## 使用 {/* #use #usage */}\n\n[a](#uses) [b](./guide.md#argument) [c](./guide.md#arguments) [d](https://chillicream.com/docs/fusion/guide#made-up)\n",
+        }),
       })
     ).errors,
     [
@@ -860,17 +899,13 @@ test("the fragment of an absolute link is checked at the page nginx redirects to
       "rewrite ^/docs/fusion/old/?$ /docs/fusion/guide permanent;\n" +
       "rewrite ^/docs/fusion/args/?$ /docs/fusion/guide#arguments permanent;\n",
   };
-  const linking = (links) =>
-    document({
-      body: `# 安装 {/* #setup */}\n\n## 使用 {/* #use #usage */}\n\n${links}\n`,
-    });
 
   // A fragment of the redirect replaces the one of the link.
   assert.deepEqual(
     (
       await check({
         ...files,
-        [TRANSLATED_DOCUMENT]: linking(
+        ...linking(
           "[a](https://chillicream.com/docs/fusion/old#arguments) [b](https://chillicream.com/docs/fusion/args#made-up)",
         ),
       })
@@ -881,9 +916,9 @@ test("the fragment of an absolute link is checked at the page nginx redirects to
     (
       await check({
         ...files,
-        [TRANSLATED_DOCUMENT]: linking(
-          "[a](https://chillicream.com/docs/fusion/old#made-up)",
-        ),
+        [TRANSLATED_DOCUMENT]: document({
+          body: "# 安装 {/* #setup */}\n\n## 使用 {/* #use #usage */}\n\n[a](https://chillicream.com/docs/fusion/old#made-up)\n",
+        }),
       })
     ).errors,
     [
@@ -907,7 +942,9 @@ test("a fragment is checked against the page that is rendered, and a stale targe
     // #arguments, which it keeps. It is the page a Chinese reader gets.
     "content-zh-cn/docs/fusion/guide.md":
       '---\ntitle: 指南\nsourceHash: "0123456789abcdef"\n---\n\n# 指南 {/* #guide */}\n\n## 参数 {/* #arguments */}\n',
+    // Stale as well: its source cannot link to an anchor English lost.
     [TRANSLATED_DOCUMENT]: document({
+      hash: 'sourceHash: "0000000000000000"',
       body: "# 安装 {/* #setup */}\n\n## 使用 {/* #use #usage */}\n\n[a](./guide.md#options) [b](./guide.md#arguments)\n",
     }),
   });
@@ -1114,13 +1151,25 @@ test("pages of TSX routes without a string set are listed", async () => {
     "app/(content)/legal/privacy-policy/page.tsx": page,
     "content/legal/privacy-policy.md": "---\ntitle: Privacy\n---\n",
     "app/(content)/platform/continuous-integration/page.tsx": page,
+    // A page with a dynamic segment counts for its archive pages, and not
+    // for the documents and the 404 documents it renders.
     "app/docs/[...slug]/page.tsx": page,
+    "app/videos/[slug]/page.tsx": page,
+    "app/comparison/[...slug]/page.tsx": page,
+    "content/comparison/one.md": "---\ntitle: One\n---\n",
+    "app/blog/[...slug]/page.tsx": page,
+    ...Object.fromEntries(
+      Array.from({ length: 10 }, (_, index) => [
+        `content/blog/2024-01-${index + 10}-post.md`,
+        "---\ntitle: Post\n---\n",
+      ]),
+    ),
   });
 
   assert.deepEqual(report.errors, []);
   assert.deepEqual(report.pagesWithoutStrings, [
     "app/(content)/pricing/page.tsx",
-    "app/docs/[...slug]/page.tsx",
+    "app/blog/[...slug]/page.tsx",
   ]);
 });
 
@@ -1219,5 +1268,197 @@ test("reading time does not count the id a heading carries", () => {
     estimateReadingTime("# Getting started {/* #getting-started #setup */}\n")
       .words,
     estimateReadingTime("# Getting started\n").words,
+  );
+});
+
+test("a scaffold of a page's string set that nobody touched is malformed", async () => {
+  const scaffold = (hash) =>
+    strings(
+      '  title: "Title", // untranslated\n  terms: "See the <link>terms</link> of {year}.", // untranslated\n  links: { home: "Home" }, // untranslated\n',
+      hash,
+    ).replace("./Footer.strings", "./page.strings");
+  const page = "app/(content)/pricing/page.strings.zh-cn.ts";
+  const source = { "app/(content)/pricing/page.strings.ts": STRINGS };
+
+  assert.deepEqual(await problem({ ...source, [page]: scaffold() }), {
+    file: page,
+    message:
+      "Every string is still marked `// untranslated`, and this file states that the routes of its page are translated. Translate it or remove the file.",
+  });
+  // A stale one was marked by i18n:sync for an English change, and the set
+  // of a component decides no status.
+  const { errors } = await check({
+    ...SOURCES,
+    ...source,
+    [page]: scaffold("0000000000000000"),
+    [STRING_SET]: scaffold().replace("./page.strings", "./Footer.strings"),
+  });
+  assert.deepEqual(errors, []);
+});
+
+test("a current translation keeps the structure of its source", async () => {
+  const body = (text) =>
+    [
+      text.intro,
+      "# Setup {/* #setup */}".replace("Setup", text.setup),
+      "> [!NOTE]\n> " + text.note,
+      '```bash title="Install"\nnpm install # ' + text.comment + "\n```",
+      "- " + text.one + "\n- " + text.two,
+      "| A | B |\n| - | - |\n| 1 | 2 |",
+      '<Video id="' + text.video + '" />',
+      "## Use {/* #use */}".replace("Use", text.use),
+      "[" +
+        text.link +
+        "](" +
+        text.target +
+        ") ![" +
+        text.link +
+        "](/images/a.png)",
+    ].join("\n\n") + "\n";
+  const english = {
+    intro: "Intro",
+    setup: "Setup",
+    note: "Note",
+    comment: "all",
+    one: "One",
+    two: "Two",
+    video: "abc",
+    use: "Use",
+    link: "Guide",
+    target: "https://example.com/guide",
+  };
+  const chinese = {
+    ...english,
+    intro: "简介",
+    setup: "安装",
+    note: "注意",
+    one: "一",
+    two: "二",
+    use: "使用",
+    link: "指南",
+  };
+  const source = `---\ntitle: Title\n---\n\n${body(english)}`;
+  const errors = async (translated, hash = sourceHash(source)) =>
+    (
+      await check({
+        "public/images/a.png": "",
+        "content/docs/fusion/index.md": source,
+        [TRANSLATED_DOCUMENT]: document({
+          frontmatter: "title: 标题",
+          hash: `sourceHash: "${hash}"`,
+          body: translated,
+        }),
+      })
+    ).errors.map(({ message }) => message);
+  const kept =
+    " A translation keeps the paragraphs, headings, list items, tables, admonitions, components and code blocks of its source in their order.";
+
+  assert.deepEqual(await errors(body(chinese)), []);
+  // A summary: the list lost an item and the table is gone.
+  assert.deepEqual(await errors(body(chinese).replace("- 一\n", "")), [
+    `Block 6 is a list of 1 item(s) (line 17), where its source has a list of 2 item(s) (line 16).${kept}`,
+  ]);
+  assert.deepEqual(
+    await errors(body(chinese).replace("> [!NOTE]", "> [!TIP]")),
+    [
+      `Block 3 is an admonition [!TIP] (line 10), where its source has an admonition [!NOTE] (line 9).${kept}`,
+    ],
+  );
+  assert.deepEqual(await errors(`${body(chinese)}\n补充说明\n`), [
+    `Block 13 is a paragraph (line 30), where its source has nothing.${kept}`,
+  ]);
+  assert.deepEqual(await errors(body({ ...chinese, comment: "全部" })), [
+    "The code block at line 13 differs from the one at line 12 of its source. Code is not translated: copy the block as it is, with its info string, comments and output.",
+  ]);
+  assert.deepEqual(
+    await errors(
+      body({
+        ...chinese,
+        target: "https://example.com/zh/guide",
+        video: "xyz",
+      }),
+    ),
+    [
+      "Does not have the link targets and image paths of its source: lacks https://example.com/guide, has https://example.com/zh/guide in addition. They are kept as they are written in the source.",
+      'Does not have the MDX components of its source: lacks <Video id="abc">, has <Video id="xyz"> in addition. They are kept as they are written in the source.',
+    ],
+  );
+  assert.deepEqual(
+    await errors(
+      body(chinese)
+        .replace("{/* #setup */}", "{/* #use */}")
+        .replace("使用 {/* #use */}", "使用 {/* #setup */}"),
+    ),
+    [
+      'Heading 1 ("安装") carries #use, where its source has #setup ("Setup"). An id stays on its section.',
+    ],
+  );
+  // A stale translation is behind its source and is not compared.
+  assert.deepEqual(
+    await errors("简介\n\n# 安装 {/* #setup */}\n", "0000000000000000"),
+    [],
+  );
+});
+
+test("the report of chosen files covers those files and their translations", async () => {
+  const whole = await check({
+    ...SOURCES,
+    [STRING_SET]: strings('  title: "标题",\n', sourceHash(STRINGS)),
+    [TRANSLATED_DOCUMENT]: document({ body: DOCUMENT.split("---\n\n")[1] }),
+    "app/(content)/pricing/page.tsx": "",
+  });
+  assert.equal(whole.errors.length, 3);
+
+  // A translation stands for its source, and a file that is neither is named.
+  const { report, unknown } = selectFiles(whole, [
+    TRANSLATED_DOCUMENT,
+    "content/docs/fusion/structure.yaml",
+    "README.md",
+  ]);
+  assert.deepEqual(unknown, ["README.md"]);
+  assert.deepEqual(states(report), {
+    "content/docs/fusion/index.md": "current",
+    "content/docs/fusion/structure.yaml": "missing",
+  });
+  assert.deepEqual(report.errors, [
+    {
+      file: TRANSLATED_DOCUMENT,
+      message: "The body is the English body. Translate it or remove the file.",
+    },
+  ]);
+  assert.deepEqual(
+    formatReport(report, "zh-cn", { scoped: true }).slice(0, 4),
+    [
+      "[i18n] Translations for zh-cn, 2 file(s)",
+      "  String sets:     0 current, 0 stale, 0 missing, 0 strings marked untranslated",
+      "  Markdown files:  1 current, 0 stale, 0 missing",
+      "  structure.yaml:  0 current, 0 stale, 1 missing",
+    ],
+  );
+});
+
+test("each source is listed with the number of words a translator reads", async () => {
+  const report = await check({
+    ...SOURCES,
+    "content/docs/fusion/index.md": `${DOCUMENT}\n\`\`\`bash\nnpm install everything\n\`\`\`\n`,
+    [STRING_SET]: strings(
+      '  title: "Title", // untranslated\n  terms: "参见 {year} 年的<link>条款</link>。",\n  links: { home: "首页" },\n',
+    ),
+  });
+
+  assert.deepEqual(
+    report.translations.map(({ source, words, untranslated }) => [
+      source,
+      words,
+      untranslated,
+    ]),
+    [
+      // Title, "See the terms of" and "Home", without the placeholder.
+      ["src/components/Footer.strings.ts", 6, 1],
+      // The body without its code block and its heading ids.
+      ["content/docs/fusion/index.md", 5, 0],
+      // The title of the directory and of its two items.
+      ["content/docs/fusion/structure.yaml", 3, 0],
+    ],
   );
 });

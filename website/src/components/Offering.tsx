@@ -3,6 +3,7 @@ import type { ComponentType } from "react";
 import { CheckListItem } from "@/src/components/CheckListItem";
 import { HighlightCard } from "@/src/components/HighlightCard";
 import { OutlineButton, SolidButton } from "@/src/design-system/Button";
+import { textLanguage } from "@/src/i18n/locale";
 
 interface OfferingProps {
   readonly title: string;
@@ -21,6 +22,15 @@ interface OfferingProps {
   /** Overrides the popular badge label (defaults to "Most Popular"). */
   readonly popularLabel?: string;
   readonly headingLevel?: "h2" | "h3";
+}
+
+/**
+ * The `lang` attribute of the element that renders the price. A number with
+ * its currency sign alone ("$20") has no language, so it is set like the
+ * prices next to it.
+ */
+function priceLanguage(price: string): { lang?: string } {
+  return /\p{L}/u.test(price) ? textLanguage(price) : {};
 }
 
 export function Offering({
@@ -60,20 +70,34 @@ export function Offering({
         </div>
       )}
 
-      <Heading className="font-heading text-cc-heading text-xl font-semibold">
+      <Heading
+        className="font-heading text-cc-heading text-xl font-semibold"
+        {...textLanguage(title)}
+      >
         {title}
       </Heading>
       {description && (
-        <p className="text-cc-ink-dim mt-1 font-mono text-xs">{description}</p>
+        <p
+          className="text-cc-ink-dim mt-1 font-mono text-xs"
+          {...textLanguage(description)}
+        >
+          {description}
+        </p>
       )}
 
       {price && (
         <div className="mt-5">
-          <p className="font-heading text-cc-heading text-h4 font-semibold">
+          <p
+            className="font-heading text-cc-heading text-h4 font-semibold"
+            {...priceLanguage(price)}
+          >
             {price}
           </p>
           {priceNote && (
-            <p className="text-cc-ink-dim mt-1 font-mono text-xs">
+            <p
+              className="text-cc-ink-dim mt-1 font-mono text-xs"
+              {...textLanguage(priceNote)}
+            >
               {priceNote}
             </p>
           )}
@@ -84,12 +108,18 @@ export function Offering({
         <Dots />
         <ul className="flex flex-1 flex-col gap-3">
           {perks.map((perk) => (
-            <CheckListItem key={perk}>{perk}</CheckListItem>
+            <CheckListItem key={perk} {...textLanguage(perk)}>
+              {perk}
+            </CheckListItem>
           ))}
         </ul>
 
         {callToAction && (
-          <CallToActionButton href={callToAction.link} className="mt-7 w-full">
+          <CallToActionButton
+            href={callToAction.link}
+            className="mt-7 w-full"
+            {...textLanguage(callToAction.title)}
+          >
             {callToAction.title}
           </CallToActionButton>
         )}

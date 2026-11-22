@@ -4,6 +4,7 @@ import storybook from "eslint-plugin-storybook";
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
+import { hardcodedCopyConfig } from "./scripts/i18n/eslint-no-hardcoded-copy.mjs";
 
 const eslintConfig = defineConfig([
   ...nextVitals,
@@ -44,6 +45,11 @@ const eslintConfig = defineConfig([
       "import/no-anonymous-default-export": "off",
     },
   },
+  // Copy belongs in the string set next to a TSX file. While the copy is
+  // being extracted, "converted" makes this an error only in a file that
+  // has its string set (`Name.strings.ts` next to `Name.tsx`). Once every
+  // file is extracted, "all" makes it an error everywhere.
+  hardcodedCopyConfig("converted"),
 ]);
 
 export default eslintConfig;

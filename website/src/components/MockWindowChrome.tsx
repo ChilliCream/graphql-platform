@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { textLanguage } from "@/src/i18n/locale";
 
 type ChromeHeader =
   | { readonly variant: "dots" }
@@ -145,7 +146,10 @@ export function MockWindowChrome({
           >
             {header && <ChromeHeaderLeft header={header} />}
             {label !== undefined && (
-              <span className="text-cc-ink-dim font-mono text-[10px] tracking-[0.18em] uppercase">
+              <span
+                className="text-cc-ink-dim font-mono text-[10px] tracking-[0.18em] uppercase"
+                {...(typeof label === "string" ? textLanguage(label) : {})}
+              >
                 {label}
               </span>
             )}

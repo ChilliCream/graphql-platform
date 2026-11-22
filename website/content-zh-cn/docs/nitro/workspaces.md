@@ -1,5 +1,5 @@
 ---
-title: 工作区
+title: "工作区"
 description: "工作区用于在 Nitro 组织内对 API、文档和环境进行分组；可以在状态栏中切换工作区，也可以使用 nitro workspace create 创建工作区。"
 sourceHash: "6d617719e8e3954e"
 ---

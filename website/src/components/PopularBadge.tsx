@@ -1,3 +1,5 @@
+import { textLanguage } from "@/src/i18n/locale";
+
 // Cyan-to-blue slice of the card's border gradient (the tab sits where the
 // border is in that range), used for the hexagon stroke.
 const STROKE_FROM = "#16b9e4";
@@ -42,7 +44,10 @@ export function PopularBadge({ label = "Most Popular" }: PopularBadgeProps) {
           vectorEffect="non-scaling-stroke"
         />
       </svg>
-      <span className="text-cc-heading relative block px-7 py-3 indent-[0.15em] font-mono text-[0.65rem] leading-none tracking-[0.15em] whitespace-nowrap uppercase">
+      <span
+        className="text-cc-heading relative block px-7 py-3 indent-[0.15em] font-mono text-[0.65rem] leading-none tracking-[0.15em] whitespace-nowrap uppercase"
+        {...textLanguage(label)}
+      >
         {label}
       </span>
     </span>

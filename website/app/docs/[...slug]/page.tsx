@@ -35,7 +35,11 @@ import { toAbsoluteUrl } from "@/src/helpers/siteUrl";
 import { RouteBody } from "@/src/i18n/RouteBody";
 import { DEFAULT_LOCALE } from "@/src/i18n/config.mjs";
 import { LOCALE } from "@/src/i18n/locale";
-import { routeLanguageTag, translatedFile } from "@/src/i18n/translated";
+import {
+  canonicalUrl,
+  routeLanguageTag,
+  translatedFile,
+} from "@/src/i18n/translated";
 import {
   ORGANIZATION_ID,
   schemaId,
@@ -222,7 +226,7 @@ export default async function DocPage({ params }: PageProps) {
   const article: JsonLdNode = {
     "@type": ["TechArticle", "Article"],
     "@id": articleId,
-    url: toAbsoluteUrl(pageHref),
+    url: canonicalUrl(pageHref),
     headline: title,
     ...(description ? { description } : {}),
     ...(lastModified ? { dateModified: lastModified.toISOString() } : {}),
@@ -270,7 +274,7 @@ export default async function DocPage({ params }: PageProps) {
           mainEntity={schemaRef(articleId)}
           additionalNodes={[article, image]}
         />
-        <RouteBody path={pageHref}>
+        <RouteBody path={pageHref} belowToolbar>
           <article className="mx-auto max-w-5xl">
             {frontmatter.title ? (
               <Typography

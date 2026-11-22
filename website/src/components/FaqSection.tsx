@@ -3,6 +3,7 @@
 import { Card } from "@/src/design-system/Card";
 import { SectionHeading } from "@/src/components/SectionHeading";
 import { sendAnalyticsEvent } from "@/src/helpers/analytics";
+import { textLanguage } from "@/src/i18n/locale";
 
 interface FaqSectionProps {
   readonly id: string;
@@ -72,7 +73,7 @@ function FaqItem({
         }}
       >
         <summary className="text-cc-heading font-heading flex cursor-pointer list-none items-start justify-between gap-4 p-5 text-base font-semibold">
-          <span>{item.question}</span>
+          <span {...textLanguage(item.question)}>{item.question}</span>
           <span
             aria-hidden="true"
             className="text-cc-accent mt-1 flex-none font-mono text-sm transition-transform group-open:rotate-45"
@@ -90,6 +91,7 @@ function FaqItem({
             }
             event.currentTarget.closest("details")?.removeAttribute("open");
           }}
+          {...textLanguage(item.answer)}
         >
           {item.answer}
         </div>

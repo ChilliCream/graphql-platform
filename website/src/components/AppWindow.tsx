@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { MockWindowChrome } from "@/src/components/MockWindowChrome";
 import { Eyebrow } from "@/src/design-system/Eyebrow";
+import { textLanguage } from "@/src/i18n/locale";
 
 interface AppWindowProps {
   readonly title: ReactNode;
@@ -21,7 +22,12 @@ export function AppWindow({
   return (
     <div className="min-w-0">
       {disclosure !== undefined && (
-        <Eyebrow color="ink-dim" size="2xs" className="mb-3">
+        <Eyebrow
+          color="ink-dim"
+          size="2xs"
+          className="mb-3"
+          {...textLanguage(disclosure)}
+        >
           {disclosure}
         </Eyebrow>
       )}
@@ -35,7 +41,10 @@ export function AppWindow({
                 <span className="bg-cc-warning/60 h-2.5 w-2.5 rounded-full" />
                 <span className="bg-cc-success/60 h-2.5 w-2.5 rounded-full" />
               </span>
-              <div className="text-cc-ink-dim ml-2 flex items-center gap-2 font-mono text-[0.72rem]">
+              <div
+                className="text-cc-ink-dim ml-2 flex items-center gap-2 font-mono text-[0.72rem]"
+                {...(typeof title === "string" ? textLanguage(title) : {})}
+              >
                 {title}
               </div>
             </>

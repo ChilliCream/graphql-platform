@@ -9,7 +9,6 @@ import { TeamSection } from "@/src/components/advisory/TeamSection";
 import { ADVISORY_TIERS, TierGrid } from "@/src/components/advisory/TierGrid";
 import { PageStructuredData } from "@/src/components/PageStructuredData";
 import { pageMetadata } from "@/src/helpers/pageMetadata";
-import { toAbsoluteUrl } from "@/src/helpers/siteUrl";
 import {
   createFaqNode,
   ORGANIZATION_ID,
@@ -17,6 +16,7 @@ import {
   schemaRef,
 } from "@/src/helpers/structuredData";
 import { RouteBody } from "@/src/i18n/RouteBody";
+import { canonicalUrl } from "@/src/i18n/translated";
 
 const PAGE = {
   title: "GraphQL Consulting and Advisory",
@@ -42,7 +42,7 @@ const OFFERS = ADVISORY_TIERS.map((tier) => ({
   "@id": schemaId(PAGE.path, `offer-${tier.id}`),
   name: tier.name,
   description: tier.tagline,
-  url: toAbsoluteUrl(PAGE.path),
+  url: canonicalUrl(PAGE.path),
   seller: schemaRef(ORGANIZATION_ID),
   itemOffered: schemaRef(SERVICE_ID),
 }));
@@ -51,7 +51,7 @@ const SERVICE = {
   "@id": SERVICE_ID,
   name: "GraphQL consulting and advisory",
   description: PAGE.description,
-  url: toAbsoluteUrl(PAGE.path),
+  url: canonicalUrl(PAGE.path),
   serviceType: "GraphQL architecture, consulting, and implementation",
   provider: schemaRef(ORGANIZATION_ID),
   hasOfferCatalog: schemaRef(OFFER_CATALOG_ID),
@@ -61,7 +61,7 @@ const OFFER_CATALOG = {
   "@type": "OfferCatalog",
   "@id": OFFER_CATALOG_ID,
   name: "GraphQL advisory engagement types",
-  url: toAbsoluteUrl(PAGE.path),
+  url: canonicalUrl(PAGE.path),
   itemListElement: OFFERS.map((offer) => schemaRef(offer["@id"])),
 } as const;
 const FAQ = createFaqNode(PAGE.path, ADVISORY_FAQ_ITEMS);

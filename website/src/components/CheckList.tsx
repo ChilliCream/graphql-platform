@@ -1,5 +1,6 @@
 import { CheckIcon } from "@/src/components/CheckIcon";
 import { CheckListItem } from "@/src/components/CheckListItem";
+import { textLanguage } from "@/src/i18n/locale";
 
 type CheckListVariant = "plain" | "pill";
 type CheckListSize = "sm" | "base";
@@ -39,6 +40,7 @@ export function CheckList({
           <CheckListItem
             key={item}
             className="border-cc-card-border bg-cc-bg/40 rounded-xl border px-4 py-3"
+            {...textLanguage(item)}
           >
             {item}
           </CheckListItem>
@@ -56,7 +58,7 @@ export function CheckList({
           <span className="text-cc-accent mt-1 flex-none">
             <CheckIcon />
           </span>
-          <span>{item}</span>
+          <span {...textLanguage(item)}>{item}</span>
         </li>
       ))}
     </ul>

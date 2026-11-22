@@ -7,6 +7,7 @@ import {
   type ComponentPropsWithoutRef,
   type CSSProperties,
 } from "react";
+import { textLanguage } from "@/src/i18n/locale";
 import { BrokenMedia } from "./BrokenMedia";
 
 interface ImageProps extends ComponentPropsWithoutRef<"img"> {
@@ -103,6 +104,7 @@ export function Image({
       alt={alt ?? ""}
       className={className}
       style={mergedStyle}
+      {...(alt ? textLanguage(alt) : {})}
       {...props}
       onLoad={(event) => {
         onLoad?.(event);

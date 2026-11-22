@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { textLanguage } from "@/src/i18n/locale";
 
 /** Base styling shared by text inputs and textareas. */
 export const controlBaseClasses =
@@ -34,13 +35,21 @@ export function FormField({
   return (
     <div className="flex flex-col gap-1">
       {label && (
-        <label htmlFor={htmlFor} className="text-cc-ink text-sm font-medium">
+        <label
+          htmlFor={htmlFor}
+          className="text-cc-ink text-sm font-medium"
+          {...(typeof label === "string" ? textLanguage(label) : {})}
+        >
           {label}
           {required && <span className="text-cc-accent ml-1">*</span>}
         </label>
       )}
       {children}
-      {error && <span className="text-sm text-red-500">{error}</span>}
+      {error && (
+        <span className="text-sm text-red-500" {...textLanguage(error)}>
+          {error}
+        </span>
+      )}
     </div>
   );
 }

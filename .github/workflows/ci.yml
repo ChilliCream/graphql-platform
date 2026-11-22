@@ -214,6 +214,10 @@ jobs:
         run: npm run i18n:check
         working-directory: website
 
+      - name: Check Translations Against the Glossary
+        run: npm run i18n:lint
+        working-directory: website
+
       # The Chinese site of this build has search, so the reachability check
       # can open it. The index does not exist: that check answers no request
       # to Algolia, and no other step searches.

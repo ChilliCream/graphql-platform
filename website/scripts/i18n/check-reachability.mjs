@@ -22,8 +22,9 @@
 // modal. The script then answers a query with a hit, answers the next one
 // with an error, and holds the one after it open. The modal shows the hit,
 // says in Chinese at once that search did not answer and shows no hit of the
-// query before, says the same once the deadline of the open query has
-// passed, and closes on Escape. Without an index the site has no search
+// query before, keeps that screen while the request of the next query is
+// open, says that the open query was not answered once its deadline has
+// passed and not earlier, and closes on Escape. Without an index the site has no search
 // button and the shortcuts open nothing.
 //
 // The site and its URLs come from the environment, as for the build. Without
@@ -332,9 +333,9 @@ function searchAnswer(request) {
 /**
  * With an index, a shortcut opens one modal. Search then shows the hit of a
  * query that is answered, says at once that it failed for a query that is
- * answered with an error, without a hit of the query before, says the same
- * once the deadline has passed while the request of a query is open, and
- * closes. Without an index the site offers no search.
+ * answered with an error, without a hit of the query before, keeps that
+ * screen while the request of the next query is open, says that this query
+ * was not answered once its deadline has passed, and closes. Without an index the site offers no search.
  *
  * @param {import("playwright").BrowserContext} context
  */
@@ -472,18 +473,23 @@ async function checkSearch(context) {
       );
     }
 
-    // A query that no host answers is not a failure yet: the screen says
-    // that nothing was found. The query gives up at its deadline, and the
-    // screen then says that search did not answer.
+    // A query that no host answers is not a failure yet. DocSearch keeps
+    // the screen of the query before it while a query is open, so until the
+    // deadline the screen names that query and never the open one. The query
+    // gives up at its deadline, and the screen then says so.
     answer = "open";
     const held = requested.length;
     await page.keyboard.press("ControlOrMeta+a");
     await page.keyboard.type("graphql");
-    await page.waitForTimeout(500);
-    if ((await title.textContent().catch(() => null)) === failure("graphql")) {
-      fail(
-        "a query that is still open shows the failure of the query before it.",
-      );
+    for (const wait of [500, RESTRICTED_SEARCH_DEADLINE / 2]) {
+      await page.waitForTimeout(wait);
+      const shown = await title.textContent().catch(() => null);
+      if (shown !== failure("nitrox")) {
+        fail(
+          `a query whose request is open shows ${shown === null ? "no message" : JSON.stringify(shown)} before its deadline, expected the screen of the query before it, ${JSON.stringify(failure("nitrox"))}.`,
+        );
+        break;
+      }
     }
     await expectFailure(
       "graphql",

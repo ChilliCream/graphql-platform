@@ -3,7 +3,8 @@ import path from "node:path";
 import { findAuthorProfile } from "@/src/data/authors";
 import { DATED_STEM, routeDocument } from "@/src/i18n/documents.mjs";
 import { reachableImageSrc } from "@/src/image-optimization/manifest";
-import { routeLanguage } from "@/src/i18n/translated";
+import { isTranslated, routeLanguage } from "@/src/i18n/translated";
+import strings from "./contentCollection.strings";
 import { readFrontmatter } from "./readFrontmatter";
 import type { AuthorProfile } from "@/src/data/authors";
 
@@ -241,7 +242,7 @@ export function listCollectionSummaries(
         date: resolveDate(collection, stem, dated, fm.date),
         category:
           typeof fm.category === "string" && fm.category.length > 0
-            ? fm.category
+            ? categoryLabel(fm.category, href)
             : null,
         tags,
         featuredImage: resolveFeaturedImage(collection, stem, featuredImageRaw),
@@ -260,6 +261,23 @@ export function listCollectionSummaries(
 
   articles.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
   return articles;
+}
+
+/**
+ * The label of an article's category in the language of the article. The
+ * frontmatter value is the key of the label in the string set and the label
+ * of an article that is not translated. A category without a key fails the
+ * build, so no label is left without a place for its translation.
+ */
+function categoryLabel(category: string, href: string): string {
+  if (!Object.hasOwn(strings.categories, category)) {
+    throw new Error(
+      `The category "${category}" of ${href} has no label. Add the key "${category}" to "categories" in src/helpers/contentCollection.strings.ts and run npm run i18n:sync -- src/helpers/contentCollection.strings.ts`,
+    );
+  }
+  return isTranslated(href)
+    ? strings.categories[category as keyof typeof strings.categories]
+    : category;
 }
 
 /**

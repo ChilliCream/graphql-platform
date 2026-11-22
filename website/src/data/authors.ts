@@ -6,6 +6,7 @@ import {
 } from "@/src/image-optimization/manifest";
 import records from "./authors.json";
 import strings from "./authors.strings";
+import { canonicalUrl } from "@/src/i18n/translated";
 
 export interface AuthorProfile {
   readonly slug: string;
@@ -70,7 +71,7 @@ export function createAuthorPersonNode(author: AuthorProfile): JsonLdNode {
     "@id": authorPersonId(author),
     name: author.name,
     description: author.bio,
-    url: toAbsoluteUrl(authorPageUrl(author)),
+    url: canonicalUrl(authorPageUrl(author)),
     ...(author.imageUrl === IMAGE_PLACEHOLDER_SRC
       ? {}
       : { image: toAbsoluteUrl(author.imageUrl) }),

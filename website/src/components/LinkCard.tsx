@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 
 import { Card } from "@/src/design-system/Card";
+import { textLanguage } from "@/src/i18n/locale";
 
 interface LinkCardProps {
   readonly href: string;
@@ -44,10 +45,18 @@ export function LinkCard({
             {icon}
           </span>
           <span className="flex flex-col">
-            <span className="font-heading text-cc-heading text-lg font-semibold">
+            <span
+              className="font-heading text-cc-heading text-lg font-semibold"
+              {...textLanguage(title)}
+            >
               {title}
             </span>
-            <span className="text-cc-ink-dim text-sm">{description}</span>
+            <span
+              className="text-cc-ink-dim text-sm"
+              {...textLanguage(description)}
+            >
+              {description}
+            </span>
           </span>
         </Card>
       </li>
@@ -63,8 +72,18 @@ export function LinkCard({
         variant="tile"
         className="group hover:border-cc-accent flex flex-col no-underline transition-colors"
       >
-        <h2 className="text-cc-heading text-lg font-semibold">{title}</h2>
-        <p className="text-cc-ink-dim mt-2 text-sm">{description}</p>
+        <h2
+          className="text-cc-heading text-lg font-semibold"
+          {...textLanguage(title)}
+        >
+          {title}
+        </h2>
+        <p
+          className="text-cc-ink-dim mt-2 text-sm"
+          {...textLanguage(description)}
+        >
+          {description}
+        </p>
       </Card>
     );
   }
@@ -77,8 +96,18 @@ export function LinkCard({
       variant="tile"
       className="group hover:border-cc-accent flex flex-col no-underline transition-colors"
     >
-      <h2 className="text-cc-heading text-xl font-semibold">{title}</h2>
-      <p className="text-cc-ink-dim mt-3 text-sm">{description}</p>
+      <h2
+        className="text-cc-heading text-xl font-semibold"
+        {...textLanguage(title)}
+      >
+        {title}
+      </h2>
+      <p
+        className="text-cc-ink-dim mt-3 text-sm"
+        {...textLanguage(description)}
+      >
+        {description}
+      </p>
       <span className="text-cc-accent mt-6 text-sm font-medium">
         Learn more →
       </span>

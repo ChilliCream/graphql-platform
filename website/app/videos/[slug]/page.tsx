@@ -35,7 +35,11 @@ import { youtubeWatchUrl } from "@/src/helpers/youtube";
 import { ArrowLeftIcon } from "@/src/icons/ArrowLeft";
 import { BranchIcon } from "@/src/icons/BranchIcon";
 import { YouTubeIcon } from "@/src/icons/YouTube";
+import { textLanguage } from "@/src/i18n/locale";
+import { Rich } from "@/src/i18n/Rich";
+import { format } from "@/src/i18n/richText";
 import { RouteBody } from "@/src/i18n/RouteBody";
+import strings from "./document.strings";
 
 type Params = { slug: string };
 type PageProps = { params: Promise<Params> };
@@ -121,8 +125,8 @@ export default async function VideoPage({ params }: PageProps) {
           path={video.href}
           pageType="ItemPage"
           breadcrumbs={[
-            { name: "Home", path: "/" },
-            { name: "Videos", path: VIDEOS_PATH },
+            { name: strings.breadcrumbHome, path: "/" },
+            { name: strings.breadcrumbVideos, path: VIDEOS_PATH },
             { name: video.title },
           ]}
           mainEntity={schemaRef(videoObjectId(video))}
@@ -135,19 +139,28 @@ export default async function VideoPage({ params }: PageProps) {
               prefetch={false}
               data-llms-ignore
               className="text-cc-ink-dim hover:text-cc-heading inline-flex items-center gap-1.5 text-sm no-underline transition-colors print:hidden"
+              {...textLanguage(strings.allVideos)}
             >
               <ArrowLeftIcon className="size-3.5" />
-              All videos
+              {strings.allVideos}
             </Link>
             <YouTubeVideo
               videoId={video.youtubeId}
-              playlabel={`Play ${video.title}`}
+              playlabel={format(strings.play, { title: video.title })}
               autoload
               sizes="(max-width: 1023px) calc(100vw - 2.5rem), 880px"
               className="mt-5 rounded-2xl"
             />
-            <Eyebrow size="2xs" color="amber" className="mt-8">
-              Episode {formatEpisode(video.episode)}
+            <Eyebrow
+              size="2xs"
+              color="amber"
+              className="mt-8"
+              {...textLanguage(strings.episode)}
+            >
+              <Rich
+                text={strings.episode}
+                values={{ episode: formatEpisode(video.episode) }}
+              />
             </Eyebrow>
             <h1 className="font-heading text-h5 text-cc-heading sm:text-h4 mt-2 tracking-tight">
               {video.title}
@@ -159,17 +172,19 @@ export default async function VideoPage({ params }: PageProps) {
                   <SolidButton
                     href={video.example}
                     className="gap-2 border border-transparent"
+                    {...textLanguage(strings.sourceCode)}
                   >
                     <BranchIcon />
-                    Source code
+                    {strings.sourceCode}
                   </SolidButton>
                 ) : null}
                 <OutlineButton
                   href={youtubeWatchUrl(video.youtubeId)}
                   className="gap-2"
+                  {...textLanguage(strings.watchOnYouTube)}
                 >
                   <YouTubeIcon className="text-cc-youtube h-4 w-auto fill-current" />
-                  Watch on YouTube
+                  {strings.watchOnYouTube}
                 </OutlineButton>
               </div>
             </div>

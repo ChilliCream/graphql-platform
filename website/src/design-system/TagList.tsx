@@ -1,3 +1,4 @@
+import { textLanguage } from "@/src/i18n/locale";
 import { Tag } from "./Tag";
 
 export type TagListItem = {
@@ -48,9 +49,11 @@ export function TagList({ tags, hrefForTag, className }: TagListProps) {
       {items.map((item) => (
         <li key={item.label} className="m-0">
           {item.href ? (
-            <Tag href={item.href}>{item.label}</Tag>
+            <Tag href={item.href} {...textLanguage(item.label)}>
+              {item.label}
+            </Tag>
           ) : (
-            <Tag>{item.label}</Tag>
+            <Tag {...textLanguage(item.label)}>{item.label}</Tag>
           )}
         </li>
       ))}

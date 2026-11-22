@@ -14,7 +14,6 @@ import {
 import { TrainingHero } from "@/src/components/training/TrainingHero";
 import { PageStructuredData } from "@/src/components/PageStructuredData";
 import { pageMetadata } from "@/src/helpers/pageMetadata";
-import { toAbsoluteUrl } from "@/src/helpers/siteUrl";
 import {
   createFaqNode,
   ORGANIZATION_ID,
@@ -22,6 +21,7 @@ import {
   schemaRef,
 } from "@/src/helpers/structuredData";
 import { RouteBody } from "@/src/i18n/RouteBody";
+import { canonicalUrl } from "@/src/i18n/translated";
 
 const META_DESCRIPTION =
   "Book GraphQL training for your .NET team, with Hot Chocolate, Fusion, schema design, performance, and client topics shaped for beginner or advanced engineers.";
@@ -49,7 +49,7 @@ const OFFERS = TRAINING_OFFERS.map((offer, index) => ({
   "@id": schemaId(PAGE.path, `offer-${index + 1}`),
   name: offer.kind,
   description: offer.description,
-  url: toAbsoluteUrl(PAGE.path),
+  url: canonicalUrl(PAGE.path),
   seller: schemaRef(ORGANIZATION_ID),
   itemOffered: schemaRef(SERVICE_ID),
 }));
@@ -58,7 +58,7 @@ const SERVICE = {
   "@id": SERVICE_ID,
   name: "GraphQL training for .NET teams",
   description: PAGE.description,
-  url: toAbsoluteUrl(PAGE.path),
+  url: canonicalUrl(PAGE.path),
   serviceType: "GraphQL team training and hands-on workshops",
   provider: schemaRef(ORGANIZATION_ID),
   hasOfferCatalog: schemaRef(OFFER_CATALOG_ID),
@@ -68,7 +68,7 @@ const OFFER_CATALOG = {
   "@type": "OfferCatalog",
   "@id": OFFER_CATALOG_ID,
   name: "GraphQL training engagement types",
-  url: toAbsoluteUrl(PAGE.path),
+  url: canonicalUrl(PAGE.path),
   itemListElement: OFFERS.map((offer) => schemaRef(offer["@id"])),
 } as const;
 const FAQ = createFaqNode(PAGE.path, TRAINING_FAQ_ITEMS);

@@ -6,7 +6,6 @@ import { Section } from "@/src/components/Section";
 import { OutlineButton, SolidButton } from "@/src/design-system/Button";
 import { Card } from "@/src/design-system/Card";
 import { pageMetadata } from "@/src/helpers/pageMetadata";
-import { toAbsoluteUrl } from "@/src/helpers/siteUrl";
 import {
   FRAMEWORKS_GROUP,
   ORGANIZATION_ID,
@@ -14,6 +13,7 @@ import {
   schemaRef,
 } from "@/src/helpers/structuredData";
 import { RouteBody } from "@/src/i18n/RouteBody";
+import { canonicalUrl } from "@/src/i18n/translated";
 
 const PAGE = {
   title: "Strawberry Shake: GraphQL Client for .NET",
@@ -37,7 +37,7 @@ const SOFTWARE = {
   "@id": SOFTWARE_ID,
   name: "Strawberry Shake",
   description: PAGE.description,
-  url: toAbsoluteUrl(PAGE.path),
+  url: canonicalUrl(PAGE.path),
   codeRepository: "https://github.com/ChilliCream/graphql-platform",
   programmingLanguage: {
     "@type": "ComputerLanguage",

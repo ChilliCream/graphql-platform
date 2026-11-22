@@ -466,6 +466,9 @@ async function checkPublished(projectRoot, english, site, noindex) {
       translated ? languageTag : ENGLISH_TAG,
       (message) => fail(`the page ${message}`),
     );
+    checkNodeUrls(page, [site, english], (message) =>
+      fail(`the page ${message}`),
+    );
 
     if (!translated) {
       if (notices !== 1) {
@@ -612,6 +615,63 @@ function checkLanguage(page, openGraph, languageTag, fail) {
       }
     }
   }
+}
+
+/**
+ * A node of the structured data whose `url` is the page of its `@id` names
+ * that page on the same site. The `@id` of a node is built on the canonical
+ * URL of its route, so a `url` on the other site would describe one entity
+ * with two addresses.
+ *
+ * @param {ReturnType<typeof parse>} page
+ * @param {Site[]} sites The sites a URL can be on, a site under a prefix
+ *   before the site at the root of its origin.
+ * @param {(message: string) => void} fail
+ */
+function checkNodeUrls(page, sites, fail) {
+  const script = page.querySelector("script#page-structured-data");
+  if (script === null) {
+    return;
+  }
+  const locate = (url) => {
+    for (const site of sites) {
+      const route = URL.canParse(url) ? routeOfUrl(url, site) : null;
+      if (route !== null) {
+        return { site, route };
+      }
+    }
+    return null;
+  };
+  const visit = (value) => {
+    if (Array.isArray(value)) {
+      value.forEach(visit);
+      return;
+    }
+    if (value === null || typeof value !== "object") {
+      return;
+    }
+    const id = value["@id"];
+    if (
+      typeof id === "string" &&
+      id.includes("#") &&
+      typeof value.url === "string"
+    ) {
+      const node = locate(id.slice(0, id.indexOf("#")));
+      const target = locate(value.url);
+      if (
+        node !== null &&
+        target !== null &&
+        node.route === target.route &&
+        node.site !== target.site
+      ) {
+        fail(
+          `has the url "${value.url}" on the node ${id} of its structured data, which is the page of that @id on the other site. Build the url of a route with canonicalUrl(), as schemaId() does.`,
+        );
+      }
+    }
+    Object.values(value).forEach(visit);
+  };
+  visit(JSON.parse(script.textContent));
 }
 
 /**

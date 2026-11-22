@@ -221,6 +221,34 @@ export function routePage(routePath, projectRoot) {
 }
 
 /**
+ * The routes a `page.tsx` renders that are neither documents nor 404
+ * documents: the route a page without a dynamic segment matches, and the
+ * routes {@link DYNAMIC_PAGES} lists for a page with one. The copy of these
+ * routes is what the `page.strings.ts` next to the page holds.
+ *
+ * @param {string} page Path of the `page.tsx`, relative to the project root.
+ * @param {string} projectRoot
+ * @returns {string[]}
+ */
+export function pageRoutes(page, projectRoot) {
+  if (!page.includes("[")) {
+    const segments = page
+      .split("/")
+      .slice(1, -1)
+      .filter((segment) => !/^\(.+\)$/.test(segment));
+    return [`/${segments.join("/")}`];
+  }
+  if (!Object.hasOwn(DYNAMIC_PAGES, page)) {
+    // Reports the page that is not listed.
+    routePage(`/${page.split("/").slice(1, -1).join("/")}`, projectRoot);
+    return [];
+  }
+  return DYNAMIC_PAGES[page](projectRoot).filter(
+    (route) => !route.endsWith(`/${NOT_FOUND_SEGMENT}`),
+  );
+}
+
+/**
  * Every route of the site, sorted: the routes of the pages without a dynamic
  * segment, the routes {@link DYNAMIC_PAGES} lists, and the documents that a
  * page renders. A build exports exactly these and its root 404 document.

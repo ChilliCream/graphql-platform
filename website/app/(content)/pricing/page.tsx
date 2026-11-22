@@ -19,12 +19,13 @@ import {
 } from "@/src/helpers/nitroStructuredData";
 import { pageMetadata } from "@/src/helpers/pageMetadata";
 import { createFaqNode, schemaRef } from "@/src/helpers/structuredData";
+import { textLanguage } from "@/src/i18n/locale";
 import { RouteBody } from "@/src/i18n/RouteBody";
+import strings from "./page.strings";
 
 const PAGE = {
-  title: "Nitro Pricing and Deployment Plans",
-  description:
-    "Start Nitro free on shared cloud, pay as you go from $20 per month, choose Dedicated from $400, BYOC, or self-hosted. Compare usage, retention, and support.",
+  title: strings.title,
+  description: strings.description,
   path: "/pricing",
   keywords: [
     "Nitro pricing",
@@ -41,7 +42,7 @@ export const metadata = pageMetadata(PAGE);
 
 const OFFERS = createNitroOfferNodes();
 const PRODUCT = createNitroProductNode(PAGE.description, OFFERS);
-const OFFER_CATALOG = createNitroOfferCatalogNode(OFFERS);
+const OFFER_CATALOG = createNitroOfferCatalogNode(strings.offerCatalog, OFFERS);
 const FAQ = createFaqNode(PAGE.path, PRICING_FAQ_ITEMS);
 
 export default function PricingPage() {
@@ -51,7 +52,10 @@ export default function PricingPage() {
         title={PAGE.title}
         description={PAGE.description}
         path={PAGE.path}
-        breadcrumbs={[{ name: "Home", path: "/" }, { name: "Pricing" }]}
+        breadcrumbs={[
+          { name: strings.breadcrumbs.home, path: "/" },
+          { name: strings.breadcrumbs.pricing },
+        ]}
         mainEntity={schemaRef(NITRO_OFFER_CATALOG_ID)}
         about={schemaRef(NITRO_PRODUCT_ID)}
         additionalNodes={[PRODUCT, OFFER_CATALOG, ...OFFERS, FAQ]}
@@ -69,16 +73,22 @@ export default function PricingPage() {
 function Hero() {
   return (
     <MarketingHero
-      eyebrow="Nitro pricing"
-      title="Pricing that scales with your platform."
-      lead="Start on the shared cloud, pay for more usage as your API grows, choose a dedicated or BYOC deployment for greater isolation and control, or run Nitro on your own infrastructure."
+      eyebrow={strings.hero.eyebrow}
+      title={strings.hero.title}
+      lead={strings.hero.lead}
       actions={
         <ButtonRow align="center">
-          <SolidButton href="https://nitro.chillicream.com">
-            Start Nitro for Free
+          <SolidButton
+            href="https://nitro.chillicream.com"
+            {...textLanguage(strings.hero.start)}
+          >
+            {strings.hero.start}
           </SolidButton>
-          <OutlineButton href="/services/support/contact?subject=Sales&context=Private%20Nitro%20Deployment">
-            Discuss a private deployment
+          <OutlineButton
+            href="/services/support/contact?subject=Sales&context=Private%20Nitro%20Deployment"
+            {...textLanguage(strings.hero.discuss)}
+          >
+            {strings.hero.discuss}
           </OutlineButton>
         </ButtonRow>
       }

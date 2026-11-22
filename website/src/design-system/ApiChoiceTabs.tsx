@@ -1,4 +1,5 @@
 import { Children, isValidElement, type FC, type ReactNode } from "react";
+import strings from "./ApiChoiceTabs.strings";
 import { Tab, Tabs } from "./Tabs";
 
 type WithChildren = { children?: ReactNode };
@@ -7,8 +8,8 @@ const MinimalApis: FC<WithChildren> = () => null;
 const Regular: FC<WithChildren> = () => null;
 
 const LABELS = new Map<unknown, string>([
-  [MinimalApis, ".NET 6"],
-  [Regular, ".NET 5 or earlier"],
+  [MinimalApis, strings.minimalApis],
+  [Regular, strings.regular],
 ]);
 
 const ORDER = [MinimalApis, Regular];

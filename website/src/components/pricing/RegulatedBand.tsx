@@ -3,11 +3,13 @@ import { ButtonRow } from "@/src/components/ButtonRow";
 import { CheckList } from "@/src/components/CheckList";
 import { SectionHeading } from "@/src/components/SectionHeading";
 import { OutlineButton, SolidButton } from "@/src/design-system/Button";
+import { textLanguage } from "@/src/i18n/locale";
+import strings from "./RegulatedBand.strings";
 
 const REGULATED_POINTS: readonly string[] = [
-  "Procurement and security requirements",
-  "Dedicated, BYOC, or on-prem deployment",
-  "Data location and network constraints",
+  strings.points.procurement,
+  strings.points.deployment,
+  strings.points.dataLocation,
 ];
 
 /**
@@ -24,15 +26,20 @@ export function RegulatedBand() {
         <div>
           <SectionHeading
             titleId="regulated-heading"
-            eyebrow="Private deployment"
-            title="Regulated industry or air-gapped?"
-            description="Bring us your infrastructure, network, data-location, and procurement constraints. We will help map them to the right Nitro deployment architecture and commercial plan."
+            eyebrow={strings.eyebrow}
+            title={strings.title}
+            description={strings.description}
           />
           <ButtonRow align="start" className="mt-6">
-            <SolidButton href="/services/support/contact?subject=Sales&context=Private%20Nitro%20Deployment">
-              Discuss deployment requirements
+            <SolidButton
+              href="/services/support/contact?subject=Sales&context=Private%20Nitro%20Deployment"
+              {...textLanguage(strings.discuss)}
+            >
+              {strings.discuss}
             </SolidButton>
-            <OutlineButton href="/platform">Explore the platform</OutlineButton>
+            <OutlineButton href="/platform" {...textLanguage(strings.explore)}>
+              {strings.explore}
+            </OutlineButton>
           </ButtonRow>
         </div>
       }

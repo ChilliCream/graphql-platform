@@ -2,6 +2,8 @@ import { CheckIcon } from "@/src/components/CheckIcon";
 import { SectionHeading } from "@/src/components/SectionHeading";
 import { Card } from "@/src/design-system/Card";
 import { Eyebrow } from "@/src/design-system/Eyebrow";
+import { textLanguage } from "@/src/i18n/locale";
+import strings from "./FeatureComparison.strings";
 
 type Cell = boolean | string;
 
@@ -62,8 +64,12 @@ export function FeatureComparison({
                   {/* Block-level (default <p>) so the cell's line box comes
                       from the 0.65rem eyebrow text, not the table's text-sm
                       strut, keeping the row heights unchanged. */}
-                  <Eyebrow size="2xs" color="ink-dim">
-                    Capability
+                  <Eyebrow
+                    size="2xs"
+                    color="ink-dim"
+                    {...textLanguage(strings.capability)}
+                  >
+                    {strings.capability}
                   </Eyebrow>
                 </th>
                 {columns.map((name) => (
@@ -71,6 +77,7 @@ export function FeatureComparison({
                     key={name}
                     scope="col"
                     className="text-cc-heading font-heading px-5 py-4 text-sm font-semibold"
+                    {...textLanguage(name)}
                   >
                     {name}
                   </th>
@@ -89,7 +96,11 @@ export function FeatureComparison({
                     colSpan={columns.length + 1}
                     className="px-5 py-3 text-left"
                   >
-                    <Eyebrow size="2xs" color="ink-dim">
+                    <Eyebrow
+                      size="2xs"
+                      color="ink-dim"
+                      {...textLanguage(group.title)}
+                    >
                       {group.title}
                     </Eyebrow>
                   </th>
@@ -102,6 +113,7 @@ export function FeatureComparison({
                     <th
                       scope="row"
                       className="text-cc-ink px-5 py-3 align-top text-sm font-medium"
+                      {...textLanguage(row.label)}
                     >
                       {row.label}
                     </th>
@@ -119,6 +131,14 @@ export function FeatureComparison({
   );
 }
 
+/**
+ * The `lang` attribute of a cell that renders a value. A number with its
+ * currency sign alone ("$0") has no language.
+ */
+function valueLanguage(value: string): { lang?: string } {
+  return /\p{L}/u.test(value) ? textLanguage(value) : {};
+}
+
 function CompareCell({ value }: { readonly value: Cell }) {
   if (value === true) {
     return (
@@ -126,7 +146,9 @@ function CompareCell({ value }: { readonly value: Cell }) {
         <span className="text-cc-accent inline-flex">
           <CheckIcon />
         </span>
-        <span className="sr-only">Included</span>
+        <span className="sr-only" {...textLanguage(strings.included)}>
+          {strings.included}
+        </span>
       </td>
     );
   }
@@ -134,12 +156,17 @@ function CompareCell({ value }: { readonly value: Cell }) {
     return (
       <td className="text-cc-ink-faint px-5 py-3 align-top">
         <span aria-hidden="true">-</span>
-        <span className="sr-only">Not included</span>
+        <span className="sr-only" {...textLanguage(strings.notIncluded)}>
+          {strings.notIncluded}
+        </span>
       </td>
     );
   }
   return (
-    <td className="text-cc-ink px-5 py-3 align-top font-mono text-xs">
+    <td
+      className="text-cc-ink px-5 py-3 align-top font-mono text-xs"
+      {...valueLanguage(value)}
+    >
       {value}
     </td>
   );

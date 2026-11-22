@@ -7,7 +7,7 @@ import {
   schemaRef,
 } from "@/src/helpers/structuredData";
 import type { JsonLdNode } from "@/src/helpers/structuredData";
-import { routeLanguageTag } from "@/src/i18n/translated";
+import { canonicalUrl, routeLanguageTag } from "@/src/i18n/translated";
 import { getShareImageSrc } from "@/src/image-optimization/manifest";
 
 /** The comparison section itself, the entity every article is part of. */
@@ -22,7 +22,7 @@ export function createComparisonCollectionNode(
   return {
     "@type": "CollectionPage",
     "@id": COMPARISON_ID,
-    url: toAbsoluteUrl("/comparison"),
+    url: canonicalUrl("/comparison"),
     name: "ChilliCream Comparisons",
     description,
     publisher: schemaRef(ORGANIZATION_ID),
@@ -45,11 +45,11 @@ export function createComparisonItemListNode(
     itemListElement: articles.map((article, index) => ({
       "@type": "ListItem",
       position: startPosition + index,
-      url: toAbsoluteUrl(article.href),
+      url: canonicalUrl(article.href),
       item: {
         "@type": "TechArticle",
         "@id": schemaId(article.href, "article"),
-        url: toAbsoluteUrl(article.href),
+        url: canonicalUrl(article.href),
         headline: article.title,
         ...(article.description ? { description: article.description } : {}),
         datePublished: article.date,
@@ -63,7 +63,7 @@ export function createComparisonItemListNode(
                 "@type": "Person",
                 "@id": authorPersonId(article.authorProfile),
                 name: article.authorProfile.name,
-                url: toAbsoluteUrl(`/authors/${article.authorProfile.slug}`),
+                url: canonicalUrl(`/authors/${article.authorProfile.slug}`),
               },
             }
           : article.author

@@ -6,6 +6,11 @@ import { TranslationNotice } from "./TranslationNotice";
 interface RouteBodyProps {
   /** Path of the rendered route without base path, e.g. `/pricing`. */
   readonly path: string;
+  /**
+   * Whether the page has the fixed toolbar of a document (`DocsToolbar`)
+   * above its body. The notice then keeps the distance the first heading has.
+   */
+  readonly belowToolbar?: boolean;
   readonly children: ReactNode;
 }
 
@@ -17,13 +22,17 @@ interface RouteBodyProps {
  * wraps exactly one element. Around several children of another element it
  * would regroup them in the React payload and change the English page.
  */
-export function RouteBody({ path, children }: RouteBodyProps) {
+export function RouteBody({
+  path,
+  belowToolbar = false,
+  children,
+}: RouteBodyProps) {
   if (isTranslated(path)) {
     return children;
   }
   return (
     <>
-      <TranslationNotice path={path} />
+      <TranslationNotice path={path} belowToolbar={belowToolbar} />
       <div
         lang={LOCALES[DEFAULT_LOCALE].languageTag}
         className="contents"

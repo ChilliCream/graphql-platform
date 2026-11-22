@@ -1,0 +1,56 @@
+export default {
+  free: {
+    name: "Free",
+    tagline: "Shared cloud, fully managed.",
+    features: {
+      cloud: "Shared multi-tenant cloud",
+      schemas: "Schemas & environments included",
+      operations: "1M operations / month",
+      ingest: "2 GB ingest / month",
+      retention: "3-day log & trace retention",
+      support: "Community support",
+    },
+    cta: "Start Nitro for Free",
+  },
+  payg: {
+    name: "Pay as you go",
+    tagline: "Shared cloud, usage based.",
+    priceNote: "per month",
+    features: {
+      cloud: "Shared multi-tenant cloud",
+      operations: "5M operations included, then $2 / million",
+      ingest: "2 GB ingest per 1M ops, then $1.15 / GB",
+      retention: "60-day log & trace retention",
+      support: "Email support",
+    },
+    cta: "Start Nitro for Free",
+  },
+  dedicated: {
+    name: "Dedicated",
+    tagline: "Single-tenant, volume based.",
+    price: "From $400",
+    priceNote: "per month",
+    features: {
+      cloud: "Single-tenant cloud or BYOC",
+      pricing: "Priced by instance size",
+      retention: "Configurable retention",
+      networking: "Private networking",
+      access: "SSO, audit log, role-based access",
+    },
+    cta: "Discuss Dedicated",
+    popularLabel: "Dedicated Deployment",
+  },
+  self: {
+    name: "Self-Hosted",
+    tagline: "Your infrastructure.",
+    price: "Custom",
+    features: {
+      infrastructure: "Run on your own infrastructure",
+      airGapped: "Air-gapped & on-prem supported",
+      retention: "Configurable retention",
+      support: "Priority engineering support",
+      releases: "Long-term release channel",
+    },
+    cta: "Discuss Self-Hosted",
+  },
+};

@@ -1,0 +1,123 @@
+// sourceHash: f59b21f61a1d2b19
+import type source from "./CompareTable.strings";
+
+export default {
+  eyebrow: "方案对比",
+  heading: "对比 Nitro 的方案、用量和部署方式",
+  plans: {
+    title: "方案与用量",
+    monthlyPrice: {
+      label: "月费",
+      payg: "$20 / 月",
+      dedicated: "$400 / 月起",
+      self: "定制报价",
+    },
+    deploymentModel: {
+      label: "部署模式",
+      shared: "多租户云",
+      dedicated: "单租户云或 BYOC",
+      self: "你的基础设施",
+    },
+    operations: {
+      label: "每月包含的操作数",
+      payg: "500 万次，超出部分每 100 万次 $2",
+      dedicated: "按规模而定",
+      self: "不计量",
+    },
+    ingest: {
+      label: "包含的数据摄取量",
+      payg: "每 100 万次操作 2 GB，超出部分每 GB $1.15",
+      dedicated: "按规模而定",
+      self: "不计量",
+    },
+    retention: {
+      label: "数据保留期",
+      free: "3 天",
+      payg: "60 天",
+      configurable: "可配置",
+    },
+    pricingModel: {
+      label: "定价模式",
+      free: "免费，有上限",
+      payg: "按用量计费",
+      dedicated: "按规模定价",
+      self: "你的基础设施",
+    },
+  },
+  gateway: {
+    title: "网关与服务器",
+    oauth: "OAuth 2.0 和 OpenID Connect",
+    authorization: "授权策略与角色",
+    rateLimiting: "限流",
+    caching: "响应缓存",
+    subscriptions: "实时订阅",
+    federation: "GraphQL Federation",
+    middleware: "自定义中间件与插件",
+  },
+  lifecycle: {
+    title: "Schema 生命周期",
+    schemaRegistry: "Schema 注册表，含历史记录与回滚",
+    clientRegistry: "客户端注册表",
+    classification: "破坏性变更分类",
+    checks: "CI 中的 schema 与客户端检查",
+    promotion: "带审批关卡的阶段晋升",
+    orchestration: "Fusion 部署编排",
+    aspire: ".NET Aspire 集成",
+  },
+  observability: {
+    title: "可观测性",
+    telemetry: "原生支持 OpenTelemetry 的追踪、指标和日志",
+    operations: "操作洞察",
+    clients: "按客户端跟踪",
+    resolvers: "解析器级洞察",
+    tracing: "跨 Fusion 子图的分布式追踪",
+    monitoring: "任意 .NET 服务的服务监控",
+    reporting: "操作报告",
+  },
+  delivery: {
+    title: "运维与交付",
+    persistedOperations: "强制执行持久化操作 / 可信操作",
+    costAnalysis: "查询成本分析",
+    requestLimits: "请求限制",
+    auditLog: "部署审计日志",
+    rollback: "重新发布早期标签即可回滚",
+    distributionCache: "持久化操作分发缓存",
+  },
+  security: {
+    title: "安全与访问控制",
+    roles: "角色与按阶段划分的发布权限",
+    sso: "SSO",
+    auditLog: "审计日志",
+    apiKeys: "API 密钥和 PAT",
+  },
+  developer: {
+    title: "开发者体验",
+    ide: {
+      label: "内置 GraphQL IDE",
+      endpoint: "由你的端点提供",
+    },
+    mcp: "MCP 适配器",
+    openApi: "OpenAPI 适配器",
+  },
+  support: {
+    title: "支持",
+    channel: {
+      label: "支持渠道",
+      free: "社区",
+      payg: "邮件",
+      dedicated: "邮件 + 专属聊天",
+      self: "优先工程支持",
+    },
+    releases: {
+      label: "发布通道",
+      continuous: "持续发布",
+      self: "长期发布通道",
+    },
+    onboarding: {
+      label: "上手引导与培训",
+      community: "文档与社区",
+      dedicated: "引导式上手",
+      self: "定制培训",
+    },
+  },
+} satisfies typeof source;

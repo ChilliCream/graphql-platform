@@ -3,6 +3,7 @@
 import { Children, isValidElement, type FC, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { Tab, Tabs } from "@/src/design-system/Tabs";
+import strings from "./ExampleTabs.strings";
 
 type ExampleTabKind = "implementation" | "code" | "schema";
 
@@ -21,9 +22,9 @@ export const Schema: FC<ExampleTabMarkerProps> = () => null;
 export const ExampleCode = Code;
 
 const LABELS = new Map<ExampleTabKind, string>([
-  ["implementation", "Implementation-first"],
-  ["code", "Code-first"],
-  ["schema", "Schema-first"],
+  ["implementation", strings.implementation],
+  ["code", strings.code],
+  ["schema", strings.schema],
 ]);
 
 const ORDER: ExampleTabKind[] = ["implementation", "code", "schema"];

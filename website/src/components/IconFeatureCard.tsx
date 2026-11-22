@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import { Card } from "@/src/design-system/Card";
 import { Eyebrow } from "@/src/design-system/Eyebrow";
+import { textLanguage } from "@/src/i18n/locale";
 
 interface IconFeatureCardProps {
   readonly icon: ReactElement;
@@ -50,19 +51,30 @@ export function IconFeatureCard({
             {icon}
           </span>
           <div>
-            <h3 className="font-heading text-cc-heading text-lg font-semibold">
+            <h3
+              className="font-heading text-cc-heading text-lg font-semibold"
+              {...textLanguage(title)}
+            >
               {title}
             </h3>
             {subtitle && (
-              <Eyebrow as="span" size="2xs">
+              <Eyebrow as="span" size="2xs" {...textLanguage(subtitle)}>
                 {subtitle}
               </Eyebrow>
             )}
           </div>
         </div>
-        <p className="text-cc-ink text-sm leading-relaxed">{copy}</p>
+        <p
+          className="text-cc-ink text-sm leading-relaxed"
+          {...textLanguage(copy)}
+        >
+          {copy}
+        </p>
         {footnote && (
-          <p className="text-cc-ink-dim mt-auto text-xs leading-relaxed italic">
+          <p
+            className="text-cc-ink-dim mt-auto text-xs leading-relaxed italic"
+            {...textLanguage(footnote)}
+          >
             {footnote}
           </p>
         )}
@@ -81,7 +93,7 @@ export function IconFeatureCard({
       }`}
     >
       {eyebrow && (
-        <Eyebrow as="div" size="2xs" color="ink-dim">
+        <Eyebrow as="div" size="2xs" color="ink-dim" {...textLanguage(eyebrow)}>
           {eyebrow}
         </Eyebrow>
       )}
@@ -92,12 +104,21 @@ export function IconFeatureCard({
         className={`font-heading text-cc-heading font-semibold ${
           size === "lg" ? "text-xl" : "text-base"
         }`}
+        {...textLanguage(title)}
       >
         {title}
       </Heading>
-      <p className="text-cc-ink text-sm leading-relaxed">{copy}</p>
+      <p
+        className="text-cc-ink text-sm leading-relaxed"
+        {...textLanguage(copy)}
+      >
+        {copy}
+      </p>
       {footnote && (
-        <p className="text-cc-ink-dim mt-auto text-xs leading-relaxed italic">
+        <p
+          className="text-cc-ink-dim mt-auto text-xs leading-relaxed italic"
+          {...textLanguage(footnote)}
+        >
           {footnote}
         </p>
       )}

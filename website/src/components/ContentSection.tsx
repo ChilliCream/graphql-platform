@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Picture } from "@/src/design-system/Picture";
+import { textLanguage } from "@/src/i18n/locale";
 
 interface ContentSectionProps {
   title: ReactNode;
@@ -9,6 +10,14 @@ interface ContentSectionProps {
   imageAlt?: string;
   imageMaxWidth?: number;
   imagePosition?: "left" | "right" | "bottom";
+}
+
+/**
+ * The `lang` attribute of the element that renders a text of the header. A
+ * text that is given as markup carries the language of its parts itself.
+ */
+function language(text: ReactNode): { lang?: string } {
+  return typeof text === "string" ? textLanguage(text) : {};
 }
 
 function resolveImage(
@@ -82,10 +91,18 @@ export function ContentSection({
 function ContentHeader({ title, text }: { title: ReactNode; text: ReactNode }) {
   return (
     <>
-      <h2 className="text-cc-ink text-3xl font-semibold tracking-tight sm:text-4xl">
+      <h2
+        className="text-cc-ink text-3xl font-semibold tracking-tight sm:text-4xl"
+        {...language(title)}
+      >
         {title}
       </h2>
-      <div className="text-cc-ink-dim mt-4 text-base sm:text-lg">{text}</div>
+      <div
+        className="text-cc-ink-dim mt-4 text-base sm:text-lg"
+        {...language(text)}
+      >
+        {text}
+      </div>
     </>
   );
 }

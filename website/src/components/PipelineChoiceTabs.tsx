@@ -2,6 +2,9 @@ import { Children, isValidElement, type FC, type ReactNode } from "react";
 import { Tab, Tabs } from "@/src/design-system/Tabs";
 import { Admonition } from "@/src/design-system/Admonition";
 import { Link } from "@/src/design-system/Link";
+import { textLanguage } from "@/src/i18n/locale";
+import { Rich } from "@/src/i18n/Rich";
+import strings from "./PipelineChoiceTabs.strings";
 
 type WithChildren = { children?: ReactNode };
 
@@ -10,9 +13,9 @@ const AzureDevOps: FC<WithChildren> = () => null;
 const CLI: FC<WithChildren> = () => null;
 
 const LABELS = new Map<unknown, string>([
-  [GitHubAction, "GitHub Actions"],
-  [AzureDevOps, "Azure DevOps"],
-  [CLI, "CLI"],
+  [GitHubAction, strings.gitHubActions],
+  [AzureDevOps, strings.azureDevOps],
+  [CLI, strings.cli],
 ]);
 
 const ORDER = [GitHubAction, AzureDevOps, CLI];
@@ -23,17 +26,22 @@ const ORDER = [GitHubAction, AzureDevOps, CLI];
 // note without repeating it in the docs.
 const AzureDevOpsNote: FC = () => (
   <Admonition kind="note">
-    <p>
-      Install the{" "}
-      <Link href="https://marketplace.visualstudio.com/items?itemName=ChilliCream.nitro-azure-pipelines-tasks">
-        Nitro Azure Pipelines Tasks
-      </Link>{" "}
-      extension into your Azure DevOps organization before using these tasks,
-      then configure authentication as described in the{" "}
-      <Link href="https://github.com/ChilliCream/nitro-azure-pipelines-tasks/tree/main#authentication">
-        authentication guide
-      </Link>
-      .
+    <p {...textLanguage(strings.azureDevOpsNote)}>
+      <Rich
+        text={strings.azureDevOpsNote}
+        tags={{
+          extension: (children) => (
+            <Link href="https://marketplace.visualstudio.com/items?itemName=ChilliCream.nitro-azure-pipelines-tasks">
+              {children}
+            </Link>
+          ),
+          guide: (children) => (
+            <Link href="https://github.com/ChilliCream/nitro-azure-pipelines-tasks/tree/main#authentication">
+              {children}
+            </Link>
+          ),
+        }}
+      />
     </p>
   </Admonition>
 );

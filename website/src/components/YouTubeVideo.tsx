@@ -45,7 +45,7 @@ export function YouTubeVideo({
   className = "my-6 rounded-md",
 }: YouTubeVideoProps) {
   if (!ID_RE.test(videoId)) {
-    return <BrokenMedia message="This video couldn't be loaded." />;
+    return <BrokenMedia message={strings.broken} />;
   }
 
   const poster = (

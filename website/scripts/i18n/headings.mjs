@@ -233,3 +233,115 @@ export async function resolveLinks(
     ...(node.data?.destination ? { destination: node.data.destination } : {}),
   }));
 }
+
+/**
+ * @typedef {object} Block A block of a Markdown body.
+ * @property {string} label What the block is, in words: `a level 2 heading`,
+ *   `a list of 3 items`, `a table of 4 rows and 2 columns`.
+ * @property {number} depth How deep the block is nested in lists, quotes and
+ *   components.
+ * @property {number} line Line of the body the block starts at, from 1.
+ */
+
+/**
+ * @typedef {object} Structure What a translation keeps of its source.
+ * @property {Block[]} blocks The blocks in document order.
+ * @property {{ text: string, line: number }[]} code The fenced code blocks
+ *   with their info string, as they are written.
+ * @property {string[]} targets The targets of links, images and reference
+ *   definitions, as they are written.
+ * @property {string[]} components The MDX components with their attributes.
+ */
+
+const ADMONITION = /^\[!([A-Za-z]+)\]/;
+
+/**
+ * The structure of a Markdown body without frontmatter: its blocks, its code
+ * blocks, its link targets and its MDX components. A translation that is in
+ * line with its source has the same.
+ *
+ * @param {string} body
+ * @returns {Promise<Structure>}
+ */
+export async function listStructure(body) {
+  /** @type {Structure} */
+  const structure = { blocks: [], code: [], targets: [], components: [] };
+  const { text, toSource } = withoutComments(body);
+  const lineOf = (node) =>
+    body.slice(0, toSource(node.position.start.offset)).split("\n").length;
+  const attribute = (entry) =>
+    entry.type === "mdxJsxExpressionAttribute"
+      ? `{${entry.value}}`
+      : entry.value === null || entry.value === undefined
+        ? entry.name
+        : `${entry.name}=${typeof entry.value === "string" ? JSON.stringify(entry.value) : `{${entry.value.value}}`}`;
+  const visit = (node, depth) => {
+    const block = (label) =>
+      structure.blocks.push({ label, depth, line: lineOf(node) });
+    let inner = depth;
+    switch (node.type) {
+      case "heading":
+        block(`a level ${node.depth} heading`);
+        break;
+      case "paragraph":
+        block("a paragraph");
+        break;
+      case "thematicBreak":
+        block("a divider");
+        break;
+      case "code":
+        block("a code block");
+        structure.code.push({
+          text: text.slice(
+            node.position.start.offset,
+            node.position.end.offset,
+          ),
+          line: lineOf(node),
+        });
+        break;
+      case "list":
+        block(
+          `${node.ordered ? "a numbered" : "a"} list of ${node.children.length} item(s)`,
+        );
+        inner = depth + 1;
+        break;
+      case "table":
+        block(
+          `a table of ${node.children.length} row(s) and ${node.children[0]?.children.length ?? 0} column(s)`,
+        );
+        break;
+      case "blockquote": {
+        const first = node.children[0]?.children?.[0];
+        const keyword =
+          first?.type === "text"
+            ? ADMONITION.exec(first.value)?.[1]
+            : undefined;
+        block(keyword ? `an admonition [!${keyword}]` : "a quote");
+        inner = depth + 1;
+        break;
+      }
+      case "mdxjsEsm":
+        block("an import or export");
+        break;
+      case "mdxJsxFlowElement":
+      case "mdxJsxTextElement": {
+        const tag = `<${[node.name ?? "", ...node.attributes.map(attribute)].join(" ")}>`;
+        structure.components.push(tag);
+        if (node.type === "mdxJsxFlowElement") {
+          block(`the component <${node.name ?? ""}>`);
+          inner = depth + 1;
+        }
+        break;
+      }
+      case "link":
+      case "image":
+      case "definition":
+        structure.targets.push(node.url);
+        break;
+    }
+    node.children?.forEach((child) => visit(child, inner));
+  };
+  const capture = () => (tree) => visit(tree, 0);
+  await compile(body, [remarkGfm, capture]);
+  return structure;
+}

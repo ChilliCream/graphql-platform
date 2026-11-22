@@ -8,6 +8,7 @@ import {
   schemaId,
   schemaRef,
 } from "@/src/helpers/structuredData";
+import { canonicalUrl } from "@/src/i18n/translated";
 
 export const NITRO_PRODUCT_ID = schemaId("/products/nitro", "product");
 export const NITRO_OFFER_CATALOG_ID = schemaId("/pricing", "offers");
@@ -54,7 +55,7 @@ export function createNitroProductNode(
     "@id": NITRO_PRODUCT_ID,
     name: "Nitro",
     description,
-    url: toAbsoluteUrl("/products/nitro"),
+    url: canonicalUrl("/products/nitro"),
     image: toAbsoluteUrl("/images/nitro/nitro-app.png"),
     category: [
       "GraphQL observability and API operations platform",
@@ -71,13 +72,14 @@ export function createNitroProductNode(
 }
 
 export function createNitroOfferCatalogNode(
+  name: string,
   offers: readonly JsonLdNode[],
 ): JsonLdNode {
   return {
     "@type": "OfferCatalog",
     "@id": NITRO_OFFER_CATALOG_ID,
-    name: "Nitro plans and deployment options",
-    url: toAbsoluteUrl("/pricing"),
+    name,
+    url: canonicalUrl("/pricing"),
     itemListElement: offers.map((offer) => schemaRef(offer["@id"]!)),
   };
 }

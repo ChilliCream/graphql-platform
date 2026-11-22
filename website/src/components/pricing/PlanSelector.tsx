@@ -1,6 +1,8 @@
 import { Offering } from "@/src/components/Offering";
 import { OfferingGrid } from "@/src/components/OfferingGrid";
 import { TIERS } from "@/src/components/pricing/pricingData";
+import { textLanguage } from "@/src/i18n/locale";
+import strings from "./PlanSelector.strings";
 
 /**
  * The pricing plan selector: all four tiers rendered as `Offering` cards (the
@@ -11,8 +13,12 @@ import { TIERS } from "@/src/components/pricing/pricingData";
 export function PlanSelector() {
   return (
     <section aria-labelledby="plans-heading" className="pb-4">
-      <h2 id="plans-heading" className="sr-only">
-        Nitro pricing plans
+      <h2
+        id="plans-heading"
+        className="sr-only"
+        {...textLanguage(strings.heading)}
+      >
+        {strings.heading}
       </h2>
       <OfferingGrid columns="sm:grid-cols-2 lg:grid-cols-4">
         {TIERS.map((tier) => (

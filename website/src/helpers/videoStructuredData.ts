@@ -8,6 +8,7 @@ import {
   type JsonLdNode,
 } from "@/src/helpers/structuredData";
 import { videoPosterUrl, type VideoSummary } from "@/src/helpers/videos";
+import { canonicalUrl } from "@/src/i18n/translated";
 
 export const VIDEOS_DESCRIPTION =
   "Hands-on ChilliCream TV episodes on GraphQL and .NET with Hot Chocolate, Fusion, Nitro, Mocha, and Strawberry Shake, from the team that builds them.";
@@ -39,7 +40,7 @@ export function createVideoObjectNode(video: VideoSummary): JsonLdNode {
   return {
     "@type": "VideoObject",
     "@id": videoObjectId(video),
-    url: toAbsoluteUrl(video.href),
+    url: canonicalUrl(video.href),
     name: video.title,
     description: video.description,
     thumbnailUrl: [toAbsoluteUrl(videoPosterUrl(video.youtubeId))],
@@ -71,11 +72,11 @@ export function createVideoItemListNode(
     itemListElement: videos.map((video, index) => ({
       "@type": "ListItem",
       position: index + 1,
-      url: toAbsoluteUrl(video.href),
+      url: canonicalUrl(video.href),
       item: {
         "@type": "VideoObject",
         "@id": videoObjectId(video),
-        url: toAbsoluteUrl(video.href),
+        url: canonicalUrl(video.href),
         name: video.title,
         description: video.description,
         thumbnailUrl: [toAbsoluteUrl(videoPosterUrl(video.youtubeId))],

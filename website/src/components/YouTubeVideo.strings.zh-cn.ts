@@ -1,6 +1,7 @@
-// sourceHash: c64c478e3813d3f6
+// sourceHash: 2c114cfdd931155b
 import type source from "./YouTubeVideo.strings";
 
 export default {
   watch: "在 YouTube 上观看",
+  broken: "无法加载此视频。",
 } satisfies typeof source;

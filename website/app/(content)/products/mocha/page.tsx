@@ -1,6 +1,5 @@
 import { PageStructuredData } from "@/src/components/PageStructuredData";
 import { pageMetadata } from "@/src/helpers/pageMetadata";
-import { toAbsoluteUrl } from "@/src/helpers/siteUrl";
 import {
   MESSAGING_GROUP,
   ORGANIZATION_ID,
@@ -10,6 +9,7 @@ import {
 
 import { ClientPage } from "./ClientPage";
 import { RouteBody } from "@/src/i18n/RouteBody";
+import { canonicalUrl } from "@/src/i18n/translated";
 
 const PAGE = {
   title: "Mocha: Messaging Framework for .NET",
@@ -33,7 +33,7 @@ const SOFTWARE = {
   "@id": SOFTWARE_ID,
   name: "Mocha",
   description: PAGE.description,
-  url: toAbsoluteUrl(PAGE.path),
+  url: canonicalUrl(PAGE.path),
   codeRepository: "https://github.com/ChilliCream/graphql-platform",
   programmingLanguage: {
     "@type": "ComputerLanguage",

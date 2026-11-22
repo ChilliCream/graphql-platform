@@ -4,6 +4,7 @@ import { CheckListItem } from "@/src/components/CheckListItem";
 import { HighlightCard } from "@/src/components/HighlightCard";
 import { OutlineButton, SolidButton } from "@/src/design-system/Button";
 import { Eyebrow } from "@/src/design-system/Eyebrow";
+import { textLanguage } from "@/src/i18n/locale";
 
 type PerkAccent = "accent" | "violet" | "coral";
 
@@ -80,6 +81,7 @@ export function PerkCard({
       {tag && (
         <span
           className={`font-mono text-xs font-semibold tracking-[0.2em] ${accentText}`}
+          {...textLanguage(tag)}
         >
           {tag}
         </span>
@@ -87,11 +89,17 @@ export function PerkCard({
 
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-2">
-          <h3 className="font-heading text-cc-heading text-h4 font-semibold">
+          <h3
+            className="font-heading text-cc-heading text-h4 font-semibold"
+            {...textLanguage(title)}
+          >
             {title}
           </h3>
           {subtitle && (
-            <p className="text-cc-ink-dim text-sm leading-relaxed">
+            <p
+              className="text-cc-ink-dim text-sm leading-relaxed"
+              {...textLanguage(subtitle)}
+            >
               {subtitle}
             </p>
           )}
@@ -103,20 +111,39 @@ export function PerkCard({
         )}
       </div>
 
-      {intro && <p className="text-cc-ink text-sm leading-relaxed">{intro}</p>}
+      {intro && (
+        <p
+          className="text-cc-ink text-sm leading-relaxed"
+          {...textLanguage(intro)}
+        >
+          {intro}
+        </p>
+      )}
 
       <div className="flex h-full flex-col gap-5">
-        {listLabel && <Eyebrow size="2xs">{listLabel}</Eyebrow>}
+        {listLabel && (
+          <Eyebrow size="2xs" {...textLanguage(listLabel)}>
+            {listLabel}
+          </Eyebrow>
+        )}
         <ul className="flex flex-1 flex-col gap-2">
           {items.map((item) => (
-            <CheckListItem key={item} iconClassName={accentText}>
+            <CheckListItem
+              key={item}
+              iconClassName={accentText}
+              {...textLanguage(item)}
+            >
               {item}
             </CheckListItem>
           ))}
         </ul>
 
         {cta && (
-          <CtaButton href={cta.href} className="w-full">
+          <CtaButton
+            href={cta.href}
+            className="w-full"
+            {...textLanguage(cta.label)}
+          >
             {cta.label}
           </CtaButton>
         )}

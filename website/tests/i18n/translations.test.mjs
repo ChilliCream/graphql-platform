@@ -1071,7 +1071,8 @@ test("the translations in the repository answer for both kinds of route", () => 
   const translated = (route) => isTranslatedRoute(route, "zh-cn", WEBSITE_ROOT);
 
   assert.equal(translated("/services/support/thank-you"), true);
-  assert.equal(translated("/pricing"), false);
+  assert.equal(translated("/pricing"), true);
+  assert.equal(translated("/help"), false);
   assert.equal(translated("/docs/nitro/workspaces"), true);
   assert.equal(translated("/docs/nitro/cli/login"), true);
   assert.equal(translated("/docs/nitro"), false);

@@ -1,6 +1,5 @@
 import { PageStructuredData } from "@/src/components/PageStructuredData";
 import { pageMetadata } from "@/src/helpers/pageMetadata";
-import { toAbsoluteUrl } from "@/src/helpers/siteUrl";
 import {
   FEDERATION_PLATFORM_GROUP,
   ORGANIZATION_ID,
@@ -10,6 +9,7 @@ import {
 
 import { FusionPage } from "./FusionPage";
 import { RouteBody } from "@/src/i18n/RouteBody";
+import { canonicalUrl } from "@/src/i18n/translated";
 
 const PAGE = {
   title: "Fusion: GraphQL Federation Router (Gateway)",
@@ -46,7 +46,7 @@ const SOFTWARE = {
     "Apollo Federation router",
     "Apollo Federation gateway",
   ],
-  url: toAbsoluteUrl(PAGE.path),
+  url: canonicalUrl(PAGE.path),
   codeRepository: "https://github.com/ChilliCream/graphql-platform",
   programmingLanguage: {
     "@type": "ComputerLanguage",

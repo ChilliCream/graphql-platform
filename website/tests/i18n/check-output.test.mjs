@@ -834,6 +834,42 @@ test("structured data of a page needs a page node with a language and the canoni
   ]);
 });
 
+test("a node of the structured data names the page of its @id on one site", async () => {
+  const english = `${ENGLISH_URL}/pricing`;
+  const problems = await checkOutput(
+    project({
+      ...PREFIXED_OUTPUT,
+      "out/zh-cn/pricing.html": untranslatedPage(english, {
+        graph: [
+          { "@id": `${english}#webpage`, url: english, inLanguage: "en" },
+          // The url of another page, and of the same page on the same site.
+          {
+            "@id": `${english}#offer`,
+            url: `${PREFIXED_URL}/blog`,
+            itemOffered: { "@id": `${english}#product`, url: english },
+          },
+          {
+            "@id": `${english}#service`,
+            url: `${PREFIXED_URL}/pricing`,
+            provider: {
+              "@id": `${ENGLISH_URL}/blog#blog`,
+              url: `${PREFIXED_URL}/blog`,
+            },
+          },
+        ],
+      }),
+    }),
+    PREFIXED,
+  );
+
+  const message = (url, id) =>
+    `/pricing: the page has the url "${url}" on the node ${id} of its structured data, which is the page of that @id on the other site. Build the url of a route with canonicalUrl(), as schemaId() does.`;
+  assert.deepEqual(problems, [
+    message(`${PREFIXED_URL}/pricing`, `${english}#service`),
+    message(`${PREFIXED_URL}/blog`, `${ENGLISH_URL}/blog#blog`),
+  ]);
+});
+
 test("the client JavaScript of each site ships the strings of its own locale only", async () => {
   const problems = (files) =>
     checkOutput(project({ ...PREFIXED_OUTPUT, ...files }), PREFIXED);
