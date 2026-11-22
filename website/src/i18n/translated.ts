@@ -1,9 +1,13 @@
 import "server-only";
 import fs from "node:fs";
 import path from "node:path";
-import { DEFAULT_LOCALE, LOCALES } from "./config.mjs";
-import { LANGUAGE_TAG, languageAttribute, LOCALE } from "./locale";
-import { isTranslatedRoute, translatedContentFile } from "./translations.mjs";
+import { DEFAULT_LOCALE, LOCALES, pageUrl } from "./config.mjs";
+import { LANGUAGE_TAG, languageAttribute, LOCALE, SITE } from "./locale";
+import {
+  canonicalTarget,
+  isTranslatedRoute,
+  translatedContentFile,
+} from "./translations.mjs";
 
 /**
  * Whether this build renders the route in its own language. Always true in
@@ -12,6 +16,29 @@ import { isTranslatedRoute, translatedContentFile } from "./translations.mjs";
  */
 export function isTranslated(routePath: string): boolean {
   return isTranslatedRoute(routePath, LOCALE, process.cwd());
+}
+
+/**
+ * Absolute URL of the page a route consolidates to in this build: the
+ * English page for a route that is not translated, the page of this build's
+ * site otherwise. The canonical link and the structured data of a page both
+ * name it. `canonicalPath` is the route the page consolidates to in the
+ * English site and defaults to the route itself.
+ */
+export function canonicalUrl(
+  routePath: string,
+  canonicalPath = routePath,
+): string {
+  const target = canonicalTarget(
+    routePath,
+    canonicalPath,
+    LOCALE,
+    process.cwd(),
+  );
+  return pageUrl(
+    target.path,
+    target.locale === LOCALE ? SITE.url : SITE.urls.en,
+  );
 }
 
 /**

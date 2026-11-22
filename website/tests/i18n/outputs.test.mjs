@@ -16,6 +16,7 @@ import {
   devEnvironment,
   devPorts,
   finishPrefixedSite,
+  partialBuildProblem,
   removeObsoleteOutput,
 } from "../../scripts/i18n/outputs.mjs";
 
@@ -221,6 +222,8 @@ test("an origin lists the sitemaps of the published sites it serves", () => {
 test("a site under a prefix keeps its pages and loses what the origin serves", () => {
   const root = project({
     "public/images/a.png": "",
+    "public/images/nested/b.png": "",
+    "public/resources/icon.png": "",
     [`public/${KEY_FILE}`]: "",
     "public/.DS_Store": "",
     "out/index.html": "",
@@ -228,6 +231,12 @@ test("a site under a prefix keeps its pages and loses what the origin serves", (
     "out/zh-cn/index.html": "",
     "out/zh-cn/_next/static/a.js": "",
     "out/zh-cn/images/a.png": "",
+    "out/zh-cn/images/nested/b.png": "",
+    // `/resources` is a route as well as a directory of public/.
+    "out/zh-cn/resources.html": "",
+    "out/zh-cn/resources/icon.png": "",
+    "out/zh-cn/resources/opengraph-image-1a2b3c": "",
+    "out/zh-cn/resources/__next._tree.txt": "",
     [`out/zh-cn/${KEY_FILE}`]: "",
     "out/zh-cn/.DS_Store": "",
     "out/zh-cn/robots.txt": "",
@@ -242,6 +251,9 @@ test("a site under a prefix keeps its pages and loses what the origin serves", (
     "sitemap-zh-cn.xml",
     "zh-cn/_next/static/a.js",
     "zh-cn/index.html",
+    "zh-cn/resources.html",
+    "zh-cn/resources/__next._tree.txt",
+    "zh-cn/resources/opengraph-image-1a2b3c",
   ]);
 });
 
@@ -267,6 +279,52 @@ test("a file at the top of public/ that is not listed as shared stops the build"
     message:
       "public/key.txt is not listed in SHARED_PUBLIC_FILES (src/i18n/config.mjs). Add it, so URLs into it resolve at the root of the origin.",
   });
+});
+
+test("a locale is built on its own only with the settings of the English site in out/", () => {
+  const english = (switcher) =>
+    project({
+      "out/index.html":
+        '<html lang="en"><head><link rel="canonical" href="https://chillicream.com"/></head><body>' +
+        (switcher
+          ? `<a data-language-switcher="true" href="${switcher}" hrefLang="zh-CN" lang="zh-CN">简体中文</a>`
+          : "") +
+        "</body></html>",
+    });
+  const off = resolveSite({ siteUrl: "https://chillicream.com" }).urls;
+  const problem = (switcher, urls) =>
+    partialBuildProblem(english(switcher), "zh-cn", urls);
+
+  assert.equal(problem("https://chillicream.com/zh-cn", PREFIXED.urls), null);
+  assert.equal(problem("https://chillicream.cn/", STANDALONE.urls), null);
+  assert.equal(problem(null, off), null);
+  // Without an English site there is nothing to be out of step with.
+  assert.equal(partialBuildProblem(project({}), "zh-cn", PREFIXED.urls), null);
+
+  // Chinese turned on after an English build without it, turned off after
+  // one with it, and moved to another origin.
+  assert.equal(
+    problem(null, PREFIXED.urls),
+    'The English site in out/ was built for the English site at https://chillicream.com and no "zh-cn" site. ' +
+      'This build is configured for the English site at https://chillicream.com and the "zh-cn" site at https://chillicream.com/zh-cn. ' +
+      "Its pages would advertise a site that does not exist, or none where one does. " +
+      "Run the full build to change what is published or where: npm run build",
+  );
+  assert.match(
+    problem("https://chillicream.com/zh-cn", off),
+    /was built for the English site at https:\/\/chillicream\.com and the "zh-cn" site at https:\/\/chillicream\.com\/zh-cn\. This build is configured for the English site at https:\/\/chillicream\.com and no "zh-cn" site\./,
+  );
+  assert.match(
+    problem("https://chillicream.com/zh-cn", STANDALONE.urls),
+    /configured for the English site at https:\/\/chillicream\.com and the "zh-cn" site at https:\/\/chillicream\.cn\./,
+  );
+  assert.match(
+    problem("https://chillicream.com/zh-cn", {
+      ...PREFIXED.urls,
+      en: "https://preview.example",
+    }),
+    /configured for the English site at https:\/\/preview\.example/,
+  );
 });
 
 test("output of a layout that is no longer configured is removed", () => {

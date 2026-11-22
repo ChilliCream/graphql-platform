@@ -168,7 +168,7 @@ builder
     .AddMongoDbPagingProviders();
 ```
 
-[Learn more about pagination providers](../pagination.md#providers)
+[Learn more about pagination providers](../pagination.md)
 
 ## Cursor Pagination
 

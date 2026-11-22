@@ -216,9 +216,64 @@ test("a string set with a value that is not a string is malformed", async () => 
     }),
     {
       file: STRING_SET,
-      message: `"title" is not a string.${SYNC}`,
+      message:
+        '"title" is not a string literal. A value is a string or an object of strings. Use one key per item in place of an array.',
     },
   );
+});
+
+test("an English string set is a tree of string literals, with or without a translation", async () => {
+  const errors = async (body) =>
+    (await check({ "src/components/Hero.strings.ts": body })).errors;
+  const file = "src/components/Hero.strings.ts";
+  const rule =
+    "A value is a string or an object of strings. Use one key per item in place of an array.";
+
+  assert.deepEqual(
+    await errors(
+      'export default {\n  title: "Title",\n  "nav.home": { label: `Home` },\n};\n',
+    ),
+    [],
+  );
+  assert.deepEqual(
+    await errors('export default {\n  items: ["One", "Two"],\n};\n'),
+    [{ file, message: `"items" is an array. ${rule}` }],
+  );
+  assert.deepEqual(
+    await errors(
+      'export default {\n  nav: { count: 3, title: "Title" },\n};\n',
+    ),
+    [{ file, message: `"nav.count" is not a string literal. ${rule}` }],
+  );
+  assert.deepEqual(
+    await errors(
+      'const year = "2026";\nexport default {\n  title: `Since ${year}`,\n};\n',
+    ),
+    [
+      {
+        file,
+        message:
+          "A string set is one `export default { ... }` and nothing else: no other statement, and no import except the type of its source.",
+      },
+    ],
+  );
+  assert.deepEqual(
+    await errors('const title = "Title";\nexport default { title };\n'),
+    [
+      {
+        file,
+        message:
+          "A string set is one `export default { ... }` and nothing else: no other statement, and no import except the type of its source.",
+      },
+    ],
+  );
+  assert.deepEqual(await errors("export default { ...{} };\n"), [
+    {
+      file,
+      message:
+        "The string set has a member that is not a `key: value` property with a literal key.",
+    },
+  ]);
 });
 
 test("a string that loses a placeholder or nests tags differently is malformed", async () => {
@@ -626,6 +681,43 @@ for (const [state, hash] of [
   });
 }
 
+test("a heading without text needs an id like every other heading", async () => {
+  const translated = "# 安装 {/* #setup */}\n\n## 使用 {/* #use #usage */}\n\n";
+
+  // In the translation: an empty heading and a heading that is an image.
+  for (const heading of ["##", "## ![图](/images/a.png)"]) {
+    assert.deepEqual(
+      await problem({
+        "public/images/a.png": "",
+        [TRANSLATED_DOCUMENT]: document({ body: `${translated}${heading}\n` }),
+      }),
+      {
+        file: TRANSLATED_DOCUMENT,
+        message:
+          "A heading without text has no id. A translated heading ends with the id of its English heading, e.g. {/* #getting-started */}",
+      },
+    );
+  }
+
+  // In the English file of a translation.
+  const source = `${DOCUMENT}\n## ![Diagram](/images/a.png)\n`;
+  assert.deepEqual(
+    await problem({
+      "public/images/a.png": "",
+      "content/docs/fusion/index.md": source,
+      [TRANSLATED_DOCUMENT]: document({
+        hash: `sourceHash: "${sourceHash(source)}"`,
+        body: `${translated}## ![图](/images/a.png) {/* #diagram */}\n`,
+      }),
+    }),
+    {
+      file: "content/docs/fusion/index.md",
+      message:
+        "Has a translation, and these headings have no id: a heading without text. Run npm run i18n:pin -- content/docs/fusion/index.md",
+    },
+  );
+});
+
 test("an English file without a translation needs no heading ids", async () => {
   const report = await check({
     "content/docs/fusion/index.md": "---\ntitle: Title\n---\n\n# Setup\n",
@@ -719,6 +811,86 @@ test("a fragment of a translated link names an anchor of the page it leads to", 
       {
         file: TRANSLATED_DOCUMENT,
         message: `The link "https://chillicream.com/docs/fusion/guide#made-up" names the anchor #made-up, which the page of content/docs/fusion/guide.md does not have. ${hint}`,
+      },
+    ],
+  );
+});
+
+test("a link of an English document names an anchor of the English page, with or without a translation", async () => {
+  const guide = (links) =>
+    `---\ntitle: Guide\n---\n\n# Guide {/* #guide */}\n\n## OAuth 2.0\n\n${links}\n`;
+  const errors = async (links) =>
+    (
+      await check({
+        ...SOURCES,
+        "app/docs/[...slug]/page.tsx": "",
+        "app/(content)/pricing/page.tsx": "",
+        "content/docs/fusion/guide.md": guide(links),
+      })
+    ).errors;
+
+  // Its own anchors, those of another document, and what nothing can check.
+  assert.deepEqual(
+    await errors(
+      "[a](#oauth-2-0) [b](./index.md#usage) [c](/pricing#plans) [d](https://example.com/#x)",
+    ),
+    [],
+  );
+  assert.deepEqual(await errors("[a](#oauth-20) [b](./index.md#gone)"), [
+    {
+      file: "content/docs/fusion/guide.md",
+      message:
+        'The link "#oauth-20" names the anchor #oauth-20, which content/docs/fusion/guide.md does not have.',
+    },
+    {
+      file: "content/docs/fusion/guide.md",
+      message:
+        'The link "./index.md#gone" names the anchor #gone, which content/docs/fusion/index.md does not have.',
+    },
+  ]);
+});
+
+test("the fragment of an absolute link is checked at the page nginx redirects to", async () => {
+  const files = {
+    ...SOURCES,
+    "app/docs/[...slug]/page.tsx": "",
+    "content/docs/fusion/guide.md":
+      "---\ntitle: Guide\n---\n\n# Guide {/* #guide */}\n\n## Arguments {/* #arguments */}\n",
+    "nginx/conf.d/redirects.conf":
+      "rewrite ^/docs/fusion/old/?$ /docs/fusion/guide permanent;\n" +
+      "rewrite ^/docs/fusion/args/?$ /docs/fusion/guide#arguments permanent;\n",
+  };
+  const linking = (links) =>
+    document({
+      body: `# 安装 {/* #setup */}\n\n## 使用 {/* #use #usage */}\n\n${links}\n`,
+    });
+
+  // A fragment of the redirect replaces the one of the link.
+  assert.deepEqual(
+    (
+      await check({
+        ...files,
+        [TRANSLATED_DOCUMENT]: linking(
+          "[a](https://chillicream.com/docs/fusion/old#arguments) [b](https://chillicream.com/docs/fusion/args#made-up)",
+        ),
+      })
+    ).errors,
+    [],
+  );
+  assert.deepEqual(
+    (
+      await check({
+        ...files,
+        [TRANSLATED_DOCUMENT]: linking(
+          "[a](https://chillicream.com/docs/fusion/old#made-up)",
+        ),
+      })
+    ).errors,
+    [
+      {
+        file: TRANSLATED_DOCUMENT,
+        message:
+          'The link "https://chillicream.com/docs/fusion/old#made-up" names the anchor #made-up, which the page of content/docs/fusion/guide.md does not have. Paths are the same in both trees: repair this one in content/docs/fusion/index.md and in content-zh-cn/docs/fusion/index.md.',
       },
     ],
   );
@@ -970,7 +1142,28 @@ test("a share card that reads the title of a page with a string set fails", asyn
     {
       file: "app/pricing/opengraph-image.tsx",
       message:
-        "Reads the title of ./page, which comes from a string set and is not English in every build. Name the English title with createSectionShareCardImage.",
+        'Reads the title of ./page, which comes from a string set and is not English in every build. Import the English file with its extension (import strings from "./page.strings.ts") and pass its title to createSectionShareCardImage.',
+    },
+  ]);
+});
+
+test("a share card reads a string set from the English file", async () => {
+  const card = (specifier) =>
+    `import strings from "${specifier}";\nexport default createSectionShareCardImage(strings.title);\n`;
+  const { errors } = await check({
+    "app/pricing/page.tsx": "",
+    "app/pricing/page.strings.ts": STRINGS,
+    "app/pricing/opengraph-image.tsx": card("./page.strings"),
+    "app/help/page.tsx": "",
+    "app/help/page.strings.ts": STRINGS,
+    "app/help/opengraph-image.tsx": card("./page.strings.ts"),
+  });
+
+  assert.deepEqual(errors, [
+    {
+      file: "app/pricing/opengraph-image.tsx",
+      message:
+        'Imports "./page.strings", which is the translation in a build of another locale, and the share-card fonts have no glyphs for it. Import the English file with its extension: "./page.strings.ts".',
     },
   ]);
 });

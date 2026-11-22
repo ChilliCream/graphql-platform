@@ -36,7 +36,15 @@ const SOURCES = {
   "app/(content)/platform/continuous-integration/page.tsx": "",
   "content/blog/2024-01-01-post.md": DOCUMENT,
   "content-zh-cn/blog/2024-01-01-post.md": DOCUMENT,
+  "src/components/MobileDrawer.strings.ts":
+    'export default {\n  close: "Close menu",\n};\n',
+  "src/components/MobileDrawer.strings.zh-cn.ts":
+    'import type source from "./MobileDrawer.strings";\n\nexport default {\n  close: "关闭菜单",\n} satisfies typeof source;\n',
 };
+
+/** A script of the client JavaScript of each site, with a string it ships. */
+const ENGLISH_SCRIPT = 'a.exports={close:"Close menu"}';
+const CHINESE_SCRIPT = 'a.exports={close:"关闭菜单"}';
 
 const ENGLISH_URL = "https://chillicream.com";
 
@@ -58,7 +66,8 @@ function feedLink(chineseUrl) {
 /**
  * A built page. `openGraph` is its `og:locale` followed by its alternates,
  * `alternates` its `hreflang` links and `language` the `inLanguage` of its
- * page node. Each is left out when absent.
+ * page node. Each is left out when absent. `graph` replaces the graph of
+ * the structured data.
  */
 function page({
   lang,
@@ -68,6 +77,9 @@ function page({
   openGraph = [],
   alternates = {},
   language,
+  graph = [
+    { "@id": `${canonical}#webpage`, url: canonical, inLanguage: language },
+  ],
 }) {
   const [locale, ...alternateLocales] = openGraph;
   return (
@@ -89,9 +101,7 @@ function page({
     `${head}</head><body>` +
     (language
       ? `<script id="page-structured-data" type="application/ld+json">${JSON.stringify(
-          {
-            "@graph": [{ "@id": `${canonical}#webpage`, inLanguage: language }],
-          },
+          { "@graph": graph },
         )}</script>`
       : "") +
     `${body}</body></html>`
@@ -179,6 +189,10 @@ function englishOutput(chineseUrl, sitemaps = [`${ENGLISH_URL}/sitemap.xml`]) {
       openGraph: chineseUrl ? ["en_US"] : [],
     }),
     "out/blog.html": englishPage("/blog", chineseUrl),
+    "out/blog/404.html": page({
+      lang: "en",
+      openGraph: chineseUrl ? ["en_US"] : [],
+    }),
     "out/blog/2024-01-01-post.html": englishPage(
       "/blog/2024-01-01-post",
       chineseUrl,
@@ -195,6 +209,8 @@ function englishOutput(chineseUrl, sitemaps = [`${ENGLISH_URL}/sitemap.xml`]) {
       `${url}/pricing`,
     ]),
     "out/robots.txt": robots(sitemaps),
+    "out/_next/static/chunks/app.js": ENGLISH_SCRIPT,
+    "out/blog/opengraph-image-1a2b3c": "card of the blog",
   };
 }
 
@@ -207,6 +223,7 @@ function chineseOutput(root, url, sitemapFile) {
     [`${root}/index.html`]: untranslatedPage(`${ENGLISH_URL}/`),
     [`${root}/404.html`]: page({ lang: "zh-CN", openGraph: ["zh_CN"] }),
     [`${root}/blog.html`]: translatedPage("/blog", url),
+    [`${root}/blog/404.html`]: page({ lang: "zh-CN", openGraph: ["zh_CN"] }),
     [`${root}/blog/2024-01-01-post.html`]: translatedPage(
       "/blog/2024-01-01-post",
       url,
@@ -216,6 +233,8 @@ function chineseOutput(root, url, sitemapFile) {
     [`${root}/pricing/plans.html`]: untranslatedPage(`${ENGLISH_URL}/pricing`),
     [`${root}/platform/continuous-integration.html`]: REDIRECT,
     [`${root}/manifest.webmanifest`]: manifest(new URL(url).pathname),
+    [`${root}/_next/static/chunks/app.js`]: CHINESE_SCRIPT,
+    [`${root}/blog/opengraph-image-1a2b3c`]: "card of the blog",
     [sitemapFile]: sitemap([`${url}/blog`, `${url}/blog/2024-01-01-post`]),
   };
 }
@@ -254,6 +273,7 @@ test("the routes of a site leave out the site of another locale under a prefix",
     "/404",
     "/blog",
     "/blog/2024-01-01-post",
+    "/blog/404",
     "/platform/continuous-integration",
     "/pricing",
     "/pricing/plans",
@@ -765,6 +785,133 @@ test("og:locale and the language of the page node follow the language a page is 
   ]);
 });
 
+test("structured data of a page needs a page node with a language and the canonical URL", async () => {
+  const blog = `${PREFIXED_URL}/blog`;
+  const problems = await checkOutput(
+    project({
+      ...PREFIXED_OUTPUT,
+      // No structured data at all is the state of a 404 document.
+      "out/index.html": englishPage("/", PREFIXED_URL, { language: undefined }),
+      "out/pricing.html": englishPage("/pricing", PREFIXED_URL, {
+        graph: [
+          {
+            "@id": `${ENGLISH_URL}/pricing#webpage`,
+            url: `${ENGLISH_URL}/pricing`,
+          },
+        ],
+      }),
+      "out/zh-cn/blog.html": translatedPage("/blog", PREFIXED_URL, {
+        graph: [{ "@id": `${blog}#breadcrumb` }],
+      }),
+      "out/zh-cn/blog/2024-01-01-post.html": translatedPage(
+        "/blog/2024-01-01-post",
+        PREFIXED_URL,
+        {
+          graph: [{ "@id": `${blog}#webpage`, url: blog, inLanguage: "zh-CN" }],
+        },
+      ),
+      // A page that is not translated describes the English page.
+      "out/zh-cn/pricing.html": untranslatedPage(`${ENGLISH_URL}/pricing`, {
+        graph: [
+          {
+            "@id": `${PREFIXED_URL}/pricing#webpage`,
+            url: `${PREFIXED_URL}/pricing`,
+            inLanguage: "en",
+          },
+        ],
+      }),
+    }),
+    PREFIXED,
+  );
+
+  assert.deepEqual(problems, [
+    '/pricing: the English page has no inLanguage on its page node, expected "en".',
+    "/blog: the page has structured data without a page node (#webpage).",
+    `/blog/2024-01-01-post: the page has the url "${blog}" on its page node, expected the canonical URL ${blog}/2024-01-01-post.`,
+    `/blog/2024-01-01-post: the page has the @id "${blog}#webpage" on its page node, expected the canonical URL ${blog}/2024-01-01-post.`,
+    `/pricing: the page has the url "${PREFIXED_URL}/pricing" on its page node, expected the canonical URL ${ENGLISH_URL}/pricing.`,
+    `/pricing: the page has the @id "${PREFIXED_URL}/pricing#webpage" on its page node, expected the canonical URL ${ENGLISH_URL}/pricing.`,
+  ]);
+});
+
+test("the client JavaScript of each site ships the strings of its own locale only", async () => {
+  const problems = (files) =>
+    checkOutput(project({ ...PREFIXED_OUTPUT, ...files }), PREFIXED);
+
+  // Both catalogs in the Chinese site, and the English one alone.
+  assert.deepEqual(
+    await problems({
+      "out/zh-cn/_next/static/chunks/app.js": CHINESE_SCRIPT + ENGLISH_SCRIPT,
+    }),
+    [
+      'out/zh-cn/_next/static: a script has "Close menu", the string "close" of src/components/MobileDrawer.strings.ts in another locale. A page ships the strings of its own locale only.',
+    ],
+  );
+  assert.deepEqual(
+    await problems({ "out/zh-cn/_next/static/chunks/app.js": ENGLISH_SCRIPT }),
+    [
+      'out/zh-cn/_next/static: no script has "关闭菜单", the string "close" of src/components/MobileDrawer.strings.ts in the "zh-cn" site.',
+      'out/zh-cn/_next/static: a script has "Close menu", the string "close" of src/components/MobileDrawer.strings.ts in another locale. A page ships the strings of its own locale only.',
+    ],
+  );
+  assert.deepEqual(
+    await problems({
+      "out/_next/static/chunks/other.js": CHINESE_SCRIPT,
+    }),
+    [
+      'out/_next/static: a script has "关闭菜单", the string "close" of src/components/MobileDrawer.strings.ts in another locale. A page ships the strings of its own locale only.',
+    ],
+  );
+  // Without a translated string nothing tells the two sites apart.
+  assert.deepEqual(
+    await problems({
+      "src/components/MobileDrawer.strings.zh-cn.ts":
+        'import type source from "./MobileDrawer.strings";\n\nexport default {\n  close: "Close menu",\n} satisfies typeof source;\n',
+    }),
+    [
+      "src/components/MobileDrawer.strings.ts and src/components/MobileDrawer.strings.zh-cn.ts have no string that differs, so the client JavaScript of the two sites cannot be told apart. Name another string set of a client component in CLIENT_STRING_SET.",
+    ],
+  );
+});
+
+test("a share card of the Chinese site is the card of the English site", async () => {
+  const problems = await checkOutput(
+    project({
+      ...PREFIXED_OUTPUT,
+      "out/zh-cn/blog/opengraph-image-1a2b3c": "card with another title",
+      "out/zh-cn/pricing/opengraph-image": "card without an English one",
+      "out/resources/opengraph-image-4d5e6f": "card of the resources",
+    }),
+    PREFIXED,
+  );
+  const hint =
+    'is not the share card of the English site. A share card reads its text from the English source: readSourceFrontmatter() for a document, an import of "./page.strings.ts" with the extension for a page.';
+
+  assert.deepEqual(problems, [
+    `out/zh-cn/blog/opengraph-image-1a2b3c ${hint}`,
+    `out/zh-cn/pricing/opengraph-image ${hint}`,
+    "out/zh-cn/resources/opengraph-image-4d5e6f does not exist, and the English site has this share card.",
+  ]);
+});
+
+test("the English site has exactly the routes of the inventory", async () => {
+  const problems = await checkOutput(
+    project({
+      ...englishOutput(),
+      "out/blog/never-exported.html": englishPage("/blog/never-exported"),
+      "content/blog/2024-02-02-other.md": DOCUMENT,
+      "app/(content)/help/page.tsx": "",
+    }),
+    SWITCH_OFF,
+  );
+
+  assert.deepEqual(problems, [
+    "/blog/never-exported: the build exported this route, and the inventory of routes (src/i18n/routes.mjs) does not have it.",
+    "/blog/2024-02-02-other: the inventory of routes (src/i18n/routes.mjs) has this route, and the build did not export it.",
+    "/help: the inventory of routes (src/i18n/routes.mjs) has this route, and the build did not export it.",
+  ]);
+});
+
 test("the robots.txt of each origin lists exactly the sitemaps of its sites", async () => {
   const prefixed = await checkOutput(
     project({
@@ -799,6 +946,13 @@ test("the Chinese feed lists translated posts only, and only the blog index link
     project({
       ...PREFIXED_OUTPUT,
       "content/blog/2024-02-02-other.md": DOCUMENT,
+      "out/blog/2024-02-02-other.html": englishPage(
+        "/blog/2024-02-02-other",
+        PREFIXED_URL,
+      ),
+      "out/zh-cn/blog/2024-02-02-other.html": untranslatedPage(
+        `${ENGLISH_URL}/blog/2024-02-02-other`,
+      ),
       "out/zh-cn/blog/rss.xml": feed([
         "https://chillicream.com/zh-cn/blog/2024-01-01-post",
         "https://chillicream.com/zh-cn/blog/2024-02-02-other",

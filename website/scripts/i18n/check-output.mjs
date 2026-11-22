@@ -41,10 +41,13 @@ import {
   canonicalTarget,
   isTranslatedRoute,
   REDIRECT_ROUTES,
+  translatedStringSet,
 } from "../../src/i18n/translations.mjs";
 import { isNotFoundRoute, listSiteRoutes } from "../built-pages.mjs";
 import { parseSitemapUrls } from "../parse-sitemap.mjs";
+import { listRoutes } from "../../src/i18n/routes.mjs";
 import { loadEnvironment, obsoleteOutputs } from "./outputs.mjs";
+import { flatten, loadStrings } from "./string-set.mjs";
 
 const PROJECT_ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -89,6 +92,19 @@ const LOADING_RELATIONS = new Set([
   "preload",
   "stylesheet",
 ]);
+
+/** The routes of the 404 document Next.js exports for the root of a site. */
+const ROOT_NOT_FOUND_ROUTES = ["/404", "/_not-found"];
+
+/** End of the `@id` of the node that describes the page itself. */
+const PAGE_NODE = "#webpage";
+
+/**
+ * A string set of a client component that every page ships, the navigation
+ * drawer. Its strings tell the client JavaScript of the locales apart.
+ */
+const CLIENT_STRING_SET = "src/components/MobileDrawer.strings.ts";
+const SHARE_CARD = /(?:^|\/)opengraph-image(?:-[^/]+)?$/;
 
 const FEED_PATH = "/blog/rss.xml";
 const FEED_LINK = 'link[rel="alternate"][type="application/rss+xml"]';
@@ -143,8 +159,43 @@ export async function checkOutput(projectRoot, environment) {
   for (const site of origins) {
     problems.push(...checkRobots(projectRoot, site, noindex));
   }
+  problems.push(...(await checkInventory(projectRoot, english)));
 
   return problems;
+}
+
+/**
+ * The English site has exactly the routes of the inventory, and the 404
+ * document of its root. The link resolver and the translation status answer
+ * from the inventory, so a route that only one of the two has would be a
+ * link that passes and leads nowhere, or a page without a status.
+ *
+ * @param {string} projectRoot
+ * @param {Site} english
+ */
+async function checkInventory(projectRoot, english) {
+  const root = path.join(projectRoot, english.outputDirectory);
+  if (!fs.existsSync(root)) {
+    return [`${english.outputDirectory} does not exist.`];
+  }
+  const built = (await listSiteRoutes(projectRoot, english)).filter(
+    (route) => !ROOT_NOT_FOUND_ROUTES.includes(route),
+  );
+  const inventory = listRoutes(projectRoot);
+  return [
+    ...built
+      .filter((route) => !inventory.includes(route))
+      .map(
+        (route) =>
+          `${route}: the build exported this route, and the inventory of routes (src/i18n/routes.mjs) does not have it.`,
+      ),
+    ...inventory
+      .filter((route) => !built.includes(route))
+      .map(
+        (route) =>
+          `${route}: the inventory of routes (src/i18n/routes.mjs) has this route, and the build did not export it.`,
+      ),
+  ];
 }
 
 /**
@@ -301,6 +352,8 @@ async function checkPublished(projectRoot, english, site, noindex) {
   const feedItems = checkFeed(projectRoot, site, problems);
   problems.push(...checkExports(projectRoot, site));
   problems.push(...checkManifest(projectRoot, site));
+  problems.push(...(await checkClientStrings(projectRoot, english, site)));
+  problems.push(...checkShareCards(projectRoot, english, site));
 
   for (const route of englishRoutes) {
     if (REDIRECT_ROUTES.includes(route)) {
@@ -504,8 +557,10 @@ function checkAlternates(page, expected, fail) {
 
 /**
  * `og:locale` of a page and the language of its page node in the structured
- * data are those of the language the page is rendered in. A page without a
- * page node has only the first.
+ * data are those of the language the page is rendered in, and the page node
+ * has the URL of the canonical link. A page without structured data of its
+ * own has only the first. Structured data without a page node, or with a
+ * page node without a language, is a problem.
  *
  * @param {ReturnType<typeof parse>} page
  * @param {{ locale: string, alternateLocales: string[] }} openGraph
@@ -528,27 +583,51 @@ function checkLanguage(page, openGraph, languageTag, fail) {
       `has the og:locale:alternate "${alternateLocales}", expected "${openGraph.alternateLocales.join(", ")}".`,
     );
   }
-  const language = readPageLanguage(page);
-  if (language !== undefined && language !== languageTag) {
+  const node = readPageNode(page);
+  if (node === undefined) {
+    return;
+  }
+  if (node === null) {
+    fail("has structured data without a page node (#webpage).");
+    return;
+  }
+  if (node.inLanguage !== languageTag) {
     fail(
-      `has the inLanguage "${language}" on its page node, expected "${languageTag}".`,
+      node.inLanguage === undefined
+        ? `has no inLanguage on its page node, expected "${languageTag}".`
+        : `has the inLanguage "${node.inLanguage}" on its page node, expected "${languageTag}".`,
     );
+  }
+  // The page node describes the page the canonical link names.
+  const canonical = readCanonical(page);
+  if (canonical !== null) {
+    for (const [name, value] of [
+      ["url", node.url],
+      ["@id", node["@id"].slice(0, -PAGE_NODE.length)],
+    ]) {
+      if (normalizeUrl(value ?? "") !== normalizeUrl(canonical)) {
+        fail(
+          `has the ${name} ${JSON.stringify(node[name])} on its page node, expected the canonical URL ${canonical}.`,
+        );
+      }
+    }
   }
 }
 
 /**
- * `inLanguage` of the page node in the structured data of a page, or
- * `undefined` when the page has no page node.
+ * The page node in the structured data of a page: `undefined` for a page
+ * without structured data of its own, `null` when that data has no page
+ * node.
  *
  * @param {ReturnType<typeof parse>} page
  */
-function readPageLanguage(page) {
+function readPageNode(page) {
   const script = page.querySelector("script#page-structured-data");
   if (script === null) {
     return undefined;
   }
   const graph = JSON.parse(script.textContent)["@graph"] ?? [];
-  return graph.find((node) => node["@id"]?.endsWith("#webpage"))?.inLanguage;
+  return graph.find((node) => node["@id"]?.endsWith(PAGE_NODE)) ?? null;
 }
 
 /**
@@ -651,6 +730,122 @@ function checkManifest(projectRoot, site) {
       ([key, value]) =>
         `${relative(projectRoot, file)}: "${key}" is ${JSON.stringify(manifest[key])}, expected ${JSON.stringify(value)}.`,
     );
+}
+
+/**
+ * The client JavaScript of each site carries the strings of its own locale
+ * and not those of the other one. A build that resolved a string set to the
+ * wrong file, or bundled both, renders the right text from the server and
+ * would pass every check of the HTML.
+ *
+ * @param {string} projectRoot
+ * @param {Site} english
+ * @param {Site} site
+ */
+async function checkClientStrings(projectRoot, english, site) {
+  const translation = translatedStringSet(CLIENT_STRING_SET, site.locale);
+  const load = async (file) => {
+    const absolute = path.join(projectRoot, file);
+    return fs.existsSync(absolute)
+      ? Object.fromEntries(
+          flatten(
+            await loadStrings(absolute, fs.readFileSync(absolute, "utf8")),
+          ),
+        )
+      : null;
+  };
+  const source = await load(CLIENT_STRING_SET);
+  const translated = await load(translation);
+  const keys = Object.keys(source ?? {}).filter(
+    (key) => translated?.[key] !== undefined && translated[key] !== source[key],
+  );
+  if (keys.length === 0) {
+    return [
+      `${CLIENT_STRING_SET} and ${translation} have no string that differs, so the client JavaScript of the two sites cannot be told apart. Name another string set of a client component in CLIENT_STRING_SET.`,
+    ];
+  }
+
+  const problems = [];
+  for (const [owner, own, other] of [
+    [english, source, translated],
+    [site, translated, source],
+  ]) {
+    const directory = path.join(
+      projectRoot,
+      owner.outputDirectory,
+      "_next/static",
+    );
+    const scripts = fs.existsSync(directory)
+      ? fs
+          .readdirSync(directory, { recursive: true, withFileTypes: true })
+          .filter((entry) => entry.isFile() && entry.name.endsWith(".js"))
+          .map((entry) =>
+            fs.readFileSync(path.join(entry.parentPath, entry.name), "utf8"),
+          )
+      : [];
+    const ships = (text) => scripts.some((script) => script.includes(text));
+    for (const key of keys) {
+      if (!ships(own[key])) {
+        problems.push(
+          `${relative(projectRoot, directory)}: no script has ${JSON.stringify(own[key])}, the string "${key}" of ${CLIENT_STRING_SET} in the "${owner.locale}" site.`,
+        );
+      }
+      if (ships(other[key])) {
+        problems.push(
+          `${relative(projectRoot, directory)}: a script has ${JSON.stringify(other[key])}, the string "${key}" of ${CLIENT_STRING_SET} in another locale. A page ships the strings of its own locale only.`,
+        );
+      }
+    }
+  }
+  return problems;
+}
+
+/**
+ * A share card carries English text in every locale, because its fonts have
+ * no glyphs for another script. A site in another locale therefore has the
+ * share cards of the English site, each one the same file at the same path.
+ *
+ * @param {string} projectRoot
+ * @param {Site} english
+ * @param {Site} site
+ */
+function checkShareCards(projectRoot, english, site) {
+  const root = path.join(projectRoot, site.outputDirectory);
+  const englishRoot = path.join(projectRoot, english.outputDirectory);
+  const cards = (directory) =>
+    fs
+      .readdirSync(directory, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile() && SHARE_CARD.test(entry.name))
+      .map((entry) =>
+        path
+          .relative(directory, path.join(entry.parentPath, entry.name))
+          .split(path.sep)
+          .join("/"),
+      )
+      // The site of another locale under a prefix is not part of this one.
+      .filter((file) => !(file.split("/")[0] in LOCALES))
+      .sort();
+  const own = cards(root);
+  return [
+    ...own
+      .filter((file) => {
+        const card = path.join(englishRoot, file);
+        return (
+          !fs.existsSync(card) ||
+          !fs.readFileSync(card).equals(fs.readFileSync(path.join(root, file)))
+        );
+      })
+      .map(
+        (file) =>
+          `${relative(projectRoot, path.join(root, file))} is not the share card of the English site. A share card reads its text from the English source: readSourceFrontmatter() for a document, an import of "./page.strings.ts" with the extension for a page.`,
+      ),
+    ...cards(englishRoot)
+      .filter((file) => !own.includes(file))
+      .map(
+        (file) =>
+          `${relative(projectRoot, path.join(root, file))} does not exist, and the English site has this share card.`,
+      ),
+  ];
 }
 
 /**

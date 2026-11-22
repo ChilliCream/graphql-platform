@@ -94,51 +94,40 @@ function hitPath(url: string): string | null {
 /**
  * The search client with a deadline on every query. A blocked host never
  * answers, and the client would wait for each of its hosts in turn. A query
- * that is not answered in time ends without hits, and `onSettled` learns
- * whether the latest query was answered, so the modal can say that search
- * failed where it would say that nothing was found.
+ * that fails, or that is not answered in time, ends without hits, which
+ * replaces the hits of the query before it. `onAnswered` learns whether the
+ * latest query has failed, so the modal can say that search failed where it
+ * would say that nothing was found.
  */
 function withDeadline(
   client: SearchClient,
-  onSettled: (answered: boolean) => void,
+  onAnswered: (answered: boolean) => void,
 ): SearchClient {
   type Search = SearchClient["search"];
   let latest = 0;
   const search = ((...args: Parameters<Search>) => {
     const query = ++latest;
-    const settle = (answered: boolean) => {
-      if (query === latest) {
-        onSettled(answered);
-      }
-    };
+    // A new query has not failed, whatever the one before it did.
+    onAnswered(true);
     const [params] = args;
     const requests = Array.isArray(params) ? params : params.requests;
-    return new Promise((resolve, reject) => {
-      // An answer that arrives after the deadline is dropped: the modal has
-      // shown the failure of this query already.
-      let expired = false;
-      const deadline = setTimeout(() => {
-        expired = true;
-        settle(false);
-        resolve({ results: requests.map(() => ({ hits: [] })) });
-      }, RESTRICTED_SEARCH_DEADLINE);
-      client
-        .search(...args)
-        .then(
-          (response) => {
-            if (!expired) {
-              settle(true);
-              resolve(response);
-            }
-          },
-          (error: unknown) => {
-            if (!expired) {
-              settle(false);
-              reject(error);
-            }
-          },
-        )
-        .finally(() => clearTimeout(deadline));
+    return new Promise((resolve) => {
+      // The first outcome counts. An answer that arrives after the deadline
+      // is dropped: the modal has shown the failure of this query already.
+      let settled = false;
+      const settle = (response?: Awaited<ReturnType<Search>>) => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        clearTimeout(deadline);
+        if (response === undefined && query === latest) {
+          onAnswered(false);
+        }
+        resolve(response ?? { results: requests.map(() => ({ hits: [] })) });
+      };
+      const deadline = setTimeout(settle, RESTRICTED_SEARCH_DEADLINE);
+      client.search(...args).then(settle, () => settle());
     });
   }) as Search;
   return { ...client, search };
@@ -326,9 +315,18 @@ function ConfiguredSearch({
     setOpen(false);
   }, []);
 
+  // The header renders one search button for each layout and hides one of
+  // them with CSS. Both instances listen for the shortcut, so only the one
+  // whose button is shown answers it. A hidden element has no box.
+  const onShortcut = useCallback(() => {
+    if (searchButtonRef.current?.getClientRects().length) {
+      onOpen();
+    }
+  }, [onOpen]);
+
   useDocSearchKeyboardEvents({
     isOpen: open,
-    onOpen,
+    onOpen: onShortcut,
     onClose,
     searchButtonRef,
     isAskAiActive: false,

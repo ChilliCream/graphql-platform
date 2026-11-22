@@ -17,6 +17,14 @@ on:
 permissions:
   contents: read
 
+# The runs on main deploy one after the other, and a newer run cancels the
+# one before it. A run that takes longer than its successor would otherwise
+# deploy last and bring back what the newer run took down, such as the
+# Chinese site after NEXT_PUBLIC_PUBLISH_ZH_CN was turned off.
+concurrency:
+  group: publish-website-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-and-deploy:
     # A run that is started by hand deploys main and nothing else.

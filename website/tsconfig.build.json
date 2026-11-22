@@ -1,0 +1,9 @@
+{
+  // The configuration of `next build`. The dev server of another locale
+  // keeps its generated route types in `.next-<locale>/`, and Next.js leaves
+  // out only the dev types below `.next/`. A route that was renamed or
+  // removed since that dev server ran would otherwise fail the type check
+  // of a production build.
+  "extends": "./tsconfig.json",
+  "exclude": ["node_modules", ".next-*"]
+}

@@ -356,9 +356,18 @@ test("with a Chinese site on an origin of its own, neither site takes a hit of t
     ),
     null,
   );
-  // The English origin has no Chinese site below it in this layout.
-  assert.equal(
-    searchHitPath("https://chillicream.com/zh-cn", "en", STANDALONE_SEARCH),
-    "/zh-cn",
+});
+
+test("a hit of the English index below /zh-cn is dropped after the Chinese site moved to an origin of its own", () => {
+  // The English index can still hold the pages the Chinese site had under
+  // the prefix.
+  assert.deepEqual(
+    [
+      "https://chillicream.com/zh-cn",
+      "https://chillicream.com/zh-cn/docs/nitro/workspaces",
+      "https://www.chillicream.com/zh-cn/pricing",
+      "https://chillicream.com/zh-cnx",
+    ].map((url) => searchHitPath(url, "en", STANDALONE_SEARCH)),
+    [null, null, null, "/zh-cnx"],
   );
 });

@@ -32,13 +32,18 @@ import {
   translatedContentFile,
   translatedStringSet,
 } from "../../src/i18n/translations.mjs";
+import { npmCommand } from "./commands.mjs";
 import {
   listAnchors,
   listHeadings,
   splitFrontmatter,
   withPinnedHeadings,
 } from "./headings.mjs";
-import { loadStrings, printStringSet } from "./string-set.mjs";
+import {
+  loadStrings,
+  printStringSet,
+  stringSetProblem,
+} from "./string-set.mjs";
 
 const PROJECT_ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -388,6 +393,12 @@ export async function startTranslation(source, projectRoot = PROJECT_ROOT) {
           text: fs.readFileSync(path.join(projectRoot, file), "utf8"),
           changed: false,
         };
+  if (kind === "stringSet") {
+    const problem = stringSetProblem(text, file);
+    if (problem !== null) {
+      throw new Error(`${file} is no string set. ${problem}`);
+    }
+  }
   const hash = sourceHash(text);
   const snapshot = writeSnapshot(projectRoot, text, file);
   const target = path.join(projectRoot, translation);
@@ -529,7 +540,7 @@ if (
         continue;
       }
       console.log(
-        `[i18n] Bring ${started.translation} in line with ${started.snapshot}, then run:\n  npm run i18n:finish -- ${source} ${started.hash}`,
+        `[i18n] Bring ${started.translation} in line with ${started.snapshot}, then run:\n  ${npmCommand("i18n:finish", source, started.hash)}`,
       );
       if (started.headings.length > 0) {
         console.log(

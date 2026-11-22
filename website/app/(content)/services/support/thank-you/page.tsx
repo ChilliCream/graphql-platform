@@ -4,8 +4,9 @@ import { PageHero } from "@/src/components/PageHero";
 import { PageStructuredData } from "@/src/components/PageStructuredData";
 import { OutlineButton, SolidButton } from "@/src/design-system/Button";
 import { pageMetadata } from "@/src/helpers/pageMetadata";
-import strings from "./page.strings";
+import { textLanguage } from "@/src/i18n/locale";
 import { RouteBody } from "@/src/i18n/RouteBody";
+import strings from "./page.strings";
 
 const PAGE = {
   title: strings.title,
@@ -38,8 +39,13 @@ export default function ThankYouPage() {
         teaser={strings.teaser}
       />
       <div className="flex flex-wrap justify-center gap-4 pb-16">
-        <SolidButton href="/docs/hotchocolate">{strings.docs}</SolidButton>
-        <OutlineButton href="https://slack.chillicream.com/">
+        <SolidButton href="/docs/hotchocolate" {...textLanguage(strings.docs)}>
+          {strings.docs}
+        </SolidButton>
+        <OutlineButton
+          href="https://slack.chillicream.com/"
+          {...textLanguage(strings.slack)}
+        >
           {strings.slack}
         </OutlineButton>
       </div>

@@ -102,6 +102,29 @@ test("a translation of rich text must be rich text with the same tokens", () => 
   );
 });
 
+test("a translation keeps text inside a tag that wraps text in its source", () => {
+  const source = "See <link>details</link>.<br/>";
+
+  assert.equal(richTextProblem(source, "参见<link>详情</link>。<br/>"), null);
+  assert.equal(
+    richTextProblem(source, "参见<link></link>详情。<br/>"),
+    "<link> wraps no text, and it wraps text in the source",
+  );
+  assert.equal(
+    richTextProblem(source, "参见<link> </link>详情。<br/>"),
+    "<link> wraps no text, and it wraps text in the source",
+  );
+  // A tag that is empty in the source stays empty without a problem.
+  assert.equal(
+    richTextProblem("<icon></icon> <b>Done</b>", "<icon></icon><b>完成</b>"),
+    null,
+  );
+  assert.equal(
+    richTextProblem("<b>Done</b> <b>now</b>", "<b>完成</b><b></b>"),
+    "<b> wraps no text, and it wraps text in the source",
+  );
+});
+
 test("a plain string with literal syntax is compared by its tokens only", () => {
   assert.equal(
     richTextProblem("Returns List<T> for {id}", "为 {id} 返回 List<T>"),

@@ -1,6 +1,8 @@
+import { ARCHIVE_PAGE_SIZE } from "@/src/i18n/routes.mjs";
 import type { ArticleSummary } from "./contentCollection";
 
-export const POSTS_PER_PAGE = 9;
+/** The inventory of routes counts the archive pages with the same size. */
+export const POSTS_PER_PAGE = ARCHIVE_PAGE_SIZE;
 
 export type PageSlice = {
   posts: ArticleSummary[];

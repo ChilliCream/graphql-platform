@@ -1,6 +1,6 @@
 import productGroups from "@/src/data/productGroups.json";
 import { toAbsoluteUrl } from "@/src/helpers/siteUrl";
-import { routeLanguageTag } from "@/src/i18n/translated";
+import { canonicalUrl, routeLanguageTag } from "@/src/i18n/translated";
 
 export type JsonLdScalar = string | number | boolean | null;
 
@@ -47,7 +47,7 @@ function toProductGroup(slug: string): ProductGroup {
     id: toAbsoluteUrl(`/#product-group-${group.slug}`),
     name: group.name,
     memberIds: group.products.map((product) =>
-      toAbsoluteUrl(`/products/${product}#${SOFTWARE_NODE_FRAGMENTS[product]}`),
+      schemaId(`/products/${product}`, SOFTWARE_NODE_FRAGMENTS[product]),
     ),
   };
 }
@@ -77,8 +77,8 @@ interface PageStructuredDataInput {
   /** Path of the rendered route. It decides the language of the page node. */
   readonly path: string;
   /**
-   * Path of the route the page consolidates to, when that is another route.
-   * The page node has its URL. Defaults to `path`.
+   * Path of the route the page consolidates to in the English site, when
+   * that is another route. Defaults to `path`.
    */
   readonly canonicalPath?: string;
   readonly pageType?: string | readonly string[];
@@ -109,8 +109,13 @@ interface ItemListOptions {
   readonly idFragment?: string;
 }
 
+/**
+ * The id of a node that belongs to the page of a route. It is built on the
+ * URL the route consolidates to, which is the canonical URL of its page, so
+ * a node and every reference to it name the same page in every build.
+ */
 export function schemaId(path: string, fragment: string): string {
-  return `${toAbsoluteUrl(path)}#${fragment}`;
+  return `${canonicalUrl(path)}#${fragment}`;
 }
 
 export function schemaRef(id: string): JsonLdNode {
@@ -139,11 +144,13 @@ export function createPageGraph({
   about,
   additionalNodes = [],
 }: PageStructuredDataInput): JsonLdGraph {
-  const url = toAbsoluteUrl(canonicalPath);
-  const pageId = schemaId(canonicalPath, "webpage");
+  // The page node, its id and its breadcrumb name the page the canonical
+  // link of the HTML names.
+  const url = canonicalUrl(path, canonicalPath);
+  const pageId = `${url}#webpage`;
   const breadcrumb =
     breadcrumbs && breadcrumbs.length >= 1
-      ? createBreadcrumbNode(canonicalPath, breadcrumbs)
+      ? createBreadcrumbNode(`${url}#breadcrumb`, breadcrumbs)
       : null;
 
   const page: JsonLdNode = {
@@ -167,13 +174,13 @@ export function createPageGraph({
   };
 }
 
-export function createBreadcrumbNode(
-  path: string,
+function createBreadcrumbNode(
+  id: string,
   items: readonly BreadcrumbItem[],
 ): JsonLdNode {
   return {
     "@type": "BreadcrumbList",
-    "@id": schemaId(path, "breadcrumb"),
+    "@id": id,
     itemListElement: items.map((item, index) => ({
       "@type": "ListItem",
       position: index + 1,

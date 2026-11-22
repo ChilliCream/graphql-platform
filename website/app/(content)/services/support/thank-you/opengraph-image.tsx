@@ -3,6 +3,10 @@ import {
   shareCardContentType,
   shareCardSize,
 } from "@/src/og/pageShareCardImage";
+// The share-card fonts have no Chinese glyphs, so the card carries the
+// English title in every build. An import with the extension names the
+// English file itself, where `./page.strings` is the file of the locale.
+import strings from "./page.strings.ts";
 
 export const dynamic = "force-static";
 
@@ -10,7 +14,4 @@ export const alt = "ChilliCream contact request confirmation";
 export const size = shareCardSize;
 export const contentType = shareCardContentType;
 
-// The title of the page comes from a string set and is Chinese in a Chinese
-// build. The share-card fonts have no Chinese glyphs, so the card names the
-// English title itself.
-export default createSectionShareCardImage("Message Received");
+export default createSectionShareCardImage(strings.title);

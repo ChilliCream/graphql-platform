@@ -380,9 +380,11 @@ npm run dev:zh-cn
    `.env.development.local`, so each server links to the other:
    `DEV_PORT_EN=3110 DEV_PORT_ZH_CN=3111 npm run dev:zh-cn`.
 5. Format the files of your task and nothing else, for example
-   `npx prettier --write content-zh-cn/docs/nitro/environments.md`. Do not run
-   `npm run format` in a translation task: it rewrites the whole checkout, the
-   files other tasks are working on included.
+   `npx prettier --write content-zh-cn/docs/nitro/environments.md`, and then run
+   `npm run format:check`, which writes nothing. Do not run `npm run format` in
+   a checkout that other tasks share: it rewrites every file, theirs included.
+   When the check names a file that is not yours, leave it to its task. This is
+   the rule of [AGENTS.md](./AGENTS.md#before-you-finish) for every change.
 
 To resume a translation that was interrupted, run `i18n:start` for its source
 again. It prints the path of the snapshot and says whether the file is still
@@ -409,7 +411,9 @@ String sets (`Name.strings.zh-cn.ts`):
   and `satisfies typeof source`.
 - Keep every placeholder and tag of the English string: `{name}`,
   `<link>...</link>`, `<br/>`. They may move within the sentence, and a
-  placeholder stays inside the tag that holds it in English.
+  placeholder stays inside the tag that holds it in English. A tag that wraps
+  text in English wraps the translated text: the label of a link stays inside
+  `<link>...</link>`.
 - A string that is marked `// untranslated` is still English. Remove the marker
   when you translate the string.
 - A sentence is one string. Do not split it or join it with another.
@@ -431,7 +435,8 @@ Markdown:
   collection (`../comparison/graphql-federation-vs-bff.md`), or the
   root-relative route. A link into the site that is written as an absolute URL
   (`https://chillicream.com/docs/nitro`) is checked like its path, and an
-  image path into `public/` has to name a file that exists.
+  image path into `public/` has to name a file that exists. Any other relative
+  target (`./setup`, `diagram.png`) is rejected.
 - Keep the marker at the end of every heading: `# 参数 {/* #arguments */}`. It
   is the id of the section, so anchors that work on the English page work on the
   Chinese page. Never derive an id from the translated text.
@@ -449,6 +454,16 @@ You never have to write Chinese to change English. A translation whose source
 changed is stale and stays in use until a translator updates it.
 
 - A change to the text of a string or a document needs nothing else.
+- A string set is one `export default { ... }` whose values are strings or
+  nested objects of strings. Do not use an array, a number or a computed value:
+  a list has one key per item. `i18n:check` fails for such a set, also while it
+  has no translation.
+- A link with a fragment (`./workspaces.md#apis`, `#setup`) names a heading id
+  of the English page it leads to. `i18n:check` fails otherwise, so a
+  translator does not find the broken link again.
+- The share card of a page with a `page.strings.ts` reads its English title
+  from that file: `import strings from "./page.strings.ts"`, with the
+  extension, and `createSectionShareCardImage(strings.title)`.
 - After adding, removing or renaming a key of a string set, or changing the
   placeholders or tags of a string, run
   `npm run i18n:sync -- src/components/Footer.strings.ts`. It brings the Chinese
@@ -459,8 +474,8 @@ changed is stale and stays in use until a translator updates it.
   that only writes ids does not change the date or the author the page shows.
   The new heading never gets an id the translation still answers for a section
   that is gone, so do not remove a marker to have it written again: restore it
-  from the history. A heading without a letter or a digit (`## ++`) needs an id
-  written by hand.
+  from the history. A heading without a letter or a digit (`## ++`), or without
+  text (an image alone), needs an id written by hand.
 - When you change the text of a heading that carries an id
   (`# Arguments {/* #arguments */}`), keep the id. To change an id, write the
   new one first and keep the old one as an alias.

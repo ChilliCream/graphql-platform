@@ -279,16 +279,18 @@ export function searchHitPath(hitUrl, locale, crawledUrls) {
   const isAtOrBelow = (prefix) =>
     url.pathname === prefix || url.pathname.startsWith(`${prefix}/`);
   const basePath = crawled.pathname === "/" ? "" : crawled.pathname;
-  // A site at the root of an origin does not hold the pages of a site that
-  // another locale has under a prefix of the same origin.
-  const nestedSites = Object.keys(LOCALES)
-    .filter((other) => other !== locale)
-    .map((other) => new URL(crawledUrls[other]))
-    .filter((other) => site(other) === site(crawled) && other.pathname !== "/")
-    .map((other) => other.pathname);
+  // The English site holds no page below the segment of another locale. The
+  // segment stays reserved after that locale's site moved to an origin of
+  // its own, because the English index can still hold the pages it had there.
+  const reserved =
+    locale === DEFAULT_LOCALE
+      ? Object.keys(LOCALES)
+          .filter((other) => other !== locale)
+          .map((other) => `/${other}`)
+      : [];
   if (
     (basePath !== "" && !isAtOrBelow(basePath)) ||
-    (basePath === "" && nestedSites.some(isAtOrBelow))
+    reserved.some(isAtOrBelow)
   ) {
     return null;
   }

@@ -15,8 +15,9 @@ const MARKER = /^\/\*((?:\s*#[\w-]+)+)\s*\*\/$/;
  * marker is not rendered. A translation carries the id of the English
  * heading on every heading this way (`file.data.translation`), because its
  * own text is not the source of the anchor. `file.data.headings` lists every
- * heading that has an id with its aliases, its text, the offset where its
- * content ends and whether the id comes from a marker.
+ * heading with its id, its aliases, its text, the offset where its content
+ * ends and whether the id comes from a marker. The id is empty for a heading
+ * that has no marker and no letter or digit to derive one from.
  *
  * `file.data.reservedHeadingIds` lists ids that no derived id may take: the
  * ids of sections the document had before, which pages may still link to.
@@ -52,15 +53,19 @@ export default function remarkExtractToc() {
     for (const { node, end, ids } of found) {
       const text = nodeText(node).trim();
       if (ids.length === 0) {
-        if (!text) {
-          continue;
-        }
         if (file.data?.translation) {
           file.fail(
-            `The heading "${text}" has no id. A translated heading ends with the id of its English heading, e.g. {/* #getting-started */}`,
+            `${text ? `The heading "${text}"` : "A heading without text"} has no id. A translated heading ends with the id of its English heading, e.g. {/* #getting-started */}`,
             node,
             RULE_ID,
           );
+        }
+        // A heading without text (an image alone) has nothing to derive an
+        // id from and is rendered without one. It is listed, so the tools
+        // ask for an id that is written by hand.
+        if (!text) {
+          headings.push({ id: "", aliases: [], text, end, explicit: false });
+          continue;
         }
       }
       const [id = uniqueSlug(seen, taken, slugify(text)), ...aliases] = ids;

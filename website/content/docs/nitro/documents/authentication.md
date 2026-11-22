@@ -16,7 +16,7 @@ Nitro supports three types of authentication flows:
 
 - [Basic Authentication](#basic-authentication)
 - [Bearer Token](#bearer-token)
-- [OAuth 2.0](#oauth-20)
+- [OAuth 2.0](#oauth-2-0)
 
 # Basic Authentication
 

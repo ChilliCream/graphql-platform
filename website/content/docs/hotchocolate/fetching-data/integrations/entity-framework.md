@@ -7,14 +7,14 @@ description: Learn how to integrate Entity Framework Core with Hot Chocolate, in
 
 # Resolver Injection of a DbContext
 
-When using the [default scope](../../resolvers/dependency-injection.md#default-scope) for queries, each resolver that accepts a scoped `DbContext` receives a **separate** instance. This avoids [threading issues](https://learn.microsoft.com/en-gb/ef/core/dbcontext-configuration/#avoiding-dbcontext-threading-issues).
+When using the [default scope](../../resolvers/dependency-injection.md#service-scoping) for queries, each resolver that accepts a scoped `DbContext` receives a **separate** instance. This avoids [threading issues](https://learn.microsoft.com/en-gb/ef/core/dbcontext-configuration/#avoiding-dbcontext-threading-issues).
 
 ```csharp
 public static async Task<Book?> GetBookByIdAsync(
     ApplicationDbContext dbContext) => // ...
 ```
 
-When using the [default scope](../../resolvers/dependency-injection.md#default-scope) for mutations, each mutation resolver that accepts a scoped `DbContext` receives the **same** request-scoped instance, as mutations execute sequentially.
+When using the [default scope](../../resolvers/dependency-injection.md#service-scoping) for mutations, each mutation resolver that accepts a scoped `DbContext` receives the **same** request-scoped instance, as mutations execute sequentially.
 
 ```csharp
 public static async Task<Book> AddBookAsync(

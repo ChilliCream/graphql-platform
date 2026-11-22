@@ -39,10 +39,16 @@ function distDir(development: boolean): string | undefined {
 }
 
 function createConfig(phase: string): NextConfig {
-  const exportDirectory = distDir(phase === PHASE_DEVELOPMENT_SERVER);
+  const development = phase === PHASE_DEVELOPMENT_SERVER;
+  const exportDirectory = distDir(development);
 
   return {
     output: "export",
+    // A build does not check the route types a dev server of another locale
+    // left behind: see tsconfig.build.json.
+    typescript: {
+      tsconfigPath: development ? "tsconfig.json" : "tsconfig.build.json",
+    },
     ...(site.basePath ? { basePath: site.basePath } : {}),
     ...(exportDirectory ? { distDir: exportDirectory } : {}),
     ...(site.locale === DEFAULT_LOCALE

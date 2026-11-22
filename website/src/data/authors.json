@@ -1,0 +1,106 @@
+[
+  {
+    "slug": "glen",
+    "name": "Glen",
+    "externalUrl": "https://github.com/glen-84",
+    "imageUrl": "https://avatars.githubusercontent.com/u/261509?v=4",
+    "profileLinks": [
+      {
+        "provider": "github",
+        "url": "https://github.com/glen-84"
+      }
+    ]
+  },
+  {
+    "slug": "michael-staib",
+    "name": "Michael Staib",
+    "externalUrl": "https://github.com/michaelstaib",
+    "imageUrl": "https://avatars1.githubusercontent.com/u/9714350?s=100&v=4",
+    "profileLinks": [
+      {
+        "provider": "github",
+        "url": "https://github.com/michaelstaib"
+      },
+      {
+        "provider": "linkedin",
+        "url": "https://www.linkedin.com/in/michael-staib-31519571"
+      },
+      {
+        "provider": "x",
+        "url": "https://x.com/michael_staib"
+      }
+    ]
+  },
+  {
+    "slug": "pascal-senn",
+    "name": "Pascal Senn",
+    "externalUrl": "https://github.com/pascalsenn",
+    "imageUrl": "https://avatars.githubusercontent.com/u/14233220?v=4",
+    "profileLinks": [
+      {
+        "provider": "github",
+        "url": "https://github.com/pascalsenn"
+      },
+      {
+        "provider": "linkedin",
+        "url": "https://www.linkedin.com/in/pascal-senn-90899a15a"
+      },
+      {
+        "provider": "x",
+        "url": "https://x.com/Pascal_Senn"
+      }
+    ]
+  },
+  {
+    "slug": "rafael-staib",
+    "name": "Rafael Staib",
+    "externalUrl": "https://github.com/rstaib",
+    "imageUrl": "https://avatars0.githubusercontent.com/u/4325318?s=100&v=4",
+    "profileLinks": [
+      {
+        "provider": "github",
+        "url": "https://github.com/rstaib"
+      },
+      {
+        "provider": "linkedin",
+        "url": "https://www.linkedin.com/in/rafaelstaib"
+      }
+    ]
+  },
+  {
+    "slug": "salome-ruckstuhl",
+    "name": "Salome Ruckstuhl",
+    "externalUrl": "https://github.com/sal-ome",
+    "imageUrl": "https://avatars.githubusercontent.com/u/67280421?v=4",
+    "profileLinks": [
+      {
+        "provider": "github",
+        "url": "https://github.com/sal-ome"
+      },
+      {
+        "provider": "linkedin",
+        "url": "https://www.linkedin.com/in/salome-ruckstuhl"
+      }
+    ]
+  },
+  {
+    "slug": "tobias-tengler",
+    "name": "Tobias Tengler",
+    "externalUrl": "https://github.com/tobias-tengler",
+    "imageUrl": "https://avatars.githubusercontent.com/u/45513122?v=4",
+    "profileLinks": [
+      {
+        "provider": "github",
+        "url": "https://github.com/tobias-tengler"
+      },
+      {
+        "provider": "linkedin",
+        "url": "https://www.linkedin.com/in/tobiastengler"
+      },
+      {
+        "provider": "x",
+        "url": "https://x.com/tobiastengler"
+      }
+    ]
+  }
+]

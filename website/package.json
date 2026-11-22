@@ -29,7 +29,7 @@
     "i18n:pin": "node scripts/i18n/pin-headings.mjs",
     "i18n:sync": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/i18n/sync-strings.mjs",
     "i18n:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/i18n/check-translations.mjs",
-    "i18n:check-output": "node scripts/i18n/check-output.mjs",
+    "i18n:check-output": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/i18n/check-output.mjs",
     "i18n:check-reachability": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/i18n/check-reachability.mjs",
     "ci-local": "bash start-optimized.sh",
     "lint": "eslint",

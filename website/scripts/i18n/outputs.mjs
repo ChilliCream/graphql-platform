@@ -3,8 +3,10 @@
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { parse } from "node-html-parser";
 import {
   DEFAULT_LOCALE,
+  LOCALES,
   SHARED_PUBLIC_DIRECTORIES,
   SHARED_PUBLIC_FILES,
 } from "../../src/i18n/config.mjs";
@@ -72,6 +74,69 @@ export function devEnvironment(locale, ports = devPorts()) {
 }
 
 /**
+ * Base URL of each locale's site as the English site in `out/` was built
+ * with them, read from its root page: its own from the canonical link, and
+ * that of another locale from the link of the language switcher, `null`
+ * when the page has none. `null` when `out/` holds no English site.
+ *
+ * @param {string} projectRoot
+ * @returns {import("../../src/i18n/config.mjs").SiteUrls | null}
+ */
+export function builtSiteUrls(projectRoot) {
+  const file = path.join(projectRoot, "out", "index.html");
+  if (!fs.existsSync(file)) {
+    return null;
+  }
+  const page = parse(fs.readFileSync(file, "utf8"));
+  const url = (selector) =>
+    page.querySelector(selector)?.getAttribute("href")?.replace(/\/$/, "") ??
+    null;
+  return Object.fromEntries(
+    Object.entries(LOCALES).map(([locale, { languageTag }]) => [
+      locale,
+      locale === DEFAULT_LOCALE
+        ? url('link[rel="canonical"]')
+        : url(`a[data-language-switcher][hreflang="${languageTag}"]`),
+    ]),
+  );
+}
+
+/**
+ * What keeps a locale from being built on its own next to the English site
+ * in `out/`, or `null` when nothing does. The English pages advertise the
+ * site of the locale (language switcher, `hreflang`, `robots.txt`), so that
+ * site is built, moved or removed only with the settings the English site
+ * was built with. Everything else takes the full build.
+ *
+ * @param {string} projectRoot
+ * @param {import("../../src/i18n/config.mjs").Locale} locale
+ * @param {import("../../src/i18n/config.mjs").SiteUrls} urls The sites this
+ *   build is configured with.
+ * @returns {string | null}
+ */
+export function partialBuildProblem(projectRoot, locale, urls) {
+  const built = builtSiteUrls(projectRoot);
+  if (
+    built === null ||
+    (built[DEFAULT_LOCALE] === urls[DEFAULT_LOCALE] &&
+      built[locale] === urls[locale])
+  ) {
+    return null;
+  }
+  const describe = (sites) =>
+    `the English site at ${sites[DEFAULT_LOCALE]} and ` +
+    (sites[locale] === null
+      ? `no "${locale}" site`
+      : `the "${locale}" site at ${sites[locale]}`);
+  return (
+    `The English site in out/ was built for ${describe(built)}. ` +
+    `This build is configured for ${describe(urls)}. ` +
+    "Its pages would advertise a site that does not exist, or none where one does. " +
+    "Run the full build to change what is published or where: npm run build"
+  );
+}
+
+/**
  * Output a locale can have: its directory under the English site with its
  * sitemap next to it, and the directory of an origin of its own.
  *
@@ -120,6 +185,32 @@ export function obsoleteOutputs(projectRoot, locale, site) {
 }
 
 /**
+ * Removes the copy of a file or a directory of `public/` from the export of
+ * a site: the files `public/` holds, and the directories that are empty
+ * without them. Whatever else lies in such a directory stays. `/resources`
+ * is a route as well, and its share card and payloads are exported into the
+ * directory of that name.
+ *
+ * @param {string} source Path in `public/`.
+ * @param {string} copy The same path in the export.
+ */
+function removeCopy(source, copy) {
+  if (!fs.statSync(source).isDirectory()) {
+    fs.rmSync(copy, { force: true });
+    return;
+  }
+  if (!fs.existsSync(copy)) {
+    return;
+  }
+  for (const name of fs.readdirSync(source)) {
+    removeCopy(path.join(source, name), path.join(copy, name));
+  }
+  if (fs.readdirSync(copy).length === 0) {
+    fs.rmdirSync(copy);
+  }
+}
+
+/**
  * Finishes the export of a site under a prefix. The files Next.js copied
  * from `public/` are removed, because the origin serves them from its root.
  * `robots.txt` is removed, because crawlers read it only there. The sitemap
@@ -144,10 +235,10 @@ export function finishPrefixedSite(projectRoot, site) {
           `(src/i18n/config.mjs). Add it, so URLs into it resolve at the root of the origin.`,
       );
     }
-    fs.rmSync(path.join(siteRoot, entry.name), {
-      recursive: true,
-      force: true,
-    });
+    removeCopy(
+      path.join(publicRoot, entry.name),
+      path.join(siteRoot, entry.name),
+    );
   }
   fs.rmSync(path.join(siteRoot, "robots.txt"), { force: true });
   fs.renameSync(

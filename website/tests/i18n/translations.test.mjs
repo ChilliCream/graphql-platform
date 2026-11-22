@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { npmCommand } from "../../scripts/i18n/commands.mjs";
 import {
   listAnchors,
   listHeadings,
@@ -51,6 +52,31 @@ function project(files) {
 }
 
 const read = (root, file) => fs.readFileSync(path.join(root, file), "utf8");
+
+test("a printed command reaches its script with a route group, a space and a quote in a path", () => {
+  const source = "app/(content)/it's new/page.strings.ts";
+  const command = npmCommand("i18n:finish", source, "0123456789abcdef");
+
+  // A shell runs the line with `npm` replaced by a function that prints the
+  // arguments it is given.
+  const { stdout, status } = spawnSync(
+    "sh",
+    ["-c", `npm() { printf '%s\\n' "$@"; }\n${command}`],
+    { encoding: "utf8" },
+  );
+  assert.equal(status, 0);
+  assert.deepEqual(stdout.trimEnd().split("\n"), [
+    "run",
+    "i18n:finish",
+    "--",
+    source,
+    "0123456789abcdef",
+  ]);
+  assert.equal(
+    npmCommand("i18n:pin", "content/docs/nitro/index.md"),
+    "npm run i18n:pin -- content/docs/nitro/index.md",
+  );
+});
 
 test("the hash of a source ignores the kind of line ending", () => {
   assert.equal(sourceHash("a\r\nb\n"), sourceHash("a\nb\n"));
@@ -107,7 +133,7 @@ test("the translated chrome marks no route as translated", () => {
   assert.deepEqual(missingChromeStringSets("zh-cn", WEBSITE_ROOT), []);
   assert.equal(isTranslatedRoute("/blog/2", "zh-cn", WEBSITE_ROOT), false);
   assert.equal(
-    isTranslatedRoute("/comparison/2", "zh-cn", WEBSITE_ROOT),
+    isTranslatedRoute("/comparison/404", "zh-cn", WEBSITE_ROOT),
     false,
   );
 });
@@ -142,34 +168,95 @@ test("a route is a document when the loader of its collection renders a file for
   );
   assert.equal(source("/legal/privacy"), "content/legal/privacy.md");
   assert.equal(source("/blog"), "app/blog/page.strings.ts");
-  assert.equal(source("/blog/2"), "app/blog/[...slug]/page.strings.ts");
+  assert.equal(source("/blog/404"), "app/blog/[...slug]/page.strings.ts");
   // A file at a path that the loader of the collection does not render is
-  // not the document of a TSX page.
+  // not the document of a TSX page, and nothing else renders its path.
   assert.equal(source("/docs"), "app/docs/page.strings.ts");
-  assert.equal(source("/blog/notes"), "app/blog/[...slug]/page.strings.ts");
+  assert.equal(source("/blog/notes"), undefined);
   assert.equal(source("/videos"), "app/videos/page.strings.ts");
   assert.equal(source("/pricing"), "app/(content)/pricing/page.strings.ts");
 });
 
 test("a page route is found through route groups, dynamic and catch-all segments", () => {
+  const post = (tags) =>
+    `---\ntitle: Post\ntags:\n${tags.map((tag) => `  - ${tag}\n`).join("")}---\n\nBody\n`;
+  // Ten posts, all tagged "fusion": two pages of the blog and of the tag.
+  const posts = Object.fromEntries(
+    Array.from({ length: 10 }, (_, index) => [
+      `content/blog/2024-01-${String(index + 1).padStart(2, "0")}-post.md`,
+      post(index === 0 ? ["fusion", "Hot Chocolate"] : ["fusion"]),
+    ]),
+  );
   const root = project({
+    ...posts,
     "app/page.tsx": "",
     "app/(content)/pricing/page.tsx": "",
     "app/authors/[slug]/page.tsx": "",
+    "app/blog/tags/[tag]/page.tsx": "",
     "app/blog/tags/[tag]/[page]/page.tsx": "",
     "app/blog/[...slug]/page.tsx": "",
+    "app/docs/[...slug]/page.tsx": "",
+    "content/docs/fusion/index.md": DOCUMENT,
+    "src/data/authors.json": '[{ "slug": "glen" }]',
   });
   const source = (route) => routeSource(route, root)?.file;
 
   assert.equal(source("/"), "app/page.strings.ts");
   assert.equal(source("/pricing"), "app/(content)/pricing/page.strings.ts");
   assert.equal(source("/authors/glen"), "app/authors/[slug]/page.strings.ts");
+  assert.equal(source("/blog/2"), "app/blog/[...slug]/page.strings.ts");
+  assert.equal(
+    source("/blog/tags/Hot Chocolate"),
+    "app/blog/tags/[tag]/page.strings.ts",
+  );
   assert.equal(
     source("/blog/tags/fusion/2"),
     "app/blog/tags/[tag]/[page]/page.strings.ts",
   );
-  assert.equal(source("/blog/tags"), "app/blog/[...slug]/page.strings.ts");
+  assert.equal(
+    source("/docs/fusion/404"),
+    "app/docs/[...slug]/page.strings.ts",
+  );
+  assert.equal(source("/docs/404"), "app/docs/[...slug]/page.strings.ts");
   assert.equal(source("/missing"), undefined);
+});
+
+test("a page with a dynamic segment renders only the routes it is exported for", () => {
+  const root = project({
+    "app/authors/[slug]/page.tsx": "",
+    "app/blog/[...slug]/page.tsx": "",
+    "app/blog/tags/[tag]/page.tsx": "",
+    "app/blog/tags/[tag]/[page]/page.tsx": "",
+    "app/docs/[...slug]/page.tsx": "",
+    "app/videos/[slug]/page.tsx": "",
+    "app/shop/[item]/page.tsx": "",
+    "content/blog/2024-01-01-post.md":
+      "---\ntitle: Post\ntags:\n  - fusion\n---\n\nBody\n",
+    "content/docs/fusion/index.md": DOCUMENT,
+    "src/data/authors.json": '[{ "slug": "glen" }]',
+  });
+
+  for (const route of [
+    "/authors/never-exported",
+    "/blog/2",
+    "/blog/never-exported",
+    "/blog/tags",
+    "/blog/tags/mocha",
+    "/blog/tags/fusion/2",
+    "/docs/fusion/never-exported",
+    "/docs/mocha/404",
+    "/videos/2025-01-01-never-exported",
+  ]) {
+    assert.equal(routeSource(route, root), null, route);
+    assert.throws(() => isTranslatedRoute(route, "zh-cn", root), {
+      message: `No document or page renders the route "${route}".`,
+    });
+  }
+  // A page that the inventory does not know stops the lookup.
+  assert.throws(() => routeSource("/shop/cup", root), {
+    message:
+      "app/shop/[item]/page.tsx has a dynamic segment and is not listed in DYNAMIC_PAGES (src/i18n/routes.mjs). Add it with the routes its generateStaticParams returns.",
+  });
 });
 
 test("a route is translated when the translation of its source exists", () => {
@@ -282,6 +369,8 @@ function alternatesProject() {
     ...translated("app/(content)/services/support/thank-you"),
     ...translated("app/(content)/benchmarks/graphql-federation/synthetic"),
     "app/(content)/pricing/page.tsx": "",
+    "content/blog/2024-01-01-post.md":
+      "---\ntitle: Post\ntags:\n  - fusion\n---\n\nBody\n",
   });
 }
 
@@ -587,6 +676,28 @@ test("a new heading never takes the id of a section its translation still answer
   assert.match(read(root, guide), /## Setup \{\/\* #setup-3 \*\/\}/);
 });
 
+test("pinning rejects a heading without text and writes nothing", async () => {
+  const guide = "content/docs/fusion/guide.md";
+  const document = "# Operators\n\n## ![Diagram](/images/a.png)\n\n##\n";
+  const root = project({ [guide]: document });
+
+  await assert.rejects(pinHeadingIds(path.join(root, guide), root), {
+    message:
+      "A heading without text has no letter or digit to derive an id from. Write its id by hand at the end of the heading, e.g. {/* #increment */}",
+  });
+  assert.equal(read(root, guide), document);
+
+  // An id that is written by hand is kept, and the page renders it.
+  const named =
+    "# Operators\n\n## ![Diagram](/images/a.png) {/* #diagram */}\n";
+  fs.writeFileSync(path.join(root, guide), named);
+  await pinHeadingIds(path.join(root, guide), root);
+  assert.deepEqual(
+    (await listHeadings(read(root, guide))).map(({ id }) => id),
+    ["operators", "diagram"],
+  );
+});
+
 test("pinning rejects a heading without an id and writes neither file", async () => {
   const guide = "content/docs/fusion/guide.md";
   const document = "# Operators\n\n## ++\n";
@@ -646,7 +757,8 @@ test("ids follow their sections when headings are reordered or share a title", a
 
 test("a heading keeps earlier ids as aliases, also without text of its own", async () => {
   const body =
-    "# 安装 {/* #installation #setup */}\n\n## <Icon /> {/* #icon */}\n\n## ![x](./a.png)\n";
+    "# 安装 {/* #installation #setup */}\n\n## <Icon /> {/* #icon */}\n";
+  const image = "\n## ![x](./a.png)\n";
 
   assert.deepEqual(
     (await listHeadings(body, { translation: true })).map(
@@ -657,6 +769,23 @@ test("a heading keeps earlier ids as aliases, also without text of its own", asy
       ["icon", [], ""],
     ],
   );
+  // A heading without text and without a marker is listed without an id, and
+  // a translation is rejected for it.
+  assert.deepEqual(
+    (await listHeadings(body + image)).map(({ id, explicit }) => [
+      id,
+      explicit,
+    ]),
+    [
+      ["installation", true],
+      ["icon", true],
+      ["", false],
+    ],
+  );
+  await assert.rejects(listHeadings(body + image, { translation: true }), {
+    message:
+      "A heading without text has no id. A translated heading ends with the id of its English heading, e.g. {/* #getting-started */}",
+  });
   assert.deepEqual(await listAnchors(body, { translation: true }), [
     "installation",
     "setup",
@@ -922,6 +1051,22 @@ test("only string sets and content files can be translated", async () => {
   );
 });
 
+test("a string set with an array is rejected before a scaffold is written", async () => {
+  const source = "app/(content)/pricing/page.strings.ts";
+  const root = project({
+    [source]:
+      'export default {\n  title: "Pricing",\n  plans: ["Free", "Pro"],\n};\n',
+  });
+
+  await assert.rejects(startTranslation(path.join(root, source), root), {
+    message:
+      'app/(content)/pricing/page.strings.ts is no string set. "plans" is an array. A value is a string or an object of strings. Use one key per item in place of an array.',
+  });
+  assert.deepEqual(fs.readdirSync(path.join(root, path.dirname(source))), [
+    "page.strings.ts",
+  ]);
+});
+
 test("the translations in the repository answer for both kinds of route", () => {
   const translated = (route) => isTranslatedRoute(route, "zh-cn", WEBSITE_ROOT);
 
@@ -1106,6 +1251,7 @@ test("a link resolves against the documents and pages that render routes", async
     "content/comparison/c-vs-d/c-vs-d.md": DOCUMENT,
     "content/legal/privacy.md": DOCUMENT,
     "content/videos/2025-01-01-talk.md": DOCUMENT,
+    "src/data/authors.json": '[{ "slug": "glen" }]',
   });
   const resolve = async (body, source = "content/comparison/a-vs-b.md") =>
     (
@@ -1132,12 +1278,15 @@ test("a link resolves against the documents and pages that render routes", async
       "/authors/glen",
     ],
   );
-  // Below a collection only its documents are routes.
+  // Below a collection only its documents are link targets, and a page with
+  // a dynamic segment is one only for a route it is exported for.
   for (const route of [
     "/comparison/e-vs-f",
+    "/comparison/404",
     "/videos/2025-01-01-other",
     "/blog/2024-01-01-other",
     "/docs/fusion/index",
+    "/authors/never-exported",
   ]) {
     await assert.rejects(resolve(`[a](${route})`), {
       message: `Broken link "${route}" — no document under content/ and no page in app/ renders ${route}`,
@@ -1184,11 +1333,11 @@ test("an absolute or protocol-relative link into the site is checked like its pa
   );
   await assert.rejects(resolve("[a](https://chillicream.com/docs/gone)"), {
     message:
-      'Broken link "https://chillicream.com/docs/gone" — no document under content/ and no page in app/ renders /docs/gone',
+      'Broken link "https://chillicream.com/docs/gone" — no document under content/ and no page in app/ renders /docs/gone, and the redirects of nginx/conf.d/redirects.conf do not lead to a page',
   });
   await assert.rejects(resolve("[a](//chillicream.com/docs/gone)"), {
     message:
-      'Broken link "//chillicream.com/docs/gone" — no document under content/ and no page in app/ renders /docs/gone',
+      'Broken link "//chillicream.com/docs/gone" — no document under content/ and no page in app/ renders /docs/gone, and the redirects of nginx/conf.d/redirects.conf do not lead to a page',
   });
   await assert.rejects(
     resolve("![a](https://chillicream.com/images/gone.png)"),
@@ -1197,6 +1346,140 @@ test("an absolute or protocol-relative link into the site is checked like its pa
         'Broken link "https://chillicream.com/images/gone.png" — file not found at public/images/gone.png',
     },
   );
+});
+
+test("an absolute link into the site may name a route that nginx redirects to a page", async () => {
+  const root = project({
+    "app/docs/[...slug]/page.tsx": "",
+    "content/docs/fusion/index.md": DOCUMENT,
+    "content/docs/nitro/cli/fusion.md": DOCUMENT,
+    "nginx/conf.d/redirects.conf":
+      "rewrite ^/docs/nitro/cli-commands/fusion-configuration/?$ /docs/nitro/cli/fusion permanent;\n" +
+      "rewrite ^/docs/nitro/node/?$ /docs/nitro/cli/fusion#global-ids permanent;\n" +
+      "rewrite ^/docs/nitro/gone/?$ /docs/nitro/nowhere permanent;\n" +
+      "rewrite ^/(.+)/$ /$1 permanent;\n",
+  });
+  const resolve = (body) =>
+    resolveLinks(body, {
+      sourcePath: path.join(root, "content/docs/fusion/index.md"),
+      projectRoot: root,
+    });
+
+  // The link stays as it is written. `destination` is the page a reader
+  // ends on, which is where a fragment has to exist.
+  assert.deepEqual(
+    await resolve(
+      "[a](https://chillicream.com/docs/nitro/cli-commands/fusion-configuration#setup) [b](//chillicream.com/docs/nitro/node?tab=1#node) [c](https://chillicream.com/docs/fusion/) [d](https://chillicream.com/docs/fusion#setup)",
+    ),
+    [
+      {
+        url: "https://chillicream.com/docs/nitro/cli-commands/fusion-configuration#setup",
+        target:
+          "https://chillicream.com/docs/nitro/cli-commands/fusion-configuration#setup",
+        image: false,
+        destination: "/docs/nitro/cli/fusion#setup",
+      },
+      {
+        url: "//chillicream.com/docs/nitro/node?tab=1#node",
+        target: "//chillicream.com/docs/nitro/node?tab=1#node",
+        image: false,
+        destination: "/docs/nitro/cli/fusion?tab=1#global-ids",
+      },
+      {
+        url: "https://chillicream.com/docs/fusion/",
+        target: "https://chillicream.com/docs/fusion/",
+        image: false,
+        destination: "/docs/fusion/",
+      },
+      {
+        url: "https://chillicream.com/docs/fusion#setup",
+        target: "https://chillicream.com/docs/fusion#setup",
+        image: false,
+        destination: "/docs/fusion#setup",
+      },
+    ],
+  );
+  await assert.rejects(
+    resolve("[a](https://chillicream.com/docs/nitro/gone)"),
+    {
+      message:
+        'Broken link "https://chillicream.com/docs/nitro/gone" — no document under content/ and no page in app/ renders /docs/nitro/gone, and the redirects of nginx/conf.d/redirects.conf do not lead to a page',
+    },
+  );
+  // A root-relative link names its route itself.
+  await assert.rejects(
+    resolve("[a](/docs/nitro/cli-commands/fusion-configuration)"),
+    /Root-absolute link/,
+  );
+});
+
+test("a relative target that is no Markdown file and no file of public/ is rejected", async () => {
+  const root = project({
+    "content/docs/fusion/index.md": DOCUMENT,
+    "content/docs/fusion/diagram.png": "",
+  });
+  const resolve = (body) =>
+    resolveLinks(body, {
+      sourcePath: path.join(root, "content/docs/fusion/index.md"),
+      projectRoot: root,
+    });
+
+  await assert.rejects(resolve("![Diagram](missing.png)"), {
+    message:
+      'Broken image "missing.png" — a relative target is a Markdown file under content/ or a file of public/',
+  });
+  await assert.rejects(resolve("![Diagram](./diagram.png)"), {
+    message:
+      'Broken image "./diagram.png" — a relative target is a Markdown file under content/ or a file of public/',
+  });
+  await assert.rejects(resolve("[a](./setup)"), {
+    message:
+      'Broken link "./setup" — a relative target is a Markdown file under content/ or a file of public/',
+  });
+  await assert.rejects(resolve("[a][ref]\n\n[ref]: other/page\n"), {
+    message:
+      'Broken link "other/page" — a relative target is a Markdown file under content/ or a file of public/',
+  });
+});
+
+test("a build of another locale loads an image of the English origin from its own site", async (t) => {
+  const root = project({
+    "content/docs/fusion/index.md": DOCUMENT,
+    "public/images/a.png": "",
+  });
+  const resolve = async () =>
+    (
+      await resolveLinks(
+        "![a](https://chillicream.com/images/a.png?v=2) ![b][shot] [c](https://chillicream.com/images/a.png)\n\n[shot]: //www.chillicream.com/images/a.png\n",
+        {
+          sourcePath: path.join(root, "content/docs/fusion/index.md"),
+          projectRoot: root,
+        },
+      )
+    ).map(({ target }) => target);
+  const locale = process.env.NEXT_PUBLIC_SITE_LOCALE;
+  t.after(() => {
+    if (locale === undefined) {
+      delete process.env.NEXT_PUBLIC_SITE_LOCALE;
+    } else {
+      process.env.NEXT_PUBLIC_SITE_LOCALE = locale;
+    }
+  });
+
+  // The English build keeps the image as it is written.
+  delete process.env.NEXT_PUBLIC_SITE_LOCALE;
+  assert.deepEqual(await resolve(), [
+    "https://chillicream.com/images/a.png?v=2",
+    "https://chillicream.com/images/a.png",
+    "//www.chillicream.com/images/a.png",
+  ]);
+  // A link to the file stays a link to it.
+  process.env.NEXT_PUBLIC_SITE_LOCALE = "zh-cn";
+  assert.deepEqual(await resolve(), [
+    "/images/a.png?v=2",
+    "https://chillicream.com/images/a.png",
+    "/images/a.png",
+  ]);
 });
 
 test("every nginx redirect has the shape the link resolver reads", () => {

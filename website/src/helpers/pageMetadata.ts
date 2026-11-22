@@ -1,14 +1,10 @@
 import type { Metadata } from "next";
 import { listIndexableRoutes } from "@/src/helpers/indexableRoutes";
 import { SITE_NAME, TWITTER_HANDLE } from "@/src/helpers/site";
-import { toAbsoluteUrl } from "@/src/helpers/siteUrl";
 import { DEFAULT_LOCALE, LOCALES } from "@/src/i18n/config.mjs";
 import { LOCALE, OTHER_LOCALES, SITE } from "@/src/i18n/locale";
-import { isTranslated } from "@/src/i18n/translated";
-import {
-  canonicalTarget,
-  languageAlternates,
-} from "@/src/i18n/translations.mjs";
+import { canonicalUrl, isTranslated } from "@/src/i18n/translated";
+import { languageAlternates } from "@/src/i18n/translations.mjs";
 
 interface PageMetadataInput {
   /**
@@ -96,12 +92,6 @@ export function routeAlternates(
   routePath: string,
   { canonicalPath = routePath }: RouteAlternatesOptions = {},
 ): { canonical: string; languages?: Record<string, string> } {
-  const target = canonicalTarget(
-    routePath,
-    canonicalPath,
-    LOCALE,
-    process.cwd(),
-  );
   const languages = languageAlternates(routePath, {
     urls: SITE.urls,
     noindex: process.env.NEXT_PUBLIC_NOINDEX === "true",
@@ -109,10 +99,7 @@ export function routeAlternates(
     projectRoot: process.cwd(),
   });
   return {
-    canonical: toAbsoluteUrl(
-      target.path,
-      target.locale === LOCALE ? SITE.url : SITE.urls.en,
-    ),
+    canonical: canonicalUrl(routePath, canonicalPath),
     ...(languages ? { languages } : {}),
   };
 }

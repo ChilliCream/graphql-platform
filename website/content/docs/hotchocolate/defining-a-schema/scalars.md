@@ -306,7 +306,7 @@ Many of these scalars are built on native .NET types. An email address, for exam
 public string GetEmail() => "test@example.com";
 ```
 
-[Learn more about explicit types](./object-types.md#explicit-types)
+[Learn more about explicit types](./object-types.md)
 
 # NodaTime Scalars
 

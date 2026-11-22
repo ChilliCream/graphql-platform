@@ -20,6 +20,7 @@ import {
 } from "@/src/helpers/comparisonCollection";
 import { urlForEntry } from "@/src/helpers/contentCollection";
 import { listVideos, VIDEOS_PATH } from "@/src/helpers/videos";
+import { routeDocument } from "@/src/i18n/documents.mjs";
 import { REDIRECT_ROUTES } from "@/src/i18n/translations.mjs";
 
 export interface IndexableRoute {
@@ -31,6 +32,12 @@ export interface IndexableRoute {
    * verifiable modification date.
    */
   readonly file?: string;
+  /**
+   * Absolute path of the English Markdown file a page of the `(content)`
+   * group renders (legal, licensing). The English sitemap gives such a page
+   * no date. The sitemap of another locale dates it by its translation.
+   */
+  readonly document?: string;
 }
 
 // Marketing / legal / product pages live in the `(content)` route group, so
@@ -80,7 +87,8 @@ function rootPages(): IndexableRoute[] {
 
 // These pages carry no file: their visible content commonly lives in
 // imported components, so the commit date of `page.tsx` alone is not an
-// accurate modification date.
+// accurate modification date. A page that renders a Markdown document names
+// that document.
 function staticPages(): IndexableRoute[] {
   return walk(CONTENT_PAGES_ROOT)
     .filter((file) => path.basename(file) === "page.tsx")
@@ -89,7 +97,15 @@ function staticPages(): IndexableRoute[] {
       return rel === "" ? "/" : `/${rel.split(path.sep).join("/")}`;
     })
     .filter((urlPath) => !EXCLUDED_PATHS.has(urlPath))
-    .map((urlPath) => ({ path: urlPath }));
+    .map((urlPath) => {
+      const document = routeDocument(urlPath, process.cwd());
+      return {
+        path: urlPath,
+        ...(document === null
+          ? {}
+          : { document: path.join(process.cwd(), document) }),
+      };
+    });
 }
 
 function docsPages(): IndexableRoute[] {

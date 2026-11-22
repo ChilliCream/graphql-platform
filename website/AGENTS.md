@@ -85,5 +85,11 @@ helper classes. Avoid ad-hoc `text-4xl`-style sizes for display headings.
 
 - Verify visually against the running dev server (`npm run dev`).
 - `npx eslint <changed files>` must pass.
-- `npm run format` must be run and `npm run format:check` must pass (Prettier
+- Format the files you changed and run the check: `npx prettier --write <files>`
+  and then `npm run format:check`, which writes nothing and must pass (Prettier
   formatting, including Tailwind class sorting, is enforced in CI).
+  `npm run format` formats every file of the checkout. Use it only in a
+  checkout that no other task works in. In a shared checkout, such as a wave of
+  translations, it would rewrite the files of the other tasks, so format your
+  own files only. When the check names a file that is not yours, leave it to
+  its task.

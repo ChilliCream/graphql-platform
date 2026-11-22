@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { collectionDocument } from "@/src/i18n/documents.mjs";
+import { NOT_FOUND_SEGMENT } from "@/src/i18n/routes.mjs";
 
 /**
  * Root directory that holds all docs markdown content. Shared by the docs page
@@ -53,7 +54,7 @@ export function decodeDocId(id: string): string[] {
  * slug of `["404"]` maps to `/docs/404` and `["hotchocolate", "404"]` to
  * `/docs/hotchocolate/404`, giving nginx a per-section page to fall back to.
  */
-export const NOT_FOUND_SEGMENT = "404";
+export { NOT_FOUND_SEGMENT };
 
 /**
  * Top-level product directories under `CONTENT_ROOT` (e.g. `hotchocolate`,

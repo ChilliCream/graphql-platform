@@ -28,9 +28,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 async function sitemapEntry(
   route: IndexableRoute,
 ): Promise<MetadataRoute.Sitemap[number]> {
+  // A page that renders a Markdown document has a date only as a
+  // translation: the last change of that file. The English sitemap gives
+  // these pages no date, as before the site had translations.
   const lastModified = route.file
     ? await lastModifiedOf(route.file)
-    : undefined;
+    : route.document && translatedFile(route.document) !== null
+      ? await getLastModifiedFromGit(route.document)
+      : undefined;
   return {
     url: toAbsoluteUrl(route.path),
     ...(lastModified ? { lastModified } : {}),

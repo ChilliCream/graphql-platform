@@ -22,6 +22,7 @@ import {
   isNested,
   loadStrings,
   printStringSet,
+  stringSetProblem,
 } from "./string-set.mjs";
 
 const PROJECT_ROOT = path.resolve(
@@ -147,6 +148,16 @@ export async function syncStrings(source, projectRoot = PROJECT_ROOT) {
     throw new Error(
       `The first line of ${translation} is not \`// sourceHash: <hash>\`. npm run i18n:start writes it.`,
     );
+  }
+  // Neither file is printed again unless both are trees of string literals.
+  for (const [name, content] of [
+    [file, english],
+    [translation, text],
+  ]) {
+    const problem = stringSetProblem(content, name);
+    if (problem !== null) {
+      throw new Error(`${name} is no string set. ${problem}`);
+    }
   }
   const strings = await loadStrings(path.join(projectRoot, file), english);
   const translated = await loadStrings(target, text);

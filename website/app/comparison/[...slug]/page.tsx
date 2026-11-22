@@ -25,6 +25,7 @@ import {
 import { Picture } from "@/src/design-system/Picture";
 import { Typography } from "@/src/design-system/Typography";
 import { paginate, POSTS_PER_PAGE } from "@/src/helpers/blogPaging";
+import { NOT_FOUND_SEGMENT } from "@/src/i18n/routes.mjs";
 import {
   COMPARISON_ROOT,
   findSimilarComparisons,
@@ -79,13 +80,6 @@ type Params = { slug: string[] };
 type PageProps = { params: Promise<Params> };
 
 export const dynamicParams = false;
-
-/**
- * Synthetic slug that prerenders the static comparison 404 page
- * (`/comparison/404`). nginx serves it for unmatched comparison URLs so the
- * "Browse comparisons" link is in the HTML.
- */
-const NOT_FOUND_SEGMENT = "404";
 
 export function generateStaticParams(): Params[] {
   const articleParams = listComparisons().map<Params>(({ stem }) => ({

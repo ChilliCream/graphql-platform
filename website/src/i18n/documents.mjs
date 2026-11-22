@@ -66,6 +66,9 @@ function pageCandidates(segments) {
   return segments.length === 0 ? [] : [`${segments.join("/")}.md`];
 }
 
+/** The directories of the collections below `content/`. */
+export const COLLECTION_NAMES = Object.freeze(Object.keys(COLLECTIONS));
+
 /**
  * Whether routes below a first segment are those of a collection, whose
  * documents decide which of them exist.

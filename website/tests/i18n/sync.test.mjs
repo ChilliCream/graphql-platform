@@ -231,6 +231,33 @@ test("a translation without the line of its hash is not synced", async () => {
   );
 });
 
+test("a source or a translation that is no tree of string literals is not synced", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "i18n-sync-"));
+  fs.mkdirSync(path.join(root, path.dirname(SOURCE)), { recursive: true });
+  const translation = chinese('  title: "标题",\n');
+  fs.writeFileSync(path.join(root, TRANSLATION), translation);
+
+  fs.writeFileSync(
+    path.join(root, SOURCE),
+    english('  title: "Title",\n  items: ["One", "Two"],\n'),
+  );
+  await assert.rejects(syncStrings(path.join(root, SOURCE), root), {
+    message:
+      'src/components/Footer.strings.ts is no string set. "items" is an array. A value is a string or an object of strings. Use one key per item in place of an array.',
+  });
+
+  fs.writeFileSync(path.join(root, SOURCE), english('  title: "Title",\n'));
+  fs.writeFileSync(path.join(root, TRANSLATION), chinese("  title: 5,\n"));
+  await assert.rejects(syncStrings(path.join(root, SOURCE), root), {
+    message:
+      'src/components/Footer.strings.zh-cn.ts is no string set. "title" is not a string literal. A value is a string or an object of strings. Use one key per item in place of an array.',
+  });
+  assert.equal(
+    fs.readFileSync(path.join(root, TRANSLATION), "utf8"),
+    chinese("  title: 5,\n"),
+  );
+});
+
 test("only an English string set can be synced", async () => {
   await assert.rejects(
     syncStrings("src/components/Footer.tsx", os.tmpdir()),

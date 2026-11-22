@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { DEFAULT_LOCALE, LOCALES, pageUrl } from "./config.mjs";
 import { CONTENT_DIRECTORY, routeDocument } from "./documents.mjs";
+import { routePage } from "./routes.mjs";
 
 export { CONTENT_DIRECTORY };
 
@@ -228,7 +229,9 @@ export function missingChromeStringSets(locale, projectRoot) {
 /**
  * The English source of a route: its Markdown document when the loader of a
  * collection renders one for the path (`routeDocument`), the string set of
- * its `page.tsx` otherwise. `null` when nothing renders the path.
+ * its `page.tsx` otherwise. `null` when nothing renders the path, which
+ * includes a path that a page with a dynamic segment matches and is not
+ * exported for (`routePage`).
  *
  * @param {string} routePath Path of the route without base path, e.g. `/pricing`.
  * @param {string} projectRoot
@@ -240,63 +243,13 @@ export function routeSource(routePath, projectRoot) {
     return { kind: "document", file: document };
   }
 
-  const segments = routePath.split("/").filter(Boolean);
-  const page = findPage(projectRoot, "app", segments);
+  const page = routePage(routePath, projectRoot);
   return page === null
     ? null
     : {
         kind: "page",
         file: `${path.posix.dirname(page)}/page.strings.ts`,
       };
-}
-
-/**
- * The `page.tsx` that renders the segments below a directory of `app/`.
- * Literal directories win over route groups, dynamic segments and catch-all
- * segments, in that order.
- *
- * @param {string} projectRoot
- * @param {string} directory
- * @param {string[]} segments
- * @returns {string | null}
- */
-function findPage(projectRoot, directory, segments) {
-  const entries = fs
-    .readdirSync(path.join(projectRoot, directory), { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name);
-  const within = (names, rest) => {
-    for (const name of names) {
-      const page = findPage(projectRoot, `${directory}/${name}`, rest);
-      if (page !== null) {
-        return page;
-      }
-    }
-    return null;
-  };
-  const groups = entries.filter((name) => /^\(.+\)$/.test(name));
-
-  if (segments.length === 0) {
-    const page = `${directory}/page.tsx`;
-    return fs.existsSync(path.join(projectRoot, page))
-      ? page
-      : within(groups, segments);
-  }
-
-  const [head, ...rest] = segments;
-  const catchAll = entries.find((name) => /^\[\.\.\..+\]$/.test(name));
-  return (
-    within(
-      entries.filter((name) => name === head),
-      rest,
-    ) ??
-    within(groups, segments) ??
-    within(
-      entries.filter((name) => /^\[[^.].*\]$/.test(name)),
-      rest,
-    ) ??
-    (catchAll ? within([catchAll], []) : null)
-  );
 }
 
 /**

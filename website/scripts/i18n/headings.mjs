@@ -125,7 +125,7 @@ export async function withHeadingIds(body, reserved = []) {
   const unnamed = headings.find((heading) => heading.id === "");
   if (unnamed) {
     throw new Error(
-      `The heading "${unnamed.text}" has no letter or digit to derive an id from. Write its id by hand at the end of the heading, e.g. {/* #increment */}`,
+      `${unnamed.text ? `The heading "${unnamed.text}"` : "A heading without text"} has no letter or digit to derive an id from. Write its id by hand at the end of the heading, e.g. {/* #increment */}`,
     );
   }
   const pinned = headings
@@ -168,6 +168,19 @@ export async function withPinnedHeadings(text, reserved = []) {
 }
 
 /**
+ * The anchors of headings: their ids and aliases. A heading that has no id
+ * yet has no anchor.
+ *
+ * @param {{ id: string, aliases: string[] }[]} headings
+ * @returns {string[]}
+ */
+export function headingAnchors(headings) {
+  return headings
+    .flatMap(({ id, aliases }) => [id, ...aliases])
+    .filter((anchor) => anchor !== "");
+}
+
+/**
  * Every anchor of a Markdown body: the ids of its headings and their aliases.
  *
  * @param {string} body
@@ -175,10 +188,7 @@ export async function withPinnedHeadings(text, reserved = []) {
  * @returns {Promise<string[]>}
  */
 export async function listAnchors(body, options) {
-  return (await listHeadings(body, options)).flatMap(({ id, aliases }) => [
-    id,
-    ...aliases,
-  ]);
+  return headingAnchors(await listHeadings(body, options));
 }
 
 /**
@@ -192,9 +202,11 @@ export async function listAnchors(body, options) {
  *   body belongs to. A translation resolves against the path of its source.
  * @param {string} options.projectRoot
  * @param {boolean} [options.translation]
- * @returns {Promise<{ url: string, target: string, image: boolean }[]>}
+ * @returns {Promise<{ url: string, target: string, image: boolean, destination?: string }[]>}
  *   `url` is the target as it is written, `image` whether it is an inline
- *   image. A reference definition is not, whatever uses it.
+ *   image. A reference definition is not, whatever uses it. `destination` is
+ *   the root-relative path of the page an absolute URL into the site leads
+ *   to, after the redirects of nginx.
  */
 export async function resolveLinks(
   body,
@@ -218,5 +230,6 @@ export async function resolveLinks(
     url,
     target: node.url,
     image: node.type === "image",
+    ...(node.data?.destination ? { destination: node.data.destination } : {}),
   }));
 }

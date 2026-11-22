@@ -26,6 +26,7 @@ import {
   devEnvironment,
   finishPrefixedSite,
   loadEnvironment,
+  partialBuildProblem,
   removeObsoleteOutput,
 } from "./outputs.mjs";
 
@@ -57,10 +58,17 @@ function build(locale) {
   // switch, the layout and the output directory.
   loadEnvironment(PROJECT_ROOT, false);
 
-  const published = resolveSiteUrls()[locale] !== null;
+  const urls = resolveSiteUrls();
+  const published = urls[locale] !== null;
   process.env.NEXT_PUBLIC_SITE_LOCALE = locale;
   const site = published ? resolveSite() : null;
   if (locale !== DEFAULT_LOCALE) {
+    // Checked before anything is removed, so a build with other settings
+    // than those of the English site leaves the output as it is.
+    const problem = partialBuildProblem(PROJECT_ROOT, locale, urls);
+    if (problem !== null) {
+      fail(problem);
+    }
     removeObsoleteOutput(PROJECT_ROOT, locale, site);
   }
   if (site === null) {

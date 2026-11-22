@@ -13,7 +13,7 @@ import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import matter from "gray-matter";
 import { load } from "js-yaml";
-import { DEFAULT_LOCALE, LOCALES, sitePath } from "../../src/i18n/config.mjs";
+import { DEFAULT_LOCALE, LOCALES } from "../../src/i18n/config.mjs";
 import { richTextProblem } from "../../src/i18n/richText.ts";
 import {
   CONTENT_DIRECTORY,
@@ -27,8 +27,19 @@ import {
   translatedStringSet,
   withoutHeadingIds,
 } from "../../src/i18n/translations.mjs";
-import { listAnchors, listHeadings, resolveLinks } from "./headings.mjs";
-import { isNested, isTypedAgainstSource, loadStrings } from "./string-set.mjs";
+import { npmCommand } from "./commands.mjs";
+import {
+  headingAnchors,
+  listAnchors,
+  listHeadings,
+  resolveLinks,
+} from "./headings.mjs";
+import {
+  isNested,
+  isTypedAgainstSource,
+  loadStrings,
+  stringSetProblem,
+} from "./string-set.mjs";
 
 /** @typedef {import("../../src/i18n/config.mjs").Locale} Locale */
 
@@ -75,6 +86,8 @@ const HASH = /^[0-9a-f]{16}$/;
 const HASH_LINE = /^\/\/ sourceHash: ([0-9a-f]{16})\r?\n/;
 const UNTRANSLATED = /\/\/ untranslated[ \t]*$/gm;
 const SHARE_CARD_OF_PAGE = /\bcreatePageShareCardImage\(/;
+const SHARE_CARD = /(?:^|\/)opengraph-image\.tsx$/;
+const LOCALE_STRINGS_IMPORT = /\bfrom\s+["']([^"']+\.strings)["']/;
 
 const isText = (value) => typeof value === "string" && value.trim() !== "";
 
@@ -127,12 +140,18 @@ export async function checkTranslations(projectRoot, locale) {
   const documentAnchors = new Map();
 
   for (const source of listStringSets(projectRoot)) {
+    // The source is checked whether it has a translation or not, so a set
+    // that cannot be translated is found when it is extracted.
+    const english = read(source);
+    const sourceProblem = stringSetProblem(english, source);
+    if (sourceProblem !== null) {
+      fail(source, sourceProblem);
+    }
     const translation = translatedStringSet(source, locale);
     if (!exists(translation)) {
       report.translations.push(status("stringSet", source, "missing"));
       continue;
     }
-    const english = read(source);
     const text = read(translation);
     const recorded = HASH_LINE.exec(text)?.[1];
     if (recorded === undefined) {
@@ -153,8 +172,16 @@ export async function checkTranslations(projectRoot, locale) {
     if (!isTypedAgainstSource(text, translation)) {
       fail(
         translation,
-        `Is not typed against its source with \`satisfies typeof source\`, so the type check does not cover it. Run npm run i18n:sync -- ${source}`,
+        `Is not typed against its source with \`satisfies typeof source\`, so the type check does not cover it. Run ${npmCommand("i18n:sync", source)}`,
       );
+    }
+
+    const problem = stringSetProblem(text, translation);
+    if (problem !== null) {
+      fail(translation, problem);
+    }
+    if (sourceProblem !== null || problem !== null) {
+      continue;
     }
 
     let strings;
@@ -167,7 +194,7 @@ export async function checkTranslations(projectRoot, locale) {
       continue;
     }
     checkStrings(strings, translated, [], (message) =>
-      fail(translation, `${message} Run npm run i18n:sync -- ${source}`),
+      fail(translation, `${message} Run ${npmCommand("i18n:sync", source)}`),
     );
   }
 
@@ -199,13 +226,26 @@ export async function checkTranslations(projectRoot, locale) {
     ) {
       fail(
         `${directory}/opengraph-image.tsx`,
-        "Reads the title of ./page, which comes from a string set and is not English in every build. Name the English title with createSectionShareCardImage.",
+        'Reads the title of ./page, which comes from a string set and is not English in every build. Import the English file with its extension (import strings from "./page.strings.ts") and pass its title to createSectionShareCardImage.',
+      );
+    }
+  }
+
+  // A share card carries English text in every build, so it reads a string
+  // set from the English file and never through the resolution of the locale.
+  for (const card of sourceFiles.filter((file) => SHARE_CARD.test(file))) {
+    const imported = LOCALE_STRINGS_IMPORT.exec(read(card))?.[1];
+    if (imported !== undefined) {
+      fail(
+        card,
+        `Imports "${imported}", which is the translation in a build of another locale, and the share-card fonts have no glyphs for it. Import the English file with its extension: "${imported}.ts".`,
       );
     }
   }
 
   const content = listFiles(projectRoot, CONTENT_DIRECTORY);
   for (const source of content.filter((file) => /\.mdx?$/.test(file))) {
+    await checkSourceFragments(source);
     const translation = translatedContentFile(source, locale);
     if (!exists(translation)) {
       report.translations.push(status("document", source, "missing"));
@@ -302,6 +342,44 @@ export async function checkTranslations(projectRoot, locale) {
   }
 
   return report;
+
+  /**
+   * A link of an English document names an anchor the English page it leads
+   * to has. A translation keeps the links of its source, so a fragment that
+   * is broken here would be found again by every translator.
+   *
+   * @param {string} source
+   */
+  async function checkSourceFragments(source) {
+    const { content: body } = matter(read(source));
+    let links;
+    try {
+      links = await resolveLinks(body, {
+        sourcePath: path.join(projectRoot, source),
+        projectRoot,
+      });
+    } catch (error) {
+      fail(source, error.message);
+      return;
+    }
+    for (const { url, target, image, destination } of links) {
+      const [, route, fragment] =
+        /^(\/[^?#]*)?(?:\?[^#]*)?#(.+)$/.exec(destination ?? target) ?? [];
+      if (image || fragment === undefined) {
+        continue;
+      }
+      const page =
+        route === undefined
+          ? { file: source, english: await listAnchors(body) }
+          : await anchorsOf(route);
+      if (page !== null && !page.english.includes(decodeFragment(fragment))) {
+        fail(
+          source,
+          `The link "${url}" names the anchor #${fragment}, which ${page.file} does not have.`,
+        );
+      }
+    }
+  }
 
   /**
    * The anchors of the document a route renders. `null` for a route that no
@@ -463,13 +541,13 @@ async function checkDocument(
     if (unpinned.length > 0) {
       fail(
         source,
-        `Has a translation, and these headings have no id: ${unpinned.map((heading) => `"${heading.text}"`).join(", ")}. Run npm run i18n:pin -- ${source}`,
+        `Has a translation, and these headings have no id: ${unpinned.map((heading) => (heading.text ? `"${heading.text}"` : "a heading without text")).join(", ")}. Run ${npmCommand("i18n:pin", source)}`,
       );
     }
     if (anchors !== null) {
-      const missing = headings
-        .flatMap(({ id, aliases }) => [id, ...aliases])
-        .filter((anchor) => !anchors.includes(anchor));
+      const missing = headingAnchors(headings).filter(
+        (anchor) => !anchors.includes(anchor),
+      );
       if (result.state === "stale") {
         result.missingAnchors = missing;
       } else if (missing.length > 0) {
@@ -505,14 +583,15 @@ async function checkDocument(
       : {
           file: source,
           rendered: anchors,
-          english: headings.flatMap(({ id, aliases }) => [id, ...aliases]),
+          english: headingAnchors(headings),
           stale: result.state === "stale",
         };
-  for (const { url, target, image } of links) {
+  for (const { url, target, image, destination } of links) {
     // A link into the site that is written as an absolute URL is rendered
-    // as a link to the page of this locale and is checked like one.
+    // as a link to the page of this locale and is checked like one, at the
+    // page the redirects of nginx lead to.
     const [, route, fragment] =
-      /^(\/[^?#]*)?(?:\?[^#]*)?#(.+)$/.exec(sitePath(target) ?? target) ?? [];
+      /^(\/[^?#]*)?(?:\?[^#]*)?#(.+)$/.exec(destination ?? target) ?? [];
     if (image || fragment === undefined) {
       continue;
     }

@@ -342,7 +342,7 @@ The diagnostic identifies the uncovered types and the source schemas that introd
 
 An opaque value can reach a client, but no concrete-aware source can recover every possible runtime type. Add an interface lookup to one source schema and make every composite implementation resolvable there.
 
-See [Diagnosing `UNSATISFIABLE_QUERY_PATH` Diagnostics](./composition.md#diagnosing-unsatisfiable_query_path-diagnostics) for help reading the complete lookup failure tree.
+See [Diagnosing `UNSATISFIABLE_QUERY_PATH` Diagnostics](./composition.md#diagnosing-unsatisfiable-query-path-diagnostics) for help reading the complete lookup failure tree.
 
 # Next Steps
 

@@ -98,12 +98,32 @@ function richTextShape(nodes: readonly RichNode[]): string[] {
 }
 
 /**
+ * The names of the tags that wrap nothing that is rendered: no placeholder,
+ * no tag and no text but white space. A self-closing tag is one of them.
+ */
+function emptyTags(nodes: readonly RichNode[]): string[] {
+  return nodes.flatMap((node) =>
+    node.type !== "tag"
+      ? []
+      : [
+          ...(node.children.every(
+            (child) => child.type === "text" && child.value.trim() === "",
+          )
+            ? [node.name]
+            : []),
+          ...emptyTags(node.children),
+        ],
+  );
+}
+
+/**
  * What keeps a translated string from being rendered where its source is,
  * or `null` when nothing does. Where the source is well-formed rich text,
  * the translation is too, and it nests the same placeholders and tags in the
  * same tags, in any order: two links stay two links next to each other. A
- * source that is not well-formed (`List<T>`) is a plain string, and only its
- * tokens are compared.
+ * tag that wraps text in the source wraps text in the translation, so a link
+ * keeps its label. A source that is not well-formed (`List<T>`) is a plain
+ * string, and only its tokens are compared.
  */
 export function richTextProblem(
   source: string,
@@ -113,17 +133,31 @@ export function richTextProblem(
   if (expected.join(" ") !== richTextTokens(translation).join(" ")) {
     return `placeholders and tags differ from the source (${expected.join(" ") || "none"})`;
   }
-  let shape: string;
+  let parsed: RichNode[];
   try {
-    shape = richTextShape(parseRichText(source)).join(",");
+    parsed = parseRichText(source);
   } catch {
     return null;
   }
+  let translated: RichNode[];
   try {
-    return richTextShape(parseRichText(translation)).join(",") === shape
-      ? null
-      : "tags are nested differently than in the source";
+    translated = parseRichText(translation);
   } catch (error) {
     return error instanceof Error ? error.message : String(error);
   }
+  if (richTextShape(translated).join(",") !== richTextShape(parsed).join(",")) {
+    return "tags are nested differently than in the source";
+  }
+  const filled = emptyTags(parsed);
+  const empty = emptyTags(translated).find((name) => {
+    const index = filled.indexOf(name);
+    if (index === -1) {
+      return true;
+    }
+    filled.splice(index, 1);
+    return false;
+  });
+  return empty === undefined
+    ? null
+    : `<${empty}> wraps no text, and it wraps text in the source`;
 }

@@ -24,6 +24,7 @@ import {
   createAuthorPersonNode,
 } from "@/src/data/authors";
 import { paginate, POSTS_PER_PAGE } from "@/src/helpers/blogPaging";
+import { NOT_FOUND_SEGMENT } from "@/src/i18n/routes.mjs";
 import {
   BLOG_ROOT,
   listBlogPosts,
@@ -81,12 +82,6 @@ type Params = { slug: string[] };
 type PageProps = { params: Promise<Params> };
 
 export const dynamicParams = false;
-
-/**
- * Synthetic slug that prerenders the static blog 404 page (`/blog/404`). nginx
- * serves it for unmatched blog URLs so the "browse the blog" link is in the HTML.
- */
-const NOT_FOUND_SEGMENT = "404";
 
 export function generateStaticParams(): Params[] {
   const postParams = listBlogPosts().map<Params>(({ stem }) => ({

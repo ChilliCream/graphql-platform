@@ -1,12 +1,18 @@
 import fs from "node:fs";
 import path from "node:path";
-import { isSharedPublicPath, sitePath } from "../i18n/config.mjs";
+import {
+  DEFAULT_LOCALE,
+  isSharedPublicPath,
+  readEnvironment,
+  sitePath,
+} from "../i18n/config.mjs";
 import {
   CONTENT_DIRECTORY,
   documentRoute,
   isCollection,
   routeDocument,
 } from "../i18n/documents.mjs";
+import { routePage } from "../i18n/routes.mjs";
 
 // The collections whose pages link to each other with relative Markdown links.
 const CONTENT_ROOTS = ["content/docs", "content/blog", "content/videos"];
@@ -14,7 +20,6 @@ const RULE_ID = "remark-rewrite-md-links";
 const REDIRECTS_FILE = "nginx/conf.d/redirects.conf";
 const REDIRECT_RULE =
   /^rewrite\s+"?(\^[^"\s]+)"?\s+(\/\S*)\s+(?:permanent|redirect);/;
-const PAGE_FILE_RE = /^page\.(tsx?|jsx?|mdx?)$/;
 
 export default function remarkRewriteMdLinks() {
   return (tree, file) => {
@@ -25,7 +30,6 @@ export default function remarkRewriteMdLinks() {
 
     const sourceDir = path.dirname(sourcePath);
     const cwd = file.cwd ?? process.cwd();
-    const appDir = path.join(cwd, "app");
 
     // Pages authored under content/ must use relative markdown links, not
     // hard-coded root-absolute /blog/, /docs/, or /videos/ URLs.
@@ -35,6 +39,8 @@ export default function remarkRewriteMdLinks() {
     );
 
     const publicDir = path.join(cwd, "public");
+    const englishBuild =
+      (readEnvironment().locale ?? DEFAULT_LOCALE) === DEFAULT_LOCALE;
 
     // A reference definition (`[id]: ./page.md`) is the target of the
     // references that name it and is resolved like them: as an image when
@@ -65,13 +71,19 @@ export default function remarkRewriteMdLinks() {
       if (/^([a-z][a-z0-9+.-]*:|\/\/)/i.test(node.url)) {
         const target = sitePath(node.url);
         if (target !== null) {
-          checkRooted(target, false);
+          setDestination(checkRooted(target, false));
+          // An image is a file of public/, which every site serves itself.
+          // A site of another locale would otherwise load it from the
+          // English host.
+          if (isImage && !englishBuild) {
+            node.url = target;
+          }
         }
         return;
       }
 
       if (node.url.startsWith("/")) {
-        checkRooted(node.url, true);
+        setDestination(checkRooted(node.url, true));
         return;
       }
 
@@ -93,7 +105,11 @@ export default function remarkRewriteMdLinks() {
 
       const match = /^([^#?]+\.mdx?)(\?[^#]*)?(#.*)?$/i.exec(node.url);
       if (!match) {
-        return;
+        file.fail(
+          `Broken ${isImage ? "image" : "link"} "${node.url}" — a relative target is a Markdown file under ${CONTENT_DIRECTORY}/ or a file of public/`,
+          node,
+          RULE_ID,
+        );
       }
 
       const [, filePart, query = "", fragment = ""] = match;
@@ -121,37 +137,40 @@ export default function remarkRewriteMdLinks() {
         );
       }
 
-      node.url = missing ? redirected(route) : `${route}${query}${fragment}`;
+      if (!missing) {
+        node.url = `${route}${query}${fragment}`;
+        return;
+      }
+      const moved = redirected(cwd, route, query, fragment);
+      if (moved === null) {
+        file.fail(
+          `Broken markdown link "${node.url}" — file not found at ${path.relative(cwd, absResolved)}, and the redirects of ${route} in ${REDIRECTS_FILE} do not lead to a page`,
+          node,
+          RULE_ID,
+        );
+      }
+      node.url = moved;
 
-      // The target of the redirects with the query and the fragment of the
-      // link, as a browser follows a redirect: a fragment of the target
-      // replaces the one of the link, and the queries are joined.
-      function redirected(url) {
-        const target = redirectTarget(cwd, appDir, url);
-        if (target === null) {
-          file.fail(
-            `Broken markdown link "${node.url}" — file not found at ${path.relative(cwd, absResolved)}, and the redirects of ${url} in ${REDIRECTS_FILE} do not lead to a page`,
-            node,
-            RULE_ID,
-          );
+      // The page a link leads to where that is not the link as it is
+      // written: the path of an absolute URL, after the redirects of nginx.
+      // The check of fragments reads it.
+      function setDestination(destination) {
+        if (isLink && destination !== null && destination !== node.url) {
+          node.data = { ...node.data, destination };
         }
-        const [, targetPath, targetQuery = "", targetFragment = ""] =
-          /^([^#?]*)(\?[^#]*)?(#.*)?$/.exec(target);
-        const joinedQuery =
-          targetQuery && query
-            ? `${targetQuery}&${query.slice(1)}`
-            : targetQuery || query;
-        return `${targetPath}${joinedQuery}${targetFragment || fragment}`;
       }
 
       /**
        * Checks a root-relative target: a file of public/ exists, and a link
        * to a page names a route that a document or a page in app/ renders.
        * `authored` is false for a target that was written as an absolute
-       * URL, which the rule for relative links does not cover.
+       * URL, which the rule for relative links does not cover, and which
+       * may name a route that nginx redirects to a page. Returns the path of
+       * the page the link leads to, or `null` for a file.
        */
       function checkRooted(target, authored) {
-        const pathPart = target.split(/[#?]/, 1)[0];
+        const [, pathPart, query = "", fragment = ""] =
+          /^([^#?]*)(\?[^#]*)?(#.*)?$/.exec(target);
         const segments = pathPart.split("/").filter(Boolean);
         const inPublic = fs
           .statSync(path.join(publicDir, ...segments), {
@@ -170,7 +189,7 @@ export default function remarkRewriteMdLinks() {
               RULE_ID,
             );
           }
-          return;
+          return null;
         }
         if (inPublic) {
           file.fail(
@@ -205,16 +224,46 @@ export default function remarkRewriteMdLinks() {
           );
         }
 
-        if (!routeExists(cwd, appDir, pathPart)) {
+        if (routeExists(cwd, pathPart)) {
+          return target;
+        }
+        const moved = authored
+          ? null
+          : redirected(cwd, pathPart, query, fragment);
+        if (moved === null) {
           file.fail(
-            `Broken link "${node.url}" — no document under ${CONTENT_DIRECTORY}/ and no page in app/ renders ${pathPart}`,
+            `Broken link "${node.url}" — no document under ${CONTENT_DIRECTORY}/ and no page in app/ renders ${pathPart}` +
+              (authored
+                ? ""
+                : `, and the redirects of ${REDIRECTS_FILE} do not lead to a page`),
             node,
             RULE_ID,
           );
         }
+        return moved;
       }
     });
   };
+}
+
+/**
+ * The page the redirects of a route lead to, with the query and the fragment
+ * of the link, as a browser follows a redirect: a fragment of the target
+ * replaces the one of the link, and the queries are joined. `null` when the
+ * redirects do not lead to a page.
+ */
+function redirected(cwd, route, query, fragment) {
+  const target = redirectTarget(cwd, route);
+  if (target === null) {
+    return null;
+  }
+  const [, targetPath, targetQuery = "", targetFragment = ""] =
+    /^([^#?]*)(\?[^#]*)?(#.*)?$/.exec(target);
+  const joinedQuery =
+    targetQuery && query
+      ? `${targetQuery}&${query.slice(1)}`
+      : targetQuery || query;
+  return `${targetPath}${joinedQuery}${targetFragment || fragment}`;
 }
 
 /**
@@ -223,7 +272,7 @@ export default function remarkRewriteMdLinks() {
  * page is reached. `null` when no rule matches, when the redirects end at a
  * route without a page, or when they run in a circle.
  */
-function redirectTarget(cwd, appDir, url) {
+function redirectTarget(cwd, url) {
   const file = path.join(cwd, REDIRECTS_FILE);
   if (!fs.existsSync(file)) {
     return null;
@@ -249,7 +298,7 @@ function redirectTarget(cwd, appDir, url) {
     if (visited.has(next)) {
       return null;
     }
-    if (routeExists(cwd, appDir, next)) {
+    if (routeExists(cwd, next)) {
       return next;
     }
     visited.add(next);
@@ -258,17 +307,23 @@ function redirectTarget(cwd, appDir, url) {
 }
 
 /**
- * Whether a root-relative route has a page: a document of a collection, by
- * the mapping the loaders use, or a page in `app/`. Below a collection a
- * dynamic segment renders the documents and nothing else, so only a literal
- * page counts there.
+ * Whether a root-relative route is a link target: a document of a
+ * collection, by the mapping the loaders use, or a page in `app/` that is
+ * exported for the route. Below a collection a page with a dynamic segment
+ * counts for its documents alone: an archive page or a tag archive is no
+ * link target.
  */
-function routeExists(cwd, appDir, route) {
+function routeExists(cwd, route) {
   const pathPart = route.split(/[#?]/, 1)[0];
-  const segments = pathPart.split("/").filter(Boolean);
+  if (routeDocument(pathPart, cwd) !== null) {
+    return true;
+  }
+  const page = routePage(pathPart, cwd);
   return (
-    routeDocument(pathPart, cwd) !== null ||
-    appRouteExists(appDir, segments, !isCollection(segments[0]))
+    page !== null &&
+    !(
+      page.includes("[") && isCollection(pathPart.split("/").filter(Boolean)[0])
+    )
   );
 }
 
@@ -305,64 +360,6 @@ function rewritePublicAsset(url, sourceDir, publicDir, cwd, file, node) {
 
   const urlPath = relToPublic.split(path.sep).join("/");
   return `/${urlPath}${suffix}`;
-}
-
-function appRouteExists(appDir, segments, dynamic) {
-  if (!fs.existsSync(appDir)) {
-    return false;
-  }
-  return resolveSegments(appDir, segments, dynamic);
-}
-
-function resolveSegments(dir, segments, dynamic) {
-  let entries;
-  try {
-    entries = fs.readdirSync(dir, { withFileTypes: true });
-  } catch {
-    return false;
-  }
-
-  if (segments.length === 0) {
-    if (entries.some((e) => e.isFile() && PAGE_FILE_RE.test(e.name))) {
-      return true;
-    }
-    // Route groups are transparent: descend without consuming a segment.
-    for (const entry of entries) {
-      if (!entry.isDirectory()) continue;
-      if (entry.name.startsWith("(") && entry.name.endsWith(")")) {
-        if (resolveSegments(path.join(dir, entry.name), segments, dynamic)) {
-          return true;
-        }
-      }
-    }
-    return false;
-  }
-
-  const [head, ...rest] = segments;
-
-  for (const entry of entries) {
-    if (!entry.isDirectory()) continue;
-    const name = entry.name;
-    const sub = path.join(dir, name);
-
-    if (name === head) {
-      if (resolveSegments(sub, rest, dynamic)) return true;
-    } else if (name.startsWith("(") && name.endsWith(")")) {
-      // Route group: transparent, does not consume a segment.
-      if (resolveSegments(sub, segments, dynamic)) return true;
-    } else if (
-      dynamic &&
-      name.startsWith("[") &&
-      name.endsWith("]") &&
-      !name.startsWith("[...") &&
-      !name.startsWith("[[...")
-    ) {
-      // Dynamic single segment. Catch-all routes are intentionally ignored.
-      if (resolveSegments(sub, rest, dynamic)) return true;
-    }
-  }
-
-  return false;
 }
 
 function walk(node, fn) {

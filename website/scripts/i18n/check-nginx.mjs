@@ -372,6 +372,9 @@ async function checkRequests(served) {
     robots: "noindex, nofollow",
   };
   await expect(at("/pricing.txt"), payload);
+  // The payload of the root page of a site under a prefix is requested next
+  // to the prefix, not below it.
+  await expect(prefix ? `${prefix}.txt` : "/index.txt", payload);
   const segment = existingFile(
     path.join(root, "pricing"),
     (name) => name.startsWith("__next.") && name.endsWith(".txt"),
@@ -566,8 +569,9 @@ async function checkChineseCoverage(served, servedEnglish) {
 
 /**
  * A client navigation from a page of a site: a click on a `next/link` in the
- * header, then back. Every payload it fetches must be served, and the
- * document must stay the same.
+ * header, then back, and from that other page a click on the link to the
+ * root page. Every payload it fetches must be served, and the document must
+ * stay the same.
  *
  * @param {import("playwright").Browser} browser
  * @param {Served} served
@@ -659,6 +663,35 @@ async function checkNavigation(browser, served) {
     if (payloads.length === 0) {
       fail(`the click on ${href} fetched no payload.`);
     }
+
+    // The root page is fetched only when the router does not hold it yet,
+    // so the click on its link starts from a fresh load of the other page.
+    await page.goto(new URL(href, baseUrl).href, { waitUntil: "networkidle" });
+    await page.evaluate(() => {
+      window.__checkNginx = true;
+    });
+    const fetched = payloads.length;
+    const home = new URL(start).pathname;
+    const homeLink = page
+      .locator(`header a[href="${home}"]`)
+      .filter({ visible: true })
+      .first();
+    if ((await homeLink.count()) === 0) {
+      fail(`the header of ${href} has no visible link to ${home}.`);
+      return;
+    }
+    await homeLink.click();
+    await page.waitForURL(start);
+    await page.waitForLoadState("networkidle");
+    if (!(await hasMarker())) {
+      fail(
+        `the click on the link to ${home} on ${href} replaced the document.`,
+      );
+    }
+    if (payloads.length === fetched) {
+      fail(`the click on the link to ${home} on ${href} fetched no payload.`);
+    }
+
     for (const { pathname, status } of payloads) {
       if (status !== 200) {
         fail(`${pathname} answered ${status}.`);

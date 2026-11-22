@@ -11,21 +11,21 @@ const POSTER_SIZES = "(min-width: 768px) 768px, 100vw";
 const POSTER_CLASS =
   "h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]";
 
-type YouTubeVideoProps = {
+interface YouTubeVideoProps {
   /** 11-character YouTube video id. */
-  videoId: string;
+  readonly videoId: string;
   /** Visually hidden label for the play button. */
-  playlabel?: string;
+  readonly playlabel?: string;
   /**
    * Loads the player without a click once the visitor has given marketing
    * consent. For pages whose main content is the video.
    */
-  autoload?: boolean;
+  readonly autoload?: boolean;
   /** Poster `sizes` hint; defaults to a content-column width. */
-  sizes?: string;
+  readonly sizes?: string;
   /** Spacing and corner-radius classes for the outer frame. */
-  className?: string;
-};
+  readonly className?: string;
+}
 
 /**
  * Embeds a YouTube video as a click-to-load facade. Resolves the self-hosted,

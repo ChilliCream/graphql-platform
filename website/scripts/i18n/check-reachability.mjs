@@ -18,10 +18,13 @@
 //
 // Search asks Algolia, so it is checked on its own. With a Chinese index
 // (NEXT_PUBLIC_ALGOLIA_APP_ID, NEXT_PUBLIC_ALGOLIA_API_KEY and
-// NEXT_PUBLIC_ALGOLIA_INDEX_ZH_CN, as for the build) the modal opens, takes a
-// query, says in Chinese that search did not answer once the deadline of the
-// query has passed while the request is still open, and closes on Escape.
-// Without one the site has no search button and the shortcuts open nothing.
+// NEXT_PUBLIC_ALGOLIA_INDEX_ZH_CN, as for the build) the shortcut opens one
+// modal. The script then answers a query with a hit, answers the next one
+// with an error, and holds the one after it open. The modal shows the hit,
+// says in Chinese at once that search did not answer and shows no hit of the
+// query before, says the same once the deadline of the open query has
+// passed, and closes on Escape. Without an index the site has no search
+// button and the shortcuts open nothing.
 //
 // The site and its URLs come from the environment, as for the build. Without
 // `--standalone` the container serves the output of the English origin with
@@ -35,6 +38,7 @@ import { chromium } from "playwright";
 import {
   RESTRICTED_SEARCH_DEADLINE,
   readEnvironment,
+  resolveSearchUrls,
   resolveSite,
   resolveSiteUrls,
 } from "../../src/i18n/config.mjs";
@@ -54,6 +58,13 @@ const LOAD_TIMEOUT = 5_000;
 const SETTLE_TIME = 2_000;
 const SEARCH_HOSTS = /(^|\.)(algolia\.net|algolianet\.com)$/;
 const SEARCH_MODAL = ".DocSearch-Container";
+const SEARCH_HIT = ".DocSearch-Hit";
+// What a browser sends with a response so a page of another origin reads it.
+const CORS = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-headers": "*",
+  "access-control-allow-methods": "*",
+};
 // The modal has no screen of its own for a query that failed. The one for a
 // query without hits states the failure.
 const SEARCH_FAILURE = ".DocSearch-NoResults .DocSearch-Title";
@@ -147,20 +158,34 @@ async function pagesOf() {
  * console and the layout shifts.
  *
  * @param {import("playwright").BrowserContext} context
+ * @param {(route: import("playwright").Route) => Promise<void> | void} [answerSearch]
+ *   Answers a request to a host of Algolia, or leaves it open like every
+ *   other request.
  */
-async function openPage(context) {
+async function openPage(context, answerSearch) {
   const page = await context.newPage();
   const requested = [];
   const errors = [];
   await page.route(
     (url) => url.origin !== baseUrl.origin,
-    (route) => {
+    async (route) => {
       // The request stays open: the handler neither answers nor aborts it.
-      requested.push(new URL(route.request().url()).hostname);
+      const { hostname } = new URL(route.request().url());
+      requested.push(hostname);
+      if (SEARCH_HOSTS.test(hostname)) {
+        await answerSearch?.(route);
+      }
     },
   );
   page.on("console", (message) => {
-    if (message.type() === "error") {
+    // The browser logs a response with an error status, which is what the
+    // check of search answers a query with on purpose.
+    const source = message.location().url;
+    const failedSearch =
+      message.text().startsWith("Failed to load resource") &&
+      URL.canParse(source) &&
+      SEARCH_HOSTS.test(new URL(source).hostname);
+    if (message.type() === "error" && !failedSearch) {
       errors.push(message.text());
     }
   });
@@ -264,9 +289,52 @@ async function checkPage(context, route) {
 }
 
 /**
- * With an index, search opens, takes a query, says that it failed once the
- * deadline has passed while the request of the query is open, and closes.
- * Without one the site offers no search.
+ * The answer of Algolia to the queries of a request: one hit for each, a
+ * docs page of the site the index of the locale is crawled from.
+ *
+ * @param {import("playwright").Request} request
+ */
+function searchAnswer(request) {
+  const url = `${resolveSearchUrls(environment)[LOCALE]}/docs/nitro`;
+  const { requests = [] } = request.postDataJSON() ?? {};
+  return {
+    results: requests.map(({ indexName, query }) => ({
+      index: indexName,
+      query,
+      hits: [
+        {
+          objectID: "check-reachability",
+          url,
+          url_without_anchor: url,
+          anchor: null,
+          content: null,
+          type: "lvl1",
+          hierarchy: {
+            lvl0: "Documentation",
+            lvl1: "Nitro",
+            lvl2: null,
+            lvl3: null,
+            lvl4: null,
+            lvl5: null,
+            lvl6: null,
+          },
+        },
+      ],
+      nbHits: 1,
+      page: 0,
+      nbPages: 1,
+      hitsPerPage: 20,
+      params: "",
+    })),
+  };
+}
+
+/**
+ * With an index, a shortcut opens one modal. Search then shows the hit of a
+ * query that is answered, says at once that it failed for a query that is
+ * answered with an error, without a hit of the query before, says the same
+ * once the deadline has passed while the request of a query is open, and
+ * closes. Without an index the site offers no search.
  *
  * @param {import("playwright").BrowserContext} context
  */
@@ -286,7 +354,31 @@ async function checkSearch(context) {
     .map((label) => `button[aria-label=${JSON.stringify(label)}]`)
     .join(", ");
 
-  const { page, requested, errors } = await openPage(context);
+  // How a request to Algolia is answered: with a hit, with an error, or not
+  // at all, which is what a blocked host does.
+  let answer = "open";
+  const { page, requested, errors } = await openPage(context, async (route) => {
+    if (answer === "open") {
+      return;
+    }
+    if (route.request().method() === "OPTIONS") {
+      await route.fulfill({ status: 204, headers: CORS });
+    } else if (answer === "error") {
+      await route.fulfill({
+        status: 404,
+        headers: CORS,
+        contentType: "application/json",
+        body: JSON.stringify({ message: "Index does not exist", status: 404 }),
+      });
+    } else {
+      await route.fulfill({
+        status: 200,
+        headers: CORS,
+        contentType: "application/json",
+        body: JSON.stringify(searchAnswer(route.request())),
+      });
+    }
+  });
   try {
     if (!(await load(page, url, fail))) {
       return;
@@ -313,40 +405,95 @@ async function checkSearch(context) {
       );
       return;
     }
+    const closeSearch = async (state) => {
+      await page.keyboard.press("Escape");
+      await page
+        .locator(SEARCH_MODAL)
+        .waitFor({ state: "detached", timeout: LOAD_TIMEOUT })
+        .catch(() => fail(`Escape does not close search ${state}.`));
+    };
+
+    // The header has a search button for each layout, and each one listens
+    // for the shortcut. Only the one that is shown opens its modal.
+    await page.keyboard.press("Control+k");
+    await page.locator(SEARCH_MODAL).first().waitFor({ timeout: LOAD_TIMEOUT });
+    await page.waitForTimeout(500);
+    const modals = await page.locator(SEARCH_MODAL).count();
+    if (modals !== 1) {
+      fail(`the shortcut opens ${modals} search modals, expected 1.`);
+    }
+    await closeSearch("that the shortcut opened");
+    if ((await page.locator(SEARCH_MODAL).count()) > 0) {
+      return;
+    }
+
     await button.click();
     await page.locator(SEARCH_MODAL).waitFor({ timeout: LOAD_TIMEOUT });
-    await page.keyboard.type("graphql");
     const searchStrings = path.join(PROJECT_ROOT, SEARCH_STRINGS);
     const { unanswered } = await loadStrings(
       searchStrings,
       fs.readFileSync(searchStrings, "utf8"),
     );
-    const expected = `${unanswered} "graphql"`;
-    // While the query is open the screen says that nothing was found. The
-    // query gives up at its deadline although no host has answered, and the
-    // screen then says so.
     const title = page.locator(SEARCH_FAILURE);
-    await title
-      .getByText(expected, { exact: true })
-      .waitFor({ timeout: SETTLE_TIME + RESTRICTED_SEARCH_DEADLINE })
-      .catch(async () => {
-        const shown = await title.textContent().catch(() => null);
-        fail(
-          `an unanswered query shows ${shown === null ? "no message" : JSON.stringify(shown)} after ${RESTRICTED_SEARCH_DEADLINE / 1000} seconds, expected ${JSON.stringify(expected)}.`,
-        );
-      });
-    if (!requested.some((host) => SEARCH_HOSTS.test(host))) {
+    const failure = (query) => `${unanswered} "${query}"`;
+    const expectFailure = async (query, timeout, state) =>
+      title
+        .getByText(failure(query), { exact: true })
+        .waitFor({ timeout })
+        .catch(async () => {
+          const shown = await title.textContent().catch(() => null);
+          fail(
+            `${state} shows ${shown === null ? "no message" : JSON.stringify(shown)} after ${timeout / 1000} seconds, expected ${JSON.stringify(failure(query))}.`,
+          );
+        });
+
+    // A query that is answered shows its hit.
+    answer = "hit";
+    await page.keyboard.type("nitro");
+    await page
+      .locator(SEARCH_HIT)
+      .first()
+      .waitFor({ timeout: LOAD_TIMEOUT })
+      .catch(() => fail("a query that is answered with a hit shows no hit."));
+
+    // A query that is answered with an error says so well before the
+    // deadline, and the hit of the query before it is gone.
+    answer = "error";
+    await page.keyboard.type("x");
+    await expectFailure(
+      "nitrox",
+      RESTRICTED_SEARCH_DEADLINE / 2,
+      "a query that is answered with an error",
+    );
+    const stale = await page.locator(SEARCH_HIT).count();
+    if (stale > 0) {
+      fail(
+        `a query that is answered with an error leaves ${stale} hit(s) of the query before it on the screen.`,
+      );
+    }
+
+    // A query that no host answers is not a failure yet: the screen says
+    // that nothing was found. The query gives up at its deadline, and the
+    // screen then says that search did not answer.
+    answer = "open";
+    const held = requested.length;
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.type("graphql");
+    await page.waitForTimeout(500);
+    if ((await title.textContent().catch(() => null)) === failure("graphql")) {
+      fail(
+        "a query that is still open shows the failure of the query before it.",
+      );
+    }
+    await expectFailure(
+      "graphql",
+      SETTLE_TIME + RESTRICTED_SEARCH_DEADLINE,
+      "an unanswered query",
+    );
+    if (!requested.slice(held).some((host) => SEARCH_HOSTS.test(host))) {
       fail("typing a query asks no Algolia host, so nothing was held open.");
     }
-    await page.keyboard.press("Escape");
-    await page
-      .locator(SEARCH_MODAL)
-      .waitFor({ state: "detached", timeout: LOAD_TIMEOUT })
-      .catch(() =>
-        fail(
-          "Escape does not close search while the request of the query is open.",
-        ),
-      );
+    await closeSearch("while the request of the query is open");
     const others = requested.filter((host) => !SEARCH_HOSTS.test(host));
     if (others.length > 0) {
       fail(`search asks ${hosts(others)}, which its readers cannot reach.`);
