@@ -95,4 +95,33 @@ public class OperationDocumentHelperTests
         var error = Assert.Throws<CodeGeneratorException>(Error);
         error.Message.MatchSnapshot();
     }
+
+    [Fact]
+    public void CreateOperationDocuments_Should_Extract_When_OperationsShareLargeFragment()
+    {
+        // arrange
+        const int fragmentFieldCount = 1_000;
+        const int operationCount = 50;
+        var schema =
+            SchemaHelper.Load(
+                [new(Parse(Open("simple.schema.graphql")))]);
+
+        var fragmentFields =
+            string.Join(
+                ' ',
+                Enumerable.Range(0, fragmentFieldCount).Select(i => $"a{i}: __typename"));
+        var fragment = Parse($"fragment F on Query {{ {fragmentFields} }}");
+        var operations = Parse(
+            string.Join(
+                '\n',
+                Enumerable.Range(0, operationCount).Select(i => $"query Q{i} {{ ...F }}")));
+        List<DocumentNode> documents = [fragment, operations];
+
+        // act
+        var result =
+            CreateOperationDocuments(documents, schema, enableCovariantFieldMerging: false);
+
+        // assert
+        Assert.Equal(50, result.Operations.Count);
+    }
 }
