@@ -1129,6 +1129,158 @@ public class DocumentValidatorTests
         Assert.Empty(result.Errors);
     }
 
+    [Fact]
+    public void Validate_Should_RejectDocument_When_OperationsRepeatMoreFragmentNodesThanAllowed()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            query q0 { ...F }
+            query q1 { ...F }
+            query q2 { ...F }
+            query q3 { ...F }
+            fragment F on Query { dog { name } }
+            """);
+
+        var validator = CreateValidator(
+            b => b.ModifyOptions(o => o.MaxAllowedRepeatedFragmentNodes = 25));
+
+        // act
+        var result = validator.Validate(ValidationUtils.CreateSchema(), document);
+
+        // assert
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("Maximum allowed repeated fragment nodes were exceeded.", error.Message);
+        Assert.Equal("HC0143", error.Code);
+        Assert.Equal(4, Assert.Single(error.Locations!).Line);
+    }
+
+    [Fact]
+    public void Validate_Should_AcceptDocument_When_OperationsRepeatFragmentNodesWithinLimit()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            query q0 { ...F }
+            query q1 { ...F }
+            query q2 { ...F }
+            fragment F on Query { dog { name } }
+            """);
+
+        var validator = CreateValidator(
+            b => b.ModifyOptions(o => o.MaxAllowedRepeatedFragmentNodes = 25));
+
+        // act
+        var result = validator.Validate(ValidationUtils.CreateSchema(), document);
+
+        // assert
+        Assert.Empty(result.Errors);
+    }
+
+    [Fact]
+    public void Validate_Should_AcceptDocument_When_SingleOperationSpreadsFragmentLargerThanLimit()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            query q0 { ...F }
+            fragment F on Query { dog { name } }
+            """);
+
+        var validator = CreateValidator(
+            b => b.ModifyOptions(o => o.MaxAllowedRepeatedFragmentNodes = 5));
+
+        // act
+        var result = validator.Validate(ValidationUtils.CreateSchema(), document);
+
+        // assert
+        Assert.Empty(result.Errors);
+    }
+
+    [Fact]
+    public void Validate_Should_RejectDocument_When_OperationsRepeatFragmentBelowField()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            query q0 { dog { ...D } }
+            query q1 { dog { ...D } }
+            query q2 { dog { ...D } }
+            fragment D on Dog { name }
+            """);
+
+        var validator = DocumentValidatorBuilder.New()
+            .AddDirectiveRules()
+            .ModifyOptions(o => o.MaxAllowedRepeatedFragmentNodes = 10)
+            .Build();
+
+        // act
+        var result = validator.Validate(ValidationUtils.CreateSchema(), document);
+
+        // assert
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("Maximum allowed repeated fragment nodes were exceeded.", error.Message);
+        Assert.Equal("HC0143", error.Code);
+    }
+
+    [Fact]
+    public void Validate_Should_RejectDocument_When_NestedFragmentsExceedRepeatedFragmentNodes()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            query q0 { ...F }
+            query q1 { ...F }
+            fragment F on Query { dog { ...D } }
+            fragment D on Dog { name }
+            """);
+
+        var validator = CreateValidator(
+            b => b.ModifyOptions(o => o.MaxAllowedRepeatedFragmentNodes = 16));
+
+        // act
+        var result = validator.Validate(ValidationUtils.CreateSchema(), document);
+
+        // assert
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("Maximum allowed repeated fragment nodes were exceeded.", error.Message);
+        Assert.Equal("HC0143", error.Code);
+    }
+
+    [Fact]
+    public void Validate_Should_AcceptDocument_When_EarlierDocumentExceededRepeatedNodes()
+    {
+        // arrange
+        var refused = Utf8GraphQLParser.Parse(
+            """
+            query q0 { ...F }
+            query q1 { ...F }
+            query q2 { ...F }
+            query q3 { ...F }
+            fragment F on Query { dog { name } }
+            """);
+
+        var accepted = Utf8GraphQLParser.Parse(
+            """
+            query q0 { ...F }
+            query q1 { ...F }
+            query q2 { ...F }
+            fragment F on Query { dog { name } }
+            """);
+
+        var schema = ValidationUtils.CreateSchema();
+        var validator = CreateValidator(
+            b => b.ModifyOptions(o => o.MaxAllowedRepeatedFragmentNodes = 25));
+
+        // act
+        var refusedResult = validator.Validate(schema, refused);
+        var acceptedResult = validator.Validate(schema, accepted);
+
+        // assert
+        Assert.Single(refusedResult.Errors);
+        Assert.Empty(acceptedResult.Errors);
+    }
+
     private static void ExpectValid([StringSyntax("graphql")] string sourceText)
         => ExpectValid(null, null, sourceText);
 

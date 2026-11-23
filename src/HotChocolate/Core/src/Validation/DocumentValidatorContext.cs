@@ -275,7 +275,7 @@ public sealed class DocumentValidatorContext : IFeatureProvider
     {
         Path.Clear();
         SelectionSets.Clear();
-        Fragments.Reset();
+        Fragments.ResetForNextRule();
         Types.Clear();
         Directives.Clear();
         OutputFields.Clear();
@@ -332,8 +332,15 @@ public sealed class DocumentValidatorContext : IFeatureProvider
     {
         private readonly HashSet<string> _visited = [];
         private readonly Dictionary<string, FragmentDefinitionNode> _fragments = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> _lastWalkOperations =
+            new(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> _syntaxSizes = new(StringComparer.Ordinal);
+        private readonly Stack<ISyntaxNode> _syntaxNodes = new();
         private int _maxAllowedFragmentVisits;
         private int _fragmentVisits;
+        private int _maxAllowedRepeatedFragmentNodes = int.MaxValue;
+        private int _repeatedFragmentNodes;
+        private int _operation;
 
         public IEnumerable<string> Names => _fragments.Keys;
 
@@ -399,10 +406,50 @@ public sealed class DocumentValidatorContext : IFeatureProvider
                 && !_visited.Contains(spread.Name.Value)
                 && _fragments.ContainsKey(spread.Name.Value);
 
+        internal void SetMaxAllowedRepeatedFragmentNodes(int maxAllowedRepeatedFragmentNodes)
+        {
+            _maxAllowedRepeatedFragmentNodes = maxAllowedRepeatedFragmentNodes;
+        }
+
+        /// <summary>
+        /// Pays for walking <paramref name="fragment"/> in the current operation when an earlier
+        /// operation already walked it, and returns <c>false</c> when the payment would exceed
+        /// the allowed repeated fragment nodes.
+        /// </summary>
+        internal bool TryPayForRepeatedWalk(FragmentDefinitionNode fragment)
+        {
+            var name = fragment.Name.Value;
+
+            if (_lastWalkOperations.TryGetValue(name, out var lastOperation)
+                && lastOperation != _operation)
+            {
+                var syntaxSize = GetSyntaxSize(fragment);
+
+                if (syntaxSize > _maxAllowedRepeatedFragmentNodes - _repeatedFragmentNodes)
+                {
+                    return false;
+                }
+
+                _repeatedFragmentNodes += syntaxSize;
+            }
+
+            _lastWalkOperations[name] = _operation;
+
+            return true;
+        }
+
         internal void Reset()
         {
             _visited.Clear();
             _fragmentVisits = 0;
+            _operation++;
+        }
+
+        internal void ResetForNextRule()
+        {
+            Reset();
+            _lastWalkOperations.Clear();
+            _repeatedFragmentNodes = 0;
         }
 
         internal void Clear()
@@ -410,6 +457,36 @@ public sealed class DocumentValidatorContext : IFeatureProvider
             _visited.Clear();
             _fragments.Clear();
             _fragmentVisits = 0;
+            _lastWalkOperations.Clear();
+            _syntaxSizes.Clear();
+            _syntaxNodes.Clear();
+            _maxAllowedRepeatedFragmentNodes = int.MaxValue;
+            _repeatedFragmentNodes = 0;
+            _operation = 0;
+        }
+
+        private int GetSyntaxSize(FragmentDefinitionNode fragment)
+        {
+            if (_syntaxSizes.TryGetValue(fragment.Name.Value, out var syntaxSize))
+            {
+                return syntaxSize;
+            }
+
+            _syntaxNodes.Push(fragment);
+
+            while (_syntaxNodes.TryPop(out var node))
+            {
+                syntaxSize++;
+
+                foreach (var child in node.GetNodes())
+                {
+                    _syntaxNodes.Push(child);
+                }
+            }
+
+            _syntaxSizes[fragment.Name.Value] = syntaxSize;
+
+            return syntaxSize;
         }
     }
 }

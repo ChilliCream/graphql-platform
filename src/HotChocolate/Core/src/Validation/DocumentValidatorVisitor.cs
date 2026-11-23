@@ -63,6 +63,12 @@ public class DocumentValidatorVisitor : SyntaxWalker<DocumentValidatorContext>
 
         if (context.Fragments.TryEnter(node, out var fragment))
         {
+            if (!context.Fragments.TryPayForRepeatedWalk(fragment))
+            {
+                context.ReportMaxRepeatedFragmentNodesOverflow(node);
+                return Break;
+            }
+
             var result = Visit(fragment, node, context);
 
             if (result.IsBreak())
