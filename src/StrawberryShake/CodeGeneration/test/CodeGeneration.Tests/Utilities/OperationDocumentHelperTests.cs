@@ -97,7 +97,7 @@ public class OperationDocumentHelperTests
     }
 
     [Fact]
-    public void CreateOperationDocuments_Should_Extract_When_OperationsShareLargeFragment()
+    public void CreateOperationDocuments_Should_ReturnOperations_When_OperationsShareLargeFragment()
     {
         // arrange
         const int fragmentFieldCount = 1_000;

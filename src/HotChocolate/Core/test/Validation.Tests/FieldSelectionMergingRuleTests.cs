@@ -1782,9 +1782,21 @@ public class FieldSelectionMergingRuleTests
         var result = validator.Validate(ValidationUtils.CreateSchema(), document);
 
         // assert
-        var error = Assert.Single(result.Errors);
-        Assert.Equal("Maximum allowed repeated fragment nodes were exceeded.", error.Message);
-        Assert.Equal("HC0143", error.Code);
+        Assert.Single(result.Errors).MatchInlineSnapshot(
+            """
+            {
+              "message": "Maximum allowed repeated fragment nodes were exceeded.",
+              "locations": [
+                {
+                  "line": 3,
+                  "column": 18
+                }
+              ],
+              "extensions": {
+                "code": "HC0143"
+              }
+            }
+            """);
     }
 
     [Fact]

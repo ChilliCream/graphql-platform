@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using HotChocolate.Features;
 using HotChocolate.Language;
 using HotChocolate.Types;
@@ -335,7 +336,6 @@ public sealed class DocumentValidatorContext : IFeatureProvider
         private readonly Dictionary<string, int> _lastWalkOperations =
             new(StringComparer.Ordinal);
         private readonly Dictionary<string, int> _syntaxSizes = new(StringComparer.Ordinal);
-        private readonly Stack<ISyntaxNode> _syntaxNodes = new();
         private int _maxAllowedFragmentVisits;
         private int _fragmentVisits;
         private int _maxAllowedRepeatedFragmentNodes = int.MaxValue;
@@ -418,10 +418,12 @@ public sealed class DocumentValidatorContext : IFeatureProvider
         /// </summary>
         internal bool TryPayForRepeatedWalk(FragmentDefinitionNode fragment)
         {
-            var name = fragment.Name.Value;
+            ref var lastOperation = ref CollectionsMarshal.GetValueRefOrAddDefault(
+                _lastWalkOperations,
+                fragment.Name.Value,
+                out var walked);
 
-            if (_lastWalkOperations.TryGetValue(name, out var lastOperation)
-                && lastOperation != _operation)
+            if (walked && lastOperation != _operation)
             {
                 var syntaxSize = GetSyntaxSize(fragment);
 
@@ -433,12 +435,12 @@ public sealed class DocumentValidatorContext : IFeatureProvider
                 _repeatedFragmentNodes += syntaxSize;
             }
 
-            _lastWalkOperations[name] = _operation;
+            lastOperation = _operation;
 
             return true;
         }
 
-        internal void Reset()
+        internal void ResetForNextOperation()
         {
             _visited.Clear();
             _fragmentVisits = 0;
@@ -447,7 +449,7 @@ public sealed class DocumentValidatorContext : IFeatureProvider
 
         internal void ResetForNextRule()
         {
-            Reset();
+            ResetForNextOperation();
             _lastWalkOperations.Clear();
             _repeatedFragmentNodes = 0;
         }
@@ -459,7 +461,6 @@ public sealed class DocumentValidatorContext : IFeatureProvider
             _fragmentVisits = 0;
             _lastWalkOperations.Clear();
             _syntaxSizes.Clear();
-            _syntaxNodes.Clear();
             _maxAllowedRepeatedFragmentNodes = int.MaxValue;
             _repeatedFragmentNodes = 0;
             _operation = 0;
@@ -467,26 +468,27 @@ public sealed class DocumentValidatorContext : IFeatureProvider
 
         private int GetSyntaxSize(FragmentDefinitionNode fragment)
         {
-            if (_syntaxSizes.TryGetValue(fragment.Name.Value, out var syntaxSize))
+            if (_syntaxSizes.TryGetValue(fragment.Name.Value, out var cachedSyntaxSize))
             {
-                return syntaxSize;
+                return cachedSyntaxSize;
             }
 
-            _syntaxNodes.Push(fragment);
-
-            while (_syntaxNodes.TryPop(out var node))
-            {
-                syntaxSize++;
-
-                foreach (var child in node.GetNodes())
-                {
-                    _syntaxNodes.Push(child);
-                }
-            }
-
+            var syntaxSize = CountSyntaxNodes(fragment);
             _syntaxSizes[fragment.Name.Value] = syntaxSize;
 
             return syntaxSize;
+        }
+
+        private static int CountSyntaxNodes(ISyntaxNode node)
+        {
+            var count = 1;
+
+            foreach (var child in node.GetNodes())
+            {
+                count += CountSyntaxNodes(child);
+            }
+
+            return count;
         }
     }
 }

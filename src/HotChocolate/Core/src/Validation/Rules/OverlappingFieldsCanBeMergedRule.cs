@@ -96,7 +96,7 @@ internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
             context.ReturnConflictList(conflicts);
             context.ReturnFieldMap(fieldMap);
             context.ReturnStringSet(visitedFragmentSpreads);
-            context.Fragments.Reset();
+            context.Fragments.ResetForNextOperation();
 
             if (context.RepeatedFragmentNodesExceeded)
             {
@@ -148,6 +148,7 @@ internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
                         if (!context.Fragments.TryPayForRepeatedWalk(fragment))
                         {
                             context.ReportMaxRepeatedFragmentNodesOverflow(spread);
+
                             return;
                         }
 

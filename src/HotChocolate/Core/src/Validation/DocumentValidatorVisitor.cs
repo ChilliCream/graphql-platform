@@ -30,7 +30,7 @@ public class DocumentValidatorVisitor : SyntaxWalker<DocumentValidatorContext>
     {
         if (node.Kind == SyntaxKind.OperationDefinition)
         {
-            context.Fragments.Reset();
+            context.Fragments.ResetForNextOperation();
         }
         context.Path.Pop();
         return context;
@@ -66,6 +66,7 @@ public class DocumentValidatorVisitor : SyntaxWalker<DocumentValidatorContext>
             if (!context.Fragments.TryPayForRepeatedWalk(fragment))
             {
                 context.ReportMaxRepeatedFragmentNodesOverflow(node);
+
                 return Break;
             }
 
