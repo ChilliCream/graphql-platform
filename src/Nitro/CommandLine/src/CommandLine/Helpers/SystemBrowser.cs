@@ -8,11 +8,12 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Hosting;
-using static ChilliCream.Nitro.CommandLine.Helpers.OidcConfiguration;
 
 namespace ChilliCream.Nitro.CommandLine.Helpers;
 
 internal class SystemBrowser(
+    string identityUrl,
+    IBrowserLauncher browserLauncher,
     Action<string, bool> onAuthorizationUrl,
     int? port = null,
     string? path = null) : IBrowser
@@ -25,9 +26,9 @@ internal class SystemBrowser(
         BrowserOptions options,
         CancellationToken cancellationToken = default)
     {
-        await using var listener = new LoopbackHttpListener(Port, path);
+        await using var listener = new LoopbackHttpListener(Port, identityUrl, path);
 
-        var browserOpened = TryOpen(options.StartUrl);
+        var browserOpened = browserLauncher.TryOpen(options.StartUrl);
         onAuthorizationUrl(options.StartUrl, browserOpened);
 
         try
@@ -124,10 +125,13 @@ file sealed class LoopbackHttpListener : IAsyncDisposable
     private const int DefaultTimeout = 60 * 10; // 10 mins (in seconds)
 
     private readonly WebApplication _app;
+    private readonly string _identityUrl;
     private readonly TaskCompletionSource<string> _source = new();
 
-    public LoopbackHttpListener(int port, string? path = null)
+    public LoopbackHttpListener(int port, string identityUrl, string? path = null)
     {
+        _identityUrl = identityUrl.TrimEnd('/');
+
         var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions());
         builder.WebHost.UseKestrelCore();
         builder.WebHost.UseUrls(new UriBuilder("http", "localhost", port, path).ToString());
@@ -185,7 +189,7 @@ file sealed class LoopbackHttpListener : IAsyncDisposable
         try
         {
             ctx.Response.StatusCode = 302;
-            ctx.Response.Headers.Location = $"{IdentityUrl}/Account/Close";
+            ctx.Response.Headers.Location = $"{_identityUrl}/Account/Close";
             await ctx.Response.Body.FlushAsync();
 
             _source.TrySetResult(value);
@@ -193,7 +197,7 @@ file sealed class LoopbackHttpListener : IAsyncDisposable
         catch (Exception)
         {
             ctx.Response.StatusCode = 302;
-            ctx.Response.Headers.Location = $"{IdentityUrl}/home/error?errorId=NitroClientError";
+            ctx.Response.Headers.Location = $"{_identityUrl}/home/error?errorId=NitroClientError";
             await ctx.Response.Body.FlushAsync();
         }
     }
