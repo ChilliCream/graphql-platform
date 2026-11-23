@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 using HotChocolate.Language;
 using HotChocolate.Types;
 
@@ -790,10 +791,10 @@ internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
         public IType ParentType { get; } = parentType;
 
         public override bool Equals(object? obj)
-            => obj is FieldAndType other && Field.Equals(other.Field);
+            => obj is FieldAndType other && ReferenceEquals(Field, other.Field);
 
         public override int GetHashCode()
-            => SyntaxComparer.BySyntax.GetHashCode(Field);
+            => RuntimeHelpers.GetHashCode(Field);
 
         public void Deconstruct(out FieldNode field, out IType? type, out IType parentType)
         {
