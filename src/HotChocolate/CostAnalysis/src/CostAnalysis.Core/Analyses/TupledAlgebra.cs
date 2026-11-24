@@ -32,6 +32,10 @@ public sealed class TupledAlgebra : IAnalysisAlgebra<CostEstimate>
     /// <param name="variableValues">
     /// The coerced variable values of the request.
     /// </param>
+    /// <remarks>
+    /// An instance stores the cost of list and object variable values, so it serves one evaluation
+    /// on one thread.
+    /// </remarks>
     [Experimental(CostExperiments.AnalysisAlgebra)]
     public TupledAlgebra(CostSchemaIndex schemaIndex, ICostVariableValues variableValues)
     {

@@ -777,6 +777,111 @@ public sealed class CostPlanTests
         Assert.True(allocated < 5_000_000, $"expected a bounded allocation, but observed {allocated} bytes.");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Evaluate_Should_EnumerateVariableOnce_When_ListItemsRepeatVariable(bool perRequest)
+    {
+        // arrange
+        var plan = CompileRepeatedVariableOperation(
+            perRequest,
+            "query($f: F) { search(where: { or: [$f $f $f] }) }");
+        var list = new CountingList(EmptyFilters(count: 3));
+        var variables = Variables(("f", ObjectOf(("and", new ListValueNode(list)))));
+
+        // act
+        var estimate = plan.Evaluate(variables);
+
+        // assert
+        Assert.Equal(1, list.Enumerations);
+        Assert.Equal(5.0, estimate.FieldCost);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Evaluate_Should_EnumerateVariableOnce_When_InputFieldsRepeatVariable(
+        bool perRequest)
+    {
+        // arrange
+        var plan = CompileRepeatedVariableOperation(
+            perRequest,
+            "query($l: [F!]) { search(where: { or: [{ and: $l } { and: $l } { and: $l }] }) }");
+        var list = new CountingList(EmptyFilters(count: 3));
+        var variables = Variables(("l", new ListValueNode(list)));
+
+        // act
+        var estimate = plan.Evaluate(variables);
+
+        // assert
+        Assert.Equal(1, list.Enumerations);
+        Assert.Equal(5.0, estimate.FieldCost);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Evaluate_Should_EnumerateVariableOnce_When_AliasesPassIntList(bool perRequest)
+    {
+        // arrange
+        var plan = CompileRepeatedVariableOperation(
+            perRequest,
+            "query($ids: [Int!]) { a: countIds(ids: $ids) b: countIds(ids: $ids) "
+            + "c: countIds(ids: $ids) }");
+        var list = new CountingList(
+            [new IntValueNode(value: 1), new IntValueNode(value: 2), new IntValueNode(value: 3)]);
+        var variables = Variables(("ids", new ListValueNode(list)));
+
+        // act
+        var estimate = plan.Evaluate(variables);
+
+        // assert
+        Assert.Equal(1, list.Enumerations);
+        Assert.Equal(0.0, estimate.FieldCost);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Evaluate_Should_EnumerateVariableOnce_When_AliasesPassObjectList(bool perRequest)
+    {
+        // arrange
+        var plan = CompileRepeatedVariableOperation(
+            perRequest,
+            "query($items: [Item!]) { a: countItems(items: $items) b: countItems(items: $items) "
+            + "c: countItems(items: $items) }");
+        var list = new CountingList([Item(id: 1), Item(id: 1), Item(id: 1)]);
+        var variables = Variables(("items", new ListValueNode(list)));
+
+        // act
+        var estimate = plan.Evaluate(variables);
+
+        // assert
+        Assert.Equal(1, list.Enumerations);
+        Assert.Equal(3.0, estimate.FieldCost);
+    }
+
+    [Fact]
+    public void Evaluate_Should_PriceEachEvaluation_When_PlanIsEvaluatedWithDifferentVariables()
+    {
+        // arrange
+        var plan = CompileRepeatedVariableOperation(
+            perRequest: false,
+            "query($f: F) { search(where: { or: [$f $f $f] }) }");
+        var oneItem = Variables(
+            ("f", ObjectOf(("and", new ListValueNode(NonEmptyFilters(count: 1))))));
+        var fiveItems = Variables(
+            ("f", ObjectOf(("and", new ListValueNode(NonEmptyFilters(count: 5))))));
+
+        // act
+        var first = plan.Evaluate(oneItem);
+        var second = plan.Evaluate(fiveItems);
+
+        // assert
+        Assert.Equal(8.0, first.FieldCost);
+        Assert.Equal(20.0, second.FieldCost);
+    }
+
     /// <summary>
     /// Generates independently conditional sibling fields with distinct weights and an operation selecting them.
     /// </summary>
@@ -862,5 +967,67 @@ public sealed class CostPlanTests
             value = null;
             return false;
         }
+    }
+
+    private static CostPlan CompileRepeatedVariableOperation(
+        bool perRequest,
+        string operationSource)
+    {
+        var schema = SchemaParser.Parse(
+            Directives
+            + """
+              input F { and: [F!] or: [F!] name: String }
+              input Item { id: Int }
+              type Query {
+                search(where: F): [String]
+                countIds(ids: [Int!]): Int
+                countItems(items: [Item!]): Int
+              }
+              """);
+        var schemaIndex = CostSchemaIndex.Create(
+            schema,
+            perRequest
+                ? new CostSchemaIndexOptions { CaseBudget = 0 }
+                : new CostSchemaIndexOptions());
+        var plan = Compile(schemaIndex, operationSource, CostAnalyses.Cost);
+
+        if (perRequest)
+        {
+            Assert.True(plan.HitCaseBudget);
+        }
+
+        return plan;
+    }
+
+    private static ObjectValueNode ObjectOf(params (string Name, IValueNode Value)[] fields)
+        => new(fields.Select(field => new ObjectFieldNode(field.Name, field.Value)).ToArray());
+
+    private static IValueNode[] EmptyFilters(int count)
+        => Enumerable.Range(0, count).Select(_ => (IValueNode)ObjectOf()).ToArray();
+
+    private static IValueNode[] NonEmptyFilters(int count)
+        => Enumerable.Range(0, count)
+            .Select(_ => (IValueNode)ObjectOf(("or", new ListValueNode([]))))
+            .ToArray();
+
+    private static ObjectValueNode Item(int id)
+        => ObjectOf(("id", new IntValueNode(id)));
+
+    private sealed class CountingList(IValueNode[] items) : IReadOnlyList<IValueNode>
+    {
+        public int Enumerations { get; private set; }
+
+        public int Count => items.Length;
+
+        public IValueNode this[int index] => items[index];
+
+        public IEnumerator<IValueNode> GetEnumerator()
+        {
+            Enumerations++;
+            return ((IEnumerable<IValueNode>)items).GetEnumerator();
+        }
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator()
+            => GetEnumerator();
     }
 }
