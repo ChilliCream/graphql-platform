@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Frozen;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
+using HotChocolate.Execution.Options;
 using HotChocolate.Resolvers;
 
 namespace HotChocolate.Execution.Processing;
@@ -15,9 +16,12 @@ public sealed class ArgumentMap : IReadOnlyDictionary<string, ArgumentValue>
     private readonly FrozenDictionary<string, ArgumentValue> _arguments;
     private readonly bool _hasErrors;
 
-    internal ArgumentMap(Dictionary<string, ArgumentValue> arguments)
+    internal ArgumentMap(
+        Dictionary<string, ArgumentValue> arguments,
+        int maxAllowedRepeatedVariableNodes)
     {
         _arguments = arguments.ToFrozenDictionary(StringComparer.Ordinal);
+        MaxAllowedRepeatedVariableNodes = maxAllowedRepeatedVariableNodes;
         IsFullyCoercedNoErrors = true;
 
         if (_arguments.Count > 0)
@@ -40,7 +44,8 @@ public sealed class ArgumentMap : IReadOnlyDictionary<string, ArgumentValue>
     /// <summary>
     /// Gets an empty argument map with no arguments.
     /// </summary>
-    public static ArgumentMap Empty { get; } = new([]);
+    public static ArgumentMap Empty { get; }
+        = new([], RequestExecutorOptions.DefaultMaxAllowedRepeatedVariableNodes);
 
     /// <summary>
     /// Gets the <see cref="ArgumentValue"/> for the specified argument name.
@@ -72,6 +77,12 @@ public sealed class ArgumentMap : IReadOnlyDictionary<string, ArgumentValue>
     /// <c>true</c> if at least one argument has errors; otherwise, <c>false</c>.
     /// </value>
     public bool HasErrors => _hasErrors;
+
+    /// <summary>
+    /// Gets the maximum number of value nodes that repeated references to list or object
+    /// variables may add to one argument value of this map.
+    /// </summary>
+    internal int MaxAllowedRepeatedVariableNodes { get; }
 
     /// <summary>
     /// Gets the number of arguments in this map.
