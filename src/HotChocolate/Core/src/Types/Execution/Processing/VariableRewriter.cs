@@ -32,6 +32,10 @@ public static class VariableRewriter
     /// <returns>
     /// Returns a <see cref="IValueNode" /> that has no variables.
     /// </returns>
+    /// <exception cref="GraphQLException">
+    /// Thrown when repeated references to list or object variables add more than the default
+    /// limit of 100,000 value nodes.
+    /// </exception>
     public static IValueNode Rewrite(
         IValueNode node,
         IType type,
@@ -391,8 +395,8 @@ public static class VariableRewriter
     /// </summary>
     private struct RepeatedVariableBudget(int maxAllowedNodes)
     {
-        private readonly int _maxAllowedNodes = maxAllowedNodes;
         private string? _firstVariable;
+        private readonly int _maxAllowedNodes = maxAllowedNodes;
         private HashSet<string>? _otherVariables;
         private long _remaining = maxAllowedNodes;
 

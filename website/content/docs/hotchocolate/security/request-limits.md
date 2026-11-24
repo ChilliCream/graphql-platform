@@ -218,7 +218,7 @@ builder
 
 An argument can reference the same list or object variable more than once, for example `#!graphql products: [$product $product $product]`. Every reference inserts the whole value of the variable into the argument. The first reference to each variable is free. Each further reference to a variable the argument already references is counted by the value nodes of its value, where every value in it, lists and objects included, is one node. Scalar variables are not counted.
 
-A field whose argument adds more than **100,000** value nodes this way returns a field error with the error code `HC0144`:
+A field whose argument adds more than **100,000** value nodes this way returns an error with the error code `HC0144`:
 
 ```csharp
 builder

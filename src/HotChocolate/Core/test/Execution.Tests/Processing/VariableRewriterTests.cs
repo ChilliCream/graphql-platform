@@ -25,6 +25,10 @@ public class VariableRewriterTests
         var exception = Assert.Throws<GraphQLException>(Action);
         var error = Assert.Single(exception.Errors);
         Assert.Equal("HC0144", error.Code);
+        Assert.Equal(
+            "The repeated variable references of an argument exceed the maximum allowed number "
+            + "of 100,000 value nodes.",
+            error.Message);
     }
 
     [Fact]

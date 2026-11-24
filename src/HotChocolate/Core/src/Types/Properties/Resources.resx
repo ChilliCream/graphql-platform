@@ -280,7 +280,7 @@
     <value>Value for OneOf field {0} must be non-null.</value>
   </data>
   <data name="ThrowHelper_MaxRepeatedVariableNodesOverflow" xml:space="preserve">
-    <value>The repeated variable references of an argument exceed the maximum allowed number of {0} value nodes.</value>
+    <value>The repeated variable references of an argument exceed the maximum allowed number of {0:N0} value nodes.</value>
   </data>
   <data name="ThrowHelper_Operation_NoSelectionSet" xml:space="preserve">
     <value>The specified selection does not have a selection set.</value>

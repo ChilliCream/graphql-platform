@@ -493,6 +493,47 @@ public class ArgumentCoercionTests
     }
 
     [Fact]
+    public async Task Coerce_Should_PropagateFieldError_When_FieldBelowListExceedsLimit()
+    {
+        // arrange
+        const string document =
+            """
+            query ($p: ProductInput!) {
+              shelves {
+                countTags(products: [$p $p $p])
+              }
+            }
+            """;
+
+        // act
+        var result = await ExecuteRepeatedAsync(
+            document,
+            new Dictionary<string, object?> { ["p"] = CreateProduct() },
+            maxAllowedRepeatedVariableNodes: 15);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "The repeated variable references of an argument exceed the maximum allowed number of 15 value nodes.",
+                  "path": [
+                    "shelves",
+                    0,
+                    "countTags"
+                  ],
+                  "extensions": {
+                    "code": "HC0144"
+                  }
+                }
+              ],
+              "data": null
+            }
+            """);
+    }
+
+    [Fact]
     public async Task Coerce_Should_BudgetEachCoercion_When_FieldBelowListRepeatsVariable()
     {
         // arrange
