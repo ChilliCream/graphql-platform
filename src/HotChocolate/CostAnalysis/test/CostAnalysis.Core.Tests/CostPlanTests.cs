@@ -794,7 +794,7 @@ public sealed class CostPlanTests
 
         // assert
         Assert.Equal(1, list.Enumerations);
-        Assert.Equal(5.0, estimate.FieldCost);
+        Assert.Equal(5.0, estimate.FieldCost); // where 1 + or 1 + 3 × (and 1)
     }
 
     [Theory]
@@ -807,7 +807,7 @@ public sealed class CostPlanTests
         var plan = CompileRepeatedVariableOperation(
             perRequest,
             "query($l: [F!]) { search(where: { or: [{ and: $l } { and: $l } { and: $l }] }) }");
-        var list = new CountingList(EmptyFilters(count: 3));
+        var list = new CountingList(NonEmptyFilters(count: 3));
         var variables = Variables(("l", new ListValueNode(list)));
 
         // act
@@ -815,7 +815,7 @@ public sealed class CostPlanTests
 
         // assert
         Assert.Equal(1, list.Enumerations);
-        Assert.Equal(5.0, estimate.FieldCost);
+        Assert.Equal(14.0, estimate.FieldCost); // where 1 + or 1 + 3 × (and 1 + 3 × or 1)
     }
 
     [Theory]
@@ -837,7 +837,7 @@ public sealed class CostPlanTests
 
         // assert
         Assert.Equal(1, list.Enumerations);
-        Assert.Equal(0.0, estimate.FieldCost);
+        Assert.Equal(6.0, estimate.FieldCost); // 3 aliases × ids 2
     }
 
     [Theory]
@@ -858,28 +858,32 @@ public sealed class CostPlanTests
 
         // assert
         Assert.Equal(1, list.Enumerations);
-        Assert.Equal(3.0, estimate.FieldCost);
+        Assert.Equal(21.0, estimate.FieldCost); // 3 aliases × (items 1 + 3 × id 2)
     }
 
-    [Fact]
-    public void Evaluate_Should_PriceEachEvaluation_When_PlanIsEvaluatedWithDifferentVariables()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Evaluate_Should_PriceEachEvaluation_When_PlanIsEvaluatedWithDifferentVariables(
+        bool perRequest)
     {
         // arrange
         var plan = CompileRepeatedVariableOperation(
-            perRequest: false,
+            perRequest,
             "query($f: F) { search(where: { or: [$f $f $f] }) }");
-        var oneItem = Variables(
-            ("f", ObjectOf(("and", new ListValueNode(NonEmptyFilters(count: 1))))));
-        var fiveItems = Variables(
-            ("f", ObjectOf(("and", new ListValueNode(NonEmptyFilters(count: 5))))));
+        var variables = new MutableVariableValues();
 
         // act
-        var first = plan.Evaluate(oneItem);
-        var second = plan.Evaluate(fiveItems);
+        variables.Values["f"] = ObjectOf(
+            ("and", new ListValueNode(NonEmptyFilters(count: 1))));
+        var first = plan.Evaluate(variables);
+        variables.Values["f"] = ObjectOf(
+            ("and", new ListValueNode(NonEmptyFilters(count: 5))));
+        var second = plan.Evaluate(variables);
 
         // assert
-        Assert.Equal(8.0, first.FieldCost);
-        Assert.Equal(20.0, second.FieldCost);
+        Assert.Equal(8.0, first.FieldCost); // where 1 + or 1 + 3 × (and 1 + 1 × or 1)
+        Assert.Equal(20.0, second.FieldCost); // where 1 + or 1 + 3 × (and 1 + 5 × or 1)
     }
 
     /// <summary>
@@ -977,10 +981,10 @@ public sealed class CostPlanTests
             Directives
             + """
               input F { and: [F!] or: [F!] name: String }
-              input Item { id: Int }
+              input Item { id: Int @cost(weight: "2") }
               type Query {
                 search(where: F): [String]
-                countIds(ids: [Int!]): Int
+                countIds(ids: [Int!] @cost(weight: "2")): Int
                 countItems(items: [Item!]): Int
               }
               """);
@@ -1024,10 +1028,28 @@ public sealed class CostPlanTests
         public IEnumerator<IValueNode> GetEnumerator()
         {
             Enumerations++;
+
             return ((IEnumerable<IValueNode>)items).GetEnumerator();
         }
 
         System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator()
             => GetEnumerator();
+    }
+
+    private sealed class MutableVariableValues : ICostVariableValues
+    {
+        public Dictionary<string, IValueNode> Values { get; } = [];
+
+        public bool TryGetValue(string name, out IValueNode? value)
+        {
+            if (Values.TryGetValue(name, out var found))
+            {
+                value = found;
+                return true;
+            }
+
+            value = null;
+            return false;
+        }
     }
 }
