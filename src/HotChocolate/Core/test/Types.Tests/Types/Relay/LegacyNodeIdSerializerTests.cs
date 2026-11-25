@@ -168,5 +168,20 @@ public class LegacyNodeIdSerializerTests
         Assert.Equal("Rm9vCmcwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMA==", id);
     }
 
+    [Fact]
+    public void Parse_Should_ReportFirst128Characters_When_InvalidIdIsLonger()
+    {
+        // arrange
+        var serializer = CreateSerializer();
+
+        // act
+        var exception = Assert.Throws<IdSerializationException>(
+            () => serializer.Parse(new string('!', 200), typeof(string)));
+
+        // assert
+        var error = Assert.Single(exception.Errors);
+        Assert.Equal(new string('!', 128) + "...", error.Extensions!["originalValue"]);
+    }
+
     private static LegacyNodeIdSerializer CreateSerializer() => new();
 }
