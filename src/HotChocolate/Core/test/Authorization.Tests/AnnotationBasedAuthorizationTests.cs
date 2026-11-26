@@ -8,6 +8,8 @@ using HotChocolate.Types.Relay;
 using HotChocolate.Utilities;
 using Microsoft.Extensions.DependencyInjection;
 using static HotChocolate.ExecutionContextData;
+using NamedTypeNode = HotChocolate.Language.NamedTypeNode;
+using NonNullTypeNode = HotChocolate.Language.NonNullTypeNode;
 
 namespace HotChocolate.Authorization;
 
@@ -1290,6 +1292,9 @@ public class AnnotationBasedAuthorizationTests
     [InlineData(
         "query($id: ID!) { account(id: $id) { name } }",
         "Account:1")]
+    [InlineData(
+        "query($id: ID!) { node(id: $id) { ... on Branch { city } } }",
+        "Branch:1")]
     public async Task Node_Should_RefuseRequest_When_NodeResolverHasValidationPolicy(
         string document,
         string id)
@@ -1299,6 +1304,7 @@ public class AnnotationBasedAuthorizationTests
             .AddGraphQLServer()
             .AddQueryType<AccountQuery>()
             .AddType<Contract>()
+            .AddType<Branch>()
             .AddGlobalObjectIdentification()
             .AddAuthorizationHandler<MockAuth>()
             .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
@@ -1329,6 +1335,9 @@ public class AnnotationBasedAuthorizationTests
               ]
             }
             """);
+        Assert.NotNull(result.ContextData);
+        Assert.True(result.ContextData.TryGetValue(HttpStatusCode, out var value));
+        Assert.Equal(401, value);
     }
 
     [Fact]
@@ -1360,10 +1369,83 @@ public class AnnotationBasedAuthorizationTests
             TestContext.Current.CancellationToken);
 
         // assert
-        var firstError = Assert.Single(first.ExpectOperationResult().Errors!);
-        Assert.Equal(ErrorCodes.Authentication.NotAuthorized, firstError.Code);
-        var secondError = Assert.Single(second.ExpectOperationResult().Errors!);
-        Assert.Equal(ErrorCodes.Authentication.NotAuthorized, secondError.Code);
+        new object?[] { first, second }.MatchInlineSnapshots(
+        [
+            """
+            {
+              "errors": [
+                {
+                  "message": "The current user is not authorized to access this resource.",
+                  "extensions": {
+                    "code": "AUTH_NOT_AUTHORIZED"
+                  }
+                }
+              ]
+            }
+            """,
+            """
+            {
+              "errors": [
+                {
+                  "message": "The current user is not authorized to access this resource.",
+                  "extensions": {
+                    "code": "AUTH_NOT_AUTHORIZED"
+                  }
+                }
+              ]
+            }
+            """
+        ]);
+    }
+
+    [Fact]
+    public async Task Node_Should_RefuseRequest_When_SelectedOnInterfaceOfQueryType()
+    {
+        // arrange
+        var executor = await new ServiceCollection()
+            .AddGraphQLServer()
+            .AddQueryType<AccountQuery>(d => d.Implements(new NamedTypeNode("Root")))
+            .AddInterfaceType(
+                d => d
+                    .Name("Root")
+                    .Field("node")
+                    .Type(new NamedTypeNode("Node"))
+                    .Argument("id", a => a.Type(new NonNullTypeNode(new NamedTypeNode("ID")))))
+            .AddType<Contract>()
+            .AddGlobalObjectIdentification()
+            .AddAuthorizationHandler<MockAuth>()
+            .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        // act
+        var result = await executor.ExecuteAsync(
+            OperationRequestBuilder.New()
+                .SetDocument(
+                    "query($id: ID!) { ... on Root { node(id: $id) { ... on Account { name } } } }")
+                .SetVariableValues(
+                    new Dictionary<string, object?>
+                    {
+                        { "id", Convert.ToBase64String("Account:1"u8) }
+                    })
+                .Build(),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "The current user is not authorized to access this resource.",
+                  "extensions": {
+                    "code": "AUTH_NOT_AUTHORIZED"
+                  }
+                }
+              ]
+            }
+            """);
+        Assert.NotNull(result.ContextData);
+        Assert.True(result.ContextData.TryGetValue(HttpStatusCode, out var value));
+        Assert.Equal(401, value);
     }
 
     [Fact]
@@ -1463,6 +1545,9 @@ public class AnnotationBasedAuthorizationTests
               ]
             }
             """);
+        Assert.NotNull(result.ContextData);
+        Assert.True(result.ContextData.TryGetValue(HttpStatusCode, out var value));
+        Assert.Equal(401, value);
     }
 
     [Fact]
@@ -1606,6 +1691,13 @@ public class AnnotationBasedAuthorizationTests
         [NodeResolver]
         [Authorize("READ_CONTRACT", ApplyPolicy.Validation)]
         public static Contract GetContractById(string id) => new(id, "Service contract");
+    }
+
+    [Node]
+    public sealed record Branch(string Id, string City)
+    {
+        [NodeResolver]
+        public static Branch GetBranchById(string id) => new(id, "Zurich");
     }
 
     public sealed class EmployeeQuery

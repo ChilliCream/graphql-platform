@@ -47,18 +47,9 @@ internal sealed class AuthorizeValidationVisitor : TypeDocumentValidatorVisitor
             CollectAuthorizeDirective(of.Directives, context.GetDirectives());
             CollectAuthorizeDirective(context.Schema, of.Type.NamedType(), context.GetDirectives());
 
-            if ((of.Flags & (FieldFlags.GlobalIdNodeField | FieldFlags.GlobalIdNodesField)) != 0)
+            if (IsNodeField(of))
             {
-                foreach (var objectType in context.Schema.GetPossibleTypes(of.Type.NamedType()))
-                {
-                    if (objectType is ObjectType nodeType
-                        && nodeType.TryGetNodeResolver(out var nodeResolver))
-                    {
-                        CollectAuthorizeDirective(
-                            nodeResolver.Directives.AsReadOnlyDirectiveCollection(),
-                            context.GetDirectives());
-                    }
-                }
+                CollectNodeResolverDirectives(context.Schema, of.Type, context.GetDirectives());
             }
 
             if (ct is IInterfaceTypeDefinition interfaceType)
@@ -68,6 +59,14 @@ internal sealed class AuthorizeValidationVisitor : TypeDocumentValidatorVisitor
                     if (objectType.Fields.TryGetField(node.Name.Value, out var objectField))
                     {
                         CollectAuthorizeDirective(objectField.Directives, context.GetDirectives());
+
+                        if (IsNodeField(objectField))
+                        {
+                            CollectNodeResolverDirectives(
+                                context.Schema,
+                                objectField.Type,
+                                context.GetDirectives());
+                        }
                     }
                 }
             }
@@ -79,6 +78,26 @@ internal sealed class AuthorizeValidationVisitor : TypeDocumentValidatorVisitor
 
         context.UnexpectedErrorsDetected = true;
         return Skip;
+    }
+
+    private static bool IsNodeField(IOutputFieldDefinition field)
+        => (field.Flags & (FieldFlags.GlobalIdNodeField | FieldFlags.GlobalIdNodesField)) != 0;
+
+    private static void CollectNodeResolverDirectives(
+        ISchemaDefinition schema,
+        IType nodeFieldType,
+        HashSet<AuthorizeDirective> authDirectives)
+    {
+        foreach (var objectType in schema.GetPossibleTypes(nodeFieldType.NamedType()))
+        {
+            if (objectType is ObjectType nodeType
+                && nodeType.TryGetNodeResolver(out var nodeResolver))
+            {
+                CollectAuthorizeDirective(
+                    nodeResolver.Directives.AsReadOnlyDirectiveCollection(),
+                    authDirectives);
+            }
+        }
     }
 
     private static void CollectAuthorizeDirective(
