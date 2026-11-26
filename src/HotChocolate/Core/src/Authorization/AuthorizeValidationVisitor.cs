@@ -61,6 +61,17 @@ internal sealed class AuthorizeValidationVisitor : TypeDocumentValidatorVisitor
                 }
             }
 
+            if (ct is IInterfaceTypeDefinition interfaceType)
+            {
+                foreach (var objectType in context.Schema.GetPossibleTypes(interfaceType))
+                {
+                    if (objectType.Fields.TryGetField(node.Name.Value, out var objectField))
+                    {
+                        CollectAuthorizeDirective(objectField.Directives, context.GetDirectives());
+                    }
+                }
+            }
+
             context.OutputFields.Push(of);
             context.Types.Push(of.Type);
             return Continue;

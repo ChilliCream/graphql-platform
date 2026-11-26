@@ -1425,6 +1425,149 @@ public class AnnotationBasedAuthorizationTests
             p => Assert.Equal("READ_CONTRACT", p));
     }
 
+    [Theory]
+    [InlineData("{ employee { salary } }")]
+    [InlineData("{ employee { ... on Employee { salary } } }")]
+    [InlineData("{ employee { ... on IEmployee { salary } } }")]
+    [InlineData("{ employee { ...f } } fragment f on IEmployee { salary }")]
+    [InlineData("{ manager { ... on IEmployee { salary } } }")]
+    [InlineData("{ staff { name salary } }")]
+    public async Task InterfaceField_Should_RefuseRequest_When_ImplementationHasValidationPolicy(
+        string document)
+    {
+        // arrange
+        var executor = await new ServiceCollection()
+            .AddGraphQLServer()
+            .AddQueryType<EmployeeQuery>()
+            .AddType<Employee>()
+            .AddType<Contractor>()
+            .AddAuthorizationHandler<MockAuth>()
+            .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        // act
+        var result = await executor.ExecuteAsync(
+            document,
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "The current user is not authorized to access this resource.",
+                  "extensions": {
+                    "code": "AUTH_NOT_AUTHORIZED"
+                  }
+                }
+              ]
+            }
+            """);
+    }
+
+    [Fact]
+    public async Task InterfaceField_Should_ReturnData_When_FieldHasNoValidationPolicy()
+    {
+        // arrange
+        var executor = await new ServiceCollection()
+            .AddGraphQLServer()
+            .AddQueryType<EmployeeQuery>()
+            .AddType<Employee>()
+            .AddType<Contractor>()
+            .AddAuthorizationHandler<MockAuth>()
+            .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        // act
+        var result = await executor.ExecuteAsync(
+            "{ employee { name } }",
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "employee": {
+                  "name": "Ada"
+                }
+              }
+            }
+            """);
+    }
+
+    [Fact]
+    public async Task InterfaceField_Should_ReturnData_When_SelectedOnImplementationWithoutPolicy()
+    {
+        // arrange
+        var executor = await new ServiceCollection()
+            .AddGraphQLServer()
+            .AddQueryType<EmployeeQuery>()
+            .AddType<Employee>()
+            .AddType<Contractor>()
+            .AddAuthorizationHandler<MockAuth>()
+            .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        // act
+        var result = await executor.ExecuteAsync(
+            "{ staff { name ... on Contractor { salary } } }",
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "staff": [
+                  {
+                    "name": "Ada"
+                  },
+                  {
+                    "name": "Linus",
+                    "salary": "500"
+                  }
+                ]
+              }
+            }
+            """);
+    }
+
+    [Fact]
+    public async Task InterfaceField_Should_ReturnData_When_ValidationPolicyIsSatisfied()
+    {
+        // arrange
+        var executor = await new ServiceCollection()
+            .AddGraphQLServer()
+            .AddQueryType<EmployeeQuery>()
+            .AddType<Employee>()
+            .AddType<Contractor>()
+            .AddAuthorizationHandler(_ => new AuthHandler(AuthorizeResult.Allowed))
+            .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        // act
+        var result = await executor.ExecuteAsync(
+            "{ staff { name salary } }",
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "staff": [
+                  {
+                    "name": "Ada",
+                    "salary": "1000"
+                  },
+                  {
+                    "name": "Linus",
+                    "salary": "500"
+                  }
+                ]
+              }
+            }
+            """);
+    }
+
     public class Subscription
     {
         [Authorize(Apply = ApplyPolicy.Validation)]
@@ -1463,5 +1606,37 @@ public class AnnotationBasedAuthorizationTests
         [NodeResolver]
         [Authorize("READ_CONTRACT", ApplyPolicy.Validation)]
         public static Contract GetContractById(string id) => new(id, "Service contract");
+    }
+
+    public sealed class EmployeeQuery
+    {
+        public IEmployee GetEmployee() => new Employee("Ada", "1000");
+
+        public Employee GetManager() => new("Grace", "2000");
+
+        public IEmployee[] GetStaff()
+            => [new Employee("Ada", "1000"), new Contractor("Linus", "500")];
+    }
+
+    public interface IEmployee
+    {
+        string Name { get; }
+
+        string Salary { get; }
+    }
+
+    public sealed class Employee(string name, string salary) : IEmployee
+    {
+        public string Name => name;
+
+        [Authorize(Apply = ApplyPolicy.Validation)]
+        public string Salary => salary;
+    }
+
+    public sealed class Contractor(string name, string salary) : IEmployee
+    {
+        public string Name => name;
+
+        public string Salary => salary;
     }
 }
