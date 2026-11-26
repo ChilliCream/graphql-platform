@@ -1416,6 +1416,55 @@ public sealed class SchemaComposerTests
     }
 
     [Fact]
+    public void Compose_Should_DeprecateClientDirective_When_ADirectiveExtensionDeprecatesIt()
+    {
+        // arrange
+        var schemaComposer = new SchemaComposer(
+            [
+                new SourceSchemaText(
+                    "A",
+                    """
+                    type Query {
+                      a: String
+                    }
+
+                    directive @marker on FIELD
+
+                    extend directive @marker @deprecated(reason: "Use @label.")
+                    """),
+                new SourceSchemaText(
+                    "B",
+                    """
+                    type Query {
+                      b: String
+                    }
+
+                    directive @marker on FIELD
+                    """)
+            ],
+            new SchemaComposerOptions(),
+            new CompositionLog());
+
+        // act
+        var result = schemaComposer.Compose();
+
+        // assert
+        Assert.True(result.IsSuccess);
+        var clientDirectives = new DocumentNode(
+            result.Value.ToSyntaxNode().Definitions
+                .OfType<DirectiveDefinitionNode>()
+                .Where(definition => !definition.Name.Value.StartsWith(
+                    "fusion__",
+                    StringComparison.Ordinal))
+                .ToArray());
+
+        clientDirectives.ToString().MatchInlineSnapshot(
+            """
+            directive @marker @deprecated(reason: "Use @label.") on FIELD
+            """);
+    }
+
+    [Fact]
     public void Compose_Should_KeepClientDirectiveArgumentTypes_When_OnlyTheDirectiveReferencesThem()
     {
         // arrange
