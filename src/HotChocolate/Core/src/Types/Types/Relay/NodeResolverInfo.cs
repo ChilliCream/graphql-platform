@@ -9,7 +9,8 @@ namespace HotChocolate.Types.Relay;
 /// </summary>
 internal sealed class NodeResolverInfo(
     ObjectField? resolverField,
-    FieldDelegate pipeline)
+    FieldDelegate pipeline,
+    DirectiveCollection directives)
 {
     /// <summary>
     /// Gets the ID argument for a query field that doubles as node resolver.
@@ -26,6 +27,11 @@ internal sealed class NodeResolverInfo(
     /// Gets the query field from which we inferred the node resolver.
     /// </summary>
     public ObjectField? QueryField { get; } = resolverField;
+
+    /// <summary>
+    /// Gets the directives of the node resolver.
+    /// </summary>
+    public DirectiveCollection Directives { get; } = directives;
 
     /// <summary>
     /// Defines if the node resolver was inferred from a query field.

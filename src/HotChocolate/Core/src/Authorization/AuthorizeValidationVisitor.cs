@@ -3,6 +3,7 @@ using HotChocolate.Features;
 using HotChocolate.Language;
 using HotChocolate.Language.Visitors;
 using HotChocolate.Types;
+using HotChocolate.Types.Relay;
 using HotChocolate.Utilities;
 using HotChocolate.Validation;
 
@@ -45,6 +46,20 @@ internal sealed class AuthorizeValidationVisitor : TypeDocumentValidatorVisitor
         {
             CollectAuthorizeDirective(of.Directives, context.GetDirectives());
             CollectAuthorizeDirective(context.Schema, of.Type.NamedType(), context.GetDirectives());
+
+            if ((of.Flags & (FieldFlags.GlobalIdNodeField | FieldFlags.GlobalIdNodesField)) != 0)
+            {
+                foreach (var objectType in context.Schema.GetPossibleTypes(of.Type.NamedType()))
+                {
+                    if (objectType is ObjectType nodeType
+                        && nodeType.TryGetNodeResolver(out var nodeResolver))
+                    {
+                        CollectAuthorizeDirective(
+                            nodeResolver.Directives.AsReadOnlyDirectiveCollection(),
+                            context.GetDirectives());
+                    }
+                }
+            }
 
             context.OutputFields.Push(of);
             context.Types.Push(of.Type);
