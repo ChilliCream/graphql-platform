@@ -651,6 +651,12 @@ public sealed class JsonLinesResultFormatter(JsonResultFormatterOptions options)
 
                 try
                 {
+                    // a job that was stopped while it waited for the lock writes nothing.
+                    if (_disposed)
+                    {
+                        return;
+                    }
+
                     _writer.Write(MessageHelper.KeepAlive);
                     HasWritten = true;
                     await _writer.FlushAsync(_ct).ConfigureAwait(false);

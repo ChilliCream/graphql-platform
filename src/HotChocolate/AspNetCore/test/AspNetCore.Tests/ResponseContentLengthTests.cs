@@ -186,6 +186,41 @@ public class ResponseContentLengthTests(TestServerFactory serverFactory) : Serve
     }
 
     [Fact]
+    public async Task Post_Should_OmitContentLength_When_KeepAliveIsSentBeforeFirstResultOfBatch()
+    {
+        // arrange
+        using var server = CreateServer();
+        var client = server.CreateClient();
+        // no result of the batch is ready before the gate opens
+        using var request = CreateRequest(
+            """[{ "query": "{ gated }" }, { "query": "{ gated }" }]""",
+            "application/jsonl");
+        string[] expectedLines =
+        [
+            "",
+            "{\"requestIndex\":0,\"data\":{\"gated\":\"open\"}}",
+            "{\"requestIndex\":1,\"data\":{\"gated\":\"open\"}}"
+        ];
+
+        // act
+        // the headers arrive with the keep-alive message that the formatter writes after 12 s
+        using var response = await client
+            .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, TestContext.Current.CancellationToken)
+            .WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        var contentLength = response.Content.Headers.ContentLength;
+        _gate.Open();
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        var lines = body.Split('\n');
+        // the two results complete in any order, so the lines after the keep-alive message are sorted
+        var linesAfterKeepAlive = lines[1..].Order(StringComparer.Ordinal).ToArray();
+
+        // assert
+        Assert.Null(contentLength);
+        Assert.Equal(" ", lines[0]);
+        Assert.Equal(expectedLines, linesAfterKeepAlive);
+    }
+
+    [Fact]
     public async Task Post_Should_SendHeadersBeforeFirstEvent_When_ResultIsSubscription()
     {
         // arrange

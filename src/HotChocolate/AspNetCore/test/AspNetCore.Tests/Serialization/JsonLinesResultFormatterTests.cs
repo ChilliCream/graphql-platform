@@ -770,4 +770,82 @@ public sealed class JsonLinesResultFormatterTests
         Assert.Equal("{\"data\":{\"a\":1}}\n{\"data\":{\"b\":2}}\n", Encoding.UTF8.GetString(output.ToArray()));
         Assert.Equal(-1, length);
     }
+
+    [Fact]
+    public async Task FormatBatchAsync_Should_FlushAnswer_When_KeepAliveWasWrittenBeforeFirstResult()
+    {
+        // arrange
+        var pipe = new Pipe();
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var stream = CreateReadyStream(
+            ExecutionResultKind.BatchResult,
+            gate.Task,
+            CreateResult(new Dictionary<string, object?> { ["a"] = 1 }));
+
+        // act
+        var format = new JsonLinesResultFormatter(default)
+            .FormatBatchAsync(
+                stream,
+                pipe.Writer,
+                ExecutionResultFormatFlags.None,
+                TestContext.Current.CancellationToken)
+            .AsTask();
+        // the formatter writes the keep-alive message 12 s after it started
+        var read = await pipe.Reader.ReadAsync(TestContext.Current.CancellationToken);
+        var flushedBeforeFirstResult = Encoding.UTF8.GetString(read.Buffer);
+        pipe.Reader.AdvanceTo(read.Buffer.End);
+        gate.SetResult();
+        var length = await format;
+        await pipe.Writer.CompleteAsync();
+        read = await pipe.Reader.ReadAsync(TestContext.Current.CancellationToken);
+        var flushedAfterFirstResult = Encoding.UTF8.GetString(read.Buffer);
+
+        // assert
+        Assert.Equal(" \n", flushedBeforeFirstResult);
+        Assert.Equal("{\"data\":{\"a\":1}}\n", flushedAfterFirstResult);
+        Assert.Equal(-1, length);
+    }
+
+    [Fact]
+    public async Task FormatBatchAsync_Should_WriteNoKeepAlive_When_KeepAliveIsDueWhileHeldAnswerIsWritten()
+    {
+        // arrange
+        const string expected = "{\"data\":{\"a\":1}}\n";
+        var pipe = new Pipe();
+        using var gate = new ManualResetEventSlim();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        // the formatter is still writing the result when the keep-alive message becomes due
+        var stream = CreateReadyStream(
+            ExecutionResultKind.BatchResult,
+            CreateResult(jsonWriter =>
+            {
+                gate.Wait(cancellationToken);
+                jsonWriter.WriteStartObject();
+                jsonWriter.WritePropertyName("a");
+                jsonWriter.WriteNumberValue(1);
+                jsonWriter.WriteEndObject();
+            }));
+
+        // act
+        var format = Task.Run(
+            async () => await new JsonLinesResultFormatter(default).FormatBatchAsync(
+                stream,
+                pipe.Writer,
+                ExecutionResultFormatFlags.None,
+                cancellationToken),
+            cancellationToken);
+        // the keep-alive message is due 12 s after the formatter started
+        await Task.Delay(TimeSpan.FromSeconds(12.5), cancellationToken);
+        gate.Set();
+        var length = await format;
+        // a keep-alive message that waited for the write lock would be written by now
+        await Task.Delay(TimeSpan.FromMilliseconds(500), cancellationToken);
+        await pipe.Writer.CompleteAsync();
+        var read = await pipe.Reader.ReadAsync(cancellationToken);
+        var body = Encoding.UTF8.GetString(read.Buffer);
+
+        // assert
+        Assert.Equal(expected, body);
+        Assert.Equal(expected.Length, length);
+    }
 }
