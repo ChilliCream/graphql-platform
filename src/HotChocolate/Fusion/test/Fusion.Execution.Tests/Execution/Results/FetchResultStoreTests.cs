@@ -1542,9 +1542,13 @@ public sealed class FetchResultStoreTests : FusionTestBase
         using var source = CreateSnapshotStore(arena);
         using var target = CreateSnapshotStore(arena);
 
-        // The serialized values have distinct hashes that share a bucket in a table of up to 256 buckets,
-        // so the fifth value finds its four-entry bucket full.
-        string[] values = ["value-58", "value-106", "value-191", "value-227", "value-310"];
+        // The serialized values have distinct hashes. The eight values after the first fill a bucket and
+        // its neighbor, so the last value makes the table of sixteen buckets grow.
+        string[] values =
+        [
+            "value-1", "value-0", "value-19", "value-27", "value-28",
+            "value-35", "value-36", "value-43", "value-44", "value-52"
+        ];
         var entries = new VariableValues[values.Length];
         var reusedEntries = new VariableValues[values.Length];
 
@@ -1583,6 +1587,42 @@ public sealed class FetchResultStoreTests : FusionTestBase
             .ToArray();
 
         Assert.Equal(expected, actual);
+    }
+
+    [Fact]
+    public void CreateVariableValueSetsFromSnapshot_Should_MergeEqualValues_When_FiveValuesShareABucket()
+    {
+        // arrange
+        using var arena = new MemoryArena();
+        using var source = CreateSnapshotStore(arena);
+        using var target = CreateSnapshotStore(arena);
+
+        // The serialized values have distinct hashes that share a bucket of four entries.
+        string[] values = ["value-58", "value-106", "value-191", "value-227", "value-310"];
+        var entries = new VariableValues[values.Length * 2];
+
+        for (var i = 0; i < entries.Length; i++)
+        {
+            entries[i] = CreateVariableValues(
+                source,
+                Path(i + 1),
+                Field("__fusion_1_id", new StringValueNode(values[i % values.Length])));
+        }
+
+        // act
+        var result = target.CreateVariableValueSetsFromSnapshot(
+            [.. entries],
+            ImportedKeys("__fusion_1_id"),
+            [],
+            [Requirement("__fusion_1_id")]);
+
+        // assert
+        var expected = values
+            .Select(static (value, i) =>
+                $"path=[{i + 1}]; additional=[{i + 6}]; values={{\"__fusion_1_id\":\"{value}\"}}")
+            .ToArray();
+
+        Assert.Equal(expected, result.Select(Describe).ToArray());
     }
 
     [Fact]
