@@ -4,6 +4,7 @@ using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.IO.Hashing;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -4441,9 +4442,15 @@ AddErrors_Next:
         private const int DefaultBucketCount = 16;
         private const int TrackedSlotCapacity = 16;
 
+        /// <summary>
+        /// 2^32 divided by the golden ratio.
+        /// </summary>
+        private const uint BucketMultiplier = 0x9E3779B9;
+
         private Entry[] _table = RentClearedTable(DefaultBucketCount * DefaultBucketSize);
         private int[] _writtenSlots = [];
         private int _bucketCount = DefaultBucketCount;
+        private int _bucketShift = GetBucketShift(DefaultBucketCount);
         private readonly int _bucketSize = DefaultBucketSize;
         private int _count;
         private int _writtenCount;
@@ -4461,7 +4468,7 @@ AddErrors_Next:
                 Resize(totalSize);
             }
 
-            _bucketCount = bucketCount;
+            SetBucketCount(bucketCount);
         }
 
         /// <summary>
@@ -4475,7 +4482,7 @@ AddErrors_Next:
             int length,
             out int existingIndex)
         {
-            var bucket = hash & 0x7FFFFFFF & (_bucketCount - 1);
+            var bucket = GetBucket(hash);
             var start = bucket * _bucketSize;
             var end = start + _bucketSize;
             var key = buffer.Slice(location, length);
@@ -4514,7 +4521,7 @@ AddErrors_Next:
             int length,
             out int existingIndex)
         {
-            var bucket = hash & 0x7FFFFFFF & (_bucketCount - 1);
+            var bucket = GetBucket(hash);
             var start = bucket * _bucketSize;
             var end = start + _bucketSize;
 
@@ -4552,7 +4559,7 @@ AddErrors_Next:
             int length,
             out int existingIndex)
         {
-            var bucket = hash & 0x7FFFFFFF & (_bucketCount - 1);
+            var bucket = GetBucket(hash);
             var start = bucket * _bucketSize;
             var end = start + _bucketSize;
 
@@ -4590,7 +4597,7 @@ AddErrors_Next:
         {
             var hash = values.GetHashCode();
             var length = values.Length;
-            var bucket = hash & 0x7FFFFFFF & (_bucketCount - 1);
+            var bucket = GetBucket(hash);
             var start = bucket * _bucketSize;
             var end = start + _bucketSize;
 
@@ -4649,7 +4656,7 @@ AddErrors_Next:
 
             ArrayPool<Entry>.Shared.Return(_table);
             _table = RentClearedTable(DefaultBucketCount * _bucketSize);
-            _bucketCount = DefaultBucketCount;
+            SetBucketCount(DefaultBucketCount);
             _count = 0;
             ResetClearState();
         }
@@ -4672,9 +4679,33 @@ AddErrors_Next:
             ResetClearState();
         }
 
+        /// <summary>
+        /// Gets the bucket of <paramref name="hash"/>. Every bit of the hash takes part in the
+        /// choice of the bucket.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private int GetBucket(int hash)
+            => (int)(((uint)hash * BucketMultiplier) >> _bucketShift);
+
+        /// <summary>
+        /// Sets the number of buckets, which must be a power of two.
+        /// </summary>
+        private void SetBucketCount(int bucketCount)
+        {
+            _bucketCount = bucketCount;
+            _bucketShift = GetBucketShift(bucketCount);
+        }
+
+        /// <summary>
+        /// Gets the number of bits by which a multiplied hash is shifted to get a bucket of a
+        /// table with <paramref name="bucketCount"/> buckets.
+        /// </summary>
+        private static int GetBucketShift(int bucketCount)
+            => 32 - BitOperations.Log2((uint)bucketCount);
+
         private bool TryInsert(int hash, int index, int location, int length)
         {
-            var bucket = hash & 0x7FFFFFFF & (_bucketCount - 1);
+            var bucket = GetBucket(hash);
             var start = bucket * _bucketSize;
             var end = start + _bucketSize;
 
@@ -4705,7 +4736,7 @@ AddErrors_Next:
             var newTotal = newBucketCount * _bucketSize;
             var newTable = RentClearedTable(newTotal);
 
-            _bucketCount = newBucketCount;
+            SetBucketCount(newBucketCount);
             _table = newTable;
             _clearFullTable = true;
             _writtenCount = 0;

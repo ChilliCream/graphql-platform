@@ -1542,9 +1542,9 @@ public sealed class FetchResultStoreTests : FusionTestBase
         using var source = CreateSnapshotStore(arena);
         using var target = CreateSnapshotStore(arena);
 
-        // The serialized values have distinct full hashes whose low eight bits are all E3.
-        // This fills one four-entry bucket and forces growth before the hashes redistribute.
-        string[] values = ["value-1", "value-43", "value-100", "value-188", "value-221"];
+        // The serialized values have distinct hashes that share a bucket in a table of up to 256 buckets,
+        // so the fifth value finds its four-entry bucket full.
+        string[] values = ["value-58", "value-106", "value-191", "value-227", "value-310"];
         var entries = new VariableValues[values.Length];
         var reusedEntries = new VariableValues[values.Length];
 
