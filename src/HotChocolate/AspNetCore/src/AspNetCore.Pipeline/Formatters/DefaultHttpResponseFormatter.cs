@@ -14,6 +14,7 @@ using Microsoft.Net.Http.Headers;
 using static HotChocolate.AspNetCore.AcceptMediaTypeKind;
 using static HotChocolate.Execution.ExecutionResultKind;
 using HttpStatusCode = System.Net.HttpStatusCode;
+using ThrowHelper = HotChocolate.AspNetCore.Utilities.ThrowHelper;
 
 namespace HotChocolate.AspNetCore.Formatters;
 
@@ -451,6 +452,20 @@ public class DefaultHttpResponseFormatter : IHttpResponseFormatter
                 response.StatusCode = statusCode;
                 response.Headers.CacheControl = HttpHeaderValues.NoCache;
                 OnWriteResponseHeaders(resultBatch, format, response.Headers);
+
+                if (format.Formatter is JsonLinesResultFormatter jsonLinesFormatter)
+                {
+                    await SendBatchAsync(
+                        response,
+                        jsonLinesFormatter.FormatBatchAsync(
+                            resultBatch,
+                            response.BodyWriter,
+                            formatFlags,
+                            cancellationToken),
+                        cancellationToken);
+                    break;
+                }
+
                 await response.Body.FlushAsync(cancellationToken);
 
                 await format.Formatter.FormatAsync(
@@ -469,6 +484,21 @@ public class DefaultHttpResponseFormatter : IHttpResponseFormatter
                 response.StatusCode = statusCode;
                 response.Headers.CacheControl = HttpHeaderValues.NoCache;
                 OnWriteResponseHeaders(responseStream, format, response.Headers);
+
+                if (responseStream.Kind is BatchResult
+                    && format.Formatter is JsonLinesResultFormatter jsonLinesFormatter)
+                {
+                    await SendBatchAsync(
+                        response,
+                        jsonLinesFormatter.FormatBatchAsync(
+                            responseStream,
+                            response.BodyWriter,
+                            formatFlags,
+                            cancellationToken),
+                        cancellationToken);
+                    break;
+                }
+
                 await response.Body.FlushAsync(cancellationToken);
 
                 await format.Formatter.FormatAsync(
@@ -554,6 +584,44 @@ public class DefaultHttpResponseFormatter : IHttpResponseFormatter
         {
             buffer.Dispose();
         }
+    }
+
+    /// <summary>
+    /// Sends a batch answer that <paramref name="format"/> left unflushed with a
+    /// <c>Content-Length</c>; a negative length means the formatter has flushed the answer.
+    /// A formatter exception before the response has started aborts the request instead of
+    /// producing an error response.
+    /// </summary>
+    private static async ValueTask SendBatchAsync(
+        HttpResponse response,
+        ValueTask<long> format,
+        CancellationToken cancellationToken)
+    {
+        long length;
+
+        try
+        {
+            length = await format;
+        }
+        catch (Exception ex)
+            when (!response.HasStarted
+                && (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested))
+        {
+            response.HttpContext.Abort();
+            throw;
+        }
+
+        if (length < 0)
+        {
+            return;
+        }
+
+        if (!response.HasStarted)
+        {
+            response.ContentLength = length;
+        }
+
+        await response.BodyWriter.FlushAsync(cancellationToken);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

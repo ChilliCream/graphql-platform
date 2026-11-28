@@ -489,4 +489,285 @@ public sealed class JsonLinesResultFormatterTests
             "{\"data\":{\"a\":1}}\n{\"data\":{\"b\":2}}\n",
             Encoding.UTF8.GetString(output.ToArray()));
     }
+
+    [Fact]
+    public async Task FormatBatchAsync_Should_ReturnLengthWithoutFlushing_When_BatchResultsAreReady()
+    {
+        // arrange
+        await using var output = new MemoryStream();
+        var writer = new CountingPipeWriter(PipeWriter.Create(output, new StreamPipeWriterOptions(leaveOpen: true)));
+        var batch = new OperationResultBatch(
+        [
+            CreateResult(new Dictionary<string, object?> { ["a"] = 1 }),
+            CreateResult(new Dictionary<string, object?> { ["b"] = 2 })
+        ]);
+
+        // act
+        var length = await new JsonLinesResultFormatter(default).FormatBatchAsync(
+            batch,
+            writer,
+            ExecutionResultFormatFlags.None,
+            TestContext.Current.CancellationToken);
+        var flushCount = writer.FlushCount;
+        await writer.CompleteAsync();
+
+        // assert
+        Assert.Equal(0, flushCount);
+        Assert.Equal("{\"data\":{\"a\":1}}\n{\"data\":{\"b\":2}}\n", Encoding.UTF8.GetString(output.ToArray()));
+        Assert.Equal(output.Length, length);
+    }
+
+    [Fact]
+    public async Task FormatBatchAsync_Should_ReturnLengthWithoutFlushing_When_BatchStreamEndsWithItsReadyResults()
+    {
+        // arrange
+        await using var output = new MemoryStream();
+        var writer = new CountingPipeWriter(PipeWriter.Create(output, new StreamPipeWriterOptions(leaveOpen: true)));
+        var stream = CreateReadyStream(
+            ExecutionResultKind.BatchResult,
+            CreateResult(new Dictionary<string, object?> { ["a"] = 1 }),
+            CreateResult(new Dictionary<string, object?> { ["b"] = 2 }));
+
+        // act
+        var length = await new JsonLinesResultFormatter(default).FormatBatchAsync(
+            stream,
+            writer,
+            ExecutionResultFormatFlags.None,
+            TestContext.Current.CancellationToken);
+        var flushCount = writer.FlushCount;
+        await writer.CompleteAsync();
+
+        // assert
+        Assert.Equal(0, flushCount);
+        Assert.Equal("{\"data\":{\"a\":1}}\n{\"data\":{\"b\":2}}\n", Encoding.UTF8.GetString(output.ToArray()));
+        Assert.Equal(output.Length, length);
+    }
+
+    [Fact]
+    public async Task FormatBatchAsync_Should_ReturnLengthWithoutFlushing_When_BatchStaysBelowFirstRunThreshold()
+    {
+        // arrange
+        await using var output = new MemoryStream();
+        var writer = new CountingPipeWriter(PipeWriter.Create(output, new StreamPipeWriterOptions(leaveOpen: true)));
+        // the three results pass the threshold of later runs and stay below the one of the first run
+        var value = new string('a', JsonLinesResultFormatter.FlushThreshold / 2);
+        var batch = new OperationResultBatch(
+        [
+            CreateResult(new Dictionary<string, object?> { ["a"] = value }),
+            CreateResult(new Dictionary<string, object?> { ["b"] = value }),
+            CreateResult(new Dictionary<string, object?> { ["c"] = value })
+        ]);
+        var expected = string.Concat(
+            $"{{\"data\":{{\"a\":\"{value}\"}}}}\n",
+            $"{{\"data\":{{\"b\":\"{value}\"}}}}\n",
+            $"{{\"data\":{{\"c\":\"{value}\"}}}}\n");
+
+        // act
+        var length = await new JsonLinesResultFormatter(default).FormatBatchAsync(
+            batch,
+            writer,
+            ExecutionResultFormatFlags.None,
+            TestContext.Current.CancellationToken);
+        var flushCount = writer.FlushCount;
+        await writer.CompleteAsync();
+
+        // assert
+        Assert.Equal(0, flushCount);
+        Assert.Equal(expected, Encoding.UTF8.GetString(output.ToArray()));
+        Assert.Equal(expected.Length, length);
+    }
+
+    [Fact]
+    public async Task FormatBatchAsync_Should_ReturnLengthWithoutFlushing_When_BatchStreamStaysBelowFirstRunThreshold()
+    {
+        // arrange
+        await using var output = new MemoryStream();
+        var writer = new CountingPipeWriter(PipeWriter.Create(output, new StreamPipeWriterOptions(leaveOpen: true)));
+        // the three results pass the threshold of later runs and stay below the one of the first run
+        var value = new string('a', JsonLinesResultFormatter.FlushThreshold / 2);
+        var stream = CreateReadyStream(
+            ExecutionResultKind.BatchResult,
+            CreateResult(new Dictionary<string, object?> { ["a"] = value }),
+            CreateResult(new Dictionary<string, object?> { ["b"] = value }),
+            CreateResult(new Dictionary<string, object?> { ["c"] = value }));
+        var expected = string.Concat(
+            $"{{\"data\":{{\"a\":\"{value}\"}}}}\n",
+            $"{{\"data\":{{\"b\":\"{value}\"}}}}\n",
+            $"{{\"data\":{{\"c\":\"{value}\"}}}}\n");
+
+        // act
+        var length = await new JsonLinesResultFormatter(default).FormatBatchAsync(
+            stream,
+            writer,
+            ExecutionResultFormatFlags.None,
+            TestContext.Current.CancellationToken);
+        var flushCount = writer.FlushCount;
+        await writer.CompleteAsync();
+
+        // assert
+        Assert.Equal(0, flushCount);
+        Assert.Equal(expected, Encoding.UTF8.GetString(output.ToArray()));
+        Assert.Equal(expected.Length, length);
+    }
+
+    [Fact]
+    public async Task FormatBatchAsync_Should_FlushBatchResults_When_FirstResultsReachFirstRunThreshold()
+    {
+        // arrange
+        await using var output = new MemoryStream();
+        var writer = new CountingPipeWriter(PipeWriter.Create(output, new StreamPipeWriterOptions(leaveOpen: true)));
+        // the first two results reach the threshold of the first run together
+        var value = new string('a', JsonLinesResultFormatter.FirstRunFlushThreshold / 2);
+        var batch = new OperationResultBatch(
+        [
+            CreateResult(new Dictionary<string, object?> { ["a"] = value }),
+            CreateResult(new Dictionary<string, object?> { ["b"] = value }),
+            CreateResult(new Dictionary<string, object?> { ["c"] = 3 })
+        ]);
+        var expected = string.Concat(
+            $"{{\"data\":{{\"a\":\"{value}\"}}}}\n",
+            $"{{\"data\":{{\"b\":\"{value}\"}}}}\n",
+            "{\"data\":{\"c\":3}}\n");
+
+        // act
+        var length = await new JsonLinesResultFormatter(default).FormatBatchAsync(
+            batch,
+            writer,
+            ExecutionResultFormatFlags.None,
+            TestContext.Current.CancellationToken);
+        await writer.CompleteAsync();
+
+        // assert
+        // one flush for the first two results and one for the third
+        Assert.Equal(2, writer.FlushCount);
+        Assert.Equal(expected, Encoding.UTF8.GetString(output.ToArray()));
+        Assert.Equal(-1, length);
+    }
+
+    [Fact]
+    public async Task FormatBatchAsync_Should_FlushBatchStreamResults_When_FirstResultsReachFirstRunThreshold()
+    {
+        // arrange
+        await using var output = new MemoryStream();
+        var writer = new CountingPipeWriter(PipeWriter.Create(output, new StreamPipeWriterOptions(leaveOpen: true)));
+        // the first two results reach the threshold of the first run together
+        var value = new string('a', JsonLinesResultFormatter.FirstRunFlushThreshold / 2);
+        var stream = CreateReadyStream(
+            ExecutionResultKind.BatchResult,
+            CreateResult(new Dictionary<string, object?> { ["a"] = value }),
+            CreateResult(new Dictionary<string, object?> { ["b"] = value }),
+            CreateResult(new Dictionary<string, object?> { ["c"] = 3 }));
+        var expected = string.Concat(
+            $"{{\"data\":{{\"a\":\"{value}\"}}}}\n",
+            $"{{\"data\":{{\"b\":\"{value}\"}}}}\n",
+            "{\"data\":{\"c\":3}}\n");
+
+        // act
+        var length = await new JsonLinesResultFormatter(default).FormatBatchAsync(
+            stream,
+            writer,
+            ExecutionResultFormatFlags.None,
+            TestContext.Current.CancellationToken);
+        await writer.CompleteAsync();
+
+        // assert
+        // one flush for the first two results, one for the third and one when the stream has ended
+        Assert.Equal(3, writer.FlushCount);
+        Assert.Equal(expected, Encoding.UTF8.GetString(output.ToArray()));
+        Assert.Equal(-1, length);
+    }
+
+    [Fact]
+    public async Task FormatBatchAsync_Should_FlushResultBeforeWaiting_When_NextBatchStreamResultIsNotReady()
+    {
+        // arrange
+        var pipe = new Pipe();
+        var results = new ManualResultStream(CreateResult(new Dictionary<string, object?> { ["a"] = 1 }));
+
+        // act
+        // the formatter runs until the stream waits for its second result
+        var format = new JsonLinesResultFormatter(default)
+            .FormatBatchAsync(
+                new ResponseStream(() => results, ExecutionResultKind.BatchResult),
+                pipe.Writer,
+                ExecutionResultFormatFlags.None,
+                TestContext.Current.CancellationToken)
+            .AsTask();
+        string? flushedBeforeSecondResult = null;
+
+        if (pipe.Reader.TryRead(out var read))
+        {
+            flushedBeforeSecondResult = Encoding.UTF8.GetString(read.Buffer);
+            pipe.Reader.AdvanceTo(read.Buffer.End);
+        }
+
+        results.Yield(CreateResult(new Dictionary<string, object?> { ["b"] = 2 }));
+        var length = await format;
+        await pipe.Writer.CompleteAsync();
+        read = await pipe.Reader.ReadAsync(TestContext.Current.CancellationToken);
+        var flushedAfterSecondResult = Encoding.UTF8.GetString(read.Buffer);
+
+        // assert
+        Assert.Equal("{\"data\":{\"a\":1}}\n", flushedBeforeSecondResult);
+        Assert.Equal("{\"data\":{\"b\":2}}\n", flushedAfterSecondResult);
+        Assert.Equal(-1, length);
+    }
+
+    [Fact]
+    public async Task FormatBatchAsync_Should_FlushBatchResults_When_BatchContainsStream()
+    {
+        // arrange
+        await using var output = new MemoryStream();
+        var writer = new CountingPipeWriter(PipeWriter.Create(output, new StreamPipeWriterOptions(leaveOpen: true)));
+        var batch = new OperationResultBatch(
+        [
+            CreateResult(new Dictionary<string, object?> { ["a"] = 1 }),
+            CreateReadyStream(
+                ExecutionResultKind.BatchResult,
+                CreateResult(new Dictionary<string, object?> { ["s"] = 2 }))
+        ]);
+
+        // act
+        var length = await new JsonLinesResultFormatter(default).FormatBatchAsync(
+            batch,
+            writer,
+            ExecutionResultFormatFlags.None,
+            TestContext.Current.CancellationToken);
+        await writer.CompleteAsync();
+
+        // assert
+        Assert.Equal(-1, length);
+        Assert.Equal("{\"data\":{\"a\":1}}\n{\"data\":{\"s\":2}}\n", Encoding.UTF8.GetString(output.ToArray()));
+    }
+
+    [Theory]
+    // one flush for each of the two results and one when the stream has ended
+    [InlineData(ExecutionResultKind.SubscriptionResult, 3)]
+    // one flush for the two results and one when the stream has ended
+    [InlineData(ExecutionResultKind.DeferredResult, 2)]
+    public async Task FormatBatchAsync_Should_FlushLikeFormatAsync_When_StreamIsNotBatchResult(
+        ExecutionResultKind kind,
+        int expectedFlushCount)
+    {
+        // arrange
+        await using var output = new MemoryStream();
+        var writer = new CountingPipeWriter(PipeWriter.Create(output, new StreamPipeWriterOptions(leaveOpen: true)));
+        var stream = CreateReadyStream(
+            kind,
+            CreateResult(new Dictionary<string, object?> { ["a"] = 1 }),
+            CreateResult(new Dictionary<string, object?> { ["b"] = 2 }));
+
+        // act
+        var length = await new JsonLinesResultFormatter(default).FormatBatchAsync(
+            stream,
+            writer,
+            ExecutionResultFormatFlags.None,
+            TestContext.Current.CancellationToken);
+        await writer.CompleteAsync();
+
+        // assert
+        Assert.Equal(expectedFlushCount, writer.FlushCount);
+        Assert.Equal("{\"data\":{\"a\":1}}\n{\"data\":{\"b\":2}}\n", Encoding.UTF8.GetString(output.ToArray()));
+        Assert.Equal(-1, length);
+    }
 }
