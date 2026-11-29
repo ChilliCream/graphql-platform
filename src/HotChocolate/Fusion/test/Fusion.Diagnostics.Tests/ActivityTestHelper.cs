@@ -18,6 +18,8 @@ public static partial class ActivityTestHelper
     // stable regardless of those JIT/coverage differences.
     [GeneratedRegex(@"\n--- End of stack trace from previous location ---", RegexOptions.CultureInvariant)]
     private static partial Regex StackTraceResumptionMarkerRegex();
+    [GeneratedRegex(@"^   at [^(]+Async\(", RegexOptions.CultureInvariant)]
+    private static partial Regex AsyncMethodFrameRegex();
 
     public static IDisposable CaptureActivities(out Capture activities)
     {
@@ -165,6 +167,23 @@ public static partial class ActivityTestHelper
         }
     }
 
+    // Frames above the first async method depend on whether its callers' awaits complete
+    // synchronously, which also differs under coverage instrumentation, so they are dropped.
+    private static string TrimAfterFirstAsyncFrame(string stackTrace)
+    {
+        var lines = stackTrace.Split('\n');
+
+        for (var i = 1; i < lines.Length; i++)
+        {
+            if (AsyncMethodFrameRegex().IsMatch(lines[i]))
+            {
+                return string.Join('\n', lines, 0, i + 1);
+            }
+        }
+
+        return stackTrace;
+    }
+
     private static IEnumerable<KeyValuePair<string, object?>> ScrubEventTags(
         IEnumerable<KeyValuePair<string, object?>>? tags)
     {
@@ -186,6 +205,7 @@ public static partial class ActivityTestHelper
                 });
 
                 scrubbedStackTrace = StackTraceResumptionMarkerRegex().Replace(scrubbedStackTrace, "");
+                scrubbedStackTrace = TrimAfterFirstAsyncFrame(scrubbedStackTrace);
 
                 yield return new KeyValuePair<string, object?>(
                     tag.Key,
