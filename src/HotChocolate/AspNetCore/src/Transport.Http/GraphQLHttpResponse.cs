@@ -451,8 +451,7 @@ public sealed class GraphQLHttpResponse : IDisposable
             || contentLength <= 0
             || contentLength > MaxSingleSpanResponseLength)
         {
-            // A body that declares its length ends without a further wait, so only a body without a
-            // declared length is completed at the end of its root value.
+            // Only a body without a declared length is completed at the end of its root value.
             return await ReadIntoArenaAsync(
                 stream,
                 arena,
