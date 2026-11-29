@@ -282,7 +282,7 @@ public class JsonLinesReaderTests : IDisposable
     }
 
     [Fact]
-    public async Task GetAsyncEnumerator_Should_NotIssueZeroByteReads_When_SourceIsFixed()
+    public async Task GetAsyncEnumerator_Should_WaitWithZeroByteReadOnce_When_SourceIsFixed()
     {
         // arrange
         var record = CreateRecord("a") + "\n";
@@ -293,9 +293,10 @@ public class JsonLinesReaderTests : IDisposable
         var result = await ReadValuesAsync(stream, new FixedMemoryArenaSource(CreateArena()));
 
         // assert
-        // three reads return a record each and the fourth read returns the end of the stream.
+        // a zero-byte read precedes the first read only. Three reads return a record each and the fourth
+        // read returns the end of the stream.
         Assert.Equal(["a", "a", "a"], result);
-        Assert.Equal(0, stream.ZeroByteReads);
+        Assert.Equal(1, stream.ZeroByteReads);
         Assert.Equal(4, stream.NonEmptyReads);
     }
 

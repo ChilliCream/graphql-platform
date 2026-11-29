@@ -49,28 +49,32 @@ internal sealed class JsonLinesReader(
         byte[]? scratch = null;
         var pending = 0;
 
+        // A stream waits for its first bytes without a scratch buffer, a per-document stream waits that
+        // way for every record.
+        var waitsWithoutBuffer = true;
+
         try
         {
             while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                // A per-document stream holds no scratch buffer while it waits for data, and a scratch
-                // buffer grown for a long record is given back once no partial record is pending.
+                // A scratch buffer grown for a long record is given back once no partial record is pending.
                 if (pending == 0
                     && scratch is not null
-                    && (!sharesArena || scratch.Length > ScratchBufferLength))
+                    && (waitsWithoutBuffer || scratch.Length > ScratchBufferLength))
                 {
                     ArrayPool<byte>.Shared.Return(scratch);
                     scratch = null;
                 }
 
-                if (pending == 0 && !sharesArena)
+                if (pending == 0 && waitsWithoutBuffer)
                 {
-                    // A per-document stream waits for data with a zero-byte read before it rents the scratch buffer.
+                    // The stream waits for data with a zero-byte read before it rents the scratch buffer.
                     await stream.ReadAsync(Memory<byte>.Empty, cancellationToken).ConfigureAwait(false);
                 }
 
+                waitsWithoutBuffer = !sharesArena;
                 scratch ??= ArrayPool<byte>.Shared.Rent(ScratchBufferLength);
 
                 if (pending == scratch.Length)
