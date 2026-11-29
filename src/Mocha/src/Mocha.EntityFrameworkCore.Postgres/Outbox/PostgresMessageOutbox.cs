@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Transactions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -60,7 +61,7 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, IDisposable
     /// <returns>A new <see cref="PostgresMessageOutbox"/> configured for the specified DbContext.</returns>
     public static PostgresMessageOutbox Create(Type contextType, string optionsName, IServiceProvider services)
     {
-        var dbContext = (DbContext)services.GetRequiredService(contextType);
+        var dbContext = services.GetRequiredDbContext(contextType);
         var signal = services.GetRequiredKeyedService<IOutboxSignal>(contextType);
         var outboxOptionsMonitor = services.GetRequiredService<IOptionsMonitor<PostgresMessageOutboxOptions>>();
         var outboxOptions = outboxOptionsMonitor.Get(optionsName);
@@ -133,7 +134,17 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, IDisposable
     }
 
     private bool HasTransaction()
-        => _originalDbContext.Database.CurrentTransaction is not null || Transaction.Current is not null;
+        => _originalDbContext.Database.CurrentTransaction is not null
+            || HasSystemTransaction(_originalDbContext);
+
+    /// <summary>
+    /// Returns whether the connection of the context takes part in a <see cref="Transaction"/>, either enlisted
+    /// explicitly or joined as the ambient transaction.
+    /// </summary>
+    private static bool HasSystemTransaction(DbContext context)
+        => context.GetService<IDbContextTransactionManager>() is ITransactionEnlistmentManager manager
+            ? manager.EnlistedTransaction is not null || manager.CurrentAmbientTransaction is not null
+            : Transaction.Current is not null;
 
     // Replies and faults can be dispatched after the handler transaction rolls back.
     private static bool RequiresTransaction(MessageEnvelope envelope)

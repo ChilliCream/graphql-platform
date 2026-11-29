@@ -120,6 +120,7 @@ public sealed class PostgresMultipleContextOutboxTests(PostgresFixture fixture) 
                 Body = "{\"context\":\"second\"}"u8.ToArray()
             },
             TestToken);
+
         var (firstBeforeCommit, secondBeforeCommit) = (firstSignal.SetCallCount, secondSignal.SetCallCount);
 
         // act
@@ -253,7 +254,8 @@ public sealed class PostgresMultipleContextOutboxTests(PostgresFixture fixture) 
         return (first, second);
     }
 
-    // With wakeOnlyOnSignal no consumer transaction commits, so only the outbox signal wakes an idle relay.
+    // With wakeOnlyOnSignal the relays poll every 10 minutes and no consumer transaction commits, so only the
+    // outbox signal wakes an idle relay.
     private static Task<ServiceProvider> CreateProviderAsync(
         string firstConnection,
         string secondConnection,
@@ -271,15 +273,18 @@ public sealed class PostgresMultipleContextOutboxTests(PostgresFixture fixture) 
         services.AddDbContextFactory<FirstDbContext>(options => options.UseTestNpgsql(firstConnection));
         services.AddDbContext<SecondDbContext>(options => options.UseTestNpgsql(secondConnection));
         var builder = services.AddMessageBus();
+        Action<PostgresOutboxOptions> configureOutbox = wakeOnlyOnSignal
+            ? static options => options.PollingInterval = TimeSpan.FromMinutes(10)
+            : static _ => { };
         builder.AddEntityFramework<FirstDbContext>(ef =>
         {
-            ef.UsePostgresOutbox();
+            ef.UsePostgresOutbox(configureOutbox);
             if (!wakeOnlyOnSignal)
             {
                 ef.UseTransaction();
             }
         });
-        builder.AddEntityFramework<SecondDbContext>(ef => ef.UsePostgresOutbox());
+        builder.AddEntityFramework<SecondDbContext>(ef => ef.UsePostgresOutbox(configureOutbox));
         builder.AddEventHandler<ContextEventHandler>();
         builder.AddRequestHandler<ContextRequestHandler>();
         builder.AddInMemory();
