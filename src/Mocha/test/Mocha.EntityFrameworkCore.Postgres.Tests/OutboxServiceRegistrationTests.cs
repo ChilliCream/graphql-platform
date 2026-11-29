@@ -51,10 +51,7 @@ public sealed class OutboxServiceRegistrationTests
         // assert
         Assert.Equal(
             $"The DbContext '{typeof(TestDbContext).FullName}' is not registered as a service. "
-            + "Register it with AddDbContext, AddDbContextPool, AddDbContextFactory or AddPooledDbContextFactory. "
-            + "Before EF Core 10, AddPooledDbContextFactory does not register the context itself; also add "
-            + "services.AddScoped(sp => sp.GetRequiredService<IDbContextFactory<TestDbContext>>()"
-            + ".CreateDbContext()).",
+            + "Register it with AddDbContext, AddDbContextPool, AddDbContextFactory or AddPooledDbContextFactory.",
             exception.Message);
     }
 
