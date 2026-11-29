@@ -170,6 +170,14 @@ sourceSchemas:
             - |
               {
                 "data": {
+                  "authorById": {
+                    "subgraph2": "Author: QXV0aG9yOjQwMjk5OTI1NTU="
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
                   "productById": {
                     "subgraph2": "Product: UHJvZHVjdDoxNTQ5MzgwMzU2"
                   }
@@ -180,14 +188,6 @@ sourceSchemas:
                 "data": {
                   "productById": {
                     "subgraph2": "Product: UHJvZHVjdDo0MDM1NDE3Mzc3"
-                  }
-                }
-              }
-            - |
-              {
-                "data": {
-                  "authorById": {
-                    "subgraph2": "Author: QXV0aG9yOjQwMjk5OTI1NTU="
                   }
                 }
               }

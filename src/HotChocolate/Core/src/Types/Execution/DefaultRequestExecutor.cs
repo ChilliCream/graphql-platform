@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using HotChocolate.Buffers;
+using HotChocolate.Execution.Processing;
 using HotChocolate.Features;
 using HotChocolate.Fetching;
 using Microsoft.Extensions.ObjectPool;
@@ -286,53 +287,42 @@ internal sealed class DefaultRequestExecutor : IRequestExecutor
         var requestCount = requests.Count;
         var tasks = Interlocked.Exchange(ref _taskList, null) ?? new List<Task>(requestCount);
 
-        var completed = new List<OperationResult>();
+        var completed = new BatchResultQueue(requestCount);
 
         for (var i = 0; i < requestCount; i++)
         {
             tasks.Add(ExecuteBatchItemAsync(WithServices(requests[i], services), i, completed, unwrappedResults, ct));
         }
 
-        var buffer = new OperationResult[Math.Min(16, requestCount)];
+        List<OperationResult>? results = null;
 
-        while (tasks.Count > 0 || completed.Count > 0)
+        while (completed.Read(ref results, out var signal))
         {
-            var count = completed.TryDequeueRange(buffer);
-
-            for (var i = 0; i < count; i++)
+            if (signal is not null)
             {
-                yield return buffer[i];
+                await signal;
+                continue;
             }
 
-            if (completed.Count == 0 && tasks.Count > 0)
+            // the results leave the stream in the order in which they were completed.
+            for (var i = 0; i < results!.Count; i++)
             {
-                await Task.WhenAny(tasks).ConfigureAwait(false);
-
-                for (var i = tasks.Count - 1; i >= 0; i--)
-                {
-                    var promise = tasks[i];
-                    if (!promise.IsCompleted)
-                    {
-                        continue;
-                    }
-
-                    if (!promise.IsCompletedSuccessfully)
-                    {
-                        await promise.ConfigureAwait(false);
-                    }
-
-                    tasks.RemoveAt(i);
-                }
+                yield return results[i];
             }
+
+            results.Clear();
         }
 
-        // if our set is not overly large, we try to reuse it
+        if (completed.FailedItem >= 0)
+        {
+            await tasks[completed.FailedItem].ConfigureAwait(false);
+        }
+
+        // if our list is not overly large, we try to reuse it
         // for the next batch execution.
         if (requestCount <= 1024)
         {
-            // The tasks HashSet is assumed be empty,
-            // otherwise we would not have exited the loop.
-            // So it's safe to reuse it without clearing it.
+            tasks.Clear();
             Interlocked.CompareExchange(ref _taskList, tasks, null);
         }
     }
@@ -365,17 +355,27 @@ internal sealed class DefaultRequestExecutor : IRequestExecutor
     private async Task ExecuteBatchItemAsync(
         IOperationRequest request,
         int requestIndex,
-        List<OperationResult> completed,
+        BatchResultQueue completed,
         ConcurrentQueue<IExecutionResult> unwrappedResults,
         CancellationToken cancellationToken)
     {
-        var result = await ExecuteAsync(request, false, requestIndex, cancellationToken).ConfigureAwait(false);
-        await UnwrapBatchItemResultAsync(result, completed, unwrappedResults, cancellationToken);
+        var failed = true;
+
+        try
+        {
+            var result = await ExecuteAsync(request, false, requestIndex, cancellationToken).ConfigureAwait(false);
+            await UnwrapBatchItemResultAsync(result, completed, unwrappedResults, cancellationToken);
+            failed = false;
+        }
+        finally
+        {
+            completed.CompleteItem(requestIndex, failed);
+        }
     }
 
     private static async Task UnwrapBatchItemResultAsync(
         IExecutionResult result,
-        List<OperationResult> completed,
+        BatchResultQueue completed,
         ConcurrentQueue<IExecutionResult> unwrappedResults,
         CancellationToken cancellationToken)
     {
@@ -449,32 +449,112 @@ internal sealed class DefaultRequestExecutor : IRequestExecutor
             enricher.Enrich(context);
         }
     }
-}
 
-file static class ListExtensions
-{
-    public static void Enqueue<T>(this List<T> queue, T item)
+    /// <summary>
+    /// Holds the results that the items of a request batch have completed, in the order of their
+    /// completion, until the single reader of the batch response stream takes them.
+    /// </summary>
+    private sealed class BatchResultQueue(int itemCount)
     {
-        lock (queue)
-        {
-            queue.Insert(0, item);
-        }
-    }
+#if NET9_0_OR_GREATER
+        private readonly Lock _sync = new();
+#else
+        private readonly object _sync = new();
+#endif
+        private List<OperationResult>? _results;
+        private AsyncManualResetEvent? _signal;
+        private int _runningItems = itemCount;
+        private int _failedItem = -1;
+        private bool _isWaiting;
 
-    public static int TryDequeueRange<T>(this List<T> queue, T[] buffer)
-    {
-        lock (queue)
+        /// <summary>
+        /// Gets the index of the failed item with the highest index, or -1 if no item has failed.
+        /// </summary>
+        public int FailedItem
         {
-            var count = Math.Min(queue.Count, buffer.Length);
-            var j = 0;
-
-            for (var i = count - 1; i >= 0; i--)
+            get
             {
-                buffer[j++] = queue[i];
-                queue.RemoveAt(i);
+                lock (_sync)
+                {
+                    return _failedItem;
+                }
+            }
+        }
+
+        public void Enqueue(OperationResult result)
+        {
+            AsyncManualResetEvent? signal;
+
+            lock (_sync)
+            {
+                (_results ??= []).Add(result);
+                signal = TakeSignal();
             }
 
-            return count;
+            signal?.Set();
+        }
+
+        public void CompleteItem(int index, bool failed)
+        {
+            AsyncManualResetEvent? signal = null;
+
+            lock (_sync)
+            {
+                _runningItems--;
+
+                if (failed && index > _failedItem)
+                {
+                    _failedItem = index;
+                }
+
+                // an item that ends wakes the reader only if the stream ends with it.
+                if (failed || _runningItems == 0)
+                {
+                    signal = TakeSignal();
+                }
+            }
+
+            signal?.Set();
+        }
+
+        /// <summary>
+        /// Moves the results that wait into <paramref name="buffer"/>, which must be empty or <c>null</c>.
+        /// If no result waits, <paramref name="signal"/> is the signal to await before the next read, or
+        /// the method returns <c>false</c> if an item has failed or all items have ended.
+        /// </summary>
+        public bool Read(ref List<OperationResult>? buffer, out AsyncManualResetEvent? signal)
+        {
+            lock (_sync)
+            {
+                signal = null;
+
+                if (_results is { Count: > 0 })
+                {
+                    (buffer, _results) = (_results, buffer);
+                    return true;
+                }
+
+                if (_failedItem >= 0 || _runningItems == 0)
+                {
+                    return false;
+                }
+
+                signal = _signal ??= new AsyncManualResetEvent();
+                signal.Reset();
+                _isWaiting = true;
+                return true;
+            }
+        }
+
+        private AsyncManualResetEvent? TakeSignal()
+        {
+            if (!_isWaiting)
+            {
+                return null;
+            }
+
+            _isWaiting = false;
+            return _signal;
         }
     }
 }

@@ -172,15 +172,7 @@ sourceSchemas:
               {
                 "data": {
                   "authorById": {
-                    "displayName": "Author: QXV0aG9yOjQwNTczMTc0ODk="
-                  }
-                }
-              }
-            - |
-              {
-                "data": {
-                  "authorById": {
-                    "displayName": "Author: QXV0aG9yOjg2NzQ0NjAxOQ=="
+                    "email": "Author: QXV0aG9yOjMzOTcxMTU2Nzk="
                   }
                 }
               }
@@ -204,7 +196,15 @@ sourceSchemas:
               {
                 "data": {
                   "authorById": {
-                    "email": "Author: QXV0aG9yOjMzOTcxMTU2Nzk="
+                    "displayName": "Author: QXV0aG9yOjQwNTczMTc0ODk="
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "authorById": {
+                    "displayName": "Author: QXV0aG9yOjg2NzQ0NjAxOQ=="
                   }
                 }
               }
