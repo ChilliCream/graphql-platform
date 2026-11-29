@@ -75,6 +75,11 @@ internal sealed class JsonLinesReader(
 
                 if (pending == scratch.Length)
                 {
+                    if (scratch.Length > Array.MaxLength / 2)
+                    {
+                        throw ThrowHelper.SourceResultDocumentTooLarge();
+                    }
+
                     var grown = ArrayPool<byte>.Shared.Rent(scratch.Length * 2);
                     scratch.AsSpan(0, pending).CopyTo(grown);
                     ArrayPool<byte>.Shared.Return(scratch);
