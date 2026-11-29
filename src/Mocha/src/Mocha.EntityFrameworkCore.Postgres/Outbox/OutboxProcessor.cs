@@ -383,11 +383,15 @@ public sealed class PostgresOutboxProcessor
 
             context.Initialize(scope.ServiceProvider, endpoint, _runtime, messageType, cancellationToken);
 
-            context.SkipOutbox();
-
             context.Envelope = envelope;
 
-            await endpoint.ExecuteAsync(context);
+            await endpoint.DispatchInternalAsync(context);
+        }
+        catch (Exception ex)
+        {
+            activity?.AddException(ex);
+            activity?.SetStatus(ActivityStatusCode.Error);
+            throw;
         }
         finally
         {

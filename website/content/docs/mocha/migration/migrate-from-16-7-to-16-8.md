@@ -24,7 +24,26 @@ Assemblies that call or implement these methods must be recompiled against 16.8.
 
 `Mocha.Transport.RabbitMQ` references `RabbitMQ.Client` 7.2.2. Version 16.7 referenced 7.2.0. An application that pins `RabbitMQ.Client` to a lower version gets a package downgrade error (`NU1605`) at restore. Raise the pinned version to 7.2.2 or later.
 
+## SkipScheduler and SchedulingMiddlewareFeature are removed
+
+`SchedulingDispatchContextExtensions.SkipScheduler()` and `SchedulingMiddlewareFeature` are removed. To send a message that has a scheduled time right away, set `context.ScheduledTime = null` in dispatch middleware registered with `before: DispatchMiddlewares.Serialization.Key`. The scheduler workers send a stored message directly to the transport and no longer set the feature.
+
+## SkipOutbox and OutboxMiddlewareFeature are removed
+
+`OutboxDispatchContextExtensions.SkipOutbox()` and `OutboxMiddlewareFeature` are removed. The outbox processor and the scheduler workers send a stored message directly to the transport and no longer set the feature. There is no replacement for sending a single dispatch to the transport without storing it in the outbox.
+
 # Behavioral breaking changes
+
+## Dispatch middleware runs once for a stored message
+
+In 16.7 the outbox and scheduling middleware stored a message and ended the dispatch pipeline. The outbox processor and the scheduler workers then ran the whole pipeline again for the stored envelope. Dispatch middleware before the storing middleware ran twice, and dispatch middleware after it ran only at delivery.
+
+In 16.8 the storing middleware replaces the last step of the pipeline, so the rest of the dispatch middleware runs when the message is stored. Delivery of a stored message does not run dispatch middleware.
+
+- Dispatch middleware runs once when a message is published, sent, or scheduled.
+- Dispatch middleware registered after the outbox or scheduling middleware now runs when the message is stored and no longer when it is delivered.
+- The dispatch span, the dispatch metrics, and the `IMessagingDiagnosticEventListener` dispatch calls happen when the message is stored. Delivery is recorded by the `outbox send` or `scheduler send` span, which is marked as an error when the delivery fails.
+- Rows that 16.7 stored in the outbox or scheduled messages table are delivered without running dispatch middleware.
 
 ## RabbitMQ sends and publishes wait for the broker's confirmation
 
