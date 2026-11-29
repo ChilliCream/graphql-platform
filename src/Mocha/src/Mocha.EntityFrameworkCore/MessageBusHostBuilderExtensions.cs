@@ -2,6 +2,9 @@
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
+using Mocha.Outbox;
 using System.Runtime.ExceptionServices;
 
 namespace Mocha.EntityFrameworkCore;
@@ -39,10 +42,17 @@ public static class MessageBusHostBuilderExtensions
             .Services.AddOptions<MessagingDbContextOptions>(persistenceBuilder.Name)
             .Configure<IServiceProvider>((options, serviceProvider) => options.ServiceProvider = serviceProvider);
 
-        builder.Services.AddSingleton<
+        builder.Services.TryAddKeyedSingleton(
+            typeof(TContext),
+            static (services, contextType) => new MessagingDbContextServices(
+                services.GetKeyedService<IOutboxSignal>(contextType)));
+
+        builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<
             IDbContextOptionsConfiguration<TContext>,
             MessagingDbContextOptionsConfiguration<TContext>
-        >();
+        >(static services => new MessagingDbContextOptionsConfiguration<TContext>(
+            services.GetRequiredService<IOptionsMonitor<MessagingDbContextOptions>>(),
+            services.GetRequiredKeyedService<MessagingDbContextServices>(typeof(TContext)))));
 
         builder.ConfigureMessageBus(x =>
             x.ConfigureFeature(f => f.Set(new EntityFrameworkConfigurationFeature { ContextType = typeof(TContext) }))

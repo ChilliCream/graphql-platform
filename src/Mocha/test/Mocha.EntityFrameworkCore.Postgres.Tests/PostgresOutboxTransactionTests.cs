@@ -29,9 +29,11 @@ public sealed class PostgresOutboxTransactionTests(PostgresFixture fixture) : IC
 
         // assert
         Assert.Equal(
-            "The outbox for DbContext 'Mocha.EntityFrameworkCore.Postgres.Tests.PostgresOutboxTransactionTests+TransactionDbContext' "
-            + "requires a transaction to publish or send a message. "
-            + "Begin a transaction on that DbContext, use UseTransaction() for consumers, "
+            "IMessageBus publishes and sends are stored in the outbox of the first DbContext registered with "
+            + "UsePostgresOutbox(), "
+            + "'Mocha.EntityFrameworkCore.Postgres.Tests.PostgresOutboxTransactionTests+TransactionDbContext', "
+            + "and require a transaction on that DbContext. "
+            + "Begin a transaction on it, use UseTransaction() on it for consumers, "
             + "or set RequireTransaction to false in UsePostgresOutbox().",
             exception.Message);
         Assert.Equal(0, await CountOutboxRowsAsync(connectionString));
@@ -128,9 +130,11 @@ public sealed class PostgresOutboxTransactionTests(PostgresFixture fixture) : IC
 
         // assert
         Assert.Equal(
-            "The outbox for DbContext 'Mocha.EntityFrameworkCore.Postgres.Tests.PostgresOutboxTransactionTests+TransactionDbContext' "
-            + "requires a transaction to publish or send a message. "
-            + "Begin a transaction on that DbContext, use UseTransaction() for consumers, "
+            "IMessageBus publishes and sends are stored in the outbox of the first DbContext registered with "
+            + "UsePostgresOutbox(), "
+            + "'Mocha.EntityFrameworkCore.Postgres.Tests.PostgresOutboxTransactionTests+TransactionDbContext', "
+            + "and require a transaction on that DbContext. "
+            + "Begin a transaction on it, use UseTransaction() on it for consumers, "
             + "or set RequireTransaction to false in UsePostgresOutbox().",
             exception.Message);
         Assert.Equal(0, await CountOutboxRowsAsync(connectionString));
@@ -197,7 +201,7 @@ public sealed class PostgresOutboxTransactionTests(PostgresFixture fixture) : IC
     {
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddSingleton(signal);
+        services.AddKeyedSingleton<IOutboxSignal>(typeof(TransactionDbContext), signal);
         services.AddDbContext<TransactionDbContext>(o => o.UseTestNpgsql(connectionString));
 
         var builder = services.AddMessageBus();

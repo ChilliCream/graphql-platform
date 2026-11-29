@@ -61,7 +61,7 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, IDisposable
     public static PostgresMessageOutbox Create(Type contextType, string optionsName, IServiceProvider services)
     {
         var dbContext = (DbContext)services.GetRequiredService(contextType);
-        var signal = services.GetRequiredService<IOutboxSignal>();
+        var signal = services.GetRequiredKeyedService<IOutboxSignal>(contextType);
         var outboxOptionsMonitor = services.GetRequiredService<IOptionsMonitor<PostgresMessageOutboxOptions>>();
         var outboxOptions = outboxOptionsMonitor.Get(optionsName);
         var insertSql = outboxOptions.Queries.InsertEnvelope;
@@ -85,13 +85,9 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, IDisposable
     /// </exception>
     public async ValueTask PersistAsync(MessageEnvelope envelope, CancellationToken cancellationToken)
     {
-        if (_requireTransaction && !HasTransaction() && RequiresTransaction(envelope))
+        if (_requireTransaction && RequiresTransaction(envelope) && !HasTransaction())
         {
-            throw new InvalidOperationException(
-                $"The outbox for DbContext '{_originalDbContext.GetType().FullName}' "
-                + "requires a transaction to publish or send a message. "
-                + "Begin a transaction on that DbContext, use UseTransaction() for consumers, "
-                + "or set RequireTransaction to false in UsePostgresOutbox().");
+            throw ThrowHelper.OutboxRequiresTransaction(_originalDbContext.GetType());
         }
 
         await _semaphore.WaitAsync(cancellationToken);
