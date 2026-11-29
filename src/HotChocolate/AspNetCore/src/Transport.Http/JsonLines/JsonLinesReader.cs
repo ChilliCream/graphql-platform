@@ -56,7 +56,7 @@ internal sealed class JsonLinesReader(
                 cancellationToken.ThrowIfCancellationRequested();
 
                 // A per-document stream holds no scratch buffer while it waits for data, and a scratch
-                // buffer grown for a long record is given back once that record is complete.
+                // buffer grown for a long record is given back once no partial record is pending.
                 if (pending == 0
                     && scratch is not null
                     && (!sharesArena || scratch.Length > ScratchBufferLength))

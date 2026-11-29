@@ -99,6 +99,24 @@ public class JsonLinesReaderShapeTests
         Assert.Equal(expected, shapeIds);
     }
 
+    [Fact]
+    public async Task ReadAsResultStream_Should_IdentifyObjects_When_EveryDocumentHasItsOwnArena()
+    {
+        // arrange
+        using var response = CreateResponse(
+            $$"""{"requestIndex":1,"data":{{Product}}}""",
+            $$"""{"requestIndex":0,"data":{{User}}}""");
+        using var arenaSource = new PerDocumentArenaSource();
+        var shapes = new SourceResultShapeSelector([s_userShape, s_productShape], count: 2);
+        string[] expected = ["- - product", "- - user review"];
+
+        // act
+        var shapeIds = await ReadShapeIdsAsync(response, arenaSource, shapes);
+
+        // assert
+        Assert.Equal(expected, shapeIds);
+    }
+
     /// <summary>
     /// Reads the documents of <paramref name="response"/> and returns for every document what
     /// each of its objects is identified as, in document order: <c>user</c>, <c>review</c>,
@@ -109,8 +127,18 @@ public class JsonLinesReaderShapeTests
         MemoryArena arena,
         SourceResultShapeSelector shapes)
     {
+        var shapeIds = await ReadShapeIdsAsync(response, new FixedMemoryArenaSource(arena), shapes);
+        arena.Seal();
+        return shapeIds;
+    }
+
+    private static async Task<List<string>> ReadShapeIdsAsync(
+        GraphQLHttpResponse response,
+        IMemoryArenaSource arenaSource,
+        SourceResultShapeSelector shapes)
+    {
         var documents = response.ReadAsResultStreamAsync(
-            new FixedMemoryArenaSource(arena),
+            arenaSource,
             requireStreaming: true,
             Timeout.InfiniteTimeSpan,
             shapes);
@@ -124,7 +152,6 @@ public class JsonLinesReaderShapeTests
             }
         }
 
-        arena.Seal();
         return shapeIds;
     }
 
@@ -193,5 +220,26 @@ public class JsonLinesReaderShapeTests
             CharSet = "utf-8"
         };
         return new GraphQLHttpResponse(message);
+    }
+
+    private sealed class PerDocumentArenaSource : IMemoryArenaSource, IDisposable
+    {
+        private readonly List<MemoryArena> _arenas = [];
+
+        public IMemoryArena GetNextArena()
+        {
+            var arena = new MemoryArena();
+            _arenas.Add(arena);
+            return arena;
+        }
+
+        public void Dispose()
+        {
+            foreach (var arena in _arenas)
+            {
+                arena.Seal();
+                arena.Dispose();
+            }
+        }
     }
 }

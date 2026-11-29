@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using HotChocolate.Buffers;
 using HotChocolate.Fusion.Text.Json;
 
@@ -372,6 +373,80 @@ public class JsonLinesReaderTests : IDisposable
         Assert.Equal([new string('x', 1), new string('x', 38)], values);
     }
 
+    [Theory]
+    [InlineData((16 * 1024) - 1, ArenaSourceKind.Fixed)]
+    [InlineData((16 * 1024) - 1, ArenaSourceKind.PerDocument)]
+    [InlineData(16 * 1024, ArenaSourceKind.Fixed)]
+    [InlineData(16 * 1024, ArenaSourceKind.PerDocument)]
+    [InlineData((16 * 1024) + 1, ArenaSourceKind.Fixed)]
+    [InlineData((16 * 1024) + 1, ArenaSourceKind.PerDocument)]
+    public async Task GetAsyncEnumerator_Should_YieldEveryRecord_When_RecordLengthIsNearTheSingleSpanLimit(
+        int recordLength,
+        ArenaSourceKind kind)
+    {
+        // arrange
+        var value = new string('a', recordLength - CreateRecord("").Length);
+        string[] values = [value, "b"];
+
+        // act
+        var result = await ReadValuesAsync(CreateBody(values), int.MaxValue, CreateArenaSource(kind));
+
+        // assert
+        Assert.Equal(values, result);
+    }
+
+    [Theory]
+    [InlineData(ArenaSourceKind.Fixed)]
+    [InlineData(ArenaSourceKind.PerDocument)]
+    public async Task GetAsyncEnumerator_Should_YieldFinalRecord_When_LongRecordHasNoNewline(ArenaSourceKind kind)
+    {
+        // arrange
+        string[] values = ["a", new string('b', 40_000)];
+        var body = CreateRecord(values[0]) + "\n" + CreateRecord(values[1]);
+
+        // act
+        var result = await ReadValuesAsync(body, int.MaxValue, CreateArenaSource(kind));
+
+        // assert
+        Assert.Equal(values, result);
+    }
+
+    [Theory]
+    [InlineData(ArenaSourceKind.Fixed)]
+    [InlineData(ArenaSourceKind.PerDocument)]
+    public async Task GetAsyncEnumerator_Should_ThrowJsonException_When_RecordIsNotValidJson(ArenaSourceKind kind)
+    {
+        // arrange
+        var body = CreateRecord("a") + "\n{\"data\":\n" + CreateRecord("c") + "\n";
+        var values = new List<string>();
+
+        // act
+        Task Act() => ReadValuesAsync(body, int.MaxValue, CreateArenaSource(kind), values);
+
+        // assert
+        var exception = await Assert.ThrowsAsync<JsonException>(Act);
+        Assert.Equal("The JSON input ends unexpectedly at byte position 8.", exception.Message);
+        Assert.Equal(["a"], values);
+    }
+
+    [Theory]
+    [InlineData(ArenaSourceKind.Fixed)]
+    [InlineData(ArenaSourceKind.PerDocument)]
+    public async Task GetAsyncEnumerator_Should_ThrowJsonException_When_FinalRecordIsTruncated(ArenaSourceKind kind)
+    {
+        // arrange
+        var body = CreateRecord("a") + "\n{\"data\":{\"value\":\"b";
+        var values = new List<string>();
+
+        // act
+        Task Act() => ReadValuesAsync(body, int.MaxValue, CreateArenaSource(kind), values);
+
+        // assert
+        var exception = await Assert.ThrowsAsync<JsonException>(Act);
+        Assert.Equal("The JSON input ends unexpectedly at byte position 19.", exception.Message);
+        Assert.Equal(["a"], values);
+    }
+
     private static Task<List<string>> ReadValuesAsync(
         string body,
         int maxBytesPerRead,
@@ -382,9 +457,25 @@ public class JsonLinesReaderTests : IDisposable
 
     private static async Task<List<string>> ReadValuesAsync(Stream stream, IMemoryArenaSource arenaSource)
     {
+        var values = new List<string>();
+        await ReadValuesAsync(stream, arenaSource, values);
+        return values;
+    }
+
+    private static Task ReadValuesAsync(
+        string body,
+        int maxBytesPerRead,
+        IMemoryArenaSource arenaSource,
+        List<string> values)
+        => ReadValuesAsync(
+            new DripStream(new MemoryStream(Encoding.UTF8.GetBytes(body)), maxBytesPerRead),
+            arenaSource,
+            values);
+
+    private static async Task ReadValuesAsync(Stream stream, IMemoryArenaSource arenaSource, List<string> values)
+    {
         using var message = CreateMessage(stream);
         var reader = new JsonLinesReader(message, arenaSource, Timeout.InfiniteTimeSpan, shapes: default);
-        var values = new List<string>();
 
         await foreach (var document in reader.WithCancellation(TestContext.Current.CancellationToken))
         {
@@ -393,8 +484,6 @@ public class JsonLinesReaderTests : IDisposable
                 values.Add(GetValue(document));
             }
         }
-
-        return values;
     }
 
     private static HttpResponseMessage CreateMessage(Stream stream)
