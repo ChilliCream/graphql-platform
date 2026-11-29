@@ -481,6 +481,9 @@ internal sealed class DefaultRequestExecutor : IRequestExecutor
             }
         }
 
+        /// <summary>
+        /// Adds a completed result and wakes the reader if it waits.
+        /// </summary>
         public void Enqueue(OperationResult result)
         {
             AsyncManualResetEvent? signal;
@@ -494,6 +497,9 @@ internal sealed class DefaultRequestExecutor : IRequestExecutor
             signal?.Set();
         }
 
+        /// <summary>
+        /// Marks the item with the given request index as ended. A failed item ends the stream.
+        /// </summary>
         public void CompleteItem(int index, bool failed)
         {
             AsyncManualResetEvent? signal = null;
@@ -546,6 +552,10 @@ internal sealed class DefaultRequestExecutor : IRequestExecutor
             }
         }
 
+        /// <summary>
+        /// Returns the signal of the waiting reader and marks it as woken, or <c>null</c> if the reader
+        /// does not wait.
+        /// </summary>
         private AsyncManualResetEvent? TakeSignal()
         {
             if (!_isWaiting)
