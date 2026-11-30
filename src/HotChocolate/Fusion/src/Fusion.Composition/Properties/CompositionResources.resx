@@ -471,6 +471,9 @@
   <data name="LogEntryHelper_InvalidListSizeArgumentType" xml:space="preserve">
     <value>The argument '{0}' of the @listSize directive on field '{1}' in schema '{2}' has an invalid value ({3}).</value>
   </data>
+  <data name="LogEntryHelper_InvalidMergedGraphQL" xml:space="preserve">
+    <value>In the composed schema: {0}</value>
+  </data>
   <data name="LogEntryHelper_InvalidShareableUsage" xml:space="preserve">
     <value>The field '{0}' in schema '{1}' must not be marked as shareable.</value>
   </data>

@@ -1306,6 +1306,7 @@ public sealed class SchemaComposerTests
                 "ImplementWithoutDefaultRule",
                 "InterfaceFieldNoImplementationRule",
                 "InterfaceObjectFieldRequiresImplementRule",
+                "InvalidMergedGraphQLRule",
                 "InvalidProjectedFieldSharingRule",
                 "IsInvalidFieldsRule",
                 "KeyInvalidFieldsRule",

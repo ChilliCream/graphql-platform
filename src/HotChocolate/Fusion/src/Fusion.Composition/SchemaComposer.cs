@@ -363,6 +363,7 @@ internal sealed class SchemaComposer
         new ImplementWithoutDefaultRule(),
         new InterfaceFieldNoImplementationRule(),
         new InterfaceObjectFieldRequiresImplementRule(),
+        new InvalidMergedGraphQLRule(),
         new InvalidProjectedFieldSharingRule(),
         new IsInvalidFieldsRule(),
         new KeyInvalidFieldsRule(),
