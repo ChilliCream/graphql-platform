@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using HotChocolate.Execution.Options;
 using HotChocolate.Execution.Processing;
 using HotChocolate.Language;
 using HotChocolate.Types;
@@ -20,16 +21,23 @@ internal sealed class OperationResolverMiddleware
     private readonly ObjectPool<OperationCompiler> _operationCompilerPool;
     private readonly VariableCoercionHelper _coercionHelper;
     private readonly IReadOnlyList<IOperationCompilerOptimizer>? _optimizers;
+    private readonly int _maxAllowedRepeatedVariableNodes;
 
     public OperationResolverMiddleware(
         RequestDelegate next,
         ObjectPool<OperationCompiler> operationCompilerPool,
         IEnumerable<IOperationCompilerOptimizer> optimizers,
-        VariableCoercionHelper coercionHelper)
+        VariableCoercionHelper coercionHelper,
+        [SchemaService] RequestExecutorOptions options)
     {
         if (optimizers is null)
         {
             throw new ArgumentNullException(nameof(optimizers));
+        }
+
+        if (options is null)
+        {
+            throw new ArgumentNullException(nameof(options));
         }
 
         _next = next ?? 
@@ -39,6 +47,7 @@ internal sealed class OperationResolverMiddleware
         _coercionHelper = coercionHelper ?? 
             throw new ArgumentNullException(nameof(coercionHelper));
         _optimizers = optimizers.ToArray();
+        _maxAllowedRepeatedVariableNodes = options.MaxAllowedRepeatedVariableNodes;
     }
 
     public async ValueTask InvokeAsync(IRequestContext context)
@@ -90,7 +99,8 @@ internal sealed class OperationResolverMiddleware
             context.Document!,
             context.Schema,
             _optimizers,
-            IsNullBubblingEnabled(context, operationDefinition));
+            IsNullBubblingEnabled(context, operationDefinition),
+            _maxAllowedRepeatedVariableNodes);
         _operationCompilerPool.Return(compiler);
         return operation;
     }

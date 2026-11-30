@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using HotChocolate.Execution.Options;
 using HotChocolate.Execution.Processing;
 using HotChocolate.Execution.Processing.Tasks;
 using HotChocolate.Resolvers;
@@ -87,7 +88,9 @@ public static class ArgumentCoercionHelper
                     argument.ValueLiteral!,
                     argument.Type,
                     argument.DefaultValue,
-                    variableValues);
+                    variableValues,
+                    arguments.MaxAllowedRepeatedVariableNodes
+                        ?? RequestExecutorOptions.DefaultMaxAllowedRepeatedVariableNodes);
 
                 coercedArgs.Add(
                     argument.Name,

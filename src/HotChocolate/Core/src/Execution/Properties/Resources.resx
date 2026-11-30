@@ -297,6 +297,9 @@
   <data name="ThrowHelper_OneOfFieldMustBeNonNull" xml:space="preserve">
     <value>Value for oneof field {0} must be non-null.</value>
   </data>
+  <data name="ThrowHelper_MaxRepeatedVariableNodesOverflow" xml:space="preserve">
+    <value>The repeated variable references of an argument exceed the maximum allowed number of {0:N0} value nodes.</value>
+  </data>
   <data name="OperationCompiler_OperationIdNullOrEmpty" xml:space="preserve">
     <value>Value cannot be null or empty.</value>
   </data>

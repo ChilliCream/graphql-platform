@@ -40,6 +40,14 @@ public sealed class ArgumentMap
         }
     }
 
+    internal ArgumentMap(
+        Dictionary<string, ArgumentValue> arguments,
+        int maxAllowedRepeatedVariableNodes)
+        : this(arguments)
+    {
+        MaxAllowedRepeatedVariableNodes = maxAllowedRepeatedVariableNodes;
+    }
+
     /// <summary>
     /// Gets an empty argument map.
     /// </summary>
@@ -63,6 +71,13 @@ public sealed class ArgumentMap
     /// Specifies if this argument map has errors.
     /// </summary>
     public bool HasErrors => _hasErrors;
+
+    /// <summary>
+    /// Gets the maximum number of value nodes that repeated references to variables whose
+    /// values are lists or objects may add to one argument value of this map, or <c>null</c>
+    /// when this map does not specify one.
+    /// </summary>
+    internal int? MaxAllowedRepeatedVariableNodes { get; }
 
     /// <summary>
     /// The argument count.

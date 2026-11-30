@@ -9,6 +9,7 @@ namespace HotChocolate.Execution.Options;
 /// </summary>
 public class RequestExecutorOptions : IRequestExecutorOptionsAccessor
 {
+    internal const int DefaultMaxAllowedRepeatedVariableNodes = 100_000;
     private static readonly TimeSpan _minExecutionTimeout = TimeSpan.FromMilliseconds(100);
     private TimeSpan _executionTimeout;
     private IError _onlyPersistedQueriesAreAllowedError = ErrorHelper.OnlyPersistedQueriesAreAllowed();
@@ -54,6 +55,15 @@ public class RequestExecutorOptions : IRequestExecutorOptionsAccessor
     /// Gets the complexity analyzer settings.
     /// </summary>
     public ComplexityAnalyzerSettings Complexity { get; } = new();
+
+    /// <summary>
+    /// Gets or sets the maximum number of value nodes that repeated references to variables
+    /// whose values are lists or objects may add to one argument value. Exceeding it produces
+    /// a GraphQL field error.
+    /// <c>100,000</c> by default.
+    /// </summary>
+    public int MaxAllowedRepeatedVariableNodes { get; set; }
+        = DefaultMaxAllowedRepeatedVariableNodes;
 
     /// <summary>
     /// Specifies if only persisted queries are allowed when using

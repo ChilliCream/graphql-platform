@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using HotChocolate.Execution.Options;
 using HotChocolate.Language;
 using HotChocolate.Types;
 
@@ -31,11 +33,35 @@ public static class VariableRewriter
     /// <returns>
     /// Returns a <see cref="IValueNode" /> that has no variables.
     /// </returns>
+    /// <exception cref="GraphQLException">
+    /// Thrown when repeated references to variables whose values are lists or objects add more
+    /// than the default limit of 100,000 value nodes.
+    /// </exception>
     public static IValueNode Rewrite(
         IValueNode node,
         IType type,
         IValueNode? defaultValue,
         IVariableValueCollection variableValues)
+        => Rewrite(
+            node,
+            type,
+            defaultValue,
+            variableValues,
+            RequestExecutorOptions.DefaultMaxAllowedRepeatedVariableNodes);
+
+    /// <summary>
+    /// Rewrites <paramref name="node" /> like
+    /// <see cref="Rewrite(IValueNode, IType, IValueNode?, IVariableValueCollection)" />, and
+    /// throws a <see cref="GraphQLException" /> when further references to variables whose
+    /// values are lists or objects, and that <paramref name="node" /> already references, add
+    /// more than <paramref name="maxAllowedRepeatedVariableNodes" /> value nodes.
+    /// </summary>
+    internal static IValueNode Rewrite(
+        IValueNode node,
+        IType type,
+        IValueNode? defaultValue,
+        IVariableValueCollection variableValues,
+        int maxAllowedRepeatedVariableNodes)
     {
         if (node is null)
         {
@@ -47,11 +73,14 @@ public static class VariableRewriter
             throw new ArgumentNullException(nameof(variableValues));
         }
 
+        var budget = new RepeatedVariableBudget(maxAllowedRepeatedVariableNodes);
+
         return TryRewriteValue(
             node,
             type,
             defaultValue ?? NullValueNode.Default,
             variableValues,
+            ref budget,
             out var rewritten)
             ? rewritten
             : node;
@@ -60,7 +89,8 @@ public static class VariableRewriter
     private static ObjectValueNode Rewrite(
         ObjectValueNode node,
         InputObjectType type,
-        IVariableValueCollection variableValues)
+        IVariableValueCollection variableValues,
+        ref RepeatedVariableBudget budget)
     {
         if (node.Fields.Count == 0)
         {
@@ -73,7 +103,7 @@ public static class VariableRewriter
             var value = node.Fields[0];
 
             if (type.Fields.TryGetField(value.Name.Value, out var field) &&
-                TryRewriteField(value, field, variableValues, out var rewritten))
+                TryRewriteField(value, field, variableValues, ref budget, out var rewritten))
             {
                 if (oneOf && rewritten.Value.Kind is SyntaxKind.NullValue)
                 {
@@ -95,7 +125,7 @@ public static class VariableRewriter
             var value = node.Fields[i];
 
             if (type.Fields.TryGetField(value.Name.Value, out var field) &&
-                TryRewriteField(value, field, variableValues, out var rewritten))
+                TryRewriteField(value, field, variableValues, ref budget, out var rewritten))
             {
                 if (rewrittenItems is null)
                 {
@@ -125,6 +155,7 @@ public static class VariableRewriter
         ObjectFieldNode original,
         InputField field,
         IVariableValueCollection variableValues,
+        ref RepeatedVariableBudget budget,
         [NotNullWhen(true)] out ObjectFieldNode? rewritten)
     {
         if (TryRewriteValue(
@@ -132,6 +163,7 @@ public static class VariableRewriter
             field.Type,
             field.DefaultValue ?? NullValueNode.Default,
             variableValues,
+            ref budget,
             out var rewrittenValue))
         {
             rewritten = original.WithValue(rewrittenValue);
@@ -145,13 +177,15 @@ public static class VariableRewriter
     private static ObjectValueNode Rewrite(
         ObjectValueNode node,
         ListType type,
-        IVariableValueCollection variableValues)
+        IVariableValueCollection variableValues,
+        ref RepeatedVariableBudget budget)
     {
         return TryRewriteValue(
             node,
             type.ElementType,
             NullValueNode.Default,
             variableValues,
+            ref budget,
             out var rewritten) &&
             rewritten is ObjectValueNode rewrittenObj
                 ? rewrittenObj
@@ -161,7 +195,8 @@ public static class VariableRewriter
     private static ListValueNode Rewrite(
         ListValueNode node,
         ListType type,
-        IVariableValueCollection variableValues)
+        IVariableValueCollection variableValues,
+        ref RepeatedVariableBudget budget)
     {
         if (node.Items.Count == 0)
         {
@@ -175,6 +210,7 @@ public static class VariableRewriter
                 type.ElementType,
                 NullValueNode.Default,
                 variableValues,
+                ref budget,
                 out var rewritten)
                 ? node.WithItems(new[] { rewritten, })
                 : node;
@@ -189,6 +225,7 @@ public static class VariableRewriter
                 type.ElementType,
                 NullValueNode.Default,
                 variableValues,
+                ref budget,
                 out var rewritten))
             {
                 if (rewrittenItems is null)
@@ -220,6 +257,7 @@ public static class VariableRewriter
         IType type,
         IValueNode defaultValue,
         IVariableValueCollection variableValues,
+        ref RepeatedVariableBudget budget,
         [NotNullWhen(true)] out IValueNode? rewritten)
     {
         if (type.Kind == TypeKind.NonNull)
@@ -230,14 +268,19 @@ public static class VariableRewriter
         switch (original.Kind)
         {
             case SyntaxKind.Variable:
-                rewritten = Rewrite((VariableNode)original, defaultValue, variableValues);
+                rewritten = Rewrite(
+                    (VariableNode)original,
+                    defaultValue,
+                    variableValues,
+                    ref budget);
                 return true;
 
             case SyntaxKind.ObjectValue when type.Kind == TypeKind.InputObject:
                 rewritten = Rewrite(
                     (ObjectValueNode)original,
                     (InputObjectType)type,
-                    variableValues);
+                    variableValues,
+                    ref budget);
 
                 if (ReferenceEquals(rewritten, original))
                 {
@@ -250,7 +293,8 @@ public static class VariableRewriter
                 rewritten = Rewrite(
                     (ObjectValueNode)original,
                     (ListType)type,
-                    variableValues);
+                    variableValues,
+                    ref budget);
 
                 if (ReferenceEquals(rewritten, original))
                 {
@@ -263,7 +307,8 @@ public static class VariableRewriter
                 rewritten = Rewrite(
                     (ListValueNode)original,
                     (ListType)type,
-                    variableValues);
+                    variableValues,
+                    ref budget);
 
                 if (ReferenceEquals(rewritten, original))
                 {
@@ -281,8 +326,87 @@ public static class VariableRewriter
     private static IValueNode Rewrite(
         VariableNode node,
         IValueNode defaultValue,
-        IVariableValueCollection variableValues) =>
-        variableValues.TryGetVariable(node.Name.Value, out IValueNode? value)
-            ? value ?? NullValueNode.Default
-            : defaultValue;
+        IVariableValueCollection variableValues,
+        ref RepeatedVariableBudget budget)
+    {
+        if (!variableValues.TryGetVariable(node.Name.Value, out IValueNode? value))
+        {
+            return defaultValue;
+        }
+
+        value ??= NullValueNode.Default;
+        budget.Charge(node.Name.Value, value);
+
+        return value;
+    }
+
+    /// <summary>
+    /// Counts the value nodes of <paramref name="value" />, stopping once the count reaches
+    /// <paramref name="limit" />.
+    /// </summary>
+    private static int CountNodes(IValueNode value, int limit)
+    {
+        var count = 1;
+
+        if (value is ListValueNode list)
+        {
+            for (var i = 0; i < list.Items.Count && count < limit; i++)
+            {
+                count += CountNodes(list.Items[i], limit - count);
+            }
+        }
+        else if (value is ObjectValueNode obj)
+        {
+            for (var i = 0; i < obj.Fields.Count && count < limit; i++)
+            {
+                count += CountNodes(obj.Fields[i].Value, limit - count);
+            }
+        }
+
+        return count;
+    }
+
+    /// <summary>
+    /// Allows the first reference to each variable whose value is a list or an object in an
+    /// argument value, and charges every further reference with the value nodes of that value.
+    /// </summary>
+    private struct RepeatedVariableBudget(int maxAllowedNodes)
+    {
+        private string? _firstVariable;
+        private readonly int _maxAllowedNodes = maxAllowedNodes;
+        private HashSet<string>? _otherVariables;
+        private long _remaining = maxAllowedNodes;
+
+        public void Charge(string variableName, IValueNode value)
+        {
+            if (value.Kind is not (SyntaxKind.ListValue or SyntaxKind.ObjectValue))
+            {
+                return;
+            }
+
+            if (_firstVariable is null)
+            {
+                _firstVariable = variableName;
+                return;
+            }
+
+            if (!string.Equals(_firstVariable, variableName, StringComparison.Ordinal))
+            {
+                _otherVariables ??= new HashSet<string>(StringComparer.Ordinal);
+
+                if (_otherVariables.Add(variableName))
+                {
+                    return;
+                }
+            }
+
+            var limit = (int)Math.Min(_remaining + 1, int.MaxValue);
+            _remaining -= CountNodes(value, limit);
+
+            if (_remaining < 0)
+            {
+                throw ThrowHelper.MaxRepeatedVariableNodesOverflow(_maxAllowedNodes);
+            }
+        }
+    }
 }

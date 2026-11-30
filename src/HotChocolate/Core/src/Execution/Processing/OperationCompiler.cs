@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
+using HotChocolate.Execution.Options;
 using HotChocolate.Language;
 using HotChocolate.Resolvers;
 using HotChocolate.Types;
@@ -41,6 +42,7 @@ public sealed partial class OperationCompiler
     private readonly HashSet<int> _enqueuedSelectionSets = new();
     private IncludeCondition[] _includeConditions = [];
     private CompilerContext? _deferContext;
+    private int _maxAllowedRepeatedVariableNodes;
     private int _nextSelectionId;
     private int _nextSelectionSetRefId;
     private int _nextSelectionSetId;
@@ -69,6 +71,25 @@ public sealed partial class OperationCompiler
         ISchema schema,
         IReadOnlyList<IOperationCompilerOptimizer>? optimizers = null,
         bool enableNullBubbling = true)
+        => Compile(
+            operationId,
+            operationDefinition,
+            operationType,
+            document,
+            schema,
+            optimizers,
+            enableNullBubbling,
+            RequestExecutorOptions.DefaultMaxAllowedRepeatedVariableNodes);
+
+    internal IOperation Compile(
+        string operationId,
+        OperationDefinitionNode operationDefinition,
+        ObjectType operationType,
+        DocumentNode document,
+        ISchema schema,
+        IReadOnlyList<IOperationCompilerOptimizer>? optimizers,
+        bool enableNullBubbling,
+        int maxAllowedRepeatedVariableNodes)
     {
         if (string.IsNullOrEmpty(operationId))
         {
@@ -101,6 +122,7 @@ public sealed partial class OperationCompiler
         {
             // prepare optimizers
             PrepareOptimizers(optimizers);
+            _maxAllowedRepeatedVariableNodes = maxAllowedRepeatedVariableNodes;
 
             var rootOptimizers = _emptyOptimizers;
 

@@ -1,0 +1,11 @@
+{
+  "errors": [
+    {
+      "message": "The repeated variable references of an argument exceed the maximum allowed number of 7 value nodes.",
+      "extensions": {
+        "code": "HC0144"
+      }
+    }
+  ],
+  "data": null
+}
