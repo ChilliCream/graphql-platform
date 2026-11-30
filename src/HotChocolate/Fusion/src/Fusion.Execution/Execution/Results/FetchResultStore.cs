@@ -3381,6 +3381,7 @@ AddErrors_Next:
     {
         if (requirement.Map is PathNode
             {
+                ContextName: null,
                 TypeName: null,
                 PathSegment:
                 {

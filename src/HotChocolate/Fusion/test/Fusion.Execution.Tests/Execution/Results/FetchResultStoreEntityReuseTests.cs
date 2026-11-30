@@ -452,6 +452,61 @@ public sealed class FetchResultStoreEntityReuseTests : FusionTestBase
             scenario.RenderFoos());
     }
 
+    [Fact]
+    public void TryGetReusableFields_Should_ReturnFalse_When_ARequirementReadsAContextRoot()
+    {
+        // arrange
+        var resultSelectionSet = ResultSelectionSet.Create(new SelectionSetNode([new FieldNode("name")]));
+        var requirements = new[]
+        {
+            new OperationRequirement(
+                "__fusion_1_id",
+                new NamedTypeNode("ID"),
+                SelectionPath.Root,
+                new FieldSelectionMapParser("id").Parse(),
+                []),
+            new OperationRequirement(
+                "__fusion_2_currency",
+                new NamedTypeNode("String"),
+                SelectionPath.Root,
+                new FieldSelectionMapParser("$userContext.currency").Parse(),
+                [new RequirementContextRoot("userContext", SelectionPath.Root.AppendField("users"), [])])
+        };
+
+        // act
+        var reusable = EntityReuseCandidateMap.TryGetReusableFields(
+            resultSelectionSet,
+            requirements,
+            forwardedVariableCount: 0,
+            conditionCount: 0,
+            out var responseNames,
+            out var keyResponseNames);
+
+        // assert
+        Assert.False(reusable);
+        Assert.Null(responseNames);
+        Assert.Null(keyResponseNames);
+    }
+
+    [Fact]
+    public void TryGetSimpleRequirementFieldName_Should_ReturnFalse_When_ThePathIsAContextPath()
+    {
+        // arrange
+        var requirement = new OperationRequirement(
+            "__fusion_1_currency",
+            new NamedTypeNode("String"),
+            SelectionPath.Root,
+            new FieldSelectionMapParser("$userContext.currency").Parse(),
+            [new RequirementContextRoot("userContext", SelectionPath.Root.AppendField("users"), [])]);
+
+        // act
+        var simple = FetchResultStore.TryGetSimpleRequirementFieldName(requirement, out var fieldName);
+
+        // assert
+        Assert.False(simple);
+        Assert.Null(fieldName);
+    }
+
     private sealed class Scenario : IDisposable
     {
         private readonly OperationPlan _plan = PlanOperation(s_schema, OperationText);
