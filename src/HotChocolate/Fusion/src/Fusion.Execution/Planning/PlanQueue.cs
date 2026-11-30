@@ -235,7 +235,7 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
         string toSchema,
         double resolutionCost)
     {
-        foreach (var (lookupThroughPathWorkItem, cost, index) in PlannerExtensions.GetPossibleLookupsThroughPath(
+        foreach (var (lookupThroughPathWorkItem, cost, index) in LookupPathSearch.GetPossibleLookupsThroughPath(
             planNodeTemplate,
             workItem,
             toSchema,
