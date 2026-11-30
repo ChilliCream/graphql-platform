@@ -156,10 +156,11 @@ public abstract class NodeDescriptorBase : DescriptorBase<NodeDefinition>
                     false);
 
                 var directiveDefs = Definition.ResolverField.GetDirectives();
+                DirectiveCollection? directives = null;
 
                 if (directiveDefs.Count > 0)
                 {
-                    var directives =
+                    directives =
                         DirectiveCollection.CreateAndComplete(
                             context,
                             DirectiveLocation.FieldDefinition,
@@ -176,7 +177,10 @@ public abstract class NodeDescriptorBase : DescriptorBase<NodeDefinition>
                 }
 
                 definition.ContextData[WellKnownContextData.NodeResolver] =
-                    new NodeResolverInfo(null, pipeline!);
+                    new NodeResolverInfo(
+                        null,
+                        pipeline!,
+                        directives ?? DirectiveCollection.Empty);
             }
         }
     }

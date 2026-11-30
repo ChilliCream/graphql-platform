@@ -4,6 +4,7 @@ using HotChocolate.Language;
 using HotChocolate.Language.Visitors;
 using HotChocolate.Types;
 using HotChocolate.Types.Introspection;
+using HotChocolate.Types.Relay;
 using HotChocolate.Utilities;
 using HotChocolate.Validation;
 
@@ -57,6 +58,30 @@ internal sealed class AuthorizeValidationVisitor : TypeDocumentValidatorVisitor
             CollectAuthorizeDirective(of.Directives, authDirectives);
             CollectAuthorizeDirective(context.Schema, of.Type.NamedType(), authDirectives);
 
+            if (IsNodeField(of))
+            {
+                CollectNodeResolverDirectives(context.Schema, of.Type, authDirectives);
+            }
+
+            if (ct is InterfaceType interfaceType)
+            {
+                foreach (var objectType in context.Schema.GetPossibleTypes(interfaceType))
+                {
+                    if (objectType.Fields.TryGetField(node.Name.Value, out var objectField))
+                    {
+                        CollectAuthorizeDirective(objectField.Directives, authDirectives);
+
+                        if (IsNodeField(objectField))
+                        {
+                            CollectNodeResolverDirectives(
+                                context.Schema,
+                                objectField.Type,
+                                authDirectives);
+                        }
+                    }
+                }
+            }
+
             context.OutputFields.Push(of);
             context.Types.Push(of.Type);
             return Continue;
@@ -64,6 +89,27 @@ internal sealed class AuthorizeValidationVisitor : TypeDocumentValidatorVisitor
 
         context.UnexpectedErrorsDetected = true;
         return Skip;
+    }
+
+    private static bool IsNodeField(IOutputField field)
+        => field.ContextData.ContainsKey(WellKnownContextData.IsNodeField) ||
+            field.ContextData.ContainsKey(WellKnownContextData.IsNodesField);
+
+    private static void CollectNodeResolverDirectives(
+        ISchema schema,
+        IType nodeFieldType,
+        HashSet<AuthorizeDirective> authDirectives)
+    {
+        foreach (var objectType in schema.GetPossibleTypes(nodeFieldType.NamedType()))
+        {
+            if (objectType.ContextData.TryGetValue(
+                    WellKnownContextData.NodeResolver,
+                    out var value) &&
+                value is NodeResolverInfo nodeResolver)
+            {
+                CollectAuthorizeDirective(nodeResolver.Directives, authDirectives);
+            }
+        }
     }
 
     private static void CollectAuthorizeDirective(

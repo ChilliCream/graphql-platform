@@ -258,4 +258,7 @@ public sealed class DirectiveCollection : IDirectiveCollection
 
     IEnumerator IEnumerable.GetEnumerator()
         => GetEnumerator();
+
+    internal static DirectiveCollection Empty { get; } =
+        new DirectiveCollection(Array.Empty<Directive>());
 }

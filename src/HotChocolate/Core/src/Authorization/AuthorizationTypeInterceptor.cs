@@ -131,6 +131,11 @@ internal sealed partial class AuthorizationTypeInterceptor : TypeInterceptor
 
     public override void OnAfterCompleteTypes()
     {
+        if (_context.ContextData.TryGetValue(AuthorizationRequestPolicy, out var value))
+        {
+            _schemaContextData[AuthorizationRequestPolicy] = value;
+        }
+
         foreach (var type in _objectTypes)
         {
             var objectType = (ObjectType)type.TypeReg.Type;
@@ -151,7 +156,10 @@ internal sealed partial class AuthorizationTypeInterceptor : TypeInterceptor
                 }
 
                 type.TypeDef.ContextData[NodeResolver] =
-                    new NodeResolverInfo(nodeResolverInfo.QueryField, pipeline);
+                    new NodeResolverInfo(
+                        nodeResolverInfo.QueryField,
+                        pipeline,
+                        nodeResolverInfo.Directives);
             }
         }
     }
