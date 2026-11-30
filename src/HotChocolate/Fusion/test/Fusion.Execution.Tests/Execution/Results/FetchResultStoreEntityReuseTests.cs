@@ -584,6 +584,7 @@ public sealed class FetchResultStoreEntityReuseTests : FusionTestBase
                     nonNullKeys ? new NonNullTypeNode((NamedTypeNode)type) : type,
                     SelectionPath.Root,
                     new FieldSelectionMapParser(keyFields[i]).Parse(),
+                    [],
                     null);
             }
 
