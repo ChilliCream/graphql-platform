@@ -1201,6 +1201,8 @@ public sealed class SchemaComposerTests
             [
                 "PolicyDirectiveArgumentRule",
                 "PolicyOnInterfaceObjectRule",
+                "ContextNameInvalidRule",
+                "ContextOnInterfaceObjectRule",
                 "CostDirectiveDefinitionRule",
                 "DisallowedInaccessibleElementsRule",
                 "ExternalOnInterfaceRule",
@@ -1211,6 +1213,7 @@ public sealed class SchemaComposerTests
                 "EventCursorMarkerRule",
                 "InterfaceObjectKeyMissingRule",
                 "InvalidShareableUsageRule",
+                "IsFieldsHasContextPathRule",
                 "IsInvalidFieldTypeRule",
                 "IsInvalidSyntaxRule",
                 "IsInvalidUsageRule",
@@ -1233,6 +1236,9 @@ public sealed class SchemaComposerTests
                 "ProvidesInvalidSyntaxRule",
                 "ProvidesOnNonCompositeFieldRule",
                 "QueryRootTypeInaccessibleRule",
+                "RequireContextDefaultValueRule",
+                "RequireContextNotSetRule",
+                "RequireContextOnInterfaceRule",
                 "RequireInvalidFieldTypeRule",
                 "RequireInvalidSyntaxRule",
                 "RootMutationUsedRule",
@@ -1306,6 +1312,7 @@ public sealed class SchemaComposerTests
                 "ImplementWithoutDefaultRule",
                 "InterfaceFieldNoImplementationRule",
                 "InterfaceObjectFieldRequiresImplementRule",
+                "InvalidMergedGraphQLRule",
                 "InvalidProjectedFieldSharingRule",
                 "IsInvalidFieldsRule",
                 "KeyInvalidFieldsRule",
@@ -1412,6 +1419,55 @@ public sealed class SchemaComposerTests
         clientDirectives.ToString().MatchInlineSnapshot(
             """
             directive @marker(note: String!) on FIELD
+            """);
+    }
+
+    [Fact]
+    public void Compose_Should_DeprecateClientDirective_When_ADirectiveExtensionDeprecatesIt()
+    {
+        // arrange
+        var schemaComposer = new SchemaComposer(
+            [
+                new SourceSchemaText(
+                    "A",
+                    """
+                    type Query {
+                      a: String
+                    }
+
+                    directive @marker on FIELD
+
+                    extend directive @marker @deprecated(reason: "Use @label.")
+                    """),
+                new SourceSchemaText(
+                    "B",
+                    """
+                    type Query {
+                      b: String
+                    }
+
+                    directive @marker on FIELD
+                    """)
+            ],
+            new SchemaComposerOptions(),
+            new CompositionLog());
+
+        // act
+        var result = schemaComposer.Compose();
+
+        // assert
+        Assert.True(result.IsSuccess);
+        var clientDirectives = new DocumentNode(
+            result.Value.ToSyntaxNode().Definitions
+                .OfType<DirectiveDefinitionNode>()
+                .Where(definition => !definition.Name.Value.StartsWith(
+                    "fusion__",
+                    StringComparison.Ordinal))
+                .ToArray());
+
+        clientDirectives.ToString().MatchInlineSnapshot(
+            """
+            directive @marker @deprecated(reason: "Use @label.") on FIELD
             """);
     }
 

@@ -141,6 +141,24 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The name of the context that the annotated type sets..
+        /// </summary>
+        internal static string ContextMutableDirectiveDefinition_Argument_Name_Description {
+            get {
+                return ResourceManager.GetString("ContextMutableDirectiveDefinition_Argument_Name_Description", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The @context directive declares that the values of a type set a named context..
+        /// </summary>
+        internal static string ContextMutableDirectiveDefinition_Description {
+            get {
+                return ResourceManager.GetString("ContextMutableDirectiveDefinition_Description", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The @cost directive must have a &apos;weight&apos; argument of type String..
         /// </summary>
         internal static string CostDirective_WeightArgument_Invalid {
@@ -290,6 +308,33 @@ namespace HotChocolate.Fusion.Properties {
         internal static string FusionCostMutableDirectiveDefinition_Description {
             get {
                 return ResourceManager.GetString("FusionCostMutableDirectiveDefinition_Description", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The name of the context..
+        /// </summary>
+        internal static string FusionContextMutableDirectiveDefinition_Argument_Name_Description {
+            get {
+                return ResourceManager.GetString("FusionContextMutableDirectiveDefinition_Argument_Name_Description", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The name of the source schema in which the type sets the context..
+        /// </summary>
+        internal static string FusionContextMutableDirectiveDefinition_Argument_Schema_Description {
+            get {
+                return ResourceManager.GetString("FusionContextMutableDirectiveDefinition_Argument_Schema_Description", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The @fusion__context directive specifies that the values of a type set a named context in a source schema..
+        /// </summary>
+        internal static string FusionContextMutableDirectiveDefinition_Description {
+            get {
+                return ResourceManager.GetString("FusionContextMutableDirectiveDefinition_Description", resourceCulture);
             }
         }
 
@@ -899,6 +944,24 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The @context directive on type &apos;{0}&apos; in schema &apos;{1}&apos; has the invalid name &apos;{2}&apos;. A context name must start with a letter and contain only letters and digits..
+        /// </summary>
+        internal static string LogEntryHelper_ContextNameInvalid {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ContextNameInvalid", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The type &apos;{0}&apos; in schema &apos;{1}&apos; is annotated with @interfaceObject and must not be annotated with @context..
+        /// </summary>
+        internal static string LogEntryHelper_ContextOnInterfaceObject {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ContextOnInterfaceObject", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The built-in scalar type &apos;{0}&apos; in schema &apos;{1}&apos; is not accessible..
         /// </summary>
         internal static string LogEntryHelper_DisallowedInaccessibleBuiltInScalar {
@@ -1376,6 +1439,15 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to In the composed schema: {0}.
+        /// </summary>
+        internal static string LogEntryHelper_InvalidMergedGraphQL {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_InvalidMergedGraphQL", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The field &apos;{0}&apos; in schema &apos;{1}&apos; must not be marked as shareable..
         /// </summary>
         internal static string LogEntryHelper_InvalidShareableUsage {
@@ -1426,6 +1498,15 @@ namespace HotChocolate.Fusion.Properties {
         internal static string LogEntryHelper_MultipleCursorFields {
             get {
                 return ResourceManager.GetString("LogEntryHelper_MultipleCursorFields", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The @is directive on argument &apos;{0}&apos; in schema &apos;{1}&apos; contains a context path. A context path is only allowed in the &apos;field&apos; argument of the @require directive..
+        /// </summary>
+        internal static string LogEntryHelper_IsFieldsHasContextPath {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_IsFieldsHasContextPath", resourceCulture);
             }
         }
 
@@ -1723,6 +1804,33 @@ namespace HotChocolate.Fusion.Properties {
         internal static string LogEntryHelper_ReferenceToInternalType {
             get {
                 return ResourceManager.GetString("LogEntryHelper_ReferenceToInternalType", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The argument &apos;{0}&apos; in schema &apos;{1}&apos; reads from a context and must not have a default value..
+        /// </summary>
+        internal static string LogEntryHelper_RequireContextDefaultValue {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_RequireContextDefaultValue", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The @require directive on argument &apos;{0}&apos; in schema &apos;{1}&apos; references the context &apos;{2}&apos;, which is not set by any type in the schema..
+        /// </summary>
+        internal static string LogEntryHelper_RequireContextNotSet {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_RequireContextNotSet", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The @require directive on argument &apos;{0}&apos; in schema &apos;{1}&apos; contains a context path, which is not allowed on an interface field or on a field that implements an interface field..
+        /// </summary>
+        internal static string LogEntryHelper_RequireContextOnInterface {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_RequireContextOnInterface", resourceCulture);
             }
         }
 
@@ -2047,6 +2155,42 @@ namespace HotChocolate.Fusion.Properties {
         internal static string SatisfiabilityError_AndMore {
             get {
                 return ResourceManager.GetString("SatisfiabilityError_AndMore", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The field &apos;{0}&apos; in schema &apos;{1}&apos; reads from a context and cannot supply data for a requirement or a lookup key..
+        /// </summary>
+        internal static string SatisfiabilityValidator_ContextFieldNotRequirementSource {
+            get {
+                return ResourceManager.GetString("SatisfiabilityValidator_ContextFieldNotRequirementSource", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The field &apos;{0}&apos; in schema &apos;{1}&apos; reads from a context and needs a lookup for type &apos;{2}&apos; in schema &apos;{1}&apos;..
+        /// </summary>
+        internal static string SatisfiabilityValidator_ContextNoLookup {
+            get {
+                return ResourceManager.GetString("SatisfiabilityValidator_ContextNoLookup", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The field &apos;{0}&apos; in schema &apos;{1}&apos; reads from the context &apos;{2}&apos;, which is not set on this path..
+        /// </summary>
+        internal static string SatisfiabilityValidator_ContextNotSet {
+            get {
+                return ResourceManager.GetString("SatisfiabilityValidator_ContextNotSet", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The field &apos;{0}&apos; in schema &apos;{1}&apos; reads &apos;{2}&apos; from the context &apos;{3}&apos;, which cannot be resolved from type &apos;{4}&apos;..
+        /// </summary>
+        internal static string SatisfiabilityValidator_ContextPathNotResolvable {
+            get {
+                return ResourceManager.GetString("SatisfiabilityValidator_ContextPathNotResolvable", resourceCulture);
             }
         }
 

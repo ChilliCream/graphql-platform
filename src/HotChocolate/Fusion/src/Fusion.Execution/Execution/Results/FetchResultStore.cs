@@ -4,6 +4,7 @@ using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.IO.Hashing;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -4441,9 +4442,21 @@ AddErrors_Next:
         private const int DefaultBucketCount = 16;
         private const int TrackedSlotCapacity = 16;
 
+        /// <summary>
+        /// The number of buckets that can hold an entry: the bucket of its hash and the neighbor
+        /// of that bucket, which takes the entry when the bucket is full.
+        /// </summary>
+        private const int ProbeCount = 2;
+
+        /// <summary>
+        /// 2^32 divided by the golden ratio.
+        /// </summary>
+        private const uint BucketMultiplier = 0x9E3779B9;
+
         private Entry[] _table = RentClearedTable(DefaultBucketCount * DefaultBucketSize);
         private int[] _writtenSlots = [];
         private int _bucketCount = DefaultBucketCount;
+        private int _bucketShift = GetBucketShift(DefaultBucketCount);
         private readonly int _bucketSize = DefaultBucketSize;
         private int _count;
         private int _writtenCount;
@@ -4461,7 +4474,7 @@ AddErrors_Next:
                 Resize(totalSize);
             }
 
-            _bucketCount = bucketCount;
+            SetBucketCount(bucketCount);
         }
 
         /// <summary>
@@ -4475,28 +4488,35 @@ AddErrors_Next:
             int length,
             out int existingIndex)
         {
-            var bucket = hash & 0x7FFFFFFF & (_bucketCount - 1);
-            var start = bucket * _bucketSize;
-            var end = start + _bucketSize;
+            var bucket = GetBucket(hash);
             var key = buffer.Slice(location, length);
 
-            for (var s = start; s < end; s++)
+            for (var probe = 0; probe < ProbeCount; probe++)
             {
-                ref var entry = ref _table[s];
+                var start = bucket * _bucketSize;
+                var end = start + _bucketSize;
 
-                if (entry.Index == 0)
+                for (var s = start; s < end; s++)
                 {
-                    existingIndex = -1;
-                    return false;
+                    ref var entry = ref _table[s];
+
+                    if (entry.Index == 0)
+                    {
+                        existingIndex = -1;
+                        return false;
+                    }
+
+                    if (entry.Hash == hash
+                        && entry.Length == length
+                        && buffer.Slice(entry.Location, length).SequenceEqual(key))
+                    {
+                        existingIndex = entry.Index - 1;
+                        return true;
+                    }
                 }
 
-                if (entry.Hash == hash
-                    && entry.Length == length
-                    && buffer.Slice(entry.Location, length).SequenceEqual(key))
-                {
-                    existingIndex = entry.Index - 1;
-                    return true;
-                }
+                // a full bucket continues in its neighbor
+                bucket ^= 1;
             }
 
             existingIndex = -1;
@@ -4514,27 +4534,34 @@ AddErrors_Next:
             int length,
             out int existingIndex)
         {
-            var bucket = hash & 0x7FFFFFFF & (_bucketCount - 1);
-            var start = bucket * _bucketSize;
-            var end = start + _bucketSize;
+            var bucket = GetBucket(hash);
 
-            for (var s = start; s < end; s++)
+            for (var probe = 0; probe < ProbeCount; probe++)
             {
-                ref var entry = ref _table[s];
+                var start = bucket * _bucketSize;
+                var end = start + _bucketSize;
 
-                if (entry.Index == 0)
+                for (var s = start; s < end; s++)
                 {
-                    existingIndex = -1;
-                    return false;
+                    ref var entry = ref _table[s];
+
+                    if (entry.Index == 0)
+                    {
+                        existingIndex = -1;
+                        return false;
+                    }
+
+                    if (entry.Hash == hash
+                        && entry.Length == length
+                        && writer.SequenceEqual(entry.Location, location, length))
+                    {
+                        existingIndex = entry.Index - 1;
+                        return true;
+                    }
                 }
 
-                if (entry.Hash == hash
-                    && entry.Length == length
-                    && writer.SequenceEqual(entry.Location, location, length))
-                {
-                    existingIndex = entry.Index - 1;
-                    return true;
-                }
+                // a full bucket continues in its neighbor
+                bucket ^= 1;
             }
 
             existingIndex = -1;
@@ -4552,27 +4579,34 @@ AddErrors_Next:
             int length,
             out int existingIndex)
         {
-            var bucket = hash & 0x7FFFFFFF & (_bucketCount - 1);
-            var start = bucket * _bucketSize;
-            var end = start + _bucketSize;
+            var bucket = GetBucket(hash);
 
-            for (var s = start; s < end; s++)
+            for (var probe = 0; probe < ProbeCount; probe++)
             {
-                ref var entry = ref _table[s];
+                var start = bucket * _bucketSize;
+                var end = start + _bucketSize;
 
-                if (entry.Index == 0)
+                for (var s = start; s < end; s++)
                 {
-                    existingIndex = -1;
-                    return false;
+                    ref var entry = ref _table[s];
+
+                    if (entry.Index == 0)
+                    {
+                        existingIndex = -1;
+                        return false;
+                    }
+
+                    if (entry.Hash == hash
+                        && entry.Length == length
+                        && writer.SequenceEqual(entry.Location, location, length))
+                    {
+                        existingIndex = entry.Index - 1;
+                        return true;
+                    }
                 }
 
-                if (entry.Hash == hash
-                    && entry.Length == length
-                    && writer.SequenceEqual(entry.Location, location, length))
-                {
-                    existingIndex = entry.Index - 1;
-                    return true;
-                }
+                // a full bucket continues in its neighbor
+                bucket ^= 1;
             }
 
             existingIndex = -1;
@@ -4590,27 +4624,34 @@ AddErrors_Next:
         {
             var hash = values.GetHashCode();
             var length = values.Length;
-            var bucket = hash & 0x7FFFFFFF & (_bucketCount - 1);
-            var start = bucket * _bucketSize;
-            var end = start + _bucketSize;
+            var bucket = GetBucket(hash);
 
-            for (var s = start; s < end; s++)
+            for (var probe = 0; probe < ProbeCount; probe++)
             {
-                ref var entry = ref _table[s];
+                var start = bucket * _bucketSize;
+                var end = start + _bucketSize;
 
-                if (entry.Index == 0)
+                for (var s = start; s < end; s++)
                 {
-                    existingIndex = -1;
-                    return false;
+                    ref var entry = ref _table[s];
+
+                    if (entry.Index == 0)
+                    {
+                        existingIndex = -1;
+                        return false;
+                    }
+
+                    if (entry.Hash == hash
+                        && entry.Length == length
+                        && valueSets[entry.Index - 1].Values.Equals(values))
+                    {
+                        existingIndex = entry.Index - 1;
+                        return true;
+                    }
                 }
 
-                if (entry.Hash == hash
-                    && entry.Length == length
-                    && valueSets[entry.Index - 1].Values.Equals(values))
-                {
-                    existingIndex = entry.Index - 1;
-                    return true;
-                }
+                // a full bucket continues in its neighbor
+                bucket ^= 1;
             }
 
             existingIndex = -1;
@@ -4618,8 +4659,9 @@ AddErrors_Next:
         }
 
         /// <summary>
-        /// Adds an entry. The entry is not added when its bucket is full and the table already
-        /// has at least two buckets per entry, so a later lookup of the same key misses.
+        /// Adds an entry. The entry is not added when its bucket and the neighbor of that bucket are
+        /// full and the table already has at least two buckets per entry, so a later lookup of the
+        /// same key misses.
         /// </summary>
         public void Add(int hash, int index, int location, int length)
         {
@@ -4649,7 +4691,7 @@ AddErrors_Next:
 
             ArrayPool<Entry>.Shared.Return(_table);
             _table = RentClearedTable(DefaultBucketCount * _bucketSize);
-            _bucketCount = DefaultBucketCount;
+            SetBucketCount(DefaultBucketCount);
             _count = 0;
             ResetClearState();
         }
@@ -4672,26 +4714,59 @@ AddErrors_Next:
             ResetClearState();
         }
 
+        /// <summary>
+        /// Gets the bucket that an entry with <paramref name="hash"/> is added to first. Its neighbor
+        /// is the bucket whose index differs in the lowest bit.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private int GetBucket(int hash)
+            => (int)(((uint)hash * BucketMultiplier) >> _bucketShift);
+
+        /// <summary>
+        /// Sets the number of buckets, which must be a power of two.
+        /// </summary>
+        private void SetBucketCount(int bucketCount)
+        {
+            Debug.Assert(BitOperations.IsPow2(bucketCount) && bucketCount >= ProbeCount);
+
+            _bucketCount = bucketCount;
+            _bucketShift = GetBucketShift(bucketCount);
+        }
+
+        /// <summary>
+        /// Gets the number of bits by which a multiplied hash is shifted to get a bucket of a
+        /// table with <paramref name="bucketCount"/> buckets.
+        /// </summary>
+        private static int GetBucketShift(int bucketCount)
+            => 32 - BitOperations.Log2((uint)bucketCount);
+
         private bool TryInsert(int hash, int index, int location, int length)
         {
-            var bucket = hash & 0x7FFFFFFF & (_bucketCount - 1);
-            var start = bucket * _bucketSize;
-            var end = start + _bucketSize;
+            var bucket = GetBucket(hash);
 
-            for (var s = start; s < end; s++)
+            for (var probe = 0; probe < ProbeCount; probe++)
             {
-                ref var entry = ref _table[s];
+                var start = bucket * _bucketSize;
+                var end = start + _bucketSize;
 
-                if (entry.Index == 0)
+                for (var s = start; s < end; s++)
                 {
-                    RecordWrittenSlot(s);
+                    ref var entry = ref _table[s];
 
-                    entry.Hash = hash;
-                    entry.Index = index + 1;
-                    entry.Location = location;
-                    entry.Length = length;
-                    return true;
+                    if (entry.Index == 0)
+                    {
+                        RecordWrittenSlot(s);
+
+                        entry.Hash = hash;
+                        entry.Index = index + 1;
+                        entry.Location = location;
+                        entry.Length = length;
+                        return true;
+                    }
                 }
+
+                // a full bucket continues in its neighbor
+                bucket ^= 1;
             }
 
             return false;
@@ -4705,7 +4780,7 @@ AddErrors_Next:
             var newTotal = newBucketCount * _bucketSize;
             var newTable = RentClearedTable(newTotal);
 
-            _bucketCount = newBucketCount;
+            SetBucketCount(newBucketCount);
             _table = newTable;
             _clearFullTable = true;
             _writtenCount = 0;
@@ -4718,9 +4793,9 @@ AddErrors_Next:
 
                     if (entry.Index != 0)
                     {
-                        // a bucket of the doubled table receives the entries of one old bucket
+                        // the two buckets that replace an old bucket receive its entries only
                         var inserted = TryInsert(entry.Hash, entry.Index - 1, entry.Location, entry.Length);
-                        Debug.Assert(inserted, "A grown bucket holds at most the entries of one old bucket.");
+                        Debug.Assert(inserted, "The buckets that replace an old bucket have room for its entries.");
                     }
                 }
             }

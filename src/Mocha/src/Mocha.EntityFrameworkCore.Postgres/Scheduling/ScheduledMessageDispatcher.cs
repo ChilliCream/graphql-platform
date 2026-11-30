@@ -4,7 +4,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.ObjectPool;
 using Mocha.Middlewares;
-using Mocha.Outbox;
 using Npgsql;
 using NpgsqlTypes;
 
@@ -390,12 +389,15 @@ public sealed class ScheduledMessageDispatcher
 
             context.Initialize(scope.ServiceProvider, endpoint, _runtime, messageType, cancellationToken);
 
-            context.SkipScheduler();
-            context.SkipOutbox();
-
             context.Envelope = envelope;
 
-            await endpoint.ExecuteAsync(context);
+            await endpoint.DispatchInternalAsync(context);
+        }
+        catch (Exception ex)
+        {
+            activity?.AddException(ex);
+            activity?.SetStatus(ActivityStatusCode.Error);
+            throw;
         }
         finally
         {

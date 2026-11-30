@@ -105,9 +105,16 @@ public sealed record LogEntry
         }
 
         writer.WritePropertyName("extensions");
+        SerializeObject(writer, Extensions);
+    }
+
+    private static void SerializeObject(
+        Utf8JsonWriter writer,
+        IReadOnlyDictionary<string, object?> values)
+    {
         writer.WriteStartObject();
 
-        foreach (var item in Extensions.OrderBy(i => i.Key))
+        foreach (var item in values.OrderBy(i => i.Key))
         {
             writer.WritePropertyName(item.Key);
 
@@ -115,6 +122,9 @@ public sealed record LogEntry
             {
                 case null:
                     writer.WriteNullValue();
+                    break;
+                case IReadOnlyDictionary<string, object?> nestedValues:
+                    SerializeObject(writer, nestedValues);
                     break;
                 case IEnumerable<string> strings:
                     writer.WriteStartArray();

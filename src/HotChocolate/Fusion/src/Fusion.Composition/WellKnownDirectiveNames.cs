@@ -6,11 +6,13 @@ internal static class WellKnownDirectiveNames
 {
     public const string Authenticated = DirectiveNames.Authenticated.Name;
     public const string CacheControl = DirectiveNames.CacheControl.Name;
+    public const string Context = DirectiveNames.Context.Name;
     public const string Cost = DirectiveNames.Cost.Name;
     public const string EventCursor = DirectiveNames.EventCursor.Name;
     public const string External = DirectiveNames.External.Name;
     public const string FusionPolicy = "fusion__policy";
     public const string FusionCost = "fusion__cost";
+    public const string FusionContext = "fusion__context";
     public const string FusionCostOptions = "fusion__cost_options";
     public const string FusionEnumValue = "fusion__enumValue";
     public const string FusionExecution = "fusion__execution";

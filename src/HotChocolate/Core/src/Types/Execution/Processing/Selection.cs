@@ -148,7 +148,10 @@ public sealed class Selection : ISelection, IFeatureProvider
 
     public SelectionPath FieldSelectionPath { get; }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Gets a value indicating whether this selection is for internal use.
+    /// An internal selection is neither resolved nor written to the result.
+    /// </summary>
     public bool IsInternal => (_flags & Flags.Internal) == Flags.Internal;
 
     internal bool IsProjectionRequirement
@@ -156,16 +159,16 @@ public sealed class Selection : ISelection, IFeatureProvider
 
     /// <summary>
     /// Gets the result document flags that depend only on this selection:
-    /// internal, nullable, list and composite named type.
+    /// internal and excluded, nullable, list, and composite named type.
     /// </summary>
     internal ElementFlags ResultFlags => _resultFlags;
 
     /// <summary>
-    /// Gets a value indicating whether the result value of this selection may be <c>null</c>:
-    /// its type is nullable or the selection is internal.
+    /// Gets a value indicating whether the result value of this selection may be <c>null</c>
+    /// according to its type.
     /// </summary>
     internal bool IsResultNullable
-        => (_resultFlags & (ElementFlags.IsInternal | ElementFlags.IsNullable)) != 0;
+        => (_resultFlags & ElementFlags.IsNullable) == ElementFlags.IsNullable;
 
     /// <inheritdoc />
     public bool IsConditional => _includeFlags.Length > 0;
@@ -1107,11 +1110,13 @@ nextItem:
 
     /// <summary>
     /// Creates the result document flags of a selection with the specified type:
-    /// internal, nullable, list and composite named type.
+    /// internal and excluded, nullable, list, and composite named type.
     /// </summary>
     private static ElementFlags CreateResultFlags(IType type, bool isInternal)
     {
-        var flags = isInternal ? ElementFlags.IsInternal : ElementFlags.None;
+        var flags = isInternal
+            ? ElementFlags.IsInternal | ElementFlags.IsExcluded
+            : ElementFlags.None;
 
         if (type.Kind is not TypeKind.NonNull)
         {
