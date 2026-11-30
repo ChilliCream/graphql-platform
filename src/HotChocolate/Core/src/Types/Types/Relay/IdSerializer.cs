@@ -7,6 +7,7 @@ using System.Text;
 using HotChocolate.Language;
 using HotChocolate.Properties;
 using static System.Buffers.Text.Base64;
+using ThrowHelper = HotChocolate.Utilities.ThrowHelper;
 
 namespace HotChocolate.Types.Relay;
 
@@ -22,13 +23,42 @@ public sealed class IdSerializer : IIdSerializer
     private const byte _default = (byte)'d';
     private const char _equals = '=';
     private const byte _schema = 0;
+    private const int _defaultMaxIdLength = 1024;
+    private const int _minimumMaxIdLength = 128;
 
     private static readonly Encoding _utf8 = Encoding.UTF8;
 
     private readonly bool _includeSchemaName;
+    private readonly int _maxIdLength;
 
     public IdSerializer(bool includeSchemaName = false)
+        : this(_defaultMaxIdLength, includeSchemaName)
     {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of <see cref="IdSerializer"/>.
+    /// </summary>
+    /// <param name="maxIdLength">
+    /// The maximum allowed length of a node ID, at least 128.
+    /// </param>
+    /// <param name="includeSchemaName">
+    /// Specifies whether serialized IDs include the schema name.
+    /// </param>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="maxIdLength"/> is less than 128.
+    /// </exception>
+    public IdSerializer(int maxIdLength, bool includeSchemaName = false)
+    {
+        if (maxIdLength < _minimumMaxIdLength)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(maxIdLength),
+                maxIdLength,
+                TypeResources.IdSerializer_MaxIdLengthTooSmall);
+        }
+
+        _maxIdLength = maxIdLength;
         _includeSchemaName = includeSchemaName;
     }
 
@@ -185,6 +215,11 @@ public sealed class IdSerializer : IIdSerializer
         if (serializedId is null)
         {
             throw new ArgumentNullException(nameof(serializedId));
+        }
+
+        if (serializedId.Length > _maxIdLength)
+        {
+            throw ThrowHelper.IdSerializer_IdTooLong(serializedId);
         }
 
         var serializedSize = GetAllocationSize(serializedId);

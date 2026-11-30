@@ -999,6 +999,12 @@ namespace HotChocolate.Properties {
             }
         }
         
+        internal static string IdSerializer_MaxIdLengthTooSmall {
+            get {
+                return ResourceManager.GetString("IdSerializer_MaxIdLengthTooSmall", resourceCulture);
+            }
+        }
+        
         internal static string SchemaBuilder_Convention_NotSuppported {
             get {
                 return ResourceManager.GetString("SchemaBuilder_Convention_NotSuppported", resourceCulture);

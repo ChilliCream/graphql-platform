@@ -217,7 +217,7 @@ internal static class InternalServiceCollectionExtensions
     internal static IServiceCollection TryAddIdSerializer(
         this IServiceCollection services)
     {
-        services.TryAddSingleton<IIdSerializer, IdSerializer>();
+        services.TryAddSingleton<IIdSerializer>(_ => new IdSerializer());
         return services;
     }
 

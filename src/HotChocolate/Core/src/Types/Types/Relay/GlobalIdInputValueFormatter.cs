@@ -57,13 +57,18 @@ internal class GlobalIdInputValueFormatter : IInputValueFormatter
             {
                 throw new GraphQLException(
                     ErrorBuilder.New()
-                        .SetMessage("The ID `{0}` has an invalid format.", s)
+                        .SetMessage(
+                            "The ID `{0}` has an invalid format.",
+                            NodeIdErrorHelper.ShortenReportedValue(s))
                         .Build());
             }
 
             throw new GraphQLException(
                 ErrorBuilder.New()
-                    .SetMessage("The ID `{0}` is not an ID of `{1}`.", s, _typeName)
+                    .SetMessage(
+                        "The ID `{0}` is not an ID of `{1}`.",
+                        NodeIdErrorHelper.ShortenReportedValue(s),
+                        _typeName)
                     .Build());
         }
 
@@ -133,7 +138,7 @@ internal class GlobalIdInputValueFormatter : IInputValueFormatter
                     ErrorBuilder.New()
                         .SetMessage(
                             "The IDs `{0}` have an invalid format.",
-                            string.Join(", ", stringEnumerable))
+                            NodeIdErrorHelper.ShortenReportedValues(stringEnumerable))
                         .Build());
             }
         }

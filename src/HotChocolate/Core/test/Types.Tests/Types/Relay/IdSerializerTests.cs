@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Text;
 using Xunit;
 
@@ -202,5 +203,94 @@ public class IdSerializerTests
 
         // assert
         Assert.Equal(valid, result);
+    }
+
+    [Fact]
+    public void Deserialize_Should_ReportFirst128Characters_When_InvalidIdIsLonger()
+    {
+        // arrange
+        var serializer = new IdSerializer();
+
+        // act
+        var exception = Assert.Throws<IdSerializationException>(
+            () => serializer.Deserialize(new string('!', 200)));
+
+        // assert
+        var error = Assert.Single(exception.Errors);
+        Assert.Equal(new string('!', 128) + "...", error.Extensions!["originalValue"]);
+    }
+
+    [Fact]
+    public void Deserialize_Should_ReturnId_When_IdHasMaxIdLength()
+    {
+        // arrange
+        var serializer = new IdSerializer(maxIdLength: 128);
+        var id = serializer.Serialize("Foo", new string('a', 91));
+        Assert.Equal(128, id!.Length);
+
+        // act
+        var value = serializer.Deserialize(id);
+
+        // assert
+        Assert.Equal(new string('a', 91), value.Value);
+    }
+
+    [Fact]
+    public void Deserialize_Should_ThrowIdSerializationException_When_IdIsLongerThanMaxIdLength()
+    {
+        // arrange
+        var serializer = new IdSerializer();
+
+        // act
+        var exception = Assert.Throws<IdSerializationException>(
+            () => serializer.Deserialize(new string('A', 1_028)));
+
+        // assert
+        var error = Assert.Single(exception.Errors);
+        Assert.Equal("Unable to decode the id string.", error.Message);
+        Assert.Equal(OperationStatus.InvalidData, error.Extensions!["operationStatus"]);
+        Assert.Equal(new string('A', 128) + "...", error.Extensions["originalValue"]);
+    }
+
+    [Fact]
+    public void Deserialize_Should_ReturnId_When_IdIsWithinRaisedMaxIdLength()
+    {
+        // arrange
+        var serializer = new IdSerializer(maxIdLength: 4_096);
+        var id = serializer.Serialize("Foo", new string('a', 1_500));
+
+        // act
+        var value = serializer.Deserialize(id!);
+
+        // assert
+        Assert.Equal(new string('a', 1_500), value.Value);
+    }
+
+    [Fact]
+    public void Deserialize_Should_ReturnId_When_IdHasMaxIdLengthAndIncludesSchemaName()
+    {
+        // arrange
+        var serializer = new IdSerializer(maxIdLength: 128, includeSchemaName: true);
+        var id = serializer.Serialize("Bar", "Foo", new string('a', 86));
+        Assert.Equal(128, id!.Length);
+
+        // act
+        var value = serializer.Deserialize(id);
+
+        // assert
+        Assert.Equal("Bar", value.SchemaName);
+        Assert.Equal(new string('a', 86), value.Value);
+    }
+
+    [Fact]
+    public void Constructor_Should_Throw_When_MaxIdLengthIsLessThan128()
+    {
+        // act
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(
+            () => new IdSerializer(maxIdLength: 127));
+
+        // assert
+        Assert.Equal("maxIdLength", exception.ParamName);
+        Assert.Equal(127, exception.ActualValue);
     }
 }

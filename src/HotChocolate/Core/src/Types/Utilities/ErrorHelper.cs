@@ -5,6 +5,7 @@ using HotChocolate.Language;
 using HotChocolate.Properties;
 using HotChocolate.Types;
 using HotChocolate.Types.Descriptors.Definitions;
+using HotChocolate.Types.Relay;
 using static HotChocolate.Properties.TypeResources;
 using IHasName = HotChocolate.Types.IHasName;
 
@@ -447,7 +448,9 @@ internal static class ErrorHelper
 
     public static IError Relay_NoNodeResolver(string typeName, Path path, FieldNode fieldNode)
         => ErrorBuilder.New()
-            .SetMessage(ErrorHelper_Relay_NoNodeResolver, typeName)
+            .SetMessage(
+                ErrorHelper_Relay_NoNodeResolver,
+                NodeIdErrorHelper.ShortenReportedValue(typeName))
             .SetPath(path)
             .SetSyntaxNode(fieldNode)
             .Build();

@@ -35,7 +35,9 @@ internal class FilterGlobalIdInputValueFormatter : IInputValueFormatter
             {
                 throw new GraphQLException(
                     ErrorBuilder.New()
-                        .SetMessage("The ID `{0}` has an invalid format.", s)
+                        .SetMessage(
+                            "The ID `{0}` has an invalid format.",
+                            NodeIdErrorHelper.ShortenReportedValue(s))
                         .Build());
             }
         }

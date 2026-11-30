@@ -258,6 +258,124 @@ public class RequestExecutorBuilderExtensionsIdSerializerTests
         Assert.Throws<ArgumentNullException>(Fail);
     }
 
+    [Fact]
+    public void AddGraphQL_Should_RejectIdsOver1024Characters_When_NoIdSerializerIsAdded()
+    {
+        // arrange
+        var serializer =
+            new ServiceCollection()
+                .AddGraphQL()
+                .Services
+                .BuildServiceProvider()
+                .GetRequiredService<IIdSerializer>();
+
+        // act
+        var exception = Assert.Throws<IdSerializationException>(
+            () => serializer.Deserialize(new string('A', 1_028)));
+
+        // assert
+        var error = Assert.Single(exception.Errors);
+        Assert.Equal("Unable to decode the id string.", error.Message);
+    }
+
+    [Fact]
+    public void AddIdSerializer_Should_RejectIdsOver1024Characters_When_MaxIdLengthIsOmitted()
+    {
+        // arrange
+        var serializer =
+            new ServiceCollection()
+                .AddGraphQL()
+                .AddIdSerializer()
+                .Services
+                .BuildServiceProvider()
+                .GetRequiredService<IIdSerializer>();
+
+        // act
+        var exception = Assert.Throws<IdSerializationException>(
+            () => serializer.Deserialize(new string('A', 1_028)));
+
+        // assert
+        var error = Assert.Single(exception.Errors);
+        Assert.Equal("Unable to decode the id string.", error.Message);
+    }
+
+    [Fact]
+    public void AddIdSerializer_Should_ParseLongerIds_When_MaxIdLengthIsRaised()
+    {
+        // arrange
+        var serializer =
+            new ServiceCollection()
+                .AddGraphQL()
+                .AddIdSerializer(maxIdLength: 4_096)
+                .Services
+                .BuildServiceProvider()
+                .GetRequiredService<IIdSerializer>();
+        var id = serializer.Serialize(null, "Foo", new string('a', 1_500));
+
+        // act
+        var value = serializer.Deserialize(id!);
+
+        // assert
+        Assert.Equal(new string('a', 1_500), value.Value);
+    }
+
+    [Fact]
+    public void AddIdSerializer_Should_ParseIdOf128Characters_When_MaxIdLengthIs128()
+    {
+        // arrange
+        var serializer =
+            new ServiceCollection()
+                .AddGraphQL()
+                .AddIdSerializer(maxIdLength: 128)
+                .Services
+                .BuildServiceProvider()
+                .GetRequiredService<IIdSerializer>();
+        var id = serializer.Serialize(null, "Foo", new string('a', 91));
+        Assert.Equal(128, id!.Length);
+
+        // act
+        var value = serializer.Deserialize(id);
+
+        // assert
+        Assert.Equal(new string('a', 91), value.Value);
+    }
+
+    [Fact]
+    public void AddIdSerializer_Should_IncludeSchemaName_When_MaxIdLengthIsSet()
+    {
+        // arrange
+        var serializer =
+            new ServiceCollection()
+                .AddGraphQL()
+                .AddIdSerializer(maxIdLength: 4_096, includeSchemaName: true)
+                .Services
+                .BuildServiceProvider()
+                .GetRequiredService<IIdSerializer>();
+        var id = serializer.Serialize("abc", "def", new string('a', 1_500));
+
+        // act
+        var value = serializer.Deserialize(id!);
+
+        // assert
+        Assert.Equal("abc", value.SchemaName);
+        Assert.Equal(new string('a', 1_500), value.Value);
+    }
+
+    [Fact]
+    public void AddIdSerializer_Should_Throw_When_MaxIdLengthIsLessThan128()
+    {
+        // arrange
+        var builder = new ServiceCollection().AddGraphQL();
+
+        // act
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(
+            () => builder.AddIdSerializer(maxIdLength: 127));
+
+        // assert
+        Assert.Equal("maxIdLength", exception.ParamName);
+        Assert.Equal(127, exception.ActualValue);
+    }
+
     private sealed class MockSerializer : IIdSerializer
     {
         public string Serialize<T>(string schemaName, string typeName, T id)

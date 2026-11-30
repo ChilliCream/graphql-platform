@@ -13,6 +13,7 @@ using HotChocolate.Language.Utilities;
 using HotChocolate.Resolvers;
 using HotChocolate.Types;
 using HotChocolate.Types.Descriptors.Definitions;
+using HotChocolate.Types.Relay;
 
 namespace HotChocolate.Data;
 
@@ -560,7 +561,7 @@ internal static class ThrowHelper
         => new(ErrorBuilder.New()
             .SetMessage(
                 "The IDs `{0}` have an invalid format.",
-                string.Join(", ", ids))
+                NodeIdErrorHelper.ShortenReportedValues(ids))
             .Build());
 
     public static InvalidOperationException SelectionContext_NoTypeForAbstractFieldProvided(

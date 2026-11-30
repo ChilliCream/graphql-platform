@@ -20,7 +20,9 @@ public class IdSerializationException
         : base(ErrorBuilder.New()
             .SetMessage(message)
             .SetExtension(nameof(operationStatus), operationStatus)
-            .SetExtension(nameof(originalValue), originalValue)
+            .SetExtension(
+                nameof(originalValue),
+                NodeIdErrorHelper.ShortenReportedValue(originalValue))
             .Build())
     {
     }

@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.Diagnostics.Contracts;
 using System.Globalization;
@@ -8,6 +9,7 @@ using HotChocolate.Language;
 using HotChocolate.Properties;
 using HotChocolate.Types;
 using HotChocolate.Types.Descriptors;
+using HotChocolate.Types.Relay;
 using static HotChocolate.Properties.TypeResources;
 using IHasName = HotChocolate.Types.IHasName;
 
@@ -521,6 +523,9 @@ internal static class ThrowHelper
 
     public static InvalidOperationException FieldBase_Sealed()
         => new(ThrowHelper_FieldBase_Sealed);
+
+    public static IdSerializationException IdSerializer_IdTooLong(string serializedId)
+        => new(IdSerializer_UnableToDecode, OperationStatus.InvalidData, serializedId);
 
     public static InvalidOperationException NodeResolver_ArgumentTypeMissing()
         => new(ThrowHelper_NodeResolver_ArgumentTypeMissing);
