@@ -151,6 +151,13 @@ internal sealed class AuthorizeValidationVisitor : TypeDocumentValidatorVisitor
         if (context.Fragments.TryGetValue(node.Name.Value, out var fragment) &&
             context.VisitedFragments.Add(fragment.Name.Value))
         {
+            if (!context.TryPayForRepeatedWalk(fragment))
+            {
+                context.ReportMaxRepeatedFragmentNodesOverflow(node);
+
+                return Break;
+            }
+
             var result = Visit(fragment, node, context);
             context.VisitedFragments.Remove(fragment.Name.Value);
 

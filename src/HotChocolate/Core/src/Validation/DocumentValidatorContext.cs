@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+#if NET6_0_OR_GREATER
+using System.Runtime.InteropServices;
+#endif
 using HotChocolate.Execution;
 using HotChocolate.Language;
 using HotChocolate.Types;
@@ -12,9 +15,14 @@ public sealed class DocumentValidatorContext : IDocumentValidatorContext
     private static readonly FieldInfoListBufferPool _fieldInfoPool = new();
     private readonly List<FieldInfoListBuffer> _buffers = [new FieldInfoListBuffer(),];
     private readonly List<IError> _errors = [];
+    private readonly Dictionary<string, int> _lastWalkOperations = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _syntaxSizes = new(StringComparer.Ordinal);
 
     private ISchema? _schema;
     private IOutputType? _nonNullString;
+    private int _maxAllowedRepeatedFragmentNodes = int.MaxValue;
+    private int _repeatedFragmentNodes;
+    private int _operation;
 
     public ISchema Schema
     {
@@ -147,6 +155,60 @@ public sealed class DocumentValidatorContext : IDocumentValidatorContext
         _errors.Add(error);
     }
 
+    internal void SetMaxAllowedRepeatedFragmentNodes(int maxAllowedRepeatedFragmentNodes)
+    {
+        _maxAllowedRepeatedFragmentNodes = maxAllowedRepeatedFragmentNodes;
+    }
+
+    /// <summary>
+    /// Pays for walking <paramref name="fragment"/> in the current operation when an earlier
+    /// operation already walked it, and returns <c>false</c> when the payment would exceed
+    /// the allowed repeated fragment nodes.
+    /// </summary>
+    internal bool TryPayForRepeatedWalk(FragmentDefinitionNode fragment)
+    {
+#if NETSTANDARD2_0
+        var walked = _lastWalkOperations.TryGetValue(fragment.Name.Value, out var lastOperation);
+#else
+        ref var lastOperation = ref CollectionsMarshal.GetValueRefOrAddDefault(
+            _lastWalkOperations,
+            fragment.Name.Value,
+            out var walked);
+#endif
+
+        if (walked && lastOperation != _operation)
+        {
+            var syntaxSize = GetSyntaxSize(fragment);
+
+            if (syntaxSize > _maxAllowedRepeatedFragmentNodes - _repeatedFragmentNodes)
+            {
+                return false;
+            }
+
+            _repeatedFragmentNodes += syntaxSize;
+        }
+
+#if NETSTANDARD2_0
+        _lastWalkOperations[fragment.Name.Value] = _operation;
+#else
+        lastOperation = _operation;
+#endif
+
+        return true;
+    }
+
+    internal void ResetForNextOperation()
+    {
+        _operation++;
+    }
+
+    internal void ResetForNextRule()
+    {
+        ResetForNextOperation();
+        _lastWalkOperations.Clear();
+        _repeatedFragmentNodes = 0;
+    }
+
     public void Clear()
     {
         ClearBuffers();
@@ -163,6 +225,11 @@ public sealed class DocumentValidatorContext : IDocumentValidatorContext
         VisitedFragments.Clear();
         Variables.Clear();
         Fragments.Clear();
+        _lastWalkOperations.Clear();
+        _syntaxSizes.Clear();
+        _maxAllowedRepeatedFragmentNodes = int.MaxValue;
+        _repeatedFragmentNodes = 0;
+        _operation = 0;
         Used.Clear();
         Unused.Clear();
         Declared.Clear();
@@ -206,5 +273,30 @@ public sealed class DocumentValidatorContext : IDocumentValidatorContext
         {
             _buffers[0].Clear();
         }
+    }
+
+    private int GetSyntaxSize(FragmentDefinitionNode fragment)
+    {
+        if (_syntaxSizes.TryGetValue(fragment.Name.Value, out var cachedSyntaxSize))
+        {
+            return cachedSyntaxSize;
+        }
+
+        var syntaxSize = CountSyntaxNodes(fragment);
+        _syntaxSizes[fragment.Name.Value] = syntaxSize;
+
+        return syntaxSize;
+    }
+
+    private static int CountSyntaxNodes(ISyntaxNode node)
+    {
+        var count = 1;
+
+        foreach (var child in node.GetNodes())
+        {
+            count += CountSyntaxNodes(child);
+        }
+
+        return count;
     }
 }

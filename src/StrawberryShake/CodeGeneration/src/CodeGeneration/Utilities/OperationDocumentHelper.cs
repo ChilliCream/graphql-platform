@@ -43,6 +43,9 @@ internal static class OperationDocumentHelper
             var validator =
                 new ServiceCollection()
                     .AddValidation()
+                    .ConfigureValidation(
+                        c => c.Modifiers.Add(
+                            o => o.MaxAllowedRepeatedFragmentNodes = int.MaxValue))
                     .Services
                     .BuildServiceProvider()
                     .GetRequiredService<IDocumentValidatorFactory>()

@@ -59,6 +59,43 @@ public class ErrorGeneratorTests
             FileResource.Open("ChatSchema.graphql"));
     }
 
+    [Fact]
+    public async Task Generate_Should_ReturnNoErrors_When_OperationsShareLargeFragment()
+    {
+        // arrange
+        var directory = Directory.CreateDirectory(
+            Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()));
+
+        try
+        {
+            var schemaFile = Path.Combine(directory.FullName, "Schema.graphql");
+            var operationsFile = Path.Combine(directory.FullName, "Operations.graphql");
+            var values = string.Join(' ', Enumerable.Repeat("0", 4_000));
+            File.WriteAllText(schemaFile, "type Query { echo(values: [Int!]): Int }");
+            File.WriteAllLines(
+                operationsFile,
+                Enumerable.Range(0, 30)
+                    .Select(i => $"query Q{i} {{ ...F }}")
+                    .Append($"fragment F on Query {{ echo(values: [{values}]) }}"));
+
+            // act
+            var result = await CSharpGenerator.GenerateAsync(
+                [
+                    operationsFile,
+                    schemaFile,
+                    Path.Combine("__resources__", "Schema.extensions.graphql")
+                ],
+                new CSharpGeneratorSettings());
+
+            // assert
+            Assert.Empty(result.Errors);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     // TODO : this is a bug with the code generation.
     /*
     [Fact]

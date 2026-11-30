@@ -25,6 +25,12 @@ internal sealed class AuthorizeValidationRule : IDocumentValidatorRule
             if (!_cache.TryGetDirectives(context.DocumentId, out var directives))
             {
                 _visitor.Visit(document, context);
+
+                if (context.FatalErrorDetected)
+                {
+                    return;
+                }
+
                 directives = ((HashSet<AuthorizeDirective>)
                     context.ContextData[AuthContextData.Directives]!).ToArray();
                 _cache.TryAddDirectives(context.DocumentId, directives);

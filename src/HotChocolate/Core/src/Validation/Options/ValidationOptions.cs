@@ -13,6 +13,7 @@ public class ValidationOptions
     private int _maxErrors = 5;
     private int _maxAllowedSelectionSetDepth = 200;
     private int _maxAllowedSelections = 100000;
+    private int _maxAllowedRepeatedFragmentNodes = 100000;
 
     /// <summary>
     /// Gets the document rules of the validation.
@@ -88,5 +89,18 @@ public class ValidationOptions
     {
         get => _maxAllowedSelections;
         set => _maxAllowedSelections = value < 1 ? 100000 : value;
+    }
+
+    /// <summary>
+    /// <para>
+    /// The maximum number of fragment syntax nodes a validation rule may walk again for further
+    /// operations of a document. A document that exceeds it is rejected.
+    /// </para>
+    /// <para>Default: <c>100,000</c></para>
+    /// </summary>
+    public int MaxAllowedRepeatedFragmentNodes
+    {
+        get => _maxAllowedRepeatedFragmentNodes;
+        set => _maxAllowedRepeatedFragmentNodes = value < 1 ? 100000 : value;
     }
 }
