@@ -11,12 +11,16 @@ namespace HotChocolate.Types.Relay;
 /// </summary>
 internal sealed class NodeResolverInfo
 {
-    public NodeResolverInfo(ObjectField? resolverField, FieldDelegate pipeline)
+    public NodeResolverInfo(
+        ObjectField? resolverField,
+        FieldDelegate pipeline,
+        IDirectiveCollection directives)
     {
         Id = resolverField?.Arguments[0];
         Pipeline = pipeline;
         QueryField = resolverField;
         IsQueryFieldResolver = resolverField is not null;
+        Directives = directives;
     }
 
     /// <summary>
@@ -34,6 +38,11 @@ internal sealed class NodeResolverInfo
     /// Gets the query field from which we inferred the node resolver.
     /// </summary>
     public ObjectField? QueryField { get; }
+
+    /// <summary>
+    /// Gets the directives of the node resolver.
+    /// </summary>
+    public IDirectiveCollection Directives { get; }
 
     /// <summary>
     /// Defines if the node resolver was inferred from a query field.

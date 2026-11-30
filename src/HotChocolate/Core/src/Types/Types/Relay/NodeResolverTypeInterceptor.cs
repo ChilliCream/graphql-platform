@@ -191,7 +191,8 @@ internal sealed class NodeResolverTypeInterceptor : TypeInterceptor
                 var fieldName = (string)node[NodeResolver]!;
                 var field = QueryType.Fields[fieldName];
 
-                node[NodeResolver] = new NodeResolverInfo(field, field.Middleware);
+                node[NodeResolver] =
+                    new NodeResolverInfo(field, field.Middleware, field.Directives);
             }
         }
     }
