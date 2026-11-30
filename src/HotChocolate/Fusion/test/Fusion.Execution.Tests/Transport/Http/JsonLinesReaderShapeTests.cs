@@ -222,6 +222,9 @@ public class JsonLinesReaderShapeTests
         return new GraphQLHttpResponse(message);
     }
 
+    /// <summary>
+    /// Returns a new arena for every document, as a subscription does for every event.
+    /// </summary>
     private sealed class PerDocumentArenaSource : IMemoryArenaSource, IDisposable
     {
         private readonly List<MemoryArena> _arenas = [];

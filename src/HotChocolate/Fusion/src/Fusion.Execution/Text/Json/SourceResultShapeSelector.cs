@@ -94,7 +94,8 @@ internal readonly struct SourceResultShapeSelector
             position++;
         }
 
-        // The value is an integer without a leading zero that ends within the record.
+        // The index needs at least one digit, must not have a leading zero (as in 01) and must not be
+        // the last thing in the record.
         if (position == start
             || position == record.Length
             || (record[start] == (byte)'0' && position - start > 1))

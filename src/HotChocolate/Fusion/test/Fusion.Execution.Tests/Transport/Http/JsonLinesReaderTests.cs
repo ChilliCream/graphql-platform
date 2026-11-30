@@ -61,7 +61,7 @@ public class JsonLinesReaderTests : IDisposable
         ArenaSourceKind kind)
     {
         // arrange
-        // the records are longer than one read chunk, and the longest exceeds the single-span limit.
+        // short records between long ones. The 16 kB and 40 kB records do not fit in one piece of memory.
         string[] values =
         [
             "a",
@@ -196,7 +196,7 @@ public class JsonLinesReaderTests : IDisposable
         await ReadValuesAsync(body, maxBytesPerRead, new SharedArenaSource(copyArena));
 
         // assert
-        // a record parsed in place keeps its line terminator, which is one byte per record.
+        // records parsed in place keep their line feed, so that arena holds one more byte per record.
         Assert.Equal(GetUsedBytes(copyArena) + 40, GetUsedBytes(inPlaceArena));
     }
 
@@ -208,7 +208,7 @@ public class JsonLinesReaderTests : IDisposable
         int maxBytesPerRead)
     {
         // arrange
-        // the stream rents from the arena on every read, like a concurrent fetch of the same request.
+        // the stream takes arena memory during every read, as another fetch of the same request does.
         var values = CreateValues(recordCount: 40, maxValueLength: 900);
         var body = CreateBody(values);
         var copyArena = CreateArena();
@@ -222,7 +222,7 @@ public class JsonLinesReaderTests : IDisposable
         var result = await ReadValuesAsync(stream, new FixedMemoryArenaSource(arena));
 
         // assert
-        // a record parsed in place keeps its line terminator, which is one byte per record.
+        // the arena holds the records, their 40 line feeds and what the stream took, nothing else.
         Assert.Equal(values, result);
         Assert.Equal(GetUsedBytes(copyArena) + 40 + stream.RentedBytes, GetUsedBytes(arena));
     }
@@ -293,8 +293,7 @@ public class JsonLinesReaderTests : IDisposable
         var result = await ReadValuesAsync(stream, new FixedMemoryArenaSource(CreateArena()));
 
         // assert
-        // a zero-byte read precedes the first read only. Three reads return a record each and the fourth
-        // read returns the end of the stream.
+        // one empty read waits for the first data, then four reads: three records and the end of the stream.
         Assert.Equal(["a", "a", "a"], result);
         Assert.Equal(1, stream.ZeroByteReads);
         Assert.Equal(4, stream.NonEmptyReads);
@@ -312,7 +311,7 @@ public class JsonLinesReaderTests : IDisposable
         var result = await ReadValuesAsync(stream, new PerDocumentArenaSource(CreateArena));
 
         // assert
-        // every read starts without a partial record, so a zero-byte read precedes each of them.
+        // every read returns one whole record, so the reader waits with an empty read before each read.
         Assert.Equal(["a", "a", "a"], result);
         Assert.Equal(4, stream.ZeroByteReads);
         Assert.Equal(4, stream.NonEmptyReads);
@@ -519,7 +518,7 @@ public class JsonLinesReaderTests : IDisposable
 
     private static long GetUsedBytes(MemoryArena arena)
     {
-        // a zero-length rental reports the cursor of the current page.
+        // renting zero bytes changes nothing and tells how far the current page is filled.
         var cursor = arena.Rent(0);
         return ((long)(arena.RentedPageCount - 1) * JsonMemory.BufferSize) + cursor.Offset;
     }
@@ -530,11 +529,18 @@ public class JsonLinesReaderTests : IDisposable
         PerDocument
     }
 
+    /// <summary>
+    /// Returns the same arena on every call without telling the reader so. The reader then copies
+    /// every record on its own, which is the comparison for parsing in place.
+    /// </summary>
     private sealed class SharedArenaSource(IMemoryArena arena) : IMemoryArenaSource
     {
         public IMemoryArena GetNextArena() => arena;
     }
 
+    /// <summary>
+    /// Returns a new arena for every document, as a subscription does for every event.
+    /// </summary>
     private sealed class PerDocumentArenaSource(Func<MemoryArena> createArena) : IMemoryArenaSource
     {
         public List<MemoryArena> Arenas { get; } = [];
@@ -547,6 +553,9 @@ public class JsonLinesReaderTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// Returns at most <paramref name="maxBytesPerRead"/> bytes per read, so records arrive in pieces.
+    /// </summary>
     private sealed class DripStream(Stream inner, int maxBytesPerRead) : Stream
     {
         public override bool CanRead => true;
@@ -578,6 +587,9 @@ public class JsonLinesReaderTests : IDisposable
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
+    /// <summary>
+    /// Counts the empty reads, which only wait for data, and the reads that take bytes.
+    /// </summary>
     private sealed class CountingStream(Stream inner) : Stream
     {
         public int ZeroByteReads { get; private set; }
@@ -626,6 +638,10 @@ public class JsonLinesReaderTests : IDisposable
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
+    /// <summary>
+    /// Takes 16 bytes from the arena on every read that takes bytes, like other work of the same
+    /// request that uses the arena while the response is read.
+    /// </summary>
     private sealed class RentingStream(Stream inner, MemoryArena arena) : Stream
     {
         private const int RentLength = 16;
@@ -671,6 +687,9 @@ public class JsonLinesReaderTests : IDisposable
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
+    /// <summary>
+    /// Returns the body with the first read and fails the next read like a broken connection.
+    /// </summary>
     private sealed class FailingStream(byte[] body) : Stream
     {
         private bool _delivered;

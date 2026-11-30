@@ -1,6 +1,7 @@
 namespace HotChocolate.Buffers;
 
 /// <summary>
-/// Provides the same memory arena for every document in a result stream.
+/// An arena source that returns the same arena on every call. All documents of a result stream then
+/// live in that one arena and can share its memory.
 /// </summary>
 internal interface IFixedMemoryArenaSource : IMemoryArenaSource;

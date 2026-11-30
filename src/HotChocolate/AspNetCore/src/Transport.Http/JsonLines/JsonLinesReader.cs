@@ -18,6 +18,10 @@ namespace HotChocolate.Transport.Http;
 #endif
 
 #if FUSION
+/// <summary>
+/// Reads the JSON Lines response of a source schema. Every line of the response is a record that holds
+/// one GraphQL result, and the reader returns each record as a parsed document.
+/// </summary>
 internal sealed class JsonLinesReader(
     HttpResponseMessage message,
     IMemoryArenaSource arenaSource,
@@ -25,11 +29,16 @@ internal sealed class JsonLinesReader(
     SourceResultShapeSelector shapes)
     : IAsyncEnumerable<SourceResultDocument>
 {
-    // A record of at most this many bytes is parsed as a single span, a longer record is filled into
-    // the geometric data chunk schedule. The complete records of one read are copied into a single
-    // arena chunk when they span at most this many bytes.
+    /// <summary>
+    /// The longest record that a document keeps in one piece of memory. A longer record is spread over
+    /// several chunks.
+    /// </summary>
     private const int MaxSingleSpanRecordLength = 16 * 1024;
 
+    /// <summary>
+    /// The normal size of the scratch buffer, the pooled buffer that the response is read into. The
+    /// buffer doubles when a record does not fit.
+    /// </summary>
     private const int ScratchBufferLength = 16 * 1024;
 
     public async IAsyncEnumerator<SourceResultDocument> GetAsyncEnumerator(
@@ -40,26 +49,29 @@ internal sealed class JsonLinesReader(
             ? responseStream
             : new ReadTimeoutStream(responseStream, readTimeout);
 
-        // When all documents of the stream share one arena, the complete records of a read are copied
-        // into one arena chunk and parsed in place. Otherwise, each record is copied into the arena of
-        // its document.
+        // An arena is the memory that parsed documents live in. A batch response keeps all its results
+        // in the arena of one request, while a subscription gives every event an arena of its own.
         var sharesArena = arenaSource is IFixedMemoryArenaSource;
 
-        // The scratch buffer starts with the pending bytes of the partial record carried between reads.
+        // A read can stop in the middle of a record. The first pending bytes of the scratch buffer are
+        // that unfinished record, and the next read is placed behind them.
         byte[]? scratch = null;
         var pending = 0;
 
-        // A stream waits for its first bytes without a scratch buffer, a per-document stream waits that
-        // way for every record.
+        // True when the reader should not hold the scratch buffer while it waits for data. A source
+        // schema can take long to send its first bytes, and a subscription can pause between events.
         var waitsWithoutBuffer = true;
 
         try
         {
+            // Each round reads once, returns the records that are complete and keeps the rest of an
+            // unfinished record for the next round.
             while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                // A scratch buffer grown for a long record is given back once no partial record is pending.
+                // The buffer is empty. It goes back to the pool when the reader is about to wait for data,
+                // or when a long record made it grow, so the next read starts with the normal size.
                 if (pending == 0
                     && scratch is not null
                     && (waitsWithoutBuffer || scratch.Length > ScratchBufferLength))
@@ -70,15 +82,19 @@ internal sealed class JsonLinesReader(
 
                 if (pending == 0 && waitsWithoutBuffer)
                 {
-                    // The stream waits for data with a zero-byte read before it rents the scratch buffer.
+                    // This read asks for zero bytes. It takes nothing and returns once the response has
+                    // data or has ended, so a response that is not sending yet holds no buffer.
                     await stream.ReadAsync(Memory<byte>.Empty, cancellationToken).ConfigureAwait(false);
                 }
 
+                // After its first bytes a batch response is read directly, and the reader keeps its buffer
+                // until the response ends. A subscription waits again each time its buffer is empty.
                 waitsWithoutBuffer = !sharesArena;
                 scratch ??= ArrayPool<byte>.Shared.Rent(ScratchBufferLength);
 
                 if (pending == scratch.Length)
                 {
+                    // The buffer is full and the record has not ended yet, so the buffer doubles.
                     if (scratch.Length > Array.MaxLength / 2)
                     {
                         throw ThrowHelper.SourceResultDocumentTooLarge();
@@ -96,7 +112,7 @@ internal sealed class JsonLinesReader(
 
                 if (bytesRead == 0)
                 {
-                    // The pending bytes are the final record, which has no line terminator.
+                    // The response has ended. Bytes that are left are a last record without a line feed.
                     if (!IsWhitespaceOnly(scratch.AsSpan(0, pending)))
                     {
                         var finalDocument = CopyAndParse(
@@ -110,19 +126,26 @@ internal sealed class JsonLinesReader(
                 }
 
                 var length = pending + bytesRead;
+
+                // Only the new bytes are searched, the pending bytes are known to hold no line feed.
                 var lastNewline = scratch.AsSpan(pending, bytesRead).LastIndexOf((byte)'\n');
 
                 if (lastNewline < 0)
                 {
-                    // No record is complete yet, so the record continues in the scratch buffer.
+                    // The record has not ended yet. Its bytes stay in the buffer for the next read.
                     pending = length;
                     continue;
                 }
 
+                // The buffer holds complete records up to this position. Behind it starts a record that
+                // the next read continues.
                 var completeEnd = pending + lastNewline + 1;
 
+                // A batch response with at most 16 kB of complete records: they are copied into the arena
+                // in one step and each record is parsed where it lies. Anything else takes the path below.
                 if (sharesArena && completeEnd <= MaxSingleSpanRecordLength)
                 {
+                    // Blank lines in front are left out, so a read of only blank lines copies nothing.
                     var blockStart = SkipBlankLines(scratch.AsSpan(0, completeEnd));
                     var arena = arenaSource.GetNextArena();
                     var block = default(MemorySegment);
@@ -133,6 +156,7 @@ internal sealed class JsonLinesReader(
                         scratch.AsSpan(blockStart, completeEnd - blockStart).CopyTo(block.Span);
                     }
 
+                    // The start of the next record moves to the front of the buffer.
                     pending = length - completeEnd;
                     scratch.AsSpan(completeEnd, pending).CopyTo(scratch);
 
@@ -154,6 +178,8 @@ internal sealed class JsonLinesReader(
                     continue;
                 }
 
+                // Every record is copied on its own into the arena of its document. The first line feed
+                // is in the new bytes, so the search for it starts behind the pending bytes.
                 var recordStart = 0;
                 var searchStart = pending;
 
@@ -175,6 +201,7 @@ internal sealed class JsonLinesReader(
                     searchStart = recordStart;
                 }
 
+                // The start of the next record moves to the front of the buffer.
                 pending = length - completeEnd;
                 scratch.AsSpan(completeEnd, pending).CopyTo(scratch);
             }
@@ -188,6 +215,9 @@ internal sealed class JsonLinesReader(
         }
     }
 
+    /// <summary>
+    /// Parses a record that already lies in the arena, without copying it.
+    /// </summary>
     private static SourceResultDocument ParseInPlace(
         IMemoryArena arena,
         MemorySegment block,
@@ -206,6 +236,9 @@ internal sealed class JsonLinesReader(
             shapes.GetShape(record.Span));
     }
 
+    /// <summary>
+    /// Copies a record into the arena and parses the copy.
+    /// </summary>
     private static SourceResultDocument CopyAndParse(
         IMemoryArena arena,
         ReadOnlySpan<byte> record,
@@ -216,6 +249,7 @@ internal sealed class JsonLinesReader(
 
         if (length > 0 && length <= MaxSingleSpanRecordLength)
         {
+            // A short record is kept in one piece.
             var buffer = arena.Rent(length);
             record.CopyTo(buffer.Span);
 
@@ -230,6 +264,8 @@ internal sealed class JsonLinesReader(
                 shape);
         }
 
+        // A long record is spread over chunks that grow in size (1 kB, 2 kB, 4 kB and so on). This is
+        // the layout a document expects, because it finds a value by its chunk and its position there.
         var chunks = arena.RentSegmentTable(64);
         var chunkIndex = 0;
         var chunkSize = SourceResultDocument.GetDataChunkSize(chunkIndex);
@@ -248,6 +284,7 @@ internal sealed class JsonLinesReader(
 
             if (currentChunkPosition == chunkSize)
             {
+                // The chunk is full, so the copy goes on in the next chunk.
                 if (chunkIndex + 1 >= SourceResultDocument.DataMaxChunks)
                 {
                     throw ThrowHelper.SourceResultDocumentTooLarge();
@@ -273,8 +310,10 @@ internal sealed class JsonLinesReader(
             shape);
     }
 
-    // Returns the start of the first line that is not whitespace-only, or the length of the span when
-    // every line is whitespace-only.
+    /// <summary>
+    /// Gets the position of the first line that holds more than whitespace, or the length of
+    /// <paramref name="span"/> when every line is blank.
+    /// </summary>
     private static int SkipBlankLines(ReadOnlySpan<byte> span)
     {
         var lineStart = 0;
