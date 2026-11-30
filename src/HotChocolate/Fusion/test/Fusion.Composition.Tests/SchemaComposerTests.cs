@@ -321,6 +321,49 @@ public sealed class SchemaComposerTests
     }
 
     [Fact]
+    public void Compose_Should_Fail_When_TheIsFieldSelectionIsOnlyAContextPath()
+    {
+        // arrange
+        var log = new CompositionLog();
+        var composer = new SchemaComposer(
+            [
+                new SourceSchemaText(
+                    "A",
+                    """
+                    type Query {
+                        tenantById(tenant: ID! @is(field: "$tenantContext.id")): Tenant @lookup
+                    }
+
+                    type Tenant @context(name: "tenantContext") {
+                        id: ID!
+                    }
+                    """)
+            ],
+            new SchemaComposerOptions(),
+            log);
+
+        // act
+        var result = composer.Compose();
+
+        // assert
+        Assert.True(result.IsFailure);
+        log.Select(e => e.ToString()).MatchInlineSnapshots(
+        [
+            """
+            {
+                "message": "The @is directive on argument 'Query.tenantById(tenant:)' in schema 'A' contains a context path. A context path is only allowed in the 'field' argument of the @require directive.",
+                "code": "IS_FIELDS_HAS_CONTEXT_PATH",
+                "severity": "Error",
+                "coordinate": "Query.tenantById(tenant:)",
+                "member": "is",
+                "schema": "A",
+                "extensions": {}
+            }
+            """
+        ]);
+    }
+
+    [Fact]
     public void Compose_Should_Fail_When_NodeResolutionIsInvalid()
     {
         // arrange

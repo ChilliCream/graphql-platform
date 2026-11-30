@@ -263,6 +263,11 @@ internal static class MutableOutputFieldDefinitionExtensions
                 ? selectionSets[0]
                 : new MergeSelectionSetRewriter(schema).Merge(selectionSets, fieldType);
 
+            if (mergedSelectionSet.Selections.Count == 0)
+            {
+                return string.Empty;
+            }
+
             return mergedSelectionSet.ToString(indented: false).AsSpan()[2..^2].ToString();
         }
 
