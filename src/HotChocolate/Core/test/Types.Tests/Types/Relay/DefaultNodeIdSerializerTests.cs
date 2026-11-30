@@ -926,7 +926,7 @@ public class DefaultNodeIdSerializerTests
     }
 
     [Fact]
-    public void Parse_Throws_NodeIdInvalidFormatException_When_ValueSerializer_FailsToParse()
+    public void Parse_Should_ThrowNodeIdInvalidFormatException_When_ValueSerializerFailsToParse()
     {
         var serializer = CreateSerializer(new Int32NodeIdValueSerializer());
         var formattedId = Convert.ToBase64String("Product:not-an-int"u8);
@@ -938,7 +938,7 @@ public class DefaultNodeIdSerializerTests
     }
 
     [Fact]
-    public void Parse_Throws_NodeIdMissingSerializerException_When_NoSerializerRegistered()
+    public void Parse_Should_ThrowNodeIdMissingSerializerException_When_NoSerializerIsRegistered()
     {
         var serializer = CreateSerializer(new StringNodeIdValueSerializer());
         var formattedId = Convert.ToBase64String("Product:123"u8);
