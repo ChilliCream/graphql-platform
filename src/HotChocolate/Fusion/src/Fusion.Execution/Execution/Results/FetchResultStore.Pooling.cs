@@ -179,6 +179,17 @@ internal sealed partial class FetchResultStore
             ReturnPooled(ref _collectMemoCursors);
         }
 
+        // drop the entity reuse cursor buffers if a wide lookup made them grow
+        if (_reuseTargetCursors.Length > maxCollectTargetRetainLength)
+        {
+            ReturnPooled(ref _reuseTargetCursors);
+        }
+
+        if (_reuseProducerCursors.Length > maxCollectTargetRetainLength)
+        {
+            ReturnPooled(ref _reuseProducerCursors);
+        }
+
         // clear the entity reuse buffers to unroot the result document and the plan;
         // drop them if a wide lookup made them grow.
         TrimOrClearPooled(ref _reuseTargetObjects, maxCollectTargetRetainLength);
@@ -197,6 +208,7 @@ internal sealed partial class FetchResultStore
 
         // drop dedup tables that a lookup with many targets made grow
         _variableDedupTable.Trim(maxCollectTargetRetainLength * 4);
+        _producerDedupTable?.Trim(maxCollectTargetRetainLength * 4);
         _leafKeyDedupTable?.Trim(maxCollectTargetRetainLength * 4);
 
         // drop the leaf value buffer if a wide lookup selection made it grow
@@ -209,6 +221,7 @@ internal sealed partial class FetchResultStore
         TrimOrClear(ref _seenPaths, maxDictionaryRetainCapacity, ReferenceEqualityComparer.Instance);
 
         // null out per-request references
+        _targetPathSource = null;
         _result = default!;
         _valueCompletion.Clean();
         _schema = default!;
