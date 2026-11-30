@@ -1,5 +1,6 @@
 #nullable disable
 
+using System.Buffers;
 using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
@@ -7,6 +8,7 @@ using HotChocolate.Language;
 using HotChocolate.Properties;
 using HotChocolate.Types;
 using HotChocolate.Types.Descriptors;
+using HotChocolate.Types.Relay;
 using static HotChocolate.Properties.TypeResources;
 
 namespace HotChocolate.Utilities;
@@ -542,6 +544,9 @@ internal static class ThrowHelper
 
     public static InvalidOperationException FieldBase_Sealed()
         => new(ThrowHelper_FieldBase_Sealed);
+
+    public static IdSerializationException LegacyNodeIdSerializer_IdTooLong(string formattedId)
+        => new(IdSerializer_UnableToDecode, OperationStatus.InvalidData, formattedId);
 
     public static InvalidOperationException NodeResolver_ArgumentTypeMissing()
         => new(ThrowHelper_NodeResolver_ArgumentTypeMissing);

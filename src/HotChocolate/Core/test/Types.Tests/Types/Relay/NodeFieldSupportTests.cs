@@ -1,3 +1,4 @@
+using System.Text;
 using HotChocolate.Execution;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -365,6 +366,38 @@ public class NodeFieldSupportTests
 
         // assert
         result.MatchSnapshot();
+    }
+
+    [Fact]
+    public async Task Node_Should_ReportFirst128TypeNameCharacters_When_TypeHasNoNodeResolver()
+    {
+        // arrange
+        var executor =
+            await new ServiceCollection()
+                .AddGraphQLServer()
+                .AddGlobalObjectIdentification()
+                .AddQueryType<Foo>()
+                .AddObjectType<Bar>(d => d
+                    .ImplementsNode()
+                    .IdField(t => t.Id)
+                    .ResolveNodeWith<BarResolver>(t => t.GetBarAsync(null!)))
+                .BuildRequestExecutorAsync(
+                    cancellationToken: TestContext.Current.CancellationToken);
+        var id = Convert.ToBase64String(Encoding.UTF8.GetBytes(new string('A', 200) + ":123"));
+
+        // act
+        var result = await executor.ExecuteAsync(
+            OperationRequestBuilder.New()
+                .SetDocument("query($id: ID!) { node(id: $id) { id } }")
+                .SetVariableValues(new Dictionary<string, object?> { ["id"] = id })
+                .Build(),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        var error = Assert.Single(result.ExpectOperationResult().Errors);
+        Assert.Equal(
+            "There is no node resolver registered for type `" + new string('A', 128) + "...`.",
+            error.Message);
     }
 
     public class Foo

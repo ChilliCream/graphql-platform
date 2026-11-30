@@ -3,6 +3,7 @@ using System.Net;
 using HotChocolate.Collections.Immutable;
 using HotChocolate.CostAnalysis;
 using HotChocolate.Execution;
+using HotChocolate.Execution.Relay;
 using HotChocolate.Fusion.Execution.CostAnalysis;
 using HotChocolate.Fusion.Properties;
 
@@ -148,6 +149,6 @@ internal static class ErrorHelper
     public static IError InvalidNodeIdFormat(string originalValue)
         => ErrorBuilder.New()
             .SetMessage(FusionExecutionResources.NodeFieldExecutionNode_InvalidNodeIdFormat)
-            .SetExtension("originalValue", originalValue)
+            .SetExtension("originalValue", NodeIdErrorHelper.ShortenReportedValue(originalValue))
             .Build();
 }
