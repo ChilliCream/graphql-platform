@@ -1,3 +1,4 @@
+using HotChocolate.Language;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Validation;
@@ -180,5 +181,179 @@ public class MaxDepthRuleTests : DocumentValidatorVisitorTestBase
                     }
                 }
             ");
+    }
+
+    [Fact]
+    public void Validate_Should_ReportMaxDepthOverflow_When_LaterSpreadOfFragmentExceedsLimit()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            {                        # {
+              human {                #   human {
+                ...b                 #     relatives {
+                ...a                 #       name
+              }                      #     }
+            }                        #     relatives {
+                                     #       relatives {
+            fragment a on Human {    #         name
+              relatives {            #       }
+                ...b                 #     }
+              }                      #   }
+            }                        # }
+
+            fragment b on Human {
+              relatives {
+                name
+              }
+            }
+            """);
+
+        var context = ValidationUtils.CreateContext();
+        context.Prepare(document);
+
+        // act
+        Rule.Validate(context, document);
+
+        // assert
+        var error = Assert.Single(context.Errors);
+        Assert.Equal(
+            "The GraphQL document has an execution depth of 4 "
+            + "which exceeds the max allowed execution depth of 3.",
+            error.Message);
+    }
+
+    [Fact]
+    public void Validate_Should_Succeed_When_FragmentIsSpreadTwiceWithinLimit()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            {                        # {
+              human {                #   human {
+                ...b                 #     name
+                ...a                 #     relatives {
+              }                      #       name
+            }                        #     }
+                                     #   }
+            fragment a on Human {    # }
+              relatives {
+                ...b
+              }
+            }
+
+            fragment b on Human {
+              name
+            }
+            """);
+
+        var context = ValidationUtils.CreateContext();
+        context.Prepare(document);
+
+        // act
+        Rule.Validate(context, document);
+
+        // assert
+        Assert.Empty(context.Errors);
+    }
+
+    [Fact]
+    public void Validate_Should_ReportMaxDepthOverflow_When_FragmentFollowsDeeperSelection()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            {                        # {
+              human {                #   human {
+                relatives {          #     relatives {
+                  relatives {        #       relatives {
+                    relatives {      #         relatives {
+                      name           #           name
+                    }                #         }
+                  }                  #       }
+                }                    #     }
+                ...a                 #     name
+                relatives {          #     relatives {
+                  ...a               #       name
+                }                    #     }
+              }                      #   }
+            }                        # }
+
+            fragment a on Human {
+              name
+            }
+            """);
+
+        var context = ValidationUtils.CreateContext();
+        context.Prepare(document);
+
+        // act
+        Rule.Validate(context, document);
+
+        // assert
+        var error = Assert.Single(context.Errors);
+        Assert.Equal(
+            "The GraphQL document has an execution depth of 5 "
+            + "which exceeds the max allowed execution depth of 3.",
+            error.Message);
+    }
+
+    [Fact]
+    public void Validate_Should_Succeed_When_FragmentsFormCycle()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            {
+              human {
+                ...a
+              }
+            }
+
+            fragment a on Human {
+              relatives {
+                ...b
+              }
+            }
+
+            fragment b on Human {
+              relatives {
+                ...a
+              }
+            }
+            """);
+
+        var context = ValidationUtils.CreateContext();
+        context.Prepare(document);
+
+        // act
+        Rule.Validate(context, document);
+
+        // assert
+        Assert.Empty(context.Errors);
+        Assert.False(context.FatalErrorDetected);
+    }
+
+    [Fact]
+    public void Validate_Should_Succeed_When_SpreadFragmentIsUnknown()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            {
+              human {
+                ...missing
+              }
+            }
+            """);
+
+        var context = ValidationUtils.CreateContext();
+        context.Prepare(document);
+
+        // act
+        Rule.Validate(context, document);
+
+        // assert
+        Assert.Empty(context.Errors);
     }
 }

@@ -114,6 +114,11 @@ public sealed class DocumentValidatorContext : IDocumentValidatorContext
 
     public FieldDepthCycleTracker FieldDepth { get; } = new();
 
+    /// <summary>
+    /// Gets the number of field levels that each measured fragment adds below its spreads.
+    /// </summary>
+    internal Dictionary<string, int> FragmentDepths { get; } = new(StringComparer.Ordinal);
+
     public IList<FieldInfo> RentFieldInfoList()
     {
         var buffer = _buffers.Peek();
@@ -171,6 +176,7 @@ public sealed class DocumentValidatorContext : IDocumentValidatorContext
         NextFieldPairs.Clear();
         ProcessedFieldPairs.Clear();
         FieldDepth.Reset();
+        FragmentDepths.Clear();
         UnexpectedErrorsDetected = false;
         FatalErrorDetected = false;
         Count = 0;
