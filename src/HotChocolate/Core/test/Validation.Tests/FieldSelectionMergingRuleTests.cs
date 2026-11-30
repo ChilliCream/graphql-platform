@@ -1,4 +1,6 @@
+using System.Collections;
 using HotChocolate.Language;
+using HotChocolate.Language.Visitors;
 using HotChocolate.Types;
 using HotChocolate.Validation.Rules;
 using Microsoft.Extensions.DependencyInjection;
@@ -1847,6 +1849,132 @@ public class FieldSelectionMergingRuleTests
         Assert.Empty(result.Errors);
     }
 
+    [Fact]
+    public void Validate_Should_NotReadListItemsPerSpread_When_FragmentIsSpreadBelowManyFields()
+    {
+        // arrange
+        static string Build(int count)
+        {
+            var fields = string.Concat(
+                Enumerable.Range(0, count).Select(i => $$"""a{{i}}: arguments { ...list } """));
+
+            return
+                $$"""
+                { {{fields}} }
+
+                fragment list on Arguments {
+                    booleanListArgField(booleanListArg: [true, false, true])
+                }
+                """;
+        }
+
+        // act
+        var (readsWithTwo, errorsWithTwo) = CountListItemReads(Build(count: 2));
+        var (readsWithTwenty, errorsWithTwenty) = CountListItemReads(Build(count: 20));
+
+        // assert
+        Assert.Empty(errorsWithTwo);
+        Assert.Empty(errorsWithTwenty);
+        Assert.Equal(readsWithTwo, readsWithTwenty);
+    }
+
+    [Fact]
+    public void Validate_Should_NotReadListItemsPerLevel_When_FieldIsNestedBelowManyFields()
+    {
+        // arrange
+        static string Build(int depth)
+        {
+            var opening = string.Concat(Enumerable.Repeat("{ relatives ", depth));
+            var closing = string.Concat(Enumerable.Repeat("} ", depth));
+
+            return
+                $$"""
+                { human {{opening}} { name(filter: [true, false, true]) } {{closing}} }
+                """;
+        }
+
+        // act
+        var (readsWithTwo, errorsWithTwo) = CountListItemReads(Build(depth: 2));
+        var (readsWithTwenty, errorsWithTwenty) = CountListItemReads(Build(depth: 20));
+
+        // assert
+        Assert.Empty(errorsWithTwo);
+        Assert.Empty(errorsWithTwenty);
+        Assert.Equal(readsWithTwo, readsWithTwenty);
+    }
+
+    [Fact]
+    public void Validate_Should_NotReadListItemsPerOperation_When_OperationsSelectTheSameField()
+    {
+        // arrange
+        static string Build(int count)
+        {
+            const string selection =
+                "{ arguments { booleanListArgField(booleanListArg: [true, false, true]) } }";
+
+            return string.Concat(
+                Enumerable.Range(0, count).Select(i => $"query q{i} {selection}\n"));
+        }
+
+        // act
+        var (readsWithTwo, errorsWithTwo) = CountListItemReads(Build(count: 2));
+        var (readsWithTwenty, errorsWithTwenty) = CountListItemReads(Build(count: 20));
+
+        // assert
+        Assert.Empty(errorsWithTwo);
+        Assert.Empty(errorsWithTwenty);
+        Assert.Equal(readsWithTwo, readsWithTwenty);
+    }
+
+    [Fact]
+    public void Validate_Should_ReportConflictOnce_When_FragmentIsSpreadBelowManyFields()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            {
+                a: dog { ...D }
+                b: dog { ...D }
+                c: dog { ...D }
+                d: dog { ...D }
+            }
+
+            fragment D on Dog {
+                name
+                name: nickname
+            }
+            """);
+        var context = ValidationUtils.CreateContext(document);
+
+        // act
+        s_rule.Validate(context, document);
+
+        // assert
+        Assert.Equal(
+            "Fields `nickname` conflict because they return conflicting types `String!` "
+            + "and `String`. Use different aliases on the fields to fetch both if this was "
+            + "intentional.",
+            Assert.Single(context.Errors).Message);
+    }
+
+    [Fact]
+    public void Validate_Should_NotReportError_When_OperationsSelectEqualFields()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            query q0 { arguments { booleanListArgField(booleanListArg: [true, false]) } }
+            query q1 { arguments { booleanListArgField(booleanListArg: [true, false]) } }
+            """);
+        var context = ValidationUtils.CreateContext(document);
+
+        // act
+        s_rule.Validate(context, document);
+
+        // assert
+        Assert.Empty(context.Errors);
+    }
+
     private static readonly OverlappingFieldsCanBeMergedRule s_covariantRule =
         new(
             maxAllowedFieldMergeComparisons: 100_000,
@@ -1892,4 +2020,63 @@ public class FieldSelectionMergingRuleTests
                 """)
             .Use(_ => _ => default)
             .Create();
+
+    private static readonly OverlappingFieldsCanBeMergedRule s_rule =
+        new(
+            maxAllowedFieldMergeComparisons: 100_000,
+            enableCovariantFieldMerging: false);
+
+    private static (int Reads, IReadOnlyList<IError> Errors) CountListItemReads(string source)
+    {
+        var document = Utf8GraphQLParser.Parse(source);
+        var countingLists = new List<CountingList>();
+        var rewriter = SyntaxRewriter.Create(
+            node =>
+            {
+                if (node is ListValueNode list)
+                {
+                    var items = new CountingList(list.Items);
+                    countingLists.Add(items);
+
+                    return new ListValueNode(list.Location, items);
+                }
+
+                return node;
+            });
+        var rewritten = rewriter.Rewrite(document)!;
+        var context = ValidationUtils.CreateContext(rewritten);
+
+        s_rule.Validate(context, rewritten);
+
+        return (countingLists.Sum(t => t.Reads), context.Errors);
+    }
+
+    private sealed class CountingList(IReadOnlyList<IValueNode> items)
+        : IReadOnlyList<IValueNode>
+    {
+        public int Reads { get; private set; }
+
+        public int Count => items.Count;
+
+        public IValueNode this[int index]
+        {
+            get
+            {
+                Reads++;
+
+                return items[index];
+            }
+        }
+
+        public IEnumerator<IValueNode> GetEnumerator()
+        {
+            foreach (var item in items)
+            {
+                Reads++;
+                yield return item;
+            }
+        }
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+    }
 }
