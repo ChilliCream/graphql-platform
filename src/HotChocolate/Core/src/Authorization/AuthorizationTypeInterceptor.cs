@@ -161,7 +161,10 @@ internal sealed partial class AuthorizationTypeInterceptor : TypeInterceptor
             }
 
             type.TypeDef.ContextData[NodeResolver] =
-                new NodeResolverInfo(nodeResolverInfo.QueryField, pipeline);
+                new NodeResolverInfo(
+                    nodeResolverInfo.QueryField,
+                    pipeline,
+                    nodeResolverInfo.Directives);
         }
     }
 
