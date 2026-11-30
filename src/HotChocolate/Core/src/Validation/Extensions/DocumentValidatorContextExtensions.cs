@@ -24,4 +24,10 @@ internal static class DocumentValidatorContextExtensions
 
         return segment;
     }
+
+    public static bool TryPayForRepeatedWalk(
+        this IDocumentValidatorContext context,
+        FragmentDefinitionNode fragment)
+        => context is not DocumentValidatorContext validatorContext
+            || validatorContext.TryPayForRepeatedWalk(fragment);
 }

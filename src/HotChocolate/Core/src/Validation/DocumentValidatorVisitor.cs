@@ -31,6 +31,11 @@ public class DocumentValidatorVisitor : SyntaxWalker<IDocumentValidatorContext>
         if (node.Kind == SyntaxKind.OperationDefinition)
         {
             context.VisitedFragments.Clear();
+
+            if (context is DocumentValidatorContext validatorContext)
+            {
+                validatorContext.ResetForNextOperation();
+            }
         }
         context.Path.Pop();
         return context;
@@ -66,6 +71,13 @@ public class DocumentValidatorVisitor : SyntaxWalker<IDocumentValidatorContext>
             out var fragment) &&
             context.VisitedFragments.Add(fragment.Name.Value))
         {
+            if (!context.TryPayForRepeatedWalk(fragment))
+            {
+                context.ReportMaxRepeatedFragmentNodesOverflow(node);
+
+                return Break;
+            }
+
             if (Visit(fragment, node, context).IsBreak())
             {
                 return Break;

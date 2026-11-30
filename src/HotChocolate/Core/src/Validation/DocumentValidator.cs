@@ -17,6 +17,7 @@ public sealed class DocumentValidator : IDocumentValidator
     private readonly IDocumentValidatorRule[] _nonCacheableRules;
     private readonly IValidationResultAggregator[] _aggregators;
     private readonly int _maxAllowedErrors;
+    private readonly int _maxAllowedRepeatedFragmentNodes;
 
     /// <summary>
     /// Creates a new instance of <see cref="DocumentValidator"/>.
@@ -54,6 +55,9 @@ public sealed class DocumentValidator : IDocumentValidator
         _nonCacheableRules = _allRules.Where(t => !t.IsCacheable).ToArray();
         _aggregators = resultAggregators.ToArray();
         _maxAllowedErrors = errorOptions.MaxAllowedErrors;
+        _maxAllowedRepeatedFragmentNodes = errorOptions is ValidationOptions validationOptions
+            ? validationOptions.MaxAllowedRepeatedFragmentNodes
+            : new ValidationOptions().MaxAllowedRepeatedFragmentNodes;
     }
 
     /// <inheritdoc />
@@ -111,6 +115,8 @@ public sealed class DocumentValidator : IDocumentValidator
                 {
                     break;
                 }
+
+                context.ResetForNextRule();
             }
 
             if (_aggregators.Length == 0)
@@ -193,5 +199,6 @@ public sealed class DocumentValidator : IDocumentValidator
 
         context.MaxAllowedErrors = _maxAllowedErrors;
         context.ContextData = contextData;
+        context.SetMaxAllowedRepeatedFragmentNodes(_maxAllowedRepeatedFragmentNodes);
     }
 }

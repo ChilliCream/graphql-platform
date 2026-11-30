@@ -96,4 +96,33 @@ public class OperationDocumentHelperTests
         var error = await Assert.ThrowsAsync<CodeGeneratorException>(Error);
         error.Message.MatchSnapshot();
     }
+
+    [Fact]
+    public async Task
+        CreateOperationDocuments_Should_ReturnOperations_When_OperationsShareLargeFragment()
+    {
+        // arrange
+        const int fragmentFieldCount = 1_000;
+        const int operationCount = 50;
+        var schema =
+            SchemaHelper.Load(
+                [new(Parse(Open("simple.schema.graphql")))]);
+
+        var fragmentFields =
+            string.Join(
+                ' ',
+                Enumerable.Range(0, fragmentFieldCount).Select(i => $"a{i}: __typename"));
+        var fragment = Parse($"fragment F on Query {{ {fragmentFields} }}");
+        var operations = Parse(
+            string.Join(
+                '\n',
+                Enumerable.Range(0, operationCount).Select(i => $"query Q{i} {{ ...F }}")));
+        List<DocumentNode> documents = [fragment, operations];
+
+        // act
+        var result = await CreateOperationDocumentsAsync(documents, schema);
+
+        // assert
+        Assert.Equal(50, result.Operations.Count);
+    }
 }
