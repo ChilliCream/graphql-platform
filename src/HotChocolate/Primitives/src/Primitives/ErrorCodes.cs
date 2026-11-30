@@ -466,6 +466,11 @@ public static class ErrorCodes
         /// The maximum allowed number of selections was exceeded.
         /// </summary>
         public const string MaxSelectionCountOverflow = "HC0139";
+
+        /// <summary>
+        /// The maximum allowed number of repeated fragment nodes was exceeded.
+        /// </summary>
+        public const string MaxRepeatedFragmentNodesOverflow = "HC0143";
     }
 
     /// <summary>
