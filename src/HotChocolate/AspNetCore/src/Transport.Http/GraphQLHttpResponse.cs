@@ -33,12 +33,14 @@ public sealed class GraphQLHttpResponse : IDisposable
     private const string JsonLineUtf8ContentType = $"{ContentType.JsonLine}; charset={Utf8}";
     private const int MaxSingleSpanResponseLength = 16 * 1024;
 
+    // The options for reading a small result that declares its length. Its body is short, so the reader
+    // reads it directly and does not first wait for data with an empty read.
     private static readonly StreamPipeReaderOptions s_options = new(
         pool: MemoryPool<byte>.Shared,
         bufferSize: 4096,
         minimumReadSize: 1,
         leaveOpen: true,
-        useZeroByteReads: true);
+        useZeroByteReads: false);
 #endif
     private readonly HttpResponseMessage _message;
 
