@@ -227,6 +227,18 @@ builder
     .AddApolloFederation(o => o.MaxAllowedRepresentations = 20_000);
 ```
 
+## Repeated Variable References
+
+An argument can reference the same variable more than once, for example `#!graphql products: [$product $product $product]`. Every reference inserts the whole value of the variable into the argument. The first reference to each variable is free. Each further reference to a variable whose value is a list or an object, whatever the variable's type, is counted by the value nodes of that value, where every value in it, lists and objects included, is one node. References to a variable whose value is a scalar or `null`, or that has no value, are not counted.
+
+A field whose argument adds more than **100,000** value nodes this way returns an error with the error code `HC0144`:
+
+```csharp
+builder
+    .AddGraphQL()
+    .ModifyRequestOptions(o => o.MaxAllowedRepeatedVariableNodes = 200_000);
+```
+
 # Next Steps
 
 - **Need cost analysis?** See [Cost Analysis](./cost-analysis.md).
