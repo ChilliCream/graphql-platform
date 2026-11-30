@@ -182,4 +182,25 @@ public sealed class ValidationOptions
             field = value;
         }
     } = 1_000;
+
+    /// <summary>
+    /// <para>
+    /// The maximum number of fragment syntax nodes a validation rule may walk again for further
+    /// operations of a document. A document that exceeds it is rejected.
+    /// </para>
+    /// <para>Default: <c>100,000</c></para>
+    /// </summary>
+    public int MaxAllowedRepeatedFragmentNodes
+    {
+        get;
+        set
+        {
+            if (value < 1)
+            {
+                value = 100_000;
+            }
+
+            field = value;
+        }
+    } = 100_000;
 }

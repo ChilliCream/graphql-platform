@@ -75,6 +75,10 @@ builder
 
 Each time a visitor enters a fragment spread counts as one visit. Queries with deeply nested or repeated fragment spreads can cause exponential visitor work. An operation that exceeds the limit is rejected with the error code `HC0137`. The total number of fragment visits per operation is capped at **1,000** by default.
 
+## Repeated Fragment Nodes
+
+Each validation rule walks a fragment once for every operation of the document that spreads it. The fragment nodes a rule walks again for further operations are capped at **100,000** by default. A document that exceeds the limit is rejected with the error code `HC0143`.
+
 ## Field Merge Comparisons
 
 The overlapping-fields-can-be-merged rule caps comparison work at 100,000 by default. No configuration is needed for most gateways. The default protects against fragment expansion bombs.

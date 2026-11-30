@@ -92,6 +92,19 @@ builder
     });
 ```
 
+## Repeated Fragment Nodes
+
+Each validation rule walks a fragment once for every operation of the document that spreads it. Hot Chocolate caps the fragment nodes a rule walks again for further operations at **100,000** by default. A document that exceeds the limit is rejected with the error code `HC0143`:
+
+```csharp
+builder
+    .AddGraphQL()
+    .ModifyValidationOptions(o =>
+    {
+        o.MaxAllowedRepeatedFragmentNodes = 100_000;
+    });
+```
+
 ## Field Merge Comparisons
 
 The "overlapping fields can be merged" validation rule checks that fields with the same response name have compatible types and arguments. On adversarial inputs with deeply nested fragments, this check can become expensive.

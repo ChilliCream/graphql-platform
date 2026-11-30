@@ -732,6 +732,19 @@ internal static class ErrorHelper
                     .Build());
         }
 
+        public void ReportMaxRepeatedFragmentNodesOverflow(ISyntaxNode spread)
+        {
+            context.FatalErrorDetected = true;
+
+            context.ReportError(
+                ErrorBuilder.New()
+                    .SetMessage("Maximum allowed repeated fragment nodes were exceeded.")
+                    .SetCode(ErrorCodes.Validation.MaxRepeatedFragmentNodesOverflow)
+                    .AddLocation(spread)
+                    .SetPath(context.CreateErrorPath())
+                    .Build());
+        }
+
         public void ReportMaxSelectionSetDepthOverflow(ISyntaxNode node, int maxAllowedSelectionSetDepth)
         {
             context.FatalErrorDetected = true;

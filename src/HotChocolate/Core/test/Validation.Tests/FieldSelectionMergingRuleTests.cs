@@ -1,6 +1,7 @@
 using HotChocolate.Language;
 using HotChocolate.Types;
 using HotChocolate.Validation.Rules;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Validation;
 
@@ -1725,6 +1726,125 @@ public class FieldSelectionMergingRuleTests
             "Fields `scalar` conflict because they return conflicting types `Int` and `String`. "
             + "Use different aliases on the fields to fetch both if this was intentional.",
             Assert.Single(context.Errors).Message);
+    }
+
+    [Fact]
+    public void Validate_Should_RejectDocument_When_OperationsShareRootFragmentWithLargeList()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            query q0 { ...F }
+            query q1 { ...F }
+            query q2 { ...F }
+            fragment F on Query {
+                arguments {
+                    booleanListArgField(booleanListArg: [
+                        true true true true true true true true true true
+                        true true true true true true true true true true
+                    ])
+                }
+            }
+            """);
+
+        var validator = DocumentValidatorBuilder.New()
+            .AddFieldRules()
+            .ModifyOptions(o => o.MaxAllowedRepeatedFragmentNodes = 50)
+            .Build();
+
+        // act
+        var result = validator.Validate(ValidationUtils.CreateSchema(), document);
+
+        // assert
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("Maximum allowed repeated fragment nodes were exceeded.", error.Message);
+        Assert.Equal("HC0143", error.Code);
+    }
+
+    [Fact]
+    public void Validate_Should_RejectDocument_When_OperationsShareFragmentBelowField()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            query q0 { dog { ...D } }
+            query q1 { dog { ...D } }
+            query q2 { dog { ...D } }
+            fragment D on Dog { name nickname barkVolume }
+            """);
+
+        var validator = DocumentValidatorBuilder.New()
+            .AddFieldRules()
+            .ModifyOptions(o => o.MaxAllowedRepeatedFragmentNodes = 15)
+            .Build();
+
+        // act
+        var result = validator.Validate(ValidationUtils.CreateSchema(), document);
+
+        // assert
+        Assert.Single(result.Errors).MatchInlineSnapshot(
+            """
+            {
+              "message": "Maximum allowed repeated fragment nodes were exceeded.",
+              "locations": [
+                {
+                  "line": 3,
+                  "column": 18
+                }
+              ],
+              "extensions": {
+                "code": "HC0143"
+              }
+            }
+            """);
+    }
+
+    [Fact]
+    public void Validate_Should_ReportOnlyOverflow_When_OverflowingOperationHasConflict()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            query q0 { dog { ...D } }
+            query q1 { dog { ...D } }
+            query q2 { dog { x: name x: barkVolume } other: dog { ...D } }
+            fragment D on Dog { name nickname barkVolume }
+            """);
+
+        var validator = DocumentValidatorBuilder.New()
+            .AddFieldRules()
+            .ModifyOptions(o => o.MaxAllowedRepeatedFragmentNodes = 15)
+            .Build();
+
+        // act
+        var result = validator.Validate(ValidationUtils.CreateSchema(), document);
+
+        // assert
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("Maximum allowed repeated fragment nodes were exceeded.", error.Message);
+        Assert.Equal("HC0143", error.Code);
+    }
+
+    [Fact]
+    public void Validate_Should_AcceptDocument_When_OneOperationCollectsFragmentBelowSeveralFields()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            { a: dog { ...D } b: dog { ...D } c: dog { ...D } }
+            fragment D on Dog { name nickname barkVolume }
+            """);
+
+        var validator = DocumentValidatorBuilder.New()
+            .AddFieldRules()
+            .ModifyOptions(o => o.MaxAllowedRepeatedFragmentNodes = 15)
+            .Build();
+
+        // act
+        var result = validator.Validate(ValidationUtils.CreateSchema(), document);
+
+        // assert
+        Assert.Empty(result.Errors);
     }
 
     private static readonly OverlappingFieldsCanBeMergedRule s_covariantRule =
