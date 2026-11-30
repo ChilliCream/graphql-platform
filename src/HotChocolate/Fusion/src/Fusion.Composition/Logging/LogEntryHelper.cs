@@ -3,6 +3,7 @@ using HotChocolate.Language;
 using HotChocolate.Types;
 using HotChocolate.Types.Mutable;
 using static HotChocolate.Fusion.Properties.CompositionResources;
+using ValidationLogEntry = HotChocolate.Logging.LogEntry;
 
 namespace HotChocolate.Fusion.Logging;
 
@@ -1017,6 +1018,29 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(field)
             .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry InvalidMergedGraphQL(
+        ValidationLogEntry validationLogEntry,
+        MutableSchemaDefinition schema)
+    {
+        const string specifiedBy =
+            "https://graphql.github.io/graphql-federation-spec/draft/#sec-Invalid-Merged-GraphQL";
+
+        return LogEntryBuilder.New()
+            .SetMessage(LogEntryHelper_InvalidMergedGraphQL, validationLogEntry.Message)
+            .SetCode(LogEntryCodes.InvalidMergedGraphQL)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(validationLogEntry.Coordinate)
+            .SetTypeSystemMember(validationLogEntry.TypeSystemMember)
+            .SetSchema(schema)
+            .SetExtensions(
+                ImmutableDictionary<string, object?>.Empty
+                    .Add(
+                        "schemaValidation",
+                        validationLogEntry.Extensions.SetItem("code", validationLogEntry.Code))
+                    .Add("specifiedBy", specifiedBy))
             .Build();
     }
 

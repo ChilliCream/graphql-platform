@@ -217,7 +217,8 @@ internal static class CompositeSchemaBuilder
             directiveDefinitions.ToImmutable(),
             sourceSchemaLookup,
             features,
-            typeInterceptor);
+            typeInterceptor,
+            options.EnableObjectDeprecation);
     }
 
     private static CompositeTypeInterceptor CreateTypeInterceptor(IServiceProvider services)

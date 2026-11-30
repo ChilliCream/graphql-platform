@@ -1,6 +1,6 @@
 ---
 title: Migrate Hot Chocolate Fusion from 16.7 to 16.8
-description: "Migration guide for Hot Chocolate Fusion v16.7 to v16.8: review code that assumes non-empty selection sets, now that the gateway accepts empty selection sets by default, and fix source schemas with directives that reference themselves indirectly, which composition now rejects."
+description: "Migration guide for Hot Chocolate Fusion v16.7 to v16.8: review code that assumes non-empty selection sets, now that the gateway accepts empty selection sets by default, and fix source schemas with directives that reference themselves indirectly, or whose merged schema breaks GraphQL type system rules, both of which composition now rejects."
 ---
 
 Update every Hot Chocolate Fusion package in the application to version 16.8 before applying these changes.
@@ -46,3 +46,29 @@ builder
     .AddGraphQLGateway()
     .ModifyOptions(o => o.EnableEmptySelectionSets = false);
 ```
+
+## Merged schemas that break GraphQL type system rules fail composition
+
+Composition rejects a merged schema that breaks a GraphQL type system rule, as the [GraphQL Federation specification](https://graphql.github.io/graphql-federation-spec/draft/#sec-Invalid-Merged-GraphQL) requires, even when every source schema satisfies the rule on its own. In 16.7, composition accepted such a merged schema. The rules cover input objects that cannot be provided a finite value, default values that form a cycle, default values that do not match the merged type or name an inaccessible input field, and deprecated arguments and input fields that merging makes required. A violation fails composition with the error code `INVALID_MERGED_GRAPHQL`.
+
+Merging gives an input field the most restrictive of its types, so these two source schemas merge into the input field `limit: Int! = null`:
+
+```graphql
+# Source schema A
+input Filter {
+  limit: Int = null
+}
+```
+
+```graphql
+# Source schema B
+input Filter {
+  limit: Int!
+}
+```
+
+```text
+In the composed schema: The default value of input field 'Filter.limit' is not compatible with the type 'Int!'.
+```
+
+Change the source schemas so that the merged types, default values, and deprecations agree: here, remove the default value from source schema A, or make `limit` nullable in source schema B.
