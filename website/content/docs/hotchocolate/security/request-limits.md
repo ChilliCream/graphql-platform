@@ -217,6 +217,26 @@ builder
     .AddGlobalObjectIdentification(o => o.MaxAllowedNodeBatchSize = 25);
 ```
 
+## Node ID Length
+
+Node IDs longer than **1,024** characters are rejected without being decoded. The limit is set on the node ID serializer and must be at least 128:
+
+```csharp
+builder
+    .AddGraphQL()
+    .AddDefaultNodeIdSerializer(maxIdLength: 2_048)
+    .AddGlobalObjectIdentification();
+```
+
+The legacy node ID serializer has the same default:
+
+```csharp
+builder
+    .AddGraphQL()
+    .AddLegacyNodeIdSerializer(maxIdLength: 2_048)
+    .AddGlobalObjectIdentification();
+```
+
 ## Entity Representations
 
 The Apollo Federation `#!sdl _entities(representations: [_Any!]!)` field resolves one entity per representation. A request resolves at most **10,000** representations, counted across all of its `_entities` selections and variable sets. A selection that would exceed the limit is rejected with the error code `HC0140`:
