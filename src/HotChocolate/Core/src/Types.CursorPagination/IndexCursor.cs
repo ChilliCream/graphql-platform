@@ -1,4 +1,3 @@
-using System.Buffers;
 using System.Buffers.Text;
 using System.Text;
 
@@ -6,6 +5,14 @@ namespace HotChocolate.Types.Pagination;
 
 internal static class IndexCursor
 {
+    /// <summary>
+    /// The maximum number of characters of an index cursor,
+    /// the Base64 form of the longest <see cref="int"/>.
+    /// </summary>
+    public const int MaxLength = 16;
+
+    private const int _maxUtf8ByteCount = MaxLength * 3;
+
     private static readonly Encoding _utf8 = Encoding.UTF8;
 
     public static unsafe string Format(Span<byte> buffer)
@@ -16,46 +23,24 @@ internal static class IndexCursor
         }
     }
 
-    public static unsafe bool TryParse(string cursor, out int index)
+    public static bool TryParse(string cursor, out int index)
     {
-        if (string.IsNullOrWhiteSpace(cursor))
+        if (string.IsNullOrWhiteSpace(cursor) || cursor.Length > MaxLength)
         {
             index = -1;
             return false;
         }
 
-        fixed (char* cPtr = cursor)
+        Span<byte> buffer = stackalloc byte[_maxUtf8ByteCount];
+        var count = _utf8.GetBytes(cursor, buffer);
+        Base64.DecodeFromUtf8InPlace(buffer.Slice(0, count), out var written);
+
+        if (Utf8Parser.TryParse(buffer.Slice(0, written), out index, out _))
         {
-            var count = _utf8.GetByteCount(cPtr, cursor.Length);
-            byte[]? rented = null;
-
-            var buffer = count <= 128
-                ? stackalloc byte[count]
-                : rented = ArrayPool<byte>.Shared.Rent(count);
-
-            try
-            {
-                fixed (byte* bytePtr = buffer)
-                {
-                    _utf8.GetBytes(cPtr, cursor.Length, bytePtr, buffer.Length);
-                }
-
-                Base64.DecodeFromUtf8InPlace(buffer, out var written);
-                if (Utf8Parser.TryParse(buffer.Slice(0, written), out index, out _))
-                {
-                    return true;
-                }
-
-                index = -1;
-                return false;
-            }
-            finally
-            {
-                if (rented is not null)
-                {
-                    ArrayPool<byte>.Shared.Return(rented);
-                }
-            }
+            return true;
         }
+
+        index = -1;
+        return false;
     }
 }
