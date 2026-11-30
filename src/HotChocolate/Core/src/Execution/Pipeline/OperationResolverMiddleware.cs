@@ -1,3 +1,4 @@
+using HotChocolate.Execution.Options;
 using HotChocolate.Execution.Processing;
 using HotChocolate.Language;
 using HotChocolate.Types;
@@ -12,17 +13,20 @@ internal sealed class OperationResolverMiddleware
     private readonly RequestDelegate _next;
     private readonly ObjectPool<OperationCompiler> _operationCompilerPool;
     private readonly OperationCompilerOptimizers _operationCompilerOptimizers;
+    private readonly int _maxAllowedRepeatedVariableNodes;
 
     private OperationResolverMiddleware(
         RequestDelegate next,
         ObjectPool<OperationCompiler> operationCompilerPool,
-        OperationCompilerOptimizers operationCompilerOptimizer)
+        OperationCompilerOptimizers operationCompilerOptimizer,
+        int maxAllowedRepeatedVariableNodes)
     {
         _next = next ?? throw new ArgumentNullException(nameof(next));
         _operationCompilerPool =
             operationCompilerPool ?? throw new ArgumentNullException(nameof(operationCompilerPool));
         _operationCompilerOptimizers = operationCompilerOptimizer
             ?? throw new ArgumentNullException(nameof(operationCompilerOptimizer));
+        _maxAllowedRepeatedVariableNodes = maxAllowedRepeatedVariableNodes;
     }
 
     public async ValueTask InvokeAsync(IRequestContext context)
@@ -76,7 +80,7 @@ internal sealed class OperationResolverMiddleware
             _operationCompilerOptimizers.SelectionSetOptimizers);
 
         var compiler = _operationCompilerPool.Get();
-        var operation = compiler.Compile(request);
+        var operation = compiler.Compile(request, _maxAllowedRepeatedVariableNodes);
         _operationCompilerPool.Return(compiler);
 
         return operation;
@@ -98,7 +102,12 @@ internal sealed class OperationResolverMiddleware
         {
             var operationCompilerPool = core.Services.GetRequiredService<ObjectPool<OperationCompiler>>();
             var optimizers = core.SchemaServices.GetRequiredService<OperationCompilerOptimizers>();
-            var middleware = new OperationResolverMiddleware(next, operationCompilerPool, optimizers);
+            var options = core.SchemaServices.GetRequiredService<RequestExecutorOptions>();
+            var middleware = new OperationResolverMiddleware(
+                next,
+                operationCompilerPool,
+                optimizers,
+                options.MaxAllowedRepeatedVariableNodes);
             return context => middleware.InvokeAsync(context);
         };
 }
