@@ -1,4 +1,6 @@
+using System.Collections;
 using HotChocolate.Language;
+using HotChocolate.Language.Visitors;
 using HotChocolate.Types.Mutable.Serialization;
 
 namespace HotChocolate.Fusion.Rewriters;
@@ -1369,5 +1371,92 @@ public class InlineFragmentOperationRewriterTests
               }
             }
             """);
+    }
+
+    [Fact]
+    public void RewriteDocument_Should_NotReadListItemsPerSpread_When_FragmentIsSpreadOften()
+    {
+        // arrange
+        var schemaDefinition = SchemaParser.Parse(
+            """
+            type Query {
+              productById(id: ID!): Product
+            }
+
+            type Product {
+              id: ID!
+              name(locales: [String!]): String!
+            }
+            """);
+
+        // act
+        var readsForTwoSpreads = CountListReads(schemaDefinition, spreadCount: 2);
+        var readsForTwentySpreads = CountListReads(schemaDefinition, spreadCount: 20);
+
+        // assert
+        Assert.Equal(readsForTwoSpreads, readsForTwentySpreads);
+    }
+
+    private static int CountListReads(ISchemaDefinition schemaDefinition, int spreadCount)
+    {
+        var aliasedFields = string.Join(
+            " ",
+            Enumerable.Range(0, spreadCount)
+                .Select(i => $$"""p{{i}}: productById(id: 1) { ...Tags }"""));
+        var doc = Utf8GraphQLParser.Parse(
+            $$"""
+            { {{aliasedFields}} }
+
+            fragment Tags on Product {
+                name(locales: ["en", "de", "fr"])
+            }
+            """);
+
+        CountingList? countingList = null;
+        var listRewriter = SyntaxRewriter.Create(
+            node =>
+            {
+                if (node is ListValueNode list)
+                {
+                    countingList = new CountingList(list.Items);
+
+                    return new ListValueNode(list.Location, countingList);
+                }
+
+                return node;
+            });
+        var countedDoc = listRewriter.Rewrite(doc)!;
+
+        new InlineFragmentOperationRewriter(schemaDefinition).RewriteDocument(countedDoc);
+
+        return countingList!.Reads;
+    }
+
+    private sealed class CountingList(IReadOnlyList<IValueNode> items) : IReadOnlyList<IValueNode>
+    {
+        public int Reads { get; private set; }
+
+        public int Count => items.Count;
+
+        public IValueNode this[int index]
+        {
+            get
+            {
+                Reads++;
+
+                return items[index];
+            }
+        }
+
+        public IEnumerator<IValueNode> GetEnumerator()
+        {
+            foreach (var item in items)
+            {
+                Reads++;
+                yield return item;
+            }
+        }
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
 }

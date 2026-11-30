@@ -16,6 +16,7 @@ public sealed class CostAlgebra : IAnalysisAlgebra<CostEstimate>
 {
     private readonly CostSchemaIndex _schemaIndex;
     private readonly ICostVariableValues? _variableValues;
+    private VariableValueCostCache _variableValueCosts;
 
     /// <summary>
     /// Creates a cost analysis that uses schema assumptions for variable values.
@@ -41,6 +42,10 @@ public sealed class CostAlgebra : IAnalysisAlgebra<CostEstimate>
     /// <param name="variableValues">
     /// The coerced variable values of the request.
     /// </param>
+    /// <remarks>
+    /// An instance stores the cost of list and object variable values, so it serves one evaluation
+    /// on one thread.
+    /// </remarks>
     [Experimental(CostExperiments.AnalysisAlgebra)]
     public CostAlgebra(CostSchemaIndex schemaIndex, ICostVariableValues variableValues)
     {
@@ -131,7 +136,8 @@ public sealed class CostAlgebra : IAnalysisAlgebra<CostEstimate>
                 _schemaIndex,
                 argument,
                 SlicingArgumentValues.FindArgumentValue(arguments, argument.Name),
-                _variableValues);
+                _variableValues,
+                ref _variableValueCosts);
         }
 
         return cost;
@@ -158,7 +164,8 @@ public sealed class CostAlgebra : IAnalysisAlgebra<CostEstimate>
                     _schemaIndex,
                     argument,
                     SlicingArgumentValues.FindArgumentValue(directive.Arguments, argument.Name),
-                    _variableValues);
+                    _variableValues,
+                    ref _variableValueCosts);
             }
         }
 

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using HotChocolate.Execution.Relay;
 using HotChocolate.Language;
 using HotChocolate.Properties;
 using HotChocolate.Types;
@@ -690,7 +691,9 @@ internal static class ErrorHelper
 
     public static IError Relay_NoNodeResolver(string typeName, Path path)
         => ErrorBuilder.New()
-            .SetMessage(ErrorHelper_Relay_NoNodeResolver, typeName)
+            .SetMessage(
+                ErrorHelper_Relay_NoNodeResolver,
+                NodeIdErrorHelper.ShortenReportedValue(typeName))
             .SetPath(path)
             .Build();
 

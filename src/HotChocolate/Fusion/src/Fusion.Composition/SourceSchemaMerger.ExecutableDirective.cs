@@ -28,12 +28,14 @@ internal sealed partial class SourceSchemaMerger
         var locations = DirectiveDefinitionExtensions.ForwardedExecutableLocations;
         var isRepeatable = true;
         string? description = null;
+        string? deprecationReason = null;
 
         foreach (var (definition, _) in definitionGroup)
         {
             locations &= definition.Locations;
             isRepeatable &= definition.IsRepeatable;
             description ??= definition.Description;
+            deprecationReason ??= definition.DeprecationReason;
         }
 
         if (locations == 0)
@@ -44,6 +46,7 @@ internal sealed partial class SourceSchemaMerger
         var mergedDirective = new MutableDirectiveDefinition(definitionGroup[0].DirectiveDefinition.Name)
         {
             Description = description,
+            DeprecationReason = deprecationReason,
             IsRepeatable = isRepeatable,
             Locations = locations
         };

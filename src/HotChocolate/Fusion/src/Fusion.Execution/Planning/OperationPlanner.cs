@@ -1186,6 +1186,7 @@ public sealed partial class OperationPlanner
                     argument.Type,
                     workItem.SelectionSet.Path,
                     fieldSelectionMap,
+                    [],
                     null);
 
                 requirements = requirements.Add(argumentRequirementKey, operationRequirement);
@@ -1778,6 +1779,7 @@ public sealed partial class OperationPlanner
                 argument.Type,
                 workItem.Selection.Path,
                 fieldSelectionMap,
+                [],
                 requirementAliases.GetInternalAlias(fieldSelectionMap));
 
             requirements = requirements.Add(argumentRequirementKey, operationRequirement);
@@ -1953,6 +1955,7 @@ public sealed partial class OperationPlanner
                 argument.Type,
                 workItem.Selection.Path,
                 fieldSelectionMap,
+                [],
                 requirementAliases.GetInternalAlias(fieldSelectionMap));
 
             requirements = requirements.Add(argumentRequirementKey, operationRequirement);
@@ -2090,6 +2093,7 @@ public sealed partial class OperationPlanner
                 argument.Type,
                 workItem.Selection.Path,
                 fieldSelectionMap,
+                [],
                 null);
 
             requirements = requirements.Add(argumentRequirementKey, operationRequirement);
@@ -2838,7 +2842,7 @@ public sealed partial class OperationPlanner
         var compositeField = workItem.Selection.Field;
         var sourceField = compositeField.Sources[current.SchemaName];
         var sourceRequirements = sourceField.Requirements!;
-        var requirements = sourceRequirements.Requirements;
+        var requirements = sourceRequirements.Requirements!;
         requirementAliases = new RequirementAliasContext(sourceRequirements.Fields, current.RequirementAliases);
 
         if (index.IsRegistered(requirements))

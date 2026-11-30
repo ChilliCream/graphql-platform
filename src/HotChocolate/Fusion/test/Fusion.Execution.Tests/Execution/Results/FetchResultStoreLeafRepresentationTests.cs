@@ -314,6 +314,43 @@ public sealed class FetchResultStoreLeafRepresentationTests : FusionTestBase
     }
 
     [Fact]
+    public void CreateRepresentationVariableValue_Should_WriteEachEntityOnce_When_EntitiesWithNullKeyValueRepeat()
+    {
+        // arrange
+        // a null key value leaves the bytes of the representation as the only way to match the entities
+        const int count = 5000;
+        var payload = new StringBuilder("""{"data":{"foos":[""");
+        var expected = new StringBuilder("""{"representations":[""");
+
+        for (var i = 0; i < count * 2; i++)
+        {
+            var id = i % count;
+            var separator = i == 0 ? "" : ",";
+            payload.Append($$"""{{separator}}{"key":"k{{id}}","code":{{id}},"flag":null}""");
+
+            if (i < count)
+            {
+                expected.Append($$"""{{separator}}{"__typename":"Foo","key":"k{{id}}","code":{{id}},"flag":null}""");
+            }
+        }
+
+        payload.Append("]}}");
+        expected.Append("]}");
+        using var scenario = Scenario.Create("{ foos { key code flag } }", payload.ToString());
+
+        // act
+        var representation = scenario.CreateRepresentation([s_foos], ["key", "code", "flag"]);
+
+        // assert
+        var actual = Encoding.UTF8.GetString(representation.Value.AsSequence().ToArray());
+        Assert.Equal(expected.ToString(), actual);
+        Assert.Equal(count, representation.ResultPaths.Length);
+        Assert.Equal(
+            count * 2,
+            representation.ResultPaths.Sum(t => 1 + t.AdditionalPaths.Length));
+    }
+
+    [Fact]
     public void CreateRepresentationVariableValue_Should_WriteSameBytes_When_StoreIsReusedForSecondRequest()
     {
         // arrange
@@ -401,6 +438,7 @@ public sealed class FetchResultStoreLeafRepresentationTests : FusionTestBase
                     nonNullKeys ? new NonNullTypeNode(type) : type,
                     SelectionPath.Root,
                     new FieldSelectionMapParser(keyFields[i]).Parse(),
+                    [],
                     keyFields[i] is "key" ? keyAlias : null);
             }
 
