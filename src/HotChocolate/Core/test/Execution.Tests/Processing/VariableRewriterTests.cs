@@ -114,6 +114,34 @@ public class VariableRewriterTests
             item => Assert.IsType<NullValueNode>(item));
     }
 
+    [Fact]
+    public void Rewrite_Should_Throw_When_AnyVariableWithObjectValueIsRepeated()
+    {
+        // arrange
+        var any = new AnyType();
+        var type = new ListType(any);
+        var value = new ObjectValueNode(new ObjectFieldNode("name", new StringValueNode("x")));
+        var variableValues = new VariableValueCollection(
+            new Dictionary<string, VariableValue>
+            {
+                ["a"] = new VariableValue("a", any, runtimeValue: null, value)
+            });
+        var node = new ListValueNode(new VariableNode("a"), new VariableNode("a")); // [$a $a]
+
+        // act
+        void Action() => VariableRewriter.Rewrite(
+            node,
+            type,
+            defaultValue: null,
+            variableValues,
+            maxAllowedRepeatedVariableNodes: 0);
+
+        // assert
+        var exception = Assert.Throws<GraphQLException>(Action);
+        var error = Assert.Single(exception.Errors);
+        Assert.Equal("HC0144", error.Code);
+    }
+
     private static VariableValueCollection CreateVariableValues(IValueNode value)
         => new(
             new Dictionary<string, VariableValue>

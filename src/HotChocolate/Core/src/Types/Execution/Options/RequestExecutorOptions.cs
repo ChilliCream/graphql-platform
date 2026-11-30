@@ -59,8 +59,9 @@ public class RequestExecutorOptions : IRequestExecutorOptionsAccessor
     public bool IncludeExceptionDetails { get; set; } = Debugger.IsAttached;
 
     /// <summary>
-    /// Gets or sets the maximum number of value nodes that repeated references to list or object
-    /// variables may add to one argument value. Exceeding it produces a GraphQL field error.
+    /// Gets or sets the maximum number of value nodes that repeated references to variables
+    /// whose values are lists or objects may add to one argument value. Exceeding it produces
+    /// a GraphQL field error.
     /// <c>100,000</c> by default.
     /// </summary>
     public int MaxAllowedRepeatedVariableNodes { get; set; }

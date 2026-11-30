@@ -79,8 +79,8 @@ public sealed class ArgumentMap : IReadOnlyDictionary<string, ArgumentValue>
     public bool HasErrors => _hasErrors;
 
     /// <summary>
-    /// Gets the maximum number of value nodes that repeated references to list or object
-    /// variables may add to one argument value of this map.
+    /// Gets the maximum number of value nodes that repeated references to variables whose
+    /// values are lists or objects may add to one argument value of this map.
     /// </summary>
     internal int MaxAllowedRepeatedVariableNodes { get; }
 

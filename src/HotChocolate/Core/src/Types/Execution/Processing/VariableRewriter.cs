@@ -33,8 +33,8 @@ public static class VariableRewriter
     /// Returns a <see cref="IValueNode" /> that has no variables.
     /// </returns>
     /// <exception cref="GraphQLException">
-    /// Thrown when repeated references to list or object variables add more than the default
-    /// limit of 100,000 value nodes.
+    /// Thrown when repeated references to variables whose values are lists or objects add more
+    /// than the default limit of 100,000 value nodes.
     /// </exception>
     public static IValueNode Rewrite(
         IValueNode node,
@@ -51,9 +51,9 @@ public static class VariableRewriter
     /// <summary>
     /// Rewrites <paramref name="node" /> like
     /// <see cref="Rewrite(IValueNode, IType, IValueNode?, IVariableValueCollection)" />, and
-    /// throws a <see cref="GraphQLException" /> when further references to list or object
-    /// variables that <paramref name="node" /> already references add more than
-    /// <paramref name="maxAllowedRepeatedVariableNodes" /> value nodes.
+    /// throws a <see cref="GraphQLException" /> when further references to variables whose
+    /// values are lists or objects, and that <paramref name="node" /> already references, add
+    /// more than <paramref name="maxAllowedRepeatedVariableNodes" /> value nodes.
     /// </summary>
     internal static IValueNode Rewrite(
         IValueNode node,
@@ -390,8 +390,8 @@ public static class VariableRewriter
     }
 
     /// <summary>
-    /// Allows the first reference to each list or object variable in an argument value, and
-    /// charges every further reference with the value nodes of the variable's value.
+    /// Allows the first reference to each variable whose value is a list or an object in an
+    /// argument value, and charges every further reference with the value nodes of that value.
     /// </summary>
     private struct RepeatedVariableBudget(int maxAllowedNodes)
     {
