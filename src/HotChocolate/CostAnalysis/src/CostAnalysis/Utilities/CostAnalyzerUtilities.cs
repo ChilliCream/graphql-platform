@@ -91,7 +91,8 @@ internal static class CostAnalyzerUtilities
     private sealed class RequireOneSlicingArgumentVisitor(SourceFieldIndex sourceFields)
         : TypeDocumentValidatorVisitor
     {
-        private readonly Stack<(ListSizeDirective? Directive, FieldNode Source)> _fields = [];
+        private readonly Stack<(ListSizeDirective? Directive, FieldNode Source, int ResponsePathId)>
+            _fields = [];
 
         protected override ISyntaxVisitorAction Enter(
             FieldNode node,
@@ -102,7 +103,16 @@ internal static class CostAnalyzerUtilities
                 && declaringType.Fields.TryGetField(node.Name.Value, out var field))
             {
                 var listSizeDirective = field.Directives.FirstOrDefaultValue<ListSizeDirective>();
-                var sourceNode = sourceFields.Find(node, declaringType.Name, context.Path) ?? node;
+                var parentPathId = _fields.TryPeek(out var parent)
+                    ? parent.ResponsePathId
+                    : SourceFieldIndex.RootPathId;
+                var sourceNode =
+                    sourceFields.Find(
+                        node,
+                        declaringType.Name,
+                        parentPathId,
+                        out var responsePathId)
+                    ?? node;
 
                 if (node.SelectionSet is null)
                 {
@@ -110,7 +120,7 @@ internal static class CostAnalyzerUtilities
                     return Skip;
                 }
 
-                _fields.Push((listSizeDirective, sourceNode));
+                _fields.Push((listSizeDirective, sourceNode, responsePathId));
                 context.OutputFields.Push(field);
                 context.Types.Push(field.Type);
                 return Continue;
@@ -124,7 +134,7 @@ internal static class CostAnalyzerUtilities
             FieldNode node,
             DocumentValidatorContext context)
         {
-            var (listSizeDirective, sourceNode) = _fields.Pop();
+            var (listSizeDirective, sourceNode, _) = _fields.Pop();
             listSizeDirective.ValidateRequireOneSlicingArgument(node, sourceNode, context.Path);
             context.OutputFields.Pop();
             context.Types.Pop();
@@ -132,8 +142,19 @@ internal static class CostAnalyzerUtilities
         }
     }
 
+    /// <summary>
+    /// Maps the fields of the normalized operation to the field nodes of the source document,
+    /// which carry the locations that errors report. Fields are keyed by response path ID:
+    /// <see cref="RootPathId"/> for the operation, and the next free ID for each distinct pair
+    /// of parent path ID and response name.
+    /// </summary>
     private sealed class SourceFieldIndex
     {
+        public const int RootPathId = 0;
+        private const int UnknownPathId = -1;
+
+        private readonly Dictionary<(int ParentPathId, string ResponseName), int>
+            _responsePathIds = [];
         private readonly Dictionary<FieldKey, FieldNode> _fields = [];
         private readonly Dictionary<FallbackFieldKey, FieldNode> _fallbackFields = [];
 
@@ -156,7 +177,7 @@ internal static class CostAnalyzerUtilities
                     fragments,
                     operation.SelectionSet,
                     rootType,
-                    string.Empty,
+                    RootPathId,
                     [],
                     []);
             }
@@ -167,10 +188,18 @@ internal static class CostAnalyzerUtilities
         public FieldNode? Find(
             FieldNode field,
             string declaringTypeName,
-            IList<ISyntaxNode> path)
+            int parentPathId,
+            out int responsePathId)
         {
-            var responsePath = CreateResponsePath(path, field);
-            var key = new FieldKey(responsePath, declaringTypeName, field.Name.Value);
+            if (!_responsePathIds.TryGetValue(
+                (parentPathId, GetResponseName(field)),
+                out responsePathId))
+            {
+                responsePathId = UnknownPathId;
+                return null;
+            }
+
+            var key = new FieldKey(responsePathId, declaringTypeName, field.Name.Value);
 
             if (_fields.TryGetValue(key, out var sourceField))
             {
@@ -178,7 +207,7 @@ internal static class CostAnalyzerUtilities
             }
 
             _fallbackFields.TryGetValue(
-                new FallbackFieldKey(responsePath, field.Name.Value),
+                new FallbackFieldKey(responsePathId, field.Name.Value),
                 out sourceField);
             return sourceField;
         }
@@ -188,21 +217,21 @@ internal static class CostAnalyzerUtilities
             IReadOnlyDictionary<string, FragmentDefinitionNode> fragments,
             SelectionSetNode selectionSet,
             IComplexTypeDefinition declaringType,
-            string parentPath,
+            int parentPathId,
             HashSet<string> activeFragments,
-            HashSet<(string ParentPath, string FragmentName)> indexedFragments)
+            HashSet<(int ParentPathId, string FragmentName)> indexedFragments)
         {
             foreach (var selection in selectionSet.Selections)
             {
                 switch (selection)
                 {
                     case FieldNode field:
-                        var responsePath = AppendResponseName(parentPath, field);
+                        var responsePathId = GetOrAddResponsePathId(parentPathId, field);
                         _fields.TryAdd(
-                            new FieldKey(responsePath, declaringType.Name, field.Name.Value),
+                            new FieldKey(responsePathId, declaringType.Name, field.Name.Value),
                             field);
                         _fallbackFields.TryAdd(
-                            new FallbackFieldKey(responsePath, field.Name.Value),
+                            new FallbackFieldKey(responsePathId, field.Name.Value),
                             field);
 
                         if (field.SelectionSet is not null
@@ -214,7 +243,7 @@ internal static class CostAnalyzerUtilities
                                 fragments,
                                 field.SelectionSet,
                                 childType,
-                                responsePath,
+                                responsePathId,
                                 activeFragments,
                                 indexedFragments);
                         }
@@ -227,7 +256,7 @@ internal static class CostAnalyzerUtilities
                             fragments,
                             inlineFragment.SelectionSet,
                             inlineType,
-                            parentPath,
+                            parentPathId,
                             activeFragments,
                             indexedFragments);
                         break;
@@ -238,7 +267,7 @@ internal static class CostAnalyzerUtilities
                         // A fragment indexes the same fields under the same response path wherever
                         // it is spread, so indexing it there again cannot add an entry. Indexing it
                         // once per path keeps the work proportional to the index.
-                        if (indexedFragments.Add((parentPath, fragment.Name.Value)))
+                        if (indexedFragments.Add((parentPathId, fragment.Name.Value)))
                         {
                             var fragmentType = ResolveType(schema, fragment.TypeCondition, declaringType);
                             IndexSelectionSet(
@@ -246,7 +275,7 @@ internal static class CostAnalyzerUtilities
                                 fragments,
                                 fragment.SelectionSet,
                                 fragmentType,
-                                parentPath,
+                                parentPathId,
                                 activeFragments,
                                 indexedFragments);
                         }
@@ -271,32 +300,27 @@ internal static class CostAnalyzerUtilities
             return fallback;
         }
 
-        private static string CreateResponsePath(IList<ISyntaxNode> path, FieldNode field)
+        private int GetOrAddResponsePathId(int parentPathId, FieldNode field)
         {
-            var responsePath = string.Empty;
+            var key = (parentPathId, GetResponseName(field));
 
-            foreach (var node in path)
+            if (!_responsePathIds.TryGetValue(key, out var responsePathId))
             {
-                if (node is FieldNode parentField)
-                {
-                    responsePath = AppendResponseName(responsePath, parentField);
-                }
+                responsePathId = _responsePathIds.Count + 1;
+                _responsePathIds.Add(key, responsePathId);
             }
 
-            return AppendResponseName(responsePath, field);
+            return responsePathId;
         }
 
-        private static string AppendResponseName(string path, FieldNode field)
-        {
-            var responseName = field.Alias?.Value ?? field.Name.Value;
-            return path.Length == 0 ? responseName : $"{path}.{responseName}";
-        }
+        private static string GetResponseName(FieldNode field)
+            => field.Alias?.Value ?? field.Name.Value;
 
         private readonly record struct FieldKey(
-            string ResponsePath,
+            int ResponsePathId,
             string DeclaringTypeName,
             string FieldName);
 
-        private readonly record struct FallbackFieldKey(string ResponsePath, string FieldName);
+        private readonly record struct FallbackFieldKey(int ResponsePathId, string FieldName);
     }
 }
