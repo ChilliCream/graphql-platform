@@ -26,17 +26,7 @@ internal class FilterGlobalIdInputValueFormatter(
 
         if (originalValue is string s)
         {
-            try
-            {
-                return _serializer.Parse(s, namedType).InternalId;
-            }
-            catch (Exception ex) when (ex is not GraphQLException)
-            {
-                throw new GraphQLException(
-                    ErrorBuilder.New()
-                        .SetMessage("The ID `{0}` has an invalid format.", s)
-                        .Build());
-            }
+            return ParseInternalId(_serializer, s);
         }
 
         if (originalValue is IEnumerable<NodeId?> nullableIdEnumerable)
@@ -71,30 +61,34 @@ internal class FilterGlobalIdInputValueFormatter(
 
         if (originalValue is IEnumerable<string?> stringEnumerable)
         {
-            try
+            List<object?> list = [];
+
+            foreach (var sv in stringEnumerable)
             {
-                List<object?> list = [];
-
-                foreach (var sv in stringEnumerable)
+                if (sv is null)
                 {
-                    if (sv is null)
-                    {
-                        list.Add(null);
-                        continue;
-                    }
-
-                    id = _serializer.Parse(sv, namedType);
-                    list.Add(id.InternalId);
+                    list.Add(null);
+                    continue;
                 }
 
-                return list;
+                list.Add(ParseInternalId(_serializer, sv));
             }
-            catch (Exception ex) when (ex is not GraphQLException)
-            {
-                throw ThrowHelper.GlobalIdInputValueFormatter_IdsHaveInvalidFormat(stringEnumerable);
-            }
+
+            return list;
         }
 
         throw ThrowHelper.GlobalIdInputValueFormatter_SpecifiedValueIsNotAValidId();
+    }
+
+    private object ParseInternalId(INodeIdSerializer serializer, string formattedId)
+    {
+        try
+        {
+            return serializer.Parse(formattedId, namedType).InternalId;
+        }
+        catch (Exception ex) when (ex is not GraphQLException)
+        {
+            throw new NodeIdInvalidFormatException(formattedId);
+        }
     }
 }

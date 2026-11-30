@@ -330,4 +330,7 @@
   <data name="ErrorHelper_NoNullBubbling_ArgumentValue_NotAllowed" xml:space="preserve">
     <value>Only boolean values are allowed to switch null bubbling on or off.</value>
   </data>
+  <data name="RequestExecutorBuilder_AddLegacyNodeIdSerializer_MaxIdLengthTooSmall" xml:space="preserve">
+    <value>The maximum allowed length of a node ID must be at least 128.</value>
+  </data>
 </root>

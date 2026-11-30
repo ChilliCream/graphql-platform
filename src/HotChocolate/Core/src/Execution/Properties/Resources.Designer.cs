@@ -348,6 +348,15 @@ namespace HotChocolate.Execution.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to The maximum allowed length of a node ID must be at least 128..
+        /// </summary>
+        internal static string RequestExecutorBuilder_AddLegacyNodeIdSerializer_MaxIdLengthTooSmall {
+            get {
+                return ResourceManager.GetString("RequestExecutorBuilder_AddLegacyNodeIdSerializer_MaxIdLengthTooSmall", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to The specified convention type is not supported..
         /// </summary>
         internal static string RequestExecutorBuilder_Convention_NotSupported {

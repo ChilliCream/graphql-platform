@@ -1,5 +1,6 @@
 using HotChocolate;
 using HotChocolate.Execution.Configuration;
+using HotChocolate.Execution.Properties;
 using HotChocolate.Types.Relay;
 using HotChocolate.Utilities;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -103,19 +104,22 @@ public static partial class RequestExecutorBuilderExtensions
     }
 
     /// <summary>
-    /// Adds the legacy node id serializer to the schema.
+    /// Adds the legacy node ID serializer to the schema.
     /// </summary>
     /// <param name="builder">
     /// The request executor builder.
     /// </param>
     /// <param name="maxIdLength">
-    /// The maximum allowed length of a node id.
+    /// The maximum allowed length of a node ID, at least 128.
     /// </param>
     /// <returns>
     /// Returns the request executor builder.
     /// </returns>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="builder"/> is <see langword="null"/>.
+    /// </exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="maxIdLength"/> is less than 128.
     /// </exception>
     public static IRequestExecutorBuilder AddLegacyNodeIdSerializer(
         this IRequestExecutorBuilder builder,
@@ -126,14 +130,24 @@ public static partial class RequestExecutorBuilderExtensions
             throw new ArgumentNullException(nameof(builder));
         }
 
+        if (maxIdLength < 128)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(maxIdLength),
+                maxIdLength,
+                Resources.RequestExecutorBuilder_AddLegacyNodeIdSerializer_MaxIdLengthTooSmall);
+        }
+
+        var serializer = new LegacyNodeIdSerializer(maxIdLength);
+
         builder.Services.RemoveService<INodeIdSerializer>();
-        builder.Services.TryAddSingleton<INodeIdSerializer, LegacyNodeIdSerializer>();
+        builder.Services.TryAddSingleton<INodeIdSerializer>(serializer);
 
         builder.ConfigureSchemaServices(
             services =>
             {
                 services.RemoveService<INodeIdSerializer>();
-                services.TryAddSingleton<INodeIdSerializer, LegacyNodeIdSerializer>();
+                services.TryAddSingleton<INodeIdSerializer>(serializer);
             });
         return builder;
     }
