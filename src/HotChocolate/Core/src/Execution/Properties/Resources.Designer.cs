@@ -465,6 +465,15 @@ namespace HotChocolate.Execution.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to The repeated variable references of an argument exceed the maximum allowed number of {0:N0} value nodes..
+        /// </summary>
+        internal static string ThrowHelper_MaxRepeatedVariableNodesOverflow {
+            get {
+                return ResourceManager.GetString("ThrowHelper_MaxRepeatedVariableNodesOverflow", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Variable `{0}` is required..
         /// </summary>
         internal static string ThrowHelper_NonNullVariableIsNull_Message {

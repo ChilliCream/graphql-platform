@@ -272,6 +272,15 @@ internal static class ThrowHelper
             .SetExtension(nameof(field), field.ToString())
             .Build());
 
+    public static GraphQLException MaxRepeatedVariableNodesOverflow(
+        int maxAllowedRepeatedVariableNodes)
+        => new(ErrorBuilder.New()
+            .SetMessage(
+                ThrowHelper_MaxRepeatedVariableNodesOverflow,
+                maxAllowedRepeatedVariableNodes)
+            .SetCode(ErrorCodes.Execution.MaxRepeatedVariableNodesOverflow)
+            .Build());
+
     public static ArgumentException SelectionSet_TypeContextInvalid(IObjectType typeContext)
         => new(string.Format(SelectionVariants_TypeContextInvalid, typeContext.Name));
 

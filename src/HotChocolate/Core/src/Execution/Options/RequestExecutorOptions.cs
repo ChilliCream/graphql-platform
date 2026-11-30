@@ -9,6 +9,7 @@ namespace HotChocolate.Execution.Options;
 /// </summary>
 public class RequestExecutorOptions : IRequestExecutorOptionsAccessor
 {
+    internal const int DefaultMaxAllowedRepeatedVariableNodes = 100_000;
     private static readonly TimeSpan _minExecutionTimeout = TimeSpan.FromMilliseconds(100);
     private TimeSpan _executionTimeout;
     private PersistedOperationOptions _persistedOperations = new();
@@ -56,6 +57,15 @@ public class RequestExecutorOptions : IRequestExecutorOptionsAccessor
     /// Specifies that the transport is allowed to provide the schema SDL document as a file.
     /// </summary>
     public bool EnableSchemaFileSupport { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets the maximum number of value nodes that repeated references to variables
+    /// whose values are lists or objects may add to one argument value. Exceeding it produces
+    /// a GraphQL field error.
+    /// <c>100,000</c> by default.
+    /// </summary>
+    public int MaxAllowedRepeatedVariableNodes { get; set; }
+        = DefaultMaxAllowedRepeatedVariableNodes;
 
     /// <summary>
     /// Specifies the behavior of the persisted operation pipeline.

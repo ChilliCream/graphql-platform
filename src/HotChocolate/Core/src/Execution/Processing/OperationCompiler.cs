@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
+using HotChocolate.Execution.Options;
 using HotChocolate.Language;
 using HotChocolate.Resolvers;
 using HotChocolate.Types;
@@ -38,6 +39,7 @@ public sealed partial class OperationCompiler
     private ImmutableArray<IOperationOptimizer> _operationOptimizers =
         ImmutableArray<IOperationOptimizer>.Empty;
 
+    private int _maxAllowedRepeatedVariableNodes;
     private int _nextSelectionId;
     private int _nextSelectionSetRefId;
     private int _nextSelectionSetId;
@@ -62,6 +64,11 @@ public sealed partial class OperationCompiler
     internal OperationCompilerMetrics Metrics => _metrics;
 
     public IOperation Compile(OperationCompilerRequest request)
+        => Compile(request, RequestExecutorOptions.DefaultMaxAllowedRepeatedVariableNodes);
+
+    internal IOperation Compile(
+        OperationCompilerRequest request,
+        int maxAllowedRepeatedVariableNodes)
     {
         if (string.IsNullOrEmpty(request.Id))
         {
@@ -75,6 +82,7 @@ public sealed partial class OperationCompiler
             var backlogMaxSize = 0;
             var selectionSetOptimizers = request.SelectionSetOptimizers;
             _operationOptimizers = request.OperationOptimizers;
+            _maxAllowedRepeatedVariableNodes = maxAllowedRepeatedVariableNodes;
 
             // collect root fields
             var rootPath = SelectionPath.Root;

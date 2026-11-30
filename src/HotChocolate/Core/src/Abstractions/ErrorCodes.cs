@@ -100,6 +100,12 @@ public static class ErrorCodes
         public const string OneOfFieldMustBeNonNull = "HC0057";
 
         /// <summary>
+        /// The repeated variable references of an argument exceed the maximum allowed number of
+        /// value nodes.
+        /// </summary>
+        public const string MaxRepeatedVariableNodesOverflow = "HC0144";
+
+        /// <summary>
         /// The request tried to fetch to many nodes at once.
         /// </summary>
         public const string FetchedToManyNodesAtOnce = "HC0076";
