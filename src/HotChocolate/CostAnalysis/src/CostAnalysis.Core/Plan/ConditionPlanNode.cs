@@ -10,19 +10,21 @@ internal sealed class ConditionPlanNode(
 {
     public override bool DependsOnVariables => true;
 
-    public override CostEstimate Evaluate(ICostVariableValues? variableValues)
+    public override CostEstimate Evaluate(
+        ICostVariableValues? variableValues,
+        ref VariableValueCostCache cache)
     {
         if (variableValues is null)
         {
             return PlanArithmetic.Join(
-                whenFalse.Evaluate(null),
-                whenTrue.Evaluate(null),
+                whenFalse.Evaluate(null, ref cache),
+                whenTrue.Evaluate(null, ref cache),
                 analyses);
         }
 
         var value = variableValues.TryGetValue(variableName, out var node)
             && node is BooleanValueNode boolean
             && boolean.Value;
-        return (value ? whenTrue : whenFalse).Evaluate(variableValues);
+        return (value ? whenTrue : whenFalse).Evaluate(variableValues, ref cache);
     }
 }

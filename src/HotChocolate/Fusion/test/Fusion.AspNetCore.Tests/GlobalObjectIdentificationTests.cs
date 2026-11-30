@@ -752,6 +752,58 @@ public class GlobalObjectIdentificationTests : FusionTestBase
     }
 
     [Fact]
+    public async Task Node_Should_ReportFirst128IdCharacters_When_InvalidIdIsLonger()
+    {
+        // arrange
+        using var serverA = CreateSourceSchema(
+            "A",
+            """
+            type Query {
+              node(id: ID!): Node @lookup
+            }
+
+            interface Node {
+              id: ID!
+            }
+
+            type Discussion implements Node {
+              id: ID!
+              title: String!
+            }
+            """);
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("A", serverA)
+        ]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            query($id: ID!) {
+              node(id: $id) {
+                __typename
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?> { ["id"] = new string('!', 200) });
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        using var response = await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
+        var error = Assert.Single(response.Errors.EnumerateArray());
+        Assert.Equal(
+            new string('!', 128) + "...",
+            error.GetProperty("extensions").GetProperty("originalValue").GetString());
+    }
+
+    [Fact]
     public async Task Id_Of_Unknown_Type_Requested()
     {
         // arrange

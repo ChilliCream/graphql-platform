@@ -603,12 +603,6 @@ namespace HotChocolate.Data {
             }
         }
         
-        internal static string GlobalIdInputValueFormatter_IdsHaveInvalidFormat {
-            get {
-                return ResourceManager.GetString("GlobalIdInputValueFormatter_IdsHaveInvalidFormat", resourceCulture);
-            }
-        }
-        
         internal static string SelectionContext_NoTypeForAbstractFieldProvided {
             get {
                 return ResourceManager.GetString("SelectionContext_NoTypeForAbstractFieldProvided", resourceCulture);

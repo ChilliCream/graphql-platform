@@ -925,6 +925,30 @@ public class DefaultNodeIdSerializerTests
             serializer.Parse("ZZZZ", lookup.Object)); // Invalid hex characters
     }
 
+    [Fact]
+    public void Parse_Should_ThrowNodeIdInvalidFormatException_When_ValueSerializerFailsToParse()
+    {
+        var serializer = CreateSerializer(new Int32NodeIdValueSerializer());
+        var formattedId = Convert.ToBase64String("Product:not-an-int"u8);
+
+        var exception = Assert.Throws<NodeIdInvalidFormatException>(() =>
+            serializer.Parse(formattedId, typeof(int)));
+
+        Assert.Equal(formattedId, exception.Errors[0].Extensions?["originalValue"]);
+    }
+
+    [Fact]
+    public void Parse_Should_ThrowNodeIdMissingSerializerException_When_NoSerializerIsRegistered()
+    {
+        var serializer = CreateSerializer(new StringNodeIdValueSerializer());
+        var formattedId = Convert.ToBase64String("Product:123"u8);
+
+        var exception = Assert.Throws<NodeIdMissingSerializerException>(() =>
+            serializer.Parse(formattedId, typeof(int)));
+
+        Assert.Equal("Product", exception.Errors[0].Extensions?["typeName"]);
+    }
+
     [Theory]
     [InlineData("RW50aXR5OjE")] // No padding (length: 11).
     [InlineData("RW50aXR5OjE=")] // Correct padding (length: 12).

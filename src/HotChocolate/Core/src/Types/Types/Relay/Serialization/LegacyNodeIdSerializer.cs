@@ -2,11 +2,12 @@ using System.Buffers;
 using System.Buffers.Text;
 using System.Text;
 using HotChocolate.Properties;
+using HotChocolate.Utilities;
 using static System.Buffers.Text.Utf8Parser;
 
 namespace HotChocolate.Types.Relay;
 
-internal sealed class LegacyNodeIdSerializer : INodeIdSerializer
+internal sealed class LegacyNodeIdSerializer(int maxIdLength) : INodeIdSerializer
 {
     private const int StackallocThreshold = 256;
     private const byte Separator = (byte)'\n';
@@ -153,9 +154,14 @@ internal sealed class LegacyNodeIdSerializer : INodeIdSerializer
         }
     }
 
-    private static NodeId Parse(string formattedId)
+    private NodeId Parse(string formattedId)
     {
         ArgumentNullException.ThrowIfNull(formattedId);
+
+        if (formattedId.Length > maxIdLength)
+        {
+            throw ThrowHelper.LegacyNodeIdSerializer_IdTooLong(formattedId);
+        }
 
         var serializedSize = GetAllocationSize(formattedId);
 
