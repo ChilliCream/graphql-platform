@@ -205,6 +205,25 @@ public class SyntaxWriterTests
     }
 
     [Fact]
+    public void Serialize_Should_PreserveVariableDescriptions_When_IndentedVariableDefinitionsAreFlat()
+    {
+        // arrange
+        const string query = "query Q(\"The user\" $id: ID) { a }";
+        var document = Utf8GraphQLParser.Parse(query);
+
+        // act
+        var result = document.ToString(indented: true);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            query Q("The user" $id: ID) {
+              a
+            }
+            """);
+    }
+
+    [Fact]
     public void WriteMany_WithCarriageReturnNewLine_WritesIndentation()
     {
         // arrange

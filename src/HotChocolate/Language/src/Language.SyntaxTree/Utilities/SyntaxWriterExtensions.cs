@@ -145,30 +145,9 @@ public static class SyntaxWriterExtensions
 
     public static void WriteStringValue(this ISyntaxWriter writer, StringValueNode node)
     {
-        if (node.Block)
+        if (node.Block && CanPrintAsBlockString(node.Value, out var firstLineOnOpeningLine))
         {
-            var lines = node.Value
-                .Replace("\"\"\"", "\\\"\"\"")
-                .Replace("\r", string.Empty)
-                .Split('\n');
-
-            if (lines.Length == 1)
-            {
-                lines[0] = lines[0].Trim();
-            }
-
-            writer.Write("\"\"\"");
-
-            foreach (var line in lines)
-            {
-                writer.WriteLine();
-                writer.WriteIndent();
-                writer.Write(line);
-            }
-
-            writer.WriteLine();
-            writer.WriteIndent();
-            writer.Write("\"\"\"");
+            WriteBlockString(writer, node.Value, firstLineOnOpeningLine);
         }
         else
         {
@@ -176,6 +155,118 @@ public static class SyntaxWriterExtensions
             WriteEscapeCharacters(writer, node.Value);
             writer.Write('"');
         }
+    }
+
+    internal static bool IsPrintedAsBlockString(StringValueNode node)
+        => node.Block && CanPrintAsBlockString(node.Value, out _);
+
+    // A block string cannot hold a CR or another control character, and BlockStringValue cannot return
+    // a value whose first or last line is blank or whose lines all share an indentation.
+    // A single line with leading whitespace keeps it only on the opening line, which is not dedented.
+    private static bool CanPrintAsBlockString(string value, out bool firstLineOnOpeningLine)
+    {
+        firstLineOnOpeningLine = false;
+
+        if (value.Length == 0)
+        {
+            return true;
+        }
+
+        var isSingleLine = true;
+        var isBlankLine = true;
+        var hasIndent = false;
+        var hasUnindentedLine = false;
+
+        foreach (var c in value)
+        {
+            switch (c)
+            {
+                case '\n':
+                    if (isSingleLine && isBlankLine)
+                    {
+                        return false;
+                    }
+
+                    isSingleLine = false;
+                    isBlankLine = true;
+                    hasIndent = false;
+                    break;
+
+                case ' ':
+                case '\t':
+                    hasIndent |= isBlankLine;
+                    break;
+
+                default:
+                    if (c < 0x20 || c == 0x7F)
+                    {
+                        return false;
+                    }
+
+                    hasUnindentedLine |= isBlankLine && !hasIndent;
+                    isBlankLine = false;
+                    break;
+            }
+        }
+
+        if (isBlankLine)
+        {
+            return false;
+        }
+
+        if (hasUnindentedLine)
+        {
+            return true;
+        }
+
+        firstLineOnOpeningLine = isSingleLine;
+        return isSingleLine;
+    }
+
+    private static void WriteBlockString(
+        ISyntaxWriter writer,
+        string value,
+        bool firstLineOnOpeningLine)
+    {
+        writer.Write("\"\"\"");
+
+        if (!firstLineOnOpeningLine)
+        {
+            writer.WriteLine();
+            writer.WriteIndent();
+        }
+
+        for (var i = 0; i < value.Length; i++)
+        {
+            var c = value[i];
+
+            if (c == '\n')
+            {
+                writer.WriteLine();
+                writer.WriteIndent();
+            }
+            else if (c == '"'
+                && i + 2 < value.Length
+                && value[i + 1] == '"'
+                && value[i + 2] == '"')
+            {
+                writer.Write("\\\"\"\"");
+                i += 2;
+            }
+            else
+            {
+                writer.Write(c);
+            }
+        }
+
+        // A closing delimiter right after a quote or a backslash would be read as part of the value.
+        if (!firstLineOnOpeningLine || value[value.Length - 1] is '"' or '\\')
+        {
+            writer.WriteLine();
+            writer.WriteIndent();
+        }
+
+        writer.Write("\"\"\"");
     }
 
     public static void WriteStringValue(this ISyntaxWriter writer, string? value)
