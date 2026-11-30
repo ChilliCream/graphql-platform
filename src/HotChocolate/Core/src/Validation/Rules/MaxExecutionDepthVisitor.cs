@@ -67,9 +67,49 @@ internal sealed class MaxExecutionDepthVisitor(
         }
 
         context.Fields.Push(node);
-        context.CapturePathLength();
+        context.CapturePathLength(levelsBelow: 0);
 
         return Continue;
+    }
+
+    protected override ISyntaxVisitorAction VisitChildren(
+        FragmentSpreadNode node,
+        DocumentValidatorContext context)
+    {
+        var feature = context.Features.GetRequired<MaxExecutionDepthVisitorFeature>();
+        var fragmentName = node.Name.Value;
+
+        if (!feature.FragmentDepths.TryGetValue(fragmentName, out var levelsBelow))
+        {
+            if (!context.Fragments.TryEnter(node, out var fragment))
+            {
+                if (context.Fragments.IsRefusedByVisitLimit(node))
+                {
+                    context.ReportMaxFragmentVisitsOverflow(node);
+
+                    return Break;
+                }
+
+                return DefaultAction;
+            }
+
+            var savedCount = feature.Count;
+            feature.Count = context.Fields.Count;
+
+            if (Visit(fragment, node, context).IsBreak())
+            {
+                return Break;
+            }
+
+            context.Fragments.Leave(fragment);
+            levelsBelow = feature.Count - context.Fields.Count;
+            feature.FragmentDepths[fragmentName] = levelsBelow;
+            feature.Count = savedCount;
+        }
+
+        context.CapturePathLength(levelsBelow);
+
+        return DefaultAction;
     }
 
     protected override ISyntaxVisitorAction Leave(
@@ -89,10 +129,13 @@ file sealed class MaxExecutionDepthVisitorFeature : ValidatorFeature
 
     public int Count { get; set; }
 
+    public Dictionary<string, int> FragmentDepths { get; } = new(StringComparer.Ordinal);
+
     protected internal override void Reset()
     {
         Allowed = 0;
         Max = 0;
+        FragmentDepths.Clear();
     }
 }
 
@@ -114,13 +157,15 @@ file static class MaxExecutionDepthRequestFeatureExtensions
     }
 
     public static void CapturePathLength(
-        this DocumentValidatorContext context)
+        this DocumentValidatorContext context,
+        int levelsBelow)
     {
         var feature = context.Features.GetRequired<MaxExecutionDepthVisitorFeature>();
+        var pathLength = context.Fields.Count + levelsBelow;
 
-        if (feature.Count < context.Fields.Count)
+        if (feature.Count < pathLength)
         {
-            feature.Count = context.Fields.Count;
+            feature.Count = pathLength;
         }
     }
 

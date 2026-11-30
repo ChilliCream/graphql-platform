@@ -12,7 +12,7 @@ namespace HotChocolate.Validation.Rules;
 /// </summary>
 internal sealed class IntrospectionDepthVisitor(
     IIntrospectionOptionsAccessor options)
-    : TypeDocumentValidatorVisitor
+    : FieldCycleDepthVisitor
 {
     private readonly (SchemaCoordinate Coordinate, ushort MaxAllowed)[] _limits =
     [
@@ -27,7 +27,8 @@ internal sealed class IntrospectionDepthVisitor(
         DocumentNode node,
         DocumentValidatorContext context)
     {
-        context.InitializeFieldDepth(_limits);
+        context.Features.GetOrSet<FieldDepthCycleTracker>().Initialize(_limits);
+
         return base.Enter(node, context);
     }
 
@@ -52,7 +53,7 @@ internal sealed class IntrospectionDepthVisitor(
                 return Skip;
             }
 
-            if (!context.FieldDepth().Add(of.Coordinate))
+            if (!GetFieldDepthTracker(context).Add(of.Coordinate))
             {
                 context.ReportMaxIntrospectionDepthOverflow(node);
                 return Break;
@@ -67,29 +68,6 @@ internal sealed class IntrospectionDepthVisitor(
         return Skip;
     }
 
-    protected override ISyntaxVisitorAction Leave(
-        FieldNode node,
-        DocumentValidatorContext context)
-    {
-        context.FieldDepth().Remove(context.OutputFields.Peek().Coordinate);
-        context.Types.Pop();
-        context.OutputFields.Pop();
-        return Continue;
-    }
-}
-
-file static class ContextExtensions
-{
-    public static void InitializeFieldDepth(
-        this DocumentValidatorContext context,
-        (SchemaCoordinate Coordinate, ushort MaxAllowed)[] limits)
-    {
-        var feature = context.Features.GetOrSet<FieldDepthCycleTracker>();
-        feature.Initialize(limits);
-    }
-
-    public static FieldDepthCycleTracker FieldDepth(this DocumentValidatorContext context)
-    {
-        return context.Features.GetRequired<FieldDepthCycleTracker>();
-    }
+    protected override void ReportOverflow(DocumentValidatorContext context, ISyntaxNode node)
+        => context.ReportMaxIntrospectionDepthOverflow(node);
 }
