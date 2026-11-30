@@ -16,9 +16,15 @@ public sealed class DocumentValidator
     private readonly ObjectPool<DocumentValidatorContext> _contextPool;
     private readonly IDocumentValidatorRule[] _allRules;
     private readonly IDocumentValidatorRule[] _nonCacheableRules;
+    // Documents for which every non-cacheable rule reported a request independent result, with their schema.
+    private readonly ConditionalWeakTable<DocumentNode, WeakReference<ISchemaDefinition>> _requestIndependentDocuments =
+        new();
+    private WeakReference<ISchemaDefinition>? _schemaReference;
+    private volatile bool _hasRequestIndependentDocuments;
     private readonly int _maxAllowedErrors;
     private readonly int _maxLocationsPerError;
     private readonly int _maxAllowedFragmentVisits;
+    private readonly int _maxAllowedRepeatedFragmentNodes;
 
     /// <summary>
     /// Initializes a new instance of <see cref="DocumentValidator"/>.
@@ -38,12 +44,17 @@ public sealed class DocumentValidator
     /// <param name="maxAllowedFragmentVisits">
     /// The maximum number of fragment visits allowed during validation.
     /// </param>
+    /// <param name="maxAllowedRepeatedFragmentNodes">
+    /// The maximum number of fragment syntax nodes a validation rule may walk again for further
+    /// operations of a document.
+    /// </param>
     internal DocumentValidator(
         ObjectPool<DocumentValidatorContext> contextPool,
         IDocumentValidatorRule[] rules,
         int maxAllowedErrors,
         int maxLocationsPerError,
-        int maxAllowedFragmentVisits)
+        int maxAllowedFragmentVisits,
+        int maxAllowedRepeatedFragmentNodes)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(contextPool);
@@ -55,6 +66,9 @@ public sealed class DocumentValidator
         _maxAllowedErrors = maxAllowedErrors > 0 ? maxAllowedErrors : 1;
         _maxLocationsPerError = maxLocationsPerError > 0 ? maxLocationsPerError : 1;
         _maxAllowedFragmentVisits = maxAllowedFragmentVisits > 0 ? maxAllowedFragmentVisits : 1;
+        _maxAllowedRepeatedFragmentNodes = maxAllowedRepeatedFragmentNodes > 0
+            ? maxAllowedRepeatedFragmentNodes
+            : 1;
     }
 
     /// <summary>
@@ -122,16 +136,28 @@ public sealed class DocumentValidator
             return DocumentValidatorResult.OK;
         }
 
+        if (onlyNonCacheable
+            && _hasRequestIndependentDocuments
+            && _requestIndependentDocuments.TryGetValue(document, out var schemaReference)
+            && schemaReference.TryGetTarget(out var validatedSchema)
+            && ReferenceEquals(validatedSchema, schema))
+        {
+            return DocumentValidatorResult.OK;
+        }
+
         var context = RentContext(schema, documentId, document, features);
 
         try
         {
+            var isRequestIndependent = true;
             ref var start = ref MemoryMarshal.GetArrayDataReference(rules);
             ref var end = ref Unsafe.Add(ref start, rules.Length);
 
             while (Unsafe.IsAddressLessThan(ref start, ref end))
             {
+                context.IsRequestIndependent = start.IsCacheable;
                 start.Validate(context, document);
+                isRequestIndependent &= context.IsRequestIndependent;
 
                 if (context.FatalErrorDetected)
                 {
@@ -143,9 +169,21 @@ public sealed class DocumentValidator
                 start = ref Unsafe.Add(ref start, 1)!;
             }
 
-            return context.Errors.Count == 0
-                ? DocumentValidatorResult.OK
-                : new DocumentValidatorResult(context.Errors);
+            if (context.Errors.Count > 0)
+            {
+                return new DocumentValidatorResult(context.Errors);
+            }
+
+            if (isRequestIndependent
+                && _nonCacheableRules.Length > 0
+                && !context.FatalErrorDetected
+                && !context.UnexpectedErrorsDetected)
+            {
+                _requestIndependentDocuments.AddOrUpdate(document, GetSchemaReference(schema));
+                _hasRequestIndependentDocuments = true;
+            }
+
+            return DocumentValidatorResult.OK;
         }
         catch (MaxValidationErrorsException)
         {
@@ -157,6 +195,21 @@ public sealed class DocumentValidator
         }
     }
 
+    private WeakReference<ISchemaDefinition> GetSchemaReference(ISchemaDefinition schema)
+    {
+        var reference = _schemaReference;
+
+        if (reference is null
+            || !reference.TryGetTarget(out var current)
+            || !ReferenceEquals(current, schema))
+        {
+            reference = new WeakReference<ISchemaDefinition>(schema);
+            _schemaReference = reference;
+        }
+
+        return reference;
+    }
+
     private DocumentValidatorContext RentContext(
         ISchemaDefinition schema,
         OperationDocumentId documentId,
@@ -165,6 +218,8 @@ public sealed class DocumentValidator
     {
         var context = _contextPool.Get();
         context.Initialize(schema, documentId, document, _maxAllowedErrors, _maxLocationsPerError, _maxAllowedFragmentVisits, features);
+        context.Fragments.SetMaxAllowedRepeatedFragmentNodes(_maxAllowedRepeatedFragmentNodes);
+
         return context;
     }
 

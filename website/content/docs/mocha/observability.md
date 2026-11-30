@@ -33,27 +33,25 @@ The .NET OpenTelemetry SDK only collects spans from activity sources you explici
 dotnet add package Mocha.OpenTelemetry
 ```
 
-Call `AddMochaInstrumentation()` on the tracing builder to subscribe to the `Mocha` activity source, and on the metrics builder to subscribe to the `Mocha` meter:
+Call `AddMochaInstrumentation()` on the OpenTelemetry builder to subscribe to bus and mediator spans and to bus metrics:
 
 ```csharp
+using OpenTelemetry;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Trace;
+
 builder.Services
     .AddOpenTelemetry()
-    .WithTracing(tracing =>
-    {
-        tracing
-            .AddMochaInstrumentation() // Subscribe to Mocha spans
-            .AddAspNetCoreInstrumentation()
-            .AddHttpClientInstrumentation();
-    })
-    .WithMetrics(metrics =>
-    {
-        metrics
-            .AddMochaInstrumentation() // Subscribe to Mocha metrics
-            .AddAspNetCoreInstrumentation();
-    });
+    .AddMochaInstrumentation()
+    .WithTracing(tracing => tracing
+        .AddAspNetCoreInstrumentation()
+        .AddHttpClientInstrumentation())
+    .WithMetrics(metrics => metrics.AddAspNetCoreInstrumentation());
 ```
 
-`AddMochaInstrumentation()` subscribes to the message bus spans and metrics. Mediator spans come from a separate activity source, which the `Mocha.Mediator.OpenTelemetry` package subscribes to with `AddMochaMediatorInstrumentation()`. See [Instrumentation and observability](./mediator/pipeline-and-middleware.md#instrumentation-and-observability).
+The helper does not register the bus or mediator or configure an exporter. Keep `AddInstrumentation()` on each Mocha runtime you use. Bus apps need a direct reference to `Mocha` or a transport package, since `Mocha.OpenTelemetry` no longer includes the bus runtime.
+
+To subscribe only to bus spans or only to bus metrics, call `AddMochaInstrumentation()` on the tracing or metrics builder instead.
 
 > [!NOTE]
 > Mocha follows the [OpenTelemetry messaging semantic conventions](https://opentelemetry.io/docs/specs/semconv/messaging/messaging-spans/), which are currently in development status. Attribute names may change in future OTel releases.
@@ -62,9 +60,11 @@ builder.Services
 
 After publishing a message, open your tracing backend (Aspire Dashboard, Jaeger, or an OTLP collector). For each message flow you should see three linked spans:
 
-1. **`publish {destination}`** - Created by the dispatch pipeline when the message is sent. This span belongs to the publishing service.
+1. **`publish {destination}`** - Created by the dispatch pipeline when the message is sent. This span belongs to the publishing service. When the outbox or scheduling stores the message, the span is created when the message is stored.
 2. **`receive {endpoint}`** - Created by the receive pipeline when the message arrives at an endpoint. This span belongs to the consuming service and links back to the publish span.
 3. **`consume {handler}`** - Created as a child of the receive span when your handler processes the message.
+
+When the outbox or the scheduler delivers a stored message, it records an `outbox send` or `scheduler send` span as a child of the stored trace context. The span is marked as an error and carries the exception when the delivery fails.
 
 In the Aspire Dashboard, you will see the `publish` span from the publishing service linked to the `receive` span in the consumer service, with a child `consume` span for the handler execution. The three spans appear as a single distributed trace that crosses service boundaries.
 
@@ -156,20 +156,15 @@ dotnet add package ChilliCream.Nitro.OpenTelemetry
 ```
 
 ```csharp
+using OpenTelemetry;
+
 builder.Services
     .AddNitro()
     .AddOpenTelemetry();
 
 builder.Services
     .AddOpenTelemetry()
-    .WithTracing(tracing =>
-    {
-        tracing.AddMochaInstrumentation();
-    })
-    .WithMetrics(metrics =>
-    {
-        metrics.AddMochaInstrumentation();
-    });
+    .AddMochaInstrumentation();
 
 builder.Logging.AddOpenTelemetry(logging =>
 {
