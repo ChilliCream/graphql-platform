@@ -4469,35 +4469,6 @@ public sealed partial class OperationPlanner
 
 internal static class PlannerExtensions
 {
-    public static IEnumerable<(OperationPlanStep Step, int Index, string SchemaName)> GetCandidateSteps(
-        this PlanNode current,
-        uint selectionSetId)
-    {
-        for (var i = 0; i < current.Steps.Count; i++)
-        {
-            if (current.Steps[i] is OperationPlanStep step
-                && step.SelectionSets.Contains(selectionSetId)
-                && !string.IsNullOrEmpty(step.SchemaName))
-            {
-                yield return (step, i, step.SchemaName);
-            }
-        }
-    }
-
-    internal static ImmutableHashSet<string> GetCandidateSchemas(
-        this PlanNode current,
-        uint selectionSetId)
-    {
-        var schemaNames = ImmutableHashSet.CreateBuilder<string>();
-
-        foreach (var (_, _, schema) in GetCandidateSteps(current, selectionSetId))
-        {
-            schemaNames.Add(schema);
-        }
-
-        return schemaNames.ToImmutable();
-    }
-
     public static IReadOnlyList<Lookup> OrderLookupsDeterministically(this IEnumerable<Lookup> lookups)
     {
         return [.. lookups.OrderBy(LookupOrderingKey, StringComparer.Ordinal)];
