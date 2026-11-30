@@ -240,7 +240,9 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
             workItem,
             toSchema,
             schema).OrderBy(
-            t => PlannerExtensions.LookupOrderingKey(t.WorkItem.Lookup),
+            static t => t.WorkItem.Lookup is { } lookup
+                ? PlannerTopologyCache.CreateLookupOrderingKey(lookup)
+                : string.Empty,
             StringComparer.Ordinal))
         {
             var branchBacklog = backlog.Push(lookupThroughPathWorkItem);
