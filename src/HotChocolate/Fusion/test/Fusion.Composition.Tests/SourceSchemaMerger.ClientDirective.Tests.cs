@@ -193,6 +193,98 @@ public sealed class SourceSchemaMergerClientDirectiveTests : SourceSchemaMergerT
     }
 
     [Fact]
+    public void Merge_Should_DeprecateClientDirective_When_ASourceDeprecatesIt()
+    {
+        AssertMatches(
+            [
+                """
+                type Product {
+                  a: String
+                }
+
+                directive @marker @deprecated(reason: "Use @label.") on FIELD
+                """,
+                """
+                type Product {
+                  b: String
+                }
+
+                directive @marker on FIELD
+                """
+            ],
+            """
+            type Product @fusion__type(schema: A) @fusion__type(schema: B) {
+              a: String @fusion__field(schema: A)
+              b: String @fusion__field(schema: B)
+            }
+
+            directive @marker @deprecated(reason: "Use @label.") on FIELD
+            """);
+    }
+
+    [Fact]
+    public void Merge_Should_UseFirstDeprecationReason_When_SeveralSourcesDeprecateClientDirective()
+    {
+        AssertMatches(
+            [
+                """
+                type Product {
+                  a: String
+                }
+
+                directive @marker @deprecated(reason: "Use @label.") on FIELD
+                """,
+                """
+                type Product {
+                  b: String
+                }
+
+                directive @marker @deprecated(reason: "Use @tag.") on FIELD
+                """
+            ],
+            """
+            type Product @fusion__type(schema: A) @fusion__type(schema: B) {
+              a: String @fusion__field(schema: A)
+              b: String @fusion__field(schema: B)
+            }
+
+            directive @marker @deprecated(reason: "Use @label.") on FIELD
+            """);
+    }
+
+    [Fact]
+    public void Merge_Should_DeprecateClientDirective_When_ADirectiveExtensionDeprecatesIt()
+    {
+        AssertMatches(
+            [
+                """
+                type Product {
+                  a: String
+                }
+
+                directive @marker on FIELD
+                """,
+                """
+                type Product {
+                  b: String
+                }
+
+                directive @marker on FIELD
+
+                extend directive @marker @deprecated(reason: "Use @label.")
+                """
+            ],
+            """
+            type Product @fusion__type(schema: A) @fusion__type(schema: B) {
+              a: String @fusion__field(schema: A)
+              b: String @fusion__field(schema: B)
+            }
+
+            directive @marker @deprecated(reason: "Use @label.") on FIELD
+            """);
+    }
+
+    [Fact]
     public void Merge_Should_DropClientDirective_When_RequiredArgumentIsNotDefinedInEverySource()
     {
         AssertMatches(

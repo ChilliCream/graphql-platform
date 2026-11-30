@@ -230,7 +230,8 @@ public sealed class DocumentValidatorBuilder
             [.. rules],
             _options.MaxAllowedErrors,
             _options.MaxLocationsPerError,
-            _options.MaxAllowedFragmentVisits);
+            _options.MaxAllowedFragmentVisits,
+            _options.MaxAllowedRepeatedFragmentNodes);
     }
 
     private static T CreateInstance<T>(

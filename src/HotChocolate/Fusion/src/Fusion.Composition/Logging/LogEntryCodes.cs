@@ -13,6 +13,8 @@ public static class LogEntryCodes
     public const string ConflictingApolloFederationVersion =
         "CONFLICTING_APOLLO_FEDERATION_VERSION";
     public const string ConflictingSourceSchemaName = "CONFLICTING_SOURCE_SCHEMA_NAME";
+    public const string ContextNameInvalid = "CONTEXT_NAME_INVALID";
+    public const string ContextOnInterfaceObject = "CONTEXT_ON_INTERFACE_OBJECT";
     public const string CursorArgumentNotString = "CURSOR_ARGUMENT_NOT_STRING";
     public const string CursorArgumentRequiresCursorField = "CURSOR_ARGUMENT_REQUIRES_CURSOR_FIELD";
     public const string CursorFieldNotString = "CURSOR_FIELD_NOT_STRING";
@@ -64,11 +66,13 @@ public static class LogEntryCodes
     public const string InvalidMaxFieldCostSetting = "INVALID_MAX_FIELD_COST_SETTING";
     public const string InvalidMaxResponseSizeSetting = "INVALID_MAX_RESPONSE_SIZE_SETTING";
     public const string InvalidMaxTypeCostSetting = "INVALID_MAX_TYPE_COST_SETTING";
+    public const string InvalidMergedGraphQL = "INVALID_MERGED_GRAPHQL";
     public const string InvalidNodeResolution = "INVALID_NODE_RESOLUTION";
     public const string InvalidProjectedFieldSharing = "INVALID_PROJECTED_FIELD_SHARING";
     public const string InvalidShareableUsage = "INVALID_SHAREABLE_USAGE";
     public const string InvalidShareableFieldRuntimeTypeRouting =
         "INVALID_SHAREABLE_FIELD_RUNTIME_TYPE_ROUTING";
+    public const string IsFieldsHasContextPath = "IS_FIELDS_HAS_CONTEXT_PATH";
     public const string IsInvalidFields = "IS_INVALID_FIELDS";
     public const string IsInvalidFieldType = "IS_INVALID_FIELD_TYPE";
     public const string IsInvalidSyntax = "IS_INVALID_SYNTAX";
@@ -102,6 +106,9 @@ public static class LogEntryCodes
     public const string ReferenceToDeprecatedType = "REFERENCE_TO_DEPRECATED_TYPE";
     public const string ReferenceToInaccessibleType = "REFERENCE_TO_INACCESSIBLE_TYPE";
     public const string ReferenceToInternalType = "REFERENCE_TO_INTERNAL_TYPE";
+    public const string RequireContextDefaultValue = "REQUIRE_CONTEXT_DEFAULT_VALUE";
+    public const string RequireContextNotSet = "REQUIRE_CONTEXT_NOT_SET";
+    public const string RequireContextOnInterface = "REQUIRE_CONTEXT_ON_INTERFACE";
     public const string RequireInvalidFields = "REQUIRE_INVALID_FIELDS";
     public const string RequireInvalidFieldType = "REQUIRE_INVALID_FIELD_TYPE";
     public const string RequireInvalidSyntax = "REQUIRE_INVALID_SYNTAX";

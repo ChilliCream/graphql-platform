@@ -4,6 +4,7 @@ using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.IO.Hashing;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -1209,7 +1210,7 @@ AddErrors_Next:
                 return [];
             }
 
-            return BuildVariableValueSetsUnsafe(elements, selectionSet.Length, requestVariables, requiredData);
+            return BuildVariableValueSetsUnsafe(elements, selectionSet, requestVariables, requiredData);
         }
     }
 
@@ -1245,7 +1246,7 @@ AddErrors_Next:
 
             return BuildVariableValueSetsUnsafe(
                 _collectTargetCombined.AsSpan(0, combinedCount),
-                selectionSets[0].Length,
+                selectionSets[0],
                 requestVariables,
                 requiredData);
         }
@@ -1287,12 +1288,15 @@ AddErrors_Next:
                 return [];
             }
 
-            // Entities are only reused while the result has no errors.
-            if (_errors is { Count: > 0 } || _pocketedErrors is { Count: > 0 })
+            // Entities are only reused while the result has no errors and the requirements
+            // read no context roots.
+            if (_errors is { Count: > 0 }
+                || _pocketedErrors is { Count: > 0 }
+                || HasContextRoots(requiredData))
             {
                 return BuildVariableValueSetsUnsafe(
                     CreateElementsUnsafe(_reuseTargetCursors.AsSpan(0, targetCount), ref _collectTargetCombined),
-                    selectionSets[0].Length,
+                    selectionSets[0],
                     requestVariables,
                     requiredData);
             }
@@ -1319,7 +1323,7 @@ AddErrors_Next:
 
             var variableValueSets = BuildVariableValueSetsUnsafe(
                 targets,
-                selectionSets[0].Length,
+                selectionSets[0],
                 requestVariables,
                 requiredData);
 
@@ -1337,7 +1341,7 @@ AddErrors_Next:
 
             var producerValueSets = BuildVariableValueSetsUnsafe(
                 producers[..producerCount],
-                selectionSets[0].Length,
+                selectionSets[0],
                 requestVariables,
                 requiredData);
 
@@ -2471,17 +2475,19 @@ AddErrors_Next:
 
     private ImmutableArray<VariableValues> BuildVariableValueSetsUnsafe(
         ReadOnlySpan<CompositeResultElement> elements,
-        int targetPathLength,
+        SelectionPath targetPath,
         IReadOnlyList<ObjectFieldNode> requestVariables,
         ReadOnlySpan<OperationRequirement> requiredData)
     {
         _variableDedupTable.Initialize(elements.Length);
         PooledArrayWriter? buffer = null;
+        var targetPathLength = targetPath.Length;
         var anchorSegmentCount = CountRequirementAnchorSegments(requiredData, targetPathLength);
+        var hasContextRoots = HasContextRoots(requiredData);
 
         // The fast paths map requirements from the target elements, so requirements
-        // anchored below the target take the general path.
-        if (requestVariables.Count == 0 && anchorSegmentCount == 0)
+        // anchored below the target or reading from context roots take the general path.
+        if (requestVariables.Count == 0 && anchorSegmentCount == 0 && !hasContextRoots)
         {
             var fastPathResult = requiredData.Length switch
             {
@@ -2521,6 +2527,9 @@ AddErrors_Next:
         var nextIndex = 0;
         var forwardedVariables = SerializeForwardedVariablesUnsafe(requestVariables, elements.Length);
         var anchorSegments = RentRequirementAnchorSegments(requiredData, targetPathLength, anchorSegmentCount);
+        var contextRootResolvers = hasContextRoots
+            ? CreateContextRootResolvers(requiredData, targetPath)
+            : null;
 
         foreach (var result in elements)
         {
@@ -2546,12 +2555,15 @@ AddErrors_Next:
 
                 _jsonWriter.WritePropertyName(requirement.Key);
 
+                var contextRoots = ContextRootResolver.Resolve(contextRootResolvers?[i], result);
+
                 if (!TryGetRequirementAnchor(result, requirementAnchorSegments, out var anchor)
                     || !ResultDataMapper.TryMap(
                         anchor,
                         requirement.Map,
                         requirement.Type,
                         _schema,
+                        contextRoots,
                         requirement.InternalAlias,
                         _jsonWriter))
                 {
@@ -2593,6 +2605,58 @@ AddErrors_Next:
         }
 
         return FinalizeVariableValueSetsUnsafe(variableValueSets, ref additionalPaths, nextIndex);
+    }
+
+    private static bool HasContextRoots(ReadOnlySpan<OperationRequirement> requiredData)
+    {
+        foreach (var requirement in requiredData)
+        {
+            if (!requirement.ContextRoots.IsDefaultOrEmpty)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Creates a resolver for each requirement that reads from context roots. The entry of a
+    /// requirement without context roots is <c>null</c>.
+    /// </summary>
+    private static ContextRootResolver?[] CreateContextRootResolvers(
+        ReadOnlySpan<OperationRequirement> requiredData,
+        SelectionPath targetPath)
+    {
+        var resolvers = new ContextRootResolver?[requiredData.Length];
+        var targetDepth = CountFieldSegments(targetPath);
+
+        for (var i = 0; i < requiredData.Length; i++)
+        {
+            var contextRoots = requiredData[i].ContextRoots;
+
+            if (!contextRoots.IsDefaultOrEmpty)
+            {
+                resolvers[i] = new ContextRootResolver(contextRoots, targetDepth);
+            }
+        }
+
+        return resolvers;
+    }
+
+    private static int CountFieldSegments(SelectionPath path)
+    {
+        var count = 0;
+
+        for (var i = 0; i < path.Length; i++)
+        {
+            if (path[i].Kind is SelectionPathSegmentKind.Field)
+            {
+                count++;
+            }
+        }
+
+        return count;
     }
 
     private static int CountRequirementAnchorSegments(
@@ -2792,6 +2856,7 @@ AddErrors_Next:
                 requirement.Map,
                 requirementType,
                 _schema,
+                [],
                 requirement.InternalAlias,
                 _jsonWriter))
             {
@@ -2938,6 +3003,7 @@ AddErrors_Next:
                 requirement1.Map,
                 requirementType1,
                 _schema,
+                [],
                 requirement1.InternalAlias,
                 _jsonWriter))
             {
@@ -2952,6 +3018,7 @@ AddErrors_Next:
                 requirement2.Map,
                 requirementType2,
                 _schema,
+                [],
                 requirement2.InternalAlias,
                 _jsonWriter))
             {
@@ -3120,6 +3187,7 @@ AddErrors_Next:
                 requirement1.Map,
                 requirementType1,
                 _schema,
+                [],
                 requirement1.InternalAlias,
                 _jsonWriter))
             {
@@ -3134,6 +3202,7 @@ AddErrors_Next:
                 requirement2.Map,
                 requirementType2,
                 _schema,
+                [],
                 requirement2.InternalAlias,
                 _jsonWriter))
             {
@@ -3148,6 +3217,7 @@ AddErrors_Next:
                 requirement3.Map,
                 requirementType3,
                 _schema,
+                [],
                 requirement3.InternalAlias,
                 _jsonWriter))
             {
@@ -4372,6 +4442,115 @@ AddErrors_Next:
         return ImmutableCollectionsMarshal.AsImmutableArray(result);
     }
 
+    /// <summary>
+    /// Resolves, for the target elements of a requirement, the elements that set the contexts
+    /// the requirement reads from.
+    /// </summary>
+    private sealed class ContextRootResolver
+    {
+        private readonly ContextRootCandidates[] _contexts;
+        private readonly ContextRootElement[] _resolved;
+
+        public ContextRootResolver(ImmutableArray<RequirementContextRoot> contextRoots, int targetDepth)
+        {
+            var contexts = new List<ContextRootCandidates>();
+
+            foreach (var contextRoot in contextRoots)
+            {
+                // A context root is an ancestor of the target or the target itself.
+                var levelsUp = targetDepth - CountFieldSegments(contextRoot.Path);
+
+                if (levelsUp < 0)
+                {
+                    continue;
+                }
+
+                var candidate = new ContextRootCandidate(levelsUp, contextRoot.TypeNames);
+                var index = contexts.FindIndex(t => t.Name.Equals(contextRoot.Name, StringComparison.Ordinal));
+
+                if (index < 0)
+                {
+                    contexts.Add(new ContextRootCandidates(contextRoot.Name, [candidate]));
+                }
+                else
+                {
+                    contexts[index].Candidates.Add(candidate);
+                }
+            }
+
+            _contexts = [.. contexts];
+            _resolved = new ContextRootElement[_contexts.Length];
+        }
+
+        /// <summary>
+        /// Resolves the context roots of <paramref name="target"/>. A context that no candidate
+        /// resolves for is not part of the result. The result is valid until the next call.
+        /// </summary>
+        public ReadOnlySpan<ContextRootElement> Resolve(CompositeResultElement target)
+        {
+            var count = 0;
+
+            foreach (var context in _contexts)
+            {
+                foreach (var candidate in context.Candidates)
+                {
+                    if (TryGetRoot(target, candidate, out var root))
+                    {
+                        _resolved[count++] = new ContextRootElement(context.Name, root);
+                        break;
+                    }
+                }
+            }
+
+            return _resolved.AsSpan(0, count);
+        }
+
+        /// <summary>
+        /// Resolves the context roots of <paramref name="target"/> with <paramref name="resolver"/>,
+        /// or returns no roots when the requirement has no resolver.
+        /// </summary>
+        public static ReadOnlySpan<ContextRootElement> Resolve(
+            ContextRootResolver? resolver,
+            CompositeResultElement target)
+            => resolver is null ? default : resolver.Resolve(target);
+
+        private static bool TryGetRoot(
+            CompositeResultElement target,
+            ContextRootCandidate candidate,
+            out CompositeResultElement root)
+        {
+            root = target;
+
+            for (var i = 0; i < candidate.LevelsUp; i++)
+            {
+                // A list level has no field segment, so the walk passes over it.
+                do
+                {
+                    root = root.Parent;
+                }
+                while (root.ValueKind is JsonValueKind.Array);
+
+                if (root.ValueKind is not JsonValueKind.Object)
+                {
+                    return false;
+                }
+            }
+
+            if (candidate.TypeNames.IsDefaultOrEmpty)
+            {
+                return true;
+            }
+
+            var runtimeType = root.SelectionSet?.Type.Name;
+
+            return runtimeType is not null && candidate.TypeNames.Contains(runtimeType);
+        }
+
+        private readonly record struct ContextRootCandidates(string Name, List<ContextRootCandidate> Candidates);
+
+        private readonly record struct ContextRootCandidate(int LevelsUp, ImmutableArray<string> TypeNames);
+    }
+
     private readonly record struct LeafValue(Selection Selection, CompositeResultElement Value);
 
     /// <summary>
@@ -4441,9 +4620,21 @@ AddErrors_Next:
         private const int DefaultBucketCount = 16;
         private const int TrackedSlotCapacity = 16;
 
+        /// <summary>
+        /// The number of buckets that can hold an entry: the bucket of its hash and the neighbor
+        /// of that bucket, which takes the entry when the bucket is full.
+        /// </summary>
+        private const int ProbeCount = 2;
+
+        /// <summary>
+        /// 2^32 divided by the golden ratio.
+        /// </summary>
+        private const uint BucketMultiplier = 0x9E3779B9;
+
         private Entry[] _table = RentClearedTable(DefaultBucketCount * DefaultBucketSize);
         private int[] _writtenSlots = [];
         private int _bucketCount = DefaultBucketCount;
+        private int _bucketShift = GetBucketShift(DefaultBucketCount);
         private readonly int _bucketSize = DefaultBucketSize;
         private int _count;
         private int _writtenCount;
@@ -4461,7 +4652,7 @@ AddErrors_Next:
                 Resize(totalSize);
             }
 
-            _bucketCount = bucketCount;
+            SetBucketCount(bucketCount);
         }
 
         /// <summary>
@@ -4475,28 +4666,35 @@ AddErrors_Next:
             int length,
             out int existingIndex)
         {
-            var bucket = hash & 0x7FFFFFFF & (_bucketCount - 1);
-            var start = bucket * _bucketSize;
-            var end = start + _bucketSize;
+            var bucket = GetBucket(hash);
             var key = buffer.Slice(location, length);
 
-            for (var s = start; s < end; s++)
+            for (var probe = 0; probe < ProbeCount; probe++)
             {
-                ref var entry = ref _table[s];
+                var start = bucket * _bucketSize;
+                var end = start + _bucketSize;
 
-                if (entry.Index == 0)
+                for (var s = start; s < end; s++)
                 {
-                    existingIndex = -1;
-                    return false;
+                    ref var entry = ref _table[s];
+
+                    if (entry.Index == 0)
+                    {
+                        existingIndex = -1;
+                        return false;
+                    }
+
+                    if (entry.Hash == hash
+                        && entry.Length == length
+                        && buffer.Slice(entry.Location, length).SequenceEqual(key))
+                    {
+                        existingIndex = entry.Index - 1;
+                        return true;
+                    }
                 }
 
-                if (entry.Hash == hash
-                    && entry.Length == length
-                    && buffer.Slice(entry.Location, length).SequenceEqual(key))
-                {
-                    existingIndex = entry.Index - 1;
-                    return true;
-                }
+                // a full bucket continues in its neighbor
+                bucket ^= 1;
             }
 
             existingIndex = -1;
@@ -4514,27 +4712,34 @@ AddErrors_Next:
             int length,
             out int existingIndex)
         {
-            var bucket = hash & 0x7FFFFFFF & (_bucketCount - 1);
-            var start = bucket * _bucketSize;
-            var end = start + _bucketSize;
+            var bucket = GetBucket(hash);
 
-            for (var s = start; s < end; s++)
+            for (var probe = 0; probe < ProbeCount; probe++)
             {
-                ref var entry = ref _table[s];
+                var start = bucket * _bucketSize;
+                var end = start + _bucketSize;
 
-                if (entry.Index == 0)
+                for (var s = start; s < end; s++)
                 {
-                    existingIndex = -1;
-                    return false;
+                    ref var entry = ref _table[s];
+
+                    if (entry.Index == 0)
+                    {
+                        existingIndex = -1;
+                        return false;
+                    }
+
+                    if (entry.Hash == hash
+                        && entry.Length == length
+                        && writer.SequenceEqual(entry.Location, location, length))
+                    {
+                        existingIndex = entry.Index - 1;
+                        return true;
+                    }
                 }
 
-                if (entry.Hash == hash
-                    && entry.Length == length
-                    && writer.SequenceEqual(entry.Location, location, length))
-                {
-                    existingIndex = entry.Index - 1;
-                    return true;
-                }
+                // a full bucket continues in its neighbor
+                bucket ^= 1;
             }
 
             existingIndex = -1;
@@ -4552,27 +4757,34 @@ AddErrors_Next:
             int length,
             out int existingIndex)
         {
-            var bucket = hash & 0x7FFFFFFF & (_bucketCount - 1);
-            var start = bucket * _bucketSize;
-            var end = start + _bucketSize;
+            var bucket = GetBucket(hash);
 
-            for (var s = start; s < end; s++)
+            for (var probe = 0; probe < ProbeCount; probe++)
             {
-                ref var entry = ref _table[s];
+                var start = bucket * _bucketSize;
+                var end = start + _bucketSize;
 
-                if (entry.Index == 0)
+                for (var s = start; s < end; s++)
                 {
-                    existingIndex = -1;
-                    return false;
+                    ref var entry = ref _table[s];
+
+                    if (entry.Index == 0)
+                    {
+                        existingIndex = -1;
+                        return false;
+                    }
+
+                    if (entry.Hash == hash
+                        && entry.Length == length
+                        && writer.SequenceEqual(entry.Location, location, length))
+                    {
+                        existingIndex = entry.Index - 1;
+                        return true;
+                    }
                 }
 
-                if (entry.Hash == hash
-                    && entry.Length == length
-                    && writer.SequenceEqual(entry.Location, location, length))
-                {
-                    existingIndex = entry.Index - 1;
-                    return true;
-                }
+                // a full bucket continues in its neighbor
+                bucket ^= 1;
             }
 
             existingIndex = -1;
@@ -4590,27 +4802,34 @@ AddErrors_Next:
         {
             var hash = values.GetHashCode();
             var length = values.Length;
-            var bucket = hash & 0x7FFFFFFF & (_bucketCount - 1);
-            var start = bucket * _bucketSize;
-            var end = start + _bucketSize;
+            var bucket = GetBucket(hash);
 
-            for (var s = start; s < end; s++)
+            for (var probe = 0; probe < ProbeCount; probe++)
             {
-                ref var entry = ref _table[s];
+                var start = bucket * _bucketSize;
+                var end = start + _bucketSize;
 
-                if (entry.Index == 0)
+                for (var s = start; s < end; s++)
                 {
-                    existingIndex = -1;
-                    return false;
+                    ref var entry = ref _table[s];
+
+                    if (entry.Index == 0)
+                    {
+                        existingIndex = -1;
+                        return false;
+                    }
+
+                    if (entry.Hash == hash
+                        && entry.Length == length
+                        && valueSets[entry.Index - 1].Values.Equals(values))
+                    {
+                        existingIndex = entry.Index - 1;
+                        return true;
+                    }
                 }
 
-                if (entry.Hash == hash
-                    && entry.Length == length
-                    && valueSets[entry.Index - 1].Values.Equals(values))
-                {
-                    existingIndex = entry.Index - 1;
-                    return true;
-                }
+                // a full bucket continues in its neighbor
+                bucket ^= 1;
             }
 
             existingIndex = -1;
@@ -4618,8 +4837,9 @@ AddErrors_Next:
         }
 
         /// <summary>
-        /// Adds an entry. The entry is not added when its bucket is full and the table already
-        /// has at least two buckets per entry, so a later lookup of the same key misses.
+        /// Adds an entry. The entry is not added when its bucket and the neighbor of that bucket are
+        /// full and the table already has at least two buckets per entry, so a later lookup of the
+        /// same key misses.
         /// </summary>
         public void Add(int hash, int index, int location, int length)
         {
@@ -4649,7 +4869,7 @@ AddErrors_Next:
 
             ArrayPool<Entry>.Shared.Return(_table);
             _table = RentClearedTable(DefaultBucketCount * _bucketSize);
-            _bucketCount = DefaultBucketCount;
+            SetBucketCount(DefaultBucketCount);
             _count = 0;
             ResetClearState();
         }
@@ -4672,26 +4892,59 @@ AddErrors_Next:
             ResetClearState();
         }
 
+        /// <summary>
+        /// Gets the bucket that an entry with <paramref name="hash"/> is added to first. Its neighbor
+        /// is the bucket whose index differs in the lowest bit.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private int GetBucket(int hash)
+            => (int)(((uint)hash * BucketMultiplier) >> _bucketShift);
+
+        /// <summary>
+        /// Sets the number of buckets, which must be a power of two.
+        /// </summary>
+        private void SetBucketCount(int bucketCount)
+        {
+            Debug.Assert(BitOperations.IsPow2(bucketCount) && bucketCount >= ProbeCount);
+
+            _bucketCount = bucketCount;
+            _bucketShift = GetBucketShift(bucketCount);
+        }
+
+        /// <summary>
+        /// Gets the number of bits by which a multiplied hash is shifted to get a bucket of a
+        /// table with <paramref name="bucketCount"/> buckets.
+        /// </summary>
+        private static int GetBucketShift(int bucketCount)
+            => 32 - BitOperations.Log2((uint)bucketCount);
+
         private bool TryInsert(int hash, int index, int location, int length)
         {
-            var bucket = hash & 0x7FFFFFFF & (_bucketCount - 1);
-            var start = bucket * _bucketSize;
-            var end = start + _bucketSize;
+            var bucket = GetBucket(hash);
 
-            for (var s = start; s < end; s++)
+            for (var probe = 0; probe < ProbeCount; probe++)
             {
-                ref var entry = ref _table[s];
+                var start = bucket * _bucketSize;
+                var end = start + _bucketSize;
 
-                if (entry.Index == 0)
+                for (var s = start; s < end; s++)
                 {
-                    RecordWrittenSlot(s);
+                    ref var entry = ref _table[s];
 
-                    entry.Hash = hash;
-                    entry.Index = index + 1;
-                    entry.Location = location;
-                    entry.Length = length;
-                    return true;
+                    if (entry.Index == 0)
+                    {
+                        RecordWrittenSlot(s);
+
+                        entry.Hash = hash;
+                        entry.Index = index + 1;
+                        entry.Location = location;
+                        entry.Length = length;
+                        return true;
+                    }
                 }
+
+                // a full bucket continues in its neighbor
+                bucket ^= 1;
             }
 
             return false;
@@ -4705,7 +4958,7 @@ AddErrors_Next:
             var newTotal = newBucketCount * _bucketSize;
             var newTable = RentClearedTable(newTotal);
 
-            _bucketCount = newBucketCount;
+            SetBucketCount(newBucketCount);
             _table = newTable;
             _clearFullTable = true;
             _writtenCount = 0;
@@ -4718,9 +4971,9 @@ AddErrors_Next:
 
                     if (entry.Index != 0)
                     {
-                        // a bucket of the doubled table receives the entries of one old bucket
+                        // the two buckets that replace an old bucket receive its entries only
                         var inserted = TryInsert(entry.Hash, entry.Index - 1, entry.Location, entry.Length);
-                        Debug.Assert(inserted, "A grown bucket holds at most the entries of one old bucket.");
+                        Debug.Assert(inserted, "The buckets that replace an old bucket have room for its entries.");
                     }
                 }
             }

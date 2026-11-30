@@ -605,4 +605,49 @@ public sealed class NoInputObjectUnbreakableCycleRuleTests
             input E @oneOf {}
             """);
     }
+
+    [Fact]
+    public void Validate_OneOfCycleWithExcludedScalarEscape_Fails()
+    {
+        AssertInvalid(
+            new NoInputObjectUnbreakableCycleRule(field => field.Name != "escape"),
+            """
+            input A @oneOf {
+                b: B
+                escape: Int
+            }
+
+            input B @oneOf {
+                a: A
+            }
+            """,
+            """
+            {
+                "message": "Input Object 'A' cannot be provided a finite value because it references itself through fields: 'A.b', 'B.a'.",
+                "code": "HCV0018",
+                "severity": "Error",
+                "coordinate": "A",
+                "member": "A",
+                "extensions": {
+                    "rfc": "https://github.com/graphql/graphql-spec/pull/1211"
+                }
+            }
+            """);
+    }
+
+    [Fact]
+    public void Validate_NonOneOfCycleThroughExcludedField_Succeeds()
+    {
+        AssertValid(
+            new NoInputObjectUnbreakableCycleRule(field => field.Name != "a"),
+            """
+            input A {
+                b: B!
+            }
+
+            input B {
+                a: A!
+            }
+            """);
+    }
 }

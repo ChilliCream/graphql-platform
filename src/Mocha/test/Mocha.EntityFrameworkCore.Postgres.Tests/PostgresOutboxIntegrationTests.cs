@@ -32,6 +32,56 @@ public sealed class PostgresOutboxIntegrationTests(PostgresFixture fixture) : IC
     }
 
     [Fact]
+    public async Task Outbox_Should_RunDispatchMiddlewareOnce_When_MessageIsStoredAndDelivered()
+    {
+        // Arrange
+        var recorder = new MessageRecorder();
+        var callsBeforeOutbox = 0;
+        var callsAfterOutbox = 0;
+        await using var env = await CreateBusWithOutboxAsync(
+            recorder,
+            b =>
+            {
+                b.AddEventHandler<TestEventHandler>();
+                b.ConfigureMessageBus(bus =>
+                {
+                    bus.UseDispatch(
+                        new DispatchMiddlewareConfiguration(
+                            (_, next) => context =>
+                            {
+                                Interlocked.Increment(ref callsBeforeOutbox);
+
+                                return next(context);
+                            },
+                            "CountBeforeOutbox"),
+                        before: "Outbox");
+                    bus.UseDispatch(
+                        new DispatchMiddlewareConfiguration(
+                            (_, next) => context =>
+                            {
+                                Interlocked.Increment(ref callsAfterOutbox);
+
+                                return next(context);
+                            },
+                            "CountAfterOutbox"),
+                        after: "Outbox");
+                });
+            },
+            static _ => { });
+
+        using var scope = env.Provider.CreateScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+
+        // Act
+        await bus.PublishAsync(new TestEvent { Payload = "once" }, TestContext.Current.CancellationToken);
+        var delivered = await recorder.WaitAsync(s_timeout);
+
+        // Assert
+        Assert.True(delivered, "Handler should have received the message");
+        Assert.Equal((1, 1), (Volatile.Read(ref callsBeforeOutbox), Volatile.Read(ref callsAfterOutbox)));
+    }
+
+    [Fact]
     public async Task Outbox_Should_DeliverAllMessages_When_MultipleEventsPublished()
     {
         // Arrange

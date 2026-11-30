@@ -570,6 +570,11 @@ internal sealed partial class SourceSchemaPreprocessor(
                 {
                     var keyFields = lookupFieldDefinition.GetKeyFields(valueSelectionGroup, schema);
 
+                    if (keyFields.Length == 0)
+                    {
+                        continue;
+                    }
+
                     foreach (var possibleType in possibleTypes)
                     {
                         possibleType.ApplyKeyDirective(keyFields);
