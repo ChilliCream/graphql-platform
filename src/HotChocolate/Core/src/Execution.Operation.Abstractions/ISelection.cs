@@ -78,9 +78,8 @@ public interface ISelection
     /// Gets a value indicating whether this selection is for internal use.
     /// </summary>
     /// <value>
-    /// <c>true</c> if this selection was added by the execution engine for
-    /// internal purposes (e.g., introspection fields, type name resolution);
-    /// otherwise, <c>false</c> for user-requested selections.
+    /// <c>true</c> if the execution engine added this selection for its own use and never
+    /// writes it to the result; otherwise, <c>false</c> for user-requested selections.
     /// </value>
     bool IsInternal { get; }
 

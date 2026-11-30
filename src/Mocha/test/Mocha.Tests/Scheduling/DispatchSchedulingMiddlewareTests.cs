@@ -2,7 +2,6 @@ using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
-using Mocha.Features;
 using Mocha.Middlewares;
 using Mocha.Scheduling;
 
@@ -52,26 +51,27 @@ public class DispatchSchedulingMiddlewareTests
     }
 
     [Fact]
-    public async Task InvokeAsync_Should_CallNext_When_SkipSchedulerIsTrue()
+    public async Task InvokeAsync_Should_NotSetTarget_When_ScheduledTimeIsNull()
     {
         // arrange
-        var timeProvider = new FakeTimeProvider();
         var middleware = new DispatchSchedulingMiddleware();
-        var store = new InMemoryScheduledMessageStore();
-        await using var provider = BuildProvider(store);
-        using var scope = provider.CreateScope();
+        var context = new DispatchContext { ScheduledTime = null };
 
-        var context = new DispatchContext
-        {
-            ScheduledTime = timeProvider.GetUtcNow().AddMinutes(10),
-            Services = scope.ServiceProvider,
-            Envelope = new MessageEnvelope { MessageId = "msg-skip" },
-            Transport = new StubTransport()
-        };
+        // act
+        await middleware.InvokeAsync(context, _ => ValueTask.CompletedTask);
 
-        context.Features.Configure<SchedulingMiddlewareFeature>(f => f.SkipScheduler = true);
+        // assert
+        Assert.Null(context.Features.Get<DispatchTargetFeature>());
+    }
 
+    [Fact]
+    public async Task InvokeAsync_Should_CallNext_When_ScheduledTimeIsSet()
+    {
+        // arrange
+        var middleware = new DispatchSchedulingMiddleware();
+        var context = new DispatchContext { ScheduledTime = DateTimeOffset.UtcNow.AddMinutes(10) };
         var nextCalled = false;
+
         DispatchDelegate next = _ =>
         {
             nextCalled = true;
@@ -83,11 +83,26 @@ public class DispatchSchedulingMiddlewareTests
 
         // assert
         Assert.True(nextCalled);
-        Assert.Empty(store.Entries);
     }
 
     [Fact]
-    public async Task InvokeAsync_Should_PersistToStore_When_ScheduledTimeSetAndNotSkipped()
+    public async Task InvokeAsync_Should_ReplaceExistingTarget_When_ScheduledTimeIsSet()
+    {
+        // arrange
+        var middleware = new DispatchSchedulingMiddleware();
+        DispatchDelegate existing = _ => ValueTask.CompletedTask;
+        var context = new DispatchContext { ScheduledTime = DateTimeOffset.UtcNow.AddMinutes(10) };
+        context.Features.GetOrSet<DispatchTargetFeature>().Target = existing;
+
+        // act
+        await middleware.InvokeAsync(context, _ => ValueTask.CompletedTask);
+
+        // assert
+        Assert.NotSame(existing, context.Features.Get<DispatchTargetFeature>()?.Target);
+    }
+
+    [Fact]
+    public async Task InvokeAsync_Should_PersistToStoreAtTerminal_When_ScheduledTimeSet()
     {
         // arrange
         var timeProvider = new FakeTimeProvider();
@@ -106,21 +121,38 @@ public class DispatchSchedulingMiddlewareTests
             Transport = new StubTransport()
         };
 
-        var nextCalled = false;
-        DispatchDelegate next = _ =>
-        {
-            nextCalled = true;
-            return ValueTask.CompletedTask;
-        };
-
         // act
-        await middleware.InvokeAsync(context, next);
+        await middleware.InvokeAsync(context, RunTarget);
 
         // assert
-        Assert.False(nextCalled);
         var entry = Assert.Single(store.Entries);
         Assert.Same(envelope, entry.Envelope);
         Assert.Equal(scheduledTime, entry.ScheduledTime);
+    }
+
+    [Fact]
+    public async Task InvokeAsync_Should_NotPersistBeforeTerminal_When_ScheduledTimeSet()
+    {
+        // arrange
+        var timeProvider = new FakeTimeProvider();
+        var middleware = new DispatchSchedulingMiddleware();
+        var store = new InMemoryScheduledMessageStore();
+        await using var provider = BuildProvider(store);
+        using var scope = provider.CreateScope();
+
+        var context = new DispatchContext
+        {
+            ScheduledTime = timeProvider.GetUtcNow().AddMinutes(10),
+            Services = scope.ServiceProvider,
+            Envelope = new MessageEnvelope { MessageId = "msg-deferred" },
+            Transport = new StubTransport()
+        };
+
+        // act
+        await middleware.InvokeAsync(context, _ => ValueTask.CompletedTask);
+
+        // assert
+        Assert.Empty(store.Entries);
     }
 
     [Fact]
@@ -144,7 +176,7 @@ public class DispatchSchedulingMiddlewareTests
         };
 
         // act
-        await middleware.InvokeAsync(context, _ => ValueTask.CompletedTask);
+        await middleware.InvokeAsync(context, RunTarget);
 
         // assert
         var entry = Assert.Single(store.Entries);
@@ -177,7 +209,7 @@ public class DispatchSchedulingMiddlewareTests
         };
 
         // act
-        await middleware.InvokeAsync(context, _ => ValueTask.CompletedTask);
+        await middleware.InvokeAsync(context, RunTarget);
 
         // assert
         var entry = Assert.Single(store.Entries);
@@ -206,11 +238,11 @@ public class DispatchSchedulingMiddlewareTests
 
         // act + assert
         await Assert.ThrowsAsync<NotSupportedException>(async () =>
-            await middleware.InvokeAsync(context, _ => ValueTask.CompletedTask));
+            await middleware.InvokeAsync(context, RunTarget));
     }
 
     [Fact]
-    public async Task InvokeAsync_Should_ForwardToNext_When_EnvelopeIsNull()
+    public async Task InvokeAsync_Should_ThrowEnvelopeNotSet_When_EnvelopeIsNullAtTerminal()
     {
         // arrange
         var timeProvider = new FakeTimeProvider();
@@ -227,20 +259,17 @@ public class DispatchSchedulingMiddlewareTests
             Transport = new StubTransport()
         };
 
-        var nextCalled = false;
-        DispatchDelegate next = _ =>
-        {
-            nextCalled = true;
-            return ValueTask.CompletedTask;
-        };
-
         // act
-        await middleware.InvokeAsync(context, next);
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await middleware.InvokeAsync(context, RunTarget));
 
         // assert
-        Assert.True(nextCalled);
+        Assert.Equal("Envelope is not set", exception.Message);
         Assert.Empty(store.Entries);
     }
+
+    private static ValueTask RunTarget(IDispatchContext context)
+        => context.Features.Get<DispatchTargetFeature>()!.Target!(context);
 
     private static ServiceProvider BuildProvider(InMemoryScheduledMessageStore store)
     {

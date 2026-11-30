@@ -5,48 +5,42 @@ using Mocha.Middlewares;
 namespace Mocha.Scheduling;
 
 /// <summary>
-/// Dispatch middleware that intercepts outgoing messages with a scheduled time and persists them
-/// to the scheduled message store instead of forwarding them to the next pipeline stage.
+/// Dispatch middleware that redirects outgoing messages with a scheduled time to the scheduled
+/// message store instead of sending them to the transport.
 /// </summary>
 /// <remarks>
-/// Messages without a <see cref="IDispatchContext.ScheduledTime"/> and dispatches marked with
-/// <see cref="SchedulingMiddlewareFeature.SkipScheduler"/> pass through to the next middleware.
-/// Scheduled messages are routed to the registered store for the current transport.
+/// Messages with a <see cref="IDispatchContext.ScheduledTime"/> replace the pipeline terminal with a
+/// persist step of the store registered for the current transport. The remaining middleware still runs.
+/// Messages without a scheduled time pass through unchanged.
 /// </remarks>
 public sealed class DispatchSchedulingMiddleware
 {
+    private static readonly DispatchDelegate s_persistTarget = PersistAsync;
+
     /// <summary>
-    /// Evaluates whether the message should be persisted to the scheduled message store or
-    /// forwarded down the pipeline.
+    /// Sets the scheduled message store as the pipeline terminal when the message has a scheduled time
+    /// and forwards the dispatch to the next middleware.
     /// </summary>
     /// <param name="context">The current dispatch context containing the message envelope and metadata.</param>
     /// <param name="next">The next middleware delegate in the dispatch pipeline.</param>
-    /// <returns>A value task that completes when the message has been persisted or forwarded.</returns>
-    public async ValueTask InvokeAsync(IDispatchContext context, DispatchDelegate next)
+    /// <returns>A value task that completes when the remaining pipeline has completed.</returns>
+    public ValueTask InvokeAsync(IDispatchContext context, DispatchDelegate next)
     {
-        if (context.ScheduledTime is not { } scheduledTime)
+        if (context.ScheduledTime is not null)
         {
-            await next(context);
-            return;
+            context.Features.GetOrSet<DispatchTargetFeature>().Target = s_persistTarget;
         }
 
-        var feature = context.Features.GetOrSet<SchedulingMiddlewareFeature>();
+        return next(context);
+    }
 
-        if (feature.SkipScheduler)
-        {
-            await next(context);
-            return;
-        }
+    private static async ValueTask PersistAsync(IDispatchContext context)
+    {
+        var envelope = context.Envelope ?? throw ThrowHelper.EnvelopeNotSet();
 
-        if (context.Envelope is null)
+        if (context.ScheduledTime is { } scheduledTime && envelope.ScheduledTime != scheduledTime)
         {
-            await next(context);
-            return;
-        }
-
-        if (context.Envelope.ScheduledTime != scheduledTime)
-        {
-            context.Envelope = context.Envelope.WithScheduledTime(scheduledTime);
+            context.Envelope = envelope.WithScheduledTime(scheduledTime);
         }
 
         var resolver = context.Services.GetRequiredService<ScheduledMessageStoreResolver>();

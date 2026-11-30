@@ -31,28 +31,44 @@ public sealed class QueryablePagingProjectionOptimizer : IProjectionOptimizer
                 selection.Field);
         }
 
-        var selections = CollectSelection(context);
+        var (fieldName, nodesField) = TryGetObjectField(pageType);
 
         var combinedSelection =
             CreateCombinedSelection(
                 context,
                 selection,
-                pageType,
-                selections);
+                nodesField,
+                CollectSelection(context, fieldName));
 
         context.AddSelection(combinedSelection);
 
         return selection;
     }
 
-    private Selection CreateCombinedSelection(
+    private static Selection CreateCombinedSelection(
         SelectionSetOptimizerContext context,
         Selection selection,
-        IPageType pageType,
+        ObjectField nodesField,
+        FieldSelectionNode[] combinedFields)
+    {
+        return new Selection(
+            context.NewSelectionId(),
+            CombinedEdgeField,
+            SelectionPath.Root,
+            nodesField,
+            combinedFields,
+            [],
+            isProjectionRequirement: false,
+            isInternal: true,
+            arguments: selection.Arguments,
+            resolverPipeline: static _ => default);
+    }
+
+    private static FieldSelectionNode CreateCombinedField(
+        string fieldName,
+        FieldSelectionNode source,
         IReadOnlyList<ISelectionNode> selections)
     {
-        var (fieldName, nodesField) = TryGetObjectField(pageType);
-
         var combinedField = new FieldNode(
             null,
             new NameNode(fieldName),
@@ -61,19 +77,7 @@ public sealed class QueryablePagingProjectionOptimizer : IProjectionOptimizer
             Array.Empty<ArgumentNode>(),
             new SelectionSetNode(selections));
 
-        var nodesPipeline = context.CompileResolverPipeline(nodesField, combinedField);
-
-        return new Selection(
-            context.NewSelectionId(),
-            CombinedEdgeField,
-            SelectionPath.Root,
-            nodesField,
-            [new FieldSelectionNode(combinedField, default(ConditionFlags))],
-            [],
-            isProjectionRequirement: false,
-            isInternal: true,
-            arguments: selection.Arguments,
-            resolverPipeline: nodesPipeline);
+        return new FieldSelectionNode(combinedField, source.PathConditionFlags);
     }
 
     private static (string filedName, ObjectField field) TryGetObjectField(IPageType type)
@@ -92,75 +96,101 @@ public sealed class QueryablePagingProjectionOptimizer : IProjectionOptimizer
             ErrorHelper.ProjectionVisitor_NodeFieldWasNotFound(type));
     }
 
-    private IReadOnlyList<ISelectionNode> CollectSelection(SelectionSetOptimizerContext context)
+    private static FieldSelectionNode[] CollectSelection(
+        SelectionSetOptimizerContext context,
+        string fieldName)
     {
-        var selections = new List<ISelectionNode>();
+        var combinedFields = new List<FieldSelectionNode>();
 
-        CollectSelectionOfNodes(context, selections);
-        CollectSelectionOfItems(context, selections);
-        CollectSelectionOfEdges(context, selections);
+        CollectSelectionOfNodes(context, fieldName, combinedFields);
+        CollectSelectionOfItems(context, fieldName, combinedFields);
+        CollectSelectionOfEdges(context, fieldName, combinedFields);
 
-        return selections;
+        return combinedFields.ToArray();
     }
 
     private static void CollectSelectionOfEdges(
         SelectionSetOptimizerContext context,
-        List<ISelectionNode> selections)
+        string fieldName,
+        List<FieldSelectionNode> combinedFields)
     {
         if (context.Selections.FirstOrDefault(t => t.Field.Name == "edges") is { } edgeSelection)
         {
             foreach (var fieldNode in edgeSelection.SyntaxNodes)
             {
+                var selections = new List<ISelectionNode>();
+
                 foreach (var edgeSubField in fieldNode.Node.SelectionSet!.Selections)
                 {
                     if (edgeSubField is FieldNode edgeSubFieldNode
                         && edgeSubFieldNode.Name.Value is "node"
                         && edgeSubFieldNode.SelectionSet?.Selections is not null)
                     {
+                        var nodeSelections = new List<ISelectionNode>();
+
                         foreach (var nodeField in edgeSubFieldNode.SelectionSet.Selections)
                         {
-                            selections.Add(
+                            nodeSelections.Add(
                                 s_cloneSelectionSetRewriter.Rewrite(nodeField) ??
                                 throw new SyntaxNodeCannotBeNullException(nodeField));
                         }
+
+                        selections.Add(
+                            new InlineFragmentNode(
+                                null,
+                                null,
+                                edgeSubFieldNode.Directives,
+                                new SelectionSetNode(nodeSelections)));
                     }
                 }
+
+                combinedFields.Add(CreateCombinedField(fieldName, fieldNode, selections));
             }
         }
     }
 
     private static void CollectSelectionOfItems(
         SelectionSetOptimizerContext context,
-        List<ISelectionNode> selections)
+        string fieldName,
+        List<FieldSelectionNode> combinedFields)
     {
         if (context.Selections.FirstOrDefault(x => x.Field.Name == "items") is { } itemSelection)
         {
             foreach (var fieldNode in itemSelection.SyntaxNodes)
             {
+                var selections = new List<ISelectionNode>();
+
                 foreach (var nodeField in fieldNode.Node.SelectionSet!.Selections)
                 {
                     selections.Add(
                         s_cloneSelectionSetRewriter.Rewrite(nodeField) ??
                         throw new SyntaxNodeCannotBeNullException(nodeField));
                 }
+
+                combinedFields.Add(CreateCombinedField(fieldName, fieldNode, selections));
             }
         }
     }
 
     private static void CollectSelectionOfNodes(
         SelectionSetOptimizerContext context,
-        List<ISelectionNode> selections)
+        string fieldName,
+        List<FieldSelectionNode> combinedFields)
     {
         if (context.Selections.FirstOrDefault(x => x.Field.Name == "nodes") is { } nodeSelection)
         {
             foreach (var fieldNode in nodeSelection.SyntaxNodes)
             {
+                var selections = new List<ISelectionNode>();
+
                 foreach (var nodeField in fieldNode.Node.SelectionSet!.Selections)
                 {
                     selections.Add(
                         s_cloneSelectionSetRewriter.Rewrite(nodeField) ??
                         throw new SyntaxNodeCannotBeNullException(nodeField));
                 }
+
+                combinedFields.Add(CreateCombinedField(fieldName, fieldNode, selections));
             }
         }
     }

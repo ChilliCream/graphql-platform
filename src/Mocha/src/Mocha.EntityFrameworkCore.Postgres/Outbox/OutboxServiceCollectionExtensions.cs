@@ -45,12 +45,18 @@ public static class OutboxServiceCollectionExtensions
         var contextType = builder.ContextType;
         builder.Services.AddOptions<PostgresOutboxOptions>(builder.Name).Configure(configure);
 
+        builder.Services.AddOptions<PostgresOutboxOptions>(builder.Name)
+            .Validate(
+                options => options.PollingInterval > TimeSpan.Zero,
+                $"{nameof(PostgresOutboxOptions)}.{nameof(PostgresOutboxOptions.PollingInterval)} "
+                + "must be greater than zero.");
+
         builder
             .Services.AddOptions<PostgresTableInfo>(builder.Name)
             .Configure<IServiceProvider>((options, sp) =>
             {
                 using var scope = sp.CreateScope();
-                var dbContext = (DbContext)scope.ServiceProvider.GetRequiredService(contextType);
+                var dbContext = scope.ServiceProvider.GetRequiredDbContext(contextType);
                 var model = dbContext.Model;
 
                 ConfigureOutboxTableInfo(options.Outbox, model);
@@ -62,13 +68,15 @@ public static class OutboxServiceCollectionExtensions
             {
                 options.CreateConnection = services =>
                 {
-                    var dbContext = (DbContext)services.GetRequiredService(contextType);
+                    var dbContext = services.GetRequiredDbContext(contextType);
                     return (NpgsqlConnection)((ICloneable)dbContext.Database.GetDbConnection()).Clone();
                 };
 
                 var tableInfo = tableInfoMonitor.Get(builder.Name);
                 options.Queries = PostgresMessageOutboxQueries.From(tableInfo.Outbox);
-            });
+            })
+            .Configure<IOptionsMonitor<PostgresOutboxOptions>>((options, outboxOptions) =>
+                options.PollingInterval = outboxOptions.Get(builder.Name).PollingInterval);
 
         builder.Services.AddSingleton(sp =>
         {

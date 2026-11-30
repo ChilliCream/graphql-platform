@@ -8,10 +8,12 @@ internal sealed class BinaryPlanNode(
 {
     public override bool DependsOnVariables => left.DependsOnVariables || right.DependsOnVariables;
 
-    public override CostEstimate Evaluate(ICostVariableValues? variableValues)
+    public override CostEstimate Evaluate(
+        ICostVariableValues? variableValues,
+        ref VariableValueCostCache cache)
     {
-        var leftValue = left.Evaluate(variableValues);
-        var rightValue = right.Evaluate(variableValues);
+        var leftValue = left.Evaluate(variableValues, ref cache);
+        var rightValue = right.Evaluate(variableValues, ref cache);
         return isJoin
             ? PlanArithmetic.Join(leftValue, rightValue, analyses)
             : PlanArithmetic.Combine(leftValue, rightValue, analyses);
