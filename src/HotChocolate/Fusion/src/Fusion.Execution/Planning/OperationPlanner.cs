@@ -4465,9 +4465,3 @@ public sealed partial class OperationPlanner
         public ImmutableDictionary<int, int> StepDepths { get; } = stepDepths;
     }
 }
-
-internal static class PlannerExtensions
-{
-    public static int NextId(this ImmutableList<PlanStep> steps)
-        => steps.LastOrDefault()?.Id + 1 ?? 1;
-}

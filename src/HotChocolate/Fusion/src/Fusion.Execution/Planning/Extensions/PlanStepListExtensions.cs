@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 
 namespace HotChocolate.Fusion.Planning;
 
-internal static class InternalExtensions
+internal static class PlanStepListExtensions
 {
     public static PlanStep? ById(this ImmutableList<PlanStep> allSteps, int id)
     {
@@ -14,4 +14,7 @@ internal static class InternalExtensions
 
         return null;
     }
+
+    public static int NextId(this ImmutableList<PlanStep> steps)
+        => steps.LastOrDefault()?.Id + 1 ?? 1;
 }
