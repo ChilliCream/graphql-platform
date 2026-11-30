@@ -92,6 +92,19 @@ builder
     });
 ```
 
+## Repeated Fragment Nodes
+
+Each validation rule walks a fragment once for every operation of the document that spreads it. Hot Chocolate caps the fragment nodes a rule walks again for further operations at **100,000** by default. A document that exceeds the limit is rejected with the error code `HC0143`:
+
+```csharp
+builder
+    .AddGraphQL()
+    .ModifyValidationOptions(o =>
+    {
+        o.MaxAllowedRepeatedFragmentNodes = 100_000;
+    });
+```
+
 ## Field Merge Comparisons
 
 The "overlapping fields can be merged" validation rule checks that fields with the same response name have compatible types and arguments. On adversarial inputs with deeply nested fragments, this check can become expensive.
@@ -232,6 +245,18 @@ The Apollo Federation `#!sdl _entities(representations: [_Any!]!)` field resolve
 builder
     .AddGraphQL()
     .AddApolloFederation(o => o.MaxAllowedRepresentations = 20_000);
+```
+
+## Repeated Variable References
+
+An argument can reference the same variable more than once, for example `#!graphql products: [$product $product $product]`. Every reference inserts the whole value of the variable into the argument. The first reference to each variable is free. Each further reference to a variable whose value is a list or an object, whatever the variable's type, is counted by the value nodes of that value, where every value in it, lists and objects included, is one node. References to a variable whose value is a scalar or `null`, or that has no value, are not counted.
+
+A field whose argument adds more than **100,000** value nodes this way returns an error with the error code `HC0144`:
+
+```csharp
+builder
+    .AddGraphQL()
+    .ModifyRequestOptions(o => o.MaxAllowedRepeatedVariableNodes = 200_000);
 ```
 
 # Next Steps

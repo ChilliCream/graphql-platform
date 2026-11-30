@@ -64,6 +64,12 @@ public sealed class ObjectValueNode : IValueNode<IReadOnlyList<ObjectFieldNode>>
 
     public IReadOnlyList<ObjectFieldNode> Fields { get; }
 
+    /// <summary>
+    /// Gets or sets the structural hash code computed by the syntax comparers, or zero if it
+    /// has not been computed yet.
+    /// </summary>
+    internal int SyntaxHashCode { get; set; }
+
     IReadOnlyList<ObjectFieldNode> IValueNode<IReadOnlyList<ObjectFieldNode>>.Value => Fields;
 
     object IValueNode.Value => Fields;

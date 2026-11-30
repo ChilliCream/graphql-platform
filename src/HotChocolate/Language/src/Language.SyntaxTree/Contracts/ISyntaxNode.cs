@@ -2,6 +2,7 @@ namespace HotChocolate.Language;
 
 /// <summary>
 /// Represents a non-terminal node in the GraphQL syntax tree.
+/// A node must not change after it is created, and neither may the lists it is created with.
 /// </summary>
 public interface ISyntaxNode
 {
