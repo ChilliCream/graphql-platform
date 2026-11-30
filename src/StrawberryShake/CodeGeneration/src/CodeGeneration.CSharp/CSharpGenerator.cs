@@ -464,6 +464,7 @@ public static class CSharpGenerator
     private static IDocumentValidator CreateDocumentValidator() =>
         new ServiceCollection()
             .AddValidation()
+            .ModifyValidationOptions(o => o.MaxAllowedRepeatedFragmentNodes = int.MaxValue)
             .Services
             .BuildServiceProvider()
             .GetRequiredService<IDocumentValidatorFactory>()

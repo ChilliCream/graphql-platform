@@ -19,6 +19,12 @@ internal sealed class AuthorizeValidationRule(AuthorizationCache cache) : IDocum
             if (!_cache.TryGetDirectives(context.DocumentId.Value, out var directives))
             {
                 _visitor.Visit(document, context);
+
+                if (context.FatalErrorDetected)
+                {
+                    return;
+                }
+
                 directives = ((HashSet<AuthorizeDirective>)
                     context.ContextData[AuthContextData.Directives]!).ToArray();
                 _cache.TryAddDirectives(context.DocumentId.Value, directives);
