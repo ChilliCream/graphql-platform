@@ -867,6 +867,53 @@ public class DocumentValidatorTests
         await ExpectErrors(FileResource.Open("introspection_with_cycle.graphql"));
     }
 
+    [Fact]
+    public async Task Validate_Should_ReportCycleDepthOverflow_When_IntrospectionDepthRuleRanFirst()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            {
+                ...a
+            }
+
+            fragment a on Query {
+                human {
+                    relatives {
+                        relatives {
+                            relatives {
+                                relatives {
+                                    name
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            """);
+
+        var validator = new ServiceCollection()
+            .AddValidation()
+            .AddMaxAllowedFieldCycleDepthRule()
+            .Services
+            .BuildServiceProvider()
+            .GetRequiredService<IDocumentValidatorFactory>()
+            .CreateValidator();
+
+        // act
+        var result = await validator.ValidateAsync(
+            ValidationUtils.CreateSchema(),
+            document,
+            new OperationDocumentId("abc"),
+            new Dictionary<string, object?>(),
+            onlyNonCacheable: false);
+
+        // assert
+        Assert.Equal(
+            "Maximum allowed coordinate cycle depth was exceeded.",
+            Assert.Single(result.Errors).Message);
+    }
+
     private Task ExpectValid(string sourceText) => ExpectValid(null, null, sourceText);
 
     private async Task ExpectValid(ISchema? schema, IDocumentValidator? validator, string sourceText)

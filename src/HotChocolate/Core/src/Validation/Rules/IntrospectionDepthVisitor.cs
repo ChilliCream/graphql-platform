@@ -13,7 +13,7 @@ namespace HotChocolate.Validation.Rules;
 /// </summary>
 internal sealed class IntrospectionDepthVisitor(
     IIntrospectionOptionsAccessor options)
-    : TypeDocumentValidatorVisitor
+    : FieldCycleDepthVisitor
 {
     private readonly (SchemaCoordinate Coordinate, ushort MaxAllowed)[] _limits =
     [
@@ -68,13 +68,6 @@ internal sealed class IntrospectionDepthVisitor(
         return Skip;
     }
 
-    protected override ISyntaxVisitorAction Leave(
-        FieldNode node,
-        IDocumentValidatorContext context)
-    {
-        context.FieldDepth.Remove(context.OutputFields.Peek().Coordinate);
-        context.Types.Pop();
-        context.OutputFields.Pop();
-        return Continue;
-    }
+    protected override void ReportOverflow(IDocumentValidatorContext context, ISyntaxNode node)
+        => context.ReportMaxIntrospectionDepthOverflow(node);
 }

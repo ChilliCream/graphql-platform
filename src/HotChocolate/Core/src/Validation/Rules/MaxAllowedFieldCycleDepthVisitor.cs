@@ -19,7 +19,7 @@ namespace HotChocolate.Validation.Rules;
 internal sealed class MaxAllowedFieldCycleDepthVisitor(
     ImmutableArray<(SchemaCoordinate Coordinate, ushort MaxAllowed)> coordinateCycleLimits,
     ushort? defaultCycleLimit)
-    : TypeDocumentValidatorVisitor
+    : FieldCycleDepthVisitor
 {
     protected override ISyntaxVisitorAction Enter(
         DocumentNode node,
@@ -63,13 +63,6 @@ internal sealed class MaxAllowedFieldCycleDepthVisitor(
         return Skip;
     }
 
-    protected override ISyntaxVisitorAction Leave(
-        FieldNode node,
-        IDocumentValidatorContext context)
-    {
-        context.FieldDepth.Remove(context.OutputFields.Peek().Coordinate);
-        context.Types.Pop();
-        context.OutputFields.Pop();
-        return Continue;
-    }
+    protected override void ReportOverflow(IDocumentValidatorContext context, ISyntaxNode node)
+        => context.ReportMaxCoordinateCycleDepthOverflow(node);
 }

@@ -40,6 +40,82 @@ public class IntrospectionDepthRuleTests()
         // assert
         Assert.Empty(context.Errors);
     }
+
+    [Fact]
+    public void Validate_Should_ReportIntrospectionDepthOverflow_When_LaterSpreadExceedsLimit()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            {                              # {
+                __type(name: "Human") {    #     __type(name: "Human") {
+                    ...b                   #         fields {
+                    ...a                   #             name
+                }                          #         }
+            }                              #         fields {
+                                           #             type {
+            fragment a on __Type {         #                 fields {
+                fields {                   #                     name
+                    type {                 #                 }
+                        ...b               #             }
+                    }                      #         }
+                }                          #     }
+            }                              # }
+
+            fragment b on __Type {
+                fields {
+                    name
+                }
+            }
+            """);
+
+        var context = ValidationUtils.CreateContext();
+        context.Prepare(document);
+
+        // act
+        Rule.Validate(context, document);
+
+        // assert
+        Assert.Equal(
+            "Maximum allowed introspection depth exceeded.",
+            Assert.Single(context.Errors).Message);
+    }
+
+    [Fact]
+    public void Validate_Should_Succeed_When_FragmentIsSpreadTwiceWithinLimit()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            {                              # {
+                __type(name: "Human") {    #     __type(name: "Human") {
+                    ...b                   #         fields {
+                    ...a                   #             name
+                }                          #         }
+            }                              #         ofType {
+                                           #             fields {
+            fragment a on __Type {         #                 name
+                ofType {                   #             }
+                    ...b                   #         }
+                }                          #     }
+            }                              # }
+
+            fragment b on __Type {
+                fields {
+                    name
+                }
+            }
+            """);
+
+        var context = ValidationUtils.CreateContext();
+        context.Prepare(document);
+
+        // act
+        Rule.Validate(context, document);
+
+        // assert
+        Assert.Empty(context.Errors);
+    }
 }
 
 public class MaxAllowedFieldCycleDepthRuleTests()
@@ -201,5 +277,322 @@ public class MaxAllowedFieldCycleDepthRuleTests()
             Assert.Single(context.Errors).Message);
         Assert.True(context.FatalErrorDetected);
         Assert.False(context.UnexpectedErrorsDetected);
+    }
+
+    [Fact]
+    public void Validate_Should_ReportCycleDepthOverflow_When_LaterSpreadOfFragmentExceedsLimit()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            {                          # {
+                human {                #     human {
+                    ...b               #         relatives {
+                    ...a               #             name
+                }                      #         }
+            }                          #         relatives {
+                                       #             relatives {
+            fragment a on Human {      #                 relatives {
+                relatives {            #                     relatives {
+                    relatives {        #                         name
+                        relatives {    #                     }
+                            ...b       #                 }
+                        }              #             }
+                    }                  #         }
+                }                      #     }
+            }                          # }
+
+            fragment b on Human {
+                relatives {
+                    name
+                }
+            }
+            """);
+
+        var context = ValidationUtils.CreateContext();
+        context.Prepare(document);
+
+        // act
+        Rule.Validate(context, document);
+
+        // assert
+        var error = Assert.Single(context.Errors);
+        Assert.Equal("Maximum allowed coordinate cycle depth was exceeded.", error.Message);
+        Assert.Equal(new Location(line: 12, column: 17), Assert.Single(error.Locations!));
+        Assert.True(context.FatalErrorDetected);
+    }
+
+    [Fact]
+    public void Validate_Should_Succeed_When_FragmentIsSpreadTwiceWithinLimit()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            {                        # {
+                human {              #     human {
+                    ...b             #         relatives {
+                    ...a             #             name
+                }                    #         }
+            }                        #         relatives {
+                                     #             relatives {
+            fragment a on Human {    #                 relatives {
+                relatives {          #                     name
+                    relatives {      #                 }
+                        ...b         #             }
+                    }                #         }
+                }                    #     }
+            }                        # }
+
+            fragment b on Human {
+                relatives {
+                    name
+                }
+            }
+            """);
+
+        var context = ValidationUtils.CreateContext();
+        context.Prepare(document);
+
+        // act
+        Rule.Validate(context, document);
+
+        // assert
+        Assert.Empty(context.Errors);
+    }
+
+    [Fact]
+    public void Validate_Should_ReportCycleDepthOverflow_When_NestedFragmentsSpreadInReverse()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            {                        # {
+                human {              #     human {
+                    ...c             #         relatives {
+                    ...b             #             relatives {
+                    ...a             #                 name
+                }                    #             }
+            }                        #         }
+                                     #         name
+            fragment a on Human {    #         relatives {
+                relatives {          #             relatives {
+                    ...b             #                 relatives {
+                }                    #                     name
+            }                        #                 }
+                                     #             }
+            fragment b on Human {    #         }
+                name                 #         relatives {
+                relatives {          #             name
+                    ...c             #             relatives {
+                }                    #                 relatives {
+            }                        #                     relatives {
+                                     #                         name
+            fragment c on Human {    #                     }
+                relatives {          #                 }
+                    relatives {      #             }
+                        name         #         }
+                    }                #     }
+                }                    # }
+            }
+            """);
+
+        var context = ValidationUtils.CreateContext();
+        context.Prepare(document);
+
+        // act
+        Rule.Validate(context, document);
+
+        // assert
+        Assert.Equal(
+            "Maximum allowed coordinate cycle depth was exceeded.",
+            Assert.Single(context.Errors).Message);
+    }
+
+    [Fact]
+    public void Validate_Should_ReportCycleDepthOverflow_When_OtherOperationSpreadsFragmentDeeper()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            query first {                  # query first {
+                human {                    #     human {
+                    ...b                   #         relatives {
+                }                          #             name
+            }                              #         }
+                                           #     }
+            query second {                 # }
+                human {
+                    relatives {            # query second {
+                        relatives {        #     human {
+                            relatives {    #         relatives {
+                                ...b       #             relatives {
+                            }              #                 relatives {
+                        }                  #                     relatives {
+                    }                      #                         name
+                }                          #                     }
+            }                              #                 }
+                                           #             }
+            fragment b on Human {          #         }
+                relatives {                #     }
+                    name                   # }
+                }
+            }
+            """);
+
+        var context = ValidationUtils.CreateContext();
+        context.Prepare(document);
+
+        // act
+        Rule.Validate(context, document);
+
+        // assert
+        var error = Assert.Single(context.Errors);
+        Assert.Equal("Maximum allowed coordinate cycle depth was exceeded.", error.Message);
+        Assert.Equal(new Location(line: 12, column: 21), Assert.Single(error.Locations!));
+    }
+
+    [Fact]
+    public void Validate_Should_ReportCycleDepthOverflow_When_LaterSpreadIsInsideInlineFragment()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            {                              # {
+                human {                    #     human {
+                    ...b                   #         relatives {
+                    ...a                   #             name
+                }                          #         }
+            }                              #         relatives {
+                                           #             relatives {
+            fragment a on Human {          #                 ... on Human {
+                relatives {                #                     relatives {
+                    relatives {            #                         relatives {
+                        ... on Human {     #                             name
+                            relatives {    #                         }
+                                ...b       #                     }
+                            }              #                 }
+                        }                  #             }
+                    }                      #         }
+                }                          #     }
+            }                              # }
+
+            fragment b on Human {
+                relatives {
+                    name
+                }
+            }
+            """);
+
+        var context = ValidationUtils.CreateContext();
+        context.Prepare(document);
+
+        // act
+        Rule.Validate(context, document);
+
+        // assert
+        Assert.Equal(
+            "Maximum allowed coordinate cycle depth was exceeded.",
+            Assert.Single(context.Errors).Message);
+    }
+
+    [Fact]
+    public void Validate_Should_ReportCycleDepthOverflow_When_FragmentIsFirstMeasuredInFragment()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            {                          # {
+                human {                #     human {
+                    ...a               #         relatives {
+                    relatives {        #             relatives {
+                        relatives {    #                 name
+                            ...a       #             }
+                        }              #         }
+                    }                  #         relatives {
+                }                      #             relatives {
+            }                          #                 relatives {
+                                       #                     relatives {
+            fragment a on Human {      #                         name
+                relatives {            #                     }
+                    ...b               #                 }
+                }                      #             }
+            }                          #         }
+                                       #     }
+            fragment b on Human {      # }
+                relatives {
+                    name
+                }
+            }
+            """);
+
+        var context = ValidationUtils.CreateContext();
+        context.Prepare(document);
+
+        // act
+        Rule.Validate(context, document);
+
+        // assert
+        var error = Assert.Single(context.Errors);
+        Assert.Equal("Maximum allowed coordinate cycle depth was exceeded.", error.Message);
+        Assert.Equal(new Location(line: 6, column: 17), Assert.Single(error.Locations!));
+    }
+
+    [Fact]
+    public void Validate_Should_Succeed_When_FragmentsFormCycle()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            {
+                human {
+                    ...a
+                }
+            }
+
+            fragment a on Human {
+                relatives {
+                    ...b
+                }
+            }
+
+            fragment b on Human {
+                relatives {
+                    ...a
+                }
+            }
+            """);
+
+        var context = ValidationUtils.CreateContext();
+        context.Prepare(document);
+
+        // act
+        Rule.Validate(context, document);
+
+        // assert
+        Assert.Empty(context.Errors);
+        Assert.False(context.FatalErrorDetected);
+    }
+
+    [Fact]
+    public void Validate_Should_Succeed_When_SpreadFragmentIsUnknown()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            {
+                human {
+                    ...missing
+                }
+            }
+            """);
+
+        var context = ValidationUtils.CreateContext();
+        context.Prepare(document);
+
+        // act
+        Rule.Validate(context, document);
+
+        // assert
+        Assert.Empty(context.Errors);
     }
 }
