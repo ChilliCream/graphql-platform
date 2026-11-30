@@ -87,13 +87,47 @@ internal sealed class MaxExecutionDepthVisitor : DocumentValidatorVisitor
         }
 
         context.Fields.Push(node);
-
-        if (context.Count < context.Fields.Count)
-        {
-            context.Count = context.Fields.Count;
-        }
+        CapturePathLength(context, levelsBelow: 0);
 
         return Continue;
+    }
+
+    protected override ISyntaxVisitorAction VisitChildren(
+        FragmentSpreadNode node,
+        IDocumentValidatorContext context)
+    {
+        if (context is not DocumentValidatorContext validatorContext)
+        {
+            return base.VisitChildren(node, context);
+        }
+
+        var fragmentName = node.Name.Value;
+
+        if (!validatorContext.FragmentDepths.TryGetValue(fragmentName, out var levelsBelow))
+        {
+            if (!context.Fragments.TryGetValue(fragmentName, out var fragment)
+                || !context.VisitedFragments.Add(fragmentName))
+            {
+                return DefaultAction;
+            }
+
+            var savedCount = context.Count;
+            context.Count = context.Fields.Count;
+
+            if (Visit(fragment, node, context).IsBreak())
+            {
+                return Break;
+            }
+
+            context.VisitedFragments.Remove(fragmentName);
+            levelsBelow = context.Count - context.Fields.Count;
+            validatorContext.FragmentDepths[fragmentName] = levelsBelow;
+            context.Count = savedCount;
+        }
+
+        CapturePathLength(context, levelsBelow);
+
+        return DefaultAction;
     }
 
     protected override ISyntaxVisitorAction Leave(
@@ -102,5 +136,15 @@ internal sealed class MaxExecutionDepthVisitor : DocumentValidatorVisitor
     {
         context.Fields.Pop();
         return Continue;
+    }
+
+    private static void CapturePathLength(IDocumentValidatorContext context, int levelsBelow)
+    {
+        var pathLength = context.Fields.Count + levelsBelow;
+
+        if (context.Count < pathLength)
+        {
+            context.Count = pathLength;
+        }
     }
 }

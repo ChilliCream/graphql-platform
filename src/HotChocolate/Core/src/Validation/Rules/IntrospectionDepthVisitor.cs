@@ -65,6 +65,42 @@ internal sealed class IntrospectionDepthVisitor : TypeDocumentValidatorVisitor
         return Skip;
     }
 
+    protected override ISyntaxVisitorAction VisitChildren(
+        FragmentSpreadNode node,
+        IDocumentValidatorContext context)
+    {
+        var fieldDepthTracker = context.FieldDepth;
+        var fragmentName = node.Name.Value;
+
+        if (!fieldDepthTracker.IsFragmentMeasured(fragmentName))
+        {
+            if (!context.Fragments.TryGetValue(fragmentName, out var fragment)
+                || !context.VisitedFragments.Add(fragmentName))
+            {
+                return DefaultAction;
+            }
+
+            fieldDepthTracker.BeginFragment();
+
+            if (Visit(fragment, node, context).IsBreak())
+            {
+                return Break;
+            }
+
+            context.VisitedFragments.Remove(fragmentName);
+            fieldDepthTracker.EndFragment(fragmentName);
+        }
+
+        if (!fieldDepthTracker.AddFragment(fragmentName))
+        {
+            context.ReportMaxIntrospectionDepthOverflow(node);
+
+            return Break;
+        }
+
+        return DefaultAction;
+    }
+
     protected override ISyntaxVisitorAction Leave(
         FieldNode node,
         IDocumentValidatorContext context)
