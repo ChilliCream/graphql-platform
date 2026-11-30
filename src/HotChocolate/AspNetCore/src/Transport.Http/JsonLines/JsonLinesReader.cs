@@ -407,12 +407,8 @@ internal class JsonLinesReader(HttpResponseMessage message) : IAsyncEnumerable<O
                 // The body has ended, so the bytes after the last line feed are the last record.
                 if (result.IsCompleted && !IsEmptyLine(buffer))
                 {
-#if FUSION
-                    yield return ParseDocument(arenaSource.GetNextArena(), buffer);
-#else
                     var document = ParseDocument(buffer);
                     yield return OperationResult.Parse(document);
-#endif
                     consumed = buffer.End;
                 }
 
