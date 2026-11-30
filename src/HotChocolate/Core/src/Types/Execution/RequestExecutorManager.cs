@@ -309,7 +309,8 @@ internal sealed partial class RequestExecutorManager
                     sp.GetRequiredService<ObjectPool<OrderedDictionary<string, List<FieldSelectionNode>>>>(),
                     sp.GetRequiredService<OperationCompilerOptimizers>(),
                     options.MaxAllowedIncludeConditions,
-                    options.MaxAllowedDeferConditions);
+                    options.MaxAllowedDeferConditions,
+                    options.MaxAllowedRepeatedVariableNodes);
             });
 
         serviceCollection.AddSingleton<ObjectPoolProvider>(
