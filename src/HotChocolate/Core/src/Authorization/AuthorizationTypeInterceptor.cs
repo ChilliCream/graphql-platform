@@ -127,6 +127,14 @@ internal sealed partial class AuthorizationTypeInterceptor : TypeInterceptor
         }
     }
 
+    public override void OnBeforeCompleteMetadata()
+    {
+        if (_context.ContextData.TryGetValue(AuthorizationRequestPolicy, out var value))
+        {
+            _schemaContextData[AuthorizationRequestPolicy] = value;
+        }
+    }
+
     public override void OnAfterMakeExecutable()
     {
         foreach (var type in _objectTypes)

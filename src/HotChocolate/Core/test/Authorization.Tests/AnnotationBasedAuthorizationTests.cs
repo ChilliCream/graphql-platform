@@ -1264,6 +1264,51 @@ public class AnnotationBasedAuthorizationTests
         Assert.Equal(401, value);
     }
 
+    [Theory]
+    [InlineData("query($id: ID!) { node(id: $id) { ... on Contract { title } } }")]
+    [InlineData("query($id: ID!) { nodes(ids: [$id]) { ... on Contract { title } } }")]
+    public async Task Node_Should_RefuseRequest_When_NodeResolverHasOnlyValidationPolicy(
+        string document)
+    {
+        // arrange
+        var executor = await new ServiceCollection()
+            .AddGraphQLServer()
+            .AddQueryType<PublicQuery>()
+            .AddType<Contract>()
+            .AddGlobalObjectIdentification()
+            .AddAuthorizationHandler(_ => new AuthHandler(AuthorizeResult.NotAllowed))
+            .BuildRequestExecutorAsync();
+
+        // act
+        var result = await executor.ExecuteAsync(
+            OperationRequestBuilder.New()
+                .SetDocument(document)
+                .SetVariableValues(
+                    new Dictionary<string, object?>
+                    {
+                        { "id", Convert.ToBase64String("Contract:1"u8) }
+                    })
+                .Build());
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "The current user is not authorized to access this resource.",
+                  "extensions": {
+                    "code": "AUTH_NOT_AUTHORIZED"
+                  }
+                }
+              ]
+            }
+            """);
+        Assert.NotNull(result.ContextData);
+        Assert.True(result.ContextData!.TryGetValue(HttpStatusCode, out var value));
+        Assert.Equal(401, value);
+    }
+
     [Fact]
     public async Task Node_Should_RefuseRequest_When_PoliciesAreReadFromCache()
     {
@@ -1591,6 +1636,11 @@ public class AnnotationBasedAuthorizationTests
         [NodeResolver]
         [Authorize("READ_ACCOUNT", ApplyPolicy.Validation)]
         public Account GetAccount(string id) => new(id, "Main account");
+    }
+
+    public sealed class PublicQuery
+    {
+        public string GetGreeting() => "Hello";
     }
 
     public sealed record Account(string Id, string Name);
