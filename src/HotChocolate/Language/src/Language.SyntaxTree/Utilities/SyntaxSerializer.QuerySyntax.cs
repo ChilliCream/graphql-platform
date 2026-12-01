@@ -118,6 +118,12 @@ public sealed partial class SyntaxSerializer
         VariableDefinitionNode node,
         ISyntaxWriter writer)
     {
+        if (node.Description is not null)
+        {
+            writer.WriteStringValue(node.Description);
+            writer.WriteSpace();
+        }
+
         writer.WriteVariable(node.Variable);
         writer.Write(": ");
         writer.WriteType(node.Type);
