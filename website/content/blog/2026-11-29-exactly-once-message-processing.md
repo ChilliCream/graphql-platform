@@ -4,6 +4,9 @@ featuredImage: header-payment.png
 title: Exactly-once processing in distributed systems
 description: See where exactly-once message processing holds in a Mocha workflow and how an outbox, an inbox, and idempotency keys protect each committed effect.
 category: Distributed systems
+author: Pascal Senn
+authorUrl: https://github.com/pascalsenn
+authorImageUrl: https://avatars.githubusercontent.com/u/14233220?v=4
 tags:
   - messaging
   - idempotency
