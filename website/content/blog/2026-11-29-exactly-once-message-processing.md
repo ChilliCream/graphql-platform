@@ -77,11 +77,9 @@ Since the order is stored in PostgreSQL, we can use the same database transactio
 
 This is the [transactional outbox pattern](https://microservices.io/patterns/data/transactional-outbox.html).
 
-Mocha, a message bus for .NET, provides a PostgreSQL implementation of the outbox. Inside a message consumer, `UseTransaction()` manages the database transaction, and `UsePostgresOutbox()` stores eligible outgoing messages.
+[Mocha](../docs/mocha/index.md) comes with a PostgreSQL implementation of the outbox. Inside a message consumer, `UseTransaction()` manages the database transaction, and `UsePostgresOutbox()` stores eligible outgoing messages.
 
-Checkout itself will probably be initiated through a web endpoint rather than a message consumer. In that case, we need to open the transaction explicitly and use the same scoped `DbContext` that Mocha uses for the outbox. Otherwise, saving the order and storing the outgoing command could still result in separate commits.
-
-See [Mocha's outbox transaction requirements](../docs/mocha/reliability.md#transaction-requirements).
+Checkout itself will probably be initiated through a web endpoint rather than a message consumer. In that case, we need to open the transaction explicitly and use the same scoped `DbContext` that Mocha uses for the outbox. Otherwise, saving the order and storing the outgoing command could still result in separate commits. The docs cover the [transaction requirements](../docs/mocha/reliability.md#transaction-requirements) in detail.
 
 Once the order and outbox entry have committed, the outbox worker can dispatch the command. Mocha deletes the outbox row after dispatch returns successfully.
 
@@ -89,7 +87,7 @@ There is another failure window here. RabbitMQ might accept the command, and the
 
 We can now recover from a crash in the order service without forgetting to publish the reservation command. Duplicate publication remains possible. The reliability of the handoff to RabbitMQ also depends on the transport's confirmation behavior and the broker's routing and persistence settings.
 
-The details of the dispatch process are described in [Mocha's outbox documentation](../docs/mocha/reliability.md#how-the-outbox-processor-works).
+The docs describe [how the outbox processor works](../docs/mocha/reliability.md#how-the-outbox-processor-works).
 
 # Handling repeated deliveries in the inventory service
 
@@ -103,7 +101,7 @@ The difficulty is keeping the inbox and the business operation consistent. If we
 
 Since inventory already uses PostgreSQL, we can put both writes in the same transaction.
 
-Mocha provides a transactional inbox for this purpose. Assuming `InventoryDbContext` is configured, the messaging tables have been migrated, and the RabbitMQ connection and routes are in place, the inventory service can register its message bus as follows:
+Mocha has a transactional inbox for this. Assuming `InventoryDbContext` is configured, the messaging tables have been migrated, and the RabbitMQ connection and routes are in place, the inventory service can register its message bus as follows:
 
 ```csharp
 builder.Services
@@ -122,7 +120,7 @@ Here, `ReserveStockHandler` implements `IEventRequestHandler<ReserveStock>`.
 
 The registration order of the transaction and inbox middleware is important. We want the transaction to be open when the inbox attempts to claim the message.
 
-For a single-message delivery with an ID and envelope, Mocha attempts to insert an inbox claim for the combination of `MessageId` and `ConsumerType`. PostgreSQL enforces uniqueness on that pair, so concurrent deliveries cannot both successfully claim it.
+For each message it receives, Mocha inserts an inbox claim for the combination of `MessageId` and `ConsumerType`. PostgreSQL enforces uniqueness on that pair, so concurrent deliveries cannot both successfully claim it.
 
 Once the claim succeeds, the handler can create the reservation and update the available stock.
 
@@ -139,13 +137,11 @@ If the worker crashes after committing but before acknowledging the message, the
   caption="Pick a failure point and restart the affected worker. The outbox keeps the command from getting lost, the inbox skips repeated deliveries, and the stock goes from 10 to 9 exactly once."
 />
 
-There are some boundaries to Mocha's inbox implementation that we need to account for.
+The inbox has a few limits to keep in mind.
 
-The claim is scoped to the consumer type, which allows different consumers to process the same message independently. Messages without an ID bypass deduplication, and inbox entries are eventually removed according to the configured retention policy. An error while claiming a message can also allow the handler to execute.
+The claim is scoped to the consumer type, so different consumers can process the same message independently. Messages without an ID bypass deduplication, and inbox entries are removed after the configured retention period. If the claim itself fails, for example because of a transient database error, Mocha runs the handler anyway rather than drop the message.
 
-These behaviors are visible in the [inbox middleware implementation](https://github.com/ChilliCream/graphql-platform/blob/3385f6cd3a7b289dda1047adde87e71899f5c439/src/Mocha/src/Mocha.Inbox/ConsumeInboxMiddleware.cs#L49-L139).
-
-For configuration details, see [Mocha's transactional inbox documentation](../docs/mocha/reliability.md#deduplicate-messages-with-the-transactional-inbox).
+The docs explain how to [configure the inbox](../docs/mocha/reliability.md#deduplicate-messages-with-the-transactional-inbox), and the [inbox middleware](https://github.com/ChilliCream/graphql-platform/blob/3385f6cd3a7b289dda1047adde87e71899f5c439/src/Mocha/src/Mocha.Inbox/ConsumeInboxMiddleware.cs#L49-L139) shows how claims are made.
 
 # When the same reservation arrives in a different message
 
@@ -241,7 +237,7 @@ If payment is confirmed to have failed, the saga can send a command to release t
 
 We also need to enforce valid state transitions. Making reservation and release operations idempotent doesn't prevent an older message from arriving after a newer one.
 
-See [Mocha's saga state machines](../docs/mocha/sagas.md), [PostgreSQL saga persistence](../docs/mocha/sagas.md#configure-saga-persistence-with-postgres), and [Stripe's idempotent requests](https://docs.stripe.com/api/idempotent_requests).
+The docs cover [sagas](../docs/mocha/sagas.md) and their [persistence in PostgreSQL](../docs/mocha/sagas.md#configure-saga-persistence-with-postgres). Stripe documents its keys in [idempotent requests](https://docs.stripe.com/api/idempotent_requests).
 
 # Testing the failures we expect to recover from
 
@@ -267,8 +263,8 @@ Once these tests pass, introduce failures at the transaction boundaries.
 
 I'd also test what happens when an operator replays a reservation after its original inbox entry has been removed. If replays are part of how we recover failed workflows in production, we need to support them beyond the broker's normal redelivery window.
 
-Configure [Mocha's inbox retention](../docs/mocha/reliability.md#configure-inbox-retention) accordingly, and account separately for how long business operation IDs are retained and how long external providers retain their idempotency keys.
+Set the [inbox retention](../docs/mocha/reliability.md#configure-inbox-retention) accordingly, and account separately for how long business operation IDs are retained and how long external providers retain their idempotency keys.
 
 In production, pay particular attention to the age of pending outbox entries, repeated dispatch failures, inbox claim failures, and messages accumulating in dead-letter queues. These are useful signals when an order has stopped progressing through the workflow.
 
-For a closer look at configuring the PostgreSQL implementation in Mocha, see [the transactional outbox and inbox with PostgreSQL](../docs/mocha/reliability.md#guarantee-delivery-with-the-transactional-outbox).
+To set up the outbox and inbox with PostgreSQL, see [the transactional outbox](../docs/mocha/reliability.md#guarantee-delivery-with-the-transactional-outbox) in the docs.
