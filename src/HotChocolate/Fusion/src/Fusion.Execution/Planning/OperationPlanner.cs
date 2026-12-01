@@ -4469,34 +4469,6 @@ public sealed partial class OperationPlanner
 
 internal static class PlannerExtensions
 {
-    public static IReadOnlyList<Lookup> OrderLookupsDeterministically(this IEnumerable<Lookup> lookups)
-    {
-        return [.. lookups.OrderBy(LookupOrderingKey, StringComparer.Ordinal)];
-    }
-
-    public static string LookupOrderingKey(Lookup? lookup)
-    {
-        if (lookup is null)
-        {
-            return string.Empty;
-        }
-
-        var path = lookup.Path.Length == 0
-            ? string.Empty
-            : string.Join('.', lookup.Path);
-
-        return string.Concat(
-            lookup.SchemaName,
-            ":",
-            lookup.FieldName,
-            ":",
-            path,
-            ":",
-            lookup.Arguments.Length.ToString(),
-            ":",
-            lookup.Fields.Length.ToString());
-    }
-
     public static int NextId(this ImmutableList<PlanStep> steps)
         => steps.LastOrDefault()?.Id + 1 ?? 1;
 
