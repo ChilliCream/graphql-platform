@@ -15,6 +15,7 @@ using HotChocolate.Fusion.Types.Rewriters;
 using HotChocolate.Language;
 using HotChocolate.Language.Visitors;
 using HotChocolate.Types;
+using static HotChocolate.Fusion.Planning.SelectionPathWalker;
 using ArgumentNode = HotChocolate.Language.ArgumentNode;
 using NameNode = HotChocolate.Language.NameNode;
 
@@ -4828,14 +4829,14 @@ internal static class PlannerExtensions
             yield break;
         }
 
-        var pathItems = ReverseSelectionPath(
+        var pathSegments = SelectionPathWalker.ReverseSelectionPath(
             planNodeTemplate.InternalOperationDefinition,
             selectionSet.Path,
             compositeSchema,
             planNodeTemplate.SelectionSetIndex,
             selectionSet.Id);
 
-        if (pathItems is null)
+        if (pathSegments is null)
         {
             yield break;
         }
@@ -4847,22 +4848,22 @@ internal static class PlannerExtensions
         var fieldsMovedUp = 0;
         var viewerFallbackToQueryRoot = false;
 
-        while (pathItems.TryPop(out var pathItem))
+        while (pathSegments.TryPop(out var pathSegment))
         {
-            if (pathItem is FieldPathItem fieldPathItem)
+            if (pathSegment is FieldSelectionSegment fieldSegment)
             {
                 if (!compositeSchema.TryGetFieldResolution(
-                        fieldPathItem.Field.DeclaringType,
-                        fieldPathItem.Field.Name,
+                        fieldSegment.Field.DeclaringType,
+                        fieldSegment.Field.Name,
                         out var fieldResolution)
                     || !fieldResolution.ContainsSchema(schemaName))
                 {
                     if (planNodeTemplate.OperationDefinition.Operation != OperationType.Query
-                        && IsViewerFieldSelection(fieldPathItem.Node)
+                        && IsViewerFieldSelection(fieldSegment.Node)
                         && HasViewerQueryRoot(schemaName, compositeSchema))
                     {
                         finalSelectionSet = new SelectionSetNode(
-                            [fieldPathItem.Node.WithSelectionSet(finalSelectionSet)]);
+                            [fieldSegment.Node.WithSelectionSet(finalSelectionSet)]);
                         selectionSetIndexBuilder.Register(
                             planNodeTemplate.InternalOperationDefinition.SelectionSet,
                             finalSelectionSet);
@@ -4875,43 +4876,43 @@ internal static class PlannerExtensions
                 }
 
                 finalSelectionSet = new SelectionSetNode(
-                    [fieldPathItem.Node.WithSelectionSet(finalSelectionSet)]);
+                    [fieldSegment.Node.WithSelectionSet(finalSelectionSet)]);
 
                 fieldsMovedUp++;
             }
-            else if (pathItem is InlineFragmentPathItem inlineFragmentPathItem)
+            else if (pathSegment is InlineFragmentSegment inlineFragmentSegment)
             {
-                if (inlineFragmentPathItem.TypeCondition is { } typeCondition
+                if (inlineFragmentSegment.TypeCondition is { } typeCondition
                     && !typeCondition.ExistsInSchema(schemaName))
                 {
                     yield break;
                 }
 
                 finalSelectionSet = new SelectionSetNode(
-                    [inlineFragmentPathItem.Node.WithSelectionSet(finalSelectionSet)]);
+                    [inlineFragmentSegment.Node.WithSelectionSet(finalSelectionSet)]);
             }
 
-            if (pathItem is not InlineFragmentPathItem { TypeCondition: null })
+            if (pathSegment is not InlineFragmentSegment { TypeCondition: null })
             {
                 segmentLength--;
             }
 
-            if (pathItems.TryPeek(out var parentPathItem))
+            if (pathSegments.TryPeek(out var parentPathSegment))
             {
-                var parentSelectionSet = parentPathItem switch
+                var parentSelectionSet = parentPathSegment switch
                 {
-                    FieldPathItem f => f.Node.SelectionSet!,
-                    InlineFragmentPathItem f => f.Node.SelectionSet,
+                    FieldSelectionSegment f => f.Node.SelectionSet!,
+                    InlineFragmentSegment f => f.Node.SelectionSet,
                     _ => throw new InvalidOperationException(
                         "Expected parent selection to either be field or inline fragment")
                 };
 
                 selectionSetIndexBuilder.Register(parentSelectionSet, finalSelectionSet);
 
-                var parentType = parentPathItem switch
+                var parentType = parentPathSegment switch
                 {
-                    FieldPathItem f => f.Field.Type.NamedType<IOutputTypeDefinition>(),
-                    InlineFragmentPathItem f => f.TypeCondition,
+                    FieldSelectionSegment f => f.Field.Type.NamedType<IOutputTypeDefinition>(),
+                    InlineFragmentSegment f => f.TypeCondition,
                     _ => null
                 };
 
@@ -4980,212 +4981,4 @@ internal static class PlannerExtensions
             "viewer",
             out var viewerResolution)
             && viewerResolution.ContainsSchema(schemaName);
-
-    /// <summary>
-    /// Reverses a selection path into the concrete field and inline fragment selections that
-    /// connect the operation root to the terminal selection set.
-    /// </summary>
-    /// <param name="operationDefinitionNode">The operation definition that owns the path.</param>
-    /// <param name="path">The selection path to reverse.</param>
-    /// <param name="compositeSchema">The composite schema used to resolve field and type metadata.</param>
-    /// <param name="selectionSetIndex">The selection set index for the operation definition.</param>
-    /// <param name="terminalSelectionSetId">The logical identifier of the terminal selection set.</param>
-    /// <returns>
-    /// A stack of path items from the terminal selection set back to the operation root, or
-    /// <c>null</c> when the path cannot be resolved.
-    /// </returns>
-    private static Stack<IPathItem>? ReverseSelectionPath(
-        OperationDefinitionNode operationDefinitionNode,
-        SelectionPath path,
-        FusionSchemaDefinition compositeSchema,
-        ISelectionSetIndex selectionSetIndex,
-        uint terminalSelectionSetId)
-    {
-        IOutputTypeDefinition currentType = compositeSchema.GetOperationType(operationDefinitionNode.Operation);
-        var currentSelectionSetNode = operationDefinitionNode.SelectionSet;
-
-        var items = new Stack<IPathItem>();
-
-        for (var i = 0; i < path.Length; i++)
-        {
-            var segment = path[i];
-
-            switch (segment.Kind)
-            {
-                case SelectionPathSegmentKind.Root or SelectionPathSegmentKind.Field:
-                    var fieldAliasOrName = segment.Name;
-
-                    var fieldSelection = FindThroughAnonymousFragments<FieldNode>(
-                        currentSelectionSetNode,
-                        f => (f.Name.Value == fieldAliasOrName || f.Alias?.Value == fieldAliasOrName)
-                            && ChildSelectionSetIdMatches(
-                                f,
-                                selectionSetIndex,
-                                terminalSelectionSetId),
-                        items);
-
-                    fieldSelection ??= FindThroughAnonymousFragments<FieldNode>(
-                        currentSelectionSetNode,
-                        f => f.Name.Value == fieldAliasOrName || f.Alias?.Value == fieldAliasOrName,
-                        items);
-
-                    if (fieldSelection is null)
-                    {
-                        return null;
-                    }
-
-                    if (currentType is not FusionComplexTypeDefinition complexType
-                        || !complexType.Fields.TryGetField(fieldSelection.Name.Value, allowInaccessibleFields: true, out var field))
-                    {
-                        return null;
-                    }
-
-                    currentType = field.Type.NamedType<IOutputTypeDefinition>();
-                    currentSelectionSetNode = fieldSelection.SelectionSet!;
-
-                    items.Push(new FieldPathItem(fieldSelection, field));
-
-                    break;
-
-                case SelectionPathSegmentKind.InlineFragment:
-                    var inlineFragmentSelection = FindThroughAnonymousFragments<InlineFragmentNode>(
-                        currentSelectionSetNode,
-                        f => f.TypeCondition?.Name.Value == segment.Name,
-                        items);
-
-                    // A concrete type segment below an abstract type without a matching fragment
-                    // narrows the selection set of the abstract type itself.
-                    if (inlineFragmentSelection is null
-                        && currentType.IsAbstractType()
-                        && compositeSchema.Types.TryGetType<FusionObjectTypeDefinition>(
-                            segment.Name,
-                            allowInaccessibleFields: true,
-                            out var segmentType)
-                        && compositeSchema.GetPossibleTypes(currentType, includeInaccessible: true).Contains(segmentType))
-                    {
-                        inlineFragmentSelection = new InlineFragmentNode(
-                            null,
-                            new NamedTypeNode(segment.Name),
-                            [],
-                            currentSelectionSetNode);
-                    }
-
-                    if (inlineFragmentSelection is null)
-                    {
-                        return null;
-                    }
-
-                    IOutputTypeDefinition? typeCondition = null;
-                    if (inlineFragmentSelection.TypeCondition?.Name.Value is { } typeConditionName)
-                    {
-                        if (!compositeSchema.Types.TryGetType(
-                            typeConditionName,
-                            allowInaccessibleFields: true,
-                            out typeCondition))
-                        {
-                            return null;
-                        }
-
-                        currentType = typeCondition;
-                    }
-
-                    currentSelectionSetNode = inlineFragmentSelection.SelectionSet;
-
-                    items.Push(new InlineFragmentPathItem(inlineFragmentSelection, typeCondition));
-
-                    break;
-
-                default:
-                    throw new NotImplementedException($"Segment kind {segment.Kind} is not supported.");
-            }
-        }
-
-        return items;
-    }
-
-    /// <summary>
-    /// Determines whether a field's child selection set has the expected logical identifier.
-    /// </summary>
-    /// <param name="field">The field whose child selection set should be matched.</param>
-    /// <param name="index">The selection set index that assigns logical identifiers.</param>
-    /// <param name="terminalSelectionSetId">The logical identifier to match against.</param>
-    /// <returns>
-    /// <c>true</c> when the field's child selection set matches
-    /// <paramref name="terminalSelectionSetId"/>, otherwise <c>false</c>.
-    /// </returns>
-    private static bool ChildSelectionSetIdMatches(
-        FieldNode field,
-        ISelectionSetIndex index,
-        uint terminalSelectionSetId)
-    {
-        if (field.SelectionSet is not { } childSelectionSet
-            || !index.IsRegistered(childSelectionSet))
-        {
-            return false;
-        }
-
-        var childId = index.GetId(childSelectionSet);
-
-        if (childId == terminalSelectionSetId)
-        {
-            return true;
-        }
-
-        // account for cloned selection-set ids in either direction
-        if (index.TryGetOriginalIdFromCloned(terminalSelectionSetId, out var originalTerminal)
-            && childId == originalTerminal)
-        {
-            return true;
-        }
-
-        if (index.TryGetOriginalIdFromCloned(childId, out var originalChild)
-            && originalChild == terminalSelectionSetId)
-        {
-            return true;
-        }
-
-        return false;
-    }
-
-    private static T? FindThroughAnonymousFragments<T>(
-        SelectionSetNode selectionSetNode,
-        Func<T, bool> predicate,
-        Stack<IPathItem> items) where T : class, ISelectionNode
-    {
-        foreach (var selection in selectionSetNode.Selections)
-        {
-            if (selection is T candidate && predicate(candidate))
-            {
-                return candidate;
-            }
-        }
-
-        foreach (var selection in selectionSetNode.Selections)
-        {
-            if (selection is InlineFragmentNode { TypeCondition: null } anonymousFragment)
-            {
-                items.Push(new InlineFragmentPathItem(anonymousFragment, null));
-
-                var found = FindThroughAnonymousFragments(
-                    anonymousFragment.SelectionSet, predicate, items);
-
-                if (found is not null)
-                {
-                    return found;
-                }
-
-                items.Pop();
-            }
-        }
-
-        return null;
-    }
-
-    private interface IPathItem;
-
-    private record FieldPathItem(FieldNode Node, FusionOutputFieldDefinition Field) : IPathItem;
-
-    private record InlineFragmentPathItem(
-        InlineFragmentNode Node,
-        IOutputTypeDefinition? TypeCondition) : IPathItem;
 }
