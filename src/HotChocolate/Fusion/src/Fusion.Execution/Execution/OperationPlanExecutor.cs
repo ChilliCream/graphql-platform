@@ -1025,6 +1025,7 @@ internal static partial class OperationPlanExecutor
         }
 
         await DrainActiveNodesAsync(plan, executionState);
+        executionState.ThrowIfFailed();
 
         if (context.CollectTelemetry)
         {
@@ -1099,6 +1100,7 @@ internal static partial class OperationPlanExecutor
         }
 
         await DrainActiveNodesAsync(plan, executionState);
+        executionState.ThrowIfFailed();
 
         if (context.CollectTelemetry)
         {
@@ -1225,6 +1227,7 @@ internal static partial class OperationPlanExecutor
                     // finish and account for their completions before that reset. Otherwise
                     // a late completion would poison the next event.
                     await DrainActiveNodesAsync(plan, executionState);
+                    executionState.ThrowIfFailed();
 
                     // If the original CancellationToken of the request was cancelled,
                     // the Execution nodes and the PlanExecutor should have been gracefully cancelled,

@@ -164,6 +164,226 @@ public class CancellationTests : FusionTestBase
     }
 
     [Fact]
+    public async Task Query_Should_WaitForInFlightSibling_When_MergeErrorCannotBeReported()
+    {
+        // arrange
+        // The error filter throws on merging the error of `c` and on reporting the failed merge.
+        var siblingStarted = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseSibling = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var gate = new GatingHandler(siblingStarted, releaseSibling);
+
+        using var serverA = CreateSourceSchema(
+            "A",
+            b => b.AddQueryType<NullBubbleSchemaA.Query>());
+
+        using var serverB = CreateSourceSchema(
+            "B",
+            b => b.AddQueryType<NullBubbleSchemaB.Query>(),
+            httpClient: new HttpClient(gate));
+        gate.InnerHandler = serverB.CreateHandler();
+
+        using var gateway = await CreateCompositeSchemaAsync(
+            [
+                ("A", serverA),
+                ("B", serverB)
+            ],
+            configureGatewayBuilder: builder =>
+                builder
+                    .AddErrorFilter(
+                        _ => throw new InvalidOperationException("The error filter failed."))
+                    .ModifyRequestOptions(o => o.ExecutionTimeout = TimeSpan.FromSeconds(30)));
+
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var uri = new Uri("http://localhost:5000/graphql");
+        var ct = TestContext.Current.CancellationToken;
+
+        // act
+        var requestTask = client.PostAsync(new OperationRequest("{ c b }"), uri, ct);
+        await siblingStarted.Task;
+
+        var completedBeforeRelease =
+            await Task.WhenAny(requestTask, Task.Delay(TimeSpan.FromSeconds(1), ct)) == requestTask;
+
+        releaseSibling.SetResult();
+
+        using var response = await requestTask;
+        using var result = await response.ReadAsResultAsync(ct);
+
+        // assert
+        Assert.False(
+            completedBeforeRelease,
+            "The request returned before its in-flight sibling subgraph fetch settled.");
+        Assert.True(
+            gate.HeldCallCancelled,
+            "The in-flight sibling subgraph fetch was not cancelled.");
+        Assert.Equal(JsonValueKind.Undefined, result.Data.ValueKind);
+        var error = Assert.Single(result.Errors.EnumerateArray());
+        Assert.Equal("Unexpected Execution Error", error.GetProperty("message").GetString());
+    }
+
+    [Fact]
+    public async Task Mutation_Should_WaitForInFlightSibling_When_MergeErrorCannotBeReported()
+    {
+        // arrange
+        // The error filter throws on merging the `trigger` error and on reporting the failed merge.
+        var siblingStarted = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseSibling = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var gate = new GatingHandler(siblingStarted, releaseSibling);
+
+        using var mutationServer = CreateSourceSchema(
+            "A",
+            b => b
+                .AddQueryType<CreateBookMutation.Query>()
+                .AddMutationType<CreateBookMutation.Mutation>());
+
+        using var titleServer = CreateSourceSchema(
+            "B",
+            b => b.AddQueryType<NullBubbleTitle.Query>(),
+            httpClient: new HttpClient(gate));
+        gate.InnerHandler = titleServer.CreateHandler();
+
+        using var triggerServer = CreateSourceSchema(
+            "C",
+            b => b.AddQueryType<NullBubbleTrigger.Query>());
+
+        using var gateway = await CreateCompositeSchemaAsync(
+            [
+                ("A", mutationServer),
+                ("B", titleServer),
+                ("C", triggerServer)
+            ],
+            configureGatewayBuilder: builder =>
+                builder
+                    .AddErrorFilter(
+                        _ => throw new InvalidOperationException("The error filter failed."))
+                    .ModifyRequestOptions(o => o.ExecutionTimeout = TimeSpan.FromSeconds(30)));
+
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var uri = new Uri("http://localhost:5000/graphql");
+        var ct = TestContext.Current.CancellationToken;
+
+        var request = new OperationRequest(
+            """
+            mutation {
+              createBook {
+                id
+                title
+                trigger
+              }
+            }
+            """);
+
+        // act
+        var requestTask = client.PostAsync(request, uri, ct);
+        await siblingStarted.Task;
+
+        var completedBeforeRelease =
+            await Task.WhenAny(requestTask, Task.Delay(TimeSpan.FromSeconds(1), ct)) == requestTask;
+
+        releaseSibling.SetResult();
+
+        using var response = await requestTask;
+        using var result = await response.ReadAsResultAsync(ct);
+
+        // assert
+        Assert.False(
+            completedBeforeRelease,
+            "The request returned before its in-flight sibling subgraph fetch settled.");
+        Assert.True(
+            gate.HeldCallCancelled,
+            "The in-flight sibling subgraph fetch was not cancelled.");
+        Assert.Equal(JsonValueKind.Undefined, result.Data.ValueKind);
+        var error = Assert.Single(result.Errors.EnumerateArray());
+        Assert.Equal("Unexpected Execution Error", error.GetProperty("message").GetString());
+    }
+
+    [Fact]
+    public async Task Subscription_Should_WaitForInFlightSibling_When_MergeErrorCannotBeReported()
+    {
+        // arrange
+        // The error filter throws on merging the `trigger` error and on reporting the failed merge.
+        var siblingStarted = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseSibling = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var gate = new GatingHandler(siblingStarted, releaseSibling);
+
+        using var streamServer = CreateSourceSchema(
+            "A",
+            b => b
+                .AddQueryType<NullBubbleStream.Query>()
+                .AddSubscriptionType<NullBubbleStream.Subscription>());
+
+        using var titleServer = CreateSourceSchema(
+            "B",
+            b => b.AddQueryType<NullBubbleTitle.Query>(),
+            httpClient: new HttpClient(gate));
+        gate.InnerHandler = titleServer.CreateHandler();
+
+        using var triggerServer = CreateSourceSchema(
+            "C",
+            b => b.AddQueryType<NullBubbleTrigger.Query>());
+
+        using var gateway = await CreateCompositeSchemaAsync(
+            [
+                ("A", streamServer),
+                ("B", titleServer),
+                ("C", triggerServer)
+            ],
+            configureGatewayBuilder: builder =>
+                builder
+                    .AddErrorFilter(
+                        _ => throw new InvalidOperationException("The error filter failed."))
+                    .ModifyRequestOptions(o => o.ExecutionTimeout = TimeSpan.FromSeconds(30)));
+
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        using var guard = CancellationTokenSource.CreateLinkedTokenSource(
+            TestContext.Current.CancellationToken);
+        guard.CancelAfter(TimeSpan.FromSeconds(10));
+
+        var request = new OperationRequest(
+            """
+            subscription {
+              onBookCreated {
+                id
+                title
+                trigger
+              }
+            }
+            """);
+
+        using var response = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            guard.Token);
+
+        // act
+        var resultsTask = ReadUntilStreamEndsAsync(response, guard);
+        await siblingStarted.Task;
+
+        var endedBeforeRelease =
+            await Task.WhenAny(resultsTask, Task.Delay(TimeSpan.FromSeconds(1), guard.Token))
+                == resultsTask;
+
+        releaseSibling.SetResult();
+
+        var exception = await Assert.ThrowsAsync<IOException>(() => resultsTask);
+
+        // assert
+        Assert.False(
+            endedBeforeRelease,
+            "The subscription ended before its in-flight sibling subgraph fetch settled.");
+        Assert.True(
+            gate.HeldCallCancelled,
+            "The in-flight sibling subgraph fetch was not cancelled.");
+        Assert.Equal("The error filter failed.", exception.InnerException?.Message);
+    }
+
+    [Fact]
     public async Task Null_Bubble_Event_Waits_For_In_Flight_Sibling_Before_Emitting()
     {
         // arrange
@@ -463,6 +683,8 @@ public class CancellationTests : FusionTestBase
             _release = release;
         }
 
+        public bool HeldCallCancelled { get; private set; }
+
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken)
@@ -473,6 +695,7 @@ public class CancellationTests : FusionTestBase
             {
                 _started.TrySetResult();
                 await _release.Task;
+                HeldCallCancelled = cancellationToken.IsCancellationRequested;
 
                 // The execution token is cancelled by now; forward without it so the gated
                 // response still comes back cleanly (its data is discarded by the null-bubble).
@@ -738,6 +961,22 @@ public class CancellationTests : FusionTestBase
 
                 return new Book(id, "ok");
             }
+        }
+    }
+
+    public static class CreateBookMutation
+    {
+        [EntityKey("id")]
+        public record Book(int Id);
+
+        public class Query
+        {
+            public string Foo() => "Foo";
+        }
+
+        public class Mutation
+        {
+            public Book CreateBook() => new(1);
         }
     }
 
