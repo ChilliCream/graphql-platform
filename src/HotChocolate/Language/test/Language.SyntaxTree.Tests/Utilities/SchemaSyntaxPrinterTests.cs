@@ -896,6 +896,27 @@ public class SchemaSyntaxPrinterTests
         Assert.Equal(value, Assert.IsType<StringValueNode>(parsed).Value);
     }
 
+    [Theory]
+    [InlineData("a\u0001b", false, "\"a\\u0001b\"")]
+    [InlineData("a\u001Fb", true, "\"a\\u001Fb\"")]
+    [InlineData("a\u007Fb", true, "\"a\\u007Fb\"")]
+    public void Print_Should_EscapeControlCharacters_When_StringContainsThem(
+        string value,
+        bool block,
+        string expected)
+    {
+        // arrange
+        var node = new StringValueNode(null, value, block);
+
+        // act
+        var printed = node.ToString(indented: false);
+        var parsed = Utf8GraphQLParser.Syntax.ParseValueLiteral(printed);
+
+        // assert
+        Assert.Equal(expected, printed);
+        Assert.Equal(value, Assert.IsType<StringValueNode>(parsed).Value);
+    }
+
     [Fact]
     public void Serialize_MultiLineBlockString_RemainsMultiLine()
     {

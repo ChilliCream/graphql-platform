@@ -4,6 +4,8 @@ namespace HotChocolate.Language.Utilities;
 
 public static class SyntaxWriterExtensions
 {
+    private const string HexDigits = "0123456789ABCDEF";
+
     public static void WriteName(this ISyntaxWriter writer, NameNode nameNode)
     {
         writer.Write(nameNode.Value);
@@ -323,7 +325,16 @@ public static class SyntaxWriterExtensions
                 break;
 
             default:
-                writer.Write(c);
+                if (c < ' ' || c == '\u007F')
+                {
+                    writer.Write("\\u00");
+                    writer.Write(HexDigits[c >> 4]);
+                    writer.Write(HexDigits[c & 0xF]);
+                }
+                else
+                {
+                    writer.Write(c);
+                }
                 break;
         }
     }
