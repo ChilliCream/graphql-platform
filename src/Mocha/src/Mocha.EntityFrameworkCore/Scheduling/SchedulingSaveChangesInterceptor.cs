@@ -28,7 +28,12 @@ internal sealed class SchedulingSaveChangesInterceptor : SaveChangesInterceptor
         if (context.Database.CurrentTransaction is null)
         {
             var services = context.GetMessagingServices();
-            services.SchedulerSignal?.Notify(services.TimeProvider.GetUtcNow());
+            var signal = services.SchedulerSignal;
+            if (signal is not null)
+            {
+                var now = services.TimeProvider.GetUtcNow();
+                signal.Notify(now);
+            }
         }
 
         return result;

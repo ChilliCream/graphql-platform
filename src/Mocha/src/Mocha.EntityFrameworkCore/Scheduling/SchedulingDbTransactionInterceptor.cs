@@ -26,7 +26,12 @@ internal sealed class SchedulingDbTransactionInterceptor : DbTransactionIntercep
         if (eventData.Context is { } context)
         {
             var services = context.GetMessagingServices();
-            services.SchedulerSignal?.Notify(services.TimeProvider.GetUtcNow());
+            var signal = services.SchedulerSignal;
+            if (signal is not null)
+            {
+                var now = services.TimeProvider.GetUtcNow();
+                signal.Notify(now);
+            }
         }
     }
 }
