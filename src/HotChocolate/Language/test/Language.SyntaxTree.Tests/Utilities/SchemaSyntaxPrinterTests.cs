@@ -872,7 +872,12 @@ public class SchemaSyntaxPrinterTests
 
         // assert
         actual.MatchInlineSnapshot(
-            "\"\"\" Customer \"\"\"\ntype Foo {\n  bar: String\n}");
+            """"
+            """ Customer """
+            type Foo {
+              bar: String
+            }
+            """");
     }
 
     [Theory]
