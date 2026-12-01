@@ -602,19 +602,14 @@ jobs:
           push() {
             local nupkg=$1
             local name=${nupkg##*/}
-            local timeout=600
             local output
-
-            if (( $(stat -c %s "$nupkg") > 100 * 1024 * 1024 )); then
-              timeout=1200
-            fi
 
             for attempt in 1 2 3; do
               if output=$(dotnet nuget push "$nupkg" \
                 --source https://api.nuget.org/v3/index.json \
                 --api-key "${NUGET_API_KEY}" \
                 --skip-duplicate \
-                --timeout "$timeout" 2>&1); then
+                --timeout 600 2>&1); then
                 echo "$output"
                 return 0
               fi
