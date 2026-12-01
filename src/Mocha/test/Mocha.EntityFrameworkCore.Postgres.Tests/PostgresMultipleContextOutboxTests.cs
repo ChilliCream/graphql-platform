@@ -121,15 +121,11 @@ public sealed class PostgresMultipleContextOutboxTests(PostgresFixture fixture) 
             },
             TestToken);
 
-        var (firstBeforeCommit, secondBeforeCommit) = (firstSignal.SetCallCount, secondSignal.SetCallCount);
-
         // act
         await transaction.CommitAsync(TestToken);
 
         // assert
-        Assert.Equal(
-            (0, 1),
-            (firstSignal.SetCallCount - firstBeforeCommit, secondSignal.SetCallCount - secondBeforeCommit));
+        Assert.Equal((0, 1), (firstSignal.SetCallCount, secondSignal.SetCallCount));
     }
 #endif
 
