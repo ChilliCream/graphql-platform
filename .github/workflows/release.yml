@@ -603,7 +603,8 @@ jobs:
             dotnet nuget push "$nupkg" \
               --source https://api.nuget.org/v3/index.json \
               --api-key "${NUGET_API_KEY}" \
-              --skip-duplicate
+              --skip-duplicate \
+              --timeout 900
           done
         env:
           NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
