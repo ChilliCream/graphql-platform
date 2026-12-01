@@ -31,7 +31,7 @@ public static class OutboxEntityFrameworkCorePersistenceBuilderExtensions
         builder.Services.TryAddKeyedSingleton<IOutboxSignal, MessageBusOutboxSignal>(builder.ContextType);
         builder.HostBuilder.UseOutboxCore();
 
-        builder.ConfigureEntityFrameworkServices(static (_, services) =>
+        builder.ConfigureEntityFrameworkServices(static services =>
         {
             services.AddSingleton<IInterceptor, OutboxDbTransactionInterceptor>();
             services.AddSingleton<IInterceptor, OutboxSaveChangesInterceptor>();
