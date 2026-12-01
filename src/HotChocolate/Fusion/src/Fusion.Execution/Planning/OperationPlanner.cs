@@ -1202,7 +1202,7 @@ public sealed partial class OperationPlanner
             && operationType == OperationType.Query
             && !workItem.SelectionSet.Path.IsRoot
             && resolvable.Selections is [FieldNode field]
-            && PlannerExtensions.IsViewerFieldSelection(field))
+            && ViewerConvention.IsViewerFieldSelection(field))
         {
             source = SelectionPath.Root.AppendField(field.Name.Value);
         }
@@ -4521,8 +4521,8 @@ internal static class PlannerExtensions
                     || !fieldResolution.ContainsSchema(schemaName))
                 {
                     if (planNodeTemplate.OperationDefinition.Operation != OperationType.Query
-                        && IsViewerFieldSelection(fieldSegment.Node)
-                        && HasViewerQueryRoot(schemaName, compositeSchema))
+                        && ViewerConvention.IsViewerFieldSelection(fieldSegment.Node)
+                        && ViewerConvention.HasViewerQueryRoot(schemaName, compositeSchema))
                     {
                         finalSelectionSet = new SelectionSetNode(
                             [fieldSegment.Node.WithSelectionSet(finalSelectionSet)]);
@@ -4607,7 +4607,7 @@ internal static class PlannerExtensions
         // duplicate root operations. The viewer convention is the one supported exception,
         // because cross-subgraph viewer fields are resolved via Query.viewer.
         if (planNodeTemplate.OperationDefinition.Operation != OperationType.Query
-            && !IsViewerRootSelection(finalSelectionSet))
+            && !ViewerConvention.IsViewerRootSelection(finalSelectionSet))
         {
             yield break;
         }
@@ -4622,25 +4622,4 @@ internal static class PlannerExtensions
 
         yield return (newRootWorkItem, fieldsMovedUp, selectionSetIndexBuilder);
     }
-
-    private static bool IsViewerRootSelection(SelectionSetNode selectionSet)
-        => selectionSet.Selections is [FieldNode field] && IsViewerFieldSelection(field);
-
-    internal static bool IsViewerFieldSelection(FieldNode field)
-        => field is
-        {
-            Name.Value: "viewer",
-            Alias: null,
-            Arguments.Count: 0,
-            Directives.Count: 0
-        };
-
-    private static bool HasViewerQueryRoot(
-        string schemaName,
-        FusionSchemaDefinition compositeSchema)
-        => compositeSchema.TryGetFieldResolution(
-            compositeSchema.QueryType,
-            "viewer",
-            out var viewerResolution)
-            && viewerResolution.ContainsSchema(schemaName);
 }
