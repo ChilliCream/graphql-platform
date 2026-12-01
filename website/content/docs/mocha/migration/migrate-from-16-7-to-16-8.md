@@ -1,6 +1,6 @@
 ---
 title: Migrate Mocha from 16.7 to 16.8
-description: "Migration guide for Mocha v16.7 to v16.8: RabbitMQ publisher confirms, publish and start timeouts, connection and consumer recovery, Postgres outbox retry rules, source generator changes, and the health check, log, and trace changes that monitoring depends on."
+description: "Migration guide for Mocha v16.7 to v16.8: RabbitMQ publisher confirms, publish and start timeouts, connection and consumer recovery, Postgres outbox retry rules, keyed outbox processors, source generator changes, and the health check, log, and trace changes that monitoring depends on."
 ---
 
 Update every `Mocha.*` package in the application to version 16.8 before applying these changes.
@@ -31,6 +31,20 @@ Assemblies that call or implement these methods must be recompiled against 16.8.
 ## SkipOutbox and OutboxMiddlewareFeature are removed
 
 `OutboxDispatchContextExtensions.SkipOutbox()` and `OutboxMiddlewareFeature` are removed. The outbox processor and the scheduler workers send a stored message directly to the transport and no longer set the feature. There is no replacement for sending a single dispatch to the transport without storing it in the outbox.
+
+## Resolve PostgreSQL outbox processors by DbContext type
+
+`PostgresOutboxProcessor` is now registered only as a keyed singleton, with the registered DbContext type as its key. Replace unkeyed calls such as `GetRequiredService<PostgresOutboxProcessor>()` with:
+
+```csharp
+using Microsoft.Extensions.DependencyInjection;
+using Mocha.Outbox;
+
+var processor = serviceProvider.GetRequiredKeyedService<PostgresOutboxProcessor>(
+    typeof(AppDbContext));
+```
+
+The host runs an outbox processor for each context registered with `UsePostgresOutbox()`. In 16.7 it ran only the outbox processor of the context registered last. `IMessageBus` publishes and sends, and the replies and faults Mocha sends from handlers, use the outbox of the first context registered with `UsePostgresOutbox()`.
 
 # Behavioral breaking changes
 

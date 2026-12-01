@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Mocha.EntityFrameworkCore;
@@ -42,8 +43,17 @@ public static class OutboxServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(configure);
 
-        var contextType = builder.ContextType;
+        builder.UseOutboxCore();
         builder.Services.AddOptions<PostgresOutboxOptions>(builder.Name).Configure(configure);
+
+        var contextType = builder.ContextType;
+
+        if (builder.Services.Any(descriptor =>
+            descriptor.ServiceType == typeof(PostgresOutboxProcessor)
+            && Equals(descriptor.ServiceKey, contextType)))
+        {
+            return builder;
+        }
 
         builder.Services.AddOptions<PostgresOutboxOptions>(builder.Name)
             .Validate(
@@ -78,7 +88,7 @@ public static class OutboxServiceCollectionExtensions
             .Configure<IOptionsMonitor<PostgresOutboxOptions>>((options, outboxOptions) =>
                 options.PollingInterval = outboxOptions.Get(builder.Name).PollingInterval);
 
-        builder.Services.AddSingleton(sp =>
+        builder.Services.AddKeyedSingleton(contextType, (sp, _) =>
         {
             var optionsMonitor = sp.GetRequiredService<IOptionsMonitor<PostgresMessageOutboxOptions>>();
             var options = optionsMonitor.Get(builder.Name);
@@ -87,19 +97,16 @@ public static class OutboxServiceCollectionExtensions
                 sp,
                 sp.GetRequiredService<IMessagingRuntime>(),
                 sp.GetRequiredService<IMessagingPools>(),
-                sp.GetRequiredService<IOutboxSignal>(),
+                sp.GetRequiredKeyedService<IOutboxSignal>(contextType),
                 options);
         });
 
-        builder.Services.AddSingleton<PostgresMessageBusOutboxWorker>();
-
-        builder.Services.AddHostedService(sp => sp.GetRequiredService<PostgresMessageBusOutboxWorker>());
+        builder.Services.AddSingleton<IHostedService>(sp =>
+            new PostgresMessageBusOutboxWorker(sp.GetRequiredKeyedService<PostgresOutboxProcessor>(contextType)));
 
         builder.Services.TryAddScoped<IMessageOutbox>(sp =>
             PostgresMessageOutbox.Create(contextType, builder.Name, sp)
         );
-
-        builder.UseOutboxCore();
 
         return builder;
     }

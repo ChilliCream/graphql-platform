@@ -9,10 +9,18 @@ namespace Mocha.EntityFrameworkCore;
 /// saga support) into the DbContext internal service provider during context construction.
 /// </summary>
 /// <param name="options">The messaging options containing service configuration delegates to apply.</param>
-internal class MessagingDbContextOptionsExtension(MessagingDbContextOptions options) : IDbContextOptionsExtension
+/// <param name="services">The application services that the messaging interceptors and outbox of the context use.</param>
+internal class MessagingDbContextOptionsExtension(
+    MessagingDbContextOptions options,
+    MessagingDbContextServices services) : IDbContextOptionsExtension
 {
     private readonly IServiceProvider _serviceProvider = options.ServiceProvider;
     private readonly Action<IServiceProvider, IServiceCollection>[] _configureServices = [.. options.ConfigureServices];
+
+    /// <summary>
+    /// Gets the application services that the messaging interceptors and outbox of the context use.
+    /// </summary>
+    public MessagingDbContextServices Services { get; } = services;
 
     /// <summary>
     /// Gets the extension metadata used by EF Core for service provider caching and debug output.
