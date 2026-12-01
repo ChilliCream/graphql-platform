@@ -599,33 +599,13 @@ jobs:
       - name: 🚀 Push Packages to NuGet
         shell: bash
         run: |
-          push() {
-            local nupkg=$1
-            local name=${nupkg##*/}
-            local output
-
-            for attempt in 1 2 3; do
-              if output=$(dotnet nuget push "$nupkg" \
-                --source https://api.nuget.org/v3/index.json \
-                --api-key "${NUGET_API_KEY}" \
-                --skip-duplicate \
-                --timeout 600 2>&1); then
-                echo "$output"
-                return 0
-              fi
-
-              echo "$output"
-              echo "::warning::Attempt $attempt to push $name failed."
-            done
-
-            echo "::error::Could not push $name after 3 attempts."
-            return 1
-          }
-
-          export -f push
-
-          # The largest packages go first so that their uploads overlap with the small ones.
-          ls -S output/packages/*.nupkg | xargs -d '\n' -P 4 -I {} bash -c 'push "$1"' _ {}
+          for nupkg in output/packages/*.nupkg; do
+            dotnet nuget push "$nupkg" \
+              --source https://api.nuget.org/v3/index.json \
+              --api-key "${NUGET_API_KEY}" \
+              --skip-duplicate \
+              --timeout 900
+          done
         env:
           NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
 
