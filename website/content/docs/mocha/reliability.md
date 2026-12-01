@@ -39,9 +39,18 @@ The outbox and inbox change what delivery guarantee your system provides:
 | ------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | Without outbox      | At-most-once             | A message may be lost if the broker or handler crashes after receipt but before processing completes.                                          |
 | With outbox         | At-least-once            | Every message is persisted before dispatch. Your handlers may be invoked more than once if a crash occurs between dispatch and acknowledgment. |
-| With outbox + inbox | Effectively exactly-once | The outbox guarantees every message is delivered. The inbox deduplicates on the receiving side, so each message is processed exactly once.     |
+| With outbox + inbox | Effectively exactly-once | The outbox guarantees every message is delivered. The inbox skips a delivery once the handler's transaction for that message has committed.    |
 
-At-least-once delivery is the right default for most production systems. Adding the inbox on the consumer side upgrades the guarantee to effectively exactly-once processing - the outbox ensures delivery and the inbox ensures your handler runs only once per message. If you use the outbox without the inbox, design handlers to be idempotent.
+At-least-once delivery is the right default for most production systems. Adding the inbox on the consumer side upgrades the guarantee to effectively exactly-once processing - the outbox ensures delivery and the inbox skips a message once the handler's changes for it have been committed. The handler itself can still run again: if it fails before its transaction commits, the inbox claim rolls back with its changes and the redelivery is processed like the first delivery. If you use the outbox without the inbox, design handlers to be idempotent.
+
+The example below follows one `ReserveStock` command that an order service sends through its outbox to an inventory service, which receives it through its inbox. Pick a point where a service crashes, then restart it to see how the outbox and the inbox recover.
+
+<MochaVisual
+  name="order-inventory"
+  caption="Whichever point fails, the stock goes from 10 to 9 exactly once: the outbox keeps the command until it is dispatched, and the inbox skips a delivery whose changes are already committed."
+/>
+
+The inbox covers what the handler writes in the same database transaction. A call to another system, such as a payment provider, and a resubmitted request that arrives as a new message with a new `MessageId` need their own idempotency key. [Exactly-once processing in distributed systems](../../blog/2026-11-29-exactly-once-message-processing.md) walks through both cases.
 
 # The receive pipeline and failure flow
 
@@ -841,7 +850,7 @@ The outbox middleware only stores messages of kind `Publish`, `Send`, `Reply`, o
 
 The transactional outbox guarantees at-least-once delivery. The transactional inbox completes the picture: it provides exactly-once processing by deduplicating messages on the receiving side.
 
-When a transport redelivers a message - because of a broker retry, a network hiccup, or an outbox re-dispatch - the inbox detects the duplicate `MessageId` and silently skips it. Your handler never runs twice for the same message.
+When a transport redelivers a message - because of a broker retry, a network hiccup, or an outbox re-dispatch - the inbox detects the duplicate `MessageId` and silently skips it. A handler that fails before its transaction commits runs again on the redelivery, because its claim rolls back with its changes.
 
 Deduplication is scoped per consumer type: when a message is routed to multiple handlers, each handler independently claims and processes the message. The inbox uses a composite key of `(MessageId, ConsumerType)` so that handler A and handler B each process the same message exactly once, even though they share the same inbox table.
 
