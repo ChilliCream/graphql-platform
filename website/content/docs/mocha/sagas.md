@@ -506,6 +506,13 @@ A fired timeout means the downstream service did not reply within the expected w
 
 Do not leave the saga in the same waiting state after a timeout. The saga must advance so it does not wait forever.
 
+A timeout means that no reply arrived, not that the work did not happen. Before you compensate or re-send, consider that the step may have succeeded and only its reply was lost. The example below shows this decision one step down, in the billing service an order saga calls: the saga has reserved a lamp in inventory and sent `ChargePayment`, and billing's call to the payment provider times out.
+
+<MochaVisual
+  name="payment-timeout"
+  caption="Billing cannot tell a lost request from a lost response. Retrying with the same idempotency key or reconciling with the provider keeps it to one charge; treating the timeout as a failure and releasing the stock can cancel an order the customer already paid for."
+/>
+
 ## Configure saga persistence with Postgres
 
 By default, saga state is stored in memory and lost on restart. For production, use a persistent store. Mocha provides a Postgres-backed saga store via Entity Framework Core.
