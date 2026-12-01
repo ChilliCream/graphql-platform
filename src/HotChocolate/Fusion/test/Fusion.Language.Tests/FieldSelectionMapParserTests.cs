@@ -723,13 +723,10 @@ public sealed class FieldSelectionMapParserTests
     }
 
     [Theory]
-    // Dedent follows the GraphQL specification: whitespace-only lines are excluded from the
-    // common indentation and whitespace-only edge lines are trimmed. HotChocolate currently
-    // differs (it counts whitespace-only lines toward the common indent and only trims fully
-    // empty edge lines), so these inputs intentionally pin the spec behavior.
     [InlineData("\n    abc\n  \n", "abc")]
     [InlineData("\n   \nabc", "abc")]
-    public void ParseBlockString_DedentDivergesFromHotChocolate_ValueMatches(
+    [InlineData("\n    a\n  \n    b\n", "a\n\nb")]
+    public void ParseBlockString_Should_IgnoreWhitespaceOnlyLines_When_Dedenting(
         string blockContent,
         string expectedValue)
     {
@@ -745,24 +742,89 @@ public sealed class FieldSelectionMapParserTests
     }
 
     [Fact]
-    public void ParseAndPrint_SingleLineBlockString_TrimsValueOnPrint()
+    public void ParseAndPrint_Should_KeepEdgeWhitespace_When_BlockStringIsSingleLine()
     {
         // arrange
-        // a single-line block string keeps its surrounding spaces in the value but the printer
-        // trims them, mirroring HotChocolate's SyntaxWriterExtensions.WriteStringValue.
         const string sourceText = "f(a: \"\"\"  x  \"\"\")";
 
         // act
         var value = ParseArgumentValue(sourceText);
-        var printed = new FieldSelectionMapParser(sourceText)
-            .Parse()
-            .Print(indented: false)
-            .Replace("\r\n", "\n");
+        var printed = new FieldSelectionMapParser(sourceText).Parse().Print(indented: false);
 
         // assert
-        var stringValue = Assert.IsType<StringValueNode>(value);
-        Assert.Equal("  x  ", stringValue.Value);
-        Assert.Equal("f(a: \"\"\"\nx\n\"\"\")", printed);
+        Assert.Equal("  x  ", Assert.IsType<StringValueNode>(value).Value);
+        Assert.Equal(sourceText, printed);
+    }
+
+    [Fact]
+    public void Print_Should_PrintBlockStringsThatParseToTheSameValue_When_ValuesHaveUpToSixCharacters()
+    {
+        // arrange
+        var values = CreateStrings(" \t\n\ra\"\\", maxLength: 6);
+
+        // act
+        var failingValues = values.Where(value => !RoundTrips(value)).ToList();
+
+        // assert
+        Assert.Empty(failingValues);
+    }
+
+    [Theory]
+    [InlineData("a\u0001b", false, "\"a\\u0001b\"")]
+    [InlineData("a\u001Fb", true, "\"a\\u001Fb\"")]
+    [InlineData("a\u007Fb", true, "\"a\\u007Fb\"")]
+    public void Print_Should_EscapeControlCharacters_When_StringContainsThem(
+        string value,
+        bool block,
+        string expected)
+    {
+        // arrange
+        var node = new StringValueNode(value, block);
+
+        // act
+        var printed = node.ToString();
+        var parsed = ParseArgumentValue($"f(a: {printed})");
+
+        // assert
+        Assert.Equal(expected, printed);
+        Assert.Equal(value, Assert.IsType<StringValueNode>(parsed).Value);
+    }
+
+    private static bool RoundTrips(string value)
+    {
+        var printed = $"f(a: {new StringValueNode(value, block: true)})";
+
+        try
+        {
+            return Assert.IsType<StringValueNode>(ParseArgumentValue(printed)).Value == value;
+        }
+        catch (FieldSelectionMapSyntaxException)
+        {
+            return false;
+        }
+    }
+
+    private static List<string> CreateStrings(string alphabet, int maxLength)
+    {
+        var strings = new List<string> { string.Empty };
+        var start = 0;
+
+        for (var length = 1; length <= maxLength; length++)
+        {
+            var end = strings.Count;
+
+            for (var i = start; i < end; i++)
+            {
+                foreach (var c in alphabet)
+                {
+                    strings.Add(strings[i] + c);
+                }
+            }
+
+            start = end;
+        }
+
+        return strings;
     }
 
     [Fact]
@@ -799,30 +861,12 @@ public sealed class FieldSelectionMapParserTests
         Assert.Equal(first.Value, second.Value);
     }
 
-    [Fact]
-    public void ParseBlockString_InvalidQuoteEscape_ThrowsSyntaxException()
-    {
-        // arrange
-        // a single \" is not a valid block string escape, only \""" is.
-        const string sourceText = "f(a: \"\"\"a\\\"b\"\"\")";
-
-        // act
-        void Act() => new FieldSelectionMapParser(sourceText).Parse();
-
-        // assert
-        Assert.Equal(
-            "Invalid character escape sequence: `\\\"`.",
-            Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
-    }
-
     [Theory]
-    // Standard escapes are processed inside block strings just like in regular strings, matching
-    // HotChocolate's Utf8Helper which routes block strings through the same escape decoder.
-    [InlineData("a\\nb", "a\nb")]
-    [InlineData("a\\u0041b", "aAb")]
-    public void ParseBlockString_StandardEscape_DecodesLikeHotChocolate(
-        string blockContent,
-        string expectedValue)
+    [InlineData("a\\\"b")]
+    [InlineData("a\\nb")]
+    [InlineData("a\\u0041b")]
+    public void ParseBlockString_Should_KeepBackslash_When_ItDoesNotEscapeTripleQuote(
+        string blockContent)
     {
         // arrange
         var sourceText = $"f(a: \"\"\"{blockContent}\"\"\")";
@@ -831,8 +875,7 @@ public sealed class FieldSelectionMapParserTests
         var value = ParseArgumentValue(sourceText);
 
         // assert
-        var stringValue = Assert.IsType<StringValueNode>(value);
-        Assert.Equal(expectedValue, stringValue.Value);
+        Assert.Equal(blockContent, Assert.IsType<StringValueNode>(value).Value);
     }
 
     [Fact]

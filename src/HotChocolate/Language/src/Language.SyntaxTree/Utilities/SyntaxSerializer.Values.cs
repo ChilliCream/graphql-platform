@@ -169,7 +169,7 @@ public sealed partial class SyntaxSerializer
         switch (node)
         {
             case StringValueNode stringValue:
-                return stringValue.Block;
+                return SyntaxWriterExtensions.IsPrintedAsBlockString(stringValue);
 
             case ListValueNode listValue:
                 for (var i = 0; i < listValue.Items.Count; i++)
@@ -229,7 +229,7 @@ public sealed partial class SyntaxSerializer
         {
             var argument = arguments[i];
 
-            if (argument.Description is { Block: true })
+            if (ContainsBlockString(argument.Description))
             {
                 return true;
             }
@@ -250,7 +250,7 @@ public sealed partial class SyntaxSerializer
         {
             var variableDefinition = variableDefinitions[i];
 
-            if (variableDefinition.Description is { Block: true })
+            if (ContainsBlockString(variableDefinition.Description))
             {
                 return true;
             }
