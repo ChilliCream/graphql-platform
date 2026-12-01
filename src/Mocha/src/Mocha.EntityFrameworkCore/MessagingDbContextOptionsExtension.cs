@@ -14,8 +14,7 @@ internal class MessagingDbContextOptionsExtension(
     MessagingDbContextOptions options,
     MessagingDbContextServices services) : IDbContextOptionsExtension
 {
-    private readonly IServiceProvider _serviceProvider = options.ServiceProvider;
-    private readonly Action<IServiceProvider, IServiceCollection>[] _configureServices = [.. options.ConfigureServices];
+    private readonly Action<IServiceCollection>[] _configureServices = [.. options.ConfigureServices];
 
     /// <summary>
     /// Gets the application services that the messaging interceptors and outbox of the context use.
@@ -36,7 +35,7 @@ internal class MessagingDbContextOptionsExtension(
     {
         foreach (var configureService in _configureServices)
         {
-            configureService(_serviceProvider, services);
+            configureService(services);
         }
     }
 
@@ -66,7 +65,6 @@ internal class MessagingDbContextOptionsExtension(
             var extension = (MessagingDbContextOptionsExtension)Extension;
 
             var hash = new HashCode();
-            hash.Add(GetReferenceHashCode(extension._serviceProvider));
 
             foreach (var configureService in extension._configureServices)
             {
@@ -94,11 +92,6 @@ internal class MessagingDbContextOptionsExtension(
 
             var current = (MessagingDbContextOptionsExtension)Extension;
             var candidate = (MessagingDbContextOptionsExtension)otherInfo.Extension;
-
-            if (!ReferenceEquals(current._serviceProvider, candidate._serviceProvider))
-            {
-                return false;
-            }
 
             if (current._configureServices.Length != candidate._configureServices.Length)
             {

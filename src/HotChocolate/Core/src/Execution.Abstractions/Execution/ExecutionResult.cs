@@ -115,9 +115,6 @@ public abstract class ExecutionResult : IExecutionResult
 
                 entries.AsSpan(0, _cleanupTasksLength).Clear();
                 s_cleanUpTaskPool.Return(entries);
-
-                // drop the reference to the returned buffer so that this instance can never write to
-                // (or return again) an array that is now owned by another result.
                 _cleanUpTasks = [];
                 _cleanupTasksLength = 0;
             }

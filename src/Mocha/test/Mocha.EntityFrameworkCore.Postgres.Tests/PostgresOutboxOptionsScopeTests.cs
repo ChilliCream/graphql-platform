@@ -1,16 +1,23 @@
 #if NET9_0_OR_GREATER
+using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 using Mocha.EntityFrameworkCore.Postgres.Tests.Helpers;
 using Mocha.Middlewares;
 using Mocha.Outbox;
+using Mocha.Scheduling;
 using Mocha.Transport.InMemory;
+using Npgsql;
 
 namespace Mocha.EntityFrameworkCore.Postgres.Tests;
 
 public sealed class PostgresOutboxOptionsScopeTests(PostgresFixture fixture) : IClassFixture<PostgresFixture>
 {
+    private static readonly DateTimeOffset s_now = new(2026, 6, 1, 12, 0, 0, TimeSpan.Zero);
+
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
 
     [Theory]
@@ -36,6 +43,82 @@ public sealed class PostgresOutboxOptionsScopeTests(PostgresFixture fixture) : I
         Assert.Equal(1, signal.SetCallCount - signalsBeforeCommit);
     }
 
+    [Fact]
+    public async Task SaveChangesAsync_Should_NotifyScheduler_When_OptionsScopeIsDisposed()
+    {
+        // arrange
+        var connectionString = await CreateDatabaseAsync();
+        var signal = new RecordingSchedulerSignal();
+        await using var provider = await CreateSchedulingProviderAsync(connectionString, signal);
+        await using var db = await CreateContextOutlivingScopeAsync(provider, ContextRegistration.ScopedFactory);
+        db.Orders.Add(new Order { Id = 2 });
+
+        // act
+        await db.SaveChangesAsync(TestToken);
+
+        // assert
+        Assert.Equal(2, await CountOrdersAsync(connectionString));
+        Assert.Equal([s_now, s_now], signal.Notifications);
+    }
+
+    [Fact]
+    public async Task CommitAsync_Should_NotifyScheduler_When_OptionsScopeIsDisposed()
+    {
+        // arrange
+        var connectionString = await CreateDatabaseAsync();
+        var signal = new RecordingSchedulerSignal();
+        await using var provider = await CreateSchedulingProviderAsync(connectionString, signal);
+        await using var db = await CreateContextOutlivingScopeAsync(provider, ContextRegistration.ScopedFactory);
+        await using var transaction = await db.Database.BeginTransactionAsync(TestToken);
+        db.Orders.Add(new Order { Id = 2 });
+        await db.SaveChangesAsync(TestToken);
+
+        // act
+        await transaction.CommitAsync(TestToken);
+
+        // assert
+        Assert.Equal(2, await CountOrdersAsync(connectionString));
+        Assert.Equal([s_now, s_now], signal.Notifications);
+    }
+
+    [Fact]
+    public async Task CommitAsync_Should_SignalOwnApplication_When_ApplicationsShareEntityFrameworkServices()
+    {
+        // arrange
+        var connectionString = await CreateDatabaseAsync();
+        StubOutboxSignal[] signals = [new(), new(), new()];
+        await using var first = await CreateOutboxProviderAsync(
+            connectionString,
+            ContextRegistration.ScopedOptions,
+            signals[0]);
+        await using var second = await CreateOutboxProviderAsync(
+            connectionString,
+            ContextRegistration.ScopedOptions,
+            signals[1]);
+        await using var third = await CreateOutboxProviderAsync(
+            connectionString,
+            ContextRegistration.ScopedOptions,
+            signals[2]);
+        ServiceProvider[] providers = [first, second, third];
+        var modelSources = new HashSet<IModelSource>(ReferenceEqualityComparer.Instance);
+
+        // act
+        for (var i = 0; i < providers.Length; i++)
+        {
+            await using var scope = providers[i].CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<ScopeDbContext>();
+            var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+            await using var transaction = await db.Database.BeginTransactionAsync(TestToken);
+            await bus.PublishAsync(new OrderPlaced(i + 1), TestToken);
+            await transaction.CommitAsync(TestToken);
+            modelSources.Add(db.GetService<IModelSource>());
+        }
+
+        // assert
+        Assert.Single(modelSources);
+        Assert.Equal([1, 1, 1], signals.Select(s => s.SetCallCount));
+    }
+
     private async Task<string> CreateDatabaseAsync()
     {
         var connectionString = await fixture.CreateDatabaseAsync();
@@ -58,6 +141,15 @@ public sealed class PostgresOutboxOptionsScopeTests(PostgresFixture fixture) : I
         db.Orders.Add(new Order { Id = 1 });
         await db.SaveChangesAsync(TestToken);
         return db;
+    }
+
+    private static async Task<long> CountOrdersAsync(string connectionString)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(TestToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT COUNT(*) FROM orders";
+        return (long)(await command.ExecuteScalarAsync(TestToken))!;
     }
 
     private static Task<ServiceProvider> CreateOutboxProviderAsync(
@@ -93,6 +185,19 @@ public sealed class PostgresOutboxOptionsScopeTests(PostgresFixture fixture) : I
             SentAt = DateTimeOffset.UtcNow,
             Body = "{\"orderId\":1}"u8.ToArray()
         };
+
+    private static Task<ServiceProvider> CreateSchedulingProviderAsync(
+        string connectionString,
+        ISchedulerSignal signal)
+        => CreateProviderAsync(
+            connectionString,
+            ContextRegistration.ScopedFactory,
+            services =>
+            {
+                services.AddSingleton(signal);
+                services.AddSingleton<TimeProvider>(new FakeTimeProvider(s_now));
+            },
+            static ef => ef.UsePostgresScheduling());
 
     private static async Task<ServiceProvider> CreateProviderAsync(
         string connectionString,
@@ -139,6 +244,7 @@ public sealed class PostgresOutboxOptionsScopeTests(PostgresFixture fixture) : I
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.AddPostgresOutbox();
+            modelBuilder.AddPostgresScheduledMessages();
             modelBuilder.Entity<Order>().ToTable("orders").Property(order => order.Id).ValueGeneratedNever();
         }
     }
@@ -163,6 +269,16 @@ public sealed class PostgresOutboxOptionsScopeTests(PostgresFixture fixture) : I
             recorder.Delivered.TrySetResult(message);
             return default;
         }
+    }
+
+    private sealed class RecordingSchedulerSignal : ISchedulerSignal
+    {
+        public ConcurrentQueue<DateTimeOffset> Notifications { get; } = new();
+
+        public void Notify(DateTimeOffset scheduledTime) => Notifications.Enqueue(scheduledTime);
+
+        public Task WaitUntilAsync(DateTimeOffset wakeTime, CancellationToken cancellationToken)
+            => Task.Delay(Timeout.Infinite, cancellationToken);
     }
 }
 #endif
