@@ -1918,6 +1918,8 @@ public sealed partial class OperationPlanner
         }
 
         Dictionary<string, RequirementContextRoot>? contextRoots = null;
+        var contextAliases = new Dictionary<string, ImmutableArray<RequirementFieldAlias>>(
+            StringComparer.Ordinal);
 
         if (fieldRequirements is { ContextRequirements.Count: > 0 })
         {
@@ -1931,7 +1933,8 @@ public sealed partial class OperationPlanner
                 indexBuilder,
                 ref backlog,
                 ref steps,
-                requirementAliases);
+                requirementAliases,
+                contextAliases);
         }
 
         // if we have requirements that we could not inline into existing nodes of the
@@ -1979,7 +1982,9 @@ public sealed partial class OperationPlanner
                 argumentRequirementKey,
                 argument.Type,
                 workItem.Selection.Path,
-                fieldSelectionMap,
+                contextAliases.Count == 0
+                    ? fieldSelectionMap
+                    : RewriteContextAliases(fieldSelectionMap, contextAliases),
                 GetRequirementContextRoots(fieldSelectionMap, contextRoots),
                 requirementAliases.GetInternalAlias(fieldSelectionMap));
 
@@ -3367,10 +3372,14 @@ public sealed partial class OperationPlanner
         RequirementAliasRegistry registry)
     {
         private readonly Dictionary<IValueSelectionNode, string> _aliasesByMap = [];
-        private readonly List<(RequirementFieldSelectionKey Key, string Alias)> _aliases = [];
+        private readonly List<RequirementFieldAlias> _aliases = [];
         private RequirementAliasRegistry _registry = registry;
 
         public RequirementAliasRegistry Registry => _registry;
+
+        public IReadOnlyList<RequirementFieldAlias> Aliases => _aliases;
+
+        public void Adopt(RequirementAliasRegistry registry) => _registry = registry;
 
         public string? GetInternalAlias(IValueSelectionNode fieldSelectionMap)
             => _aliasesByMap.GetValueOrDefault(fieldSelectionMap);
@@ -3387,7 +3396,7 @@ public sealed partial class OperationPlanner
 
             _registry = _registry.GetOrAdd(field, out var alias);
             var key = new RequirementFieldSelectionKey(field);
-            _aliases.Add((key, alias));
+            _aliases.Add(new RequirementFieldAlias(key, alias));
             RecordMapAliases(key, alias);
             return alias;
         }
@@ -3469,14 +3478,18 @@ public sealed partial class OperationPlanner
         {
             switch (selection)
             {
+                case PathNode { ContextName: not null }:
+                    key = default;
+                    return false;
+
                 case PathNode path:
                     return TryCreateRootFieldSelectionKey(path.PathSegment, out key);
 
                 case PathObjectValueSelectionNode pathObject:
-                    return TryCreateRootFieldSelectionKey(pathObject.Path.PathSegment, out key);
+                    return TryCreateRootFieldSelectionKey(pathObject.Path, out key);
 
                 case PathListValueSelectionNode pathList:
-                    return TryCreateRootFieldSelectionKey(pathList.Path.PathSegment, out key);
+                    return TryCreateRootFieldSelectionKey(pathList.Path, out key);
 
                 case ObjectValueSelectionNode { Fields.Length: 1 } objectValue:
                     var field = objectValue.Fields[0];
@@ -3554,6 +3567,13 @@ public sealed partial class OperationPlanner
         }
     }
 
+    private readonly struct RequirementFieldAlias(RequirementFieldSelectionKey key, string alias)
+    {
+        public RequirementFieldSelectionKey Key { get; } = key;
+
+        public string Alias { get; } = alias;
+    }
+
     /// <summary>
     /// An operation-level registry that assigns a stable internal alias to each distinct
     /// requirement-field identity (field name and arguments). Identical identities from any
@@ -3564,10 +3584,10 @@ public sealed partial class OperationPlanner
     /// </summary>
     internal readonly struct RequirementAliasRegistry
     {
-        private readonly ImmutableArray<(RequirementFieldSelectionKey Key, string Alias)> _entries;
+        private readonly ImmutableArray<RequirementFieldAlias> _entries;
 
         private RequirementAliasRegistry(
-            ImmutableArray<(RequirementFieldSelectionKey Key, string Alias)> entries)
+            ImmutableArray<RequirementFieldAlias> entries)
             => _entries = entries;
 
         public static RequirementAliasRegistry Empty { get; } = new([]);
@@ -3586,7 +3606,7 @@ public sealed partial class OperationPlanner
             }
 
             alias = $"fusion__requirement_{field.Name.Value}_{entries.Length}";
-            return new(entries.Add((new RequirementFieldSelectionKey(field), alias)));
+            return new(entries.Add(new RequirementFieldAlias(new RequirementFieldSelectionKey(field), alias)));
         }
     }
 
