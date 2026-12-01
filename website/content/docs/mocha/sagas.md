@@ -510,7 +510,7 @@ A timeout means that no reply arrived, not that the work did not happen. Before 
 
 <MochaVisual
   name="payment-timeout"
-  caption="Billing cannot tell a lost request from a lost response. Retrying with the same idempotency key or reconciling with the provider keeps it to one charge; treating the timeout as a failure and releasing the stock can cancel an order the customer already paid for."
+  caption="Billing cannot tell a lost request from a lost response. Retrying with the same idempotency key while the provider retains it, or reconciling with the provider before charging again, keeps it to one charge; treating the timeout as a failure and releasing the stock can cancel an order the customer already paid for."
 />
 
 ## Configure saga persistence with Postgres
