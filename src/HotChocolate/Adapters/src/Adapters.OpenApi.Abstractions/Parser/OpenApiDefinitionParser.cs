@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using System.Text;
-using HotChocolate.Adapters.OpenApi.Validation;
 using HotChocolate.Language;
 
 namespace HotChocolate.Adapters.OpenApi;
@@ -287,7 +286,7 @@ public static class OpenApiDefinitionParser
                 $"'{WellKnownArgumentNames.Method}' argument on @http directive must be a non-empty enum value.");
         }
 
-        if (!EndpointHttpMethodMustBeValidRule.IsValidHttpMethod(stringValue))
+        if (!OpenApiHttpMethods.IsValid(stringValue))
         {
             throw new OpenApiDefinitionParsingException(
                 $"'{WellKnownArgumentNames.Method}' argument on @http directive received an invalid value '{stringValue}'.");
