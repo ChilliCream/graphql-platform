@@ -104,6 +104,73 @@ public class EntityReuseSplittingTests : FusionTestBase
             """);
     }
 
+    [Fact]
+    public void Plan_Should_NotReuseEntities_When_TheLookupReadsAContext()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: a
+            schema {
+              query: Query
+            }
+
+            type Query {
+              catalog: Catalog
+              productById(id: ID! @is(field: "id")): Product @lookup @internal
+            }
+
+            type Catalog @key(fields: "id") @context(name: "catalogContext") {
+              id: ID!
+              currency: String!
+              product: Product
+            }
+
+            type Product @key(fields: "id") {
+              id: ID!
+              rating(currency: String! @require(field: "$catalogContext.currency")): Int!
+            }
+            """,
+            """
+            # name: b
+            schema {
+              query: Query
+            }
+
+            type Query {
+              catalogById(id: ID! @is(field: "id")): Catalog @lookup @internal
+            }
+
+            type Catalog @key(fields: "id") {
+              id: ID!
+              featured: Product
+            }
+
+            type Product @key(fields: "id") {
+              id: ID!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              catalog {
+                product {
+                  rating
+                }
+                featured {
+                  rating
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
     private const string Query =
         """
         {

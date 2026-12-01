@@ -1237,6 +1237,8 @@ AddErrors_Next:
 
         lock (_lock)
         {
+            AssertEqualTargetDepth(selectionSets, requiredData);
+
             var combinedCount = CollectCombinedElementsUnsafe(selectionSets, ref _collectTargetCombined);
 
             if (combinedCount == 0)
@@ -1281,6 +1283,8 @@ AddErrors_Next:
 
         lock (_lock)
         {
+            AssertEqualTargetDepth(selectionSets, requiredData);
+
             var targetCount = CollectCombinedCursorsUnsafe(selectionSets, ref _reuseTargetCursors);
 
             if (targetCount == 0)
@@ -2607,6 +2611,26 @@ AddErrors_Next:
         return FinalizeVariableValueSetsUnsafe(variableValueSets, ref additionalPaths, nextIndex);
     }
 
+    [Conditional("DEBUG")]
+    private static void AssertEqualTargetDepth(
+        ReadOnlySpan<SelectionPath> selectionSets,
+        ReadOnlySpan<OperationRequirement> requiredData)
+    {
+        if (selectionSets.Length < 2 || !HasContextRoots(requiredData))
+        {
+            return;
+        }
+
+        var depth = CountFieldSegments(selectionSets[0]);
+
+        foreach (var selectionSet in selectionSets[1..])
+        {
+            Debug.Assert(
+                CountFieldSegments(selectionSet) == depth,
+                "The targets of a requirement with context roots must have the same number of field segments.");
+        }
+    }
+
     private static bool HasContextRoots(ReadOnlySpan<OperationRequirement> requiredData)
     {
         foreach (var requirement in requiredData)
@@ -3357,6 +3381,7 @@ AddErrors_Next:
     {
         if (requirement.Map is PathNode
             {
+                ContextName: null,
                 TypeName: null,
                 PathSegment:
                 {
