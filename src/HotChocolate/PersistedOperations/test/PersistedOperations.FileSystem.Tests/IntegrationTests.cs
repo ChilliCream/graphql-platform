@@ -147,48 +147,6 @@ public class IntegrationTests
     }
 
     [Fact]
-    public async Task ExecuteAutomaticPersistedOperation_NotFound_Returns_A_New_Result_Per_Request()
-    {
-        // arrange
-        var cacheDirectory = IO.Path.Combine(IO.Path.GetTempPath(), Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(cacheDirectory);
-
-        var executor =
-            await new ServiceCollection()
-                .AddGraphQL()
-                .AddQueryType(c => c.Name("Query").Field("a").Resolve("b"))
-                .AddFileSystemOperationDocumentStorage(cacheDirectory)
-                .UseAutomaticPersistedOperationPipeline()
-                .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
-
-        try
-        {
-            // act
-            var first = await executor.ExecuteAsync(
-                OperationRequest.FromId("does_not_exist"),
-                TestContext.Current.CancellationToken);
-            await first.DisposeAsync();
-
-            var second = await executor.ExecuteAsync(
-                OperationRequest.FromId("does_not_exist"),
-                TestContext.Current.CancellationToken);
-
-            // assert
-            // results own request resources (memory, cleanup tasks) and are disposed by the transport,
-            // so they must never be shared between requests.
-            Assert.NotSame(first, second);
-            var error = Assert.Single(second.ExpectOperationResult().Errors);
-            Assert.Equal("PersistedQueryNotFound", error.Message);
-            Assert.Equal(400, second.ContextData[ExecutionContextData.HttpStatusCode]);
-            await second.DisposeAsync();
-        }
-        finally
-        {
-            Directory.Delete(cacheDirectory, recursive: true);
-        }
-    }
-
-    [Fact]
     public async Task ExecuteAutomaticPersistedOperation()
     {
         // arrange
@@ -242,5 +200,45 @@ public class IntegrationTests
         {
             File.Delete(IO.Path.Combine(cacheDirectory, documentHash + ".graphql"));
         }
+    }
+
+    [Fact]
+    public async Task ExecuteAutomaticPersistedOperation_Should_ReturnNewErrorResult_When_DocumentIsNotFound()
+    {
+        // arrange
+        var executor =
+            await new ServiceCollection()
+                .AddGraphQL()
+                .AddQueryType(c => c.Name("Query").Field("a").Resolve("b"))
+                .AddFileSystemOperationDocumentStorage(IO.Path.GetTempPath())
+                .UseAutomaticPersistedOperationPipeline()
+                .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        var first = await executor.ExecuteAsync(
+            OperationRequest.FromId("does_not_exist"),
+            TestContext.Current.CancellationToken);
+        await first.DisposeAsync();
+
+        // act
+        var second = await executor.ExecuteAsync(
+            OperationRequest.FromId("does_not_exist"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.NotSame(first, second);
+        Assert.Equal(400, second.ContextData[ExecutionContextData.HttpStatusCode]);
+        second.ToJson().MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "PersistedQueryNotFound",
+                  "extensions": {
+                    "code": "HC0020"
+                  }
+                }
+              ]
+            }
+            """);
     }
 }

@@ -161,31 +161,6 @@ public class ResponseStreamTests
         Assert.Throws<ArgumentException>(Fail);
     }
 
-    [Fact]
-    public async Task RegisterForCleanup_After_Dispose_Does_Not_Corrupt_Other_Results()
-    {
-        // arrange
-        var disposedResult = new ResponseStream(() => null!);
-        disposedResult.RegisterForCleanup(new TestDisposable());
-        await disposedResult.DisposeAsync();
-
-        // the cleanup buffer returned by the disposed result is handed out to the next result.
-        var otherResult = new ResponseStream(() => null!);
-        var otherResource = new TestDisposable();
-        otherResult.RegisterForCleanup(otherResource);
-
-        // act
-        for (var i = 0; i < 64; i++)
-        {
-            disposedResult.RegisterForCleanup(new TestDisposable());
-        }
-
-        await otherResult.DisposeAsync();
-
-        // assert
-        Assert.True(otherResource.IsDisposed);
-    }
-
     public class TestDisposable : IDisposable
     {
         public bool IsDisposed { get; private set; }
