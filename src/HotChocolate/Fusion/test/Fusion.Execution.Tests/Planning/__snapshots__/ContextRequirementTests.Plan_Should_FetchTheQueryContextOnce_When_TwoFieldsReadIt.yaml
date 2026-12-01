@@ -1,0 +1,108 @@
+id: 20a6ecc97ddcb09fcc6bebcac9d4dd27cf569de214ba1e17bfd0816a9ca060e4
+operation:
+  - document: |
+      {
+        reviews {
+          product {
+            price
+            priceWithTax
+            id @fusion__requirement
+          }
+        }
+        tenantSettings @fusion__requirement {
+          currency @fusion__requirement
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 3
+nodes:
+  - id: 1
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          reviews {
+            product {
+              id
+            }
+          }
+        }
+      hash: 0c19e636207cb6869df198b404889d47e0461df207e86ef4c815f148e20b946b
+      shortHash: 0c19e636
+      xxHash: 3740484883593744910
+    resultSelectionSet: >-
+      { reviews }
+  - id: 3
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3(
+          $__fusion_2_currency: String!
+          $__fusion_3_id: ID!
+          $__fusion_4_currency: String!
+        ) {
+          productById(id: $__fusion_3_id) {
+            priceWithTax(currency: $__fusion_2_currency)
+            price(currency: $__fusion_4_currency)
+          }
+        }
+      hash: 58fe182d7624e065c5e44b766262cac5248dcec465b49e4be588cd0f514fd9a1
+      shortHash: 58fe182d
+      xxHash: 4077246606137343932
+    lookupTypeName: Product
+    resultSelectionSet: >-
+      { priceWithTax price }
+    source: $.productById
+    target: $.reviews.product
+    requirements:
+      - name: __fusion_2_currency
+        type: String!
+        path: $.reviews.product
+        selectionMap: >-
+          $tenant.tenantSettings.currency
+        contextRoots:
+          - name: tenant
+            path: $
+      - name: __fusion_3_id
+        type: ID!
+        path: $.reviews.product
+        selectionMap: >-
+          id
+      - name: __fusion_4_currency
+        type: String!
+        path: $.reviews.product
+        selectionMap: >-
+          $tenant.tenantSettings.currency
+        contextRoots:
+          - name: tenant
+            path: $
+    dependencies:
+      - id: 1
+      - id: 4
+  - id: 4
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_4
+      kind: Query
+      document: |
+        query Op_123456789101112_4 {
+          tenantSettings {
+            currency
+          }
+        }
+      hash: 88f599b4e30d7b1a513b85eaba2a363bf2b403bf51ed7668ed97e10e69f1d165
+      shortHash: 88f599b4
+      xxHash: 13891474589306712692
+    resultSelectionSet: >-
+      { tenantSettings }

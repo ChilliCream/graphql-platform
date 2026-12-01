@@ -1,17 +1,18 @@
-id: 1b99ec9ed4ec97207a9ed7ed5c3aec2ee5d225e5b2e82da7b8a30c0307fcfe52
+id: fa02496fb689cc9a986cf9969d2d2efa51dc3c22825bc126c92c006a07610959
 operation:
   - document: |
       mutation {
         createProduct {
           price
+          id @fusion__requirement
         }
       }
     kind: Mutation
     id: "123456789101112"
     hash: "123456789101112"
     shortHash: "123456789101112"
-searchSpace: 1
-expandedNodes: 1
+searchSpace: 2
+expandedNodes: 3
 nodes:
   - id: 1
     type: Operation
@@ -22,11 +23,39 @@ nodes:
       document: |
         mutation Op_123456789101112_1 {
           createProduct {
+            id
+          }
+        }
+      hash: 063f2b75a5f2f8c983ccface097007339247a23c0b7f231ff0e13afbb95b3e4c
+      shortHash: 063f2b75
+      xxHash: 3958441036444589611
+    resultSelectionSet: >-
+      { createProduct }
+  - id: 2
+    type: Operation
+    schema: c
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_id: ID!) {
+          productById(id: $__fusion_1_id) {
             price
           }
         }
-      hash: 4f93fd10eeda84199a2038a5ea55220aea3c78261b48d252a68e55ac07948208
-      shortHash: 4f93fd10
-      xxHash: 3503340895403027823
+      hash: 8e5ace38bb989a160e79c92b2efd199fc9a1ee10a71c0720311ed262232c2674
+      shortHash: 8e5ace38
+      xxHash: 4079249144343109309
+    lookupTypeName: Product
     resultSelectionSet: >-
-      { createProduct }
+      { price }
+    source: $.productById
+    target: $.createProduct
+    requirements:
+      - name: __fusion_1_id
+        type: ID!
+        path: $.createProduct
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
