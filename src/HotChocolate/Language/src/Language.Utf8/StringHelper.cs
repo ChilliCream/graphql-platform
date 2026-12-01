@@ -29,7 +29,6 @@ internal static class StringHelper
         in ReadOnlySpan<byte> data,
         ref Span<byte> trimmedData)
     {
-        // BlockStringValue from the GraphQL specification, applied to the unescaped raw value.
         var commonIndent = int.MaxValue;
         var firstLine = -1;
         var lastLine = -1;

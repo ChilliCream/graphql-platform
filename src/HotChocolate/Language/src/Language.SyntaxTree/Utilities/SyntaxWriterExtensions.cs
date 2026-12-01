@@ -160,9 +160,6 @@ public static class SyntaxWriterExtensions
     internal static bool IsPrintedAsBlockString(StringValueNode node)
         => node.Block && CanPrintAsBlockString(node.Value, out _);
 
-    // A block string cannot hold a CR or another control character, and BlockStringValue cannot return
-    // a value whose first or last line is blank or whose lines all share an indentation.
-    // A single line with leading whitespace keeps it only on the opening line, which is not dedented.
     private static bool CanPrintAsBlockString(string value, out bool firstLineOnOpeningLine)
     {
         firstLineOnOpeningLine = false;
