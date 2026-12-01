@@ -1,0 +1,32 @@
+id: 1b99ec9ed4ec97207a9ed7ed5c3aec2ee5d225e5b2e82da7b8a30c0307fcfe52
+operation:
+  - document: |
+      mutation {
+        createProduct {
+          price
+        }
+      }
+    kind: Mutation
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 1
+nodes:
+  - id: 1
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_1
+      kind: Mutation
+      document: |
+        mutation Op_123456789101112_1 {
+          createProduct {
+            price
+          }
+        }
+      hash: 4f93fd10eeda84199a2038a5ea55220aea3c78261b48d252a68e55ac07948208
+      shortHash: 4f93fd10
+      xxHash: 3503340895403027823
+    resultSelectionSet: >-
+      { createProduct }
