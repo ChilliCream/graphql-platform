@@ -34,24 +34,10 @@ If we acknowledge it first and the inventory service crashes before committing t
 
 If we commit the reservation first, a crash before the acknowledgement leaves us with a successful database operation that RabbitMQ may ask us to perform again.
 
-{/*
-Illustration brief
-
-Create an interactive sequence diagram with three participants: RabbitMQ, Inventory Service, and PostgreSQL.
-
-Allow the reader to switch between two processing strategies:
-
-- Acknowledge before committing.
-- Commit before acknowledging.
-
-Animate the delivery, database write, transaction commit, and acknowledgement in their respective order.
-
-Provide a control that interrupts the inventory service between the two operations. After the interruption, show the durable database state and whether RabbitMQ will redeliver the message.
-
-Use a starting stock quantity of 10 and a reservation quantity of 1. Show how the first strategy can lose a reservation and how the second can decrement stock twice when the handler has no duplicate protection.
-
-Allow the reader to restart the worker and observe the outcome.
-*/}
+<MochaVisual
+  name="ack-order"
+  caption="Acknowledging before the commit loses the reservation when the worker crashes in between. Committing first survives the crash, but the redelivery reserves the lamp a second time."
+/>
 
 RabbitMQ distinguishes between publisher confirms and consumer acknowledgements. Publisher confirms cover communication between the publisher and RabbitMQ, whereas consumer acknowledgements cover communication between RabbitMQ and the consumer.
 
@@ -148,36 +134,10 @@ If the inventory worker crashes before committing, PostgreSQL rolls back the tra
 
 If the worker crashes after committing but before acknowledging the message, the reservation and inbox entry survive. When RabbitMQ redelivers the command, Mocha finds the existing claim and skips the handler.
 
-{/*
-Illustration brief
-
-Create an interactive visualization of the order-to-inventory workflow.
-
-Show the following components from left to right:
-
-- Order Service
-- Order PostgreSQL database, containing Orders and Outbox tables
-- RabbitMQ
-- Inventory Service
-- Inventory PostgreSQL database, containing Inbox, Reservations, Stock, and Outbox tables
-
-Allow the reader to step through the normal workflow. Visually group writes that participate in the same database transaction, and show them becoming durable together on commit.
-
-Use one reservation command with a stable message ID.
-
-Provide selectable failure points:
-
-1. After the order transaction commits but before the outbox dispatches.
-2. After RabbitMQ accepts the command but before the order outbox row is deleted.
-3. After inventory claims the message but before its transaction commits.
-4. After inventory commits but before RabbitMQ receives the acknowledgement.
-
-Allow the reader to restart the affected worker and continue processing.
-
-Show which records survive, which records roll back, when duplicate messages appear, and when the inbox skips a repeated delivery.
-
-Keep the available stock quantity visible throughout. In all successfully recovered scenarios, it should decrease from 10 to 9 exactly once, assuming the inbox claim succeeds and remains within its retention period.
-*/}
+<MochaVisual
+  name="order-inventory"
+  caption="Pick a failure point and restart the affected worker. The outbox keeps the command from getting lost, the inbox skips repeated deliveries, and the stock goes from 10 to 9 exactly once."
+/>
 
 There are some boundaries to Mocha's inbox implementation that we need to account for.
 
@@ -270,39 +230,10 @@ Before making the first request, the billing service should persist an identifie
 
 This works while Stripe retains the key. If enough time has passed that Stripe may have removed it, the billing service needs to reconcile the payment with the provider before attempting another charge.
 
-{/*
-Illustration brief
-
-Create an interactive sequence diagram with four participants:
-
-- Order Saga
-- Billing Service
-- Billing PostgreSQL database
-- Payment Provider
-
-Start with the order in an awaiting-payment state and inventory reserved.
-
-Show the billing service persisting a payment operation ID before calling the provider.
-
-Let the reader choose between two failure scenarios:
-
-- The request never reaches the payment provider.
-- The provider creates the charge, but the response is lost.
-
-Both scenarios should initially produce the same timeout in the billing service. Keep the provider's actual outcome separate from what billing knows.
-
-Provide recovery actions:
-
-- Retry with the same idempotency key while the provider retains it.
-- Reconcile the existing payment with the provider.
-- Treat the timeout as a failure and release inventory.
-
-Demonstrate the consequences of each action. In particular, show how immediately releasing inventory can leave a paid order without reserved stock.
-
-Include a visible charge count and the current saga state. The safe recovery paths should avoid creating a second charge.
-
-Allow the reader to simulate expiration of the provider's idempotency key, requiring reconciliation before another charge can safely be attempted.
-*/}
+<MochaVisual
+  name="payment-timeout"
+  caption="Billing cannot tell a lost request from a lost response. Retrying with the same key or reconciling keeps it to one charge; releasing the stock on a timeout can cancel an order the customer already paid for."
+/>
 
 Not every payment provider offers idempotency keys or a reliable way to retrieve the outcome of an uncertain request. When neither is available, an unresolved payment may need manual review.
 
