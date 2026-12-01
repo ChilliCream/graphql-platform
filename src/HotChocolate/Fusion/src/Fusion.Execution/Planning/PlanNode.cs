@@ -148,4 +148,37 @@ internal sealed record PlanNode
 
         return $"{OperationDefinition.Name.Value}_{shortHash}_{stepId}";
     }
+
+    /// <summary>
+    /// Gets the operation steps that cover the selection set and have a source schema,
+    /// together with their index in <see cref="Steps"/> and their schema name.
+    /// </summary>
+    public IEnumerable<(OperationPlanStep Step, int Index, string SchemaName)> GetCandidateSteps(
+        uint selectionSetId)
+    {
+        for (var i = 0; i < Steps.Count; i++)
+        {
+            if (Steps[i] is OperationPlanStep step
+                && step.SelectionSets.Contains(selectionSetId)
+                && !string.IsNullOrEmpty(step.SchemaName))
+            {
+                yield return (step, i, step.SchemaName);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets the names of the source schemas of the candidate steps for the selection set.
+    /// </summary>
+    internal ImmutableHashSet<string> GetCandidateSchemas(uint selectionSetId)
+    {
+        var schemaNames = ImmutableHashSet.CreateBuilder<string>();
+
+        foreach (var (_, _, schema) in GetCandidateSteps(selectionSetId))
+        {
+            schemaNames.Add(schema);
+        }
+
+        return schemaNames.ToImmutable();
+    }
 }
