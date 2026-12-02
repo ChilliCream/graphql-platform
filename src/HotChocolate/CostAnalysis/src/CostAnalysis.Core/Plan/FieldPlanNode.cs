@@ -109,9 +109,11 @@ internal sealed class FieldPlanNode : PlanNode
 
     public override bool DependsOnVariables { get; }
 
-    public override CostEstimate Evaluate(ICostVariableValues? variableValues)
+    public override CostEstimate Evaluate(
+        ICostVariableValues? variableValues,
+        ref VariableValueCostCache cache)
     {
-        var child = _child.Evaluate(variableValues);
+        var child = _child.Evaluate(variableValues, ref cache);
         var inheritedSize = _fixedInheritedSize;
 
         if (_inheritedSizeContext is { } inherited
@@ -136,8 +138,8 @@ internal sealed class FieldPlanNode : PlanNode
             var estimate = CostFieldRule.Field(
                 multiplier,
                 _fieldWeight,
-                ComputeInputCost(_arguments, variableValues),
-                ComputeInputCost(_directiveArguments, variableValues),
+                ComputeInputCost(_arguments, variableValues, ref cache),
+                ComputeInputCost(_directiveArguments, variableValues, ref cache),
                 _returnTypeWeight,
                 new CostEstimate(child.FieldCost, child.TypeCost, null));
             estimate = CostFieldRule.Join(CostFieldRule.Empty, estimate);
@@ -158,13 +160,21 @@ internal sealed class FieldPlanNode : PlanNode
         return cost;
     }
 
-    private double ComputeInputCost(InputValueOperand[] operands, ICostVariableValues? variableValues)
+    private double ComputeInputCost(
+        InputValueOperand[] operands,
+        ICostVariableValues? variableValues,
+        ref VariableValueCostCache cache)
     {
         var cost = 0.0;
 
         foreach (var operand in operands)
         {
-            cost += InputCost.Compute(_schemaIndex, operand.Definition, operand.Value, variableValues);
+            cost += InputCost.Compute(
+                _schemaIndex,
+                operand.Definition,
+                operand.Value,
+                variableValues,
+                ref cache);
         }
 
         return cost;

@@ -309,7 +309,8 @@ internal sealed partial class RequestExecutorManager
                     sp.GetRequiredService<ObjectPool<OrderedDictionary<string, List<FieldSelectionNode>>>>(),
                     sp.GetRequiredService<OperationCompilerOptimizers>(),
                     options.MaxAllowedIncludeConditions,
-                    options.MaxAllowedDeferConditions);
+                    options.MaxAllowedDeferConditions,
+                    options.MaxAllowedRepeatedVariableNodes);
             });
 
         serviceCollection.AddSingleton<ObjectPoolProvider>(
@@ -343,6 +344,13 @@ internal sealed partial class RequestExecutorManager
             {
                 var options = sp.GetRequiredService<ISchemaDefinition>().GetOptions();
                 return new NormalizedDocumentCache(options.PreparedOperationCacheSize);
+            });
+
+        serviceCollection.AddSingleton(
+            static sp =>
+            {
+                var options = sp.GetRequiredService<ISchemaDefinition>().GetOptions();
+                return new VariableCoercionPlanCache(options.PreparedOperationCacheSize);
             });
 
         serviceCollection.AddSingleton<IOperationDocumentNormalizer>(

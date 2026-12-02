@@ -861,7 +861,7 @@ public class SchemaSyntaxPrinterTests
     }
 
     [Fact]
-    public void Serialize_SingleLineBlockString_TrimsLeadingAndTrailingWhitespace()
+    public void Serialize_Should_KeepLeadingAndTrailingWhitespace_When_SingleLineBlockStringHasIt()
     {
         // arrange
         const string sdl = "\"\"\" Customer \"\"\" type Foo { bar: String }";
@@ -873,13 +873,53 @@ public class SchemaSyntaxPrinterTests
         // assert
         actual.MatchInlineSnapshot(
             """"
-            """
-            Customer
-            """
+            """ Customer """
             type Foo {
               bar: String
             }
             """");
+    }
+
+    [Theory]
+    [InlineData(" a", "\"\"\" a\"\"\"")]
+    [InlineData("a ", "\"\"\"\na \n\"\"\"")]
+    [InlineData(" a\"", "\"\"\" a\"\n\"\"\"")]
+    [InlineData(" a\\", "\"\"\" a\\\n\"\"\"")]
+    public void Print_Should_KeepEdgeWhitespace_When_BlockStringIsSingleLine(
+        string value,
+        string expected)
+    {
+        // arrange
+        var node = new StringValueNode(null, value, block: true);
+
+        // act
+        var printed = node.ToString(indented: false);
+        var parsed = Utf8GraphQLParser.Syntax.ParseValueLiteral(printed);
+
+        // assert
+        Assert.Equal(expected, printed.ReplaceLineEndings("\n"));
+        Assert.Equal(value, Assert.IsType<StringValueNode>(parsed).Value);
+    }
+
+    [Theory]
+    [InlineData("a\u0001b", false, "\"a\\u0001b\"")]
+    [InlineData("a\u001Fb", true, "\"a\\u001Fb\"")]
+    [InlineData("a\u007Fb", true, "\"a\\u007Fb\"")]
+    public void Print_Should_EscapeControlCharacters_When_StringContainsThem(
+        string value,
+        bool block,
+        string expected)
+    {
+        // arrange
+        var node = new StringValueNode(null, value, block);
+
+        // act
+        var printed = node.ToString(indented: false);
+        var parsed = Utf8GraphQLParser.Syntax.ParseValueLiteral(printed);
+
+        // assert
+        Assert.Equal(expected, printed);
+        Assert.Equal(value, Assert.IsType<StringValueNode>(parsed).Value);
     }
 
     [Fact]

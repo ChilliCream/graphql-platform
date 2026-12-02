@@ -4,6 +4,8 @@ namespace HotChocolate.Language;
 
 internal sealed class SyntaxEqualityComparer(bool ignoreDescriptions = false) : IEqualityComparer<ISyntaxNode>
 {
+    private const int ZeroHashCodeReplacement = 1;
+
     public bool Equals(ISyntaxNode? x, ISyntaxNode? y)
     {
         if (x is null)
@@ -831,6 +833,27 @@ internal sealed class SyntaxEqualityComparer(bool ignoreDescriptions = false) : 
 
     private int GetHashCode(FieldNode node)
     {
+        var cached = node.SyntaxHashCode;
+
+        if (cached != 0)
+        {
+            return cached;
+        }
+
+        var hashCode = ComputeHashCode(node);
+
+        if (hashCode == 0)
+        {
+            hashCode = ZeroHashCodeReplacement;
+        }
+
+        node.SyntaxHashCode = hashCode;
+
+        return hashCode;
+    }
+
+    private int ComputeHashCode(FieldNode node)
+    {
         var hashCode = new HashCode();
         hashCode.Add(node.Kind);
         hashCode.Add(GetHashCode(node.Name));
@@ -1094,6 +1117,27 @@ internal sealed class SyntaxEqualityComparer(bool ignoreDescriptions = false) : 
 
     private int GetHashCode(ListValueNode node)
     {
+        var cached = node.SyntaxHashCode;
+
+        if (cached != 0)
+        {
+            return cached;
+        }
+
+        var hashCode = ComputeHashCode(node);
+
+        if (hashCode == 0)
+        {
+            hashCode = ZeroHashCodeReplacement;
+        }
+
+        node.SyntaxHashCode = hashCode;
+
+        return hashCode;
+    }
+
+    private int ComputeHashCode(ListValueNode node)
+    {
         var hashCode = new HashCode();
         hashCode.Add(node.Kind);
 
@@ -1180,6 +1224,27 @@ internal sealed class SyntaxEqualityComparer(bool ignoreDescriptions = false) : 
     }
 
     private int GetHashCode(ObjectValueNode node)
+    {
+        var cached = node.SyntaxHashCode;
+
+        if (cached != 0)
+        {
+            return cached;
+        }
+
+        var hashCode = ComputeHashCode(node);
+
+        if (hashCode == 0)
+        {
+            hashCode = ZeroHashCodeReplacement;
+        }
+
+        node.SyntaxHashCode = hashCode;
+
+        return hashCode;
+    }
+
+    private int ComputeHashCode(ObjectValueNode node)
     {
         var hashCode = new HashCode();
         hashCode.Add(node.Kind);

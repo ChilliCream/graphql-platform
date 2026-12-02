@@ -115,6 +115,8 @@ public abstract class ExecutionResult : IExecutionResult
 
                 entries.AsSpan(0, _cleanupTasksLength).Clear();
                 s_cleanUpTaskPool.Return(entries);
+                _cleanUpTasks = [];
+                _cleanupTasksLength = 0;
             }
 
             _disposed = true;

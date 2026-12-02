@@ -1,0 +1,75 @@
+id: d79f91e9e4c6fe8c51ba97ef23a034655350f51834aaae02b055f4d571ca5257
+operation:
+  - document: |
+      {
+        me {
+          transactions {
+            label
+            id @fusion__requirement
+          }
+          locale @fusion__requirement
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 2
+nodes:
+  - id: 1
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          me {
+            transactions {
+              id
+            }
+            locale
+          }
+        }
+      hash: b911b3d99103448a7b07c0aeae7be9bd45fa50acc6173427cb3cd7270246c47f
+      shortHash: b911b3d9
+      xxHash: 16440840422516102064
+    resultSelectionSet: >-
+      { me }
+  - id: 2
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_locale: String!, $__fusion_2_id: ID!) {
+          transactionById(id: $__fusion_2_id) {
+            label(locale: $__fusion_1_locale)
+          }
+        }
+      hash: afc99b7c61c3232c07182ebc96749eb1eff1d9d896242c3e39bacbf4f25fe102
+      shortHash: afc99b7c
+      xxHash: 15881133692833041850
+    lookupTypeName: Transaction
+    resultSelectionSet: >-
+      { label }
+    source: $.transactionById
+    target: $.me.transactions
+    requirements:
+      - name: __fusion_1_locale
+        type: String!
+        path: $.me.transactions
+        selectionMap: >-
+          $account<User>.locale | $account<Organization>.defaultLocale
+        contextRoots:
+          - name: account
+            path: $.me
+      - name: __fusion_2_id
+        type: ID!
+        path: $.me.transactions
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1

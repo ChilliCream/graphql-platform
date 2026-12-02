@@ -32,4 +32,22 @@ public class ValidationOptionsTests
         var options = new ValidationOptions { MaxAllowedErrors = value };
         Assert.Equal(expected, options.MaxAllowedErrors);
     }
+
+    [InlineData(10, 10)]
+    [InlineData(0, 100_000)]
+    [InlineData(-1, 100_000)]
+    [Theory]
+    public void MaxAllowedRepeatedFragmentNodes_Should_ReturnExpected_When_Set(
+        int value,
+        int expected)
+    {
+        // arrange
+        var options = new ValidationOptions();
+
+        // act
+        options.MaxAllowedRepeatedFragmentNodes = value;
+
+        // assert
+        Assert.Equal(expected, options.MaxAllowedRepeatedFragmentNodes);
+    }
 }

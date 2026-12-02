@@ -1,0 +1,115 @@
+id: 0d2ee273f17d70a8b0690e1bb49c2d6a3e941c94f5c53fea914aef113acada94
+operation:
+  - document: |
+      {
+        catalog {
+          product {
+            rating
+            id @fusion__requirement
+          }
+          featured {
+            rating
+            id @fusion__requirement
+          }
+          currency @fusion__requirement
+          id @fusion__requirement
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 5
+nodes:
+  - id: 1
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          catalog {
+            product {
+              id
+            }
+            currency
+            id
+          }
+        }
+      hash: 6dc1dece84ee8a9dc9a01bdf736a7481fe84ec0318563b0e990dd28c91edc978
+      shortHash: 6dc1dece
+      xxHash: 932139679044226298
+    resultSelectionSet: >-
+      { catalog }
+  - id: 3
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3($__fusion_3_id: ID!) {
+          catalogById(id: $__fusion_3_id) {
+            featured {
+              id
+            }
+          }
+        }
+      hash: 15bb20d2216b9cfe1fd18c94cd73e835a16f4b34b0cbc486113c054e3acafc0b
+      shortHash: 15bb20d2
+      xxHash: 14849277805050866048
+    lookupTypeName: Catalog
+    resultSelectionSet: >-
+      { featured }
+    source: $.catalogById
+    target: $.catalog
+    requirements:
+      - name: __fusion_3_id
+        type: ID!
+        path: $.catalog
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+  - id: 2
+    type: OperationBatch
+    schema: a
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_currency: String!, $__fusion_2_id: ID!) {
+          productById(id: $__fusion_2_id) {
+            rating(currency: $__fusion_1_currency)
+          }
+        }
+      hash: f7ca74866d377fe0ded41a81365036de99abcd260c8f6ae2ef3e0ad4b4430f2c
+      shortHash: f7ca7486
+      xxHash: 7533536151170913137
+    lookupTypeName: Product
+    resultSelectionSet: >-
+      { rating }
+    source: $.productById
+    targets:
+      - $.catalog.product
+      - $.catalog.featured
+    batchingGroupId: 6
+    requirements:
+      - name: __fusion_1_currency
+        type: String!
+        path: $.catalog.product
+        selectionMap: >-
+          $catalogContext.currency
+        contextRoots:
+          - name: catalogContext
+            path: $.catalog
+      - name: __fusion_2_id
+        type: ID!
+        path: $.catalog.product
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+      - id: 3

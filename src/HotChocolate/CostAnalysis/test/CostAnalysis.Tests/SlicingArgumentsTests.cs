@@ -1,5 +1,6 @@
 using HotChocolate.CostAnalysis.Types;
 using HotChocolate.Execution;
+using HotChocolate.Execution.Instrumentation;
 using HotChocolate.Types;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -368,6 +369,107 @@ public class SlicingArgumentsTests
             """);
     }
 
+    [Fact]
+    public async Task SlicingArguments_Reported_When_AliasedFieldsSelectSameField()
+    {
+        var result =
+            await new ServiceCollection()
+                .AddGraphQLServer()
+                .AddQueryType<NestedQuery>()
+                .ModifyPagingOptions(o => o.RequirePagingBoundaries = true)
+                .ExecuteRequestAsync(
+                    """
+                    {
+                        a: nested {
+                            foos(first: 1) {
+                                nodes
+                            }
+                        }
+                        b: nested {
+                            ...F
+                        }
+                    }
+
+                    fragment F on NestedQuery {
+                        foos {
+                            nodes
+                        }
+                    }
+                    """,
+                    cancellationToken: TestContext.Current.CancellationToken);
+
+        result.MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "Exactly one slicing argument must be defined.",
+                  "locations": [
+                    {
+                      "line": 13,
+                      "column": 5
+                    }
+                  ],
+                  "path": [
+                    "nested",
+                    "foos"
+                  ],
+                  "extensions": {
+                    "code": "HC0082"
+                  }
+                }
+              ]
+            }
+            """);
+    }
+
+    [Fact]
+    public async Task SlicingArguments_ValidationAllocatesLittle_When_OperationIsDeeplyNested()
+    {
+        // arrange
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var listener = new AllocationListener();
+        var executor =
+            await new ServiceCollection()
+                .AddGraphQL()
+                .AddQueryType<NestedQuery>()
+                .AddCostAnalyzer()
+                .AddDiagnosticEventListener(_ => listener)
+                .BuildRequestExecutorAsync(cancellationToken: cancellationToken);
+
+        var fields = string.Concat(
+            Enumerable.Range(0, 1_900).Select(static i => $"name{i}: name "));
+        var selections =
+            string.Concat(Enumerable.Repeat("nested { ", 100))
+            + fields
+            + string.Concat(Enumerable.Repeat("} ", 100));
+
+        var request =
+            OperationRequestBuilder.New()
+                .SetDocument($"{{ {selections} }}")
+                .ValidateCost()
+                .Build();
+
+        // act
+        var result = await executor.ExecuteAsync(request, cancellationToken);
+
+        // assert
+        Assert.Empty(result.ExpectOperationResult().Errors);
+        Assert.True(
+            listener.AllocatedBytes < 20_000_000,
+            $"Allocated {listener.AllocatedBytes:N0} bytes.");
+    }
+
+    public class NestedQuery
+    {
+        public string GetName() => "name";
+
+        public NestedQuery GetNested() => this;
+
+        [UsePaging]
+        public IEnumerable<int> GetFoos() => Enumerable.Range(1, 100);
+    }
+
     public class Query
     {
         [UsePaging]
@@ -399,5 +501,21 @@ public class SlicingArgumentsTests
 
         [UseOffsetPaging(DefaultPageSize = int.MaxValue, MaxPageSize = 1000)]
         public IEnumerable<int> GetOffset() => Enumerable.Range(1, 100);
+    }
+
+    private sealed class AllocationListener : ExecutionDiagnosticEventListener
+    {
+        public long AllocatedBytes { get; private set; }
+
+        public override IDisposable AnalyzeOperationCost(RequestContext context)
+            => new Scope(this);
+
+        private sealed class Scope(AllocationListener listener) : IDisposable
+        {
+            private readonly long _start = GC.GetAllocatedBytesForCurrentThread();
+
+            public void Dispose()
+                => listener.AllocatedBytes = GC.GetAllocatedBytesForCurrentThread() - _start;
+        }
     }
 }

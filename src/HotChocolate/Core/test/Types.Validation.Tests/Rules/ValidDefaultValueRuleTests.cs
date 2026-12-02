@@ -593,4 +593,62 @@ public sealed class ValidDefaultValueRuleTests : RuleTestBase<ValidDefaultValueR
             }
             """);
     }
+
+    [Fact]
+    public void Validate_IncompatibleDefaultOnExcludedArgument_Succeeds()
+    {
+        AssertValid(
+            new ValidDefaultValueRule(inputValue => inputValue.Name != "arg"),
+            """
+            type Query {
+                field(arg: Int = "abc"): Int
+            }
+            """);
+    }
+
+    [Fact]
+    public void Validate_DefaultNamingExcludedInputField_Fails()
+    {
+        AssertInvalid(
+            new ValidDefaultValueRule(inputValue => inputValue.Name != "hidden"),
+            """
+            type Query {
+                field(arg: FooInput = { hidden: "abc" }): Int
+            }
+
+            input FooInput {
+                a: Int
+                hidden: Int
+            }
+            """,
+            """
+            {
+                "message": "The default value of argument 'Query.field(arg:)' specifies the unknown input field 'hidden'.",
+                "code": "HCV0028",
+                "severity": "Error",
+                "coordinate": "Query.field(arg:)",
+                "member": "arg",
+                "extensions": {
+                    "specifiedBy": "https://spec.graphql.org/September2025/#sec-Objects.Type-Validation"
+                }
+            }
+            """);
+    }
+
+    [Fact]
+    public void Validate_DefaultOmittingExcludedRequiredInputField_Succeeds()
+    {
+        AssertValid(
+            new ValidDefaultValueRule(inputValue => inputValue.Name != "hidden"),
+            """
+            type Query {
+                field(arg: FooInput = { a: 1 }): Int
+            }
+
+            input FooInput {
+                a: Int
+                hidden: Int!
+            }
+            """);
+    }
 }

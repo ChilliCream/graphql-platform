@@ -147,4 +147,16 @@ public sealed class ValidDeprecationRuleTests : RuleTestBase<ValidDeprecationRul
             }
             """);
     }
+
+    [Fact]
+    public void Validate_InvalidArgumentDeprecationOnExcludedArgument_Succeeds()
+    {
+        AssertValid(
+            new ValidDeprecationRule(inputValue => inputValue.Name != "arg"),
+            """
+            type FooObject {
+                field(arg: Int! @deprecated): String
+            }
+            """);
+    }
 }

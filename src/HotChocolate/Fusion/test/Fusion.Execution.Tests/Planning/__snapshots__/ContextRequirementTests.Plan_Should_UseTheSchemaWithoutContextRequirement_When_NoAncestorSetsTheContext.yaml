@@ -1,0 +1,32 @@
+id: 7ddff33c9c410d6bbdd1fb733aaa12df83f76c6880ca2186cf7ad21bbbd020a9
+operation:
+  - document: |
+      {
+        latest {
+          amount
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 1
+nodes:
+  - id: 1
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          latest {
+            amount
+          }
+        }
+      hash: 505fbe662c5ea6d0576d3b8440e2ae70cb7905c1fc3e224cf9d0bce62ad294b4
+      shortHash: 505fbe66
+      xxHash: 6214899794111207156
+    resultSelectionSet: >-
+      { latest }

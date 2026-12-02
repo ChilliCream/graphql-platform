@@ -127,6 +127,12 @@ public sealed class FieldNode : NamedSyntaxNode, ISelectionNode
     /// </summary>
     public SelectionSetNode? SelectionSet { get; }
 
+    /// <summary>
+    /// Gets or sets the structural hash code computed by the syntax comparers, or zero if it
+    /// has not been computed yet.
+    /// </summary>
+    internal int SyntaxHashCode { get; set; }
+
     /// <inheritdoc />
     public override IEnumerable<ISyntaxNode> GetNodes()
     {

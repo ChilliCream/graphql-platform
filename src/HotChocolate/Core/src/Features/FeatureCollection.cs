@@ -13,7 +13,6 @@ namespace HotChocolate.Features;
 public sealed class FeatureCollection : IFeatureCollection
 {
     private const int SmallStoreSize = 4;
-    private static readonly KeyComparer s_featureKeyComparer = new();
     private readonly IFeatureCollection? _defaults;
     private readonly int _initialCapacity;
 
@@ -188,13 +187,12 @@ public sealed class FeatureCollection : IFeatureCollection
         if (_defaults != null)
         {
             // Don't return features masked by the wrapper.
-            var features = store is null
-                ? _defaults
-                : _defaults.Except(GetOwnFeatures(store), s_featureKeyComparer);
-
-            foreach (var pair in features)
+            foreach (var pair in _defaults)
             {
-                yield return pair;
+                if (!TryGetOwnFeature(pair.Key, out _))
+                {
+                    yield return pair;
+                }
             }
         }
     }
@@ -383,11 +381,6 @@ public sealed class FeatureCollection : IFeatureCollection
         return store is not null && Unsafe.As<Dictionary<Type, object>>(store).Remove(key);
     }
 
-    private static IEnumerable<KeyValuePair<Type, object>> GetOwnFeatures(object store)
-        => store is KeyValuePair<Type, object>[] items
-            ? CopyItems(items)
-            : Unsafe.As<Dictionary<Type, object>>(store);
-
     private static int CountItems(KeyValuePair<Type, object>[] items)
     {
         var count = 0;
@@ -428,15 +421,6 @@ public sealed class FeatureCollection : IFeatureCollection
                 destination[index++] = pair;
             }
         }
-    }
-
-    private sealed class KeyComparer : IEqualityComparer<KeyValuePair<Type, object>>
-    {
-        public bool Equals(KeyValuePair<Type, object> x, KeyValuePair<Type, object> y)
-            => x.Key.Equals(y.Key);
-
-        public int GetHashCode(KeyValuePair<Type, object> obj) =>
-            obj.Key.GetHashCode();
     }
 
     /// <summary>

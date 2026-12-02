@@ -122,12 +122,14 @@ GraphQLResponse
 graphqls
 graphyne
 greendonut
+Gregor
 Hasura
 HCXXXX
 healthcheck
 hhmm
 HHmmssfffffff
 Hmac
+Hohpe
 hotchocolate
 iflow
 Includable
@@ -332,6 +334,7 @@ unlisten
 unparseable
 unpublish
 unserialized
+Unstored
 Unsubscriber
 unsupplied
 uppercased

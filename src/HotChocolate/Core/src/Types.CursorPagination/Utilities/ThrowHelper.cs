@@ -1,4 +1,5 @@
 using HotChocolate.Types;
+using HotChocolate.Types.Pagination;
 using static HotChocolate.Types.Properties.CursorResources;
 
 // ReSharper disable once CheckNamespace
@@ -6,6 +7,8 @@ namespace HotChocolate.Utilities;
 
 internal static class ThrowHelper
 {
+    private const int MaxReportedCursorLength = IndexCursor.MaxLength * 2;
+
     public static GraphQLException PagingHandler_MinPageSize(
         int requestedItems,
         IOutputFieldDefinition field,
@@ -74,7 +77,21 @@ internal static class ThrowHelper
                     ThrowHelper_InvalidIndexCursor_Message,
                     argument)
                 .SetExtension("argument", argument)
-                .SetExtension("cursor", cursor)
+                .SetExtension("cursor", ShortenCursor(cursor))
                 .SetCode(ErrorCodes.Paging.InvalidCursor)
                 .Build());
+
+    private static string ShortenCursor(string cursor)
+    {
+        if (cursor.Length <= MaxReportedCursorLength)
+        {
+            return cursor;
+        }
+
+        var length = char.IsHighSurrogate(cursor[MaxReportedCursorLength - 1])
+            ? MaxReportedCursorLength - 1
+            : MaxReportedCursorLength;
+
+        return $"{cursor.AsSpan(0, length)}...";
+    }
 }

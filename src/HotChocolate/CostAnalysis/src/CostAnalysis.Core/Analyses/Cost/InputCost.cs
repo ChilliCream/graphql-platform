@@ -16,14 +16,47 @@ internal static class InputCost
         IValueNode? suppliedValue,
         ICostVariableValues? variableValues)
     {
-        if (!TryResolveValue(definition, suppliedValue, variableValues, out var value, out var staticShape))
+        var cache = new VariableValueCostCache();
+
+        return Compute(schemaIndex, definition, suppliedValue, variableValues, ref cache);
+    }
+
+    /// <summary>
+    /// Computes one argument or input field's own weight and nested value cost, reading and
+    /// recording the cost of list and object variable values in <paramref name="cache"/>.
+    /// </summary>
+    public static double Compute(
+        CostSchemaIndex schemaIndex,
+        InputValueMetadata definition,
+        IValueNode? suppliedValue,
+        ICostVariableValues? variableValues,
+        ref VariableValueCostCache cache)
+    {
+        if (!TryResolveValue(
+            definition,
+            suppliedValue,
+            variableValues,
+            out var value,
+            out var variableName,
+            out var staticShape))
         {
             return 0.0;
         }
 
-        return definition.Weight + (staticShape
-            ? schemaIndex.GetInputObjectStaticShape(definition.TypeName)
-            : ComputeValue(schemaIndex, definition.TypeName, value!, variableValues));
+        if (staticShape)
+        {
+            return definition.Weight + schemaIndex.GetInputObjectStaticShape(definition.TypeName);
+        }
+
+        return definition.Weight + (variableName is not null && value is not null
+            ? ComputeVariableValue(
+                schemaIndex,
+                definition.TypeName,
+                variableName,
+                value,
+                variableValues!,
+                ref cache)
+            : ComputeValue(schemaIndex, definition.TypeName, value!, variableValues, ref cache));
     }
 
     private static bool TryResolveValue(
@@ -31,8 +64,10 @@ internal static class InputCost
         IValueNode? suppliedValue,
         ICostVariableValues? variableValues,
         out IValueNode? value,
+        out string? variableName,
         out bool staticShape)
     {
+        variableName = null;
         staticShape = false;
 
         if (suppliedValue is not VariableNode variable)
@@ -50,6 +85,7 @@ internal static class InputCost
 
         if (variableValues.TryGetValue(variable.Name.Value, out value))
         {
+            variableName = variable.Name.Value;
             return true;
         }
 
@@ -57,11 +93,36 @@ internal static class InputCost
         return value is not null;
     }
 
+    private static double ComputeVariableValue(
+        CostSchemaIndex schemaIndex,
+        string typeName,
+        string variableName,
+        IValueNode value,
+        ICostVariableValues variableValues,
+        ref VariableValueCostCache cache)
+    {
+        if (value.Kind is not (SyntaxKind.ListValue or SyntaxKind.ObjectValue))
+        {
+            return ComputeValue(schemaIndex, typeName, value, variableValues, ref cache);
+        }
+
+        if (cache.TryGetCost(variableName, typeName, out var cost))
+        {
+            return cost;
+        }
+
+        cost = ComputeValue(schemaIndex, typeName, value, variableValues, ref cache);
+        cache.SetCost(variableName, typeName, cost);
+
+        return cost;
+    }
+
     private static double ComputeValue(
         CostSchemaIndex schemaIndex,
         string typeName,
         IValueNode value,
-        ICostVariableValues? variableValues)
+        ICostVariableValues? variableValues,
+        ref VariableValueCostCache cache)
     {
         if (value is VariableNode variable)
         {
@@ -72,7 +133,13 @@ internal static class InputCost
 
             return variableValues.TryGetValue(variable.Name.Value, out var variableValue)
                 && variableValue is not null
-                    ? ComputeValue(schemaIndex, typeName, variableValue, variableValues)
+                    ? ComputeVariableValue(
+                        schemaIndex,
+                        typeName,
+                        variable.Name.Value,
+                        variableValue,
+                        variableValues,
+                        ref cache)
                     : 0.0;
         }
 
@@ -87,7 +154,7 @@ internal static class InputCost
 
             foreach (var item in list.Items)
             {
-                cost += ComputeValue(schemaIndex, typeName, item, variableValues);
+                cost += ComputeValue(schemaIndex, typeName, item, variableValues, ref cache);
             }
 
             return cost;
@@ -100,7 +167,12 @@ internal static class InputCost
 
             foreach (var field in fields)
             {
-                cost += Compute(schemaIndex, field, FindFieldValue(inputObject, field.Name), variableValues);
+                cost += Compute(
+                    schemaIndex,
+                    field,
+                    FindFieldValue(inputObject, field.Name),
+                    variableValues,
+                    ref cache);
             }
 
             return cost;
