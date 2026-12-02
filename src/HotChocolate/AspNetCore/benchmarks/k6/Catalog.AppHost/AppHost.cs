@@ -14,7 +14,7 @@ var postgres = builder.AddPostgres("postgres")
 var database = postgres.AddDatabase("catalog-db");
 
 builder
-    .AddProject<Projects.eShop_Catalog_API>("catalog-api")
+    .AddDotnetProject("catalog-api", "../Catalog.API/eShop.Catalog.API.csproj")
     .WithReference(database)
     .WaitFor(database);
 

@@ -1,0 +1,127 @@
+id: 73c3f25706b44b90643c691822f32c1e88e96d653d96bda86860de10e4e3a80b
+operation:
+  - document: |
+      {
+        users {
+          transactions {
+            amount
+            id @fusion__requirement
+          }
+          account {
+            transactions {
+              amount
+              id @fusion__requirement
+            }
+          }
+          userCurrency @fusion__requirement {
+            isoCode @fusion__requirement
+          }
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 2
+nodes:
+  - id: 1
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          users {
+            transactions {
+              id
+            }
+            account {
+              transactions {
+                id
+              }
+            }
+            userCurrency {
+              isoCode
+            }
+          }
+        }
+      hash: 1355c68cf3fe1ebd345b672e6e7b9a81003ea4c1969a3607257c8a83c7f41b9c
+      shortHash: 1355c68c
+      xxHash: 13628615369729369554
+    resultSelectionSet: >-
+      { users }
+  - id: 2
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_currency: String!, $__fusion_2_id: ID!) {
+          transactionById(id: $__fusion_2_id) {
+            amount(currency: $__fusion_1_currency)
+          }
+        }
+      hash: e19554eec8cd30be428164f2ae091f897e0ac3cef1b8a62536a9a48d1e39848f
+      shortHash: e19554ee
+      xxHash: 11728288064891379093
+    lookupTypeName: Transaction
+    resultSelectionSet: >-
+      { amount }
+    source: $.transactionById
+    target: $.users.account.transactions
+    requirements:
+      - name: __fusion_1_currency
+        type: String!
+        path: $.users.account.transactions
+        selectionMap: >-
+          $userContext.userCurrency.isoCode
+        contextRoots:
+          - name: userContext
+            path: $.users
+      - name: __fusion_2_id
+        type: ID!
+        path: $.users.account.transactions
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+      - id: 3
+  - id: 3
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3($__fusion_3_currency: String!, $__fusion_4_id: ID!) {
+          transactionById(id: $__fusion_4_id) {
+            amount(currency: $__fusion_3_currency)
+          }
+        }
+      hash: f1c324db97bfefeb95a22f4eac09d55ed8f0380a687a7821898c3de9cf2c472c
+      shortHash: f1c324db
+      xxHash: 11522653927875972454
+    lookupTypeName: Transaction
+    resultSelectionSet: >-
+      { amount }
+    source: $.transactionById
+    target: $.users.transactions
+    requirements:
+      - name: __fusion_3_currency
+        type: String!
+        path: $.users.transactions
+        selectionMap: >-
+          $userContext.userCurrency.isoCode
+        contextRoots:
+          - name: userContext
+            path: $.users
+      - name: __fusion_4_id
+        type: ID!
+        path: $.users.transactions
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1

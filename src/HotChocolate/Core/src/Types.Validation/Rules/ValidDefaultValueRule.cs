@@ -24,12 +24,36 @@ namespace HotChocolate.Rules;
 /// </seealso>
 public sealed class ValidDefaultValueRule : IValidationEventHandler<DefaultValueNodeEvent>
 {
+    private readonly Func<IInputValueDefinition, bool> _includeInputValue;
+
+    /// <summary>
+    /// Initializes a new instance of the rule that checks every argument and Input Object field.
+    /// </summary>
+    public ValidDefaultValueRule()
+        : this(static _ => true)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the rule that treats the arguments and Input Object fields for
+    /// which <paramref name="includeInputValue"/> returns <c>false</c> as absent from the schema.
+    /// </summary>
+    internal ValidDefaultValueRule(Func<IInputValueDefinition, bool> includeInputValue)
+    {
+        _includeInputValue = includeInputValue;
+    }
+
     /// <summary>
     /// Checks that the default value node is compatible with the expected type at its position.
     /// </summary>
     public void Handle(DefaultValueNodeEvent @event, ValidationContext context)
     {
         var (value, type, path, root) = @event;
+
+        if (!_includeInputValue(root) || !IsIncludedPath(root, path))
+        {
+            return;
+        }
 
         var isNonNull = type.Kind is TypeKind.NonNull;
         var unwrapped = type.NullableType();
@@ -93,7 +117,36 @@ public sealed class ValidDefaultValueRule : IValidationEventHandler<DefaultValue
         }
     }
 
-    private static void ValidateInputObject(
+    /// <summary>
+    /// Determines whether every Input Object field on <paramref name="path"/> from
+    /// <paramref name="root"/> is included.
+    /// </summary>
+    private bool IsIncludedPath(IInputValueDefinition root, IReadOnlyList<object> path)
+    {
+        IType type = root.Type;
+
+        foreach (var segment in path)
+        {
+            if (segment is not string fieldName)
+            {
+                continue;
+            }
+
+            var inputObject = (IInputObjectTypeDefinition)type.NamedType();
+
+            if (!inputObject.Fields.TryGetField(fieldName, out var field)
+                || !_includeInputValue(field))
+            {
+                return false;
+            }
+
+            type = field.Type;
+        }
+
+        return true;
+    }
+
+    private void ValidateInputObject(
         ValidationContext context,
         IInputValueDefinition root,
         IReadOnlyList<object> path,
@@ -109,7 +162,8 @@ public sealed class ValidDefaultValueRule : IValidationEventHandler<DefaultValue
                 context.Log.Write(DuplicateFieldInDefaultValue(root, path, fieldValue.Name.Value));
             }
 
-            if (!inputObject.Fields.ContainsName(fieldValue.Name.Value))
+            if (!inputObject.Fields.TryGetField(fieldValue.Name.Value, out var field)
+                || !_includeInputValue(field))
             {
                 context.Log.Write(UnknownFieldInDefaultValue(root, path, fieldValue.Name.Value));
             }
@@ -119,7 +173,8 @@ public sealed class ValidDefaultValueRule : IValidationEventHandler<DefaultValue
         {
             if (field.Type.IsNonNullType()
                 && field.DefaultValue is null
-                && !seen.Contains(field.Name))
+                && !seen.Contains(field.Name)
+                && _includeInputValue(field))
             {
                 context.Log.Write(MissingRequiredFieldInDefaultValue(root, path, field.Name));
             }

@@ -169,6 +169,19 @@ public readonly partial struct ResultElement
     }
 
     /// <summary>
+    /// Gets a value indicating whether this element holds <c>null</c> or has no value.
+    /// </summary>
+    internal bool IsNullOrUndefined
+    {
+        get
+        {
+            CheckValidInstance();
+
+            return _parent.IsNullOrUndefined(_cursor);
+        }
+    }
+
+    /// <summary>
     /// Gets the path to this element within the result document.
     /// </summary>
     public Path Path
@@ -195,10 +208,8 @@ public readonly partial struct ResultElement
     }
 
     /// <summary>
-    /// Gets a value indicating whether this element is nullable. An element is nullable if its
-    /// GraphQL type is nullable, or if it represents an internal selection. Internal selections
-    /// are excluded from the client-facing result, so they are treated as nullable to ensure a
-    /// null or an error on them is contained to the element and never propagates into the response.
+    /// Gets a value indicating whether this element is nullable according to the
+    /// GraphQL type system.
     /// </summary>
     public bool IsNullable
     {
@@ -213,12 +224,10 @@ public readonly partial struct ResultElement
 
             if (_parent.TryGetSelectionFlags(_cursor, out var flags))
             {
-                const ResultDocument.ElementFlags nullable =
-                    ResultDocument.ElementFlags.IsInternal | ResultDocument.ElementFlags.IsNullable;
-                return (flags & nullable) != 0;
+                return (flags & ResultDocument.ElementFlags.IsNullable) != 0;
             }
 
-            return _parent.IsInternalProperty(_cursor) || (Type?.IsNullableType() ?? true);
+            return Type?.IsNullableType() ?? true;
         }
     }
 

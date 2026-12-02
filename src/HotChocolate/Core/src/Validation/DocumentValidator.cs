@@ -24,6 +24,7 @@ public sealed class DocumentValidator
     private readonly int _maxAllowedErrors;
     private readonly int _maxLocationsPerError;
     private readonly int _maxAllowedFragmentVisits;
+    private readonly int _maxAllowedRepeatedFragmentNodes;
 
     /// <summary>
     /// Initializes a new instance of <see cref="DocumentValidator"/>.
@@ -43,12 +44,17 @@ public sealed class DocumentValidator
     /// <param name="maxAllowedFragmentVisits">
     /// The maximum number of fragment visits allowed during validation.
     /// </param>
+    /// <param name="maxAllowedRepeatedFragmentNodes">
+    /// The maximum number of fragment syntax nodes a validation rule may walk again for further
+    /// operations of a document.
+    /// </param>
     internal DocumentValidator(
         ObjectPool<DocumentValidatorContext> contextPool,
         IDocumentValidatorRule[] rules,
         int maxAllowedErrors,
         int maxLocationsPerError,
-        int maxAllowedFragmentVisits)
+        int maxAllowedFragmentVisits,
+        int maxAllowedRepeatedFragmentNodes)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(contextPool);
@@ -60,6 +66,9 @@ public sealed class DocumentValidator
         _maxAllowedErrors = maxAllowedErrors > 0 ? maxAllowedErrors : 1;
         _maxLocationsPerError = maxLocationsPerError > 0 ? maxLocationsPerError : 1;
         _maxAllowedFragmentVisits = maxAllowedFragmentVisits > 0 ? maxAllowedFragmentVisits : 1;
+        _maxAllowedRepeatedFragmentNodes = maxAllowedRepeatedFragmentNodes > 0
+            ? maxAllowedRepeatedFragmentNodes
+            : 1;
     }
 
     /// <summary>
@@ -209,6 +218,8 @@ public sealed class DocumentValidator
     {
         var context = _contextPool.Get();
         context.Initialize(schema, documentId, document, _maxAllowedErrors, _maxLocationsPerError, _maxAllowedFragmentVisits, features);
+        context.Fragments.SetMaxAllowedRepeatedFragmentNodes(_maxAllowedRepeatedFragmentNodes);
+
         return context;
     }
 

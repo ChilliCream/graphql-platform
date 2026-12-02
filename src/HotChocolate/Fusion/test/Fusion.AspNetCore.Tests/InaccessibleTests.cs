@@ -1,5 +1,7 @@
 using System.Text.Json;
 using HotChocolate.Features;
+using HotChocolate.Fusion.Execution;
+using HotChocolate.Fusion.Types;
 using HotChocolate.Language;
 using HotChocolate.Text.Json;
 using HotChocolate.Transport;
@@ -1249,6 +1251,57 @@ public class InaccessibleTests : FusionTestBase
         sdl.MatchSnapshot(extension: ".graphql");
     }
 
+    [Fact]
+    public async Task Entities_Should_Resolve_When_InaccessibleLookupHasInvalidMergedArgument()
+    {
+        // arrange
+        using var server1 = CreateSourceSchema(
+            "a",
+            b => b.AddQueryType<InaccessibleLookupArgument.SourceSchema1.Query>());
+
+        using var server2 = CreateSourceSchema(
+            "b",
+            b => b.AddQueryType<InaccessibleLookupArgument.SourceSchema2.Query>());
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("a", server1),
+            ("b", server2)
+        ]);
+
+        var manager = gateway.Services.GetRequiredService<FusionRequestExecutorManager>();
+        var executor = await manager.GetExecutorAsync(
+            cancellationToken: TestContext.Current.CancellationToken);
+        var argument = ((FusionSchemaDefinition)executor.Schema).QueryType.Fields
+            .GetField("productById", allowInaccessibleFields: true)
+            .Arguments
+            .GetField("id", allowInaccessibleFields: true);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+              products {
+                name
+                stock
+              }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal("Int!", argument.Type.Print());
+        Assert.Null(argument.DefaultValue);
+        Assert.True(argument.IsDeprecated);
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
     private static bool HasQueryField(string sdl, string fieldName)
     {
         var queryType = Utf8GraphQLParser.Parse(sdl).Definitions
@@ -1504,6 +1557,52 @@ public class InaccessibleTests : FusionTestBase
             public class Query
             {
                 public string GetDummy() => "dummy";
+            }
+        }
+    }
+
+    public static class InaccessibleLookupArgument
+    {
+        public static class SourceSchema1
+        {
+            public record Product(int Id, string Name);
+
+            public class Query
+            {
+                private readonly OrderedDictionary<int, Product> _products = new()
+                {
+                    [1] = new Product(1, "Table"),
+                    [2] = new Product(2, "Chair")
+                };
+
+                public IEnumerable<Product> GetProducts()
+                    => _products.Values;
+
+                [Lookup]
+                [Inaccessible]
+                [Shareable]
+                public Product? GetProductById([GraphQLDeprecated("Use products.")] int? id)
+                    => id is null ? null : _products[id.Value];
+            }
+        }
+
+        public static class SourceSchema2
+        {
+            public record Product(int Id, int Stock);
+
+            public class Query
+            {
+                private readonly OrderedDictionary<int, Product> _products = new()
+                {
+                    [1] = new Product(1, 25),
+                    [2] = new Product(2, 0)
+                };
+
+                [Lookup]
+                [Inaccessible]
+                [Shareable]
+                public Product? GetProductById(int id)
+                    => _products[id];
             }
         }
     }

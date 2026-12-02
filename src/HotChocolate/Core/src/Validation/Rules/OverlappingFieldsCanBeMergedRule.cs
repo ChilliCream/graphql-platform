@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 using HotChocolate.Language;
 using HotChocolate.Types;
 
@@ -65,33 +66,43 @@ internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
 
             var conflicts = context.RentConflictList();
             FindConflicts(context, fieldMap, conflicts);
-            List<FieldNode>? fieldNodes = null;
 
-            foreach (var conflict in conflicts)
+            if (!context.RepeatedFragmentNodesExceeded)
             {
-                if (context.ConflictsReported.Contains(conflict.Fields))
+                List<FieldNode>? fieldNodes = null;
+
+                foreach (var conflict in conflicts)
                 {
-                    continue;
+                    if (context.ConflictsReported.Contains(conflict.Fields))
+                    {
+                        continue;
+                    }
+
+                    context.ConflictsReported.Add(conflict.Fields);
+
+                    fieldNodes ??= [];
+                    fieldNodes.Clear();
+                    fieldNodes.AddRange(conflict.Fields);
+
+                    context.ReportError(
+                        ErrorBuilder.New()
+                            .SetMessage(conflict.Reason)
+                            .AddLocations(fieldNodes.Order(FieldLocationComparer.Instance))
+                            .SetPath(conflict.Path)
+                            .SpecifiedBy("sec-Field-Selection-Merging")
+                            .Build());
                 }
-
-                context.ConflictsReported.Add(conflict.Fields);
-
-                fieldNodes ??= [];
-                fieldNodes.Clear();
-                fieldNodes.AddRange(conflict.Fields);
-
-                context.ReportError(
-                    ErrorBuilder.New()
-                        .SetMessage(conflict.Reason)
-                        .AddLocations(fieldNodes.Order(FieldLocationComparer.Instance))
-                        .SetPath(conflict.Path)
-                        .SpecifiedBy("sec-Field-Selection-Merging")
-                        .Build());
             }
 
             context.ReturnConflictList(conflicts);
             context.ReturnFieldMap(fieldMap);
             context.ReturnStringSet(visitedFragmentSpreads);
+            context.Fragments.ResetForNextOperation();
+
+            if (context.RepeatedFragmentNodesExceeded)
+            {
+                return;
+            }
         }
     }
 
@@ -103,6 +114,11 @@ internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
     {
         foreach (var selection in selectionSet.Selections)
         {
+            if (context.IsStopped)
+            {
+                return;
+            }
+
             switch (selection)
             {
                 case FieldNode field:
@@ -130,6 +146,13 @@ internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
                     if (context.Fragments.TryGet(spread, out var fragment)
                         && context.Schema.Types.TryGetType(fragment.TypeCondition.Name.Value, out var fragType))
                     {
+                        if (!context.Fragments.TryPayForRepeatedWalk(fragment))
+                        {
+                            context.ReportMaxRepeatedFragmentNodesOverflow(spread);
+
+                            return;
+                        }
+
                         CollectFields(context, fieldMap, fragment.SelectionSet, fragType, visitedFragmentSpreads);
                     }
 
@@ -186,7 +209,7 @@ internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
     {
         foreach (var entry in fieldMap)
         {
-            if (context.BudgetExhausted)
+            if (context.IsStopped)
             {
                 return;
             }
@@ -227,7 +250,7 @@ internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
     {
         foreach (var entry in fieldMap)
         {
-            if (context.BudgetExhausted)
+            if (context.IsStopped)
             {
                 return;
             }
@@ -237,7 +260,7 @@ internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
 
             foreach (var group in groups)
             {
-                if (context.BudgetExhausted)
+                if (context.IsStopped)
                 {
                     return;
                 }
@@ -432,6 +455,11 @@ internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
 
         foreach (var item in fields)
         {
+            if (context.IsStopped)
+            {
+                break;
+            }
+
             if (item.Field.SelectionSet is null)
             {
                 continue;
@@ -763,10 +791,10 @@ internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
         public IType ParentType { get; } = parentType;
 
         public override bool Equals(object? obj)
-            => obj is FieldAndType other && Field.Equals(other.Field);
+            => obj is FieldAndType other && ReferenceEquals(Field, other.Field);
 
         public override int GetHashCode()
-            => SyntaxComparer.BySyntax.GetHashCode(Field);
+            => RuntimeHelpers.GetHashCode(Field);
 
         public void Deconstruct(out FieldNode field, out IType? type, out IType parentType)
         {
@@ -832,6 +860,10 @@ internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
 
         public bool BudgetExhausted { get; private set; }
 
+        public bool RepeatedFragmentNodesExceeded { get; private set; }
+
+        public bool IsStopped => BudgetExhausted || RepeatedFragmentNodesExceeded;
+
         public bool TryConsumeBudget(int cost)
         {
             _remainingBudget -= cost;
@@ -857,6 +889,12 @@ internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
                     .SetCode(ErrorCodes.Validation.BudgetExceeded)
                     .SpecifiedBy("sec-Field-Selection-Merging")
                     .Build());
+        }
+
+        public void ReportMaxRepeatedFragmentNodesOverflow(FragmentSpreadNode spread)
+        {
+            RepeatedFragmentNodesExceeded = true;
+            _context.ReportMaxRepeatedFragmentNodesOverflow(spread);
         }
 
         public ISchemaDefinition Schema

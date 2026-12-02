@@ -54,6 +54,7 @@ internal sealed partial class SourceSchemaPreprocessor(
             MarkKeyFieldsShareable.Apply(schema, schemas);
             SynthesizeImplementDirectives.Apply(schema, schemas);
             TransformRequiresToRequire.Apply(schema);
+            TransformFromContextToRequire.Apply(schema);
             GenerateNodeLookup.Apply(schema);
             StampConnectorKind.Apply(schema);
         }
@@ -569,6 +570,11 @@ internal sealed partial class SourceSchemaPreprocessor(
                 foreach (var valueSelectionGroup in lookupFieldDefinition.GetValueSelectionGroups())
                 {
                     var keyFields = lookupFieldDefinition.GetKeyFields(valueSelectionGroup, schema);
+
+                    if (keyFields.Length == 0)
+                    {
+                        continue;
+                    }
 
                     foreach (var possibleType in possibleTypes)
                     {

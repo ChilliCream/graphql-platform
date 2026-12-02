@@ -55,6 +55,31 @@ public sealed class FusionSchemaDefinitionDeprecationTests : FusionTestBase
         Assert.Null(field.DeprecationReason);
     }
 
+    [Fact]
+    public void Create_Should_DeclareTheDeprecatedDirective()
+    {
+        // arrange
+        var schemaDocument = ComposeSchemaDocument(SourceSchema);
+
+        // act
+        var schema = FusionSchemaDefinition.Create(schemaDocument);
+
+        // assert
+        schema.DirectiveDefinitions[DirectiveNames.Deprecated.Name].ToString().MatchInlineSnapshot(
+            """
+            "The `@deprecated` directive is used within the type system definition language to indicate deprecated portions of a GraphQL service's schema, such as deprecated fields on a type or deprecated enum values."
+            directive @deprecated(
+              "Deprecations include a reason for why it is deprecated, which is formatted using Markdown syntax (as specified by CommonMark)."
+              reason: String! = "No longer supported"
+            ) on
+              | FIELD_DEFINITION
+              | ARGUMENT_DEFINITION
+              | ENUM_VALUE
+              | INPUT_FIELD_DEFINITION
+              | DIRECTIVE_DEFINITION
+            """);
+    }
+
     // the directive is applied to the composed document so that it reaches the schema
     // builder exactly as written.
     private static DocumentNode CreateSchemaDocument(string deprecatedDirective)

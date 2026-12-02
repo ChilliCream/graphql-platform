@@ -251,6 +251,330 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
     }
 
     [Fact]
+    public void CreateRepresentationVariableValues_Should_GroupEntitiesByContextValue_When_RequirementReadsContext()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: test
+            type Query {
+              users: [User]
+            }
+
+            type User {
+              id: ID!
+              currency: String!
+              transactions: [Transaction]
+            }
+
+            type Transaction {
+              id: ID!
+            }
+            """);
+
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+        using var store = CreateLiveStore(
+            schema,
+            "{ users { currency transactions { id } } }",
+            """
+            {"data":{"users":[
+              {"currency":"USD","transactions":[{"id":"1"},{"id":"2"}]},
+              {"currency":"EUR","transactions":[{"id":"3"}]},
+              {"currency":"USD","transactions":[{"id":"4"}]}]}}
+            """,
+            resultArena,
+            sourceArena);
+        var target = SelectionPath.Root.AppendField("users").AppendField("transactions");
+        var requirements = new[]
+        {
+            Requirement(schema, "__fusion_1_id", "id", new NamedTypeNode("ID")),
+            ContextRequirement("__fusion_2_currency", "$userContext.currency", target)
+        };
+        var lookupField = ParseLookupField(
+            "{ transactionById(id: $__fusion_1_id) { id amount(currency: $__fusion_2_currency) } }");
+
+        // act
+        var representations = store.CreateRepresentationVariableValues(
+            [target],
+            [],
+            requirements,
+            RepresentationShapeBuilder.Build(lookupField, requirements, schema, "Transaction"),
+            "Transaction");
+
+        // assert
+        representations
+            .Select(representation => RenderRepresentation(store, representation))
+            .MatchInlineSnapshots(
+            [
+                """
+                Representations: {"representations":[{"__typename":"Transaction","id":"1"},{"__typename":"Transaction","id":"2"},{"__typename":"Transaction","id":"4"}],"__fusion_2_currency":"USD"}
+                Path: users[0].transactions[0]
+                Additional paths: []
+                Path: users[0].transactions[1]
+                Additional paths: []
+                Path: users[2].transactions[0]
+                Additional paths: []
+                """,
+                """
+                Representations: {"representations":[{"__typename":"Transaction","id":"3"}],"__fusion_2_currency":"EUR"}
+                Path: users[1].transactions[0]
+                Additional paths: []
+                """
+            ]);
+    }
+
+    [Fact]
+    public void CreateRepresentationVariableValues_Should_KeepFirstOccurrenceOrder_When_ContextValuesAreInterleaved()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: test
+            type Query {
+              users: [User]
+            }
+
+            type User {
+              id: ID!
+              currency: String!
+              transactions: [Transaction]
+            }
+
+            type Transaction {
+              id: ID!
+            }
+            """);
+
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+        using var store = CreateLiveStore(
+            schema,
+            "{ users { currency transactions { id } } }",
+            """
+            {"data":{"users":[
+              {"currency":"USD","transactions":[{"id":"1"}]},
+              {"currency":"EUR","transactions":[{"id":"2"}]},
+              {"currency":"GBP","transactions":[{"id":"3"}]},
+              {"currency":"EUR","transactions":[{"id":"4"}]},
+              {"currency":"USD","transactions":[{"id":"5"}]},
+              {"currency":"GBP","transactions":[{"id":"6"}]}]}}
+            """,
+            resultArena,
+            sourceArena);
+        var target = SelectionPath.Root.AppendField("users").AppendField("transactions");
+        var requirements = new[]
+        {
+            Requirement(schema, "__fusion_1_id", "id", new NamedTypeNode("ID")),
+            ContextRequirement("__fusion_2_currency", "$userContext.currency", target)
+        };
+        var lookupField = ParseLookupField(
+            "{ transactionById(id: $__fusion_1_id) { id amount(currency: $__fusion_2_currency) } }");
+
+        // act
+        var representations = store.CreateRepresentationVariableValues(
+            [target],
+            [],
+            requirements,
+            RepresentationShapeBuilder.Build(lookupField, requirements, schema, "Transaction"),
+            "Transaction");
+
+        // assert
+        representations
+            .Select(representation => RenderRepresentation(store, representation))
+            .MatchInlineSnapshots(
+            [
+                """
+                Representations: {"representations":[{"__typename":"Transaction","id":"1"},{"__typename":"Transaction","id":"5"}],"__fusion_2_currency":"USD"}
+                Path: users[0].transactions[0]
+                Additional paths: []
+                Path: users[4].transactions[0]
+                Additional paths: []
+                """,
+                """
+                Representations: {"representations":[{"__typename":"Transaction","id":"2"},{"__typename":"Transaction","id":"4"}],"__fusion_2_currency":"EUR"}
+                Path: users[1].transactions[0]
+                Additional paths: []
+                Path: users[3].transactions[0]
+                Additional paths: []
+                """,
+                """
+                Representations: {"representations":[{"__typename":"Transaction","id":"3"},{"__typename":"Transaction","id":"6"}],"__fusion_2_currency":"GBP"}
+                Path: users[2].transactions[0]
+                Additional paths: []
+                Path: users[5].transactions[0]
+                Additional paths: []
+                """
+            ]);
+    }
+
+    [Fact]
+    public void CreateRepresentationVariableValues_Should_ReturnOneGroup_When_EntitiesShareTheContextValue()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: test
+            type Query {
+              users: [User]
+            }
+
+            type User {
+              id: ID!
+              currency: String!
+              transactions: [Transaction]
+            }
+
+            type Transaction {
+              id: ID!
+            }
+            """);
+
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+        using var store = CreateLiveStore(
+            schema,
+            "{ users { currency transactions { id } } }",
+            """
+            {"data":{"users":[
+              {"currency":"USD","transactions":[{"id":"1"}]},
+              {"currency":"USD","transactions":[{"id":"2"}]}]}}
+            """,
+            resultArena,
+            sourceArena);
+        var target = SelectionPath.Root.AppendField("users").AppendField("transactions");
+        var requirements = new[]
+        {
+            Requirement(schema, "__fusion_1_id", "id", new NamedTypeNode("ID")),
+            ContextRequirement("__fusion_2_currency", "$userContext.currency", target)
+        };
+        var lookupField = ParseLookupField(
+            "{ transactionById(id: $__fusion_1_id) { id amount(currency: $__fusion_2_currency) } }");
+
+        // act
+        var representations = store.CreateRepresentationVariableValues(
+            [target],
+            [],
+            requirements,
+            RepresentationShapeBuilder.Build(lookupField, requirements, schema, "Transaction"),
+            "Transaction");
+
+        // assert
+        var representation = Assert.Single(representations);
+        Normalize(representation.Value).MatchInlineSnapshot(
+            """
+            {"representations":[{"__typename":"Transaction","id":"1"},{"__typename":"Transaction","id":"2"}],"__fusion_2_currency":"USD"}
+            """);
+    }
+
+    [Fact]
+    public void CreateRepresentationVariableValuesFromSnapshot_Should_GroupEntriesByContextValue_When_RequirementReadsContext()
+    {
+        // arrange
+        using var arena = new MemoryArena();
+        using var source = CreateSnapshotStore(arena);
+        using var target = CreateSnapshotStore(arena);
+
+        var lookupField = ParseLookupField(
+            "{ transactionById(id: $__fusion_1_id) { amount(currency: $__fusion_2_currency) } }");
+        var requirements = new[]
+        {
+            Requirement("__fusion_1_id", "id"),
+            ContextRequirement("__fusion_2_currency", "$userContext.currency", SelectionPath.Root)
+        };
+        var entries = ImmutableArray.Create(
+            CreateEntry(
+                source,
+                Path(1),
+                Field("__fusion_1_id", new StringValueNode("1")),
+                Field("__fusion_2_currency", new StringValueNode("USD"))),
+            CreateEntry(
+                source,
+                Path(2),
+                Field("__fusion_1_id", new StringValueNode("2")),
+                Field("__fusion_2_currency", new StringValueNode("EUR"))),
+            CreateEntry(
+                source,
+                Path(3),
+                Field("__fusion_1_id", new StringValueNode("3")),
+                Field("__fusion_2_currency", new StringValueNode("USD"))));
+
+        // act
+        var representations = target.CreateRepresentationVariableValuesFromSnapshot(
+            entries,
+            ImportedKeys("__fusion_1_id", "__fusion_2_currency"),
+            [],
+            requirements,
+            RepresentationShapeBuilder.Build(lookupField, requirements, s_schema, "Transaction"),
+            "Transaction");
+
+        // assert
+        representations
+            .Select(representation => (object)Normalize(representation.Value))
+            .MatchInlineSnapshots(
+            [
+                """
+                {"representations":[{"__typename":"Transaction","id":"1"},{"__typename":"Transaction","id":"3"}],"__fusion_2_currency":"USD"}
+                """,
+                """
+                {"representations":[{"__typename":"Transaction","id":"2"}],"__fusion_2_currency":"EUR"}
+                """
+            ]);
+    }
+
+    [Fact]
+    public void CreateRepresentationVariableValues_Should_SkipEntity_When_ContextValueCannotBeResolved()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: test
+            type Query {
+              users: [User]
+              orphans: [Transaction]
+            }
+
+            type User {
+              id: ID!
+              currency: String!
+              transactions: [Transaction]
+            }
+
+            type Transaction {
+              id: ID!
+            }
+            """);
+
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+        using var store = CreateLiveStore(
+            schema,
+            "{ orphans { id } }",
+            """{"data":{"orphans":[{"id":"1"}]}}""",
+            resultArena,
+            sourceArena);
+        var target = SelectionPath.Root.AppendField("orphans");
+        var requirements = new[]
+        {
+            Requirement(schema, "__fusion_1_id", "id", new NamedTypeNode("ID")),
+            ContextRequirement("__fusion_2_currency", "$userContext.currency", target)
+        };
+        var lookupField = ParseLookupField(
+            "{ transactionById(id: $__fusion_1_id) { id amount(currency: $__fusion_2_currency) } }");
+
+        // act
+        var representations = store.CreateRepresentationVariableValues(
+            [target],
+            [],
+            requirements,
+            RepresentationShapeBuilder.Build(lookupField, requirements, schema, "Transaction"),
+            "Transaction");
+
+        // assert
+        Assert.Empty(representations);
+    }
+
+    [Fact]
     public void CreateRepresentationVariableValueFromSnapshot_Should_ReturnEmpty_When_AllEntriesAreEmpty()
     {
         // arrange
@@ -414,6 +738,7 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
             new NamedTypeNode("String"),
             SelectionPath.Root,
             new FieldSelectionMapParser("id").Parse(),
+            [],
             "__fusion_internal_id");
 
         using var resultArena = new MemoryArena();
@@ -516,9 +841,9 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
         var stringType = new NamedTypeNode("String");
         var requirements = new[]
         {
-            new OperationRequirement("__fusion_1_a", stringType, SelectionPath.Root, maps[0], null),
-            new OperationRequirement("__fusion_2_b", stringType, SelectionPath.Root, maps[1], null),
-            new OperationRequirement("__fusion_3_c", stringType, SelectionPath.Root, maps[2], null)
+            new OperationRequirement("__fusion_1_a", stringType, SelectionPath.Root, maps[0], [], null),
+            new OperationRequirement("__fusion_2_b", stringType, SelectionPath.Root, maps[1], [], null),
+            new OperationRequirement("__fusion_3_c", stringType, SelectionPath.Root, maps[2], [], null)
         };
 
         // act
@@ -623,12 +948,14 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
                 "__fusion_1_details",
                 new NamedTypeNode("String"),
                 target.AppendFragment("A").AppendField("details"),
-                new FieldSelectionMapParser("x").Parse()),
+                new FieldSelectionMapParser("x").Parse(),
+                []),
             new OperationRequirement(
                 "__fusion_2_details",
                 new NamedTypeNode("String"),
                 target.AppendFragment("B").AppendField("details"),
-                new FieldSelectionMapParser("x").Parse())
+                new FieldSelectionMapParser("x").Parse(),
+                [])
         };
         var resultSelection = Utf8GraphQLParser.Parse(
                 """
@@ -737,7 +1064,8 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
                 "__fusion_1_details",
                 new NamedTypeNode("String"),
                 target.AppendFragment("B").AppendField("details"),
-                new FieldSelectionMapParser("x").Parse())
+                new FieldSelectionMapParser("x").Parse(),
+                [])
         };
         var resultSelection = Utf8GraphQLParser.Parse(
                 """
@@ -3582,7 +3910,16 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
             type,
             SelectionPath.Root,
             new FieldSelectionMapParser(map).Parse(),
+            [],
             null);
+
+    private static OperationRequirement ContextRequirement(string key, string map, SelectionPath path)
+        => new(
+            key,
+            new NamedTypeNode("String"),
+            path,
+            new FieldSelectionMapParser(map).Parse(),
+            [new RequirementContextRoot("userContext", SelectionPath.Root.AppendField("users"), [])]);
 
     private static HashSet<string> ImportedKeys(params string[] keys)
         => new(keys, StringComparer.Ordinal);
