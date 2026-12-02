@@ -45,6 +45,12 @@
   <data name="CompositionLogExtensions_EntryMessageWithSchemaName" xml:space="preserve">
     <value>{0} (Schema: '{1}')</value>
   </data>
+  <data name="ContextMutableDirectiveDefinition_Argument_Name_Description" xml:space="preserve">
+    <value>The name of the context that the annotated type sets.</value>
+  </data>
+  <data name="ContextMutableDirectiveDefinition_Description" xml:space="preserve">
+    <value>The @context directive declares that the values of a type set a named context.</value>
+  </data>
   <data name="CostDirective_WeightArgument_Invalid" xml:space="preserve">
     <value>The @cost directive must have a 'weight' argument of type String.</value>
   </data>
@@ -131,6 +137,15 @@
   </data>
   <data name="FusionCostMutableDirectiveDefinition_Description" xml:space="preserve">
     <value>The @fusion__cost directive specifies cost metadata for each source schema.</value>
+  </data>
+  <data name="FusionContextMutableDirectiveDefinition_Argument_Name_Description" xml:space="preserve">
+    <value>The name of the context.</value>
+  </data>
+  <data name="FusionContextMutableDirectiveDefinition_Argument_Schema_Description" xml:space="preserve">
+    <value>The name of the source schema in which the type sets the context.</value>
+  </data>
+  <data name="FusionContextMutableDirectiveDefinition_Description" xml:space="preserve">
+    <value>The @fusion__context directive specifies that the values of a type set a named context in a source schema.</value>
   </data>
   <data name="FusionEnumValueMutableDirectiveDefinition_Argument_Schema_Description" xml:space="preserve">
     <value>The name of the source schema that provides the specified enum value.</value>
@@ -315,6 +330,12 @@
   <data name="ListSizeDirective_SlicingArgumentsArgument_Invalid" xml:space="preserve">
     <value>The @listSize directive argument 'slicingArguments' must be of type [String].</value>
   </data>
+  <data name="LogEntryHelper_ContextNameInvalid" xml:space="preserve">
+    <value>The @context directive on type '{0}' in schema '{1}' has the invalid name '{2}'. A context name must start with a letter and contain only letters and digits.</value>
+  </data>
+  <data name="LogEntryHelper_ContextOnInterfaceObject" xml:space="preserve">
+    <value>The type '{0}' in schema '{1}' is annotated with @interfaceObject and must not be annotated with @context.</value>
+  </data>
   <data name="LogEntryHelper_DisallowedInaccessibleBuiltInScalar" xml:space="preserve">
     <value>The built-in scalar type '{0}' in schema '{1}' is not accessible.</value>
   </data>
@@ -471,6 +492,9 @@
   <data name="LogEntryHelper_InvalidListSizeArgumentType" xml:space="preserve">
     <value>The argument '{0}' of the @listSize directive on field '{1}' in schema '{2}' has an invalid value ({3}).</value>
   </data>
+  <data name="LogEntryHelper_InvalidMergedGraphQL" xml:space="preserve">
+    <value>In the composed schema: {0}</value>
+  </data>
   <data name="LogEntryHelper_InvalidShareableUsage" xml:space="preserve">
     <value>The field '{0}' in schema '{1}' must not be marked as shareable.</value>
   </data>
@@ -488,6 +512,9 @@
   </data>
   <data name="LogEntryHelper_MultipleCursorFields" xml:space="preserve">
     <value>The @eventStream field '{0}' in schema '{1}' must not declare more than one @eventCursor field on its return type.</value>
+  </data>
+  <data name="LogEntryHelper_IsFieldsHasContextPath" xml:space="preserve">
+    <value>The @is directive on argument '{0}' in schema '{1}' contains a context path. A context path is only allowed in the 'field' argument of the @require directive.</value>
   </data>
   <data name="LogEntryHelper_IsInvalidFields" xml:space="preserve">
     <value>The @is directive on argument '{0}' in schema '{1}' specifies an invalid field selection against the composed schema.</value>
@@ -587,6 +614,15 @@
   </data>
   <data name="LogEntryHelper_ReferenceToInternalType" xml:space="preserve">
     <value>The merged field '{0}' in type '{1}' cannot reference the internal type '{2}'.</value>
+  </data>
+  <data name="LogEntryHelper_RequireContextDefaultValue" xml:space="preserve">
+    <value>The argument '{0}' in schema '{1}' reads from a context and must not have a default value.</value>
+  </data>
+  <data name="LogEntryHelper_RequireContextNotSet" xml:space="preserve">
+    <value>The @require directive on argument '{0}' in schema '{1}' references the context '{2}', which is not set by any type in the schema.</value>
+  </data>
+  <data name="LogEntryHelper_RequireContextOnInterface" xml:space="preserve">
+    <value>The @require directive on argument '{0}' in schema '{1}' contains a context path, which is not allowed on an interface field or on a field that implements an interface field.</value>
   </data>
   <data name="LogEntryHelper_RequireInvalidFields" xml:space="preserve">
     <value>The @require directive on argument '{0}' in schema '{1}' specifies an invalid field selection against the composed schema.</value>
@@ -695,6 +731,21 @@
   </data>
   <data name="SatisfiabilityError_AndMore" xml:space="preserve">
     <value>... and {0} more</value>
+  </data>
+  <data name="SatisfiabilityValidator_ContextNotSet" xml:space="preserve">
+    <value>The field '{0}' in schema '{1}' reads from the context '{2}', which is not set on this path.</value>
+  </data>
+  <data name="SatisfiabilityValidator_ContextFieldNotRequirementSource" xml:space="preserve">
+    <value>The field '{0}' in schema '{1}' reads from a context and cannot supply data for a requirement or a lookup key.</value>
+  </data>
+  <data name="SatisfiabilityValidator_ContextNoAlternative" xml:space="preserve">
+    <value>The field '{0}' in schema '{1}' needs a value for the argument '{2}', but no alternative of '{3}' applies to the context values on this path ({4}).</value>
+  </data>
+  <data name="SatisfiabilityValidator_ContextNoLookup" xml:space="preserve">
+    <value>The field '{0}' in schema '{1}' reads from a context and needs a lookup for type '{2}' in schema '{1}'.</value>
+  </data>
+  <data name="SatisfiabilityValidator_ContextPathNotResolvable" xml:space="preserve">
+    <value>The field '{0}' in schema '{1}' reads '{2}' from the context '{3}', which cannot be resolved from type '{4}'.</value>
   </data>
   <data name="SatisfiabilityValidator_CycleDetected" xml:space="preserve">
     <value>Cycle detected: {0} -&gt; {1}.</value>

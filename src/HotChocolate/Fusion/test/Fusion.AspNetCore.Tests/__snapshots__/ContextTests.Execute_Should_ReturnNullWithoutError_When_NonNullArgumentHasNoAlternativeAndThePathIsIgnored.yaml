@@ -1,0 +1,168 @@
+title: Execute_Should_ReturnNullWithoutError_When_NonNullArgumentHasNoAlternativeAndThePathIsIgnored
+request:
+  document: |
+    {
+      organization {
+        orders {
+          id
+          total
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "organization": {
+          "orders": [
+            {
+              "id": "3",
+              "total": null
+            },
+            {
+              "id": "4",
+              "total": null
+            }
+          ]
+        }
+      }
+    }
+sourceSchemas:
+  - name: A
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        user: User!
+        organization: Organization!
+        accounts: [Account!]!
+        orderById(id: ID!): Order @lookup @internal
+      }
+
+      type Order @key(fields: "id") {
+        greeting(locale: String @require(field: "$account<User>.locale")): String!
+        id: ID!
+        total(locale: String! @require(field: "$account<User>.locale")): Int
+      }
+
+      type Organization implements Account @context(name: "account") {
+        orders: [Order!]!
+        id: ID!
+        defaultLocale: String!
+      }
+
+      type User implements Account @context(name: "account") {
+        orders: [Order!]!
+        id: ID!
+        locale: String!
+      }
+
+      interface Account {
+        orders: [Order!]!
+        id: ID!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_0d0acaa7_1 {
+              organization {
+                orders {
+                  id
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "organization": {
+                    "orders": [
+                      {
+                        "id": "3"
+                      },
+                      {
+                        "id": "4"
+                      }
+                    ]
+                  }
+                }
+              }
+operationPlan:
+  id: 61885545bdbc9269b9eb7c7ea1cb7f127be727e9d61e690110278b37f5bedd94
+  operation:
+    - document: |
+        {
+          organization {
+            orders {
+              id
+              id @fusion__requirement
+              total
+            }
+          }
+        }
+      kind: Query
+      id: 4feafd9e5b142d817c0d30621dc64c53
+      hash: 0d0acaa737a444437f238afaa013c602
+      shortHash: 0d0acaa7
+  searchSpace: 1
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: A
+      operation:
+        name: Op_0d0acaa7_1
+        kind: Query
+        document: |
+          query Op_0d0acaa7_1 {
+            organization {
+              orders {
+                id
+              }
+            }
+          }
+        hash: fa8a690434786628600168b0d9b8278e991bc8edb87773ce1e61690f920a1780
+        shortHash: fa8a6904
+        xxHash: 9153443683383116618
+      resultSelectionSet: >-
+        { organization }
+    - id: 2
+      type: Operation
+      schema: A
+      operation:
+        name: Op_0d0acaa7_2
+        kind: Query
+        document: |
+          query Op_0d0acaa7_2($__fusion_1_locale: String!, $__fusion_2_id: ID!) {
+            orderById(id: $__fusion_2_id) {
+              total(locale: $__fusion_1_locale)
+            }
+          }
+        hash: 61db51f12b6bb630265da63858fc345d23e1692984e3f9194b95747a9fb6d181
+        shortHash: 61db51f1
+        xxHash: 12264311684102377154
+      lookupTypeName: Order
+      resultSelectionSet: >-
+        { total }
+      source: $.orderById
+      target: $.organization.orders
+      requirements:
+        - name: __fusion_1_locale
+          type: String!
+          path: $.organization.orders
+          selectionMap: >-
+            $account<User>.locale
+          contextRoots:
+            - name: account
+              path: $.organization
+        - name: __fusion_2_id
+          type: ID!
+          path: $.organization.orders
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1

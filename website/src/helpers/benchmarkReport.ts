@@ -3,6 +3,11 @@ export const BENCHMARK_REPOSITORY =
 
 export const BENCHMARK_FUSION_URL = "/products/fusion";
 
+/** Gateways shown as variants of another gateway, keyed by their id. */
+const PARENT_GATEWAYS: ReadonlyMap<string, string> = new Map([
+  ["nitro-router", "fusion"],
+]);
+
 const RUNTIME_TAGS: Readonly<Record<string, string>> = {
   "Node.js": "Node",
 };
@@ -441,6 +446,36 @@ function catalog(value: unknown): {
   return { parents, gatewayIds };
 }
 
+/** Moves the variants of each gateway whose parent is in the list into the parent, labeled with their gateway name, and returns the id each gateway now resolves to. */
+function mergeGateways(gateways: readonly BenchmarkGateway[]): {
+  readonly gateways: readonly BenchmarkGateway[];
+  readonly owner: (id: string) => string;
+} {
+  const ids = new Set(gateways.map((gateway) => gateway.id));
+  const owner = (id: string) => {
+    const parent = PARENT_GATEWAYS.get(id);
+    return parent !== undefined && ids.has(parent) ? parent : id;
+  };
+  return {
+    gateways: gateways
+      .filter((gateway) => owner(gateway.id) === gateway.id)
+      .map((gateway) => ({
+        ...gateway,
+        variants: gateways
+          .filter((member) => owner(member.id) === gateway.id)
+          .flatMap((member) =>
+            member === gateway
+              ? member.variants
+              : member.variants.map((variant) => ({
+                  label: member.name,
+                  ...variant,
+                })),
+          ),
+      })),
+    owner,
+  };
+}
+
 function scenarioConfig(value: unknown): number | undefined {
   const config = record(value, ["subgraphDelayMs", "warmupRuns"]);
   optional(config.durationSeconds, (value) => integer(value, 0));
@@ -649,6 +684,50 @@ export function parseBenchmarkHistory(json: string): BenchmarkHistory {
     }
   }
   return history as unknown as BenchmarkHistory;
+}
+
+/** Returns the report with the variants of each child gateway, such as Nitro Router, listed and reported under its parent gateway, such as Fusion, labeled with the child's name. */
+export function mergeReportGateways(report: BenchmarkReport): BenchmarkReport {
+  const { gateways, owner } = mergeGateways(report.gateways);
+  return {
+    ...report,
+    gateways,
+    scenarios: report.scenarios.map((scenario) => ({
+      ...scenario,
+      results: scenario.results.flatMap((result) => {
+        const group = scenario.results.filter(
+          (other) => owner(other.gateway) === owner(result.gateway),
+        );
+        return group[0] === result
+          ? [
+              {
+                ...result,
+                gateway: owner(result.gateway),
+                variants: group.flatMap((other) => other.variants),
+              },
+            ]
+          : [];
+      }),
+    })),
+  };
+}
+
+/** Returns the history with the variants of each child gateway, such as Nitro Router, listed and recorded under its parent gateway, such as Fusion, labeled with the child's name. */
+export function mergeHistoryGateways(
+  history: BenchmarkHistory,
+): BenchmarkHistory {
+  const { gateways, owner } = mergeGateways(history.gateways);
+  return {
+    ...history,
+    gateways,
+    scenarios: history.scenarios.map((scenario) => ({
+      ...scenario,
+      variants: scenario.variants.map((variant) => ({
+        ...variant,
+        gateway: owner(variant.gateway),
+      })),
+    })),
+  };
 }
 
 /** Returns the numeric GitHub Actions run ID, or undefined when the run URL is not a run of the benchmark repository. */

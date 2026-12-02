@@ -1,4 +1,5 @@
 using System.Buffers;
+using HotChocolate.Execution.Relay;
 
 namespace HotChocolate.Types.Relay;
 
@@ -150,7 +151,7 @@ internal class GlobalIdInputValueFormatter(
                 ErrorBuilder.New()
                     .SetMessage(
                         "The node id type name `{0}` does not match the expected type name `{1}`.",
-                        typeName,
+                        NodeIdErrorHelper.ShortenReportedValue(typeName),
                         name)
                     .Build();
 

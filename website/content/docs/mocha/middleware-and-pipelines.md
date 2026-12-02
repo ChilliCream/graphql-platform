@@ -251,6 +251,10 @@ builder.Services
     .AddInMemory();
 ```
 
+## Messages stored by scheduling or the outbox
+
+When scheduling or the outbox stores a message, the rest of the dispatch middleware still runs, and the message is stored where it would otherwise be sent to the transport. Delivery of a stored message does not run dispatch middleware: the outbox processor and the scheduler workers send the stored envelope directly to the transport.
+
 # The factory pattern and DI scoping
 
 The factory lambda in `ReceiveMiddlewareConfiguration`, `ConsumerMiddlewareConfiguration`, and `DispatchMiddlewareConfiguration` runs once at startup to build the pipeline delegate. Only the innermost delegate (your middleware's `InvokeAsync`) runs per message. Services resolved inside the innermost delegate come from the request-scoped DI container for that message. You do not want middleware instances created per message if possible - resolve services from `context.Services` inside `InvokeAsync` instead.

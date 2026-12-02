@@ -50,7 +50,6 @@ nitro --version
 | `download`     | Download gateway configuration from Nitro Cloud | Yes   |
 | `migrate`      | Migrate v1 to v2 configuration files            | No    |
 | `publish`      | Publish a Fusion configuration to a stage       | Yes   |
-| `run`          | Start a local Fusion gateway                    | No    |
 | `settings set` | Configure composition settings in an archive    | No    |
 | `upload`       | Upload a source schema for later composition    | Yes   |
 | `validate`     | Validate a schema against a stage               | Yes   |
@@ -362,39 +361,6 @@ A typical advanced deployment follows this sequence:
 4. `nitro fusion publish commit` -- finalize the deployment
 
 To abort at any point, run `nitro fusion publish cancel`.
-
-# nitro fusion run
-
-Starts a local Fusion gateway from an archive file.
-
-## Syntax
-
-```shell
-nitro fusion run <ARCHIVE_FILE> [options]
-```
-
-## Options
-
-| Argument/Option                 | Description                | Default            |
-| ------------------------------- | -------------------------- | ------------------ |
-| `<ARCHIVE_FILE>` (required)     | Path to the Fusion archive | --                 |
-| `--port <number>` (alias: `-p`) | Port to bind               | Random unused port |
-
-The gateway auto-opens a browser with the Nitro IDE. CORS is enabled, and `GraphQL-Preflight` and `Authorization` headers are propagated.
-
-## Examples
-
-Start a gateway on a specific port:
-
-```shell
-nitro fusion run gateway.far --port 5000
-```
-
-Start a gateway on a random port:
-
-```shell
-nitro fusion run gateway.far
-```
 
 # nitro fusion settings set
 

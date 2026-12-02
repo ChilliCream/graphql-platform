@@ -282,6 +282,8 @@ If you only want to remove a shared field from one subgraph, you do not need to 
 
 Object types follow the same rule. If at least one subgraph deprecates a type, it is deprecated in the composite schema, and the reason is taken from the first subgraph that provides one.
 
+Directives that clients use in operations follow the same rule. If at least one subgraph deprecates such a directive, it is deprecated in the composite schema, and the reason is taken from the first subgraph that provides one.
+
 # Experimental and Preview Features
 
 The `@requiresOptIn` directive is the counterpart to `@deprecated`. Where `@deprecated` signals that a field is going away, `@requiresOptIn` signals that a field is not yet stable. Fields marked with `@requiresOptIn` are hidden from introspection by default. Clients must explicitly opt in to discover and use them.

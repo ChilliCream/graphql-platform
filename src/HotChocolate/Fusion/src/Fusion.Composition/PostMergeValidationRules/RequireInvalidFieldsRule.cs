@@ -19,6 +19,8 @@ namespace HotChocolate.Fusion.PostMergeValidationRules;
 /// Validates that the selection map of <c>@require(field: "…")</c> selects existing fields of the
 /// composed schema and that the source schema declaring the requirement does not serve any field
 /// at the first level of the selection map, reporting a <c>REQUIRE_INVALID_FIELDS</c> error otherwise.
+/// A context path is validated against the types that set the context in the declaring source
+/// schema and is not part of the first level check.
 /// </summary>
 /// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Require-Invalid-Fields">
 /// Specification
@@ -55,7 +57,8 @@ internal sealed class RequireInvalidFieldsRule : IEventHandler<SchemaEvent>
             var outputTypeNode = sourceType.ToTypeNode();
             var outputTypeDefinition = schema.Types[sourceType.Name];
             var outputType = outputTypeNode.RewriteToType(outputTypeDefinition);
-            var errors = validator.Validate(fieldSelectionMap, inputType, outputType);
+            var contextTypes = sourceArgument.GetContextTypes(sourceSchema, schema);
+            var errors = validator.Validate(fieldSelectionMap, inputType, outputType, contextTypes);
 
             // A first-level field of the selection map must not be served by the requiring schema.
             if (outputTypeDefinition is MutableComplexTypeDefinition complexType)
