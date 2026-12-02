@@ -391,9 +391,11 @@ public sealed class OperationExecutionNode : ExecutionNode
             _subscriptionScope = diagnosticEvents.ExecuteSubscription(context.RequestContext, _subscriptionId);
 
             _clientScope = context.RequestContext.CreateClientScope();
+#pragma warning disable CS0618 // Type or member is obsolete
             _eventEnumerator = _clientScope.GetClient(schemaName, request.OperationType)
                 .SubscribeAsync(context, request, cancellationToken)
                 .GetAsyncEnumerator(cancellationToken);
+#pragma warning restore CS0618 // Type or member is obsolete
         }
 
         public EventMessageResult Current { get; private set; } = null!;

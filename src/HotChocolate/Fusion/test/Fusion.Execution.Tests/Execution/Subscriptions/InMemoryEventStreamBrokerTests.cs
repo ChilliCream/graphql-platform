@@ -1,3 +1,4 @@
+#pragma warning disable CS0618 // Type or member is obsolete
 using System.Buffers;
 using System.Text;
 using HotChocolate.Language;

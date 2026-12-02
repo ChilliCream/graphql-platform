@@ -277,9 +277,11 @@ public sealed class EventStreamExecutionNode : ExecutionNode
             _broker = _context.RequestContext.RequestServices
                 .GetRequiredService<IEventStreamBrokerFactory>()
                 .Create(source.Broker);
+#pragma warning disable CS0618 // Type or member is obsolete
             var enumerator = _broker
                 .SubscribeAsync(subscriptionContext, topics, cursor, _disposeCts.Token)
                 .GetAsyncEnumerator(_disposeCts.Token);
+#pragma warning restore CS0618 // Type or member is obsolete
 
             _subscription = new BrokerSubscription(source, _broker, enumerator);
         }

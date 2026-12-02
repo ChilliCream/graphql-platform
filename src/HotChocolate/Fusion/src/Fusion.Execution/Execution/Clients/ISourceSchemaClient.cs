@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Runtime.CompilerServices;
 
 namespace HotChocolate.Fusion.Execution.Clients;
 
@@ -56,8 +57,54 @@ public interface ISourceSchemaClient : IAsyncDisposable
     /// <returns>
     /// An async stream of <see cref="SourceSchemaResult"/> items produced by the subscription.
     /// </returns>
+    [Obsolete("Use StartSubscriptionAsync. This member will be removed in Hot Chocolate 17.")]
     IAsyncEnumerable<SourceSchemaResult> SubscribeAsync(
         OperationPlanContext context,
         SourceSchemaClientRequest request,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Starts a GraphQL subscription operation against the source schema and completes once it
+    /// is established, or throws when it cannot be established. The default implementation calls
+    /// <see cref="SubscribeAsync"/> when the subscription is first read.
+    /// </summary>
+    /// <param name="context">The current operation plan execution context.</param>
+    /// <param name="request">The subscription request to execute.</param>
+    /// <param name="cancellationToken">A token to cancel the subscription.</param>
+    /// <returns>The established subscription.</returns>
+    ValueTask<ISourceSchemaSubscription> StartSubscriptionAsync(
+        OperationPlanContext context,
+        SourceSchemaClientRequest request,
+        CancellationToken cancellationToken)
+        => new(new DefaultSourceSchemaSubscription(this, context, request, cancellationToken));
+
+    private sealed class DefaultSourceSchemaSubscription(
+        ISourceSchemaClient client,
+        OperationPlanContext context,
+        SourceSchemaClientRequest request,
+        CancellationToken startToken) : ISourceSchemaSubscription
+    {
+        public async IAsyncEnumerable<SourceSchemaResult> ReadEventsAsync(
+            [EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+#pragma warning disable CS0618 // Type or member is obsolete
+            var events = client.SubscribeAsync(context, request, startToken);
+#pragma warning restore CS0618 // Type or member is obsolete
+
+            await foreach (var result in events
+                .WithCancellation(cancellationToken)
+                .ConfigureAwait(false))
+            {
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    result.Dispose();
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+
+                yield return result;
+            }
+        }
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
 }
