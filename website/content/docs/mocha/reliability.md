@@ -39,9 +39,18 @@ The outbox and inbox change what delivery guarantee your system provides:
 | ------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | Without outbox      | At-most-once             | A message may be lost if the broker or handler crashes after receipt but before processing completes.                                          |
 | With outbox         | At-least-once            | Every message is persisted before dispatch. Your handlers may be invoked more than once if a crash occurs between dispatch and acknowledgment. |
-| With outbox + inbox | Effectively exactly-once | The outbox guarantees every message is delivered. The inbox deduplicates on the receiving side, so each message is processed exactly once.     |
+| With outbox + inbox | Effectively exactly-once | The outbox guarantees every message is delivered. The inbox skips a delivery once the handler's transaction for that message has committed.    |
 
-At-least-once delivery is the right default for most production systems. Adding the inbox on the consumer side upgrades the guarantee to effectively exactly-once processing - the outbox ensures delivery and the inbox ensures your handler runs only once per message. If you use the outbox without the inbox, design handlers to be idempotent.
+At-least-once delivery is the right default for most production systems. Adding the inbox on the consumer side upgrades the guarantee to effectively exactly-once processing - the outbox ensures delivery and the inbox skips a message once the handler's changes for it have been committed. The handler itself can still run again: if it fails before its transaction commits, the inbox claim rolls back with its changes and the redelivery is processed like the first delivery. If you use the outbox without the inbox, design handlers to be idempotent.
+
+The example below follows one `ReserveStock` command that an order service sends through its outbox to an inventory service, which receives it through its inbox. Pick a point where a service crashes, then restart it to see how the outbox and the inbox recover.
+
+<MochaVisual
+  name="order-inventory"
+  caption="Whichever point fails, the stock goes from 10 to 9 exactly once: the outbox keeps the command until it is dispatched, and the inbox skips a delivery whose changes are already committed."
+/>
+
+The inbox covers what the handler writes in the same database transaction. A call to another system, such as a payment provider, and a resubmitted request that arrives as a new message with a new `MessageId` need their own idempotency key. [Exactly-once processing in distributed systems](../../blog/2026-11-29-exactly-once-message-processing.md) walks through both cases.
 
 # The receive pipeline and failure flow
 
@@ -757,13 +766,15 @@ public class OrderPlacedHandler(AppDbContext dbContext, IMessageBus bus)
 }
 ```
 
-After the transaction commits, the outbox processor detects the new message (via EF Core interceptors that signal on save and transaction commit) and dispatches it to the transport.
+After the transaction commits, the outbox processor dispatches the new message to the transport. On .NET 9 and later, a commit through EF Core wakes the outbox processor at once. On .NET 8, after a commit made directly through an externally owned database transaction, and after the commit of a transaction enlisted with `Database.EnlistTransaction`, the outbox processor finds the message the next time it checks the database.
+
+Without a notification, the outbox processor waits up to ten seconds before checking the database for messages to send. Configure this wait with `UsePostgresOutbox(options => options.PollingInterval = TimeSpan.FromSeconds(1))`.
 
 ## Transaction requirements
 
 By default, the outbox requires a transaction for `PublishAsync` and `SendAsync`. Without an open database transaction on the DbContext or an ambient `TransactionScope`, these calls throw an `InvalidOperationException` and no message is written. Replies and faults are written without a transaction.
 
-Direct bus publishes use the first DbContext registered with `UsePostgresOutbox()`. A transaction on another DbContext does not satisfy this requirement.
+With more than one outbox context, `IMessageBus` publishes and sends, and the replies and faults Mocha sends from handlers, use the outbox of the first context registered with `UsePostgresOutbox()`. The transaction must be open on that context. A transaction on another DbContext does not satisfy this requirement, and `UseTransaction()` on another context does not cover `IMessageBus` publishes. Each outbox context has its own outbox processor.
 
 Inside a transaction, the message is written to the outbox table as part of that transaction. Consumers get a transaction from `UseTransaction()`, and mediator handlers from `UseEntityFrameworkTransactions<TContext>()`. In other code, open one on the DbContext:
 
@@ -825,21 +836,21 @@ builder.Services
 
 ## How the outbox processor works
 
-The outbox processor is a background hosted service (`IHostedService`). When the EF Core interceptors detect a `SaveChanges` or transaction commit, they signal the processor through `IOutboxSignal`. Inside an ambient `TransactionScope`, the signal is raised when the ambient transaction completes. The processor reads pending `OutboxMessage` rows, deserializes the envelope, and dispatches each message through the bus's dispatch pipeline.
+The outbox processor is a background hosted service (`IHostedService`). Each outbox context has its own processor and its own `IOutboxSignal`. A transaction that wrote an outbox message signals the processor of its context when it commits through EF Core. Inside an ambient `TransactionScope`, the signal is raised when the ambient transaction completes. The processor reads pending `OutboxMessage` rows, deserializes the envelope, and sends each message directly to the transport.
+
+Dispatch middleware runs once per message, when the message is written to the outbox. The processor does not run dispatch middleware again when it sends the stored envelope.
 
 The `TimesSent` column counts dispatch attempts. If a dispatch fails, the processor dispatches the message again after 10 seconds, until it succeeds, and logs every failed attempt. At every 10th failed attempt of a message it also writes a `Critical` entry that names the outbox row, the message ID, the message type, and the destination. Messages are deleted from the outbox table after successful dispatch.
 
-## Skip the outbox for specific dispatches
+## Message kinds the outbox stores
 
-Some messages - like internal system events or replies that do not need durability - can bypass the outbox. The outbox middleware checks for an `OutboxMiddlewareFeature` on the dispatch context. Messages with `SkipOutbox = true` pass straight through to the transport.
-
-The outbox middleware also only intercepts messages of kind `Publish`, `Send`, `Reply`, or `Fault`. Other message kinds pass through without outbox persistence.
+The outbox middleware only stores messages of kind `Publish`, `Send`, `Reply`, or `Fault`. Other message kinds are sent to the transport without outbox persistence.
 
 # Deduplicate messages with the transactional inbox
 
 The transactional outbox guarantees at-least-once delivery. The transactional inbox completes the picture: it provides exactly-once processing by deduplicating messages on the receiving side.
 
-When a transport redelivers a message - because of a broker retry, a network hiccup, or an outbox re-dispatch - the inbox detects the duplicate `MessageId` and silently skips it. Your handler never runs twice for the same message.
+When a transport redelivers a message - because of a broker retry, a network hiccup, or an outbox re-dispatch - the inbox detects the duplicate `MessageId` and silently skips it. A handler that fails before its transaction commits runs again on the redelivery, because its claim rolls back with its changes.
 
 Deduplication is scoped per consumer type: when a message is routed to multiple handlers, each handler independently claims and processes the message. The inbox uses a composite key of `(MessageId, ConsumerType)` so that handler A and handler B each process the same message exactly once, even though they share the same inbox table.
 

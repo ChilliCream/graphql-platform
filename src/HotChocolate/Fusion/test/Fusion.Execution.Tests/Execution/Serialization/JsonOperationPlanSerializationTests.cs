@@ -128,7 +128,7 @@ public class JsonOperationPlanSerializationTests : FusionTestBase
         parsedJson.MatchInlineSnapshot(
             """
             {
-              "version": "1.4.0",
+              "version": "1.5.0",
               "id": "3d4ae8bf9805fddd74ade860c3c6ed54b3421658fcd4e005ee243af2842ae9a9",
               "operation": {
                 "kind": "Query",
@@ -557,7 +557,7 @@ public class JsonOperationPlanSerializationTests : FusionTestBase
         parsedJson.MatchInlineSnapshot(
             """
             {
-              "version": "1.4.0",
+              "version": "1.5.0",
               "id": "ddeb9a07a1ce2925db3f619131745ad7f71a87d88becc06033d7958550dee877",
               "operation": {
                 "kind": "Query",
@@ -1233,6 +1233,290 @@ public class JsonOperationPlanSerializationTests : FusionTestBase
         Assert.Equal(
             resultSelectionSet,
             parsedOperationNode.ResultSelectionSet.ToString(indented: false));
+    }
+
+    [Fact]
+    public void Parse_Should_RoundTripContextRoots_When_RequirementHasContextRoots()
+    {
+        // arrange
+        var compositeSchema = ComposeLookupSchema();
+        var originalPlan = PlanWithPooledFields(
+            compositeSchema,
+            "{ user(id: 1) { name email } }",
+            TestPolicyResolver.Create());
+        var json = JsonNode.Parse(new JsonOperationPlanFormatter(s_indentedOptions).Format(originalPlan))!;
+        json["nodes"]!
+            .AsArray()
+            .Select(t => t!.AsObject())
+            .Where(t => t["requirements"] is not null)
+            .Select(t => t["requirements"]!.AsArray()[0]!.AsObject())
+            .Single()["contextRoots"] = CreateContextRootsNode();
+        var parser = CreateParser(compositeSchema, TestPolicyResolver.Create());
+
+        // act
+        var parsedPlan = parser.Parse(Encoding.UTF8.GetBytes(json.ToJsonString()));
+        var formattedJson = new JsonOperationPlanFormatter(s_indentedOptions).Format(parsedPlan);
+        var reparsedPlan = parser.Parse(Encoding.UTF8.GetBytes(formattedJson));
+        var reformattedJson = new JsonOperationPlanFormatter(s_indentedOptions).Format(reparsedPlan);
+
+        // assert
+        Assert.Equal("1.5.0", JsonNode.Parse(formattedJson)!["version"]!.GetValue<string>());
+        GetNodeRequirement(reformattedJson).MatchInlineSnapshot(
+            """
+            {
+              "name": "__fusion_1_id",
+              "type": "ID!",
+              "path": "$.user",
+              "selectionMap": "id",
+              "contextRoots": [
+                {
+                  "name": "userContext",
+                  "path": "$.me",
+                  "types": [
+                    "User",
+                    "Admin"
+                  ]
+                },
+                {
+                  "name": "userContext",
+                  "path": "$.viewer"
+                }
+              ]
+            }
+            """);
+        MatchInline(
+            reparsedPlan,
+            """
+            id: a040463dd818849e8339ca2aafafb68aab901c3331c40c53e8a6f78765903a5d
+            operation:
+              - document: |
+                  {
+                    user(id: 1) {
+                      name
+                      email
+                      id @fusion__requirement
+                    }
+                  }
+                kind: Query
+                id: "123456789101112"
+                hash: "123456789101112"
+                shortHash: "123456789101112"
+            searchSpace: 1
+            expandedNodes: 2
+            nodes:
+              - id: 1
+                type: Operation
+                schema: a
+                operation:
+                  name: Op_123456789101112_1
+                  kind: Query
+                  document: |
+                    query Op_123456789101112_1 {
+                      user(id: 1) {
+                        name
+                        id
+                      }
+                    }
+                  hash: 6e24d3b8bbc1dd31c763f040a0b26b30e78a222e1436ca56218ca868e2b3a362
+                  shortHash: 6e24d3b8
+                  xxHash: 15526821928012272930
+                resultSelectionSet: >-
+                  { user }
+              - id: 2
+                type: Operation
+                schema: b
+                operation:
+                  name: Op_123456789101112_2
+                  kind: Query
+                  document: |
+                    query Op_123456789101112_2($__fusion_1_id: ID!) {
+                      userById(id: $__fusion_1_id) {
+                        email
+                      }
+                    }
+                  hash: fd46e8d500f84cc72d9c42bf9335c40dd8541ec8da2ce928712de0d5d7dab534
+                  shortHash: fd46e8d5
+                  xxHash: 12856060948530596905
+                lookupTypeName: User
+                resultSelectionSet: >-
+                  { email }
+                source: $.userById
+                target: $.user
+                requirements:
+                  - name: __fusion_1_id
+                    type: ID!
+                    path: $.user
+                    selectionMap: >-
+                      id
+                    contextRoots:
+                      - name: userContext
+                        path: $.me
+                        types:
+                          - User
+                          - Admin
+                      - name: userContext
+                        path: $.viewer
+                dependencies:
+                  - id: 1
+            """);
+    }
+
+    [Fact]
+    public void Format_Should_WriteContextRoots_When_RequirementHasContextRoots()
+    {
+        // arrange
+        var plan = ParseLookupPlanWithContextRoots();
+
+        // act
+        var json = new JsonOperationPlanFormatter(s_indentedOptions).Format(plan);
+
+        // assert
+        GetNodeRequirement(json).MatchInlineSnapshot(
+            """
+            {
+              "name": "__fusion_1_id",
+              "type": "ID!",
+              "path": "$.user",
+              "selectionMap": "id",
+              "contextRoots": [
+                {
+                  "name": "userContext",
+                  "path": "$.me",
+                  "types": [
+                    "User",
+                    "Admin"
+                  ]
+                },
+                {
+                  "name": "userContext",
+                  "path": "$.viewer"
+                }
+              ]
+            }
+            """);
+    }
+
+    [Fact]
+    public void Format_Should_OmitContextRoots_When_RequirementHasNoContextRoots()
+    {
+        // arrange
+        var compositeSchema = ComposeLookupSchema();
+        var plan = PlanWithPooledFields(
+            compositeSchema,
+            "{ user(id: 1) { name email } }",
+            TestPolicyResolver.Create());
+
+        // act
+        var json = new JsonOperationPlanFormatter(s_indentedOptions).Format(plan);
+
+        // assert
+        GetNodeRequirement(json).MatchInlineSnapshot(
+            """
+            {
+              "name": "__fusion_1_id",
+              "type": "ID!",
+              "path": "$.user",
+              "selectionMap": "id"
+            }
+            """);
+    }
+
+    [Fact]
+    public void Format_Should_WriteContextRoots_When_PlanIsFormattedAsYaml()
+    {
+        // arrange
+        var plan = ParseLookupPlanWithContextRoots();
+
+        // act
+        var yaml = new YamlOperationPlanFormatter().Format(plan);
+
+        // assert
+        GetYamlRequirements(yaml).MatchInlineSnapshot(
+            """
+            requirements:
+              - name: __fusion_1_id
+                type: ID!
+                path: $.user
+                selectionMap: >-
+                  id
+                contextRoots:
+                  - name: userContext
+                    path: $.me
+                    types:
+                      - User
+                      - Admin
+                  - name: userContext
+                    path: $.viewer
+            """);
+    }
+
+    [Fact]
+    public void Parse_Should_RoundTripContextRoots_When_IncrementalPlanHasRequirements()
+    {
+        // arrange
+        var compositeSchema = ComposeSchema(
+            """
+            # name: a
+            type Query {
+              user(id: ID!): User @lookup
+            }
+
+            type User @key(fields: "id") {
+              id: ID!
+              name: String!
+            }
+            """,
+            """
+            # name: b
+            type Query {
+              userById(id: ID!): User @lookup
+            }
+
+            type User @key(fields: "id") {
+              id: ID!
+              email: String!
+            }
+            """);
+        var originalPlan = PlanWithPooledFields(
+            compositeSchema,
+            "{ user(id: 1) { name ... @defer { email } } }",
+            TestPolicyResolver.Create());
+        var json = JsonNode.Parse(new JsonOperationPlanFormatter(s_indentedOptions).Format(originalPlan))!;
+        json["incrementalPlans"]![0]!["requirements"]![0]!["contextRoots"] = CreateContextRootsNode();
+        var parser = CreateParser(compositeSchema, TestPolicyResolver.Create());
+
+        // act
+        var parsedPlan = parser.Parse(Encoding.UTF8.GetBytes(json.ToJsonString()));
+        var reparsedPlan = parser.Parse(
+            Encoding.UTF8.GetBytes(new JsonOperationPlanFormatter(s_indentedOptions).Format(parsedPlan)));
+        var reformattedJson = new JsonOperationPlanFormatter(s_indentedOptions).Format(reparsedPlan);
+
+        // assert
+        JsonNode.Parse(reformattedJson)!["incrementalPlans"]![0]!["requirements"]![0]!
+            .ToJsonString(s_indentedSerializerOptions)
+            .MatchInlineSnapshot(
+                """
+                {
+                  "name": "__fusion_1_id",
+                  "type": "ID!",
+                  "path": "$.user",
+                  "selectionMap": "id",
+                  "contextRoots": [
+                    {
+                      "name": "userContext",
+                      "path": "$.me",
+                      "types": [
+                        "User",
+                        "Admin"
+                      ]
+                    },
+                    {
+                      "name": "userContext",
+                      "path": "$.viewer"
+                    }
+                  ]
+                }
+                """);
     }
 
     [Fact]
@@ -2338,6 +2622,90 @@ public class JsonOperationPlanSerializationTests : FusionTestBase
         """;
 
     /// <summary>
+    /// Composes a schema from two source schemas that share a <c>User</c> entity through
+    /// <c>@lookup</c> fields.
+    /// </summary>
+    private static FusionSchemaDefinition ComposeLookupSchema()
+        => ComposeSchema(
+            """
+            # name: a
+            type Query {
+              user(id: ID!): User @lookup
+            }
+
+            type User @key(fields: "id") {
+              id: ID!
+              name: String
+            }
+            """,
+            """
+            # name: b
+            type Query {
+              userById(id: ID!): User @lookup
+            }
+
+            type User @key(fields: "id") {
+              id: ID!
+              email: String
+            }
+            """);
+
+    private static JsonNode CreateContextRootsNode()
+        => JsonNode.Parse(
+            """
+            [
+              { "name": "userContext", "path": "$.me", "types": ["User", "Admin"] },
+              { "name": "userContext", "path": "$.viewer" }
+            ]
+            """)!;
+
+    private static OperationPlan ParseLookupPlanWithContextRoots()
+    {
+        var compositeSchema = ComposeLookupSchema();
+        var originalPlan = PlanWithPooledFields(
+            compositeSchema,
+            "{ user(id: 1) { name email } }",
+            TestPolicyResolver.Create());
+        var json = JsonNode.Parse(new JsonOperationPlanFormatter(s_indentedOptions).Format(originalPlan))!;
+        json["nodes"]!
+            .AsArray()
+            .Select(t => t!.AsObject())
+            .Where(t => t["requirements"] is not null)
+            .Select(t => t["requirements"]!.AsArray()[0]!.AsObject())
+            .Single()["contextRoots"] = CreateContextRootsNode();
+        return CreateParser(compositeSchema, TestPolicyResolver.Create())
+            .Parse(Encoding.UTF8.GetBytes(json.ToJsonString()));
+    }
+
+    private static string GetYamlRequirements(string yaml)
+    {
+        var lines = yaml.Split('\n');
+        var start = Array.FindIndex(lines, t => t.TrimStart() == "requirements:");
+        if (start < 0)
+        {
+            Assert.Fail("The plan has no requirements block.");
+        }
+
+        var indent = lines[start].Length - lines[start].TrimStart().Length;
+        var end = Array.FindIndex(lines, start + 1, t => t.Length - t.TrimStart().Length <= indent);
+        if (end < 0)
+        {
+            end = lines.Length;
+        }
+
+        return string.Join('\n', lines[start..end].Select(t => t[indent..]));
+    }
+
+    private static string GetNodeRequirement(string planJson)
+        => JsonNode.Parse(planJson)!["nodes"]!
+            .AsArray()
+            .Select(t => t!.AsObject())
+            .Where(t => t["requirements"] is not null)
+            .Select(t => t["requirements"]!.AsArray()[0]!)
+            .Single()
+            .ToJsonString(s_indentedSerializerOptions);
+
+    /// <summary>
     /// Composes a schema from two Apollo Federation subgraphs. Source schema
     /// "a" exposes the entity root fields and source schema "b" owns the
     /// entity name fields, so selecting a name plans an entity lookup that is
@@ -2415,6 +2783,12 @@ public class JsonOperationPlanSerializationTests : FusionTestBase
     private static readonly JsonWriterOptions s_indentedOptions = new()
     {
         Indented = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
+
+    private static readonly JsonSerializerOptions s_indentedSerializerOptions = new()
+    {
+        WriteIndented = true,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
 

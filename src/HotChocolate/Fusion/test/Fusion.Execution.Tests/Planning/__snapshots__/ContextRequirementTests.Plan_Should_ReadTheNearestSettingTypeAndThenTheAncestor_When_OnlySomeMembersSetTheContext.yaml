@@ -1,0 +1,91 @@
+id: 5467f3078f2f974aaf29677b9f8d8fe3cc8905194f0525505d58ca15aef34f1f
+operation:
+  - document: |
+      {
+        org {
+          members {
+            __typename @fusion__requirement
+            transactions {
+              amount
+              id @fusion__requirement
+            }
+            ... on User {
+              currency @fusion__requirement
+            }
+          }
+          currency @fusion__requirement
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 2
+nodes:
+  - id: 1
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          org {
+            members {
+              __typename
+              transactions {
+                id
+              }
+              ... on User {
+                currency
+              }
+            }
+            currency
+          }
+        }
+      hash: 816f0bcf2deac572e230dcc373f61418e6d0d5b03cd366e1f8dd243f0981112d
+      shortHash: 816f0bcf
+      xxHash: 8546109690971632312
+    resultSelectionSet: >-
+      { org }
+  - id: 2
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_currency: String!, $__fusion_2_id: ID!) {
+          transactionById(id: $__fusion_2_id) {
+            amount(currency: $__fusion_1_currency)
+          }
+        }
+      hash: e19554eec8cd30be428164f2ae091f897e0ac3cef1b8a62536a9a48d1e39848f
+      shortHash: e19554ee
+      xxHash: 11728288064891379093
+    lookupTypeName: Transaction
+    resultSelectionSet: >-
+      { amount }
+    source: $.transactionById
+    target: $.org.members.transactions
+    requirements:
+      - name: __fusion_1_currency
+        type: String!
+        path: $.org.members.transactions
+        selectionMap: >-
+          $account.currency
+        contextRoots:
+          - name: account
+            path: $.org.members
+            types:
+              - User
+          - name: account
+            path: $.org
+      - name: __fusion_2_id
+        type: ID!
+        path: $.org.members.transactions
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1

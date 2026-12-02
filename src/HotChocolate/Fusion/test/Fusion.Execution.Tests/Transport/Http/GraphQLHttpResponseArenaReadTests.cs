@@ -221,6 +221,33 @@ public class GraphQLHttpResponseArenaReadTests
     }
 
     [Theory]
+    [InlineData(137)]
+    [InlineData(4096)]
+    [InlineData(int.MaxValue)]
+    public async Task ReadAsResult_Should_ReadToEndOfBody_When_ContentLengthIsDeclared(int fragmentLength)
+    {
+        // arrange
+        // a declared length above 16 KiB is read into the data chunks of the document
+        var payload = CreatePayload(20_000);
+        var bytes = Encoding.UTF8.GetBytes(payload);
+        var stream = new FragmentedStream(bytes, fragmentLength, asynchronous: false)
+        {
+            EndOfBody = Task.CompletedTask
+        };
+        using var response = CreateResponse(stream, bytes.Length, "utf-8");
+        using var arena = new MemoryArena();
+
+        // act
+        using var document = await response.ReadAsResultAsync(arena, TestContext.Current.CancellationToken);
+        arena.Seal();
+
+        // assert
+        Assert.Equal(payload, document.Root.GetRawText());
+        Assert.True(stream.EndOfBodyRequested);
+        Assert.True(stream.IsDisposed);
+    }
+
+    [Theory]
     [InlineData(80)]
     [InlineData(128)]
     [InlineData(200)]
@@ -240,6 +267,24 @@ public class GraphQLHttpResponseArenaReadTests
         // assert
         Assert.Equal(payload, document.Root.GetRawText());
         Assert.True(stream.IsDisposed);
+    }
+
+    [Fact]
+    public async Task ReadAsResult_Should_NotIssueZeroByteReads_When_ContentLengthIsDeclared()
+    {
+        // arrange
+        var payload = CreatePayload(128);
+        var stream = new FragmentedStream(Encoding.UTF8.GetBytes(payload), 31, asynchronous: false);
+        using var response = CreateResponse(stream, contentLength: 128, "utf-8");
+        using var arena = new MemoryArena();
+
+        // act
+        using var document = await response.ReadAsResultAsync(arena, TestContext.Current.CancellationToken);
+        arena.Seal();
+
+        // assert
+        Assert.Equal(payload, document.Root.GetRawText());
+        Assert.Equal(0, stream.ZeroByteReads);
     }
 
     [Theory]
@@ -457,6 +502,8 @@ public class GraphQLHttpResponseArenaReadTests
     {
         public int BytesRead { get; private set; }
 
+        public int ZeroByteReads { get; private set; }
+
         public int ReadCount { get; private set; }
 
         public bool IsDisposed { get; private set; }
@@ -494,6 +541,11 @@ public class GraphQLHttpResponseArenaReadTests
             if (asynchronous)
             {
                 await Task.Yield();
+            }
+
+            if (buffer.IsEmpty)
+            {
+                ZeroByteReads++;
             }
 
             BeforeRead?.Invoke(BytesRead);

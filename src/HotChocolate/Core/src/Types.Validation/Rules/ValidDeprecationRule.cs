@@ -19,6 +19,25 @@ namespace HotChocolate.Rules;
 /// </seealso>
 public sealed class ValidDeprecationRule : IValidationEventHandler<InputValueEvent>
 {
+    private readonly Func<IInputValueDefinition, bool> _includeInputValue;
+
+    /// <summary>
+    /// Initializes a new instance of the rule that checks every argument and Input Object field.
+    /// </summary>
+    public ValidDeprecationRule()
+        : this(static _ => true)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the rule that checks only the arguments and Input Object
+    /// fields for which <paramref name="includeInputValue"/> returns <c>true</c>.
+    /// </summary>
+    internal ValidDeprecationRule(Func<IInputValueDefinition, bool> includeInputValue)
+    {
+        _includeInputValue = includeInputValue;
+    }
+
     /// <summary>
     /// Checks that required arguments and Input Object fields are not deprecated.
     /// </summary>
@@ -28,7 +47,8 @@ public sealed class ValidDeprecationRule : IValidationEventHandler<InputValueEve
 
         if (inputValue.IsDeprecated
             && inputValue.Type.IsNonNullType()
-            && inputValue.DefaultValue is null)
+            && inputValue.DefaultValue is null
+            && _includeInputValue(inputValue))
         {
             var error = inputValue.DeclaringMember is IInputObjectTypeDefinition
                 ? InvalidInputFieldDeprecation(inputValue)

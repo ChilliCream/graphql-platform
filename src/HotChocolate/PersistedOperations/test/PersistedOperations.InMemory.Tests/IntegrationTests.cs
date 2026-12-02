@@ -153,6 +153,44 @@ public class IntegrationTests
         result.ToJson().MatchSnapshot();
     }
 
+    [Fact]
+    public async Task ExecuteOperation_Should_ReturnNewErrorResult_When_OperationIsNotPersisted()
+    {
+        // arrange
+        var executor =
+            await new ServiceCollection()
+                .AddMemoryCache()
+                .AddGraphQL()
+                .AddQueryType(c => c.Name("Query").Field("a").Resolve("b"))
+                .AddInMemoryOperationDocumentStorage()
+                .ModifyRequestOptions(o => o.PersistedOperations.OnlyAllowPersistedDocuments = true)
+                .UsePersistedOperationPipeline()
+                .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        var first = await executor.ExecuteAsync("{ a }", TestContext.Current.CancellationToken);
+        await first.DisposeAsync();
+
+        // act
+        var second = await executor.ExecuteAsync("{ a }", TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.NotSame(first, second);
+        Assert.Equal(400, second.ContextData[ExecutionContextData.HttpStatusCode]);
+        second.ToJson().MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "Only persisted operations are allowed.",
+                  "extensions": {
+                    "code": "HC0067"
+                  }
+                }
+              ]
+            }
+            """);
+    }
+
     private static async Task<IRequestExecutor> CreateRequestExecutorAsync()
     {
         var services = new ServiceCollection()

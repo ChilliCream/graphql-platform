@@ -1,0 +1,342 @@
+title: Execute_Should_ResolveOneEntryPerItem_When_TheListSelectionReadsOnlyAContext
+request:
+  document: |
+    {
+      tenant {
+        users {
+          orders {
+            itemCurrencies
+          }
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "tenant": {
+          "users": [
+            {
+              "orders": [
+                {
+                  "itemCurrencies": "EUR,EUR"
+                },
+                {
+                  "itemCurrencies": "EUR"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+sourceSchemas:
+  - name: A
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        tenant: Tenant!
+        orderById(id: ID!): Order @lookup @internal
+      }
+
+      type Order @key(fields: "id") {
+        itemCurrencies(
+          lines: [CurrencyInput!]! @require(field: "items[{\n  currency: $tenant.currency\n}]")
+        ): String!
+        boxCurrency(
+          box: CurrencyInput @require(field: "dimension.{\n  currency: $tenant.currency\n}")
+        ): String
+        id: ID! @shareable
+      }
+
+      type Tenant @context(name: "tenant") {
+        currency: String!
+        users: [User!]!
+        id: ID!
+      }
+
+      type User {
+        orders: [Order!]!
+        id: ID!
+      }
+
+      input CurrencyInput {
+        currency: String!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_7e3767ab_1 {
+              tenant {
+                users {
+                  orders {
+                    id
+                  }
+                }
+                currency
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "tenant": {
+                    "users": [
+                      {
+                        "orders": [
+                          {
+                            "id": "1"
+                          },
+                          {
+                            "id": "2"
+                          }
+                        ]
+                      }
+                    ],
+                    "currency": "EUR"
+                  }
+                }
+              }
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_7e3767ab_2($__fusion_1_lines: [CurrencyInput!]!, $__fusion_2_id: ID!) {
+              orderById(id: $__fusion_2_id) {
+                itemCurrencies(lines: $__fusion_1_lines)
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_lines": [
+                  {
+                    "currency": "EUR"
+                  },
+                  {
+                    "currency": "EUR"
+                  }
+                ],
+                "__fusion_2_id": "1"
+              },
+              {
+                "__fusion_1_lines": [
+                  {
+                    "currency": "EUR"
+                  }
+                ],
+                "__fusion_2_id": "2"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "orderById": {
+                    "itemCurrencies": "EUR,EUR"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "orderById": {
+                    "itemCurrencies": "EUR"
+                  }
+                }
+              }
+  - name: B
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orderById(id: ID!): Order @lookup @internal
+      }
+
+      type Dimension {
+        width: Int!
+      }
+
+      type Order @key(fields: "id") {
+        items: [OrderItem!]!
+        dimension: Dimension
+        id: ID! @shareable
+      }
+
+      type OrderItem {
+        weight: Int!
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_7e3767ab_3($__fusion_3_id: ID!) {
+              orderById(id: $__fusion_3_id) {
+                items {
+                  __typename
+                }
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_3_id": "1"
+              },
+              {
+                "__fusion_3_id": "2"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "orderById": {
+                    "items": [
+                      {
+                        "__typename": "OrderItem"
+                      },
+                      {
+                        "__typename": "OrderItem"
+                      }
+                    ]
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "orderById": {
+                    "items": [
+                      {
+                        "__typename": "OrderItem"
+                      }
+                    ]
+                  }
+                }
+              }
+operationPlan:
+  id: f3632dc10b46319f10ce297e0a8b95e95a2066e94fa329677dc87cf700d5df12
+  operation:
+    - document: |
+        {
+          tenant {
+            users {
+              orders {
+                itemCurrencies
+                id @fusion__requirement
+                items @fusion__requirement {
+                  __typename @fusion__requirement
+                }
+              }
+            }
+            currency @fusion__requirement
+          }
+        }
+      kind: Query
+      id: 5b2f289b72e08d95e1814be7c6f50f22
+      hash: 7e3767ab7effa6105102813eab204b25
+      shortHash: 7e3767ab
+  searchSpace: 1
+  expandedNodes: 3
+  nodes:
+    - id: 1
+      type: Operation
+      schema: A
+      operation:
+        name: Op_7e3767ab_1
+        kind: Query
+        document: |
+          query Op_7e3767ab_1 {
+            tenant {
+              users {
+                orders {
+                  id
+                }
+              }
+              currency
+            }
+          }
+        hash: a3ed45a949fe8cee70c912da5b8e60c1af0e21ab7d56fb1c1ded4ba5272915c6
+        shortHash: a3ed45a9
+        xxHash: 16185478121490940111
+      resultSelectionSet: >-
+        { tenant }
+    - id: 2
+      type: Operation
+      schema: A
+      operation:
+        name: Op_7e3767ab_2
+        kind: Query
+        document: |
+          query Op_7e3767ab_2($__fusion_1_lines: [CurrencyInput!]!, $__fusion_2_id: ID!) {
+            orderById(id: $__fusion_2_id) {
+              itemCurrencies(lines: $__fusion_1_lines)
+            }
+          }
+        hash: c2b26080971e4e276ea69a8dcce8ca477f13815b6a0315399d96005244828b42
+        shortHash: c2b26080
+        xxHash: 5862661058012128588
+      lookupTypeName: Order
+      resultSelectionSet: >-
+        { itemCurrencies }
+      source: $.orderById
+      target: $.tenant.users.orders
+      requirements:
+        - name: __fusion_1_lines
+          type: "[CurrencyInput!]!"
+          path: $.tenant.users.orders
+          selectionMap: >-
+            items[{
+              currency: $tenant.currency
+            }]
+          contextRoots:
+            - name: tenant
+              path: $.tenant
+        - name: __fusion_2_id
+          type: ID!
+          path: $.tenant.users.orders
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+        - id: 3
+    - id: 3
+      type: Operation
+      schema: B
+      operation:
+        name: Op_7e3767ab_3
+        kind: Query
+        document: |
+          query Op_7e3767ab_3($__fusion_3_id: ID!) {
+            orderById(id: $__fusion_3_id) {
+              items {
+                __typename
+              }
+            }
+          }
+        hash: 4f0f9219bc573586907602bb7140742de94820ad79ea472bacd9e042a028da26
+        shortHash: 4f0f9219
+        xxHash: 13230622317944081889
+      lookupTypeName: Order
+      resultSelectionSet: >-
+        { items }
+      source: $.orderById
+      target: $.tenant.users.orders
+      requirements:
+        - name: __fusion_3_id
+          type: ID!
+          path: $.tenant.users.orders
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1

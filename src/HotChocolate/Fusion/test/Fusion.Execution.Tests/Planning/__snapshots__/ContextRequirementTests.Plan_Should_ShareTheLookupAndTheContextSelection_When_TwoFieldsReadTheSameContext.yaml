@@ -1,0 +1,93 @@
+id: 2fbc55ff1b4f0e5460a68aed01d35c2dcbd5cf2a230038aca9d1287b7b0560cd
+operation:
+  - document: |
+      {
+        me {
+          transactions {
+            amount
+            fee
+            id @fusion__requirement
+          }
+          userCurrency @fusion__requirement {
+            isoCode @fusion__requirement
+          }
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 2
+nodes:
+  - id: 1
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          me {
+            transactions {
+              id
+            }
+            userCurrency {
+              isoCode
+            }
+          }
+        }
+      hash: 7a7115c3ef5a8aa8041929dbc0002713a1be88a822f7a33fb48f252ff267ccd3
+      shortHash: 7a7115c3
+      xxHash: 3251233014628111585
+    resultSelectionSet: >-
+      { me }
+  - id: 2
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2(
+          $__fusion_1_currency: String!
+          $__fusion_2_id: ID!
+          $__fusion_3_currency: String!
+        ) {
+          transactionById(id: $__fusion_2_id) {
+            fee(currency: $__fusion_1_currency)
+            amount(currency: $__fusion_3_currency)
+          }
+        }
+      hash: 614969aa49d35d308c70b0e27e51e281fb4d94e59bf6bb6a4a2dcbcaaedd9984
+      shortHash: 614969aa
+      xxHash: 13994131823544608222
+    lookupTypeName: Transaction
+    resultSelectionSet: >-
+      { fee amount }
+    source: $.transactionById
+    target: $.me.transactions
+    requirements:
+      - name: __fusion_1_currency
+        type: String!
+        path: $.me.transactions
+        selectionMap: >-
+          $userContext.userCurrency.isoCode
+        contextRoots:
+          - name: userContext
+            path: $.me
+      - name: __fusion_2_id
+        type: ID!
+        path: $.me.transactions
+        selectionMap: >-
+          id
+      - name: __fusion_3_currency
+        type: String!
+        path: $.me.transactions
+        selectionMap: >-
+          $userContext.userCurrency.isoCode
+        contextRoots:
+          - name: userContext
+            path: $.me
+    dependencies:
+      - id: 1

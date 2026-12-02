@@ -89,6 +89,67 @@ public sealed class NitroSchemaCompositionTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task WithNitroComposition_Should_LoadSourceSchemaSettings_When_SourceUsesAddDotnetProject()
+    {
+        // arrange
+        var builder = DistributedApplication.CreateBuilder();
+        var source = builder.AddDotnetProject("weather-api", _productsProjectFile)
+            .WithHttpEndpoint(name: "http")
+            .WithGraphQLHttpEndpoint();
+        var gateway = builder.AddProject("gateway", _gatewayProjectFile)
+            .WithNitroComposition()
+            .WithReference(source);
+        var model = new DistributedApplicationModel(builder.Resources);
+        var harness = CompositionHarness.Create(coordinator: null, waitForRunningState: true);
+        source.Resource.AllocateHttpEndpoint(_productsServer.Port);
+        await harness.Notifications.PublishUpdateAsync(
+            source.Resource,
+            snapshot => snapshot with { State = KnownResourceStates.Running });
+        using var compositionGate = new SemaphoreSlim(1, 1);
+
+        // act
+        await harness.Composition.ComposeOnGatewayStartAsync(
+            gateway.Resource,
+            model,
+            compositionGate,
+            TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal(["/graphql/schema.graphql"], _productsServer.RequestedPaths);
+        Assert.Equal("products", await ReadSourceSchemaNamesAsync());
+    }
+
+    [Fact]
+    public async Task WithNitroComposition_Should_WriteArchiveBesideGateway_When_GatewayUsesAddDotnetProject()
+    {
+        // arrange
+        var builder = DistributedApplication.CreateBuilder();
+        var source = builder.AddProject("products", _productsProjectFile)
+            .WithHttpEndpoint(name: "http")
+            .WithGraphQLHttpEndpoint();
+        var gateway = builder.AddDotnetProject("gateway", _gatewayProjectFile)
+            .WithNitroComposition()
+            .WithReference(source);
+        var model = new DistributedApplicationModel(builder.Resources);
+        var harness = CompositionHarness.Create(coordinator: null, waitForRunningState: true);
+        source.Resource.AllocateHttpEndpoint(_productsServer.Port);
+        await harness.Notifications.PublishUpdateAsync(
+            source.Resource,
+            snapshot => snapshot with { State = KnownResourceStates.Running });
+        using var compositionGate = new SemaphoreSlim(1, 1);
+
+        // act
+        await harness.Composition.ComposeOnGatewayStartAsync(
+            gateway.Resource,
+            model,
+            compositionGate,
+            TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.True(File.Exists(_gatewayArchivePath), $"Expected an archive at '{_gatewayArchivePath}'.");
+    }
+
+    [Fact]
     public async Task ComposeOnGatewayStartAsync_Should_ComposeTheLocalSchemaOntoTheSeed_When_TheGatewaySelectsAnApi()
     {
         // arrange

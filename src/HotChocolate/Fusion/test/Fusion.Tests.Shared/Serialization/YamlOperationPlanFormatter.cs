@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Collections.Immutable;
 using System.Text;
 using HotChocolate.Buffers;
 using HotChocolate.Execution;
@@ -874,6 +875,49 @@ public sealed class YamlOperationPlanFormatter : OperationPlanFormatter
 
             writer.WritePropertyName("selectionMap");
             writer.WriteFoldedStringValue(FormatSelectionMap(requirement.Map));
+
+            WriteContextRoots(requirement.ContextRoots, writer);
+
+            writer.WriteEndObject();
+        }
+
+        writer.WriteEndArray();
+    }
+
+    private static void WriteContextRoots(
+        ImmutableArray<RequirementContextRoot> contextRoots,
+        YamlWriter writer)
+    {
+        if (contextRoots.IsDefaultOrEmpty)
+        {
+            return;
+        }
+
+        writer.WritePropertyName("contextRoots");
+        writer.WriteStartArray();
+
+        foreach (var contextRoot in contextRoots)
+        {
+            writer.WriteStartObject();
+
+            writer.WritePropertyName("name");
+            writer.WriteStringValue(contextRoot.Name);
+
+            writer.WritePropertyName("path");
+            writer.WriteStringValue(contextRoot.Path.ToString());
+
+            if (!contextRoot.TypeNames.IsDefaultOrEmpty)
+            {
+                writer.WritePropertyName("types");
+                writer.WriteStartArray();
+
+                foreach (var typeName in contextRoot.TypeNames)
+                {
+                    writer.WriteStringValue(typeName);
+                }
+
+                writer.WriteEndArray();
+            }
 
             writer.WriteEndObject();
         }

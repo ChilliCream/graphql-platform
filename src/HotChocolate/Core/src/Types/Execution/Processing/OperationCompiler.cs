@@ -21,6 +21,7 @@ public sealed partial class OperationCompiler
     private readonly InputParser _inputValueParser;
     private readonly int _maxAllowedIncludeConditions;
     private readonly int _maxAllowedDeferConditions;
+    private readonly int _maxAllowedRepeatedVariableNodes;
 
     internal OperationCompiler(
         Schema schema,
@@ -28,7 +29,8 @@ public sealed partial class OperationCompiler
         ObjectPool<OrderedDictionary<string, List<FieldSelectionNode>>> fieldsPool,
         OperationCompilerOptimizers optimizers,
         int maxAllowedIncludeConditions,
-        int maxAllowedDeferConditions)
+        int maxAllowedDeferConditions,
+        int maxAllowedRepeatedVariableNodes)
     {
         ArgumentNullException.ThrowIfNull(schema);
         ArgumentNullException.ThrowIfNull(fieldsPool);
@@ -39,6 +41,7 @@ public sealed partial class OperationCompiler
         _optimizers = optimizers;
         _maxAllowedIncludeConditions = maxAllowedIncludeConditions;
         _maxAllowedDeferConditions = maxAllowedDeferConditions;
+        _maxAllowedRepeatedVariableNodes = maxAllowedRepeatedVariableNodes;
     }
 
     public static Operation Compile(
@@ -76,7 +79,8 @@ public sealed partial class OperationCompiler
                 new DefaultPooledObjectPolicy<OrderedDictionary<string, List<FieldSelectionNode>>>()),
             new OperationCompilerOptimizers(),
             RequestExecutorOptions.DefaultMaxAllowedConditions,
-            RequestExecutorOptions.DefaultMaxAllowedConditions)
+            RequestExecutorOptions.DefaultMaxAllowedConditions,
+            RequestExecutorOptions.DefaultMaxAllowedRepeatedVariableNodes)
             .Compile(id, hash, operationName, normalizedDocument, context ?? EmptyFeatureProvider.Instance);
     }
 

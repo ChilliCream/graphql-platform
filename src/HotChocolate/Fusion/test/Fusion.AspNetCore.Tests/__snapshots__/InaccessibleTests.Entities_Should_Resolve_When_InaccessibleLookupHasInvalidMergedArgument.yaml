@@ -1,0 +1,186 @@
+title: Entities_Should_Resolve_When_InaccessibleLookupHasInvalidMergedArgument
+request:
+  document: |
+    {
+      products {
+        name
+        stock
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "products": [
+          {
+            "name": "Table",
+            "stock": 25
+          },
+          {
+            "name": "Chair",
+            "stock": 0
+          }
+        ]
+      }
+    }
+sourceSchemas:
+  - name: a
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        products: [Product!]!
+        productById(id: Int @deprecated(reason: "Use products.")): Product
+          @lookup
+          @inaccessible
+          @shareable
+      }
+
+      type Product @key(fields: "id") {
+        id: Int!
+        name: String!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_ef67bece_1 {
+              products {
+                name
+                id
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "products": [
+                    {
+                      "name": "Table",
+                      "id": 1
+                    },
+                    {
+                      "name": "Chair",
+                      "id": 2
+                    }
+                  ]
+                }
+              }
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        productById(id: Int!): Product @lookup @inaccessible @shareable
+      }
+
+      type Product @key(fields: "id") {
+        id: Int!
+        stock: Int!
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_ef67bece_2($__fusion_1_id: Int!) {
+              productById(id: $__fusion_1_id) {
+                stock
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_id": 1
+              },
+              {
+                "__fusion_1_id": 2
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "productById": {
+                    "stock": 25
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "productById": {
+                    "stock": 0
+                  }
+                }
+              }
+operationPlan:
+  id: 70ab9cdb57100b0216d9f2e39661d003a68ebaa8c3909173dad8627e098516ef
+  operation:
+    - document: |
+        {
+          products {
+            name
+            stock
+            id @fusion__requirement
+          }
+        }
+      kind: Query
+      id: 9f566569ee8541856e1980fbd04851ac
+      hash: ef67bece8daf1f7093689f3c84166c42
+      shortHash: ef67bece
+  searchSpace: 1
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: a
+      operation:
+        name: Op_ef67bece_1
+        kind: Query
+        document: |
+          query Op_ef67bece_1 {
+            products {
+              name
+              id
+            }
+          }
+        hash: 30307f8c1affee92fddcd1104eb4cc4c481c4db095f2640e44f461304ff37dcf
+        shortHash: 30307f8c
+        xxHash: 17648491993915229281
+      resultSelectionSet: >-
+        { products }
+    - id: 2
+      type: Operation
+      schema: b
+      operation:
+        name: Op_ef67bece_2
+        kind: Query
+        document: |
+          query Op_ef67bece_2($__fusion_1_id: Int!) {
+            productById(id: $__fusion_1_id) {
+              stock
+            }
+          }
+        hash: 8e6601a64358f2d668b62c995619aab1c4edeeb73d27b338177d9dd9e0354b18
+        shortHash: 8e6601a6
+        xxHash: 507344243876186869
+      lookupTypeName: Product
+      resultSelectionSet: >-
+        { stock }
+      source: $.productById
+      target: $.products
+      requirements:
+        - name: __fusion_1_id
+          type: Int!
+          path: $.products
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
