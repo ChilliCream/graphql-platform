@@ -171,11 +171,51 @@ internal sealed partial class OperationContext
                     : executorOptions.DefaultErrorHandlingMode;
         _propagateNullValues = errorHandlingMode is Language.ErrorHandlingMode.Propagate;
 
-        IncludeConditionFlags = operation.CreateIncludeConditionFlags(variables);
-        DeferConditionFlags = operation.CreateDeferConditionFlags(variables);
-        _result.Data = new ResultDocument(_memory, operation, IncludeConditionFlags);
+        InitializeExecutionState(initializeWorkScheduler: true);
+    }
+
+    /// <summary>
+    /// Initializes this context for a further variable set of the operation that
+    /// <paramref name="first"/> executes. Both contexts belong to the same request.
+    /// </summary>
+    public void InitializeFrom(
+        OperationContext first,
+        IVariableValueCollection variables,
+        int variableIndex)
+    {
+        Debug.Assert(first._isInitialized);
+
+        _result.Reset();
+        _requestContext = first._requestContext;
+        _schema = first._schema;
+        _memory = first._memory;
+        _errorHandler = first._errorHandler;
+        _resolvers = first._resolvers;
+        _diagnosticEvents = first._diagnosticEvents;
+        _contextData = first._contextData;
+        _requestAborted = first._requestAborted;
+        _operation = first._operation;
+        _variables = variables;
+        _services = first._services;
+        _inputParser = first._inputParser;
+        _rootValue = first._rootValue;
+        _resolveQueryRootValue = first._resolveQueryRootValue;
+        _batchDispatcher = first._batchDispatcher;
+        _variableIndex = variableIndex;
+        _propagateNullValues = first._propagateNullValues;
+
+        // a context that delivers a single complete result runs on the scheduler of the first
+        // context and does not use its own.
+        InitializeExecutionState(initializeWorkScheduler: _operation.HasIncrementalParts);
+    }
+
+    private void InitializeExecutionState(bool initializeWorkScheduler)
+    {
+        IncludeConditionFlags = _operation.CreateIncludeConditionFlags(_variables);
+        DeferConditionFlags = _operation.CreateDeferConditionFlags(_variables);
+        _result.Data = new ResultDocument(_memory!, _operation, IncludeConditionFlags);
         _result.RequestIndex = _requestContext.RequestIndex;
-        _result.VariableIndex = variableIndex;
+        _result.VariableIndex = _variableIndex;
 
         _currentBranchTracker = _branchTracker;
         _currentWorkScheduler = _workScheduler;
@@ -184,7 +224,12 @@ internal sealed partial class OperationContext
 
         // once the operation context is marked as initialized we can initialize sub components.
         _branchId = _currentBranchTracker.CreateNewBranchId();
-        _workScheduler.Initialize(_requestContext, batchDispatcher);
+
+        if (initializeWorkScheduler)
+        {
+            _workScheduler.Initialize(_requestContext, _batchDispatcher);
+        }
+
         _deferExecutionCoordinator.Initialize(_currentBranchTracker, _branchId);
     }
 
@@ -241,6 +286,7 @@ internal sealed partial class OperationContext
         // a context that delivers a single complete result does not use its own scheduler
         // while it runs on the scheduler of another context.
         if (!_operation.HasIncrementalParts
+            && _workScheduler.IsInitialized
             && !ReferenceEquals(_workScheduler, context._currentWorkScheduler))
         {
             _workScheduler.Clear();
