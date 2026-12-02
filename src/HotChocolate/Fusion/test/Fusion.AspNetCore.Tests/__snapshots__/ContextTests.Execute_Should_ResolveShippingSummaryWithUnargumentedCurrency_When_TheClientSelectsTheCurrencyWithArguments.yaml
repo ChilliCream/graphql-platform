@@ -1,0 +1,301 @@
+title: Execute_Should_ResolveShippingSummaryWithUnargumentedCurrency_When_TheClientSelectsTheCurrencyWithArguments
+request:
+  document: |
+    {
+      tenant {
+        currency(region: "EU")
+        users {
+          orders {
+            shippingSummary
+          }
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "tenant": {
+          "currency": "EUR-EU",
+          "users": [
+            {
+              "orders": [
+                {
+                  "shippingSummary": "2:EUR,5:EUR"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+sourceSchemas:
+  - name: A
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        tenant: Tenant!
+        orderById(id: ID!): Order @lookup @internal
+      }
+
+      type Order @key(fields: "id") {
+        shippingSummary(
+          lines: [LineInput!]! @require(field: "items[{\n  weight: weight\n  currency: $tenant.currency\n}]")
+        ): String!
+        id: ID! @shareable
+      }
+
+      type Tenant @context(name: "tenant") {
+        currency(region: String): String!
+        users: [User!]!
+        id: ID!
+      }
+
+      type User {
+        orders: [Order!]!
+        id: ID!
+      }
+
+      input LineInput {
+        weight: Int!
+        currency: String!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_925f3d4a_1 {
+              tenant {
+                currency(region: "EU")
+                users {
+                  orders {
+                    id
+                  }
+                }
+                fusion__requirement_currency_0: currency
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "tenant": {
+                    "currency": "EUR-EU",
+                    "users": [
+                      {
+                        "orders": [
+                          {
+                            "id": "1"
+                          }
+                        ]
+                      }
+                    ],
+                    "fusion__requirement_currency_0": "EUR"
+                  }
+                }
+              }
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_925f3d4a_2($__fusion_1_lines: [LineInput!]!, $__fusion_2_id: ID!) {
+              orderById(id: $__fusion_2_id) {
+                shippingSummary(lines: $__fusion_1_lines)
+              }
+            }
+          variables: |
+            {
+              "__fusion_1_lines": [
+                {
+                  "weight": 2,
+                  "currency": "EUR"
+                },
+                {
+                  "weight": 5,
+                  "currency": "EUR"
+                }
+              ],
+              "__fusion_2_id": "1"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "orderById": {
+                    "shippingSummary": "2:EUR,5:EUR"
+                  }
+                }
+              }
+  - name: B
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orderById(id: ID!): Order @lookup @internal
+      }
+
+      type Order @key(fields: "id") {
+        items: [OrderItem!]!
+        id: ID! @shareable
+      }
+
+      type OrderItem {
+        weight: Int!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_925f3d4a_3($__fusion_3_id: ID!) {
+              orderById(id: $__fusion_3_id) {
+                items {
+                  weight
+                }
+              }
+            }
+          variables: |
+            {
+              "__fusion_3_id": "1"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "orderById": {
+                    "items": [
+                      {
+                        "weight": 2
+                      },
+                      {
+                        "weight": 5
+                      }
+                    ]
+                  }
+                }
+              }
+operationPlan:
+  id: 4b95f8ab65332ee35e4e722ab362bf1c97d4cb8a31e942b076403164877d9c9a
+  operation:
+    - document: |
+        {
+          tenant {
+            currency(region: "EU")
+            users {
+              orders {
+                shippingSummary
+                id @fusion__requirement
+                items @fusion__requirement {
+                  weight @fusion__requirement
+                }
+              }
+            }
+            fusion__requirement_currency_0: currency @fusion__requirement
+          }
+        }
+      kind: Query
+      id: fc72c539bae3d4da91043803c0355ad7
+      hash: 925f3d4a87a711d7de29f4c67697eb46
+      shortHash: 925f3d4a
+  searchSpace: 1
+  expandedNodes: 3
+  nodes:
+    - id: 1
+      type: Operation
+      schema: A
+      operation:
+        name: Op_925f3d4a_1
+        kind: Query
+        document: |
+          query Op_925f3d4a_1 {
+            tenant {
+              currency(region: "EU")
+              users {
+                orders {
+                  id
+                }
+              }
+              fusion__requirement_currency_0: currency
+            }
+          }
+        hash: 9f4ad3f9eb5b791c0a6d2081fd082c5a3cb8e69543913a14577b14ee3e8cf170
+        shortHash: 9f4ad3f9
+        xxHash: 16145805917126696565
+      resultSelectionSet: >-
+        { tenant }
+    - id: 2
+      type: Operation
+      schema: A
+      operation:
+        name: Op_925f3d4a_2
+        kind: Query
+        document: |
+          query Op_925f3d4a_2($__fusion_1_lines: [LineInput!]!, $__fusion_2_id: ID!) {
+            orderById(id: $__fusion_2_id) {
+              shippingSummary(lines: $__fusion_1_lines)
+            }
+          }
+        hash: 5d7662406cb010f37d2b986e1629a849242af810c73a192be2ea58190f6ffd39
+        shortHash: 5d766240
+        xxHash: 2335824882126290233
+      lookupTypeName: Order
+      resultSelectionSet: >-
+        { shippingSummary }
+      source: $.orderById
+      target: $.tenant.users.orders
+      requirements:
+        - name: __fusion_1_lines
+          type: "[LineInput!]!"
+          path: $.tenant.users.orders
+          selectionMap: >-
+            items[{
+              weight: weight
+              currency: $tenant.fusion__requirement_currency_0
+            }]
+          contextRoots:
+            - name: tenant
+              path: $.tenant
+        - name: __fusion_2_id
+          type: ID!
+          path: $.tenant.users.orders
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+        - id: 3
+    - id: 3
+      type: Operation
+      schema: B
+      operation:
+        name: Op_925f3d4a_3
+        kind: Query
+        document: |
+          query Op_925f3d4a_3($__fusion_3_id: ID!) {
+            orderById(id: $__fusion_3_id) {
+              items {
+                weight
+              }
+            }
+          }
+        hash: dc5114cc12cf01b31c934fec0b1202150270ed38d052b458d26ab5a2dc50fccc
+        shortHash: dc5114cc
+        xxHash: 5724995186338154128
+      lookupTypeName: Order
+      resultSelectionSet: >-
+        { items }
+      source: $.orderById
+      target: $.tenant.users.orders
+      requirements:
+        - name: __fusion_3_id
+          type: ID!
+          path: $.tenant.users.orders
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1

@@ -46,7 +46,7 @@ public sealed class OutboxServiceRegistrationTests
 
         // act
         var exception = Assert.Throws<InvalidOperationException>(
-            provider.GetRequiredService<PostgresOutboxProcessor>);
+            () => provider.GetRequiredKeyedService<PostgresOutboxProcessor>(typeof(TestDbContext)));
 
         // assert
         Assert.Equal(
@@ -101,16 +101,20 @@ public sealed class OutboxServiceRegistrationTests
     }
 
     [Fact]
-    public async Task UsePostgresOutbox_Should_RegisterProcessor_When_Called()
+    public async Task UsePostgresOutbox_Should_RegisterKeyedSingletonProcessor_When_Called()
     {
-        // Arrange
+        // arrange
         await using var provider = BuildProvider();
+        await using var scope = provider.CreateAsyncScope();
 
-        // Act
-        var processor = provider.GetService<PostgresOutboxProcessor>();
+        // act
+        var processor = provider.GetRequiredKeyedService<PostgresOutboxProcessor>(typeof(TestDbContext));
 
-        // Assert
-        Assert.NotNull(processor);
+        // assert
+        Assert.Same(
+            processor,
+            scope.ServiceProvider.GetRequiredKeyedService<PostgresOutboxProcessor>(typeof(TestDbContext)));
+        Assert.Null(provider.GetService<PostgresOutboxProcessor>());
     }
 
     [Fact]
@@ -139,11 +143,6 @@ public sealed class OutboxServiceRegistrationTests
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddDbContext<TestDbContext>(o => o.UseTestNpgsql(ConnectionString));
-
-        // Use a resilient signal to prevent ObjectDisposedException when
-        // EF Core shares the internal service provider (and interceptors)
-        // across test classes via ShouldUseSameServiceProvider.
-        services.AddSingleton<IOutboxSignal, ResilientOutboxSignal>();
 
         var builder = services.AddMessageBus();
         builder.AddEntityFramework<TestDbContext>(ef => ef.UsePostgresOutbox());

@@ -1,0 +1,156 @@
+id: 2eefc162001df9e1a3da553ed194ba254143aec0a8c97d210a44672579cd1e20
+operation:
+  - document: |
+      {
+        users {
+          transactions {
+            amount
+            id @fusion__requirement
+          }
+          account {
+            transactions {
+              amount
+              id @fusion__requirement
+            }
+          }
+          userCurrency @fusion__requirement {
+            isoCode @fusion__requirement
+          }
+          id @fusion__requirement
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 5
+nodes:
+  - id: 1
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          users {
+            transactions {
+              id
+            }
+            userCurrency {
+              isoCode
+            }
+            id
+          }
+        }
+      hash: a237bf6b231d9f9454294351fe41b23a6be981131adbdb8853a550e5096f8b1c
+      shortHash: a237bf6b
+      xxHash: 5371343939230412425
+    resultSelectionSet: >-
+      { users }
+  - id: 2
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_currency: String!, $__fusion_2_id: ID!) {
+          transactionById(id: $__fusion_2_id) {
+            amount(currency: $__fusion_1_currency)
+          }
+        }
+      hash: e19554eec8cd30be428164f2ae091f897e0ac3cef1b8a62536a9a48d1e39848f
+      shortHash: e19554ee
+      xxHash: 11728288064891379093
+    lookupTypeName: Transaction
+    resultSelectionSet: >-
+      { amount }
+    source: $.transactionById
+    target: $.users.transactions
+    requirements:
+      - name: __fusion_1_currency
+        type: String!
+        path: $.users.transactions
+        selectionMap: >-
+          $userContext.userCurrency.isoCode
+        contextRoots:
+          - name: userContext
+            path: $.users
+      - name: __fusion_2_id
+        type: ID!
+        path: $.users.transactions
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+  - id: 3
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3($__fusion_3_id: ID!) {
+          userById(id: $__fusion_3_id) {
+            account {
+              transactions {
+                id
+              }
+            }
+          }
+        }
+      hash: 12ed2ce89e07668538af85f3b35d423885f5f946150df70e4933a92314033601
+      shortHash: 12ed2ce8
+      xxHash: 2328454970391032650
+    lookupTypeName: User
+    resultSelectionSet: >-
+      { account }
+    source: $.userById
+    target: $.users
+    requirements:
+      - name: __fusion_3_id
+        type: ID!
+        path: $.users
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+  - id: 5
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_5
+      kind: Query
+      document: |
+        query Op_123456789101112_5($__fusion_5_currency: String!, $__fusion_6_id: ID!) {
+          transactionById(id: $__fusion_6_id) {
+            amount(currency: $__fusion_5_currency)
+          }
+        }
+      hash: 939901c0e555337766e915729049ef9877f6d98c533822af258688549ccec19e
+      shortHash: 939901c0
+      xxHash: 10154691086304526625
+    lookupTypeName: Transaction
+    resultSelectionSet: >-
+      { amount }
+    source: $.transactionById
+    target: $.users.account.transactions
+    requirements:
+      - name: __fusion_5_currency
+        type: String!
+        path: $.users.account.transactions
+        selectionMap: >-
+          $userContext.userCurrency.isoCode
+        contextRoots:
+          - name: userContext
+            path: $.users
+      - name: __fusion_6_id
+        type: ID!
+        path: $.users.account.transactions
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+      - id: 3

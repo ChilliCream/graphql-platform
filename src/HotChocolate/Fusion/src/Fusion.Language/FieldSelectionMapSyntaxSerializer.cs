@@ -6,6 +6,8 @@ namespace HotChocolate.Fusion.Language;
 internal class FieldSelectionMapSyntaxSerializer(SyntaxSerializerOptions options)
     : FieldSelectionMapSyntaxVisitor<ISyntaxWriter>
 {
+    private const string HexDigits = "0123456789ABCDEF";
+
     public void Serialize(IFieldSelectionMapSyntaxNode node, ISyntaxWriter writer)
     {
         Visit(node, writer);
@@ -209,44 +211,125 @@ internal class FieldSelectionMapSyntaxSerializer(SyntaxSerializerOptions options
         StringValueNode node,
         ISyntaxWriter writer)
     {
-        if (node.Block)
+        // Mirrors SyntaxWriterExtensions.WriteStringValue in HotChocolate.Language.
+        if (node.Block && CanPrintAsBlockString(node.Value, out var firstLineOnOpeningLine))
         {
-            // Block strings are printed in HotChocolate's multi-line triple-quote layout so the
-            // two serializers stay in sync. The layout uses real newlines even in compact mode.
-            var lines = node.Value
-                .Replace("\"\"\"", "\\\"\"\"")
-                .Replace("\r", string.Empty)
-                .Split('\n');
-
-            if (lines.Length == 1)
-            {
-                lines[0] = lines[0].Trim();
-            }
-
-            writer.Write("\"\"\"");
-
-            foreach (var line in lines)
-            {
-                writer.WriteLine();
-                writer.WriteIndent();
-                writer.Write(line);
-            }
-
-            writer.WriteLine();
-            writer.WriteIndent();
-            writer.Write("\"\"\"");
+            WriteBlockString(node.Value, firstLineOnOpeningLine, writer);
         }
         else
         {
-            // A regular string is printed in its canonical double-quoted form with escape
-            // sequences. The escaping mirrors HotChocolate's WriteEscapeCharacter so both stay
-            // in sync.
             writer.Write(Quote);
             WriteEscapedString(node.Value, writer);
             writer.Write(Quote);
         }
 
         return Skip;
+    }
+
+    private static bool CanPrintAsBlockString(string value, out bool firstLineOnOpeningLine)
+    {
+        firstLineOnOpeningLine = false;
+
+        if (value.Length == 0)
+        {
+            return true;
+        }
+
+        var isSingleLine = true;
+        var isBlankLine = true;
+        var hasIndent = false;
+        var hasUnindentedLine = false;
+
+        foreach (var c in value)
+        {
+            switch (c)
+            {
+                case LineFeed:
+                    if (isSingleLine && isBlankLine)
+                    {
+                        return false;
+                    }
+
+                    isSingleLine = false;
+                    isBlankLine = true;
+                    hasIndent = false;
+                    break;
+
+                case Space:
+                case HorizontalTab:
+                    hasIndent |= isBlankLine;
+                    break;
+
+                default:
+                    if (c.IsControlCharacter())
+                    {
+                        return false;
+                    }
+
+                    hasUnindentedLine |= isBlankLine && !hasIndent;
+                    isBlankLine = false;
+                    break;
+            }
+        }
+
+        if (isBlankLine)
+        {
+            return false;
+        }
+
+        if (hasUnindentedLine)
+        {
+            return true;
+        }
+
+        firstLineOnOpeningLine = isSingleLine;
+        return isSingleLine;
+    }
+
+    private static void WriteBlockString(
+        string value,
+        bool firstLineOnOpeningLine,
+        ISyntaxWriter writer)
+    {
+        writer.Write("\"\"\"");
+
+        if (!firstLineOnOpeningLine)
+        {
+            writer.WriteLine();
+            writer.WriteIndent();
+        }
+
+        for (var i = 0; i < value.Length; i++)
+        {
+            var c = value[i];
+
+            if (c == LineFeed)
+            {
+                writer.WriteLine();
+                writer.WriteIndent();
+            }
+            else if (c == Quote
+                && i + 2 < value.Length
+                && value[i + 1] == Quote
+                && value[i + 2] == Quote)
+            {
+                writer.Write("\\\"\"\"");
+                i += 2;
+            }
+            else
+            {
+                writer.Write(c);
+            }
+        }
+
+        // A closing delimiter right after a quote or a backslash would be read as part of the value.
+        if (!firstLineOnOpeningLine || value[^1] is Quote or Backslash)
+        {
+            writer.WriteLine();
+            writer.WriteIndent();
+        }
+
+        writer.Write("\"\"\"");
     }
 
     private static void WriteEscapedString(string value, ISyntaxWriter writer)
@@ -291,7 +374,16 @@ internal class FieldSelectionMapSyntaxSerializer(SyntaxSerializerOptions options
                     break;
 
                 default:
-                    writer.Write(c);
+                    if (c.IsControlCharacter())
+                    {
+                        writer.Write("\\u00");
+                        writer.Write(HexDigits[c >> 4]);
+                        writer.Write(HexDigits[c & 0xF]);
+                    }
+                    else
+                    {
+                        writer.Write(c);
+                    }
                     break;
             }
         }

@@ -1,0 +1,94 @@
+id: 838d237399345e3b39a0f47d50bbe9c77ab434183899683c1a0fd783f36776ee
+operation:
+  - document: |
+      {
+        reviews {
+          product {
+            price
+            id @fusion__requirement
+          }
+        }
+        tenantSettings @fusion__requirement {
+          currency @fusion__requirement
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 3
+nodes:
+  - id: 1
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          reviews {
+            product {
+              id
+            }
+          }
+        }
+      hash: 0c19e636207cb6869df198b404889d47e0461df207e86ef4c815f148e20b946b
+      shortHash: 0c19e636
+      xxHash: 3740484883593744910
+    resultSelectionSet: >-
+      { reviews }
+  - id: 3
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3($__fusion_2_currency: String!, $__fusion_3_id: ID!) {
+          productById(id: $__fusion_3_id) {
+            price(currency: $__fusion_2_currency)
+          }
+        }
+      hash: 1b5bf822e0f544459fb04f123e9b8fbba1428f26ef6a04c1081585c3d0a1a576
+      shortHash: 1b5bf822
+      xxHash: 1238628108441807246
+    lookupTypeName: Product
+    resultSelectionSet: >-
+      { price }
+    source: $.productById
+    target: $.reviews.product
+    requirements:
+      - name: __fusion_2_currency
+        type: String!
+        path: $.reviews.product
+        selectionMap: >-
+          $tenant.tenantSettings.currency
+        contextRoots:
+          - name: tenant
+            path: $
+      - name: __fusion_3_id
+        type: ID!
+        path: $.reviews.product
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+      - id: 4
+  - id: 4
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_4
+      kind: Query
+      document: |
+        query Op_123456789101112_4 {
+          tenantSettings {
+            currency
+          }
+        }
+      hash: 88f599b4e30d7b1a513b85eaba2a363bf2b403bf51ed7668ed97e10e69f1d165
+      shortHash: 88f599b4
+      xxHash: 13891474589306712692
+    resultSelectionSet: >-
+      { tenantSettings }

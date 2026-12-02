@@ -1,5 +1,7 @@
 using System.Buffers;
 using System.Collections.Immutable;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
 using HotChocolate.Execution;
 using HotChocolate.Fusion.Execution.ApolloFederation;
 using HotChocolate.Fusion.Execution.Clients;
@@ -29,6 +31,7 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
     private readonly ApolloEntityLookup[] _lookups;
     private readonly OperationResultShape?[] _resultShapes;
     private readonly string _schemaName;
+    private readonly bool _hasContextRequirements;
 
     private ApolloOperationBatchExecutionNode(
         int id,
@@ -63,6 +66,7 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
                 schema);
 
             _lookups[i] = lookup with { RepresentationShape = representationShape };
+            _hasContextRequirements |= HasContextRequirements(operations[i]);
         }
     }
 
@@ -141,7 +145,9 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
         OperationPlanContext context,
         CancellationToken cancellationToken = default)
     {
-        if (_operations.Length == 1)
+        // An operation that reads from contexts sends one request per group of entities that
+        // share their context values, so it takes the batch path even when it is alone.
+        if (_operations.Length == 1 && !_hasContextRequirements)
         {
             return ExecuteSingleAsync(context, cancellationToken);
         }
@@ -315,7 +321,7 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
         var requestBuilder = ImmutableArray.CreateBuilder<SourceSchemaClientRequest>(_operations.Length);
         var operationByIndex = ArrayPool<OperationDefinition>.Shared.Rent(_operations.Length);
         var representationByIndex = ArrayPool<RepresentationValue>.Shared.Rent(_operations.Length);
-        var receivedResults = ArrayPool<bool>.Shared.Rent(_operations.Length);
+        bool[]? receivedResults = null;
         var operationCount = 0;
         var reusedOperationCount = 0;
 
@@ -325,8 +331,8 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
                 context,
                 schemaName,
                 requestBuilder,
-                operationByIndex,
-                representationByIndex,
+                ref operationByIndex,
+                ref representationByIndex,
                 out reusedOperationCount);
 
             if (operationCount == 0)
@@ -337,10 +343,23 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
 
             var requests = requestBuilder.DrainToImmutable();
 
+            if (_hasContextRequirements && context.CollectTelemetry)
+            {
+                var variableValueSets = new VariableValues[requests.Length];
+
+                for (var i = 0; i < variableValueSets.Length; i++)
+                {
+                    variableValueSets[i] = requests[i].Variables[0];
+                }
+
+                context.TrackVariableValueSets(this, ImmutableCollectionsMarshal.AsImmutableArray(variableValueSets));
+            }
+
             // Obtain a transport client for the source schema and stream the batch
             // response. As each individual result arrives, we queue its merge for
             // the executor loop so downstream nodes can consume the data after completion.
             var client = context.GetClient(schemaName, requests[0].OperationType);
+            receivedResults = ArrayPool<bool>.Shared.Rent(operationCount);
             receivedResults.AsSpan(0, operationCount).Clear();
 
             var sink = new EntityBatchResultSink(
@@ -451,7 +470,11 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
             representationByIndex.AsSpan(0, operationCount).Clear();
             ArrayPool<OperationDefinition>.Shared.Return(operationByIndex);
             ArrayPool<RepresentationValue>.Shared.Return(representationByIndex);
-            ArrayPool<bool>.Shared.Return(receivedResults);
+
+            if (receivedResults is not null)
+            {
+                ArrayPool<bool>.Shared.Return(receivedResults);
+            }
         }
     }
 
@@ -459,8 +482,8 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
         OperationPlanContext context,
         string schemaName,
         ImmutableArray<SourceSchemaClientRequest>.Builder requestBuilder,
-        OperationDefinition[] operationByIndex,
-        RepresentationValue[] representationByIndex,
+        ref OperationDefinition[] operationByIndex,
+        ref RepresentationValue[] representationByIndex,
         out int reusedOperationCount)
     {
         var operationCount = 0;
@@ -480,6 +503,35 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
             if (HasSkippedDependencies(context, operation))
             {
                 context.TrackSkippedDefinition(this, operation);
+                continue;
+            }
+
+            if (_hasContextRequirements && HasContextRequirements(operation))
+            {
+                // A lookup that reads a context is never reused, so the planner assigns it no candidates.
+                Debug.Assert(
+                    context.GetEntityReuseCandidates(operation.Id) is null,
+                    "A lookup that reads a context must not have entity reuse candidates.");
+
+                var groups = CreateContextRepresentationVariableValues(context, operation, lookup);
+
+                if (groups.IsEmpty)
+                {
+                    context.TrackSkippedDefinition(this, operation);
+                    continue;
+                }
+
+                // Every group of entities that share their context values is its own request.
+                foreach (var group in groups)
+                {
+                    requestBuilder.Add(CreateContextGroupRequest(schemaName, lookup, i, group));
+                    EnsureCapacity(ref operationByIndex, operationCount + 1, operationCount);
+                    EnsureCapacity(ref representationByIndex, operationCount + 1, operationCount);
+                    operationByIndex[operationCount] = operation;
+                    representationByIndex[operationCount] = group;
+                    operationCount++;
+                }
+
                 continue;
             }
 
@@ -520,12 +572,49 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
                 ResultShape = GetResultShape(i)
             });
 
+            // The groups of an operation that reads from contexts can exceed the rented length.
+            EnsureCapacity(ref operationByIndex, operationCount + 1, operationCount);
+            EnsureCapacity(ref representationByIndex, operationCount + 1, operationCount);
             operationByIndex[operationCount] = operation;
             representationByIndex[operationCount] = representation;
             operationCount++;
         }
 
         return operationCount;
+    }
+
+    private SourceSchemaClientRequest CreateContextGroupRequest(
+        string schemaName,
+        ApolloEntityLookup lookup,
+        int lookupIndex,
+        RepresentationValue representation)
+        => new()
+        {
+            Node = this,
+            SchemaName = schemaName,
+            OperationType = lookup.Operation.Type,
+            OperationSourceText = lookup.Operation,
+            OperationDocument = lookup.OperationDocument,
+            LookupTypeName = lookup.EntityTypeName,
+
+            // The combined representations object must be the request's single
+            // variable set so the request is routed as a single operation.
+            Variables = [new VariableValues(CompactPath.Root, representation.Value)],
+            RequiresFileUpload = false,
+            ResultShape = GetResultShape(lookupIndex)
+        };
+
+    private static void EnsureCapacity<T>(ref T[] array, int capacity, int count)
+    {
+        if (array.Length >= capacity)
+        {
+            return;
+        }
+
+        var larger = ArrayPool<T>.Shared.Rent(capacity);
+        array.AsSpan(0, count).CopyTo(larger);
+        ArrayPool<T>.Shared.Return(array, clearArray: true);
+        array = larger;
     }
 
     private OperationResultShape GetResultShape(int lookupIndex)
@@ -673,6 +762,47 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
             default:
                 throw ThrowHelper.UnknownOperationDefinition(operation.GetType());
         }
+    }
+
+    private static ImmutableArray<RepresentationValue> CreateContextRepresentationVariableValues(
+        OperationPlanContext context,
+        OperationDefinition operation,
+        ApolloEntityLookup lookup)
+    {
+        switch (operation)
+        {
+            case SingleOperationDefinition single:
+                return context.CreateRepresentationVariableValues(
+                    [single.Target],
+                    single.ForwardedVariables,
+                    single.Requirements,
+                    lookup.RepresentationShape,
+                    lookup.EntityTypeName);
+
+            case BatchOperationDefinition batch:
+                return context.CreateRepresentationVariableValues(
+                    batch.Targets,
+                    batch.ForwardedVariables,
+                    batch.Requirements,
+                    lookup.RepresentationShape,
+                    lookup.EntityTypeName);
+
+            default:
+                throw ThrowHelper.UnknownOperationDefinition(operation.GetType());
+        }
+    }
+
+    private static bool HasContextRequirements(OperationDefinition operation)
+    {
+        foreach (var requirement in operation.Requirements)
+        {
+            if (!requirement.ContextRoots.IsDefaultOrEmpty)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static SelectionPath GetPrimaryTarget(OperationDefinition operation)

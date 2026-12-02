@@ -738,6 +738,9 @@
   <data name="SatisfiabilityValidator_ContextFieldNotRequirementSource" xml:space="preserve">
     <value>The field '{0}' in schema '{1}' reads from a context and cannot supply data for a requirement or a lookup key.</value>
   </data>
+  <data name="SatisfiabilityValidator_ContextNoAlternative" xml:space="preserve">
+    <value>The field '{0}' in schema '{1}' needs a value for the argument '{2}', but no alternative of '{3}' applies to the context values on this path ({4}).</value>
+  </data>
   <data name="SatisfiabilityValidator_ContextNoLookup" xml:space="preserve">
     <value>The field '{0}' in schema '{1}' reads from a context and needs a lookup for type '{2}' in schema '{1}'.</value>
   </data>

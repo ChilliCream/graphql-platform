@@ -229,6 +229,7 @@ internal sealed class EntityReuseCandidateMap
             var requirement = requirements[i];
 
             if (requirement.InternalAlias is not null
+                || !requirement.ContextRoots.IsDefaultOrEmpty
                 || !FetchResultStore.TryGetSimpleRequirementFieldName(requirement, out var fieldName))
             {
                 return false;

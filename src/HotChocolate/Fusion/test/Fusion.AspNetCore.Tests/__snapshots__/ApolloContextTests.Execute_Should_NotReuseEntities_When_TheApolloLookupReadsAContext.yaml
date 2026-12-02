@@ -1,0 +1,716 @@
+title: Execute_Should_NotReuseEntities_When_TheApolloLookupReadsAContext
+request:
+  document: |
+    {
+      users {
+        transactions {
+          id
+          currencyCode
+          amountInUserCurrency
+          related {
+            id
+            currencyCode
+            amountInUserCurrency
+          }
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "users": [
+          {
+            "transactions": [
+              {
+                "id": "1",
+                "currencyCode": "booked",
+                "amountInUserCurrency": 100,
+                "related": {
+                  "id": "1",
+                  "currencyCode": "booked",
+                  "amountInUserCurrency": 100
+                }
+              },
+              {
+                "id": "2",
+                "currencyCode": "booked",
+                "amountInUserCurrency": 200,
+                "related": {
+                  "id": "2",
+                  "currencyCode": "booked",
+                  "amountInUserCurrency": 200
+                }
+              }
+            ]
+          },
+          {
+            "transactions": [
+              {
+                "id": "3",
+                "currencyCode": "booked",
+                "amountInUserCurrency": 600,
+                "related": {
+                  "id": "3",
+                  "currencyCode": "booked",
+                  "amountInUserCurrency": 600
+                }
+              },
+              {
+                "id": "4",
+                "currencyCode": "booked",
+                "amountInUserCurrency": 800,
+                "related": {
+                  "id": "4",
+                  "currencyCode": "booked",
+                  "amountInUserCurrency": 800
+                }
+              }
+            ]
+          },
+          {
+            "transactions": [
+              {
+                "id": "5",
+                "currencyCode": "booked",
+                "amountInUserCurrency": 500,
+                "related": {
+                  "id": "5",
+                  "currencyCode": "booked",
+                  "amountInUserCurrency": 500
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+sourceSchemas:
+  - name: users
+    schema: |
+      schema
+        @link(
+          url: "https://specs.apollo.dev/federation/v2.6"
+          import: ["@key", "@tag", "FieldSet"]
+        ) {
+        query: Query
+      }
+
+      type Query {
+        users: [User!]!
+        _service: _Service!
+        _entities(representations: [_Any!]!): [_Entity]!
+      }
+
+      "This type provides a field named sdl: String! which exposes the SDL of the service's schema. This SDL (schema definition language) is a printed version of the service's schema including the annotations of federation directives. This SDL does not include the additions of the federation spec."
+      type _Service {
+        sdl: String!
+      }
+
+      type Transaction @key(fields: "id") {
+        id: ID!
+        currencyCode: String!
+      }
+
+      type User @key(fields: "id") {
+        id: ID!
+        currencyCode: String!
+        transactions: [Transaction!]!
+      }
+
+      "Union of all types that key directive applied. This information is needed by the Apollo federation gateway."
+      union _Entity = User | Transaction
+
+      "Defines the possible serialization types for GraphQL scalar values."
+      enum ScalarSerializationType {
+        "The scalar serializes to a string value."
+        STRING
+        "The scalar serializes to a boolean value."
+        BOOLEAN
+        "The scalar serializes to an integer value."
+        INT
+        "The scalar serializes to a floating-point value."
+        FLOAT
+        "The scalar serializes to an object value."
+        OBJECT
+        "The scalar serializes to a list value."
+        LIST
+      }
+
+      "The _Any scalar is used to pass representations of entities from external services into the root _entities field for execution. Validation of the _Any scalar is done by matching the __typename and @external fields defined in the schema."
+      scalar _Any @serializeAs(type: OBJECT)
+
+      "Scalar representing a set of fields."
+      scalar FieldSet @serializeAs(type: STRING)
+
+      "Links definitions within the document to external schemas."
+      directive @link(
+        "Gets imported specification url."
+        url: String!
+        "Gets optional list of imported element names."
+        import: [String!]
+      ) repeatable on SCHEMA
+
+      directive @serializeAs(
+        "The primitive type a scalar is serialized to."
+        type: [ScalarSerializationType!]!
+        "The ECMA-262 regex pattern that the serialized scalar value conforms to."
+        pattern: String
+      ) on SCALAR
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_359e6510_1 {
+              users {
+                transactions {
+                  id
+                  currencyCode
+                }
+                currencyCode
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "users": [
+                    {
+                      "transactions": [
+                        {
+                          "id": "1",
+                          "currencyCode": "booked"
+                        },
+                        {
+                          "id": "2",
+                          "currencyCode": "booked"
+                        }
+                      ],
+                      "currencyCode": "USD"
+                    },
+                    {
+                      "transactions": [
+                        {
+                          "id": "3",
+                          "currencyCode": "booked"
+                        },
+                        {
+                          "id": "4",
+                          "currencyCode": "booked"
+                        }
+                      ],
+                      "currencyCode": "EUR"
+                    },
+                    {
+                      "transactions": [
+                        {
+                          "id": "5",
+                          "currencyCode": "booked"
+                        }
+                      ],
+                      "currencyCode": "USD"
+                    }
+                  ]
+                }
+              }
+  - name: amounts
+    schema: |
+      schema
+        @link(
+          url: "https://specs.apollo.dev/federation/v2.6"
+          import: ["@external", "@key", "@tag", "FieldSet"]
+        ) {
+        query: Query
+      }
+
+      type Query {
+        _service: _Service!
+        _entities(representations: [_Any!]!): [_Entity]!
+      }
+
+      "This type provides a field named sdl: String! which exposes the SDL of the service's schema. This SDL (schema definition language) is a printed version of the service's schema including the annotations of federation directives. This SDL does not include the additions of the federation spec."
+      type _Service {
+        sdl: String!
+      }
+
+      type Transaction @key(fields: "id") {
+        id: ID!
+        amountInUserCurrency(
+          currencyCode: String @fromContext(field: "$userContext { currencyCode }")
+        ): Float!
+        related: Transaction!
+      }
+
+      type User @key(fields: "id") @context(name: "userContext") {
+        id: ID!
+        currencyCode: String! @external
+      }
+
+      "Union of all types that key directive applied. This information is needed by the Apollo federation gateway."
+      union _Entity = User | Transaction
+
+      "Defines the possible serialization types for GraphQL scalar values."
+      enum ScalarSerializationType {
+        "The scalar serializes to a string value."
+        STRING
+        "The scalar serializes to a boolean value."
+        BOOLEAN
+        "The scalar serializes to an integer value."
+        INT
+        "The scalar serializes to a floating-point value."
+        FLOAT
+        "The scalar serializes to an object value."
+        OBJECT
+        "The scalar serializes to a list value."
+        LIST
+      }
+
+      "The _Any scalar is used to pass representations of entities from external services into the root _entities field for execution. Validation of the _Any scalar is done by matching the __typename and @external fields defined in the schema."
+      scalar _Any @serializeAs(type: OBJECT)
+
+      "Scalar representing a set of fields."
+      scalar FieldSet @serializeAs(type: STRING)
+
+      directive @fromContext(field: String!) on ARGUMENT_DEFINITION
+
+      "Links definitions within the document to external schemas."
+      directive @link(
+        "Gets imported specification url."
+        url: String!
+        "Gets optional list of imported element names."
+        import: [String!]
+      ) repeatable on SCHEMA
+
+      directive @serializeAs(
+        "The primitive type a scalar is serialized to."
+        type: [ScalarSerializationType!]!
+        "The ECMA-262 regex pattern that the serialized scalar value conforms to."
+        pattern: String
+      ) on SCALAR
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          kind: OperationBatch
+          items:
+            - document: |
+                query($representations: [_Any!]!, $__fusion_2_currencyCode: String) {
+                  _entities(representations: $representations) {
+                    ... on Transaction {
+                      amountInUserCurrency(currencyCode: $__fusion_2_currencyCode)
+                    }
+                  }
+                }
+              variables: |
+                {
+                  "representations": [
+                    {
+                      "__typename": "Transaction",
+                      "id": "1"
+                    },
+                    {
+                      "__typename": "Transaction",
+                      "id": "2"
+                    },
+                    {
+                      "__typename": "Transaction",
+                      "id": "5"
+                    }
+                  ],
+                  "__fusion_2_currencyCode": "USD"
+                }
+            - document: |
+                query($representations: [_Any!]!, $__fusion_2_currencyCode: String) {
+                  _entities(representations: $representations) {
+                    ... on Transaction {
+                      amountInUserCurrency(currencyCode: $__fusion_2_currencyCode)
+                    }
+                  }
+                }
+              variables: |
+                {
+                  "representations": [
+                    {
+                      "__typename": "Transaction",
+                      "id": "3"
+                    },
+                    {
+                      "__typename": "Transaction",
+                      "id": "4"
+                    }
+                  ],
+                  "__fusion_2_currencyCode": "EUR"
+                }
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "_entities": [
+                    {
+                      "amountInUserCurrency": 100
+                    },
+                    {
+                      "amountInUserCurrency": 200
+                    },
+                    {
+                      "amountInUserCurrency": 500
+                    }
+                  ]
+                }
+              }
+            - |
+              {
+                "data": {
+                  "_entities": [
+                    {
+                      "amountInUserCurrency": 600
+                    },
+                    {
+                      "amountInUserCurrency": 800
+                    }
+                  ]
+                }
+              }
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          kind: OperationBatch
+          items:
+            - document: |
+                query($representations: [_Any!]!) {
+                  _entities(representations: $representations) {
+                    ... on Transaction {
+                      related {
+                        id
+                      }
+                    }
+                  }
+                }
+              variables: |
+                {
+                  "representations": [
+                    {
+                      "__typename": "Transaction",
+                      "id": "1"
+                    },
+                    {
+                      "__typename": "Transaction",
+                      "id": "2"
+                    },
+                    {
+                      "__typename": "Transaction",
+                      "id": "3"
+                    },
+                    {
+                      "__typename": "Transaction",
+                      "id": "4"
+                    },
+                    {
+                      "__typename": "Transaction",
+                      "id": "5"
+                    }
+                  ]
+                }
+            - document: |
+                query($representations: [_Any!]!, $__fusion_4_currencyCode: String) {
+                  _entities(representations: $representations) {
+                    ... on Transaction {
+                      amountInUserCurrency(currencyCode: $__fusion_4_currencyCode)
+                    }
+                  }
+                }
+              variables: |
+                {
+                  "representations": [
+                    {
+                      "__typename": "Transaction",
+                      "id": "1"
+                    },
+                    {
+                      "__typename": "Transaction",
+                      "id": "2"
+                    },
+                    {
+                      "__typename": "Transaction",
+                      "id": "5"
+                    }
+                  ],
+                  "__fusion_4_currencyCode": "USD"
+                }
+            - document: |
+                query($representations: [_Any!]!, $__fusion_4_currencyCode: String) {
+                  _entities(representations: $representations) {
+                    ... on Transaction {
+                      amountInUserCurrency(currencyCode: $__fusion_4_currencyCode)
+                    }
+                  }
+                }
+              variables: |
+                {
+                  "representations": [
+                    {
+                      "__typename": "Transaction",
+                      "id": "3"
+                    },
+                    {
+                      "__typename": "Transaction",
+                      "id": "4"
+                    }
+                  ],
+                  "__fusion_4_currencyCode": "EUR"
+                }
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "_entities": [
+                    {
+                      "related": {
+                        "id": "1"
+                      }
+                    },
+                    {
+                      "related": {
+                        "id": "2"
+                      }
+                    },
+                    {
+                      "related": {
+                        "id": "3"
+                      }
+                    },
+                    {
+                      "related": {
+                        "id": "4"
+                      }
+                    },
+                    {
+                      "related": {
+                        "id": "5"
+                      }
+                    }
+                  ]
+                }
+              }
+            - |
+              {
+                "data": {
+                  "_entities": [
+                    {
+                      "amountInUserCurrency": 100
+                    },
+                    {
+                      "amountInUserCurrency": 200
+                    },
+                    {
+                      "amountInUserCurrency": 500
+                    }
+                  ]
+                }
+              }
+            - |
+              {
+                "data": {
+                  "_entities": [
+                    {
+                      "amountInUserCurrency": 600
+                    },
+                    {
+                      "amountInUserCurrency": 800
+                    }
+                  ]
+                }
+              }
+operationPlan:
+  id: 0a9bcc208bc2f4a70fe5609243460114b921fbffb804ceeceebf71a35d6442bf
+  operation:
+    - document: |
+        {
+          users {
+            transactions {
+              id
+              id @fusion__requirement
+              currencyCode
+              amountInUserCurrency
+              related {
+                id
+                id @fusion__requirement
+                currencyCode
+                amountInUserCurrency
+              }
+            }
+            currencyCode @fusion__requirement
+          }
+        }
+      kind: Query
+      id: 91ae2ea764fb188abaa6167af153a0bf
+      hash: 359e65109ef8e44c5df121397fc8db8b
+      shortHash: "359e6510"
+  searchSpace: 1
+  expandedNodes: 3
+  nodes:
+    - id: 1
+      type: Operation
+      schema: users
+      operation:
+        name: Op_359e6510_1
+        kind: Query
+        document: |
+          query Op_359e6510_1 {
+            users {
+              transactions {
+                id
+                currencyCode
+              }
+              currencyCode
+            }
+          }
+        hash: 98576cdffab9f5597a1d4d1ff61570598a293412a839d5afbbbc737affdf406b
+        shortHash: 98576cdf
+        xxHash: 3513920854513340920
+      resultSelectionSet: >-
+        { users }
+    - id: 3
+      type: ApolloOperation
+      schema: amounts
+      operation:
+        name: Op_359e6510_3
+        kind: Query
+        document: |
+          query($representations: [_Any!]!, $__fusion_2_currencyCode: String) {
+            _entities(representations: $representations) {
+              ... on Transaction {
+                amountInUserCurrency(currencyCode: $__fusion_2_currencyCode)
+              }
+            }
+          }
+        hash: f072d10f772ad0c47047da2d93ee27cdd7cd0c45ad8ebb80d30ac2711989ac79
+        shortHash: f072d10f
+        xxHash: 92709888536960349
+      entityType: Transaction
+      resultSelectionSet: >-
+        { amountInUserCurrency }
+      source: $._entities
+      target: $.users.transactions.related
+      requirements:
+        - name: __fusion_2_currencyCode
+          type: String
+          path: $.users.transactions.related
+          selectionMap: >-
+            $userContext.currencyCode
+          contextRoots:
+            - name: userContext
+              path: $.users
+        - name: __fusion_3_id
+          type: ID!
+          path: $.users.transactions.related
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+        - id: 6
+    - id: 5
+      type: ApolloOperation
+      schema: users
+      operation:
+        name: Op_359e6510_5
+        kind: Query
+        document: |
+          query($representations: [_Any!]!) {
+            _entities(representations: $representations) {
+              ... on Transaction {
+                currencyCode
+              }
+            }
+          }
+        hash: fa2f1576446ed3b7edc0a6ce1713745d1d81e233bf4f7eaa699932f6d4415724
+        shortHash: fa2f1576
+        xxHash: 711636908436166454
+      entityType: Transaction
+      resultSelectionSet: >-
+        { currencyCode }
+      source: $._entities
+      target: $.users.transactions.related
+      requirements:
+        - name: __fusion_6_id
+          type: ID!
+          path: $.users.transactions.related
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 6
+    - id: 2
+      type: ApolloOperationBatch
+      schema: amounts
+      operation:
+        name: Op_359e6510_2
+        kind: Query
+        document: |
+          query($representations: [_Any!]!) {
+            _entities(representations: $representations) {
+              ... on Transaction {
+                related {
+                  id
+                }
+              }
+            }
+          }
+        hash: 609500f2b728bd550bfa0f8c7081aad23988ac3df7b9608745dfcc0b849c833b
+        shortHash: 609500f2
+        xxHash: 15676907766760162905
+      entityType: Transaction
+      resultSelectionSet: >-
+        { related }
+      source: $._entities
+      target: $.users.transactions
+      batchingGroupId: 6
+      requirements:
+        - name: __fusion_1_id
+          type: ID!
+          path: $.users.transactions
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+    - id: 4
+      type: ApolloOperationBatch
+      schema: amounts
+      operation:
+        name: Op_359e6510_4
+        kind: Query
+        document: |
+          query($representations: [_Any!]!, $__fusion_4_currencyCode: String) {
+            _entities(representations: $representations) {
+              ... on Transaction {
+                amountInUserCurrency(currencyCode: $__fusion_4_currencyCode)
+              }
+            }
+          }
+        hash: 54527e31ed58abe02efb8847db5a03f6e477b6686d395db04a3d8474b5625b3c
+        shortHash: "54527e31"
+        xxHash: 5337484498191430758
+      entityType: Transaction
+      resultSelectionSet: >-
+        { amountInUserCurrency }
+      source: $._entities
+      target: $.users.transactions
+      batchingGroupId: 6
+      requirements:
+        - name: __fusion_4_currencyCode
+          type: String
+          path: $.users.transactions
+          selectionMap: >-
+            $userContext.currencyCode
+          contextRoots:
+            - name: userContext
+              path: $.users
+        - name: __fusion_5_id
+          type: ID!
+          path: $.users.transactions
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
