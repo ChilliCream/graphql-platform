@@ -47,7 +47,7 @@ public sealed class DispatchSchedulingMiddleware
         }
 
         // Resolved first, so that a transport without scheduling support throws before the outbox stores anything.
-        var store = ResolveStore(context);
+        var store = context.GetScheduledMessageStore();
 
         if (context.Features.Get<IMessageOutbox>() is { } outbox)
         {
@@ -58,18 +58,6 @@ public sealed class DispatchSchedulingMiddleware
         var token = await store.PersistAsync(context, context.CancellationToken);
 
         context.Features.Configure<ScheduledMessageFeature>(f => f.Token = token);
-    }
-
-    internal static IScheduledMessageStore ResolveStore(IDispatchContext context)
-    {
-        var resolver = context.Services.GetRequiredService<ScheduledMessageStoreResolver>();
-
-        if (!resolver.TryResolve(context, out var store))
-        {
-            throw ThrowHelper.ScheduledDispatchUnsupported(context.Transport.GetType());
-        }
-
-        return store;
     }
 
     /// <summary>

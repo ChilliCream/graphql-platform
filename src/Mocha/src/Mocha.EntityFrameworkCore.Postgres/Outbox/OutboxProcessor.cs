@@ -393,8 +393,7 @@ public sealed class PostgresOutboxProcessor
             if (envelope.ScheduledTime is { } scheduledTime && scheduledTime > _timeProvider.GetUtcNow())
             {
                 context.ScheduledTime = scheduledTime;
-                var store = DispatchSchedulingMiddleware.ResolveStore(context);
-                await store.PersistAsync(context, cancellationToken);
+                await context.GetScheduledMessageStore().PersistAsync(context, cancellationToken);
             }
             else
             {
