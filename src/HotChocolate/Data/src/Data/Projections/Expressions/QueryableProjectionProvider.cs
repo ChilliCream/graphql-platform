@@ -118,7 +118,10 @@ public class QueryableProjectionProvider : ProjectionProvider
                 context,
                 context.ObjectType,
                 runtimeType,
-                inMemory);
+                inMemory)
+            {
+                IsLinqToObjects = IsLinqToObjects<TEntityType>(input)
+            };
 
             var visitor = new QueryableProjectionVisitor();
 
@@ -128,6 +131,16 @@ public class QueryableProjectionProvider : ProjectionProvider
 
             return ApplyToResult(input, projection);
         };
+
+    private static bool IsLinqToObjects<TEntityType>(object input)
+    {
+        if (input is IQueryableExecutable<TEntityType> { IsInMemory: var inMemory })
+        {
+            return inMemory;
+        }
+
+        return input is not IQueryable || input is EnumerableQuery;
+    }
 
     private sealed class QueryableQueryBuilder(ApplyProjection applicator) : IQueryBuilder
     {
