@@ -13,10 +13,8 @@ var postgres = builder.AddPostgres("postgres")
 
 var database = postgres.AddDatabase("catalog-db");
 
-#pragma warning disable CS0618 // The AppHost SDK still generates project metadata for AddProject.
 builder
-    .AddProject<Projects.eShop_Catalog_API>("catalog-api")
-#pragma warning restore CS0618
+    .AddDotnetProject("catalog-api", "../Catalog.API/eShop.Catalog.API.csproj")
     .WithReference(database)
     .WaitFor(database);
 
