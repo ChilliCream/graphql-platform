@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Mocha.Features;
 using Mocha.Middlewares;
+using Mocha.Outbox;
 
 namespace Mocha.Scheduling;
 
@@ -11,7 +12,8 @@ namespace Mocha.Scheduling;
 /// <remarks>
 /// Messages with a <see cref="IDispatchContext.ScheduledTime"/> replace the pipeline terminal with a
 /// persist step of the store registered for the current transport. The remaining middleware still runs.
-/// Messages without a scheduled time pass through unchanged.
+/// Messages without a scheduled time pass through unchanged. A scheduled message of a dispatch that carries
+/// an <see cref="IMessageOutbox"/> feature is persisted in that outbox instead.
 /// </remarks>
 public sealed class DispatchSchedulingMiddleware
 {
@@ -40,9 +42,26 @@ public sealed class DispatchSchedulingMiddleware
 
         if (context.ScheduledTime is { } scheduledTime && envelope.ScheduledTime != scheduledTime)
         {
-            context.Envelope = envelope.WithScheduledTime(scheduledTime);
+            envelope = envelope.WithScheduledTime(scheduledTime);
+            context.Envelope = envelope;
         }
 
+        // Resolved first, so that a transport without scheduling support throws before the outbox stores anything.
+        var store = ResolveStore(context);
+
+        if (context.Features.Get<IMessageOutbox>() is { } outbox)
+        {
+            await outbox.PersistAsync(envelope, context.CancellationToken);
+            return;
+        }
+
+        var token = await store.PersistAsync(context, context.CancellationToken);
+
+        context.Features.Configure<ScheduledMessageFeature>(f => f.Token = token);
+    }
+
+    internal static IScheduledMessageStore ResolveStore(IDispatchContext context)
+    {
         var resolver = context.Services.GetRequiredService<ScheduledMessageStoreResolver>();
 
         if (!resolver.TryResolve(context, out var store))
@@ -50,9 +69,7 @@ public sealed class DispatchSchedulingMiddleware
             throw ThrowHelper.ScheduledDispatchUnsupported(context.Transport.GetType());
         }
 
-        var token = await store.PersistAsync(context, context.CancellationToken);
-
-        context.Features.Configure<ScheduledMessageFeature>(f => f.Token = token);
+        return store;
     }
 
     /// <summary>

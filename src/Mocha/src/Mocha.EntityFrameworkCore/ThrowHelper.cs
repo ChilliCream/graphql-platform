@@ -36,10 +36,6 @@ internal static class ThrowHelper
             + $"{nameof(DbContext)} outbox cannot stage messages through it. "
             + "Register behavior for outgoing messages as dispatch middleware instead.");
 
-    public static NotSupportedException OutboxSchedulingNotSupported()
-        => new($"The {nameof(DbContext)} outbox does not stage messages with a scheduled time. "
-            + $"Schedule the message through {nameof(IMessageBus)}.");
-
     public static NotSupportedException OutboxRequiresEntityFrameworkCore9()
         => new($"The {nameof(DbContext)} outbox requires Entity Framework Core 9 or later. "
             + "Target .NET 9 or later to use it.");

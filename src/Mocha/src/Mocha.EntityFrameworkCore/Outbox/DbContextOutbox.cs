@@ -7,7 +7,7 @@ namespace Mocha.EntityFrameworkCore;
 
 /// <summary>
 /// Stages messages for persistence in the same transaction as the owning DbContext's next save.
-/// A publish or send that throws stages nothing. Options with a scheduled time are not supported.
+/// A publish or send that throws stages nothing.
 /// </summary>
 public sealed class DbContextOutbox
 {
@@ -40,7 +40,7 @@ public sealed class DbContextOutbox
         CancellationToken cancellationToken)
         where T : notnull
     {
-        EnsureCanStage(message, options.ScheduledTime, cancellationToken);
+        EnsureCanStage(message, cancellationToken);
 
         var operation = new StagingOperation(this);
 
@@ -79,7 +79,7 @@ public sealed class DbContextOutbox
         CancellationToken cancellationToken)
         where T : notnull
     {
-        EnsureCanStage(message, options.ScheduledTime, cancellationToken);
+        EnsureCanStage(message, cancellationToken);
 
         var operation = new StagingOperation(this);
 
@@ -105,15 +105,9 @@ public sealed class DbContextOutbox
 
     private bool IsContextCurrent => _version == _state.Version;
 
-    private void EnsureCanStage(object message, DateTimeOffset? scheduledTime, CancellationToken cancellationToken)
+    private void EnsureCanStage(object message, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(message);
-
-        if (scheduledTime is not null)
-        {
-            throw ThrowHelper.OutboxSchedulingNotSupported();
-        }
-
         EnsureContextIsCurrent();
         cancellationToken.ThrowIfCancellationRequested();
     }
