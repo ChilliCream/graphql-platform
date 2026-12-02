@@ -28,6 +28,10 @@ Assemblies that call or implement these methods must be recompiled against 16.8.
 
 `SchedulingDispatchContextExtensions.SkipScheduler()` and `SchedulingMiddlewareFeature` are removed. To send a message that has a scheduled time right away, set `context.ScheduledTime = null` in dispatch middleware registered with `before: DispatchMiddlewares.Serialization.Key`. The scheduler workers send a stored message directly to the transport and no longer set the feature.
 
+## `OutboxMessage` takes a creation time
+
+The `OutboxMessage` constructor now takes the creation time as a third argument, `OutboxMessage(Guid id, JsonDocument envelope, DateTime createdAt)`. Code that inserts outbox rows by hand passes the current UTC time.
+
 ## SkipOutbox and OutboxMiddlewareFeature are removed
 
 `OutboxDispatchContextExtensions.SkipOutbox()` and `OutboxMiddlewareFeature` are removed. The outbox processor and the scheduler workers send a stored message directly to the transport and no longer set the feature. There is no replacement for sending a single dispatch to the transport without storing it in the outbox.
@@ -467,3 +471,7 @@ An open circuit pauses the processing of its endpoint. Alert on `CircuitOpen`. S
 ## The receive span carries the conversation ID
 
 The tag `messaging.message.conversation_id` of the receive span now holds the conversation ID of the message. In 16.7 it held the correlation ID. Change trace queries that look up receive spans by correlation ID through this tag. See [How correlation works](../messages.md#how-correlation-works).
+
+# Publish with SaveChanges
+
+Version 16.8 adds `dbContext.Outbox(bus)`, which writes published and sent messages in the same transaction as the entity changes of the context. Existing `IMessageBus.PublishAsync` calls keep their behavior. See [Publish with SaveChanges](../reliability.md#publish-with-savechanges).

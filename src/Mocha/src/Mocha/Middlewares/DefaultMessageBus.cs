@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.ObjectPool;
 using Mocha.Middlewares;
+using Mocha.Outbox;
 using Mocha.Scheduling;
 
 namespace Mocha;
@@ -32,6 +33,11 @@ public sealed class DefaultMessageBus(
     private readonly TimeProvider _timeProvider = runtime.Services.GetTimeProvider();
 
     /// <summary>
+    /// Gets the scoped service provider that this bus passes to each dispatch context.
+    /// </summary>
+    internal IServiceProvider Services => services;
+
+    /// <summary>
     /// Publishes a message to all subscribed consumers using default publish options.
     /// </summary>
     /// <typeparam name="T">The type of the message to publish.</typeparam>
@@ -55,7 +61,15 @@ public sealed class DefaultMessageBus(
     /// <param name="message">The message instance to publish. Must not be <see langword="null"/>.</param>
     /// <param name="options">Options controlling fault routing, headers, and expiration for this publish operation.</param>
     /// <param name="cancellationToken">A token to cancel the publish operation.</param>
-    public async ValueTask PublishAsync<T>(T message, PublishOptions options, CancellationToken cancellationToken)
+    public ValueTask PublishAsync<T>(T message, PublishOptions options, CancellationToken cancellationToken)
+        where T : notnull
+        => PublishAsync(message, options, outbox: null, cancellationToken);
+
+    internal async ValueTask PublishAsync<T>(
+        T message,
+        PublishOptions options,
+        IMessageOutbox? outbox,
+        CancellationToken cancellationToken)
         where T : notnull
     {
         var messageType = runtime.GetMessageType(message.GetType());
@@ -72,6 +86,11 @@ public sealed class DefaultMessageBus(
             context.FaultAddress = options.FaultEndpoint;
             context.ScheduledTime = options.ScheduledTime;
             context.DeliverBy = options.ExpirationTime;
+
+            if (outbox is not null)
+            {
+                context.Features.Set(outbox);
+            }
 
             await endpoint.ExecuteAsync(context);
         }
@@ -105,7 +124,15 @@ public sealed class DefaultMessageBus(
     /// <param name="message">The message instance to send. Must not be <see langword="null"/>.</param>
     /// <param name="options">Options controlling the target endpoint, headers, reply/fault addresses, and expiration.</param>
     /// <param name="cancellationToken">A token to cancel the send operation.</param>
-    public async ValueTask SendAsync<T>(T message, SendOptions options, CancellationToken cancellationToken)
+    public ValueTask SendAsync<T>(T message, SendOptions options, CancellationToken cancellationToken)
+        where T : notnull
+        => SendAsync(message, options, outbox: null, cancellationToken);
+
+    internal async ValueTask SendAsync<T>(
+        T message,
+        SendOptions options,
+        IMessageOutbox? outbox,
+        CancellationToken cancellationToken)
         where T : notnull
     {
         var messageType = runtime.GetMessageType(message.GetType());
@@ -130,6 +157,11 @@ public sealed class DefaultMessageBus(
             context.FaultAddress = faultEndpoint;
             context.ScheduledTime = options.ScheduledTime;
             context.DeliverBy = options.ExpirationTime;
+
+            if (outbox is not null)
+            {
+                context.Features.Set(outbox);
+            }
 
             await endpoint.ExecuteAsync(context);
         }

@@ -177,6 +177,51 @@ public class OutboxIntegrationTests
         }
     }
 
+    [Fact]
+    public async Task PublishAsync_Should_PersistToCarriedOutbox_When_DispatchCarriesOutbox()
+    {
+        // arrange
+        var registered = new InMemoryMessageOutbox();
+        var carried = new InMemoryMessageOutbox();
+        await using var provider = await CreateBusWithOutboxAsync(registered, _ => { });
+        using var scope = provider.CreateScope();
+        var bus = (DefaultMessageBus)scope.ServiceProvider.GetRequiredService<IMessageBus>();
+
+        // act
+        await bus.PublishAsync(
+            new OutboxTestEvent { Payload = "carried" },
+            PublishOptions.Default,
+            carried,
+            CancellationToken.None);
+
+        // assert
+        Assert.Single(carried.Envelopes);
+        Assert.Empty(registered.Envelopes);
+    }
+
+    [Fact]
+    public async Task PublishAsync_Should_PersistToRegisteredOutbox_When_PreviousDispatchCarriedOutbox()
+    {
+        // arrange
+        var registered = new InMemoryMessageOutbox();
+        var carried = new InMemoryMessageOutbox();
+        await using var provider = await CreateBusWithOutboxAsync(registered, _ => { });
+        using var scope = provider.CreateScope();
+        var bus = (DefaultMessageBus)scope.ServiceProvider.GetRequiredService<IMessageBus>();
+        await bus.PublishAsync(
+            new OutboxTestEvent { Payload = "carried" },
+            PublishOptions.Default,
+            carried,
+            CancellationToken.None);
+
+        // act
+        await bus.PublishAsync(new OutboxTestEvent { Payload = "ordinary" }, CancellationToken.None);
+
+        // assert
+        Assert.Single(carried.Envelopes);
+        Assert.Single(registered.Envelopes);
+    }
+
     private static ValueTask SendToTransportAsync(IDispatchContext context)
         => context.Endpoint.DispatchInternalAsync(context);
 
