@@ -17,11 +17,10 @@ public static class DbContextOutboxExtensions
     /// </summary>
     /// <param name="context">The context that stages the messages.</param>
     /// <param name="bus">
-    /// The message bus that Mocha registers, resolved from the service provider that registers the outbox of
-    /// the context. A bus that wraps or replaces it is not supported.
+    /// The message bus that Mocha registers. A bus that wraps or replaces it is not supported.
     /// </param>
     /// <exception cref="InvalidOperationException">
-    /// The context has no outbox, or the bus is not supported or belongs to another service provider.
+    /// The context has no outbox, or the bus is not supported.
     /// </exception>
     public static DbContextOutbox Outbox(this DbContext context, IMessageBus bus)
     {
@@ -43,14 +42,6 @@ public static class DbContextOutboxExtensions
         if (state is null || sink is null)
         {
             throw ThrowHelper.OutboxNotConfigured(context.GetType());
-        }
-
-        // The bus belongs to the application of the context when both use the same messaging services singleton.
-        if (!ReferenceEquals(
-            context.GetMessagingServices(),
-            defaultBus.Services.GetKeyedService<MessagingDbContextServices>(context.GetType())))
-        {
-            throw ThrowHelper.OutboxBusFromOtherApplication(context.GetType());
         }
 
         return new DbContextOutbox(defaultBus, sink, state);

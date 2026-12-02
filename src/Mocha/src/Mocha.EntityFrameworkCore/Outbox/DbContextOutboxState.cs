@@ -15,7 +15,11 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
 
     public int Version { get; private set; }
 
-    public void ResetState() => Version++;
+    public void ResetState()
+    {
+        Version++;
+        HasUncommittedMessages = false;
+    }
 
     public Task ResetStateAsync(CancellationToken cancellationToken)
     {

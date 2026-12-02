@@ -36,12 +36,6 @@ internal static class ThrowHelper
             + $"{nameof(DbContext)} outbox cannot stage messages through it. "
             + "Register behavior for outgoing messages as dispatch middleware instead.");
 
-    public static InvalidOperationException OutboxBusFromOtherApplication(Type type)
-        => new(
-            "The message bus was not resolved from the service provider that registers the outbox of the "
-            + $"{nameof(DbContext)} '{type.FullName}'. Pass the {nameof(IMessageBus)} resolved from that "
-            + "service provider.");
-
     public static NotSupportedException OutboxSchedulingNotSupported()
         => new($"The {nameof(DbContext)} outbox does not stage messages with a scheduled time. "
             + $"Schedule the message through {nameof(IMessageBus)}.");

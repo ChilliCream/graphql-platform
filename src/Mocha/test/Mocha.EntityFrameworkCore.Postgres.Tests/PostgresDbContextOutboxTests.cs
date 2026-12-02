@@ -162,6 +162,31 @@ public sealed class PostgresDbContextOutboxTests(PostgresFixture fixture) : ICla
         Assert.Equal(0, await CountOutboxRowsAsync(connectionString));
     }
 
+    [Fact]
+    public async Task SaveChangesAsync_Should_NotSignalProcessor_When_PooledContextWasReturnedWithStagedMessage()
+    {
+        // arrange
+        var connectionString = await CreateDatabaseAsync();
+        var signal = new StubOutboxSignal();
+        await using var provider = await CreateProviderAsync(connectionString, signal, pooled: true);
+        await EnsureCreatedAsync(provider);
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+            var leased = scope.ServiceProvider.GetRequiredService<UnitOfWorkDbContext>();
+            await leased.Outbox(bus).PublishAsync(new OrderPlaced { OrderId = 1 }, TestToken);
+        }
+
+        await using var next = provider.CreateAsyncScope();
+        var db = next.ServiceProvider.GetRequiredService<UnitOfWorkDbContext>();
+
+        // act
+        await db.SaveChangesAsync(TestToken);
+
+        // assert
+        Assert.Equal(0, signal.SetCallCount);
+    }
+
     [Theory]
     [InlineData(true, false, true)]
     [InlineData(false, true, false)]
@@ -1056,37 +1081,6 @@ public sealed class PostgresDbContextOutboxTests(PostgresFixture fixture) : ICla
         // assert
         Assert.Single(modelSources);
         Assert.Equal(25, await CountOutboxRowsAsync(connectionString));
-    }
-
-    [Fact]
-    public async Task OutboxPublishAsync_Should_Throw_When_BusComesFromProviderWithoutOutbox()
-    {
-        // arrange
-        var connectionString = await CreateDatabaseAsync();
-        await using var provider = await CreateProviderAsync(connectionString, new StubOutboxSignal());
-        await EnsureCreatedAsync(provider);
-        var otherServices = new ServiceCollection();
-        otherServices.AddLogging();
-        otherServices.AddMessageBus().AddInMemory();
-        await using var other = otherServices.BuildServiceProvider();
-        var otherRuntime = (MessagingRuntime)other.GetRequiredService<IMessagingRuntime>();
-        await otherRuntime.StartAsync(TestToken);
-        await using var scope = provider.CreateAsyncScope();
-        await using var otherScope = other.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<UnitOfWorkDbContext>();
-        var otherBus = otherScope.ServiceProvider.GetRequiredService<IMessageBus>();
-
-        // act
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            async () => await db.Outbox(otherBus).PublishAsync(new OrderPlaced { OrderId = 1 }, TestToken));
-
-        // assert
-        Assert.Equal(
-            "The message bus was not resolved from the service provider that registers the outbox of the "
-            + $"DbContext '{typeof(UnitOfWorkDbContext).FullName}'. Pass the IMessageBus resolved from that "
-            + "service provider.",
-            exception.Message);
-        Assert.Empty(db.ChangeTracker.Entries<OutboxMessage>());
     }
 
     private async Task<string> CreateDatabaseAsync()

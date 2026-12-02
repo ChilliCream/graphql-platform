@@ -1,9 +1,7 @@
 using System.Text.Json;
-using System.Transactions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Storage;
 using Mocha.EntityFrameworkCore;
 using Mocha.Middlewares;
 using Mocha.Utils;
@@ -81,15 +79,6 @@ internal sealed class PostgresDbContextOutbox(ICurrentDbContext currentContext)
         _arrayWriter?.Dispose();
     }
 
-    /// <summary>
-    /// Returns <c>false</c> when automatic transactions are disabled and the connection of the context takes part
-    /// in no transaction.
-    /// </summary>
-    internal static bool IsSaveAtomic(DbContext context)
-        => context.Database.AutoTransactionBehavior != AutoTransactionBehavior.Never
-            || context.Database.CurrentTransaction is not null
-            || HasSystemTransaction(context);
-
     private static EntityEntry<OutboxMessage> Add(DbContext context, OutboxMessage message)
     {
         try
@@ -102,29 +91,8 @@ internal sealed class PostgresDbContextOutbox(ICurrentDbContext currentContext)
         }
         catch
         {
-            Detach(context, message);
+            context.Entry(message).State = EntityState.Detached;
             throw;
         }
     }
-
-    private static void Detach(DbContext context, OutboxMessage message)
-    {
-        try
-        {
-            context.Entry(message).State = EntityState.Detached;
-        }
-        catch
-        {
-            // The caller rethrows the exception of the failed add.
-        }
-    }
-
-    /// <summary>
-    /// Returns whether the connection of the context takes part in a <see cref="Transaction"/>, either enlisted
-    /// explicitly or joined as the ambient transaction.
-    /// </summary>
-    internal static bool HasSystemTransaction(DbContext context)
-        => context.GetService<IDbContextTransactionManager>() is ITransactionEnlistmentManager manager
-            ? manager.EnlistedTransaction is not null || manager.CurrentAmbientTransaction is not null
-            : Transaction.Current is not null;
 }

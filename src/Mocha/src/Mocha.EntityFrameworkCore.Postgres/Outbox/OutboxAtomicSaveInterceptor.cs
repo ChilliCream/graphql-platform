@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Mocha.EntityFrameworkCore;
 
 namespace Mocha.Outbox;
 
@@ -29,7 +30,7 @@ internal sealed class OutboxAtomicSaveInterceptor : SaveChangesInterceptor
 
     private static void EnsureAtomicSave(DbContext? context)
     {
-        if (context is null || PostgresDbContextOutbox.IsSaveAtomic(context))
+        if (context is null || IsSaveAtomic(context))
         {
             return;
         }
@@ -42,4 +43,9 @@ internal sealed class OutboxAtomicSaveInterceptor : SaveChangesInterceptor
             }
         }
     }
+
+    private static bool IsSaveAtomic(DbContext context)
+        => context.Database.AutoTransactionBehavior != AutoTransactionBehavior.Never
+            || context.Database.CurrentTransaction is not null
+            || context.HasSystemTransaction();
 }

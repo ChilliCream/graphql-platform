@@ -36,7 +36,7 @@ public sealed class PostgresDbContextOutboxMissingEntityTests(PostgresFixture fi
     }
 
     [Fact]
-    public async Task OutboxPublishAsync_Should_ThrowTrackingFailure_When_UndoingTheAddAlsoFails()
+    public async Task OutboxPublishAsync_Should_StageNothing_When_TrackingTheMessageFails()
     {
         // arrange
         var connectionString = await fixture.CreateDatabaseAsync();
@@ -45,7 +45,6 @@ public sealed class PostgresDbContextOutboxMissingEntityTests(PostgresFixture fi
         var dbContext = scope.ServiceProvider.GetRequiredService<OutboxEntityDbContext>();
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
         dbContext.ChangeTracker.Tracked += (_, _) => throw new InvalidOperationException("Tracking failed.");
-        dbContext.ChangeTracker.StateChanged += (_, _) => throw new InvalidOperationException("Detaching failed.");
 
         // act
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(

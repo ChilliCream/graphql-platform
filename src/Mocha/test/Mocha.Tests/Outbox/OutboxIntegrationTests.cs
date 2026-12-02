@@ -190,8 +190,8 @@ public class OutboxIntegrationTests
         // act
         await bus.PublishAsync(
             new OutboxTestEvent { Payload = "carried" },
-            PublishOptions.Default,
             carried,
+            static (context, outbox) => context.Features.Set<IMessageOutbox>(outbox),
             CancellationToken.None);
 
         // assert
@@ -210,8 +210,8 @@ public class OutboxIntegrationTests
         var bus = (DefaultMessageBus)scope.ServiceProvider.GetRequiredService<IMessageBus>();
         await bus.PublishAsync(
             new OutboxTestEvent { Payload = "carried" },
-            PublishOptions.Default,
             carried,
+            static (context, outbox) => context.Features.Set<IMessageOutbox>(outbox),
             CancellationToken.None);
 
         // act

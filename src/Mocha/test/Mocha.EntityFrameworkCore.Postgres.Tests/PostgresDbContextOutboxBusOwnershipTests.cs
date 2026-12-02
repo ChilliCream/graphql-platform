@@ -1,6 +1,5 @@
 #if NET9_0_OR_GREATER
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Mocha.EntityFrameworkCore.Postgres.Tests.Helpers;
 using Mocha.Outbox;
@@ -14,102 +13,7 @@ public sealed class PostgresDbContextOutboxBusOwnershipTests(PostgresFixture fix
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(30);
 
-    private static readonly string s_otherApplicationMessage =
-        "The message bus was not resolved from the service provider that registers the outbox of the "
-        + $"DbContext '{typeof(OwnershipDbContext).FullName}'. Pass the IMessageBus resolved from that "
-        + "service provider.";
-
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
-
-    [Fact]
-    public async Task OutboxPublishAsync_Should_Throw_When_BusComesFromApplicationWithoutOutbox()
-    {
-        // arrange
-        var connectionString = await CreateDatabaseAsync();
-        await using var provider = await CreateOutboxProviderAsync(connectionString);
-        var dispatches = new DispatchCounter();
-        var otherServices = new ServiceCollection();
-        otherServices.AddLogging();
-        var otherBuilder = otherServices.AddMessageBus();
-        otherBuilder.ConfigureMessageBus(bus => bus.UseDispatch(dispatches.Middleware));
-        otherBuilder.AddInMemory();
-        await using var other = await StartAsync(otherServices);
-        await using var scope = provider.CreateAsyncScope();
-        await using var otherScope = other.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OwnershipDbContext>();
-        var otherBus = otherScope.ServiceProvider.GetRequiredService<IMessageBus>();
-        // act
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            async () => await db.Outbox(otherBus).PublishAsync(new OwnershipEvent(1), TestToken));
-
-        // assert
-        Assert.Equal(s_otherApplicationMessage, exception.Message);
-        Assert.Equal(0, dispatches.Count);
-        Assert.Empty(db.ChangeTracker.Entries<OutboxMessage>());
-    }
-
-    [Fact]
-    public async Task Outbox_Should_RejectBus_When_OtherApplicationSharesTheOutboxSignal()
-    {
-        // arrange
-        var connectionString = await CreateDatabaseAsync();
-        var signal = new StubOutboxSignal();
-        var services = CreateOutboxServices(connectionString, useFactory: false);
-        services.AddKeyedSingleton<IOutboxSignal>(typeof(OwnershipDbContext), signal);
-        await using var provider = await StartAsync(services);
-        var otherServices = new ServiceCollection();
-        otherServices.AddLogging();
-        otherServices.AddKeyedSingleton<IOutboxSignal>(typeof(OwnershipDbContext), signal);
-        otherServices.AddMessageBus().AddInMemory();
-        await using var other = await StartAsync(otherServices);
-        await using var scope = provider.CreateAsyncScope();
-        await using var otherScope = other.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<OwnershipDbContext>();
-        var otherBus = otherScope.ServiceProvider.GetRequiredService<IMessageBus>();
-
-        // act
-        var exception = Assert.Throws<InvalidOperationException>(() => db.Outbox(otherBus));
-
-        // assert
-        Assert.Same(
-            provider.GetRequiredKeyedService<IOutboxSignal>(typeof(OwnershipDbContext)),
-            other.GetRequiredKeyedService<IOutboxSignal>(typeof(OwnershipDbContext)));
-        Assert.Equal(s_otherApplicationMessage, exception.Message);
-    }
-
-    [Fact]
-    public async Task Outbox_Should_AcceptOnlyOwnBus_When_HostsShareEntityFrameworkServices()
-    {
-        // arrange
-        var connectionString = await CreateDatabaseAsync();
-        await using var first = await CreateOutboxProviderAsync(connectionString);
-        await using var second = await CreateOutboxProviderAsync(connectionString);
-        await using var firstScope = first.CreateAsyncScope();
-        await using var secondScope = second.CreateAsyncScope();
-        var firstDb = firstScope.ServiceProvider.GetRequiredService<OwnershipDbContext>();
-        var secondDb = secondScope.ServiceProvider.GetRequiredService<OwnershipDbContext>();
-        var firstBus = firstScope.ServiceProvider.GetRequiredService<IMessageBus>();
-        var secondBus = secondScope.ServiceProvider.GetRequiredService<IMessageBus>();
-
-        // act
-        string?[] rejections =
-        [
-            Record.Exception(() => firstDb.Outbox(secondBus))?.Message,
-            Record.Exception(() => secondDb.Outbox(firstBus))?.Message
-        ];
-        await firstDb.Outbox(firstBus).PublishAsync(new OwnershipEvent(1), TestToken);
-        await secondDb.Outbox(secondBus).PublishAsync(new OwnershipEvent(2), TestToken);
-        int[] staged =
-        [
-            firstDb.ChangeTracker.Entries<OutboxMessage>().Count(),
-            secondDb.ChangeTracker.Entries<OutboxMessage>().Count()
-        ];
-
-        // assert
-        Assert.Same(firstDb.GetService<IModelSource>(), secondDb.GetService<IModelSource>());
-        Assert.Equal([s_otherApplicationMessage, s_otherApplicationMessage], rejections);
-        Assert.Equal([1, 1], staged);
-    }
 
     [Fact]
     public async Task OutboxPublishAsync_Should_DeliverAfterSave_When_BusAndContextComeFromDifferentScopes()
@@ -248,22 +152,6 @@ public sealed class PostgresDbContextOutboxBusOwnershipTests(PostgresFixture fix
             recorder.Delivered.TrySetResult(message);
             return default;
         }
-    }
-
-    private sealed class DispatchCounter
-    {
-        private int _count;
-
-        public int Count => Volatile.Read(ref _count);
-
-        public DispatchMiddlewareConfiguration Middleware
-            => new(
-                (_, next) => context =>
-                {
-                    Interlocked.Increment(ref _count);
-                    return next(context);
-                },
-                "DispatchCounter");
     }
 }
 #endif
