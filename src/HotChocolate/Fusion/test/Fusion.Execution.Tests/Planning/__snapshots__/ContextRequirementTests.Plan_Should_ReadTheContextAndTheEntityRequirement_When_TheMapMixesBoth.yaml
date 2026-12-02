@@ -1,0 +1,119 @@
+id: e6d664a45c240508f3d8a972260c9fcc7004cc9c90467a14e5324801a0de4aad
+operation:
+  - document: |
+      {
+        me {
+          products {
+            amount
+            id @fusion__requirement
+            exchange @fusion__requirement {
+              rate @fusion__requirement
+            }
+          }
+          userCurrency @fusion__requirement {
+            isoCode @fusion__requirement
+          }
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 3
+nodes:
+  - id: 1
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          me {
+            products {
+              id
+            }
+            userCurrency {
+              isoCode
+            }
+          }
+        }
+      hash: b3063401b51d1f3112431607aaddef0399e2c9a887ea0ff11f013c28ca495972
+      shortHash: b3063401
+      xxHash: 8956299898213686094
+    resultSelectionSet: >-
+      { me }
+  - id: 2
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2(
+          $__fusion_1_conversion: ConversionInput!
+          $__fusion_2_id: ID!
+        ) {
+          productById(id: $__fusion_2_id) {
+            amount(conversion: $__fusion_1_conversion)
+          }
+        }
+      hash: c68c3bdc267078607ee3c879ccb78be096a281a96b72d105cadf5fb424446f42
+      shortHash: c68c3bdc
+      xxHash: 10044845823102828069
+    lookupTypeName: Product
+    resultSelectionSet: >-
+      { amount }
+    source: $.productById
+    target: $.me.products
+    requirements:
+      - name: __fusion_1_conversion
+        type: ConversionInput!
+        path: $.me.products
+        selectionMap: >-
+          {
+            currency: $userContext.userCurrency.isoCode
+            rate: exchange.rate
+          }
+        contextRoots:
+          - name: userContext
+            path: $.me
+      - name: __fusion_2_id
+        type: ID!
+        path: $.me.products
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+      - id: 3
+  - id: 3
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3($__fusion_3_id: ID!) {
+          productById(id: $__fusion_3_id) {
+            exchange {
+              rate
+            }
+          }
+        }
+      hash: 1b022f2d836a7546e836d0fb7dbe4b309942e51170d0009c3ac45470e2d93e93
+      shortHash: 1b022f2d
+      xxHash: 5574373147542061853
+    lookupTypeName: Product
+    resultSelectionSet: >-
+      { exchange }
+    source: $.productById
+    target: $.me.products
+    requirements:
+      - name: __fusion_3_id
+        type: ID!
+        path: $.me.products
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1

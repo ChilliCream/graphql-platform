@@ -156,4 +156,20 @@ public sealed class NoInputObjectDefaultValueCycleRuleTests : RuleTestBase<NoInp
             }
             """);
     }
+
+    [Fact]
+    public void Validate_InputObjectDefaultValueCycleThroughExcludedField_Succeeds()
+    {
+        AssertValid(
+            new NoInputObjectDefaultValueCycleRule(field => field.Name != "a"),
+            """
+            input A {
+                b: B = {}
+            }
+
+            input B {
+                a: A = {}
+            }
+            """);
+    }
 }

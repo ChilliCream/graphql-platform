@@ -1,0 +1,331 @@
+title: Execute_Should_ResolveAmountWithUnargumentedCurrency_When_TheClientSelectsTheCurrencyInsideATypeCondition
+request:
+  document: |
+    {
+      org {
+        members {
+          ... on User {
+            currency(region: "EU") {
+              isoCode
+            }
+          }
+          transactions {
+            amount
+          }
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "org": {
+          "members": [
+            {
+              "transactions": [
+                {
+                  "amount": 100
+                }
+              ],
+              "currency": {
+                "isoCode": "EUR"
+              }
+            },
+            {
+              "transactions": [
+                {
+                  "amount": 400
+                }
+              ]
+            },
+            {
+              "transactions": [
+                {
+                  "amount": 600
+                }
+              ],
+              "currency": {
+                "isoCode": "EUR"
+              }
+            }
+          ]
+        }
+      }
+    }
+sourceSchemas:
+  - name: A
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        org: Organization!
+        transactionById(id: ID!): Transaction @lookup @internal
+      }
+
+      type Bot implements Member {
+        transactions: [Transaction!]!
+        id: Int!
+      }
+
+      type Currency {
+        isoCode: String!
+      }
+
+      type Organization @context(name: "account") {
+        currency(region: String): Currency!
+        members: [Member!]!
+        currencyCode: String!
+      }
+
+      type Transaction @key(fields: "id") {
+        amount(currency: String! @require(field: "$account.currency.isoCode")): Int!
+        id: ID! @shareable
+      }
+
+      type User implements Member @context(name: "account") {
+        currency(region: String): Currency!
+        transactions: [Transaction!]!
+        id: Int!
+      }
+
+      interface Member {
+        transactions: [Transaction!]!
+        id: Int!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_a6c0e340_1 {
+              org {
+                members {
+                  __typename
+                  transactions {
+                    id
+                  }
+                  ... on User {
+                    currency(region: "EU") {
+                      isoCode
+                    }
+                  }
+                  ... on User {
+                    fusion__requirement_currency_0: currency {
+                      isoCode
+                    }
+                  }
+                }
+                fusion__requirement_currency_0: currency {
+                  isoCode
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "org": {
+                    "members": [
+                      {
+                        "__typename": "User",
+                        "transactions": [
+                          {
+                            "id": "1"
+                          }
+                        ],
+                        "currency": {
+                          "isoCode": "EUR"
+                        },
+                        "fusion__requirement_currency_0": {
+                          "isoCode": "USD"
+                        }
+                      },
+                      {
+                        "__typename": "Bot",
+                        "transactions": [
+                          {
+                            "id": "2"
+                          }
+                        ]
+                      },
+                      {
+                        "__typename": "User",
+                        "transactions": [
+                          {
+                            "id": "3"
+                          }
+                        ],
+                        "currency": {
+                          "isoCode": "EUR"
+                        },
+                        "fusion__requirement_currency_0": {
+                          "isoCode": "EUR"
+                        }
+                      }
+                    ],
+                    "fusion__requirement_currency_0": {
+                      "isoCode": "EUR"
+                    }
+                  }
+                }
+              }
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_a6c0e340_2($__fusion_1_currency: String!, $__fusion_2_id: ID!) {
+              transactionById(id: $__fusion_2_id) {
+                amount(currency: $__fusion_1_currency)
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_currency": "USD",
+                "__fusion_2_id": "1"
+              },
+              {
+                "__fusion_1_currency": "EUR",
+                "__fusion_2_id": "2"
+              },
+              {
+                "__fusion_1_currency": "EUR",
+                "__fusion_2_id": "3"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "transactionById": {
+                    "amount": 100
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "transactionById": {
+                    "amount": 400
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "transactionById": {
+                    "amount": 600
+                  }
+                }
+              }
+operationPlan:
+  id: 797d9de9adc736485e277ee3ae10c19df0da1bfe06d6501b3c1af09e30ff12fa
+  operation:
+    - document: |
+        {
+          org {
+            members {
+              __typename @fusion__requirement
+              transactions {
+                amount
+                id @fusion__requirement
+              }
+              ... on User {
+                currency(region: "EU") {
+                  isoCode
+                }
+                fusion__requirement_currency_0: currency @fusion__requirement {
+                  isoCode @fusion__requirement
+                }
+              }
+            }
+            fusion__requirement_currency_0: currency @fusion__requirement {
+              isoCode @fusion__requirement
+            }
+          }
+        }
+      kind: Query
+      id: 2af578619263a91a560d64a23b2ee6f0
+      hash: a6c0e340b959c105721baddc3c01ba22
+      shortHash: a6c0e340
+  searchSpace: 1
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: A
+      operation:
+        name: Op_a6c0e340_1
+        kind: Query
+        document: |
+          query Op_a6c0e340_1 {
+            org {
+              members {
+                __typename
+                transactions {
+                  id
+                }
+                ... on User {
+                  currency(region: "EU") {
+                    isoCode
+                  }
+                }
+                ... on User {
+                  fusion__requirement_currency_0: currency {
+                    isoCode
+                  }
+                }
+              }
+              fusion__requirement_currency_0: currency {
+                isoCode
+              }
+            }
+          }
+        hash: 3ac57fdfe78e12472b7bfcdd7b3553972800e1354f738334d2b8966c01fe040b
+        shortHash: 3ac57fdf
+        xxHash: 10648776370195994060
+      resultSelectionSet: >-
+        { org }
+    - id: 2
+      type: Operation
+      schema: A
+      operation:
+        name: Op_a6c0e340_2
+        kind: Query
+        document: |
+          query Op_a6c0e340_2($__fusion_1_currency: String!, $__fusion_2_id: ID!) {
+            transactionById(id: $__fusion_2_id) {
+              amount(currency: $__fusion_1_currency)
+            }
+          }
+        hash: d35525acca0c2d13fb96637b881820352d0e9ad226e6a79123a7dd030af9e060
+        shortHash: d35525ac
+        xxHash: 13784202247435474535
+      lookupTypeName: Transaction
+      resultSelectionSet: >-
+        { amount }
+      source: $.transactionById
+      target: $.org.members.transactions
+      requirements:
+        - name: __fusion_1_currency
+          type: String!
+          path: $.org.members.transactions
+          selectionMap: >-
+            $account.fusion__requirement_currency_0.isoCode
+          contextRoots:
+            - name: account
+              path: $.org.members
+              types:
+                - User
+            - name: account
+              path: $.org
+        - name: __fusion_2_id
+          type: ID!
+          path: $.org.members.transactions
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1

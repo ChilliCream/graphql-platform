@@ -11,6 +11,7 @@ namespace HotChocolate.Execution.Options;
 public class RequestExecutorOptions : IRequestExecutorOptionsAccessor
 {
     internal const int DefaultMaxAllowedConditions = 1024;
+    internal const int DefaultMaxAllowedRepeatedVariableNodes = 100_000;
     private static readonly TimeSpan s_minExecutionTimeout = TimeSpan.FromMilliseconds(100);
     private TimeSpan _executionTimeout;
 
@@ -56,6 +57,15 @@ public class RequestExecutorOptions : IRequestExecutorOptionsAccessor
     /// be set to <c>true</c> for development purposes and not in production environments.
     /// </remarks>
     public bool IncludeExceptionDetails { get; set; } = Debugger.IsAttached;
+
+    /// <summary>
+    /// Gets or sets the maximum number of value nodes that repeated references to variables
+    /// whose values are lists or objects may add to one argument value. Exceeding it produces
+    /// a GraphQL field error.
+    /// <c>100,000</c> by default.
+    /// </summary>
+    public int MaxAllowedRepeatedVariableNodes { get; set; }
+        = DefaultMaxAllowedRepeatedVariableNodes;
 
     /// <summary>
     /// Specifies the behavior of the persisted operation pipeline.

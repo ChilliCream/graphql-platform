@@ -1,6 +1,6 @@
 ---
 title: Migrate Mocha from 16.7 to 16.8
-description: "Migration guide for Mocha v16.7 to v16.8: RabbitMQ publisher confirms, publish and start timeouts, connection and consumer recovery, Postgres outbox retry rules, source generator changes, and the health check, log, and trace changes that monitoring depends on."
+description: "Migration guide for Mocha v16.7 to v16.8: RabbitMQ publisher confirms, publish and start timeouts, connection and consumer recovery, Postgres outbox retry rules, keyed outbox processors, Entity Framework Core registration changes, source generator changes, and the health check, log, and trace changes that monitoring depends on."
 ---
 
 Update every `Mocha.*` package in the application to version 16.8 before applying these changes.
@@ -24,7 +24,44 @@ Assemblies that call or implement these methods must be recompiled against 16.8.
 
 `Mocha.Transport.RabbitMQ` references `RabbitMQ.Client` 7.2.2. Version 16.7 referenced 7.2.0. An application that pins `RabbitMQ.Client` to a lower version gets a package downgrade error (`NU1605`) at restore. Raise the pinned version to 7.2.2 or later.
 
+## SkipScheduler and SchedulingMiddlewareFeature are removed
+
+`SchedulingDispatchContextExtensions.SkipScheduler()` and `SchedulingMiddlewareFeature` are removed. To send a message that has a scheduled time right away, set `context.ScheduledTime = null` in dispatch middleware registered with `before: DispatchMiddlewares.Serialization.Key`. The scheduler workers send a stored message directly to the transport and no longer set the feature.
+
+## SkipOutbox and OutboxMiddlewareFeature are removed
+
+`OutboxDispatchContextExtensions.SkipOutbox()` and `OutboxMiddlewareFeature` are removed. The outbox processor and the scheduler workers send a stored message directly to the transport and no longer set the feature. There is no replacement for sending a single dispatch to the transport without storing it in the outbox.
+
+## `ConfigureEntityFrameworkServices` and `MessagingDbContextOptions` are internal
+
+`ConfigureEntityFrameworkServices` and `MessagingDbContextOptions` are no longer public. To add your own services to a DbContext, use Entity Framework Core's `AddInterceptors` or `ReplaceService` when configuring the context.
+
+## Resolve PostgreSQL outbox processors by DbContext type
+
+`PostgresOutboxProcessor` is now registered only as a keyed singleton, with the registered DbContext type as its key. Replace unkeyed calls such as `GetRequiredService<PostgresOutboxProcessor>()` with:
+
+```csharp
+using Microsoft.Extensions.DependencyInjection;
+using Mocha.Outbox;
+
+var processor = serviceProvider.GetRequiredKeyedService<PostgresOutboxProcessor>(
+    typeof(AppDbContext));
+```
+
+The host runs an outbox processor for each context registered with `UsePostgresOutbox()`. In 16.7 it ran only the outbox processor of the context registered last. `IMessageBus` publishes and sends, and the replies and faults Mocha sends from handlers, use the outbox of the first context registered with `UsePostgresOutbox()`.
+
 # Behavioral breaking changes
+
+## Dispatch middleware runs once for a stored message
+
+In 16.7 the outbox and scheduling middleware stored a message and ended the dispatch pipeline. The outbox processor and the scheduler workers then ran the whole pipeline again for the stored envelope. Dispatch middleware before the storing middleware ran twice, and dispatch middleware after it ran only at delivery.
+
+In 16.8 the storing middleware replaces the last step of the pipeline, so the rest of the dispatch middleware runs when the message is stored. Delivery of a stored message does not run dispatch middleware.
+
+- Dispatch middleware runs once when a message is published, sent, or scheduled.
+- Dispatch middleware registered after the outbox or scheduling middleware now runs when the message is stored and no longer when it is delivered.
+- The dispatch span, the dispatch metrics, and the `IMessagingDiagnosticEventListener` dispatch calls happen when the message is stored. Delivery is recorded by the `outbox send` or `scheduler send` span, which is marked as an error when the delivery fails.
+- Rows that 16.7 stored in the outbox or scheduled messages table are delivered without running dispatch middleware.
 
 ## RabbitMQ sends and publishes wait for the broker's confirmation
 
@@ -273,6 +310,20 @@ What you will observe:
 
 - For a temporary endpoint, the forwarding subscriptions and the queue are removed after the processor is disposed. When this takes longer than 30 seconds, the log shows the Warning `Deleting the temporary resources of Azure Service Bus queue '<queue>' did not complete within 00:00:30` and the stop continues.
 - Disposing the processor waits for running handlers. A handler that ignores its `CancellationToken` delays the stop until it returns.
+
+## `UseTransaction()` uses its own DbContext
+
+`UseTransaction()` opens the consumer transaction on the DbContext of the `AddEntityFramework<TContext>` call it is configured on. Previously it used the context of the last `AddEntityFramework<TContext>` call.
+
+## The outbox processor checks for messages when idle
+
+Each outbox processor now checks the database for new messages when it has not been notified for `PollingInterval`, ten seconds by default. This delivers messages committed outside Entity Framework Core, for example by another process. On .NET 8, where Mocha's Entity Framework Core interceptors are not applied, it also delivers messages written in an Entity Framework Core transaction. Configure the interval with `UsePostgresOutbox(options => options.PollingInterval = ...)`.
+
+## Entity Framework Core services are shared across hosts
+
+Contexts registered with `AddEntityFramework<TContext>` now share Entity Framework Core's internal service provider, and with it the model cache, across the hosts in one process, under the same rules as contexts without Mocha. In 16.7 each host had its own internal service provider.
+
+When `OnModelCreating` depends on a value that differs per host, for example a schema injected into the context, every host uses the model that was built first, and the outbox processor of every host uses the outbox table of that model. Replace Entity Framework Core's `IModelCacheKeyFactory` with one that adds the value to the cache key. See [Alternating between multiple models with the same DbContext type](https://learn.microsoft.com/ef/core/modeling/dynamic-model).
 
 ## The source generator registers message types differently
 

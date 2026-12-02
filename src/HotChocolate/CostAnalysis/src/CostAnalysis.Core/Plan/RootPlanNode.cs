@@ -7,6 +7,11 @@ internal sealed class RootPlanNode(
 {
     public override bool DependsOnVariables => selection.DependsOnVariables;
 
-    public override CostEstimate Evaluate(ICostVariableValues? variableValues)
-        => PlanArithmetic.Root(rootTypeWeight, selection.Evaluate(variableValues), analyses);
+    public override CostEstimate Evaluate(
+        ICostVariableValues? variableValues,
+        ref VariableValueCostCache cache)
+        => PlanArithmetic.Root(
+            rootTypeWeight,
+            selection.Evaluate(variableValues, ref cache),
+            analyses);
 }

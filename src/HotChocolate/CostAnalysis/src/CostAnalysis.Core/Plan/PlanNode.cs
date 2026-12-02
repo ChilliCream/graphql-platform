@@ -7,7 +7,20 @@ internal abstract class PlanNode
 {
     public abstract bool DependsOnVariables { get; }
 
-    public abstract CostEstimate Evaluate(ICostVariableValues? variableValues);
+    public CostEstimate Evaluate(ICostVariableValues? variableValues)
+    {
+        var cache = new VariableValueCostCache();
+
+        return Evaluate(variableValues, ref cache);
+    }
+
+    /// <summary>
+    /// Evaluates the node, reading and recording the cost of list and object variable values in
+    /// <paramref name="cache"/>.
+    /// </summary>
+    public abstract CostEstimate Evaluate(
+        ICostVariableValues? variableValues,
+        ref VariableValueCostCache cache);
 
     public static PlanNode Constant(CostEstimate value) => new ConstantPlanNode(value);
 

@@ -473,7 +473,7 @@ public sealed class DefaultNodeIdSerializer : INodeIdSerializer
 
         if (serializer is null)
         {
-            throw new NodeIdInvalidFormatException(originalFormattedId);
+            throw SerializerMissing(typeNameString);
         }
 
         if (serializer.TryParse(span[(delimiterIndex + delimiterOffset)..], out var value))
@@ -481,7 +481,7 @@ public sealed class DefaultNodeIdSerializer : INodeIdSerializer
             return new NodeId(typeNameString, value);
         }
 
-        throw SerializerMissing(typeNameString);
+        throw new NodeIdInvalidFormatException(originalFormattedId);
     }
 
     private INodeIdValueSerializer? TryResolveSerializer(Type type)

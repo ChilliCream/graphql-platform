@@ -4,11 +4,10 @@ namespace HotChocolate.Execution.Pipeline;
 
 internal sealed class AutomaticPersistedOperationNotFoundMiddleware
 {
-    private static readonly OperationResult s_errorResult =
-        new([PersistedOperationNotFound()])
-        {
-            ContextData = ImmutableDictionary<string, object?>.Empty.Add(ExecutionContextData.HttpStatusCode, 400)
-        };
+    private static readonly ImmutableList<IError> s_errors = [PersistedOperationNotFound()];
+
+    private static readonly ImmutableDictionary<string, object?> s_contextData =
+        ImmutableDictionary<string, object?>.Empty.Add(ExecutionContextData.HttpStatusCode, 400);
 
     private readonly RequestDelegate _next;
 
@@ -28,8 +27,7 @@ internal sealed class AutomaticPersistedOperationNotFoundMiddleware
             return _next(context);
         }
 
-        var result = s_errorResult;
-        context.Result = result;
+        context.Result = new OperationResult(s_errors) { ContextData = s_contextData };
         return default;
     }
 

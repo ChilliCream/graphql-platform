@@ -1,5 +1,3 @@
-using Microsoft.AspNetCore.Http;
-
 namespace HotChocolate.Adapters.OpenApi.Validation;
 
 /// <summary>
@@ -11,7 +9,7 @@ internal sealed class EndpointHttpMethodMustBeValidRule : IOpenApiEndpointDefini
         OpenApiEndpointDefinition endpoint,
         IOpenApiDefinitionValidationContext context)
     {
-        if (!IsValidHttpMethod(endpoint.HttpMethod))
+        if (!OpenApiHttpMethods.IsValid(endpoint.HttpMethod))
         {
             var method = string.IsNullOrEmpty(endpoint.HttpMethod) ? "(empty)" : endpoint.HttpMethod;
             return OpenApiDefinitionValidationResult.Failure(
@@ -21,19 +19,5 @@ internal sealed class EndpointHttpMethodMustBeValidRule : IOpenApiEndpointDefini
         }
 
         return OpenApiDefinitionValidationResult.Success();
-    }
-
-    public static bool IsValidHttpMethod(string httpMethod)
-    {
-        if (string.IsNullOrEmpty(httpMethod))
-        {
-            return false;
-        }
-
-        return httpMethod == HttpMethods.Get
-            || httpMethod == HttpMethods.Post
-            || httpMethod == HttpMethods.Put
-            || httpMethod == HttpMethods.Patch
-            || httpMethod == HttpMethods.Delete;
     }
 }
