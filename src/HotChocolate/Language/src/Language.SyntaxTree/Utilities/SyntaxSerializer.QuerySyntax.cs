@@ -7,6 +7,7 @@ public sealed partial class SyntaxSerializer
         ISyntaxWriter writer)
     {
         var writeOperation = node.Name is not null
+            || node.Description is not null
             || node.Operation != OperationType.Query
             || node.VariableDefinitions.Count > 0
             || node.Directives.Count > 0;
@@ -118,6 +119,12 @@ public sealed partial class SyntaxSerializer
         VariableDefinitionNode node,
         ISyntaxWriter writer)
     {
+        if (node.Description is not null)
+        {
+            writer.WriteStringValue(node.Description);
+            writer.WriteSpace();
+        }
+
         writer.WriteVariable(node.Variable);
         writer.Write(": ");
         writer.WriteType(node.Type);

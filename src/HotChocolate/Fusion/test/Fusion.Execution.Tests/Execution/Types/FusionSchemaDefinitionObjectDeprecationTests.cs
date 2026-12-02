@@ -1,6 +1,8 @@
 using HotChocolate.Features;
 using HotChocolate.Fusion.Types;
 using HotChocolate.Language;
+using HotChocolate.Types;
+using DirectiveLocation = HotChocolate.Types.DirectiveLocation;
 
 namespace HotChocolate.Fusion.Execution.Types;
 
@@ -46,6 +48,45 @@ public sealed class FusionSchemaDefinitionObjectDeprecationTests : FusionTestBas
               name: String
             }
             """);
+    }
+
+    [Fact]
+    public void Complete_Should_DeclareObjectAsDeprecatedLocation_When_ObjectDeprecationEnabled()
+    {
+        // arrange
+        var compositeSchemaDoc = ComposeSchemaDocument(SourceSchema);
+
+        // act
+        var schema = CreateSchema(compositeSchemaDoc, enableObjectDeprecation: true);
+
+        // assert
+        Assert.Equal(
+            DirectiveLocation.Object
+                | DirectiveLocation.FieldDefinition
+                | DirectiveLocation.ArgumentDefinition
+                | DirectiveLocation.InputFieldDefinition
+                | DirectiveLocation.EnumValue
+                | DirectiveLocation.DirectiveDefinition,
+            schema.DirectiveDefinitions[DirectiveNames.Deprecated.Name].Locations);
+    }
+
+    [Fact]
+    public void Complete_Should_NotDeclareObjectAsDeprecatedLocation_When_ObjectDeprecationDisabled()
+    {
+        // arrange
+        var compositeSchemaDoc = ComposeSchemaDocument(SourceSchema);
+
+        // act
+        var schema = CreateSchema(compositeSchemaDoc, enableObjectDeprecation: false);
+
+        // assert
+        Assert.Equal(
+            DirectiveLocation.FieldDefinition
+                | DirectiveLocation.ArgumentDefinition
+                | DirectiveLocation.InputFieldDefinition
+                | DirectiveLocation.EnumValue
+                | DirectiveLocation.DirectiveDefinition,
+            schema.DirectiveDefinitions[DirectiveNames.Deprecated.Name].Locations);
     }
 
     private const string SourceSchema =

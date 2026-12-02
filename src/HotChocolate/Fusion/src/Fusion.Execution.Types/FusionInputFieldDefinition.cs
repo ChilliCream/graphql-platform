@@ -68,7 +68,10 @@ public sealed class FusionInputFieldDefinition : IInputValueDefinition, IInacces
                     return new SchemaCoordinate(typeDef.Name, Name, ofDirective: false);
 
                 case IDirectiveDefinition directiveDef:
-                    return new SchemaCoordinate(directiveDef.Name, Name, ofDirective: true);
+                    return new SchemaCoordinate(
+                        directiveDef.Name,
+                        argumentName: Name,
+                        ofDirective: true);
 
                 case IOutputFieldDefinition fieldDef:
                     return new SchemaCoordinate(

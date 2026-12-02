@@ -1,0 +1,87 @@
+id: cf562b314b988828720f1a2bd79a8816208adabeae8aa158fc2855c2c007a11e
+operation:
+  - document: |
+      {
+        members {
+          __typename @fusion__requirement
+          transactions {
+            label
+            id @fusion__requirement
+          }
+          ... on User {
+            locale @fusion__requirement
+          }
+        }
+        defaultLocale @fusion__requirement
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 2
+nodes:
+  - id: 1
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          members {
+            __typename
+            transactions {
+              id
+            }
+            ... on User {
+              locale
+            }
+          }
+          defaultLocale
+        }
+      hash: dc3b24359cf9e680e4d00d5773f8a5cca526341c8da9e9c4cfced036f9284f7c
+      shortHash: dc3b2435
+      xxHash: 12934865074852863954
+    resultSelectionSet: >-
+      { members defaultLocale }
+  - id: 2
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_locale: String!, $__fusion_2_id: ID!) {
+          transactionById(id: $__fusion_2_id) {
+            label(locale: $__fusion_1_locale)
+          }
+        }
+      hash: afc99b7c61c3232c07182ebc96749eb1eff1d9d896242c3e39bacbf4f25fe102
+      shortHash: afc99b7c
+      xxHash: 15881133692833041850
+    lookupTypeName: Transaction
+    resultSelectionSet: >-
+      { label }
+    source: $.transactionById
+    target: $.members.transactions
+    requirements:
+      - name: __fusion_1_locale
+        type: String!
+        path: $.members.transactions
+        selectionMap: >-
+          $account<User>.locale | $account<Query>.defaultLocale
+        contextRoots:
+          - name: account
+            path: $.members
+            types:
+              - User
+          - name: account
+            path: $
+      - name: __fusion_2_id
+        type: ID!
+        path: $.members.transactions
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1

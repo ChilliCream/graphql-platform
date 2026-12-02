@@ -1,6 +1,8 @@
 using System.Collections.Immutable;
 using HotChocolate.Fusion.Language;
 using HotChocolate.Fusion.Rewriters;
+using HotChocolate.Fusion.Satisfiability;
+using HotChocolate.Fusion.SyntaxWalkers;
 using HotChocolate.Language;
 using HotChocolate.Types;
 using HotChocolate.Types.Mutable;
@@ -151,9 +153,151 @@ internal static class MutableOutputFieldDefinitionExtensions
                 return null;
             }
 
-            var requirements = (string)fusionRequiresDirective.Arguments[ArgumentNames.Requirements].Value!;
+            if (!fusionRequiresDirective.Arguments.TryGetValue(
+                    ArgumentNames.Requirements,
+                    out var requirements))
+            {
+                return null;
+            }
 
-            return ParseSelectionSet($"{{ {requirements} }}");
+            return ParseSelectionSet($"{{ {(string)requirements.Value!} }}");
+        }
+
+        /// <summary>
+        /// Gets the distinct names of the contexts that the <c>map</c> of the <c>@fusion__requires</c>
+        /// directive of <paramref name="schemaName"/> reads, or an empty array if it reads none.
+        /// </summary>
+        public ImmutableArray<string> GetFusionRequiresContextNames(string schemaName)
+        {
+            var fusionRequiresDirective =
+                field.Directives
+                    .AsEnumerable()
+                    .FirstOrDefault(
+                        d =>
+                            d.Name == DirectiveNames.FusionRequires
+                            && (string)d.Arguments[ArgumentNames.Schema].Value! == schemaName);
+
+            if (fusionRequiresDirective is null
+                || !fusionRequiresDirective.Arguments.TryGetValue(ArgumentNames.Map, out var map)
+                || map is not HotChocolate.Language.ListValueNode mapList)
+            {
+                return [];
+            }
+
+            ImmutableArray<string>.Builder? builder = null;
+
+            foreach (var item in mapList.Items)
+            {
+                if (item.Value is not string mapEntry)
+                {
+                    continue;
+                }
+
+                var selectedValue = new FieldSelectionMapParser(mapEntry).Parse();
+
+                foreach (var contextName in FieldSelectionMapContextNamesExtractor.Instance.Extract(selectedValue))
+                {
+                    builder ??= ImmutableArray.CreateBuilder<string>();
+
+                    if (!builder.Contains(contextName))
+                    {
+                        builder.Add(contextName);
+                    }
+                }
+            }
+
+            return builder?.ToImmutable() ?? [];
+        }
+
+        /// <summary>
+        /// Gets the selections that the context paths in the <c>map</c> of the <c>@fusion__requires</c>
+        /// directive of <paramref name="schemaName"/> read from each context, keyed by context name,
+        /// or an empty dictionary if it reads none. A type condition of a context path becomes an
+        /// inline fragment.
+        /// </summary>
+        public ImmutableDictionary<string, SelectionSetNode> GetFusionRequiresContextSelections(
+            string schemaName)
+        {
+            var fusionRequiresDirective =
+                field.Directives
+                    .AsEnumerable()
+                    .FirstOrDefault(
+                        d =>
+                            d.Name == DirectiveNames.FusionRequires
+                            && (string)d.Arguments[ArgumentNames.Schema].Value! == schemaName);
+
+            if (fusionRequiresDirective is null
+                || !fusionRequiresDirective.Arguments.TryGetValue(ArgumentNames.Map, out var map)
+                || map is not HotChocolate.Language.ListValueNode mapList)
+            {
+                return ValueSelectionToSelectionSetRewriter.RewriteContextPaths([]);
+            }
+
+            var selectedValues = new List<IValueSelectionNode>();
+
+            foreach (var item in mapList.Items)
+            {
+                if (item.Value is string mapEntry)
+                {
+                    selectedValues.Add(new FieldSelectionMapParser(mapEntry).Parse());
+                }
+            }
+
+            return ValueSelectionToSelectionSetRewriter.RewriteContextPaths(selectedValues);
+        }
+
+        /// <summary>
+        /// Gets the arguments whose entry in the <c>map</c> of the <c>@fusion__requires</c> directive of
+        /// <paramref name="schemaName"/> contains a context path, or an empty array if there are none.
+        /// </summary>
+        public ImmutableArray<ContextRequirementArgument> GetFusionRequiresContextArguments(
+            string schemaName)
+        {
+            var fusionRequiresDirective =
+                field.Directives
+                    .AsEnumerable()
+                    .FirstOrDefault(
+                        d => d.Name == DirectiveNames.FusionRequires
+                            && (string)d.Arguments[ArgumentNames.Schema].Value! == schemaName);
+
+            if (fusionRequiresDirective is null
+                || !fusionRequiresDirective.Arguments.TryGetValue(ArgumentNames.Map, out var map)
+                || map is not HotChocolate.Language.ListValueNode mapList
+                || !fusionRequiresDirective.Arguments.TryGetValue(ArgumentNames.Field, out var fieldArgument)
+                || fieldArgument.Value is not string fieldDefinition)
+            {
+                return [];
+            }
+
+            var argumentDefinitions = ParseFieldDefinition(fieldDefinition).Arguments;
+            ImmutableArray<ContextRequirementArgument>.Builder? builder = null;
+
+            for (var i = 0; i < mapList.Items.Count && i < argumentDefinitions.Count; i++)
+            {
+                if (mapList.Items[i].Value is not string mapEntry)
+                {
+                    continue;
+                }
+
+                var selectedValue = new FieldSelectionMapParser(mapEntry).Parse();
+
+                if (FieldSelectionMapContextNamesExtractor.Instance.Extract(selectedValue).IsEmpty)
+                {
+                    continue;
+                }
+
+                var argumentDefinition = argumentDefinitions[i];
+
+                builder ??= ImmutableArray.CreateBuilder<ContextRequirementArgument>();
+                builder.Add(
+                    new ContextRequirementArgument(
+                        argumentDefinition.Name.Value,
+                        argumentDefinition.Type.Kind == SyntaxKind.NonNullType,
+                        mapEntry,
+                        selectedValue));
+            }
+
+            return builder?.ToImmutable() ?? [];
         }
 
         /// <summary>
@@ -173,6 +317,11 @@ internal static class MutableOutputFieldDefinitionExtensions
             var mergedSelectionSet = selectionSets.Length == 1
                 ? selectionSets[0]
                 : new MergeSelectionSetRewriter(schema).Merge(selectionSets, fieldType);
+
+            if (mergedSelectionSet.Selections.Count == 0)
+            {
+                return string.Empty;
+            }
 
             return mergedSelectionSet.ToString(indented: false).AsSpan()[2..^2].ToString();
         }

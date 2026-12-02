@@ -15,13 +15,32 @@ namespace HotChocolate.Rules;
 /// </seealso>
 public sealed class NoInputObjectDefaultValueCycleRule : IValidationEventHandler<InputObjectTypesEvent>
 {
+    private readonly Func<IInputValueDefinition, bool> _includeField;
+
+    /// <summary>
+    /// Initializes a new instance of the rule that checks every Input Object field.
+    /// </summary>
+    public NoInputObjectDefaultValueCycleRule()
+        : this(static _ => true)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the rule that checks only the Input Object fields for which
+    /// <paramref name="includeField"/> returns <c>true</c>.
+    /// </summary>
+    internal NoInputObjectDefaultValueCycleRule(Func<IInputValueDefinition, bool> includeField)
+    {
+        _includeField = includeField;
+    }
+
     /// <summary>
     /// Checks that input object default values do not form cycles.
     /// </summary>
     public void Handle(InputObjectTypesEvent @event, ValidationContext context)
     {
         var inputObjectTypes = @event.InputObjectTypes;
-        var cycleValidationContext = new CycleValidationContext();
+        var cycleValidationContext = new CycleValidationContext(_includeField);
 
         foreach (var inputObjectType in inputObjectTypes)
         {
@@ -61,6 +80,11 @@ public sealed class NoInputObjectDefaultValueCycleRule : IValidationEventHandler
         // Check each defined field for a cycle.
         foreach (var field in inputObject.Fields)
         {
+            if (!context.IncludeField(field))
+            {
+                continue;
+            }
+
             // Only input object type fields can result in a cycle.
             if (field.Type.NamedType() is not IInputObjectTypeDefinition innerInputObject)
             {
@@ -117,8 +141,10 @@ public sealed class NoInputObjectDefaultValueCycleRule : IValidationEventHandler
         }
     }
 
-    private sealed class CycleValidationContext
+    private sealed class CycleValidationContext(Func<IInputValueDefinition, bool> includeField)
     {
+        public Func<IInputValueDefinition, bool> IncludeField { get; } = includeField;
+
         public HashSet<IInputValueDefinition> VisitedFields { get; } = [];
 
         public Dictionary<IInputValueDefinition, int> FieldPathIndex { get; } = [];

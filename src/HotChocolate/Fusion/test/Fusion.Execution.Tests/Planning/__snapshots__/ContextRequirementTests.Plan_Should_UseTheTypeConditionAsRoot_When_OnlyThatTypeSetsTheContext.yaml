@@ -1,0 +1,81 @@
+id: 335c25e56e6208e4e43f5c245cfcb26fb61071b7f0b23e8322c8875cc7c323e8
+operation:
+  - document: |
+      {
+        owner {
+          __typename @fusion__requirement
+          ... on Customer {
+            transactions {
+              amount
+              id @fusion__requirement
+            }
+            currency @fusion__requirement
+          }
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 2
+nodes:
+  - id: 1
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          owner {
+            __typename
+            ... on Customer {
+              transactions {
+                id
+              }
+              currency
+            }
+          }
+        }
+      hash: dcf700d140a479a1562f7f963d96a07185aa7686b167f47c5f9c9e4b94109716
+      shortHash: dcf700d1
+      xxHash: 18076531241565561240
+    resultSelectionSet: >-
+      { owner }
+  - id: 2
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_currency: String!, $__fusion_2_id: ID!) {
+          transactionById(id: $__fusion_2_id) {
+            amount(currency: $__fusion_1_currency)
+          }
+        }
+      hash: e19554eec8cd30be428164f2ae091f897e0ac3cef1b8a62536a9a48d1e39848f
+      shortHash: e19554ee
+      xxHash: 11728288064891379093
+    lookupTypeName: Transaction
+    resultSelectionSet: >-
+      { amount }
+    source: $.transactionById
+    target: $.owner<Customer>.transactions
+    requirements:
+      - name: __fusion_1_currency
+        type: String!
+        path: $.owner<Customer>.transactions
+        selectionMap: >-
+          $ownerContext.currency
+        contextRoots:
+          - name: ownerContext
+            path: $.owner<Customer>
+      - name: __fusion_2_id
+        type: ID!
+        path: $.owner<Customer>.transactions
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1

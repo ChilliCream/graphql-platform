@@ -1,0 +1,144 @@
+id: e736399d890752fb971feb81802ccbbabbb2cdce2d2b6adf3190c1907ee4d16b
+operation:
+  - document: |
+      {
+        me {
+          userCurrency(region: "EU") {
+            isoCode
+          }
+          transactions {
+            amount
+            id @fusion__requirement
+          }
+          fusion__requirement_userCurrency_0: userCurrency @fusion__requirement {
+            isoCode @fusion__requirement
+          }
+          id @fusion__requirement
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 2
+nodes:
+  - id: 1
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          me {
+            transactions {
+              id
+            }
+            id
+          }
+        }
+      hash: f947d1e7aec2b36deb348990c15a810feac2b3553837e419ac26843452979441
+      shortHash: f947d1e7
+      xxHash: 11118176531781755184
+    resultSelectionSet: >-
+      { me }
+  - id: 2
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_currency: String!, $__fusion_2_id: ID!) {
+          transactionById(id: $__fusion_2_id) {
+            amount(currency: $__fusion_1_currency)
+          }
+        }
+      hash: e19554eec8cd30be428164f2ae091f897e0ac3cef1b8a62536a9a48d1e39848f
+      shortHash: e19554ee
+      xxHash: 11728288064891379093
+    lookupTypeName: Transaction
+    resultSelectionSet: >-
+      { amount }
+    source: $.transactionById
+    target: $.me.transactions
+    requirements:
+      - name: __fusion_1_currency
+        type: String!
+        path: $.me.transactions
+        selectionMap: >-
+          $userContext.fusion__requirement_userCurrency_0.isoCode
+        contextRoots:
+          - name: userContext
+            path: $.me
+      - name: __fusion_2_id
+        type: ID!
+        path: $.me.transactions
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+      - id: 5
+  - id: 3
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3($__fusion_3_id: ID!) {
+          userById(id: $__fusion_3_id) {
+            fusion__requirement_userCurrency_0: userCurrency {
+              isoCode
+            }
+          }
+        }
+      hash: 4dffbc8e1484503d125bed9fdc3f2d7503bc22c573da491653da25663ef6ab00
+      shortHash: 4dffbc8e
+      xxHash: 4203588446627259544
+    lookupTypeName: User
+    resultSelectionSet: >-
+      { fusion__requirement_userCurrency_0 }
+    source: $.userById
+    target: $.me
+    batchingGroupId: 5
+    requirements:
+      - name: __fusion_3_id
+        type: ID!
+        path: $.me
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+  - id: 4
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_4
+      kind: Query
+      document: |
+        query Op_123456789101112_4($__fusion_4_id: ID!) {
+          userById(id: $__fusion_4_id) {
+            userCurrency(region: "EU") {
+              isoCode
+            }
+          }
+        }
+      hash: fdfba2a6a0cf083f6e8f9ba6f7955ed9c152e2258ca8f88ecc30ab09b59a598e
+      shortHash: fdfba2a6
+      xxHash: 4964722824168748395
+    lookupTypeName: User
+    resultSelectionSet: >-
+      { userCurrency }
+    source: $.userById
+    target: $.me
+    batchingGroupId: 5
+    requirements:
+      - name: __fusion_4_id
+        type: ID!
+        path: $.me
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1

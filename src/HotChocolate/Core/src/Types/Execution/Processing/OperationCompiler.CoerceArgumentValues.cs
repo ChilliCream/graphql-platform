@@ -38,7 +38,7 @@ public sealed partial class OperationCompiler
             }
         }
 
-        return new ArgumentMap(arguments);
+        return new ArgumentMap(arguments, _maxAllowedRepeatedVariableNodes);
     }
 
     private ArgumentValue CreateArgumentValue(
