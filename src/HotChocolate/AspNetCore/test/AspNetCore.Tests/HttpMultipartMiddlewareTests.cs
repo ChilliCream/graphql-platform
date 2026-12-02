@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Diagnostics.Tracing;
 using System.Net;
 using System.Text.Json;
@@ -8,7 +7,6 @@ using HotChocolate.Types;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Net.Http.Headers;
 using Newtonsoft.Json;
@@ -1234,8 +1232,9 @@ public class HttpMultipartMiddlewareTests(TestServerFactory serverFactory) : Ser
             TestContext.Current.CancellationToken);
 
         // assert
+        // one buffer stays rented, MultipartReader never returns it: https://github.com/dotnet/aspnetcore/issues/57478
         Assert.NotEqual(0, tracker.RentCount);
-        Assert.Empty(tracker.UnreturnedBufferSizes);
+        Assert.Equal([4096], tracker.UnreturnedBufferSizes);
     }
 
     private static void EnableBatchingOnUploadSchema(IServiceCollection services)
@@ -1321,8 +1320,7 @@ public class HttpMultipartMiddlewareTests(TestServerFactory serverFactory) : Ser
                 return;
             }
 
-            if (eventData.EventName == "BufferRented"
-                && (!s_isTrackedFlow.Value || IsRentedByBufferedReadStream()))
+            if (eventData.EventName == "BufferRented" && !s_isTrackedFlow.Value)
             {
                 return;
             }
@@ -1342,11 +1340,5 @@ public class HttpMultipartMiddlewareTests(TestServerFactory serverFactory) : Ser
                 }
             }
         }
-
-        // MultipartReader never disposes its BufferedReadStream, so that buffer stays rented:
-        // https://github.com/dotnet/aspnetcore/issues/57478
-        private static bool IsRentedByBufferedReadStream()
-            => new StackTrace().GetFrames().Any(
-                frame => frame.GetMethod()?.DeclaringType == typeof(BufferedReadStream));
     }
 }
