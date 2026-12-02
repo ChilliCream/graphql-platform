@@ -120,7 +120,7 @@ public class QueryableProjectionProvider : ProjectionProvider
                 runtimeType,
                 inMemory)
             {
-                IsLinqToObjects = IsLinqToObjects<TEntityType>(input)
+                IsLinqToObjects = inMemory && IsLinqToObjects<TEntityType>(input)
             };
 
             var visitor = new QueryableProjectionVisitor();
@@ -132,15 +132,16 @@ public class QueryableProjectionProvider : ProjectionProvider
             return ApplyToResult(input, projection);
         };
 
+    // Only a source that this provider projects itself can be LINQ to Objects. Any other input
+    // belongs to a derived provider, which sends the projection to its own data source.
     private static bool IsLinqToObjects<TEntityType>(object input)
-    {
-        if (input is IQueryableExecutable<TEntityType> { IsInMemory: var inMemory })
+        => input switch
         {
-            return inMemory;
-        }
-
-        return input is not IQueryable || input is EnumerableQuery;
-    }
+            IQueryable => input is EnumerableQuery,
+            IEnumerable<TEntityType> => true,
+            IQueryableExecutable<TEntityType> executable => executable.IsInMemory,
+            _ => false
+        };
 
     private sealed class QueryableQueryBuilder(ApplyProjection applicator) : IQueryBuilder
     {
