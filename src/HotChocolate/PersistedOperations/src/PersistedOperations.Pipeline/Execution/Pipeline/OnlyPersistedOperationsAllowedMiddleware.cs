@@ -7,10 +7,13 @@ namespace HotChocolate.Execution.Pipeline;
 
 internal sealed class OnlyPersistedOperationsAllowedMiddleware
 {
+    private static readonly ImmutableDictionary<string, object?> s_statusCode =
+        ImmutableDictionary<string, object?>.Empty.Add(ExecutionContextData.HttpStatusCode, 400);
+
     private readonly RequestDelegate _next;
     private readonly ICoreExecutionDiagnosticEvents _diagnosticEvents;
     private readonly PersistedOperationOptions _options;
-    private readonly OperationResult _errorResult;
+    private readonly ImmutableList<IError> _errors;
 
     private OnlyPersistedOperationsAllowedMiddleware(
         RequestDelegate next,
@@ -26,10 +29,7 @@ internal sealed class OnlyPersistedOperationsAllowedMiddleware
 
         // prepare options.
         _options = options;
-        _errorResult = new OperationResult([options.OperationNotAllowedError])
-        {
-            ContextData = ImmutableDictionary<string, object?>.Empty.Add(ExecutionContextData.HttpStatusCode, 400)
-        };
+        _errors = [options.OperationNotAllowedError];
     }
 
     public ValueTask InvokeAsync(RequestContext context)
@@ -71,7 +71,7 @@ internal sealed class OnlyPersistedOperationsAllowedMiddleware
 
         // if we reach this point, we have to throw an error since the request is not allowed.
         _diagnosticEvents.UntrustedDocumentRejected(context);
-        context.Result = _errorResult;
+        context.Result = new OperationResult(_errors) { ContextData = s_statusCode };
         return default;
     }
 

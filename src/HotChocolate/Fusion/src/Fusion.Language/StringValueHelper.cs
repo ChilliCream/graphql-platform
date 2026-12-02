@@ -6,13 +6,9 @@ namespace HotChocolate.Fusion.Language;
 
 /// <summary>
 /// Decodes the raw lexeme of a string or block string value into its semantic value.
-/// The escape and block string algorithms follow the GraphQL specification. They mostly align
-/// with <c>HotChocolate.Language</c>, with three deliberate exceptions: an unpaired surrogate in a
-/// <c>\u</c> escape is rejected rather than passed through, whitespace-only lines do not
-/// contribute to the common indentation when a block string is dedented, and standard escapes
-/// (<c>\n</c>, <c>\t</c>, <c>\uXXXX</c>, etc.) are resolved inside block strings with unknown
-/// escapes rejected, whereas the specification treats every backslash in a block string literally
-/// except <c>\"""</c>.
+/// The escape and block string algorithms follow the GraphQL specification and align with
+/// <c>HotChocolate.Language</c>, except that an unpaired surrogate in a <c>\u</c> escape is
+/// rejected rather than passed through.
 /// </summary>
 internal static class StringValueHelper
 {
@@ -27,36 +23,20 @@ internal static class StringValueHelper
         }
 
         var builder = new StringBuilder(escaped.Length);
-        Unescape(escaped, builder, isBlockString: false, reader);
+        Unescape(escaped, builder, reader);
 
         return builder.ToString();
     }
 
     /// <summary>
-    /// Resolves the escape sequences and removes the common indentation of a block string value.
+    /// Resolves the escaped triple quotes and removes the common indentation of a block string value.
     /// </summary>
-    public static string TrimBlockString(ReadOnlySpan<char> rawValue, FieldSelectionMapReader reader)
-    {
-        string value;
-
-        if (rawValue.IndexOf(Backslash) == -1)
-        {
-            value = rawValue.ToString();
-        }
-        else
-        {
-            var builder = new StringBuilder(rawValue.Length);
-            Unescape(rawValue, builder, isBlockString: true, reader);
-            value = builder.ToString();
-        }
-
-        return DedentBlockString(value);
-    }
+    public static string TrimBlockString(ReadOnlySpan<char> rawValue)
+        => DedentBlockString(rawValue.ToString().Replace("\\\"\"\"", "\"\"\""));
 
     private static void Unescape(
         ReadOnlySpan<char> escaped,
         StringBuilder builder,
-        bool isBlockString,
         FieldSelectionMapReader reader)
     {
         var position = 0;
@@ -84,23 +64,6 @@ internal static class StringValueHelper
             }
 
             code = escaped[position];
-
-            if (isBlockString && code == Quote)
-            {
-                if (position + 2 < escaped.Length
-                    && escaped[position + 1] == Quote
-                    && escaped[position + 2] == Quote)
-                {
-                    builder.Append("\"\"\"");
-                    position += 3;
-                    continue;
-                }
-
-                throw new FieldSelectionMapSyntaxException(
-                    reader,
-                    InvalidCharacterEscapeSequence,
-                    code);
-            }
 
             if (code == 'u')
             {
@@ -245,11 +208,6 @@ internal static class StringValueHelper
         }
     }
 
-    // Removes the common indentation and the blank edge lines of a block string as described by
-    // the GraphQL specification. Whitespace-only lines are excluded from the common indentation
-    // and whitespace-only edge lines are trimmed. This intentionally diverges from
-    // HotChocolate's current behavior, which counts whitespace-only lines toward the common
-    // indentation and only trims fully empty edge lines.
     private static string DedentBlockString(string value)
     {
         var lines = value.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
@@ -272,9 +230,7 @@ internal static class StringValueHelper
         {
             for (var i = 1; i < lines.Length; i++)
             {
-                lines[i] = lines[i].Length >= commonIndent
-                    ? lines[i][commonIndent.Value..]
-                    : lines[i];
+                lines[i] = lines[i][Math.Min(commonIndent.Value, lines[i].Length)..];
             }
         }
 

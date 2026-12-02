@@ -883,6 +883,561 @@ public sealed class SatisfiabilityContextTests
     }
 
     [Fact]
+    public void Compose_Should_Succeed_When_TheContextPathHasAnObjectSelection()
+    {
+        // arrange
+        SourceSchemaText[] sourceSchemas =
+        [
+            new SourceSchemaText(
+                "A",
+                """
+                type Query {
+                    me: User
+                    transactionById(id: ID!): Transaction @lookup @internal
+                }
+
+                type User @key(fields: "id") @context(name: "userContext") {
+                    id: ID!
+                    userCurrency: Currency!
+                    transactions: [Transaction!]!
+                }
+
+                type Currency @key(fields: "id") {
+                    id: ID!
+                }
+
+                type Transaction @key(fields: "id") {
+                    id: ID!
+                    amount(
+                        currency: CurrencyInput! @require(field: "$userContext.userCurrency.{ isoCode: isoCode }")
+                    ): Int!
+                }
+
+                input CurrencyInput {
+                    isoCode: String!
+                }
+                """),
+            new SourceSchemaText(
+                "B",
+                """
+                type Query {
+                    currencyById(id: ID!): Currency @lookup @internal
+                }
+
+                type Currency @key(fields: "id") {
+                    id: ID!
+                    isoCode: String!
+                }
+                """)
+        ];
+
+        // act
+        var (result, log) = ComposeSourceSchemas(sourceSchemas);
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Assert.Empty(log);
+    }
+
+    [Fact]
+    public void Compose_Should_LogUnsatisfiableQueryPath_When_NoSchemaResolvesAFieldInTheObjectSelectionOfAContextPath()
+    {
+        // arrange
+        SourceSchemaText[] sourceSchemas =
+        [
+            new SourceSchemaText(
+                "A",
+                """
+                type Query {
+                    me: User
+                    transactionById(id: ID!): Transaction @lookup @internal
+                }
+
+                type User @key(fields: "id") @context(name: "userContext") {
+                    id: ID!
+                    userCurrency: Currency!
+                    transactions: [Transaction!]!
+                }
+
+                type Currency @key(fields: "id") {
+                    id: ID!
+                }
+
+                type Transaction @key(fields: "id") {
+                    id: ID!
+                    amount(
+                        currency: CurrencyInput! @require(field: "$userContext.userCurrency.{ isoCode: isoCode }")
+                    ): Int!
+                }
+
+                input CurrencyInput {
+                    isoCode: String!
+                }
+                """),
+            new SourceSchemaText(
+                "B",
+                """
+                type Query {
+                    currencyByCode(code: String!): Currency @lookup @internal
+                }
+
+                type Currency @key(fields: "code") {
+                    code: String!
+                    isoCode: String!
+                }
+                """)
+        ];
+
+        // act
+        var (result, log) = ComposeSourceSchemas(sourceSchemas);
+
+        // assert
+        Assert.True(result.IsFailure);
+        Assert.All(log, e => Assert.Equal(LogEntryCodes.UnsatisfiableQueryPath, e.Code));
+        log.Select(e => e.Message).MatchInlineSnapshots(
+        [
+            """
+            Unable to access the field 'Currency.code' on path 'A:Query.me<User> -> A:User.userCurrency<Currency>'.
+              Unable to transition between schemas 'A' and 'B' for access to field 'B:Currency.code<String>'.
+                Unable to satisfy the requirement '{ code }' for lookup 'currencyByCode' in schema 'B'.
+                  Unable to satisfy the requirement 'code'.
+                    Unable to access the required field 'Currency.code' on path 'A:User.userCurrency<Currency>'.
+                      No other schemas contain the field 'Currency.code'.
+            """,
+            """
+            Unable to access the field 'Currency.isoCode' on path 'A:Query.me<User> -> A:User.userCurrency<Currency>'.
+              Unable to transition between schemas 'A' and 'B' for access to field 'B:Currency.isoCode<String>'.
+                Unable to satisfy the requirement '{ code }' for lookup 'currencyByCode' in schema 'B'.
+                  Unable to satisfy the requirement 'code'.
+                    Unable to access the required field 'Currency.code' on path 'A:User.userCurrency<Currency>'.
+                      No other schemas contain the field 'Currency.code'.
+            """,
+            """
+            Unable to access the field 'Transaction.amount' on path 'A:Query.me<User> -> A:User.transactions<Transaction>'.
+              The field 'Transaction.amount' in schema 'A' reads 'userCurrency { isoCode }' from the context 'userContext', which cannot be resolved from type 'User'.
+                Unable to satisfy the requirement 'userCurrency { isoCode }'.
+                  Unable to access the required field 'User.userCurrency' on path 'A:Query.me<User>'.
+                    Unable to access the required field 'Currency.isoCode' on path 'A:Query.me<User> -> A:User.userCurrency<Currency>'.
+                      Unable to transition between schemas 'A' and 'B' for access to required field 'B:Currency.isoCode<String>'.
+                        Unable to satisfy the requirement '{ code }' for lookup 'currencyByCode' in schema 'B'.
+                          Unable to satisfy the requirement 'code'.
+                            Unable to access the required field 'Currency.code' on path 'A:User.userCurrency<Currency>'.
+                              No other schemas contain the field 'Currency.code'.
+            """
+        ]);
+    }
+
+    [Fact]
+    public void Compose_Should_LogUnsatisfiableQueryPath_When_NoSchemaResolvesAFieldInTheListSelectionOfAContextPath()
+    {
+        // arrange
+        SourceSchemaText[] sourceSchemas =
+        [
+            new SourceSchemaText(
+                "A",
+                """
+                type Query {
+                    me: User
+                    transactionById(id: ID!): Transaction @lookup @internal
+                }
+
+                type User @key(fields: "id") @context(name: "userContext") {
+                    id: ID!
+                    currencies: [Currency!]!
+                    transactions: [Transaction!]!
+                }
+
+                type Currency @key(fields: "id") {
+                    id: ID!
+                }
+
+                type Transaction @key(fields: "id") {
+                    id: ID!
+                    amount(
+                        currency: [CurrencyInput!]! @require(field: "$userContext.currencies[{ isoCode: isoCode }]")
+                    ): Int!
+                }
+
+                input CurrencyInput {
+                    isoCode: String!
+                }
+                """),
+            new SourceSchemaText(
+                "B",
+                """
+                type Query {
+                    currencyByCode(code: String!): Currency @lookup @internal
+                }
+
+                type Currency @key(fields: "code") {
+                    code: String!
+                    isoCode: String!
+                }
+                """)
+        ];
+
+        // act
+        var (result, log) = ComposeSourceSchemas(sourceSchemas);
+
+        // assert
+        Assert.True(result.IsFailure);
+        Assert.All(log, e => Assert.Equal(LogEntryCodes.UnsatisfiableQueryPath, e.Code));
+        log.Select(e => e.Message).MatchInlineSnapshots(
+        [
+            """
+            Unable to access the field 'Currency.code' on path 'A:Query.me<User> -> A:User.currencies<Currency>'.
+              Unable to transition between schemas 'A' and 'B' for access to field 'B:Currency.code<String>'.
+                Unable to satisfy the requirement '{ code }' for lookup 'currencyByCode' in schema 'B'.
+                  Unable to satisfy the requirement 'code'.
+                    Unable to access the required field 'Currency.code' on path 'A:User.currencies<Currency>'.
+                      No other schemas contain the field 'Currency.code'.
+            """,
+            """
+            Unable to access the field 'Currency.isoCode' on path 'A:Query.me<User> -> A:User.currencies<Currency>'.
+              Unable to transition between schemas 'A' and 'B' for access to field 'B:Currency.isoCode<String>'.
+                Unable to satisfy the requirement '{ code }' for lookup 'currencyByCode' in schema 'B'.
+                  Unable to satisfy the requirement 'code'.
+                    Unable to access the required field 'Currency.code' on path 'A:User.currencies<Currency>'.
+                      No other schemas contain the field 'Currency.code'.
+            """,
+            """
+            Unable to access the field 'Transaction.amount' on path 'A:Query.me<User> -> A:User.transactions<Transaction>'.
+              The field 'Transaction.amount' in schema 'A' reads 'currencies { isoCode }' from the context 'userContext', which cannot be resolved from type 'User'.
+                Unable to satisfy the requirement 'currencies { isoCode }'.
+                  Unable to access the required field 'User.currencies' on path 'A:Query.me<User>'.
+                    Unable to access the required field 'Currency.isoCode' on path 'A:Query.me<User> -> A:User.currencies<Currency>'.
+                      Unable to transition between schemas 'A' and 'B' for access to required field 'B:Currency.isoCode<String>'.
+                        Unable to satisfy the requirement '{ code }' for lookup 'currencyByCode' in schema 'B'.
+                          Unable to satisfy the requirement 'code'.
+                            Unable to access the required field 'Currency.code' on path 'A:User.currencies<Currency>'.
+                              No other schemas contain the field 'Currency.code'.
+            """
+        ]);
+    }
+
+    [Fact]
+    public void Compose_Should_Succeed_When_TheListSelectionOfAnEntityPathReadsOnlyAContext()
+    {
+        // arrange
+        SourceSchemaText[] sourceSchemas =
+        [
+            new SourceSchemaText(
+                "A",
+                """
+                type Query {
+                    tenant: Tenant
+                    orderById(id: ID!): Order @lookup @internal
+                }
+
+                type Tenant @context(name: "tenant") {
+                    id: ID!
+                    currency: String!
+                    settings: TenantSettings!
+                    users: [User!]!
+                }
+
+                type TenantSettings {
+                    locale: String!
+                }
+
+                type User @context(name: "user") {
+                    id: ID!
+                    locale: String!
+                    orders: [Order!]!
+                }
+
+                type Order @key(fields: "id") {
+                    id: ID!
+                    itemCurrencies(
+                        lines: [CurrencyInput!]! @require(field: "items[{ currency: $tenant.currency }]")
+                    ): String!
+                }
+
+                input CurrencyInput {
+                    currency: String!
+                }
+                """),
+            new SourceSchemaText(
+                "B",
+                """
+                type Query {
+                    orderById(id: ID!): Order @lookup @internal
+                }
+
+                type Order @key(fields: "id") {
+                    id: ID!
+                    items: [OrderItem!]!
+                }
+
+                type OrderItem {
+                    weight: Int!
+                }
+                """)
+        ];
+
+        // act
+        var (result, log) = ComposeSourceSchemas(sourceSchemas);
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Assert.Empty(log);
+    }
+
+    [Fact]
+    public void Compose_Should_LogUnsatisfiableQueryPath_When_ThePathOfAContextOnlySelectionCannotBeResolved()
+    {
+        // arrange
+        SourceSchemaText[] sourceSchemas =
+        [
+            new SourceSchemaText(
+                "A",
+                """
+                type Query {
+                    tenant: Tenant
+                    orderById(id: ID!): Order @lookup @internal
+                }
+
+                type Tenant @context(name: "tenant") {
+                    id: ID!
+                    currency: String!
+                    settings: TenantSettings!
+                    users: [User!]!
+                }
+
+                type TenantSettings {
+                    locale: String!
+                }
+
+                type User @context(name: "user") {
+                    id: ID!
+                    locale: String!
+                    orders: [Order!]!
+                }
+
+                type Order @key(fields: "id") {
+                    id: ID!
+                    itemCurrencies(
+                        lines: [CurrencyInput!]! @require(field: "items[{ currency: $tenant.currency }]")
+                    ): String!
+                }
+
+                input CurrencyInput {
+                    currency: String!
+                }
+                """),
+            new SourceSchemaText(
+                "B",
+                """
+                type Query {
+                    latestOrder: Order
+                }
+
+                type Order @key(fields: "id") {
+                    id: ID!
+                    items: [OrderItem!]!
+                }
+
+                type OrderItem {
+                    weight: Int!
+                }
+                """)
+        ];
+
+        // act
+        var (result, log) = ComposeSourceSchemas(sourceSchemas);
+
+        // assert
+        Assert.True(result.IsFailure);
+        Assert.All(log, e => Assert.Equal(LogEntryCodes.UnsatisfiableQueryPath, e.Code));
+        log.Select(e => e.Message).MatchInlineSnapshots(
+        [
+            """
+            Unable to access the field 'Order.itemCurrencies' on path 'B:Query.latestOrder<Order>'.
+              The field 'Order.itemCurrencies' in schema 'A' reads from the context 'tenant', which is not set on this path.
+            """,
+            """
+            Unable to access the field 'Order.itemCurrencies' on path 'A:Query.tenant<Tenant> -> A:Tenant.users<User> -> A:User.orders<Order>'.
+              Unable to satisfy the requirement '{ items { __typename } }' on field 'A:Order.itemCurrencies<String>'.
+                Unable to satisfy the requirement 'items { __typename }'.
+                  Unable to access the required field 'Order.items' on path 'A:User.orders<Order>'.
+                    Unable to transition between schemas 'A' and 'B' for access to required field 'B:Order.items<OrderItem>'.
+                      No lookups found for type 'Order' in schema 'B'.
+            """,
+            """
+            Unable to access the field 'Order.items' on path 'A:Query.tenant<Tenant> -> A:Tenant.users<User> -> A:User.orders<Order>'.
+              Unable to transition between schemas 'A' and 'B' for access to field 'B:Order.items<OrderItem>'.
+                No lookups found for type 'Order' in schema 'B'.
+            """
+        ]);
+    }
+
+    [Fact]
+    public void Compose_Should_Succeed_When_AContextPathIsInTheListSelectionOfAnEntityPath()
+    {
+        // arrange
+        SourceSchemaText[] sourceSchemas =
+        [
+            new SourceSchemaText(
+                "A",
+                """
+                type Query {
+                    tenant: Tenant
+                    orderById(id: ID!): Order @lookup @internal
+                }
+
+                type Tenant @context(name: "tenant") {
+                    id: ID!
+                    currency: String!
+                    settings: TenantSettings!
+                    users: [User!]!
+                }
+
+                type TenantSettings {
+                    locale: String!
+                }
+
+                type User @context(name: "user") {
+                    id: ID!
+                    locale: String!
+                    orders: [Order!]!
+                }
+
+                type Order @key(fields: "id") {
+                    id: ID!
+                    itemCurrencies(
+                        lines: [LineInput!]! @require(field: "items[{ weight: weight, currency: $tenant.currency }]")
+                    ): String!
+                }
+
+                input LineInput {
+                    weight: Int!
+                    currency: String!
+                }
+                """),
+            new SourceSchemaText(
+                "B",
+                """
+                type Query {
+                    orderById(id: ID!): Order @lookup @internal
+                }
+
+                type Order @key(fields: "id") {
+                    id: ID!
+                    items: [OrderItem!]!
+                }
+
+                type OrderItem {
+                    weight: Int!
+                }
+                """)
+        ];
+
+        // act
+        var (result, log) = ComposeSourceSchemas(sourceSchemas);
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Assert.Empty(log);
+    }
+
+    [Fact]
+    public void Compose_Should_LogUnsatisfiableQueryPath_When_NoSchemaResolvesTheNestedContextField()
+    {
+        // arrange
+        SourceSchemaText[] sourceSchemas =
+        [
+            new SourceSchemaText(
+                "A",
+                """
+                type Query {
+                    organization: Organization
+                    transactionById(id: ID!): Transaction @lookup @internal
+                }
+
+                type Organization @context(name: "organizationContext") {
+                    id: ID!
+                    settings: Settings!
+                    users: [User!]!
+                }
+
+                type Settings {
+                    region: String!
+                }
+
+                type User @key(fields: "id") @context(name: "userContext") {
+                    id: ID!
+                    transactions: [Transaction!]!
+                }
+
+                type Transaction @key(fields: "id") {
+                    id: ID!
+                    amount(
+                        conversion: ConversionInput!
+                            @require(
+                                field: "$organizationContext.settings.{ region: region, currency: $userContext.userCurrency.isoCode }"
+                            )
+                    ): Int!
+                }
+
+                input ConversionInput {
+                    region: String!
+                    currency: String!
+                }
+                """),
+            new SourceSchemaText(
+                "B",
+                """
+                type Query {
+                    userByEmail(email: String!): User @lookup @internal
+                }
+
+                type User @key(fields: "email") {
+                    email: String!
+                    userCurrency: Currency!
+                }
+
+                type Currency {
+                    isoCode: String!
+                }
+                """)
+        ];
+
+        // act
+        var (result, log) = ComposeSourceSchemas(sourceSchemas);
+
+        // assert
+        Assert.True(result.IsFailure);
+        Assert.All(log, e => Assert.Equal(LogEntryCodes.UnsatisfiableQueryPath, e.Code));
+        log.Select(e => e.Message).MatchInlineSnapshots(
+        [
+            """
+            Unable to access the field 'User.email' on path 'A:Query.organization<Organization> -> A:Organization.users<User>'.
+              Unable to transition between schemas 'A' and 'B' for access to field 'B:User.email<String>'.
+                Unable to satisfy the requirement '{ email }' for lookup 'userByEmail' in schema 'B'.
+                  Unable to satisfy the requirement 'email'.
+                    Unable to access the required field 'User.email' on path 'A:Organization.users<User>'.
+                      No other schemas contain the field 'User.email'.
+            """,
+            """
+            Unable to access the field 'User.userCurrency' on path 'A:Query.organization<Organization> -> A:Organization.users<User>'.
+              Unable to transition between schemas 'A' and 'B' for access to field 'B:User.userCurrency<Currency>'.
+                Unable to satisfy the requirement '{ email }' for lookup 'userByEmail' in schema 'B'.
+                  Unable to satisfy the requirement 'email'.
+                    Unable to access the required field 'User.email' on path 'A:Organization.users<User>'.
+                      No other schemas contain the field 'User.email'.
+            """,
+            """
+            Unable to access the field 'Transaction.amount' on path 'A:Query.organization<Organization> -> A:Organization.users<User> -> A:User.transactions<Transaction>'.
+              The field 'Transaction.amount' in schema 'A' reads 'userCurrency { isoCode }' from the context 'userContext', which cannot be resolved from type 'User'.
+                Unable to satisfy the requirement 'userCurrency { isoCode }'.
+                  Unable to access the required field 'User.userCurrency' on path 'A:Organization.users<User>'.
+                    Unable to transition between schemas 'A' and 'B' for access to required field 'B:User.userCurrency<Currency>'.
+                      No lookups found for type 'User' in schema 'B'.
+            """
+        ]);
+    }
+
+    [Fact]
     public void Compose_Should_Succeed_When_TypedAlternativesReadTheContextOfUserAndOrganization()
     {
         // arrange
@@ -925,6 +1480,248 @@ public sealed class SatisfiabilityContextTests
         // assert
         Assert.True(result.IsSuccess);
         Assert.Empty(log);
+    }
+
+    [Fact]
+    public void Compose_Should_LogUnsatisfiableQueryPath_When_ANonNullArgumentHasNoAlternativeForTheContextType()
+    {
+        // arrange
+        SourceSchemaText[] sourceSchemas =
+        [
+            new SourceSchemaText(
+                "A",
+                """
+                type Query {
+                    user: User
+                    organization: Organization
+                    orderById(id: ID!): Order @lookup @internal
+                }
+
+                type User @context(name: "account") {
+                    id: ID!
+                    locale: String!
+                    orders: [Order!]!
+                }
+
+                type Organization @context(name: "account") {
+                    id: ID!
+                    defaultLocale: String!
+                    orders: [Order!]!
+                }
+
+                type Order @key(fields: "id") {
+                    id: ID!
+                    total(locale: String! @require(field: "$account<User>.locale")): Int
+                }
+                """)
+        ];
+
+        // act
+        var (result, log) = ComposeSourceSchemas(sourceSchemas);
+
+        // assert
+        Assert.True(result.IsFailure);
+        Assert.All(log, e => Assert.Equal(LogEntryCodes.UnsatisfiableQueryPath, e.Code));
+        log.Select(e => e.Message).MatchInlineSnapshots(
+        [
+            """
+            Unable to access the field 'Order.total' on path 'A:Query.organization<Organization> -> A:Organization.orders<Order>'.
+              The field 'Order.total' in schema 'A' needs a value for the argument 'locale', but no alternative of '$account<User>.locale' applies to the context values on this path (account: Organization).
+            """
+        ]);
+    }
+
+    [Fact]
+    public void Compose_Should_Succeed_When_ANullableArgumentHasNoAlternativeForTheContextType()
+    {
+        // arrange
+        SourceSchemaText[] sourceSchemas =
+        [
+            new SourceSchemaText(
+                "A",
+                """
+                type Query {
+                    user: User
+                    organization: Organization
+                    orderById(id: ID!): Order @lookup @internal
+                }
+
+                type User @context(name: "account") {
+                    id: ID!
+                    locale: String!
+                    orders: [Order!]!
+                }
+
+                type Organization @context(name: "account") {
+                    id: ID!
+                    defaultLocale: String!
+                    orders: [Order!]!
+                }
+
+                type Order @key(fields: "id") {
+                    id: ID!
+                    total(locale: String @require(field: "$account<User>.locale")): Int
+                }
+                """)
+        ];
+
+        // act
+        var (result, log) = ComposeSourceSchemas(sourceSchemas);
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Assert.Empty(log);
+    }
+
+    [Fact]
+    public void Compose_Should_Succeed_When_ThePathWithoutAnAlternativeIsIgnored()
+    {
+        // arrange
+        SourceSchemaText[] sourceSchemas =
+        [
+            new SourceSchemaText(
+                "A",
+                """
+                type Query {
+                    user: User
+                    organization: Organization
+                    orderById(id: ID!): Order @lookup @internal
+                }
+
+                type User @context(name: "account") {
+                    id: ID!
+                    locale: String!
+                    orders: [Order!]!
+                }
+
+                type Organization @context(name: "account") {
+                    id: ID!
+                    defaultLocale: String!
+                    orders: [Order!]!
+                }
+
+                type Order @key(fields: "id") {
+                    id: ID!
+                    total(locale: String! @require(field: "$account<User>.locale")): Int
+                }
+                """)
+        ];
+
+        // act
+        var (result, log) = ComposeSourceSchemas(
+            sourceSchemas,
+            options => options.Satisfiability.IgnoredNonAccessibleFields.Add(
+                "Order.total",
+                ["A:Query.organization<Organization> -> A:Organization.orders<Order>"]));
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Assert.Empty(log);
+    }
+
+    [Fact]
+    public void Compose_Should_LogUnsatisfiableQueryPath_When_AnImplementationOfTheContextInterfaceHasNoAlternative()
+    {
+        // arrange
+        SourceSchemaText[] sourceSchemas =
+        [
+            new SourceSchemaText(
+                "A",
+                """
+                type Query {
+                    account: Account
+                    orderById(id: ID!): Order @lookup @internal
+                }
+
+                interface Account @context(name: "account") {
+                    id: ID!
+                }
+
+                type User implements Account {
+                    id: ID!
+                    locale: String!
+                    orders: [Order!]!
+                }
+
+                type Organization implements Account {
+                    id: ID!
+                    defaultLocale: String!
+                    orders: [Order!]!
+                }
+
+                type Order @key(fields: "id") {
+                    id: ID!
+                    total(locale: String! @require(field: "$account<User>.locale")): Int
+                }
+                """)
+        ];
+
+        // act
+        var (result, log) = ComposeSourceSchemas(sourceSchemas);
+
+        // assert
+        Assert.True(result.IsFailure);
+        Assert.All(log, e => Assert.Equal(LogEntryCodes.UnsatisfiableQueryPath, e.Code));
+        log.Select(e => e.Message).MatchInlineSnapshots(
+        [
+            """
+            Unable to access the field 'Order.total' on path 'A:Query.account<Account> -> A:Organization.orders<Order>'.
+              The field 'Order.total' in schema 'A' needs a value for the argument 'locale', but no alternative of '$account<User>.locale' applies to the context values on this path (account: Organization).
+            """
+        ]);
+    }
+
+    [Fact]
+    public void Compose_Should_LogUnsatisfiableQueryPath_When_AnObjectValueHoldsAContextPathWithoutAnAlternative()
+    {
+        // arrange
+        SourceSchemaText[] sourceSchemas =
+        [
+            new SourceSchemaText(
+                "A",
+                """
+                type Query {
+                    user: User
+                    organization: Organization
+                    orderById(id: ID!): Order @lookup @internal
+                }
+
+                type User @context(name: "account") {
+                    id: ID!
+                    locale: String!
+                    orders: [Order!]!
+                }
+
+                type Organization @context(name: "account") {
+                    id: ID!
+                    defaultLocale: String!
+                    orders: [Order!]!
+                }
+
+                type Order @key(fields: "id") {
+                    id: ID!
+                    total(input: LocaleInput! @require(field: "{ locale: $account<User>.locale }")): Int
+                }
+
+                input LocaleInput {
+                    locale: String!
+                }
+                """)
+        ];
+
+        // act
+        var (result, log) = ComposeSourceSchemas(sourceSchemas);
+
+        // assert
+        Assert.True(result.IsFailure);
+        Assert.All(log, e => Assert.Equal(LogEntryCodes.UnsatisfiableQueryPath, e.Code));
+        log.Select(e => e.Message).MatchInlineSnapshots(
+        [
+            """
+            Unable to access the field 'Order.total' on path 'A:Query.organization<Organization> -> A:Organization.orders<Order>'.
+              The field 'Order.total' in schema 'A' needs a value for the argument 'input', but no alternative of '{ locale: $account<User>.locale }' applies to the context values on this path (account: Organization).
+            """
+        ]);
     }
 
     [Fact]

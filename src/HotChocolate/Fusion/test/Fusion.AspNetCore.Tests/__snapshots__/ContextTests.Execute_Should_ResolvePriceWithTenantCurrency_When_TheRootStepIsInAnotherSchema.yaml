@@ -1,0 +1,252 @@
+title: Execute_Should_ResolvePriceWithTenantCurrency_When_TheRootStepIsInAnotherSchema
+request:
+  document: |
+    {
+      reviews {
+        product {
+          id
+          price
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "reviews": [
+          {
+            "product": {
+              "id": "1",
+              "price": 200
+            }
+          },
+          {
+            "product": {
+              "id": "2",
+              "price": 400
+            }
+          }
+        ]
+      }
+    }
+sourceSchemas:
+  - name: A
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query @context(name: "tenant") {
+        tenantSettings: TenantSettings!
+        products: [Product!]!
+        productById(id: ID!): Product @lookup @internal
+      }
+
+      type Product @key(fields: "id") {
+        price(currency: String! @require(field: "$tenant.tenantSettings.currency")): Int!
+        id: ID! @shareable
+      }
+
+      type TenantSettings {
+        currency: String!
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_7c89305f_3($__fusion_2_currency: String!, $__fusion_3_id: ID!) {
+              productById(id: $__fusion_3_id) {
+                price(currency: $__fusion_2_currency)
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_2_currency": "EUR",
+                "__fusion_3_id": "1"
+              },
+              {
+                "__fusion_2_currency": "EUR",
+                "__fusion_3_id": "2"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "productById": {
+                    "price": 200
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "productById": {
+                    "price": 400
+                  }
+                }
+              }
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_7c89305f_4 {
+              tenantSettings {
+                currency
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "tenantSettings": {
+                    "currency": "EUR"
+                  }
+                }
+              }
+  - name: B
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        reviews: [Review!]!
+      }
+
+      type Product @key(fields: "id") {
+        id: ID! @shareable
+      }
+
+      type Review {
+        product: Product!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_7c89305f_1 {
+              reviews {
+                product {
+                  id
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "reviews": [
+                    {
+                      "product": {
+                        "id": "1"
+                      }
+                    },
+                    {
+                      "product": {
+                        "id": "2"
+                      }
+                    }
+                  ]
+                }
+              }
+operationPlan:
+  id: b8c562cbfe8b51657c78e12a696b05dcbb2e4b17e15406728f8ec7deb5ca726b
+  operation:
+    - document: |
+        {
+          reviews {
+            product {
+              id
+              id @fusion__requirement
+              price
+            }
+          }
+          tenantSettings @fusion__requirement {
+            currency @fusion__requirement
+          }
+        }
+      kind: Query
+      id: 2ce15225dc2009d4ddf5e1e244affc70
+      hash: 7c89305ffbce1d963558a63c7754e1e7
+      shortHash: 7c89305f
+  searchSpace: 1
+  expandedNodes: 3
+  nodes:
+    - id: 1
+      type: Operation
+      schema: B
+      operation:
+        name: Op_7c89305f_1
+        kind: Query
+        document: |
+          query Op_7c89305f_1 {
+            reviews {
+              product {
+                id
+              }
+            }
+          }
+        hash: 06ccc63f66884834d58480eb6720dd4ac718cb23c9a415059abf686700502c23
+        shortHash: 06ccc63f
+        xxHash: 13470615930835038774
+      resultSelectionSet: >-
+        { reviews }
+    - id: 3
+      type: Operation
+      schema: A
+      operation:
+        name: Op_7c89305f_3
+        kind: Query
+        document: |
+          query Op_7c89305f_3($__fusion_2_currency: String!, $__fusion_3_id: ID!) {
+            productById(id: $__fusion_3_id) {
+              price(currency: $__fusion_2_currency)
+            }
+          }
+        hash: 014236ab0e19089563abe68f130bb84abdabca3dcb9e53366aef5d0248134d80
+        shortHash: 014236ab
+        xxHash: 13651584977942936200
+      lookupTypeName: Product
+      resultSelectionSet: >-
+        { price }
+      source: $.productById
+      target: $.reviews.product
+      requirements:
+        - name: __fusion_2_currency
+          type: String!
+          path: $.reviews.product
+          selectionMap: >-
+            $tenant.tenantSettings.currency
+          contextRoots:
+            - name: tenant
+              path: $
+        - name: __fusion_3_id
+          type: ID!
+          path: $.reviews.product
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+        - id: 4
+    - id: 4
+      type: Operation
+      schema: A
+      operation:
+        name: Op_7c89305f_4
+        kind: Query
+        document: |
+          query Op_7c89305f_4 {
+            tenantSettings {
+              currency
+            }
+          }
+        hash: 5122cd86f2322446ad6e3e351acff214a097cf66b4229d5ea1f444b369679c4e
+        shortHash: 5122cd86
+        xxHash: 5652586762815051296
+      resultSelectionSet: >-
+        { tenantSettings }

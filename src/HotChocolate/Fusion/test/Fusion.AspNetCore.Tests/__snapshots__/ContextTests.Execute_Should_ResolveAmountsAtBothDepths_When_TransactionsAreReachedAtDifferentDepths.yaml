@@ -1,0 +1,385 @@
+title: Execute_Should_ResolveAmountsAtBothDepths_When_TransactionsAreReachedAtDifferentDepths
+request:
+  document: |
+    {
+      users {
+        transactions {
+          amount
+        }
+        account {
+          transactions {
+            amount
+          }
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "users": [
+          {
+            "transactions": [
+              {
+                "amount": 100
+              },
+              {
+                "amount": 200
+              }
+            ],
+            "account": {
+              "transactions": [
+                {
+                  "amount": 500
+                }
+              ]
+            }
+          },
+          {
+            "transactions": [
+              {
+                "amount": 600
+              },
+              {
+                "amount": 800
+              }
+            ],
+            "account": {
+              "transactions": [
+                {
+                  "amount": 1200
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+sourceSchemas:
+  - name: A
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        me: User
+        users: [User!]!
+        transactionById(id: ID!): Transaction @lookup @internal
+      }
+
+      type Account {
+        transactions: [Transaction!]!
+      }
+
+      type Currency {
+        isoCode: String!
+      }
+
+      type Transaction @key(fields: "id") {
+        amount(currency: String! @require(field: "$userContext.userCurrency.isoCode")): Int!
+        id: ID! @shareable
+      }
+
+      type User @key(fields: "id") @context(name: "userContext") {
+        transactions: [Transaction!]!
+        account: Account!
+        id: ID! @shareable
+        userCurrency: Currency!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_a755cf05_1 {
+              users {
+                transactions {
+                  id
+                }
+                account {
+                  transactions {
+                    id
+                  }
+                }
+                userCurrency {
+                  isoCode
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "users": [
+                    {
+                      "transactions": [
+                        {
+                          "id": "1"
+                        },
+                        {
+                          "id": "2"
+                        }
+                      ],
+                      "account": {
+                        "transactions": [
+                          {
+                            "id": "5"
+                          }
+                        ]
+                      },
+                      "userCurrency": {
+                        "isoCode": "USD"
+                      }
+                    },
+                    {
+                      "transactions": [
+                        {
+                          "id": "3"
+                        },
+                        {
+                          "id": "4"
+                        }
+                      ],
+                      "account": {
+                        "transactions": [
+                          {
+                            "id": "6"
+                          }
+                        ]
+                      },
+                      "userCurrency": {
+                        "isoCode": "EUR"
+                      }
+                    }
+                  ]
+                }
+              }
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_a755cf05_2($__fusion_1_currency: String!, $__fusion_2_id: ID!) {
+              transactionById(id: $__fusion_2_id) {
+                amount(currency: $__fusion_1_currency)
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_currency": "USD",
+                "__fusion_2_id": "5"
+              },
+              {
+                "__fusion_1_currency": "EUR",
+                "__fusion_2_id": "6"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "transactionById": {
+                    "amount": 500
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "transactionById": {
+                    "amount": 1200
+                  }
+                }
+              }
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_a755cf05_3($__fusion_3_currency: String!, $__fusion_4_id: ID!) {
+              transactionById(id: $__fusion_4_id) {
+                amount(currency: $__fusion_3_currency)
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_3_currency": "USD",
+                "__fusion_4_id": "1"
+              },
+              {
+                "__fusion_3_currency": "USD",
+                "__fusion_4_id": "2"
+              },
+              {
+                "__fusion_3_currency": "EUR",
+                "__fusion_4_id": "3"
+              },
+              {
+                "__fusion_3_currency": "EUR",
+                "__fusion_4_id": "4"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "transactionById": {
+                    "amount": 100
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "transactionById": {
+                    "amount": 200
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "transactionById": {
+                    "amount": 600
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "transactionById": {
+                    "amount": 800
+                  }
+                }
+              }
+operationPlan:
+  id: cfc5f9e905ee1982bf59787f6571c2fc06aeb3fc4f5f645f1c37f67f0c7e2d38
+  operation:
+    - document: |
+        {
+          users {
+            transactions {
+              amount
+              id @fusion__requirement
+            }
+            account {
+              transactions {
+                amount
+                id @fusion__requirement
+              }
+            }
+            userCurrency @fusion__requirement {
+              isoCode @fusion__requirement
+            }
+          }
+        }
+      kind: Query
+      id: 0c19c28367332320e09131dae33414cb
+      hash: a755cf0568b4a3a1e0c8300050dd510f
+      shortHash: a755cf05
+  searchSpace: 1
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: A
+      operation:
+        name: Op_a755cf05_1
+        kind: Query
+        document: |
+          query Op_a755cf05_1 {
+            users {
+              transactions {
+                id
+              }
+              account {
+                transactions {
+                  id
+                }
+              }
+              userCurrency {
+                isoCode
+              }
+            }
+          }
+        hash: 9b083b3c2b5af6fc33d409c1479681164818b9700771971b8b37d89900ad465d
+        shortHash: 9b083b3c
+        xxHash: 1851961191939921527
+      resultSelectionSet: >-
+        { users }
+    - id: 2
+      type: Operation
+      schema: A
+      operation:
+        name: Op_a755cf05_2
+        kind: Query
+        document: |
+          query Op_a755cf05_2($__fusion_1_currency: String!, $__fusion_2_id: ID!) {
+            transactionById(id: $__fusion_2_id) {
+              amount(currency: $__fusion_1_currency)
+            }
+          }
+        hash: 7454918649a401370eb9b200656ec47e8f57893016a9f5d295c3ac9c420ed829
+        shortHash: "74549186"
+        xxHash: 1419846719639363194
+      lookupTypeName: Transaction
+      resultSelectionSet: >-
+        { amount }
+      source: $.transactionById
+      target: $.users.account.transactions
+      requirements:
+        - name: __fusion_1_currency
+          type: String!
+          path: $.users.account.transactions
+          selectionMap: >-
+            $userContext.userCurrency.isoCode
+          contextRoots:
+            - name: userContext
+              path: $.users
+        - name: __fusion_2_id
+          type: ID!
+          path: $.users.account.transactions
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+        - id: 3
+    - id: 3
+      type: Operation
+      schema: A
+      operation:
+        name: Op_a755cf05_3
+        kind: Query
+        document: |
+          query Op_a755cf05_3($__fusion_3_currency: String!, $__fusion_4_id: ID!) {
+            transactionById(id: $__fusion_4_id) {
+              amount(currency: $__fusion_3_currency)
+            }
+          }
+        hash: 71a82cbd18f7d304f60b56049380aac8c5e226b5b802bd6e6ad638e77e2efa5e
+        shortHash: 71a82cbd
+        xxHash: 12916977129494641632
+      lookupTypeName: Transaction
+      resultSelectionSet: >-
+        { amount }
+      source: $.transactionById
+      target: $.users.transactions
+      requirements:
+        - name: __fusion_3_currency
+          type: String!
+          path: $.users.transactions
+          selectionMap: >-
+            $userContext.userCurrency.isoCode
+          contextRoots:
+            - name: userContext
+              path: $.users
+        - name: __fusion_4_id
+          type: ID!
+          path: $.users.transactions
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1

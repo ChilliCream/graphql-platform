@@ -1,0 +1,83 @@
+id: 71adb5d7f798b37a0144e6c548a35e06a88e0cd8e899ed1936f1ddd15f33f5c1
+operation:
+  - document: |
+      {
+        owner {
+          __typename @fusion__requirement
+          transactions {
+            amount
+            id @fusion__requirement
+          }
+          ... on Customer {
+            currency @fusion__requirement
+          }
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 2
+nodes:
+  - id: 1
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          owner {
+            __typename
+            transactions {
+              id
+            }
+            ... on Customer {
+              currency
+            }
+          }
+        }
+      hash: 3e0fb5644dda25cf1ebacb5dda26f4b8d2ffa2861b75199fc6ac1f5a9a470102
+      shortHash: 3e0fb564
+      xxHash: 2237086661168387126
+    resultSelectionSet: >-
+      { owner }
+  - id: 2
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_currency: String!, $__fusion_2_id: ID!) {
+          transactionById(id: $__fusion_2_id) {
+            amount(currency: $__fusion_1_currency)
+          }
+        }
+      hash: e19554eec8cd30be428164f2ae091f897e0ac3cef1b8a62536a9a48d1e39848f
+      shortHash: e19554ee
+      xxHash: 11728288064891379093
+    lookupTypeName: Transaction
+    resultSelectionSet: >-
+      { amount }
+    source: $.transactionById
+    target: $.owner.transactions
+    requirements:
+      - name: __fusion_1_currency
+        type: String!
+        path: $.owner.transactions
+        selectionMap: >-
+          $ownerContext.currency
+        contextRoots:
+          - name: ownerContext
+            path: $.owner
+            types:
+              - Customer
+      - name: __fusion_2_id
+        type: ID!
+        path: $.owner.transactions
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1

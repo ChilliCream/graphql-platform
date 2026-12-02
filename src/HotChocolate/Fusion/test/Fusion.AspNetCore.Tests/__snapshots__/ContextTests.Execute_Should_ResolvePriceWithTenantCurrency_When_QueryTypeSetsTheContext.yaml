@@ -1,0 +1,191 @@
+title: Execute_Should_ResolvePriceWithTenantCurrency_When_QueryTypeSetsTheContext
+request:
+  document: |
+    {
+      products {
+        id
+        price
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "products": [
+          {
+            "id": "1",
+            "price": 200
+          },
+          {
+            "id": "2",
+            "price": 400
+          }
+        ]
+      }
+    }
+sourceSchemas:
+  - name: A
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query @context(name: "tenant") {
+        tenantSettings: TenantSettings!
+        products: [Product!]!
+        productById(id: ID!): Product @lookup @internal
+      }
+
+      type Product @key(fields: "id") {
+        price(currency: String! @require(field: "$tenant.tenantSettings.currency")): Int!
+        id: ID! @shareable
+      }
+
+      type TenantSettings {
+        currency: String!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_de8a61b2_1 {
+              products {
+                id
+              }
+              tenantSettings {
+                currency
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "products": [
+                    {
+                      "id": "1"
+                    },
+                    {
+                      "id": "2"
+                    }
+                  ],
+                  "tenantSettings": {
+                    "currency": "EUR"
+                  }
+                }
+              }
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_de8a61b2_2($__fusion_1_currency: String!, $__fusion_2_id: ID!) {
+              productById(id: $__fusion_2_id) {
+                price(currency: $__fusion_1_currency)
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_currency": "EUR",
+                "__fusion_2_id": "1"
+              },
+              {
+                "__fusion_1_currency": "EUR",
+                "__fusion_2_id": "2"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "productById": {
+                    "price": 200
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "productById": {
+                    "price": 400
+                  }
+                }
+              }
+operationPlan:
+  id: b2ab60e8cd59ee73ddfda7d8a42c26cffccd1d1f65989e987373eb8804a5def9
+  operation:
+    - document: |
+        {
+          products {
+            id
+            id @fusion__requirement
+            price
+          }
+          tenantSettings @fusion__requirement {
+            currency @fusion__requirement
+          }
+        }
+      kind: Query
+      id: b77e4932467927ffbed59aec6f3e5d6f
+      hash: de8a61b26b5def4a95c0949c46512c0d
+      shortHash: de8a61b2
+  searchSpace: 1
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: A
+      operation:
+        name: Op_de8a61b2_1
+        kind: Query
+        document: |
+          query Op_de8a61b2_1 {
+            products {
+              id
+            }
+            tenantSettings {
+              currency
+            }
+          }
+        hash: 1f196082ddea564058dad61614c874d6fe6d6dacf26805f99c71aa136a5e46ec
+        shortHash: 1f196082
+        xxHash: 4018317790429336787
+      resultSelectionSet: >-
+        { products tenantSettings }
+    - id: 2
+      type: Operation
+      schema: A
+      operation:
+        name: Op_de8a61b2_2
+        kind: Query
+        document: |
+          query Op_de8a61b2_2($__fusion_1_currency: String!, $__fusion_2_id: ID!) {
+            productById(id: $__fusion_2_id) {
+              price(currency: $__fusion_1_currency)
+            }
+          }
+        hash: e332917b25e15f106d554812e9dac79945ebb4c6736130a72ff2235381a475d7
+        shortHash: e332917b
+        xxHash: 11964816293058574745
+      lookupTypeName: Product
+      resultSelectionSet: >-
+        { price }
+      source: $.productById
+      target: $.products
+      requirements:
+        - name: __fusion_1_currency
+          type: String!
+          path: $.products
+          selectionMap: >-
+            $tenant.tenantSettings.currency
+          contextRoots:
+            - name: tenant
+              path: $
+        - name: __fusion_2_id
+          type: ID!
+          path: $.products
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1

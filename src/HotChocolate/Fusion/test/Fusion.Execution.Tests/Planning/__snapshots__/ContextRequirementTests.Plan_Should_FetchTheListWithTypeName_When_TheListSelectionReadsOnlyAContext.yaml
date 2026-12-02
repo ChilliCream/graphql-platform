@@ -1,0 +1,118 @@
+id: 9d235296ada084af5bf4791e9e3b147874e502a0bd5f7ec99b6e7c877ea2a761
+operation:
+  - document: |
+      {
+        tenant {
+          users {
+            orders {
+              itemCurrencies
+              id @fusion__requirement
+              items @fusion__requirement {
+                __typename @fusion__requirement
+              }
+            }
+          }
+          currency @fusion__requirement
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 3
+nodes:
+  - id: 1
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          tenant {
+            users {
+              orders {
+                id
+              }
+            }
+            currency
+          }
+        }
+      hash: 547723afa6f4d425ed33e110fdf9b34ee3e19e5dc1c36e47af85c603cfeddad3
+      shortHash: 547723af
+      xxHash: 8676727425353805070
+    resultSelectionSet: >-
+      { tenant }
+  - id: 2
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2(
+          $__fusion_1_lines: [CurrencyInput!]!
+          $__fusion_2_id: ID!
+        ) {
+          orderById(id: $__fusion_2_id) {
+            itemCurrencies(lines: $__fusion_1_lines)
+          }
+        }
+      hash: 6b2900d4ffedeb9fdbfee127cce582222b5ac836a4c83de64073a9007b6e5828
+      shortHash: 6b2900d4
+      xxHash: 16556856259721258778
+    lookupTypeName: Order
+    resultSelectionSet: >-
+      { itemCurrencies }
+    source: $.orderById
+    target: $.tenant.users.orders
+    requirements:
+      - name: __fusion_1_lines
+        type: "[CurrencyInput!]!"
+        path: $.tenant.users.orders
+        selectionMap: >-
+          items[{
+            currency: $tenant.currency
+          }]
+        contextRoots:
+          - name: tenant
+            path: $.tenant
+      - name: __fusion_2_id
+        type: ID!
+        path: $.tenant.users.orders
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+      - id: 3
+  - id: 3
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3($__fusion_3_id: ID!) {
+          orderById(id: $__fusion_3_id) {
+            items {
+              __typename
+            }
+          }
+        }
+      hash: 53e471a9f978e309fd8c382c749543a25b636495f3bdb6b7312e83d0415ca11e
+      shortHash: 53e471a9
+      xxHash: 13967597831306862535
+    lookupTypeName: Order
+    resultSelectionSet: >-
+      { items }
+    source: $.orderById
+    target: $.tenant.users.orders
+    requirements:
+      - name: __fusion_3_id
+        type: ID!
+        path: $.tenant.users.orders
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1

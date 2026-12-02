@@ -360,7 +360,7 @@ internal sealed class PlannerTopologyCache
     private static ImmutableArray<Lookup> OrderLookups(ImmutableArray<Lookup> lookups)
         => [.. lookups.OrderBy(CreateLookupOrderingKey, StringComparer.Ordinal)];
 
-    private static string CreateLookupOrderingKey(Lookup lookup)
+    internal static string CreateLookupOrderingKey(Lookup lookup)
     {
         var path = lookup.Path.Length == 0
             ? string.Empty

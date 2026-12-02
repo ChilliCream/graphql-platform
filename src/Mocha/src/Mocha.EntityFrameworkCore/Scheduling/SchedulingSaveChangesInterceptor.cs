@@ -1,17 +1,12 @@
 using Microsoft.EntityFrameworkCore.Diagnostics;
-using Mocha.Scheduling;
 
 namespace Mocha.EntityFrameworkCore;
 
 /// <summary>
 /// Intercepts Entity Framework Core save changes events to signal the scheduler
-/// that messages are ready for dispatch.
+/// of the application that created the context.
 /// </summary>
-internal sealed class SchedulingSaveChangesInterceptor(
-    ISchedulerSignal signal,
-    TimeProvider timeProvider)
-    : SaveChangesInterceptor
-    , ISingletonInterceptor
+internal sealed class SchedulingSaveChangesInterceptor : SaveChangesInterceptor
 {
     /// <inheritdoc />
     public override ValueTask<int> SavedChangesAsync(
@@ -32,7 +27,13 @@ internal sealed class SchedulingSaveChangesInterceptor(
 
         if (context.Database.CurrentTransaction is null)
         {
-            signal.Notify(timeProvider.GetUtcNow());
+            var services = context.GetMessagingServices();
+            var signal = services.SchedulerSignal;
+            if (signal is not null)
+            {
+                var now = services.TimeProvider.GetUtcNow();
+                signal.Notify(now);
+            }
         }
 
         return result;

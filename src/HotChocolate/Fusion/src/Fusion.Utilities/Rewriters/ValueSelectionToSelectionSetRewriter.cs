@@ -15,7 +15,8 @@ public sealed class ValueSelectionToSelectionSetRewriter(
 
     /// <summary>
     /// Turns the value selection into a selection set on the given type. Context paths add no
-    /// selections.
+    /// selections, and a path whose object or list selection reads only contexts selects
+    /// <c>__typename</c>.
     /// </summary>
     /// <param name="node">
     /// The value selection to convert.
@@ -44,7 +45,8 @@ public sealed class ValueSelectionToSelectionSetRewriter(
 
     /// <summary>
     /// Turns the value selections into a selection set on the given type. Context paths add no
-    /// selections.
+    /// selections, and a path whose object or list selection reads only contexts selects
+    /// <c>__typename</c>.
     /// </summary>
     /// <param name="nodes">
     /// The value selections to convert.
@@ -90,7 +92,8 @@ public sealed class ValueSelectionToSelectionSetRewriter(
     /// <summary>
     /// Turns the value selections into a single selection set without using a schema, so it can
     /// run before the schema is built. Unlike the schema-based overloads, it does not merge or
-    /// remove duplicate selections. Context paths add no selections.
+    /// remove duplicate selections. Context paths add no selections, and a path whose object or
+    /// list selection reads only contexts selects <c>__typename</c>.
     /// </summary>
     /// <param name="nodes">
     /// The value selections to convert.
@@ -117,8 +120,9 @@ public sealed class ValueSelectionToSelectionSetRewriter(
 
     /// <summary>
     /// Turns the context paths of the value selections into one selection set per context name
-    /// without using a schema. Paths that do not start at a context are ignored, and duplicate
-    /// selections are neither merged nor removed.
+    /// without using a schema. The selection sets contain no inline fragments without a type
+    /// condition. Paths that do not start at a context are ignored, and duplicate selections are
+    /// neither merged nor removed.
     /// </summary>
     /// <param name="nodes">
     /// The value selections to scan for context paths.
@@ -170,7 +174,10 @@ public sealed class ValueSelectionToSelectionSetRewriter(
                 AddContextSelection(
                     contexts,
                     contextName,
-                    CreatePathSelection(obj.Path, Visit(obj.ObjectValueSelection)));
+                    CreatePathSelection(
+                        obj.Path,
+                        Visit(obj.ObjectValueSelection) ?? CreateTypeNameSelection()));
+                CollectContextPaths(obj.ObjectValueSelection, contexts);
                 break;
 
             case PathObjectValueSelectionNode obj:
@@ -181,7 +188,10 @@ public sealed class ValueSelectionToSelectionSetRewriter(
                 AddContextSelection(
                     contexts,
                     contextName,
-                    CreatePathSelection(list.Path, Visit(list.ListValueSelection)));
+                    CreatePathSelection(
+                        list.Path,
+                        Visit(list.ListValueSelection) ?? CreateTypeNameSelection()));
+                CollectContextPaths(list.ListValueSelection, contexts);
                 break;
 
             case PathListValueSelectionNode list:
@@ -216,7 +226,49 @@ public sealed class ValueSelectionToSelectionSetRewriter(
             contexts.Add(contextName.Value, selections);
         }
 
-        Flatten(selection, selections);
+        FlattenNested(selection, selections);
+    }
+
+    // Removes the inline fragments without a type condition at every depth and keeps the
+    // fields and the type-conditioned inline fragments.
+    private static void FlattenNested(ISelectionNode selection, List<ISelectionNode> selections)
+    {
+        switch (selection)
+        {
+            case InlineFragmentNode { TypeCondition: null } inlineFragment:
+                foreach (var inner in inlineFragment.SelectionSet.Selections)
+                {
+                    FlattenNested(inner, selections);
+                }
+
+                break;
+
+            case InlineFragmentNode inlineFragment:
+                selections.Add(
+                    inlineFragment.WithSelectionSet(
+                        FlattenNested(inlineFragment.SelectionSet)));
+                break;
+
+            case FieldNode { SelectionSet: { } selectionSet } field:
+                selections.Add(field.WithSelectionSet(FlattenNested(selectionSet)));
+                break;
+
+            default:
+                selections.Add(selection);
+                break;
+        }
+    }
+
+    private static SelectionSetNode FlattenNested(SelectionSetNode selectionSet)
+    {
+        var selections = new List<ISelectionNode>();
+
+        foreach (var selection in selectionSet.Selections)
+        {
+            FlattenNested(selection, selections);
+        }
+
+        return new SelectionSetNode(selections);
     }
 
     private static void Flatten(ISelectionNode selection, List<ISelectionNode> selections)
@@ -285,6 +337,16 @@ public sealed class ValueSelectionToSelectionSetRewriter(
     private static ISelectionNode? Visit(PathNode path)
         => path.ContextName is null ? CreatePathSelection(path, null) : null;
 
+    // A path with an object or list selection is always fetched, so a selection that reads no
+    // field of the value still selects its type name.
+    private static FieldNode CreateTypeNameSelection()
+        => new(
+            new HotChocolate.Language.NameNode(IntrospectionFieldNames.TypeName),
+            null,
+            [],
+            [],
+            null);
+
     private static ISelectionNode CreatePathSelection(PathNode path, ISelectionNode? selection)
     {
         var pathSelection = Visit(path.PathSegment, selection);
@@ -338,8 +400,9 @@ public sealed class ValueSelectionToSelectionSetRewriter(
             return null;
         }
 
-        var objectSelection = Visit(node.ObjectValueSelection);
-        return objectSelection is null ? null : CreatePathSelection(node.Path, objectSelection);
+        return CreatePathSelection(
+            node.Path,
+            Visit(node.ObjectValueSelection) ?? CreateTypeNameSelection());
     }
 
     private static ISelectionNode? Visit(ObjectValueSelectionNode node)
@@ -376,8 +439,9 @@ public sealed class ValueSelectionToSelectionSetRewriter(
             return null;
         }
 
-        var listSelection = Visit(node.ListValueSelection);
-        return listSelection is null ? null : CreatePathSelection(node.Path, listSelection);
+        return CreatePathSelection(
+            node.Path,
+            Visit(node.ListValueSelection) ?? CreateTypeNameSelection());
     }
 
     private static ISelectionNode? Visit(ListValueSelectionNode node)

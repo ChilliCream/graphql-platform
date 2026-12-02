@@ -2623,6 +2623,135 @@ public sealed class FetchResultStoreTests : FusionTestBase
     }
 
     [Fact]
+    public void CreateVariableValueSets_Should_ReadAliasedContextField_When_ContextPathStartsWithAlias()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: test
+            type Query {
+              me: User
+            }
+
+            type User {
+              userCurrency(region: String): Currency
+              transactions: [Transaction]
+            }
+
+            type Transaction {
+              id: ID
+            }
+
+            type Currency {
+              isoCode: String
+            }
+            """);
+
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+        using var store = CreateLiveStore(
+            schema,
+            """
+            {
+              me {
+                userCurrency { isoCode }
+                fusion__requirement_userCurrency_0: userCurrency { isoCode }
+                transactions { id }
+              }
+            }
+            """,
+            """
+            {"data":{"me":{
+              "userCurrency":{"isoCode":"EUR"},
+              "fusion__requirement_userCurrency_0":{"isoCode":"USD"},
+              "transactions":[{"id":"t1"}]
+            }}}
+            """,
+            resultArena,
+            sourceArena);
+
+        var requirement = ContextRequirement(
+            "__fusion_1_currency",
+            "$userContext.fusion__requirement_userCurrency_0.isoCode",
+            new NamedTypeNode("String"),
+            new RequirementContextRoot("userContext", SelectionPath.Root.AppendField("me"), []));
+
+        // act
+        var result = store.CreateVariableValueSets(
+            SelectionPath.Root.AppendField("me").AppendField("transactions"),
+            [],
+            [requirement]);
+
+        // assert
+        RenderVariableValueSets(store, result).MatchInlineSnapshot(
+            """
+            Path: me.transactions[0]
+            Additional paths: []
+            Variables: {"__fusion_1_currency":"USD"}
+            """);
+    }
+
+    [Fact]
+    public void CreateVariableValueSets_Should_ReadContextFromDataRoot_When_ContextRootIsTheOperationRoot()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: test
+            type Query {
+              tenantSettings: TenantSettings
+              products: [Product]
+            }
+
+            type TenantSettings {
+              currency: String
+            }
+
+            type Product {
+              variants: [Variant]
+            }
+
+            type Variant {
+              id: ID
+            }
+            """);
+
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+        using var store = CreateLiveStore(
+            schema,
+            "{ tenantSettings { currency } products { variants { id } } }",
+            """
+            {"data":{
+              "tenantSettings":{"currency":"EUR"},
+              "products":[{"variants":[{"id":"v1"},{"id":"v2"}]}]
+            }}
+            """,
+            resultArena,
+            sourceArena);
+
+        var requirement = ContextRequirement(
+            "__fusion_1_currency",
+            "$tenant.tenantSettings.currency",
+            new NamedTypeNode("String"),
+            new RequirementContextRoot("tenant", SelectionPath.Root, []));
+
+        // act
+        var result = store.CreateVariableValueSets(
+            SelectionPath.Root.AppendField("products").AppendField("variants"),
+            [],
+            [requirement]);
+
+        // assert
+        RenderVariableValueSets(store, result).MatchInlineSnapshot(
+            """
+            Path: products[0].variants[0]
+            Additional paths: [products[0].variants[1]]
+            Variables: {"__fusion_1_currency":"EUR"}
+            """);
+    }
+
+    [Fact]
     public void CreateVariableValueSets_Should_ReadContextOfOwnUser_When_TransactionsBelongToListOfUsers()
     {
         // arrange
@@ -2674,6 +2803,141 @@ public sealed class FetchResultStoreTests : FusionTestBase
             [requirement]);
 
         // assert
+        RenderVariableValueSets(store, result).MatchInlineSnapshot(
+            """
+            Path: users[0].transactions[0]
+            Additional paths: [users[0].transactions[1]]
+            Variables: {"__fusion_1_currency":"EUR"}
+            Path: users[1].transactions[0]
+            Additional paths: []
+            Variables: {"__fusion_1_currency":"USD"}
+            """);
+    }
+
+    [Fact]
+    public void CreateVariableValueSets_Should_ReadContextOfOwnUser_When_TargetsAtTheSameDepthShareTheRoots()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: test
+            type Query {
+              users: [User]
+            }
+
+            type User {
+              userCurrency: Currency
+              transactions: [Transaction]
+              pending: [Transaction]
+            }
+
+            type Transaction {
+              id: ID
+            }
+
+            type Currency {
+              isoCode: String
+            }
+            """);
+
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+        using var store = CreateLiveStore(
+            schema,
+            "{ users { userCurrency { isoCode } transactions { id } pending { id } } }",
+            """
+            {"data":{"users":[
+              {"userCurrency":{"isoCode":"EUR"},"transactions":[{"id":"t1"}],"pending":[{"id":"p1"}]},
+              {"userCurrency":{"isoCode":"USD"},"transactions":[{"id":"t2"}],"pending":[{"id":"p2"}]}
+            ]}}
+            """,
+            resultArena,
+            sourceArena);
+
+        var requirement = ContextRequirement(
+            "__fusion_1_currency",
+            "$userContext.userCurrency.isoCode",
+            new NamedTypeNode("String"),
+            new RequirementContextRoot("userContext", SelectionPath.Root.AppendField("users"), []));
+
+        // act
+        var result = store.CreateVariableValueSets(
+            [
+                SelectionPath.Root.AppendField("users").AppendField("transactions"),
+                SelectionPath.Root.AppendField("users").AppendField("pending")
+            ],
+            [],
+            [requirement]);
+
+        // assert
+        RenderVariableValueSets(store, result).MatchInlineSnapshot(
+            """
+            Path: users[0].transactions[0]
+            Additional paths: [users[0].pending[0]]
+            Variables: {"__fusion_1_currency":"EUR"}
+            Path: users[1].transactions[0]
+            Additional paths: [users[1].pending[0]]
+            Variables: {"__fusion_1_currency":"USD"}
+            """);
+    }
+
+    [Fact]
+    public void CreateVariableValueSets_Should_ReturnAllVariableValueSets_When_EntityReuseTargetReadsContextRoots()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: test
+            type Query {
+              users: [User]
+            }
+
+            type User {
+              userCurrency: Currency
+              transactions: [Transaction]
+            }
+
+            type Transaction {
+              id: ID
+            }
+
+            type Currency {
+              isoCode: String
+            }
+            """);
+
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+        using var store = CreateLiveStore(
+            schema,
+            "{ users { userCurrency { isoCode } transactions { id } } }",
+            """
+            {"data":{"users":[
+              {"userCurrency":{"isoCode":"EUR"},"transactions":[{"id":"t1"},{"id":"t2"}]},
+              {"userCurrency":{"isoCode":"USD"},"transactions":[{"id":"t3"}]}
+            ]}}
+            """,
+            resultArena,
+            sourceArena);
+
+        var transactions = SelectionPath.Root.AppendField("users").AppendField("transactions");
+        var candidates = new EntityReuseCandidateList([transactions], ["id"], ["id"], []);
+        var requirement = ContextRequirement(
+            "__fusion_1_currency",
+            "$userContext.userCurrency.isoCode",
+            new NamedTypeNode("String"),
+            new RequirementContextRoot("userContext", SelectionPath.Root.AppendField("users"), []));
+
+        // act
+        var result = store.CreateVariableValueSets(
+            [transactions],
+            [],
+            [requirement],
+            candidates,
+            out var reusedCount);
+
+        // assert
+        Assert.Equal(0, reusedCount);
         RenderVariableValueSets(store, result).MatchInlineSnapshot(
             """
             Path: users[0].transactions[0]
@@ -2840,6 +3104,127 @@ public sealed class FetchResultStoreTests : FusionTestBase
             Path: me.accounts[0].transactions[0]
             Additional paths: []
             Variables: {"__fusion_1_value":"USD"}
+            Path: me.accounts[1].transactions[0]
+            Additional paths: []
+            Variables: {"__fusion_1_value":"GBP"}
+            """);
+    }
+
+    [Fact]
+    public void CreateVariableValueSets_Should_WriteNull_When_NullableArgumentHasNoAlternativeForTheContextRoot()
+    {
+        // arrange
+        using var accounts = new AccountStoreFixture();
+        var store = accounts.Store;
+
+        var requirement = ContextRequirement(
+            "__fusion_1_value",
+            "$ctx<Savings>.currency.isoCode",
+            new NamedTypeNode("String"),
+            new RequirementContextRoot("ctx", SelectionPath.Root.AppendField("me").AppendField("accounts"), []));
+
+        // act
+        var result = store.CreateVariableValueSets(
+            SelectionPath.Root.AppendField("me").AppendField("accounts").AppendField("transactions"),
+            [],
+            [requirement]);
+
+        // assert
+        RenderVariableValueSets(store, result).MatchInlineSnapshot(
+            """
+            Path: me.accounts[0].transactions[0]
+            Additional paths: []
+            Variables: {"__fusion_1_value":null}
+            Path: me.accounts[1].transactions[0]
+            Additional paths: []
+            Variables: {"__fusion_1_value":"GBP"}
+            """);
+    }
+
+    [Fact]
+    public void CreateVariableValueSets_Should_SkipTarget_When_NonNullArgumentHasNoAlternativeForTheContextRoot()
+    {
+        // arrange
+        using var accounts = new AccountStoreFixture();
+        var store = accounts.Store;
+
+        var requirement = ContextRequirement(
+            "__fusion_1_value",
+            "$ctx<Savings>.currency.isoCode",
+            new NonNullTypeNode(new NamedTypeNode("String")),
+            new RequirementContextRoot("ctx", SelectionPath.Root.AppendField("me").AppendField("accounts"), []));
+
+        // act
+        var result = store.CreateVariableValueSets(
+            SelectionPath.Root.AppendField("me").AppendField("accounts").AppendField("transactions"),
+            [],
+            [requirement]);
+
+        // assert
+        RenderVariableValueSets(store, result).MatchInlineSnapshot(
+            """
+            Path: me.accounts[1].transactions[0]
+            Additional paths: []
+            Variables: {"__fusion_1_value":"GBP"}
+            """);
+    }
+
+    [Fact]
+    public void CreateVariableValueSets_Should_WriteNull_When_NullableObjectValueHasNoAlternativeForTheContextRoot()
+    {
+        // arrange
+        using var accounts = new AccountStoreFixture();
+        var store = accounts.Store;
+
+        var requirement = ContextRequirement(
+            "__fusion_1_value",
+            "{ currency: $ctx<Savings>.currency.isoCode }",
+            new NamedTypeNode("ConversionInput"),
+            new RequirementContextRoot("ctx", SelectionPath.Root.AppendField("me").AppendField("accounts"), []));
+
+        // act
+        var result = store.CreateVariableValueSets(
+            SelectionPath.Root.AppendField("me").AppendField("accounts").AppendField("transactions"),
+            [],
+            [requirement]);
+
+        // assert
+        RenderVariableValueSets(store, result).MatchInlineSnapshot(
+            """
+            Path: me.accounts[0].transactions[0]
+            Additional paths: []
+            Variables: {"__fusion_1_value":null}
+            Path: me.accounts[1].transactions[0]
+            Additional paths: []
+            Variables: {"__fusion_1_value":{"currency":"GBP"}}
+            """);
+    }
+
+    [Fact]
+    public void CreateVariableValueSets_Should_MapThePlainBranch_When_NoContextBranchMatchesTheContextRoot()
+    {
+        // arrange
+        using var accounts = new AccountStoreFixture();
+        var store = accounts.Store;
+
+        var requirement = ContextRequirement(
+            "__fusion_1_value",
+            "$ctx<Savings>.currency.isoCode | id",
+            new NonNullTypeNode(new NamedTypeNode("String")),
+            new RequirementContextRoot("ctx", SelectionPath.Root.AppendField("me").AppendField("accounts"), []));
+
+        // act
+        var result = store.CreateVariableValueSets(
+            SelectionPath.Root.AppendField("me").AppendField("accounts").AppendField("transactions"),
+            [],
+            [requirement]);
+
+        // assert
+        RenderVariableValueSets(store, result).MatchInlineSnapshot(
+            """
+            Path: me.accounts[0].transactions[0]
+            Additional paths: []
+            Variables: {"__fusion_1_value":"t1"}
             Path: me.accounts[1].transactions[0]
             Additional paths: []
             Variables: {"__fusion_1_value":"GBP"}

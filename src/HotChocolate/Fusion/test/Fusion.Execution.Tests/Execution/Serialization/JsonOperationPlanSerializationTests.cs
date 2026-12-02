@@ -1239,81 +1239,51 @@ public class JsonOperationPlanSerializationTests : FusionTestBase
     public void Parse_Should_RoundTripContextRoots_When_RequirementHasContextRoots()
     {
         // arrange
-        var compositeSchema = ComposeSchema(
-            """
-            # name: a
-            type Query {
-              user(id: ID!): User @lookup
-            }
-
-            type User @key(fields: "id") {
-              id: ID!
-              name: String
-            }
-            """,
-            """
-            # name: b
-            type Query {
-              userById(id: ID!): User @lookup
-            }
-
-            type User @key(fields: "id") {
-              id: ID!
-              email: String
-            }
-            """);
+        var compositeSchema = ComposeLookupSchema();
         var originalPlan = PlanWithPooledFields(
             compositeSchema,
             "{ user(id: 1) { name email } }",
             TestPolicyResolver.Create());
         var json = JsonNode.Parse(new JsonOperationPlanFormatter(s_indentedOptions).Format(originalPlan))!;
-        var requirementNode = json["nodes"]!
+        json["nodes"]!
             .AsArray()
             .Select(t => t!.AsObject())
             .Where(t => t["requirements"] is not null)
             .Select(t => t["requirements"]!.AsArray()[0]!.AsObject())
-            .Single();
-        requirementNode["contextRoots"] = JsonNode.Parse(
-            """
-            [
-              { "name": "userContext", "path": "$.me", "types": ["User", "Admin"] },
-              { "name": "userContext", "path": "$.viewer" }
-            ]
-            """);
+            .Single()["contextRoots"] = CreateContextRootsNode();
         var parser = CreateParser(compositeSchema, TestPolicyResolver.Create());
 
         // act
         var parsedPlan = parser.Parse(Encoding.UTF8.GetBytes(json.ToJsonString()));
         var formattedJson = new JsonOperationPlanFormatter(s_indentedOptions).Format(parsedPlan);
         var reparsedPlan = parser.Parse(Encoding.UTF8.GetBytes(formattedJson));
+        var reformattedJson = new JsonOperationPlanFormatter(s_indentedOptions).Format(reparsedPlan);
 
         // assert
-        var parsedRequirement = parsedPlan.AllNodes
-            .OfType<OperationExecutionNode>()
-            .SelectMany(t => t.Requirements.ToArray())
-            .Single();
-        var reparsedRequirement = reparsedPlan.AllNodes
-            .OfType<OperationExecutionNode>()
-            .SelectMany(t => t.Requirements.ToArray())
-            .Single();
         Assert.Equal("1.5.0", JsonNode.Parse(formattedJson)!["version"]!.GetValue<string>());
-        Assert.Collection(
-            parsedRequirement.ContextRoots,
-            root =>
+        GetNodeRequirement(reformattedJson).MatchInlineSnapshot(
+            """
             {
-                Assert.Equal("userContext", root.Name);
-                Assert.Equal("$.me", root.Path.ToString());
-                Assert.Equal(["User", "Admin"], root.TypeNames);
-            },
-            root =>
-            {
-                Assert.Equal("userContext", root.Name);
-                Assert.Equal("$.viewer", root.Path.ToString());
-                Assert.True(root.TypeNames.IsEmpty);
-            });
-        Assert.Equal(
-            parsedRequirement.ContextRoots.Select(t => (t.Name, t.Path.ToString(), t.TypeNames.ToArray())),
-            reparsedRequirement.ContextRoots.Select(t => (t.Name, t.Path.ToString(), t.TypeNames.ToArray())));
+              "name": "__fusion_1_id",
+              "type": "ID!",
+              "path": "$.user",
+              "selectionMap": "id",
+              "contextRoots": [
+                {
+                  "name": "userContext",
+                  "path": "$.me",
+                  "types": [
+                    "User",
+                    "Admin"
+                  ]
+                },
+                {
+                  "name": "userContext",
+                  "path": "$.viewer"
+                }
+              ]
+            }
+            """);
         MatchInline(
             reparsedPlan,
             """
@@ -1392,7 +1362,96 @@ public class JsonOperationPlanSerializationTests : FusionTestBase
     }
 
     [Fact]
+    public void Format_Should_WriteContextRoots_When_RequirementHasContextRoots()
+    {
+        // arrange
+        var plan = ParseLookupPlanWithContextRoots();
+
+        // act
+        var json = new JsonOperationPlanFormatter(s_indentedOptions).Format(plan);
+
+        // assert
+        GetNodeRequirement(json).MatchInlineSnapshot(
+            """
+            {
+              "name": "__fusion_1_id",
+              "type": "ID!",
+              "path": "$.user",
+              "selectionMap": "id",
+              "contextRoots": [
+                {
+                  "name": "userContext",
+                  "path": "$.me",
+                  "types": [
+                    "User",
+                    "Admin"
+                  ]
+                },
+                {
+                  "name": "userContext",
+                  "path": "$.viewer"
+                }
+              ]
+            }
+            """);
+    }
+
+    [Fact]
     public void Format_Should_OmitContextRoots_When_RequirementHasNoContextRoots()
+    {
+        // arrange
+        var compositeSchema = ComposeLookupSchema();
+        var plan = PlanWithPooledFields(
+            compositeSchema,
+            "{ user(id: 1) { name email } }",
+            TestPolicyResolver.Create());
+
+        // act
+        var json = new JsonOperationPlanFormatter(s_indentedOptions).Format(plan);
+
+        // assert
+        GetNodeRequirement(json).MatchInlineSnapshot(
+            """
+            {
+              "name": "__fusion_1_id",
+              "type": "ID!",
+              "path": "$.user",
+              "selectionMap": "id"
+            }
+            """);
+    }
+
+    [Fact]
+    public void Format_Should_WriteContextRoots_When_PlanIsFormattedAsYaml()
+    {
+        // arrange
+        var plan = ParseLookupPlanWithContextRoots();
+
+        // act
+        var yaml = new YamlOperationPlanFormatter().Format(plan);
+
+        // assert
+        GetYamlRequirements(yaml).MatchInlineSnapshot(
+            """
+            requirements:
+              - name: __fusion_1_id
+                type: ID!
+                path: $.user
+                selectionMap: >-
+                  id
+                contextRoots:
+                  - name: userContext
+                    path: $.me
+                    types:
+                      - User
+                      - Admin
+                  - name: userContext
+                    path: $.viewer
+            """);
+    }
+
+    [Fact]
+    public void Parse_Should_RoundTripContextRoots_When_IncrementalPlanHasRequirements()
     {
         // arrange
         var compositeSchema = ComposeSchema(
@@ -1404,7 +1463,7 @@ public class JsonOperationPlanSerializationTests : FusionTestBase
 
             type User @key(fields: "id") {
               id: ID!
-              name: String
+              name: String!
             }
             """,
             """
@@ -1415,25 +1474,49 @@ public class JsonOperationPlanSerializationTests : FusionTestBase
 
             type User @key(fields: "id") {
               id: ID!
-              email: String
+              email: String!
             }
             """);
-        var plan = PlanWithPooledFields(
+        var originalPlan = PlanWithPooledFields(
             compositeSchema,
-            "{ user(id: 1) { name email } }",
+            "{ user(id: 1) { name ... @defer { email } } }",
             TestPolicyResolver.Create());
+        var json = JsonNode.Parse(new JsonOperationPlanFormatter(s_indentedOptions).Format(originalPlan))!;
+        json["incrementalPlans"]![0]!["requirements"]![0]!["contextRoots"] = CreateContextRootsNode();
+        var parser = CreateParser(compositeSchema, TestPolicyResolver.Create());
 
         // act
-        var json = new JsonOperationPlanFormatter(s_indentedOptions).Format(plan);
+        var parsedPlan = parser.Parse(Encoding.UTF8.GetBytes(json.ToJsonString()));
+        var reparsedPlan = parser.Parse(
+            Encoding.UTF8.GetBytes(new JsonOperationPlanFormatter(s_indentedOptions).Format(parsedPlan)));
+        var reformattedJson = new JsonOperationPlanFormatter(s_indentedOptions).Format(reparsedPlan);
 
         // assert
-        var requirement = JsonNode.Parse(json)!["nodes"]!
-            .AsArray()
-            .Select(t => t!.AsObject())
-            .Where(t => t["requirements"] is not null)
-            .Select(t => t["requirements"]!.AsArray()[0]!.AsObject())
-            .Single();
-        Assert.Null(requirement["contextRoots"]);
+        JsonNode.Parse(reformattedJson)!["incrementalPlans"]![0]!["requirements"]![0]!
+            .ToJsonString(s_indentedSerializerOptions)
+            .MatchInlineSnapshot(
+                """
+                {
+                  "name": "__fusion_1_id",
+                  "type": "ID!",
+                  "path": "$.user",
+                  "selectionMap": "id",
+                  "contextRoots": [
+                    {
+                      "name": "userContext",
+                      "path": "$.me",
+                      "types": [
+                        "User",
+                        "Admin"
+                      ]
+                    },
+                    {
+                      "name": "userContext",
+                      "path": "$.viewer"
+                    }
+                  ]
+                }
+                """);
     }
 
     [Fact]
@@ -2539,6 +2622,90 @@ public class JsonOperationPlanSerializationTests : FusionTestBase
         """;
 
     /// <summary>
+    /// Composes a schema from two source schemas that share a <c>User</c> entity through
+    /// <c>@lookup</c> fields.
+    /// </summary>
+    private static FusionSchemaDefinition ComposeLookupSchema()
+        => ComposeSchema(
+            """
+            # name: a
+            type Query {
+              user(id: ID!): User @lookup
+            }
+
+            type User @key(fields: "id") {
+              id: ID!
+              name: String
+            }
+            """,
+            """
+            # name: b
+            type Query {
+              userById(id: ID!): User @lookup
+            }
+
+            type User @key(fields: "id") {
+              id: ID!
+              email: String
+            }
+            """);
+
+    private static JsonNode CreateContextRootsNode()
+        => JsonNode.Parse(
+            """
+            [
+              { "name": "userContext", "path": "$.me", "types": ["User", "Admin"] },
+              { "name": "userContext", "path": "$.viewer" }
+            ]
+            """)!;
+
+    private static OperationPlan ParseLookupPlanWithContextRoots()
+    {
+        var compositeSchema = ComposeLookupSchema();
+        var originalPlan = PlanWithPooledFields(
+            compositeSchema,
+            "{ user(id: 1) { name email } }",
+            TestPolicyResolver.Create());
+        var json = JsonNode.Parse(new JsonOperationPlanFormatter(s_indentedOptions).Format(originalPlan))!;
+        json["nodes"]!
+            .AsArray()
+            .Select(t => t!.AsObject())
+            .Where(t => t["requirements"] is not null)
+            .Select(t => t["requirements"]!.AsArray()[0]!.AsObject())
+            .Single()["contextRoots"] = CreateContextRootsNode();
+        return CreateParser(compositeSchema, TestPolicyResolver.Create())
+            .Parse(Encoding.UTF8.GetBytes(json.ToJsonString()));
+    }
+
+    private static string GetYamlRequirements(string yaml)
+    {
+        var lines = yaml.Split('\n');
+        var start = Array.FindIndex(lines, t => t.TrimStart() == "requirements:");
+        if (start < 0)
+        {
+            Assert.Fail("The plan has no requirements block.");
+        }
+
+        var indent = lines[start].Length - lines[start].TrimStart().Length;
+        var end = Array.FindIndex(lines, start + 1, t => t.Length - t.TrimStart().Length <= indent);
+        if (end < 0)
+        {
+            end = lines.Length;
+        }
+
+        return string.Join('\n', lines[start..end].Select(t => t[indent..]));
+    }
+
+    private static string GetNodeRequirement(string planJson)
+        => JsonNode.Parse(planJson)!["nodes"]!
+            .AsArray()
+            .Select(t => t!.AsObject())
+            .Where(t => t["requirements"] is not null)
+            .Select(t => t["requirements"]!.AsArray()[0]!)
+            .Single()
+            .ToJsonString(s_indentedSerializerOptions);
+
+    /// <summary>
     /// Composes a schema from two Apollo Federation subgraphs. Source schema
     /// "a" exposes the entity root fields and source schema "b" owns the
     /// entity name fields, so selecting a name plans an entity lookup that is
@@ -2616,6 +2783,12 @@ public class JsonOperationPlanSerializationTests : FusionTestBase
     private static readonly JsonWriterOptions s_indentedOptions = new()
     {
         Indented = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
+
+    private static readonly JsonSerializerOptions s_indentedSerializerOptions = new()
+    {
+        WriteIndented = true,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
 
