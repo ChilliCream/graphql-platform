@@ -429,6 +429,8 @@ public sealed partial class HttpSourceSchemaClient
         private readonly ImmutableArray<SourceSchemaClientRequest> _requests;
         private readonly IRequestBody _body;
         private readonly bool _alwaysSendsRequestIndex;
+        private readonly int _operationCount;
+        private int[]? _offsets;
         private bool? _hasRequestIndex;
         private int _currentRequestIndex;
         private int _currentVariableIndex;
@@ -463,7 +465,27 @@ public sealed partial class HttpSourceSchemaClient
             _requests = requests;
             _body = body;
             _alwaysSendsRequestIndex = alwaysSendsRequestIndex;
-            _answered = new AnsweredIndexSet(GetOperationOffset(requests.Length));
+
+            if (requests.Length > 1)
+            {
+                _offsets = ArrayPool<int>.Shared.Rent(requests.Length + 1);
+                var offset = 0;
+
+                for (var i = 0; i < requests.Length; i++)
+                {
+                    _offsets[i] = offset;
+                    offset += Math.Max(1, requests.ItemRef(i).Variables.Length);
+                }
+
+                _offsets[requests.Length] = offset;
+                _operationCount = offset;
+            }
+            else if (requests.Length == 1)
+            {
+                _operationCount = Math.Max(1, requests.ItemRef(0).Variables.Length);
+            }
+
+            _answered = new AnsweredIndexSet(_operationCount);
         }
 
         /// <summary>
@@ -639,24 +661,27 @@ public sealed partial class HttpSourceSchemaClient
         /// <summary>
         /// Releases the memory the mapper rented.
         /// </summary>
-        public void Dispose() => _answered.Dispose();
+        public void Dispose()
+        {
+            _answered.Dispose();
+
+            if (_offsets is not null)
+            {
+                ArrayPool<int>.Shared.Return(_offsets);
+                _offsets = null;
+            }
+        }
 
         /// <summary>
         /// Gets the position of the first variable value set of the request at
         /// <paramref name="requestIndex"/> among the variable value sets of every request,
-        /// a request without variable value sets counting as one.
+        /// a request without variable value sets counting as one. The index
+        /// <c>requests.Length</c> yields the total.
         /// </summary>
         private readonly int GetOperationOffset(int requestIndex)
-        {
-            var offset = 0;
-
-            for (var i = 0; i < requestIndex; i++)
-            {
-                offset += Math.Max(1, _requests.ItemRef(i).Variables.Length);
-            }
-
-            return offset;
-        }
+            => _offsets is not null
+                ? _offsets[requestIndex]
+                : requestIndex == 0 ? 0 : _operationCount;
 
         /// <summary>
         /// Takes the next result that the current document maps to.
