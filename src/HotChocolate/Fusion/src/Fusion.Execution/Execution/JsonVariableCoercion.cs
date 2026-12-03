@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -448,6 +449,12 @@ internal ref struct JsonVariableCoercion
         {
             value = ParseLiteral(element, depth);
 
+            if (value is FloatValueNode floatValue
+                && TryConvertToIntegralInt(scalarType, floatValue, out var intValue))
+            {
+                value = intValue;
+            }
+
             if (!((IScalarTypeDefinition)scalarType).IsValueCompatible(value))
             {
                 error = ErrorBuilder.New()
@@ -463,6 +470,46 @@ internal ref struct JsonVariableCoercion
         }
 
         error = null;
+        return true;
+    }
+
+    private readonly bool TryConvertToIntegralInt(
+        FusionScalarTypeDefinition scalarType,
+        FloatValueNode floatValue,
+        [NotNullWhen(true)] out IntValueNode? intValue)
+    {
+        const ScalarSerializationType rejected =
+            ScalarSerializationType.Float | ScalarSerializationType.String;
+
+        intValue = null;
+
+        if ((scalarType.SerializationType & ScalarSerializationType.Int) == 0
+            || (scalarType.SerializationType & rejected) != 0
+            || !decimal.TryParse(
+                floatValue.AsSpan(),
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out var number)
+            || decimal.Truncate(number) != number)
+        {
+            return false;
+        }
+
+        Span<byte> buffer = stackalloc byte[48];
+        int written;
+
+        // a negative zero must not keep its sign in the canonical text.
+        if (number == 0)
+        {
+            buffer[0] = (byte)'0';
+            written = 1;
+        }
+        else if (!number.TryFormat(buffer, out written, "F0", CultureInfo.InvariantCulture))
+        {
+            return false;
+        }
+
+        intValue = new IntValueNode(WriteValue(buffer[..written]));
         return true;
     }
 
