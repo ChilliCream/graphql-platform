@@ -71,6 +71,29 @@ public class DispatchOutboxMiddlewareTests
     }
 
     [Fact]
+    public async Task InvokeAsync_Should_PersistEnvelopeToCarriedOutbox_When_DispatchCarriesOutbox()
+    {
+        // arrange
+        var registered = new OutboxIntegrationTests.InMemoryMessageOutbox();
+        var carried = new OutboxIntegrationTests.InMemoryMessageOutbox();
+        var services = new ServiceCollection();
+        services.AddSingleton<IMessageOutbox>(registered);
+        await using var provider = services.BuildServiceProvider();
+        var middleware = new DispatchOutboxMiddleware();
+        var envelope = new MessageEnvelope { MessageId = "msg-carried" };
+        var context = new DispatchContext { Services = provider, Envelope = envelope };
+        context.Headers.Set(MessageHeaders.MessageKind.Key, MessageKind.Publish);
+        context.Features.Set<IMessageOutbox>(carried);
+
+        // act
+        await middleware.InvokeAsync(context, RunTarget);
+
+        // assert
+        Assert.Same(envelope, Assert.Single(carried.Envelopes));
+        Assert.Empty(registered.Envelopes);
+    }
+
+    [Fact]
     public async Task InvokeAsync_Should_NotPersistBeforeTerminal_When_MessageKindIsStorable()
     {
         // arrange
