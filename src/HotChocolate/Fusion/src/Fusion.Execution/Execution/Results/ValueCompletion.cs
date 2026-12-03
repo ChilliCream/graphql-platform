@@ -353,7 +353,8 @@ internal sealed class ValueCompletion
             }
 
             if (!target.TryGetProperty(responseName, out var fieldResult)
-                || fieldResult.IsInternal)
+                || fieldResult.IsInternal
+                || fieldResult.IsExcluded)
             {
                 continue;
             }
@@ -402,6 +403,7 @@ internal sealed class ValueCompletion
 
             if (!target.TryGetProperty(responseName, out var fieldResult)
                 || fieldResult.IsInternal
+                || fieldResult.IsExcluded
                 || fieldResult.Selection is not { IsNonNull: true })
             {
                 continue;

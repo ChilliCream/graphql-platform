@@ -286,6 +286,19 @@ public readonly partial struct CompositeResultElement
     }
 
     /// <summary>
+    /// Gets a value indicating whether this element is excluded from the response.
+    /// </summary>
+    public bool IsExcluded
+    {
+        get
+        {
+            CheckValidInstance();
+
+            return _parent.IsExcludedProperty(_cursor);
+        }
+    }
+
+    /// <summary>
     /// Gets a value indicating whether this element represents an enum value.
     /// </summary>
     public bool IsEnumValue
