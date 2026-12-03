@@ -4124,7 +4124,8 @@ public sealed partial class OperationPlanner
                                     [],
                                     new SelectionSetNode([fieldNode])));
                             }
-                            else
+                            else if (!((InlineFragmentNode)selectionSet.Selections[fragmentIndex])
+                                .SelectionSet.Selections.Contains(fieldNode, SyntaxComparer.BySyntax))
                             {
                                 merged ??= [];
 
