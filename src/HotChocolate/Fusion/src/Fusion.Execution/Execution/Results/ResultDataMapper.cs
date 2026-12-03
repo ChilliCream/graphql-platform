@@ -238,7 +238,7 @@ internal static class ResultDataMapper
 
         if (valueKind is JsonValueKind.Null)
         {
-            return WriteNull(type, intermediateNull, writer);
+            return WriteNull(type, intermediateNull && omitTypeMismatch, writer);
         }
 
         if (valueKind is JsonValueKind.Array)
@@ -400,7 +400,7 @@ internal static class ResultDataMapper
 
         if (valueKind is JsonValueKind.Null)
         {
-            return WriteNull(type, intermediateNull, writer);
+            return WriteNull(type, intermediateNull && omitTypeMismatch, writer);
         }
 
         if (valueKind is not JsonValueKind.Object)
@@ -434,7 +434,7 @@ internal static class ResultDataMapper
         switch (valueKind)
         {
             case JsonValueKind.Null:
-                return WriteNull(type, intermediateNull, writer);
+                return WriteNull(type, intermediateNull && omitTypeMismatch, writer);
 
             case JsonValueKind.Array:
                 return VisitList(node.ListValueSelection, resolved, GetElementType(type), schema, contextRoots, writer, omitTypeMismatch)

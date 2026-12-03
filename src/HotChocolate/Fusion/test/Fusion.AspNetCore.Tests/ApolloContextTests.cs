@@ -1,3 +1,4 @@
+using System.Text;
 using HotChocolate.ApolloFederation.Resolvers;
 using HotChocolate.ApolloFederation.Types;
 using HotChocolate.Buffers;
@@ -20,6 +21,41 @@ namespace HotChocolate.Fusion;
 
 public sealed class ApolloContextTests : FusionTestBase
 {
+    [Fact]
+    public void TryMap_Should_WriteNull_When_AMatchingContextBranchHasAnIntermediateNull()
+    {
+        // arrange
+        var source = new SourceSchemaText("test", """
+            type Query { root: Root book: Book }
+            type Root { info: Info }
+            type Info { tag: String }
+            type Book { id: ID }
+            """);
+        var composer = new SchemaComposer([source], new SchemaComposerOptions(), new CompositionLog());
+        var schema = FusionSchemaDefinition.Create(composer.Compose().Value.ToSyntaxNode());
+        var pool = new DefaultObjectPool<OrderedDictionary<string, List<FieldSelectionNode>>>(
+            new DefaultPooledObjectPolicy<OrderedDictionary<string, List<FieldSelectionNode>>>());
+        var definition = Utf8GraphQLParser.Parse("{ root { info { tag } } }")
+            .Definitions.OfType<OperationDefinitionNode>().First();
+        var operation = new OperationCompiler(schema, pool).Compile("1", "1", "1", definition);
+        using var document = new CompositeResultDocument(CommonTestExtensions.CreateArena(), operation, 0);
+        var root = document.Data.GetProperty("root");
+        root.SetObjectValue(operation.GetSelectionSet(root.AssertSelection()));
+        root.GetProperty("info").SetNullValue();
+        using var buffer = new PooledArrayWriter();
+        var writer = new JsonWriter(buffer, default);
+        var selection = HotChocolate.Fusion.Language.FieldSelectionMapParser.Parse(
+            "$ctx<Root>.info.tag | $ctx<Book>.id");
+
+        // act
+        var mapped = ResultDataMapper.TryMap(
+            root, selection, new NamedTypeNode("String"), schema, [new("ctx", root)], null, writer);
+
+        // assert
+        Assert.True(mapped);
+        Assert.Equal("null", Encoding.UTF8.GetString(buffer.WrittenSpan));
+    }
+
     [Fact]
     public void TryMap_Should_ReturnFalse_When_AContextPathHasANestedTypeMismatch()
     {
