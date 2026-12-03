@@ -205,6 +205,11 @@ public sealed class SourceSchemaParserTests
         Assert.True(result.IsFailure);
         var entry = Assert.Single(log);
         Assert.Equal("HCV0026", entry.Code);
+        Assert.Equal(
+            "If schema 'A' is an Apollo Federation v1 subgraph, set "
+            + "'extensions.chillicream.apolloFederationSupport.version' to \"1.0\" in its source "
+            + "schema settings. Otherwise replace @requires with @require on a field argument.",
+            entry.Resolution);
     }
 
     [Fact]

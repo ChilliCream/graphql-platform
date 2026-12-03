@@ -22,7 +22,7 @@
     <value>Federation v1 is not supported.</value>
   </data>
   <data name="FederationSchemaAnalyzer_FederationV1NotSupported_Resolution" xml:space="preserve">
-    <value>Link schema '{0}' to the Apollo Federation v2 specification with @link, or set 'extensions.chillicream.apolloFederationSupport.version' to "1.0" in its source schema settings.</value>
+    <value>Link schema '{0}' to a versioned Apollo Federation v2 specification URL with @link, for example "https://specs.apollo.dev/federation/v2.3".</value>
   </data>
   <data name="FederationSchemaAnalyzer_DirectiveNotSupported" xml:space="preserve">
     <value>The @{0} directive is not supported.</value>

@@ -29,9 +29,8 @@ public sealed class FederationSchemaAnalyzerTests
         var entry = Assert.Single(log);
         Assert.Equal(LogEntryCodes.FederationV1NotSupported, entry.Code);
         Assert.Equal(
-            "Link schema 'products' to the Apollo Federation v2 specification with @link, or set "
-            + "'extensions.chillicream.apolloFederationSupport.version' to \"1.0\" in its source "
-            + "schema settings.",
+            "Link schema 'products' to a versioned Apollo Federation v2 specification URL with "
+            + "@link, for example \"https://specs.apollo.dev/federation/v2.3\".",
             entry.Resolution);
     }
 
