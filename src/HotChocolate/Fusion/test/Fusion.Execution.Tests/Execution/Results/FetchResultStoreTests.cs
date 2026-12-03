@@ -4500,6 +4500,206 @@ public sealed class FetchResultStoreTests : FusionTestBase
     }
 
     [Fact]
+    public void AddPartialResults_Should_NullOnlyTheElement_When_RuntimeTypeIsUnresolvedAndErrorHandlingModeIsNull()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: test
+            type Query {
+              items: [Item!]
+              alive: String
+            }
+
+            interface Item {
+              id: ID!
+            }
+
+            type Visible implements Item {
+              id: ID!
+            }
+
+            type Other implements Item {
+              id: ID!
+            }
+            """);
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+
+        // act
+        using var store = AddRootPayloads(
+            schema,
+            "{ items { id } alive }",
+            ErrorHandlingMode.Null,
+            resultArena,
+            sourceArena,
+            """{"data":{"items":[{"__typename":"Visible","id":"v1"},{"__typename":"Ghost","id":"x1"},{"__typename":"Visible","id":"v2"}],"alive":"yes"}}""");
+
+        // assert
+        store.Errors!.Select(error => $"{error.Message} at {error.Path!.Print()}").MatchInlineSnapshots(
+            [
+                """
+                Cannot resolve the runtime type of the abstract type 'Item'. at items[1]
+                """
+            ]);
+        RenderData(store).MatchInlineSnapshot(
+            """
+            {"items":[{"id":"v1"},null,{"id":"v2"}],"alive":"yes"}
+            """);
+    }
+
+    [Fact]
+    public void AddPartialResults_Should_NullOnlyTheElement_When_ElementHasWrongKindAndErrorHandlingModeIsNull()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: test
+            type Query {
+              items: [Item!]
+              alive: String
+            }
+
+            interface Item {
+              id: ID!
+            }
+
+            type Visible implements Item {
+              id: ID!
+            }
+
+            type Other implements Item {
+              id: ID!
+            }
+            """);
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+
+        // act
+        using var store = AddRootPayloads(
+            schema,
+            "{ items { id } alive }",
+            ErrorHandlingMode.Null,
+            resultArena,
+            sourceArena,
+            """{"data":{"items":[{"__typename":"Visible","id":"v1"},"oops",{"__typename":"Visible","id":"v2"}],"alive":"yes"}}""");
+
+        // assert
+        store.Errors!.Select(error => $"{error.Message} at {error.Path!.Print()}").MatchInlineSnapshots(
+            [
+                """
+                The source schema returned a value that is not valid for the type 'Item!'. at items[1]
+                """
+            ]);
+        RenderData(store).MatchInlineSnapshot(
+            """
+            {"items":[{"id":"v1"},null,{"id":"v2"}],"alive":"yes"}
+            """);
+    }
+
+    [Fact]
+    public void AddPartialResults_Should_NullTheList_When_NonNullElementHasWrongKindAndErrorHandlingModeIsPropagate()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: test
+            type Query {
+              items: [Item!]
+              alive: String
+            }
+
+            interface Item {
+              id: ID!
+            }
+
+            type Visible implements Item {
+              id: ID!
+            }
+
+            type Other implements Item {
+              id: ID!
+            }
+            """);
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+
+        // act
+        using var store = AddRootPayloads(
+            schema,
+            "{ items { id } alive }",
+            ErrorHandlingMode.Propagate,
+            resultArena,
+            sourceArena,
+            """{"data":{"items":[{"__typename":"Visible","id":"v1"},"oops",{"__typename":"Visible","id":"v2"}],"alive":"yes"}}""");
+
+        // assert
+        store.Errors!.Select(error => $"{error.Message} at {error.Path!.Print()}").MatchInlineSnapshots(
+            [
+                """
+                The source schema returned a value that is not valid for the type 'Item!'. at items[1]
+                """
+            ]);
+        RenderData(store).MatchInlineSnapshot(
+            """
+            {"items":null,"alive":"yes"}
+            """);
+    }
+
+    [Fact]
+    public void AddPartialResults_Should_NullOnlyTheNode_When_SourcesNameDifferentTypesAndErrorHandlingModeIsNull()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: test
+            type Query {
+              wrapper: Wrapper
+            }
+
+            type Wrapper {
+              node: Entry!
+            }
+
+            interface Entry {
+              id: ID!
+            }
+
+            type Account implements Entry {
+              id: ID!
+            }
+
+            type Chat implements Entry {
+              id: ID!
+            }
+            """);
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+
+        // act
+        using var store = AddRootPayloads(
+            schema,
+            "{ wrapper { node { id } } }",
+            ErrorHandlingMode.Null,
+            resultArena,
+            sourceArena,
+            """{"data":{"wrapper":{"node":{"__typename":"Account","id":"1"}}}}""",
+            """{"data":{"wrapper":{"node":{"__typename":"Chat","id":"1"}}}}""");
+
+        // assert
+        store.Errors!.Select(error => $"{error.Message} at {error.Path!.Print()}").MatchInlineSnapshots(
+            [
+                """
+                Cannot merge shared results with different runtime types. at wrapper.node
+                """
+            ]);
+        RenderData(store).MatchInlineSnapshot(
+            """
+            {"wrapper":{"node":null}}
+            """);
+    }
+
+    [Fact]
     public void GetResultPaths_Should_ContinueFromEarlierPath_When_PathExtendsCollectedPath()
     {
         // arrange
@@ -5277,6 +5477,41 @@ public sealed class FetchResultStoreTests : FusionTestBase
             node.ResultSelectionSet,
             containsErrors: false);
         Assert.True(added);
+
+        return store;
+    }
+
+    private static FetchResultStore AddRootPayloads(
+        FusionSchemaDefinition schema,
+        string operationText,
+        ErrorHandlingMode errorHandlingMode,
+        MemoryArena resultArena,
+        MemoryArena sourceArena,
+        params string[] payloads)
+    {
+        var plan = PlanOperation(schema, operationText);
+        var node = Assert.IsType<OperationExecutionNode>(Assert.Single(plan.RootNodes));
+        var store = new FetchResultStore();
+        store.Initialize(
+            resultArena,
+            schema,
+            DefaultErrorHandler.Default,
+            plan.Operation,
+            errorHandlingMode,
+            includeFlags: default,
+            deferFlags: default,
+            pathSegmentLocalPoolCapacity: 16);
+
+        foreach (var payloadJson in payloads)
+        {
+            var payload = Encoding.UTF8.GetBytes(payloadJson);
+            var document = SourceResultDocument.Parse(sourceArena, payload, payload.Length);
+            store.AddPartialResults(
+                SelectionPath.Root,
+                [new SourceSchemaResult(CompactPath.Root, document)],
+                node.ResultSelectionSet,
+                containsErrors: false);
+        }
 
         return store;
     }
