@@ -4193,6 +4193,7 @@ public sealed partial class OperationPlanner
                 }
 
                 List<ISelectionNode>? rewritten = null;
+                Dictionary<int, List<(int Index, FieldNode Field)>>? merged = null;
 
                 for (var i = 0; i < selectionSet.Selections.Count; i++)
                 {
@@ -4212,11 +4213,31 @@ public sealed partial class OperationPlanner
 
                         foreach (var possibleType in _schema.GetPossibleTypes(interfaceType, includeInaccessible: true))
                         {
-                            rewritten.Add(new InlineFragmentNode(
-                                null,
-                                new NamedTypeNode(possibleType.Name),
-                                [],
-                                new SelectionSetNode([fieldNode])));
+                            // A sibling fragment on the same type receives the field, so the
+                            // concrete selections are planned as one branch instead of two
+                            // identical lookups that target the same path.
+                            var fragmentIndex = IndexOfPlainInlineFragment(selectionSet, possibleType.Name);
+
+                            if (fragmentIndex == -1)
+                            {
+                                rewritten.Add(new InlineFragmentNode(
+                                    null,
+                                    new NamedTypeNode(possibleType.Name),
+                                    [],
+                                    new SelectionSetNode([fieldNode])));
+                            }
+                            else
+                            {
+                                merged ??= [];
+
+                                if (!merged.TryGetValue(fragmentIndex, out var fields))
+                                {
+                                    fields = [];
+                                    merged.Add(fragmentIndex, fields);
+                                }
+
+                                fields.Add((i, fieldNode));
+                            }
                         }
                     }
                     else
@@ -4225,9 +4246,44 @@ public sealed partial class OperationPlanner
                     }
                 }
 
-                return rewritten is null
-                    ? node
-                    : selectionSet.WithSelections(rewritten);
+                if (rewritten is null)
+                {
+                    return node;
+                }
+
+                if (merged is not null)
+                {
+                    foreach (var (fragmentIndex, fields) in merged)
+                    {
+                        var fragment = (InlineFragmentNode)selectionSet.Selections[fragmentIndex];
+                        var selections = new List<ISelectionNode>();
+
+                        // Fields written before the fragment lead its selections and fields written
+                        // after it trail them, which keeps the response order of the document.
+                        foreach (var (index, field) in fields)
+                        {
+                            if (index < fragmentIndex)
+                            {
+                                selections.Add(field);
+                            }
+                        }
+
+                        selections.AddRange(fragment.SelectionSet.Selections);
+
+                        foreach (var (index, field) in fields)
+                        {
+                            if (index > fragmentIndex)
+                            {
+                                selections.Add(field);
+                            }
+                        }
+
+                        rewritten[rewritten.IndexOf(fragment)] =
+                            fragment.WithSelectionSet(fragment.SelectionSet.WithSelections(selections));
+                    }
+                }
+
+                return selectionSet.WithSelections(rewritten);
             },
             (node, path) =>
             {
@@ -4257,6 +4313,25 @@ public sealed partial class OperationPlanner
         context.Push(rootType);
 
         return (OperationDefinitionNode)rewriter.Rewrite(operation, context)!;
+    }
+
+    /// <summary>
+    /// Returns the index of the first inline fragment in <paramref name="selectionSet"/> whose
+    /// type condition is <paramref name="typeName"/> and that has no directives, or -1 if none exists.
+    /// </summary>
+    private static int IndexOfPlainInlineFragment(SelectionSetNode selectionSet, string typeName)
+    {
+        for (var i = 0; i < selectionSet.Selections.Count; i++)
+        {
+            if (selectionSet.Selections[i] is InlineFragmentNode { TypeCondition: { } typeCondition } fragment
+                && fragment.Directives.Count == 0
+                && typeCondition.Name.Value.Equals(typeName, StringComparison.Ordinal))
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     /// <summary>
