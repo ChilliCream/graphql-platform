@@ -981,6 +981,9 @@
   <data name="LogEntryHelper_TypeKindMismatch_Resolution" xml:space="preserve">
     <value>Define '{0}' with the same kind in schema '{1}' and in schema '{2}', or rename the type in one of them.</value>
   </data>
+  <data name="LogEntryHelper_TypesNotMergeable_KindResolution" xml:space="preserve">
+    <value>'{0}' has the type {1} in both source schemas, but '{2}' has a different kind in schema '{3}' ({4}) than it does in schema '{5}' ({6}). Define '{2}' with the same kind in both source schemas, or rename the type in one of them.</value>
+  </data>
   <data name="LogEntryHelper_UnreachableSourceField" xml:space="preserve">
     <value>The field '{0}' in schema '{1}' cannot be resolved, because the type '{2}' is not reachable from the root types of schema '{1}' and no other schema resolves the field.</value>
   </data>

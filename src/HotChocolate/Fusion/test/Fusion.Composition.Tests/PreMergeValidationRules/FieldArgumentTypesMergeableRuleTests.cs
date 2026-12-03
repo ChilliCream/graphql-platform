@@ -291,4 +291,42 @@ public sealed class FieldArgumentTypesMergeableRuleTests : RuleTestBase
             + "or in schema 'B' (Int) so that both source schemas declare the same type.",
             entry.Resolution);
     }
+
+    [Fact]
+    public void Validate_Should_NameBothKinds_When_ArgumentTypeKindsDiffer()
+    {
+        AssertInvalid(
+            [
+                """
+                type User {
+                    field(argument: Tag): String
+                }
+
+                enum Tag {
+                    VALUE
+                }
+                """,
+                """
+                type User {
+                    field(argument: Tag): String
+                }
+
+                scalar Tag
+                """
+            ],
+            [
+                """
+                {
+                    "message": "The argument 'User.field(argument:)' has a different type shape in schema 'A' than it does in schema 'B'.",
+                    "resolution": "'User.field(argument:)' has the type Tag in both source schemas, but 'Tag' has a different kind in schema 'A' (Enum) than it does in schema 'B' (Scalar). Define 'Tag' with the same kind in both source schemas, or rename the type in one of them.",
+                    "code": "FIELD_ARGUMENT_TYPES_NOT_MERGEABLE",
+                    "severity": "Error",
+                    "coordinate": "User.field(argument:)",
+                    "member": "argument",
+                    "schema": "A",
+                    "extensions": {}
+                }
+                """
+            ]);
+    }
 }

@@ -2897,6 +2897,15 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to &apos;{0}&apos; has the type {1} in both source schemas, but &apos;{2}&apos; has a different kind in schema &apos;{3}&apos; ({4}) than it does in schema &apos;{5}&apos; ({6}). Define &apos;{2}&apos; with the same kind in both source schemas, or rename the type in one of them..
+        /// </summary>
+        internal static string LogEntryHelper_TypesNotMergeable_KindResolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_TypesNotMergeable_KindResolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The field &apos;{0}&apos; in schema &apos;{1}&apos; cannot be resolved, because the type &apos;{2}&apos; is not reachable from the root types of schema &apos;{1}&apos; and no other schema resolves the field..
         /// </summary>
         internal static string LogEntryHelper_UnreachableSourceField {
