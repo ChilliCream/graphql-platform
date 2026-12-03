@@ -262,11 +262,76 @@ internal sealed partial class SatisfiabilityValidator
                     .SetCode(LogEntryCodes.UnsatisfiableQueryPath)
                     .SetSeverity(LogSeverity.Error)
                     .SetExtension("error", error)
-                    .SetResolution(
-                        SatisfiabilityValidator_UnableToAccessField_Resolution,
-                        field.Coordinate)
+                    .SetResolution(CreateUnableToAccessFieldResolution(
+                        type,
+                        field,
+                        options,
+                        previousSchemaName))
                     .Build());
         }
+    }
+
+    /// <summary>
+    /// Creates the fix for the unreachable <paramref name="field"/> on <paramref name="type"/>,
+    /// naming the source schemas offering the field that have no lookup for the type.
+    /// </summary>
+    private string CreateUnableToAccessFieldResolution(
+        MutableObjectTypeDefinition type,
+        MutableOutputFieldDefinition field,
+        FieldOptionSet options,
+        string? previousSchemaName)
+    {
+        var schemaNames = new List<string>();
+
+        foreach (var option in options.StartingWith(previousSchemaName))
+        {
+            var schemaName = option.SchemaName;
+
+            if (!string.Equals(schemaName, previousSchemaName, StringComparison.Ordinal)
+                && !schemaNames.Contains(schemaName)
+                && _lookupCache.GetPossibleFusionLookupDirectives(type, schemaName).Count == 0)
+            {
+                schemaNames.Add(schemaName);
+            }
+        }
+
+        return schemaNames.Count switch
+        {
+            0 => string.Format(
+                SatisfiabilityValidator_UnableToAccessField_Resolution,
+                field.Coordinate.ToString()),
+            1 => string.Format(
+                SatisfiabilityValidator_UnableToAccessField_AddLookupToSchema_Resolution,
+                type.Name,
+                GetSourceSchemaName(schemaNames[0]),
+                field.Coordinate.ToString()),
+            _ => string.Format(
+                SatisfiabilityValidator_UnableToAccessField_AddLookupToOneOfSchemas_Resolution,
+                type.Name,
+                string.Join(", ", schemaNames.Select(s => $"'{GetSourceSchemaName(s)}'")),
+                field.Coordinate.ToString())
+        };
+    }
+
+    /// <summary>
+    /// Gets the source schema name of the <c>fusion__Schema</c> value <paramref name="schemaName"/>,
+    /// or <paramref name="schemaName"/> itself when the merged schema does not record it.
+    /// </summary>
+    private string GetSourceSchemaName(string schemaName)
+    {
+        if (_schema.Types.TryGetType<MutableEnumTypeDefinition>(
+                WellKnownTypeNames.FusionSchema,
+                out var schemaEnum)
+            && schemaEnum.Values.TryGetValue(schemaName, out var schemaValue)
+            && schemaValue.Directives.FirstOrDefault(WellKnownDirectiveNames.FusionSchemaMetadata)
+                is { } metadata
+            && metadata.Arguments.TryGetValue(WellKnownArgumentNames.Name, out var name)
+            && name.Value is string sourceSchemaName)
+        {
+            return sourceSchemaName;
+        }
+
+        return schemaName;
     }
 
     /// <summary>

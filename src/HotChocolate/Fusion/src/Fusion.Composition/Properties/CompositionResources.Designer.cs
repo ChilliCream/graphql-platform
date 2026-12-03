@@ -3311,6 +3311,24 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Add a lookup for type &apos;{0}&apos; to schema &apos;{1}&apos;, so that the gateway can enter that schema to resolve &apos;{2}&apos;..
+        /// </summary>
+        internal static string SatisfiabilityValidator_UnableToAccessField_AddLookupToSchema_Resolution {
+            get {
+                return ResourceManager.GetString("SatisfiabilityValidator_UnableToAccessField_AddLookupToSchema_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Add a lookup for type &apos;{0}&apos; to one of the source schemas {1}, so that the gateway can enter that schema to resolve &apos;{2}&apos;..
+        /// </summary>
+        internal static string SatisfiabilityValidator_UnableToAccessField_AddLookupToOneOfSchemas_Resolution {
+            get {
+                return ResourceManager.GetString("SatisfiabilityValidator_UnableToAccessField_AddLookupToOneOfSchemas_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Unable to access the field &apos;{0}&apos; on path &apos;{1}&apos;..
         /// </summary>
         internal static string SatisfiabilityValidator_UnableToAccessFieldOnPath {

@@ -109,10 +109,124 @@ public sealed class LogEntryResolutionTests
         ];
 
         // act
-        var (_, log) = ComposeSourceSchemas(sourceSchemas);
+        var (_, log) = ComposeSourceSchemas(
+            sourceSchemas,
+            static o => o.Merger.AddFusionDefinitions = true);
 
         // assert
         var entry = Assert.Single(log);
+        Assert.Equal("UNSATISFIABLE_QUERY_PATH", entry.Code);
+        Assert.Equal(
+            "Add a lookup for type 'Product' to schema 'Pricing', so that the gateway can enter "
+            + "that schema to resolve 'Product.price'.",
+            entry.Resolution);
+    }
+
+    [Fact]
+    public void Compose_Should_ProposeLookupInOneOfSchemas_When_SeveralSchemasLackALookup()
+    {
+        // arrange
+        SourceSchemaText[] sourceSchemas =
+        [
+            new(
+                "Catalog",
+                """
+                type Query { productById(id: ID!): Product @lookup }
+
+                type Product @key(fields: "id") { id: ID! name: String }
+                """),
+            new(
+                "Offers",
+                """
+                type Query { offers: [Product] }
+
+                type Product @key(fields: "id") { id: ID! price: Float @shareable }
+                """),
+            new(
+                "Pricing",
+                """
+                type Query { products: [Product] }
+
+                type Product @key(fields: "id") { id: ID! price: Float @shareable }
+                """)
+        ];
+
+        // act
+        var (_, log) = ComposeSourceSchemas(
+            sourceSchemas,
+            static o => o.Merger.AddFusionDefinitions = true);
+
+        // assert
+        var entry = Assert.Single(log);
+        Assert.Equal("UNSATISFIABLE_QUERY_PATH", entry.Code);
+        Assert.Equal(
+            "Add a lookup for type 'Product' to one of the source schemas 'Offers', 'Pricing', so "
+            + "that the gateway can enter that schema to resolve 'Product.price'.",
+            entry.Resolution);
+    }
+
+    [Fact]
+    public void Compose_Should_Succeed_When_ProposedLookupIsAdded()
+    {
+        // arrange
+        SourceSchemaText[] sourceSchemas =
+        [
+            new(
+                "Catalog",
+                """
+                type Query { productById(id: ID!): Product @lookup }
+
+                type Product @key(fields: "id") { id: ID! name: String }
+                """),
+            new(
+                "Pricing",
+                """
+                type Query {
+                  products: [Product]
+                  productById(id: ID!): Product @lookup @internal
+                }
+
+                type Product @key(fields: "id") { id: ID! price: Float }
+                """)
+        ];
+
+        // act
+        var (result, log) = ComposeSourceSchemas(sourceSchemas);
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Assert.Empty(log);
+    }
+
+    [Fact]
+    public void Compose_Should_KeepGenericFix_When_EveryCandidateSchemaHasALookup()
+    {
+        // arrange
+        SourceSchemaText[] sourceSchemas =
+        [
+            new(
+                "Catalog",
+                """
+                type Query { productById(id: ID!): Product @lookup }
+
+                type Product @key(fields: "id") { id: ID! name: String }
+                """),
+            new(
+                "Pricing",
+                """
+                type Query { productBySku(sku: String!): Product @lookup }
+
+                type Product @key(fields: "sku") { sku: String! price: Float }
+                """)
+        ];
+
+        // act
+        var (_, log) = ComposeSourceSchemas(sourceSchemas);
+
+        // assert
+        var entry = Assert.Single(
+            log,
+            e => e.Message.StartsWith("Unable to access the field 'Product.price'", StringComparison.Ordinal));
         Assert.Equal("UNSATISFIABLE_QUERY_PATH", entry.Code);
         Assert.Equal(
             "Add a lookup for the type that declares 'Product.price' to the source schema that "

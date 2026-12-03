@@ -1119,6 +1119,12 @@
   <data name="SatisfiabilityValidator_UnableToAccessField_Resolution" xml:space="preserve">
     <value>Add a lookup for the type that declares '{0}' to the source schema that defines the field, or align the keys of that type across the source schemas. The nested entries name the step that failed.</value>
   </data>
+  <data name="SatisfiabilityValidator_UnableToAccessField_AddLookupToSchema_Resolution" xml:space="preserve">
+    <value>Add a lookup for type '{0}' to schema '{1}', so that the gateway can enter that schema to resolve '{2}'.</value>
+  </data>
+  <data name="SatisfiabilityValidator_UnableToAccessField_AddLookupToOneOfSchemas_Resolution" xml:space="preserve">
+    <value>Add a lookup for type '{0}' to one of the source schemas {1}, so that the gateway can enter that schema to resolve '{2}'.</value>
+  </data>
   <data name="SatisfiabilityValidator_UnableToAccessFieldOnPath" xml:space="preserve">
     <value>Unable to access the field '{0}' on path '{1}'.</value>
   </data>
