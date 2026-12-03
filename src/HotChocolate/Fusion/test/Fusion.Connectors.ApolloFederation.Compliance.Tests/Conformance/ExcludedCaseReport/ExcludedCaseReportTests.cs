@@ -51,6 +51,17 @@ public sealed class ExcludedCaseReportTests
         }
         """;
 
+    private const string ProbeSdl =
+        """
+        extend schema @link(url: "https://specs.apollo.dev/federation/v2.7", import: ["@key", "@external", "@requires"])
+
+        type Film @key(fields: "id") {
+          id: ID!
+          kept: String @external
+          seen: String @requires(fields: "kept")
+        }
+        """;
+
     private const string LateSdl =
         """
         extend schema @link(url: "https://specs.apollo.dev/federation/v2.7", import: ["@key"])
@@ -102,7 +113,7 @@ public sealed class ExcludedCaseReportTests
     private const string RetiredParentDocument =
         """
         query RetiredParent {
-          items: retired { kind: __typename ... on Book { wrong left nested { ... on Alpha { a aa } ... on Beta { b } } } ... on Film { kept must right nested { ... on Alpha { a aa } ... on Beta { b } } } }
+          items: retired { kind: __typename ... on Book { wrong left nested { ... on Alpha { a aa } ... on Beta { b } } } ... on Film { kept must seen right nested { ... on Alpha { a aa } ... on Beta { b } } } }
           other
         }
         """;
@@ -110,7 +121,7 @@ public sealed class ExcludedCaseReportTests
     private const string RetiredParentConflictingDocument =
         """
         query RetiredParentConflicting {
-          items: retiredConflicting { kind: __typename ... on Book { wrong left nested { ... on Alpha { a aa } ... on Beta { b } } } ... on Film { kept must right nested { ... on Alpha { a aa } ... on Beta { b } } } }
+          items: retiredConflicting { kind: __typename ... on Book { wrong left nested { ... on Alpha { a aa } ... on Beta { b } } } ... on Film { kept must seen right nested { ... on Alpha { a aa } ... on Beta { b } } } }
           other
         }
         """;
@@ -342,7 +353,7 @@ public sealed class ExcludedCaseReportTests
     public async Task RetiredParent_Should_WithholdLateReports_When_InvalidatorRetiredTheRow()
     {
         // arrange
-        await using var gateway = await ComposeAsync(
+        await using var gateway = await ComposeRetiredAsync(
             OriginReplyRetired,
             InvalidatorReplyRetired,
             LateReplyOrdered);
@@ -381,6 +392,7 @@ public sealed class ExcludedCaseReportTests
                     "kind": "Film",
                     "kept": "kept",
                     "must": "must",
+                    "seen": "seen",
                     "right": "right",
                     "nested": [
                       null
@@ -397,7 +409,7 @@ public sealed class ExcludedCaseReportTests
     public async Task RetiredParentConflicting_Should_WithholdLateReports_When_TheirReportsConflict()
     {
         // arrange
-        await using var gateway = await ComposeAsync(
+        await using var gateway = await ComposeRetiredAsync(
             OriginReplyRetiredConflicting,
             InvalidatorReplyRetired,
             LateReplyConflicting);
@@ -436,6 +448,7 @@ public sealed class ExcludedCaseReportTests
                     "kind": "Film",
                     "kept": "kept",
                     "must": "must",
+                    "seen": "seen",
                     "right": "right",
                     "nested": [
                       null
@@ -452,9 +465,28 @@ public sealed class ExcludedCaseReportTests
         string originReply,
         string invalidatorReply,
         string lateReply)
+        => FusionGatewayBuilder.ComposeAsync(
+            ("origin", () => ScriptedSubgraph.BuildAsync(
+                "origin",
+                OriginSdl,
+                _ => ScriptedReply.Json(originReply))),
+            ("invalidator", () => ScriptedSubgraph.BuildAsync(
+                "invalidator",
+                InvalidatorSdl,
+                _ => ScriptedReply.Json(invalidatorReply))),
+            ("late", () => ScriptedSubgraph.BuildAsync(
+                "late",
+                LateSdl,
+                _ => ScriptedReply.Json(lateReply))));
+
+    private static Task<FusionGateway> ComposeRetiredAsync(
+        string originReply,
+        string invalidatorReply,
+        string lateReply)
     {
-        // late answers 150 ms after the invalidator, as in the bench fixture.
-        var invalidatorAnswered = new ManualResetEventSlim();
+        // probe @requires what invalidator answers, so the gateway sends it only after
+        // merging invalidator, and late answers after probe has been asked.
+        var probeAsked = new ManualResetEventSlim();
 
         return FusionGatewayBuilder.ComposeAsync(
             ("origin", () => ScriptedSubgraph.BuildAsync(
@@ -464,20 +496,35 @@ public sealed class ExcludedCaseReportTests
             ("invalidator", () => ScriptedSubgraph.BuildAsync(
                 "invalidator",
                 InvalidatorSdl,
-                _ =>
+                _ => ScriptedReply.Json(invalidatorReply))),
+            ("probe", () => ScriptedSubgraph.BuildAsync(
+                "probe",
+                ProbeSdl,
+                request =>
                 {
-                    invalidatorAnswered.Set();
-                    return ScriptedReply.Json(invalidatorReply);
+                    probeAsked.Set();
+                    return ScriptedReply.Json(ProbeReply(request));
                 })),
             ("late", () => ScriptedSubgraph.BuildAsync(
                 "late",
                 LateSdl,
                 _ =>
                 {
-                    invalidatorAnswered.Wait(TimeSpan.FromSeconds(30));
-                    Thread.Sleep(150);
+                    if (!probeAsked.Wait(TimeSpan.FromSeconds(30)))
+                    {
+                        throw new TimeoutException("The gateway never asked probe.");
+                    }
+
                     return ScriptedReply.Json(lateReply);
                 })));
+    }
+
+    private static string ProbeReply(ScriptedRequest request)
+    {
+        var count = request.Variables!.Value.GetProperty("representations").GetArrayLength();
+        var entities = string.Join(",", Enumerable.Repeat("{\"seen\":\"seen\"}", count));
+
+        return $"{{\"data\":{{\"_entities\":[{entities}]}}}}";
     }
 
     private static async Task<IExecutionResult> ExecuteAsync(FusionGateway gateway, string document)
