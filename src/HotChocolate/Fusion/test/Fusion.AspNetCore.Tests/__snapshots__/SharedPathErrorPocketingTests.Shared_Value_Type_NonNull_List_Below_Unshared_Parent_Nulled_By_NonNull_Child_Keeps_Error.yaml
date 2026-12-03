@@ -18,7 +18,34 @@ response:
         {
           "message": "Cannot return null for non-nullable field.",
           "path": [
-            "itemPage"
+            "itemPage",
+            "items",
+            0,
+            "name"
+          ],
+          "extensions": {
+            "code": "HC0018"
+          }
+        },
+        {
+          "message": "Cannot return null for non-nullable field.",
+          "path": [
+            "itemPage",
+            "items",
+            1,
+            "name"
+          ],
+          "extensions": {
+            "code": "HC0018"
+          }
+        },
+        {
+          "message": "Cannot return null for non-nullable field.",
+          "path": [
+            "itemPage",
+            "items",
+            2,
+            "name"
           ],
           "extensions": {
             "code": "HC0018"
