@@ -3,7 +3,7 @@ title: "KEY_FIELDS_SELECT_INVALID_TYPE"
 description: "Composition reports KEY_FIELDS_SELECT_INVALID_TYPE when the fields argument of a @key directive selects a field of a list, interface or union type."
 ---
 
-A key identifies an entity by values that compare for equality, so its fields must resolve to scalar, enum or object types. Composition reports this error when the selection set of a `@key` directive contains a field that is a list, an interface or a union, at any depth of the selection set.
+The fields of a key must resolve to scalar, enum or object types. Composition reports this error when the selection set of a `@key` directive contains a field that is a list, an interface or a union, at any depth of the selection set.
 
 # Example
 
