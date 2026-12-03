@@ -1022,14 +1022,96 @@ public sealed class LeafCoercionTests
             """);
     }
 
+    [Theory]
+    [InlineData("1e25")]
+    [InlineData("123456789012345678901")]
+    [InlineData("1e999999999999999999999999")]
+    public async Task IdNumber_Should_NullFieldWithError_When_CanonicalIdExceedsTwentyDigits(string number)
+    {
+        // arrange
+        var catalogReply = $$$$"""{"data":{"idNumber":{"code":{{{{number}}}} }}}""";
+        await using var gateway = await FusionGatewayBuilder.ComposeAsync(
+            ("catalog", () => ScriptedSubgraph.BuildAsync(
+                "catalog",
+                CatalogSdl,
+                _ => ScriptedReply.Json(catalogReply))));
+
+        // act
+        var result = await gateway.Executor.ExecuteAsync(
+            OperationRequestBuilder.New().SetDocument("{ idNumber { code } }").Build(),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Single(Assert.IsType<OperationResult>(result).Errors!);
+        result.MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "The source schema returned a value that is not valid for the type 'ID'.",
+                  "path": [
+                    "idNumber",
+                    "code"
+                  ]
+                }
+              ],
+              "data": {
+                "idNumber": {
+                  "code": null
+                }
+              }
+            }
+            """);
+    }
+
     [Fact]
-    public async Task IdList_Should_ExpandExponent_When_SourceReturnsLongIntegralIdInNestedList()
+    public async Task IdNumber_Should_PropagateNull_When_NonNullIdExceedsTwentyDigits()
+    {
+        // arrange
+        const string catalogReply = """{"data":{"idNumber":{"code":1e19,"strict":{"code":1e25}}}}""";
+        await using var gateway = await FusionGatewayBuilder.ComposeAsync(
+            ("catalog", () => ScriptedSubgraph.BuildAsync(
+                "catalog",
+                CatalogSdl,
+                _ => ScriptedReply.Json(catalogReply))));
+
+        // act
+        var result = await gateway.Executor.ExecuteAsync(
+            OperationRequestBuilder.New().SetDocument("{ idNumber { code strict { code } } }").Build(),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "The source schema returned a value that is not valid for the type 'ID!'.",
+                  "path": [
+                    "idNumber",
+                    "strict",
+                    "code"
+                  ]
+                }
+              ],
+              "data": {
+                "idNumber": {
+                  "code": "10000000000000000000",
+                  "strict": null
+                }
+              }
+            }
+            """);
+    }
+
+    [Fact]
+    public async Task IdList_Should_SerializeDigits_When_LongLexemeFitsTwentyDigits()
     {
         // arrange
         var fraction = new string('0', 4096);
         var catalogReply =
             $$$$"""
-            {"data":{"idNumber":{"nestedCodes":[[-7.{{{{fraction}}}}e130]],"opaque":7e130}}}
+            {"data":{"idNumber":{"nestedCodes":[[-7.{{{{fraction}}}}e19,-9223372036854775808]],"opaque":7e130}}}
             """;
 
         await using var gateway = await FusionGatewayBuilder.ComposeAsync(
@@ -1046,7 +1128,9 @@ public sealed class LeafCoercionTests
         // assert
         using var wire = JsonDocument.Parse(result.ToJson(withIndentations: false));
         var reading = wire.RootElement.GetProperty("data").GetProperty("idNumber");
-        Assert.Equal("-7" + new string('0', 130), reading.GetProperty("nestedCodes")[0][0].GetString());
+        var codes = reading.GetProperty("nestedCodes")[0];
+        Assert.Equal("-70000000000000000000", codes[0].GetString());
+        Assert.Equal("-9223372036854775808", codes[1].GetString());
         Assert.Equal("7e130", reading.GetProperty("opaque").GetRawText());
     }
 
