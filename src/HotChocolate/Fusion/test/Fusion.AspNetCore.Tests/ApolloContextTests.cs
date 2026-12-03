@@ -286,7 +286,7 @@ public sealed class ApolloContextTests : FusionTestBase
     }
 
     [Fact]
-    public async Task Execute_Should_PassNullToTheSubgraph_When_ATypedFromContextHasNoBranchForTheContextType()
+    public async Task Execute_Should_OmitTheArgument_When_ATypedFromContextHasNoBranchForTheContextType()
     {
         // arrange
         using var gateway = await CreateAccountsGatewayAsync();

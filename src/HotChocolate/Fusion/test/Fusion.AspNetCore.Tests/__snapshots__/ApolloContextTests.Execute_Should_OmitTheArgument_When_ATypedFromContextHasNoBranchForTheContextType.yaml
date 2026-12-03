@@ -1,4 +1,4 @@
-title: Execute_Should_PassNullToTheSubgraph_When_ATypedFromContextHasNoBranchForTheContextType
+title: Execute_Should_OmitTheArgument_When_ATypedFromContextHasNoBranchForTheContextType
 request:
   document: |
     {
@@ -160,8 +160,7 @@ sourceSchemas:
                   "__typename": "Order",
                   "id": "2-2"
                 }
-              ],
-              "__fusion_1_locale": null
+              ]
             }
         response:
           results:
