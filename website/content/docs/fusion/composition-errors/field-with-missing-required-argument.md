@@ -3,7 +3,7 @@ title: "FIELD_WITH_MISSING_REQUIRED_ARGUMENT"
 description: "Composition reports FIELD_WITH_MISSING_REQUIRED_ARGUMENT when a source schema does not define an argument that another source schema requires on the same field."
 ---
 
-Arguments are merged by intersection. An argument that is required (non-null) in one source schema must be defined as required in every source schema that defines the field. An argument marked with `@require` is treated as non-required. Composition reports a source schema that does not define the argument or that marks it with `@require`, and it does not report one that defines the argument as nullable.
+Arguments are merged by intersection. An argument that is required (non-null) in one source schema must be defined in every source schema that defines the field. An argument marked with `@require` does not count as defined. Composition reports a source schema that does not define the argument or that marks it with `@require`. It does not report one that defines the argument as nullable.
 
 # Example
 
@@ -41,7 +41,7 @@ The argument 'Product.price(currency:)' must be defined as required in schema 'P
 
 # Fix
 
-Define the required argument `currency` on `Product.price` in the Pricing source schema. To make the argument optional everywhere, declare it as `String` in the Catalog source schema instead.
+Define the required argument `currency` on `Product.price` in the Pricing source schema. If the Catalog source schema declares the argument as the nullable `String` instead, composition succeeds, removes the argument from the composite schema, and reports the warning `FIELD_ARGUMENT_NOT_SHARED`.
 
 ```graphql
 # Source schema: Pricing
