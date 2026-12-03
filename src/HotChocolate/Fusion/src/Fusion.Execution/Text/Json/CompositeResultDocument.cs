@@ -15,8 +15,6 @@ public sealed partial class CompositeResultDocument : IDisposable
     private static readonly Encoding s_utf8Encoding = Encoding.UTF8;
     private SourceResultDocument[] _sources = [];
     private int _sourceCount;
-    private PooledArrayWriter? _numericIds;
-    private readonly Cursor _dataCursor;
     private readonly Operation _operation;
     private readonly ulong _includeFlags;
     private readonly ulong _deferFlags;
@@ -65,10 +63,10 @@ public sealed partial class CompositeResultDocument : IDisposable
         _wideDeferFlags = deferFlags.Overflow;
         _pathPool = pathPool;
 
-        _dataCursor = CreateObject(zero, operation.RootSelectionSet).Cursor;
+        Data = CreateObject(zero, operation.RootSelectionSet);
     }
 
-    public CompositeResultElement Data => new(this, _dataCursor);
+    public CompositeResultElement Data { get; }
 
     /// <summary>
     /// Gets a version that changes whenever a value that references an object or a list is
@@ -465,13 +463,6 @@ public sealed partial class CompositeResultDocument : IDisposable
 
         if (row.TokenType == ElementTokenType.String)
         {
-            if (row.OperationReferenceType is OperationReferenceType.NumericId)
-            {
-                // A converted ID keeps the String token type. Location and SizeOrLength
-                // address its quoted token in the document's pooled buffer, not a source.
-                return _numericIds!.WrittenSpan.Slice(row.Location, row.SizeOrLength);
-            }
-
             // An inline string value synthesized by the result layer (the __typename
             // introspection field). Its concrete type comes from the enclosing selection set,
             // which the merge has already specialized to the runtime type.
@@ -710,47 +701,6 @@ public sealed partial class CompositeResultDocument : IDisposable
             flags: ElementFlags.SourceResult);
     }
 
-    internal bool TryAssignNumericId(
-        Cursor target,
-        bool negative,
-        ReadOnlySpan<byte> integerDigits,
-        ReadOnlySpan<byte> fractionDigits,
-        int trailingZeros)
-    {
-        var location = _numericIds?.Length ?? 0;
-        if (location > DbRow.LocationMask)
-        {
-            return false;
-        }
-
-        var writer = _numericIds ??= new PooledArrayWriter();
-        var length = (negative ? 3 : 2) + integerDigits.Length + fractionDigits.Length + trailingZeros;
-        var token = writer.GetSpan(length)[..length];
-        token[0] = (byte)'"';
-        var start = 1;
-        if (negative)
-        {
-            token[start++] = (byte)'-';
-        }
-
-        integerDigits.CopyTo(token[start..]);
-        start += integerDigits.Length;
-        fractionDigits.CopyTo(token[start..]);
-        start += fractionDigits.Length;
-        token[start..^1].Fill((byte)'0');
-        token[^1] = (byte)'"';
-        writer.Advance(length);
-
-        TrackValueReplacement(target);
-        _metaDb.ReplacePreserveParent(
-            cursor: target,
-            tokenType: ElementTokenType.String,
-            location: location,
-            sizeOrLength: length,
-            operationReferenceType: OperationReferenceType.NumericId);
-        return true;
-    }
-
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void AssignNullValue(CompositeResultElement target)
     {
@@ -810,7 +760,6 @@ public sealed partial class CompositeResultDocument : IDisposable
             location: source.Location,
             sizeOrLength: source.SizeOrLength,
             sourceDocumentId: source.SourceDocumentId,
-            operationReferenceType: source.OperationReferenceType,
             flags: source.Flags);
     }
 
@@ -853,7 +802,7 @@ public sealed partial class CompositeResultDocument : IDisposable
     /// <summary>
     /// Reads the token type and raw bytes of the value at <paramref name="cursor"/> for a key
     /// comparison. Only values that serialize as their raw bytes are readable: source result
-    /// strings and numbers, converted IDs, booleans, null and an unset slot (<see cref="ElementTokenType.None"/>).
+    /// strings and numbers, booleans, null and an unset slot (<see cref="ElementTokenType.None"/>).
     /// </summary>
     /// <returns>
     /// <c>true</c> if the value is readable; otherwise, <c>false</c>.
@@ -869,10 +818,6 @@ public sealed partial class CompositeResultDocument : IDisposable
             case ElementTokenType.String or ElementTokenType.Number
                 when (row.Flags & ElementFlags.SourceResult) == ElementFlags.SourceResult:
                 value = _sources[row.SourceDocumentId].ReadRawValue(row.Location, row.SizeOrLength);
-                return true;
-
-            case ElementTokenType.String when row.OperationReferenceType is OperationReferenceType.NumericId:
-                value = ReadRawValue(row);
                 return true;
 
             case ElementTokenType.True
@@ -1024,8 +969,6 @@ public sealed partial class CompositeResultDocument : IDisposable
         }
 
         _metaDb.Dispose();
-        _numericIds?.Dispose();
-        _numericIds = null;
 
         var sources = _sources;
         _sources = [];

@@ -1104,16 +1104,6 @@ public readonly partial struct CompositeResultElement
         _parent.AssignSourceValue(this, source._parent, source._cursor, source._row);
     }
 
-    internal bool TrySetNumericId(
-        bool negative,
-        ReadOnlySpan<byte> integerDigits,
-        ReadOnlySpan<byte> fractionDigits,
-        int trailingZeros)
-    {
-        CheckValidInstance();
-        return _parent.TryAssignNumericId(_cursor, negative, integerDigits, fractionDigits, trailingZeros);
-    }
-
     /// <summary>
     /// Assigns the leaf value of <paramref name="source"/> to this element without copying
     /// the value data. Both elements must belong to the same result document.

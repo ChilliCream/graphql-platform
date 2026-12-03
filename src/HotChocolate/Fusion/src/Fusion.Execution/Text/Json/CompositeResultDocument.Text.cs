@@ -88,9 +88,8 @@ public sealed partial class CompositeResultDocument
             return false;
         }
 
-        var isRawToken = (row.Flags & ElementFlags.SourceResult) == ElementFlags.SourceResult
-            || row.OperationReferenceType is OperationReferenceType.NumericId;
-        kind = (byte)((byte)tokenType | (isRawToken ? 0x80 : 0x00));
+        var isSourceResult = (row.Flags & ElementFlags.SourceResult) == ElementFlags.SourceResult;
+        kind = (byte)((byte)tokenType | (isSourceResult ? 0x80 : 0x00));
         value = ReadRawValue(row);
         return true;
     }

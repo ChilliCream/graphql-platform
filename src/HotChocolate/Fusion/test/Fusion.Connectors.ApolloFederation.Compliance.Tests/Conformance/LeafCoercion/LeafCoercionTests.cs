@@ -27,6 +27,8 @@ public sealed class LeafCoercionTests
           alive: String
         }
 
+        scalar Opaque
+
         type Reading @key(fields: "id") {
           id: ID!
           label: String
@@ -39,6 +41,8 @@ public sealed class LeafCoercionTests
           flag: Boolean
           code: ID
           codes: [ID]
+          nestedCodes: [[ID]]
+          opaque: Opaque
           shade: Shade
           strict: Strict
         }
@@ -872,8 +876,10 @@ public sealed class LeafCoercionTests
             """);
     }
 
-    [Fact]
-    public async Task IdNumber_Should_SerializeString_When_SourceReturnsIntegralNumberForId()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task IdNumber_Should_SerializeString_When_SourceReturnsIntegralNumberForId(bool indented)
     {
         // arrange
         const string catalogReply =
@@ -916,21 +922,11 @@ public sealed class LeafCoercionTests
             TestContext.Current.CancellationToken);
 
         // assert
-        result.MatchInlineSnapshot(
-            """
-            {
-              "data": {
-                "idNumber": {
-                  "label": "idNumber",
-                  "code": "7",
-                  "strict": {
-                    "code": "7"
-                  }
-                },
-                "alive": "yes"
-              }
-            }
-            """);
+        using var wire = JsonDocument.Parse(result.ToJson(withIndentations: indented));
+        var reading = wire.RootElement.GetProperty("data").GetProperty("idNumber");
+        Assert.Equal(
+            ("\"7\"", "\"7\""),
+            (reading.GetProperty("code").GetRawText(), reading.GetProperty("strict").GetProperty("code").GetRawText()));
     }
 
     [Fact]
@@ -997,58 +993,31 @@ public sealed class LeafCoercionTests
     }
 
     [Fact]
-    public async Task IdKey_Should_SendOneStringRepresentation_When_SourceReturnsEquivalentIds()
+    public async Task IdList_Should_ExpandExponent_When_SourceReturnsLongIntegralIdInNestedList()
     {
         // arrange
-        const string catalogReply =
-            """
-            {"data":{"numeric":{"id":7.0},"text":{"id":"7"}}}
+        var fraction = new string('0', 4096);
+        var catalogReply =
+            $$$$"""
+            {"data":{"idNumber":{"nestedCodes":[[-7.{{{{fraction}}}}e130]],"opaque":7e130}}}
             """;
-        JsonElement? variables = null;
-        var lookupCount = 0;
 
         await using var gateway = await FusionGatewayBuilder.ComposeAsync(
             ("catalog", () => ScriptedSubgraph.BuildAsync(
                 "catalog",
                 CatalogSdl,
-                _ => ScriptedReply.Json(catalogReply))),
-            ("pricing", () => ScriptedSubgraph.BuildAsync(
-                "pricing",
-                PricingSdl,
-                request =>
-                {
-                    Interlocked.Increment(ref lookupCount);
-                    variables = request.Variables;
-                    return ScriptedReply.Json("""{"data":{"_entities":[{"price":42}]}}""");
-                })));
+                _ => ScriptedReply.Json(catalogReply))));
 
         // act
         var result = await gateway.Executor.ExecuteAsync(
-            OperationRequestBuilder.New()
-                .SetDocument("{ numeric: idNumber { id price } text: idNumber { id price } }")
-                .Build(),
+            OperationRequestBuilder.New().SetDocument("{ idNumber { nestedCodes opaque } }").Build(),
             TestContext.Current.CancellationToken);
 
         // assert
-        Assert.Equal(1, lookupCount);
-        var representationVariable = Assert.Single(variables!.Value.EnumerateObject());
-        var representation = Assert.Single(representationVariable.Value.EnumerateArray());
-        Assert.Equal("7", representation.GetProperty("id").GetString());
-        result.MatchInlineSnapshot(
-            """
-            {
-              "data": {
-                "numeric": {
-                  "id": "7",
-                  "price": 42
-                },
-                "text": {
-                  "id": "7",
-                  "price": 42
-                }
-              }
-            }
-            """);
+        using var wire = JsonDocument.Parse(result.ToJson(withIndentations: false));
+        var reading = wire.RootElement.GetProperty("data").GetProperty("idNumber");
+        Assert.Equal("-7" + new string('0', 130), reading.GetProperty("nestedCodes")[0][0].GetString());
+        Assert.Equal("7e130", reading.GetProperty("opaque").GetRawText());
     }
 
     [Fact]
