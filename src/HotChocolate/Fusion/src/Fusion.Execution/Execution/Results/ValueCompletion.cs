@@ -771,6 +771,13 @@ internal sealed class ValueCompletion
         CompositeObjectContext objectContext,
         ResultSelectionSet resultSelectionSet)
     {
+        if (objectContext.SelectionSet is { Type.Kind: TypeKind.Interface }
+            && IsTypenameLookup(objectContext, resultSelectionSet))
+        {
+            ForwardError(errorTrie.Error ?? errorTrie.FindFirstError(), target.Path);
+            return CompleteUnresolvedInterfaceTarget(target);
+        }
+
         var path = target.Path;
         var lookupError = errorTrie.Error;
         if (errorTrie.Count > 0)
@@ -849,6 +856,18 @@ internal sealed class ValueCompletion
         CompositeResultElement target,
         ResultSelectionSet resultSelectionSet)
     {
+        if (target.ValueKind is JsonValueKind.Object)
+        {
+            var objectContext = target.GetObjectContext();
+
+            if (objectContext.SelectionSet is { Type.Kind: TypeKind.Interface } interfaceSet
+                && IsTypenameLookup(objectContext, resultSelectionSet))
+            {
+                ReportRuntimeTypeNotResolved(target, interfaceSet.Type);
+                return CompleteUnresolvedInterfaceTarget(target);
+            }
+        }
+
         foreach (var responseName in resultSelectionSet.ResponseNames)
         {
             if (!target.TryGetProperty(responseName, out var fieldResult)
@@ -883,6 +902,44 @@ internal sealed class ValueCompletion
         }
 
         return ApplyPocketedErrors(target);
+    }
+
+    /// <summary>
+    /// Determines whether the lookup selected the <c>__typename</c> of the target.
+    /// </summary>
+    private static bool IsTypenameLookup(
+        CompositeObjectContext objectContext,
+        ResultSelectionSet resultSelectionSet)
+    {
+        foreach (var responseName in resultSelectionSet.ResponseNames)
+        {
+            if (objectContext.TryGetVisibleProperty(responseName, out _, out var selection)
+                && selection.Field.IsIntrospectionField)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Completes an interface-typed target whose runtime type could not be recovered with
+    /// <c>null</c>, or propagates the null when the position is non-null.
+    /// </summary>
+    /// <returns>
+    /// <c>true</c>, if the execution can continue.
+    /// <c>false</c>, if the null propagated up to the root.
+    /// </returns>
+    private bool CompleteUnresolvedInterfaceTarget(CompositeResultElement target)
+    {
+        if (!_propagateNullValues)
+        {
+            target.SetNullValue();
+            return true;
+        }
+
+        return !PropagateNullValues(target);
     }
 
     private static bool TryInitializeTargetObject(CompositeResultElement target)
