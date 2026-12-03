@@ -12,6 +12,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="HotChocolate.AspNetCore.Pipeline" />
     <InternalsVisibleTo Include="HotChocolate.AspNetCore.Tests" />
   </ItemGroup>
 

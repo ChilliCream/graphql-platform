@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Text;
 using HotChocolate.Buffers;
 using HotChocolate.Execution;
@@ -334,6 +335,14 @@ public sealed partial class ResultDocument : IDisposable
         return false;
     }
 
+    /// <summary>
+    /// Determines whether the element at <paramref name="current"/> holds <c>null</c> or has no value.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal bool IsNullOrUndefined(Cursor current)
+        => _metaDb.GetElementTokenType(current, resolveReferences: false)
+            is ElementTokenType.Null or ElementTokenType.None;
+
     internal bool IsNullOrInvalidated(Cursor current)
     {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
@@ -500,46 +509,81 @@ public sealed partial class ResultDocument : IDisposable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private ReadOnlySpan<byte> ReadLocalData(int location, int size)
     {
+        if (TryGetLocalData(location, size, out var data))
+        {
+            return data;
+        }
+
+        var buffer = new byte[size];
+        CopyLocalData(location, buffer);
+        return buffer;
+    }
+
+    /// <summary>
+    /// Gets local data as a slice over its data chunk.
+    /// Returns <c>false</c> if the data spans chunk boundaries.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private bool TryGetLocalData(int location, int size, out ReadOnlySpan<byte> data)
+    {
         if (size == 0)
         {
-            return [];
+            data = [];
+            return true;
         }
 
-        var startChunkIndex = location >>> DataOffsetBits;
-        var offsetInStartChunk = location & DataOffsetMask;
+        var chunkIndex = location >>> DataOffsetBits;
+        var offsetInChunk = location & DataOffsetMask;
 
-        // Fast path: data fits in a single chunk
-        if (offsetInStartChunk + size <= GetDataChunkSize(startChunkIndex))
+        if (offsetInChunk + size <= GetDataChunkSize(chunkIndex))
         {
-            var seg = _data[startChunkIndex];
-            return seg.Buffer.AsSpan(seg.Offset + offsetInStartChunk, size);
+            var seg = _data[chunkIndex];
+            data = seg.Buffer.AsSpan(seg.Offset + offsetInChunk, size);
+            return true;
         }
 
-        Span<byte> buffer = new byte[size];
-        var bytesRead = 0;
-        var chunkIndex = startChunkIndex;
-        var offsetInChunk = offsetInStartChunk;
+        data = default;
+        return false;
+    }
 
-        while (bytesRead < size)
+    /// <summary>
+    /// Copies the local data that starts at <paramref name="location"/> into
+    /// <paramref name="destination"/>, following the data across chunk boundaries.
+    /// </summary>
+    private void CopyLocalData(int location, Span<byte> destination)
+    {
+        var bytesRead = 0;
+        var chunkIndex = location >>> DataOffsetBits;
+        var offsetInChunk = location & DataOffsetMask;
+
+        while (bytesRead < destination.Length)
         {
             var chunk = _data[chunkIndex];
 
-            var bytesToCopyFromThisChunk = Math.Min(size - bytesRead, GetDataChunkSize(chunkIndex) - offsetInChunk);
+            var bytesToCopyFromThisChunk =
+                Math.Min(destination.Length - bytesRead, GetDataChunkSize(chunkIndex) - offsetInChunk);
             var chunkSpan = chunk.Buffer.AsSpan(chunk.Offset + offsetInChunk, bytesToCopyFromThisChunk);
 
-            chunkSpan.CopyTo(buffer[bytesRead..]);
+            chunkSpan.CopyTo(destination[bytesRead..]);
             bytesRead += bytesToCopyFromThisChunk;
             chunkIndex++;
             offsetInChunk = 0;
         }
-
-        return buffer;
     }
 
     internal ResultElement CreateObject(Cursor parent, SelectionSet selectionSet)
     {
         lock (_dataChunkLock)
         {
+            var selections = selectionSet.Selections;
+
+            if (_wideIncludeFlags is null
+                && _metaDb.TryAppendRows((selections.Length * 2) + 2, out var start, out var rows))
+            {
+                WriteObjectRows(rows, start, parent, selectionSet.Id, selections);
+                return new ResultElement(this, start);
+            }
+
             var startObjectCursor = WriteStartObject(parent, selectionSet.Id);
 
             var selectionCount = 0;
@@ -671,6 +715,52 @@ public sealed partial class ResultDocument : IDisposable
             sizeOrLength: totalSize,
             parent: _metaDb.GetParent(target.Cursor),
             flags: isEncoded ? ElementFlags.IsEncoded : ElementFlags.None);
+    }
+
+    internal void AssignStringValue(ResultElement target, ReadOnlySpan<char> value, bool isEncoded)
+    {
+        var size = s_utf8Encoding.GetByteCount(value);
+        var totalSize = size + 2;
+        var position = ClaimDataSpace(totalSize);
+        var chunk = position >>> DataOffsetBits;
+        var offset = position & DataOffsetMask;
+
+        if (totalSize <= GetDataChunkSize(chunk) - offset)
+        {
+            // The value fits into the chunk it starts in, so it is transcoded in place.
+            var segment = _data[chunk];
+            var destination = segment.Buffer.AsSpan(segment.Offset + offset, totalSize);
+            destination[0] = JsonConstants.Quote;
+            s_utf8Encoding.GetBytes(value, destination[1..^1]);
+            destination[^1] = JsonConstants.Quote;
+        }
+        else
+        {
+            WriteStringAcrossChunks(position, value, size);
+        }
+
+        _metaDb.Replace(
+            cursor: target.Cursor,
+            tokenType: ElementTokenType.String,
+            location: position,
+            sizeOrLength: totalSize,
+            parent: _metaDb.GetParent(target.Cursor),
+            flags: isEncoded ? ElementFlags.IsEncoded : ElementFlags.None);
+    }
+
+    private void WriteStringAcrossChunks(int position, ReadOnlySpan<char> value, int size)
+    {
+        var buffer = ArrayPool<byte>.Shared.Rent(size);
+
+        try
+        {
+            var written = s_utf8Encoding.GetBytes(value, buffer);
+            WriteData(position, buffer.AsSpan(0, written), withQuotes: true);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -947,8 +1037,70 @@ public sealed partial class ResultDocument : IDisposable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void WriteEndArray() => _metaDb.Append(ElementTokenType.EndArray);
 
+    /// <summary>
+    /// Writes the rows of an object into <paramref name="rows"/>, the memory of consecutive rows of one
+    /// chunk that begin at <paramref name="start"/>: the start row, a property row and an empty value row
+    /// per selection, and the end row.
+    /// </summary>
+    private void WriteObjectRows(
+        Span<byte> rows,
+        Cursor start,
+        Cursor parent,
+        int selectionSetId,
+        ReadOnlySpan<Selection> selections)
+    {
+        Debug.Assert(rows.Length == ((selections.Length * 2) + 2) * DbRow.Size);
+
+        ref var destination = ref MemoryMarshal.GetReference(rows);
+        var startValue = start.Value;
+
+        Unsafe.WriteUnaligned(
+            ref destination,
+            new DbRow(
+                ElementTokenType.StartObject,
+                location: 0,
+                sizeOrLength: selections.Length,
+                parentRow: parent.Value,
+                operationReferenceId: selectionSetId,
+                operationReferenceType: OperationReferenceType.SelectionSet,
+                numberOfRows: (selections.Length * 2) + 1));
+
+        // The rows share one chunk, so their cursor values are consecutive.
+        var propertyValue = startValue + 1;
+        var offset = DbRow.Size;
+
+        foreach (var selection in selections)
+        {
+            Unsafe.WriteUnaligned(
+                ref Unsafe.Add(ref destination, offset),
+                new DbRow(
+                    ElementTokenType.PropertyName,
+                    location: 0,
+                    parentRow: startValue,
+                    operationReferenceId: selection.Id,
+                    operationReferenceType: OperationReferenceType.Selection,
+                    flags: GetPropertyFlags(selection)));
+
+            Unsafe.WriteUnaligned(
+                ref Unsafe.Add(ref destination, offset + DbRow.Size),
+                new DbRow(ElementTokenType.None, location: 0, parentRow: propertyValue));
+
+            propertyValue += 2;
+            offset += 2 * DbRow.Size;
+        }
+
+        Unsafe.WriteUnaligned(
+            ref Unsafe.Add(ref destination, offset),
+            new DbRow(ElementTokenType.EndObject, location: 0));
+    }
+
+    /// <summary>
+    /// Gets the flags of the property row of <paramref name="selection"/>: its result flags, and excluded
+    /// if the include flags of this document do not include the selection. Applies to documents without
+    /// wide include flags only.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void WriteEmptyProperty(Cursor parent, Selection selection)
+    private ElementFlags GetPropertyFlags(Selection selection)
     {
         var flags = selection.ResultFlags;
 
@@ -957,12 +1109,18 @@ public sealed partial class ResultDocument : IDisposable
             flags |= ElementFlags.IsExcluded;
         }
 
+        return flags;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void WriteEmptyProperty(Cursor parent, Selection selection)
+    {
         var prop = _metaDb.Append(
             ElementTokenType.PropertyName,
             parent: parent.Value,
             operationReferenceId: selection.Id,
             operationReferenceType: OperationReferenceType.Selection,
-            flags: flags);
+            flags: GetPropertyFlags(selection));
 
         _metaDb.Append(
             ElementTokenType.None,
