@@ -157,6 +157,11 @@ internal static class FederationV1SchemaAnalyzer
                         .SetSeverity(LogSeverity.Error)
                         .SetSchema(schema)
                         .SetTypeSystemMember(provider)
+                        .SetResolution(
+                            FederationV1SchemaAnalyzer_InvalidDirectiveLocation_Resolution,
+                            directive.Name,
+                            member,
+                            schema.Name)
                         .Build());
             }
 
@@ -179,6 +184,12 @@ internal static class FederationV1SchemaAnalyzer
                         .SetSeverity(LogSeverity.Error)
                         .SetSchema(schema)
                         .SetTypeSystemMember(provider)
+                        .SetResolution(
+                            FederationV1SchemaAnalyzer_InvalidDirectiveArguments_Resolution,
+                            directive.Name,
+                            member,
+                            schema.Name,
+                            signature.ExpectedArguments)
                         .Build());
             }
         }

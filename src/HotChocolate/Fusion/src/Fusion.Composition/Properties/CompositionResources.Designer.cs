@@ -168,6 +168,15 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Add a &apos;weight&apos; argument of type String to the definition of the @cost directive in schema &apos;{0}&apos;, or remove the definition to use the built-in one..
+        /// </summary>
+        internal static string CostDirective_WeightArgument_Invalid_Resolution {
+            get {
+                return ResourceManager.GetString("CostDirective_WeightArgument_Invalid_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Source schema '{0}' returned an empty schema response..
         /// </summary>
         internal static string DefaultSchemaFetcher_EmptyResponse {
@@ -3365,6 +3374,15 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Set &apos;extensions.chillicream.apolloFederationSupport&apos; in the settings of schema &apos;{0}&apos; to an object with only a &apos;version&apos; of &quot;1.0&quot; or &quot;2.0&quot;..
+        /// </summary>
+        internal static string SourceSchemaSettingsReader_InvalidApolloFederationSupportSettings_Resolution {
+            get {
+                return ResourceManager.GetString("SourceSchemaSettingsReader_InvalidApolloFederationSupportSettings_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The source schema setting '{0}' for source schema '{1}' must be an object, but found '{2}'..
         /// </summary>
         internal static string SourceSchemaSettingsReader_SettingMustBeObject {
@@ -3397,6 +3415,15 @@ namespace HotChocolate.Fusion.Properties {
         internal static string SourceSchemaParser_ConflictingApolloFederationVersion {
             get {
                 return ResourceManager.GetString("SourceSchemaParser_ConflictingApolloFederationVersion", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Remove &apos;extensions.chillicream.apolloFederationSupport&apos; from the settings of schema &apos;{0}&apos;, or remove the @link to the Apollo Federation specification from its SDL..
+        /// </summary>
+        internal static string SourceSchemaParser_ConflictingApolloFederationVersion_Resolution {
+            get {
+                return ResourceManager.GetString("SourceSchemaParser_ConflictingApolloFederationVersion_Resolution", resourceCulture);
             }
         }
 

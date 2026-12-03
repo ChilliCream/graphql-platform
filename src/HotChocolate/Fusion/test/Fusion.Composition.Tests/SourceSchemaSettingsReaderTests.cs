@@ -249,6 +249,41 @@ public sealed class SourceSchemaSettingsReaderTests
         Assert.Equal(expectedMessage, entry.Message);
     }
 
+    [Fact]
+    public void TryRead_Should_ProposeVersionObject_When_SupportShapeIsInvalid()
+    {
+        // arrange
+        using var settings = JsonDocument.Parse(
+            """
+            {
+              "name": "Products",
+              "extensions": {
+                "chillicream": {
+                  "apolloFederationSupport": {
+                    "version": "1.0",
+                    "enabled": true
+                  }
+                }
+              }
+            }
+            """);
+        var log = new CompositionLog();
+
+        // act
+        SourceSchemaSettingsReader.TryRead(
+            "Products",
+            settings,
+            log,
+            out _);
+
+        // assert
+        var entry = Assert.Single(log);
+        Assert.Equal(
+            "Set 'extensions.chillicream.apolloFederationSupport' in the settings of schema 'Products' "
+            + "to an object with only a 'version' of \"1.0\" or \"2.0\".",
+            entry.Resolution);
+    }
+
     [Theory]
     [InlineData(
         "{}",

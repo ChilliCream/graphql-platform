@@ -59,6 +59,9 @@ internal static class FederationSchemaAnalyzer
                     .SetCode(LogEntryCodes.FederationV1NotSupported)
                     .SetSeverity(LogSeverity.Error)
                     .SetSchema(schema)
+                    .SetResolution(
+                        FederationSchemaAnalyzer_FederationV1NotSupported_Resolution,
+                        schema.Name)
                     .Build());
         }
     }
@@ -114,6 +117,10 @@ internal static class FederationSchemaAnalyzer
                         .SetCode(LogEntryCodes.FederationDirectiveNotSupported)
                         .SetSeverity(LogSeverity.Error)
                         .SetSchema(schema)
+                        .SetResolution(
+                            FederationSchemaAnalyzer_DirectiveNotSupported_Resolution,
+                            name,
+                            schema.Name)
                         .Build());
             }
         }
@@ -149,6 +156,10 @@ internal static class FederationSchemaAnalyzer
                                 .SetSeverity(LogSeverity.Error)
                                 .SetCoordinate(argument.Coordinate)
                                 .SetSchema(schema)
+                                .SetResolution(
+                                    FederationSchemaAnalyzer_FromContextInvalid_Resolution,
+                                    argument.Coordinate.ToString(),
+                                    schema.Name)
                                 .Build());
                     }
                 }

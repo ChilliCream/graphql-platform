@@ -21,17 +21,32 @@
   <data name="FederationSchemaAnalyzer_FederationV1NotSupported" xml:space="preserve">
     <value>Federation v1 is not supported.</value>
   </data>
+  <data name="FederationSchemaAnalyzer_FederationV1NotSupported_Resolution" xml:space="preserve">
+    <value>Link schema '{0}' to the Apollo Federation v2 specification with @link, or set 'extensions.chillicream.apolloFederationSupport.version' to "1.0" in its source schema settings.</value>
+  </data>
   <data name="FederationSchemaAnalyzer_DirectiveNotSupported" xml:space="preserve">
     <value>The @{0} directive is not supported.</value>
+  </data>
+  <data name="FederationSchemaAnalyzer_DirectiveNotSupported_Resolution" xml:space="preserve">
+    <value>Remove @{0} and its definition from schema '{1}'.</value>
   </data>
   <data name="FederationSchemaAnalyzer_FromContextInvalid" xml:space="preserve">
     <value>The @fromContext directive on argument '{0}' in schema '{1}' has an invalid 'field' value.</value>
   </data>
+  <data name="FederationSchemaAnalyzer_FromContextInvalid_Resolution" xml:space="preserve">
+    <value>Set the 'field' argument of @fromContext on '{0}' in schema '{1}' to a '$' and a context name followed by a selection set, for example "$userContext {{ id }}".</value>
+  </data>
   <data name="FederationV1SchemaAnalyzer_InvalidDirectiveArguments" xml:space="preserve">
     <value>Apollo Federation v1 source schema '{0}' applies '@{1}' to '{2}' with invalid arguments. Expected {3}.</value>
   </data>
+  <data name="FederationV1SchemaAnalyzer_InvalidDirectiveArguments_Resolution" xml:space="preserve">
+    <value>Apply @{0} to '{1}' in schema '{2}' with {3}.</value>
+  </data>
   <data name="FederationV1SchemaAnalyzer_InvalidDirectiveLocation" xml:space="preserve">
     <value>Apollo Federation v1 source schema '{0}' applies '@{1}' at unsupported location '{2}'.</value>
+  </data>
+  <data name="FederationV1SchemaAnalyzer_InvalidDirectiveLocation_Resolution" xml:space="preserve">
+    <value>Remove @{0} from '{1}' in schema '{2}'.</value>
   </data>
   <data name="FederationSchemaTransformer_ParseFailed" xml:space="preserve">
     <value>Failed to parse federation SDL: {0}</value>

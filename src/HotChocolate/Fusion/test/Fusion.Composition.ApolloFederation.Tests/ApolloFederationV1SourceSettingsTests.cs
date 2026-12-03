@@ -3,6 +3,7 @@ using HotChocolate.Fusion.Options;
 using HotChocolate.Fusion.Results;
 using HotChocolate.Language;
 using HotChocolate.Types.Mutable;
+using HotChocolate.Types.Mutable.Serialization;
 
 namespace HotChocolate.Fusion.ApolloFederation;
 
@@ -75,6 +76,70 @@ public sealed class ApolloFederationV1SourceSettingsTests
 
         // assert
         Assert.True(result.IsFailure);
+    }
+
+    [Fact]
+    public void Compose_Should_NotReportFederationV1NotSupported_When_Version1SettingIsApplied()
+    {
+        // arrange
+        var analyzerLog = new CompositionLog();
+        FederationSchemaAnalyzer.Validate(SchemaParser.Parse(FederationV1Schema), analyzerLog);
+
+        // act
+        var (result, log) = Compose(
+            [new SourceSchemaText("Products", FederationV1Schema)],
+            ["Products"]);
+
+        // assert
+        Assert.Equal(LogEntryCodes.FederationV1NotSupported, Assert.Single(analyzerLog).Code);
+        Assert.True(result.IsSuccess, FormatFailure(result, log));
+        Assert.Empty(log);
+    }
+
+    [Fact]
+    public void Compose_Should_ProposeKeyArguments_When_ExplicitV1KeyHasV2Argument()
+    {
+        // arrange
+        var schema = FederationV1Schema.Replace(
+            "@key(fields: \"id\")",
+            "@key(fields: \"id\", resolvable: false)",
+            StringComparison.Ordinal);
+
+        // act
+        var (_, log) = Compose(
+            [new SourceSchemaText("Products", schema)],
+            ["Products"]);
+
+        // assert
+        var entry = Assert.Single(
+            log,
+            entry => entry.Code == LogEntryCodes.FederationV1DirectiveNotSupported);
+        Assert.Equal(
+            "Apply @key to 'ProductV1' in schema 'Products' with the required 'fields' argument only.",
+            entry.Resolution);
+    }
+
+    [Fact]
+    public void Compose_Should_ProposeRemovingDirective_When_ExplicitV1DirectiveIsAtUnsupportedLocation()
+    {
+        // arrange
+        var schema = FederationV1Schema.Replace(
+            "type ProductV1 @key(fields: \"id\") @extends",
+            "type ProductV1 @key(fields: \"id\") @extends @external",
+            StringComparison.Ordinal);
+
+        // act
+        var (_, log) = Compose(
+            [new SourceSchemaText("Products", schema)],
+            ["Products"]);
+
+        // assert
+        var entry = Assert.Single(
+            log,
+            entry => entry.Code == LogEntryCodes.FederationV1DirectiveNotSupported);
+        Assert.Equal(
+            "Remove @external from 'ProductV1' in schema 'Products'.",
+            entry.Resolution);
     }
 
     [Fact]
@@ -202,6 +267,7 @@ public sealed class ApolloFederationV1SourceSettingsTests
             """
             {
                 "message": "Source schema 'Products' cannot enable Apollo Federation v1 support because it links to the Apollo Federation specification.",
+                "resolution": "Remove 'extensions.chillicream.apolloFederationSupport' from the settings of schema 'Products', or remove the @link to the Apollo Federation specification from its SDL.",
                 "code": "CONFLICTING_APOLLO_FEDERATION_VERSION",
                 "severity": "Error",
                 "schema": "Products",
