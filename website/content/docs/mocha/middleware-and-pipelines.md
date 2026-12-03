@@ -253,7 +253,7 @@ builder.Services
 
 ## Messages stored by scheduling or the outbox
 
-When scheduling or the outbox stores a message, the rest of the dispatch middleware still runs, and the message is stored where it would otherwise be sent to the transport. Delivery of a stored message does not run dispatch middleware: the outbox processor and the scheduler workers send the stored envelope directly to the transport.
+When scheduling or the outbox stores a message, the rest of the dispatch middleware still runs, and the message is stored where it would otherwise be sent to the transport. Delivery of a stored message does not run dispatch middleware: the outbox processor and the scheduler workers send the stored envelope directly to the transport. `dbContext.Outbox(bus)` runs the same dispatch pipeline to stage a message for its next save.
 
 # The factory pattern and DI scoping
 
