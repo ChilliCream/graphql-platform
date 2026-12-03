@@ -79,6 +79,158 @@ public sealed class ApolloFederationV1SourceSettingsTests
     }
 
     [Fact]
+    public void Compose_Should_ProposeV1Setting_When_RawFederationV1AppliesExtends()
+    {
+        // act
+        var (result, log) = Compose(
+            [new SourceSchemaText("Products", FederationV1Schema)],
+            []);
+
+        // assert
+        Assert.True(result.IsFailure);
+        var entry = Assert.Single(log);
+        Assert.Equal("HCV0026", entry.Code);
+        Assert.Equal(
+            "If schema 'Products' is an Apollo Federation v1 subgraph, set "
+            + "'extensions.chillicream.apolloFederationSupport.version' to \"1.0\" in its source "
+            + "schema settings. Otherwise remove @extends.",
+            entry.Resolution);
+    }
+
+    [Fact]
+    public void Compose_Should_ProposeV1Setting_When_RawFederationV1AppliesRequires()
+    {
+        // act
+        var (result, log) = Compose(
+            [new SourceSchemaText("Shipping", FederationV1RequiresSchema)],
+            []);
+
+        // assert
+        Assert.True(result.IsFailure);
+        var entry = Assert.Single(
+            log,
+            entry => entry.Coordinate?.ToString() == "Product.shippingEstimate");
+        Assert.Equal("HCV0026", entry.Code);
+        Assert.Equal(
+            "If schema 'Shipping' is an Apollo Federation v1 subgraph, set "
+            + "'extensions.chillicream.apolloFederationSupport.version' to \"1.0\" in its source "
+            + "schema settings. Otherwise replace @requires with @require on a field argument.",
+            entry.Resolution);
+    }
+
+    [Fact]
+    public void Compose_Should_Succeed_When_RequiresSchemaIsMarkedAsV1()
+    {
+        // act
+        var (result, log) = Compose(
+            [
+                new SourceSchemaText("Products", FederationV1PriceSchema),
+                new SourceSchemaText("Shipping", FederationV1RequiresSchema)
+            ],
+            ["Products", "Shipping"]);
+
+        // assert
+        Assert.True(result.IsSuccess, FormatFailure(result, log));
+    }
+
+    [Fact]
+    public void Compose_Should_ReportNoFix_When_UndefinedDirectiveIsNotAFederationDirective()
+    {
+        // arrange
+        const string schema =
+            """
+            type Query {
+              product: Product
+            }
+
+            type Product @foo {
+              id: ID!
+            }
+            """;
+
+        // act
+        var (result, log) = Compose(
+            [new SourceSchemaText("Products", schema)],
+            []);
+
+        // assert
+        Assert.True(result.IsFailure);
+        var entry = Assert.Single(log);
+        Assert.Equal("HCV0026", entry.Code);
+        Assert.Null(entry.Resolution);
+    }
+
+    [Fact]
+    public void Compose_Should_ReportNoFix_When_MemberHasTwoDifferentUndefinedDirectives()
+    {
+        // arrange
+        const string schema =
+            """
+            type Query {
+              product: Product
+            }
+
+            type Product @extends @foo {
+              id: ID!
+            }
+            """;
+
+        // act
+        var (result, log) = Compose(
+            [new SourceSchemaText("Products", schema)],
+            []);
+
+        // assert
+        Assert.True(result.IsFailure);
+        Assert.Equal(2, log.Count());
+        Assert.All(
+            log,
+            entry =>
+            {
+                Assert.Equal("HCV0026", entry.Code);
+                Assert.Null(entry.Resolution);
+            });
+    }
+
+    [Fact]
+    public void Compose_Should_Succeed_When_FederationLinkUrlIsVersioned()
+    {
+        // arrange
+        const string schema =
+            """
+            extend schema
+              @link(url: "https://specs.apollo.dev/federation/", import: ["@key"])
+
+            type Query {
+              review: Review
+            }
+
+            type Review @key(fields: "id") {
+              id: ID!
+            }
+            """;
+        var versionedSchema = schema.Replace(
+            "https://specs.apollo.dev/federation/",
+            "https://specs.apollo.dev/federation/v2.3",
+            StringComparison.Ordinal);
+
+        // act
+        var (unversionedResult, unversionedLog) = Compose(
+            [new SourceSchemaText("Reviews", schema)],
+            []);
+        var (versionedResult, versionedLog) = Compose(
+            [new SourceSchemaText("Reviews", versionedSchema)],
+            []);
+
+        // assert
+        Assert.True(unversionedResult.IsFailure);
+        Assert.Equal(
+            LogEntryCodes.FederationV1NotSupported,
+            Assert.Single(unversionedLog).Code);
+        Assert.True(versionedResult.IsSuccess, FormatFailure(versionedResult, versionedLog));
+    }
+
+    [Fact]
     public void Compose_Should_NotReportFederationV1NotSupported_When_Version1SettingIsApplied()
     {
         // arrange
@@ -391,6 +543,53 @@ public sealed class ApolloFederationV1SourceSettingsTests
         type ProductV1 @key(fields: "id") @extends {
           id: ID! @external
           displayName: String
+        }
+        """;
+
+    private const string FederationV1RequiresSchema =
+        """
+        scalar _Any
+        scalar _FieldSet
+
+        type _Service {
+          sdl: String
+        }
+
+        union _Entity = Product
+
+        type Query {
+          product: Product
+          _entities(representations: [_Any!]!): [_Entity]!
+          _service: _Service!
+        }
+
+        type Product @key(fields: "id") {
+          id: ID!
+          price: Float @external
+          shippingEstimate: Float @requires(fields: "price")
+        }
+        """;
+
+    private const string FederationV1PriceSchema =
+        """
+        scalar _Any
+        scalar _FieldSet
+
+        type _Service {
+          sdl: String
+        }
+
+        union _Entity = Product
+
+        type Query {
+          productById(id: ID!): Product
+          _entities(representations: [_Any!]!): [_Entity]!
+          _service: _Service!
+        }
+
+        type Product @key(fields: "id") {
+          id: ID!
+          price: Float
         }
         """;
 

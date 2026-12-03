@@ -45,6 +45,12 @@
   <data name="CompositionLogExtensions_EntryMessageWithSchemaName" xml:space="preserve">
     <value>{0} (Schema: '{1}')</value>
   </data>
+  <data name="CompositionLogExtensions_UndefinedExtends_Resolution" xml:space="preserve">
+    <value>If schema '{0}' is an Apollo Federation v1 subgraph, set 'extensions.chillicream.apolloFederationSupport.version' to "1.0" in its source schema settings. Otherwise remove @extends.</value>
+  </data>
+  <data name="CompositionLogExtensions_UndefinedRequires_Resolution" xml:space="preserve">
+    <value>If schema '{0}' is an Apollo Federation v1 subgraph, set 'extensions.chillicream.apolloFederationSupport.version' to "1.0" in its source schema settings. Otherwise replace @requires with @require on a field argument.</value>
+  </data>
   <data name="ContextMutableDirectiveDefinition_Argument_Name_Description" xml:space="preserve">
     <value>The name of the context that the annotated type sets.</value>
   </data>

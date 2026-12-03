@@ -1,6 +1,8 @@
+using HotChocolate.Fusion.ApolloFederation;
 using HotChocolate.Fusion.Logging;
 using HotChocolate.Fusion.Logging.Contracts;
 using HotChocolate.Logging.Contracts;
+using HotChocolate.Types;
 using static HotChocolate.Fusion.Properties.CompositionResources;
 using ValidationLogSeverity = HotChocolate.Logging.LogSeverity;
 using ValidationLogEntryCodes = HotChocolate.Logging.LogEntryCodes;
@@ -26,7 +28,7 @@ internal static class CompositionLogExtensions
                         ? invalidFieldDeprecationSeverity
                         : MapLogSeverity(entry.Severity);
 
-                log.Write(
+                var builder =
                     LogEntryBuilder.New()
                         .SetMessage(
                             CompositionLogExtensions_EntryMessageWithSchemaName,
@@ -37,9 +39,52 @@ internal static class CompositionLogExtensions
                         .SetCoordinate(entry.Coordinate)
                         .SetTypeSystemMember(entry.TypeSystemMember)
                         .SetSchema(schema)
-                        .SetExtensions(entry.Extensions)
-                        .Build());
+                        .SetExtensions(entry.Extensions);
+
+                if (entry.Code == ValidationLogEntryCodes.UndefinedDirective
+                    && entry.TypeSystemMember is IDirectivesProvider member)
+                {
+                    var resolution = GetUndefinedDirectiveResolution(member);
+
+                    if (resolution is not null)
+                    {
+                        builder.SetResolution(resolution, schema.Name);
+                    }
+                }
+
+                log.Write(builder.Build());
             }
+        }
+
+        // The validator entry names the member, not the directive, so a fix is only proposed when
+        // the member has exactly one distinct undefined directive.
+        private static string? GetUndefinedDirectiveResolution(IDirectivesProvider member)
+        {
+            string? undefinedDirectiveName = null;
+
+            foreach (var directive in member.Directives)
+            {
+                if (directive.Definition is not IMissingDirectiveDefinition)
+                {
+                    continue;
+                }
+
+                if (undefinedDirectiveName is null)
+                {
+                    undefinedDirectiveName = directive.Name;
+                }
+                else if (!undefinedDirectiveName.Equals(directive.Name, StringComparison.Ordinal))
+                {
+                    return null;
+                }
+            }
+
+            return undefinedDirectiveName switch
+            {
+                FederationDirectiveNames.Extends => CompositionLogExtensions_UndefinedExtends_Resolution,
+                FederationDirectiveNames.Requires => CompositionLogExtensions_UndefinedRequires_Resolution,
+                _ => null
+            };
         }
 
         private static LogSeverity MapLogSeverity(ValidationLogSeverity severity)

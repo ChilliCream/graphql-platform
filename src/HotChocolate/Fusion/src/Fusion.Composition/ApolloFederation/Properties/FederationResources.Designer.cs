@@ -105,7 +105,7 @@ namespace HotChocolate.Fusion.ApolloFederation.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Link schema &apos;{0}&apos; to the Apollo Federation v2 specification with @link, or set &apos;extensions.chillicream.apolloFederationSupport.version&apos; to &quot;1.0&quot; in its source schema settings..
+        ///   Looks up a localized string similar to Link schema &apos;{0}&apos; to a versioned Apollo Federation v2 specification URL with @link, for example &quot;https://specs.apollo.dev/federation/v2.3&quot;..
         /// </summary>
         internal static string FederationSchemaAnalyzer_FederationV1NotSupported_Resolution {
             get {

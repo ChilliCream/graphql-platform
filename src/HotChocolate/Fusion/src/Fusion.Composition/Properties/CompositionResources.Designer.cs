@@ -141,6 +141,24 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to If schema &apos;{0}&apos; is an Apollo Federation v1 subgraph, set &apos;extensions.chillicream.apolloFederationSupport.version&apos; to &quot;1.0&quot; in its source schema settings. Otherwise remove @extends..
+        /// </summary>
+        internal static string CompositionLogExtensions_UndefinedExtends_Resolution {
+            get {
+                return ResourceManager.GetString("CompositionLogExtensions_UndefinedExtends_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to If schema &apos;{0}&apos; is an Apollo Federation v1 subgraph, set &apos;extensions.chillicream.apolloFederationSupport.version&apos; to &quot;1.0&quot; in its source schema settings. Otherwise replace @requires with @require on a field argument..
+        /// </summary>
+        internal static string CompositionLogExtensions_UndefinedRequires_Resolution {
+            get {
+                return ResourceManager.GetString("CompositionLogExtensions_UndefinedRequires_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The name of the context that the annotated type sets..
         /// </summary>
         internal static string ContextMutableDirectiveDefinition_Argument_Name_Description {
