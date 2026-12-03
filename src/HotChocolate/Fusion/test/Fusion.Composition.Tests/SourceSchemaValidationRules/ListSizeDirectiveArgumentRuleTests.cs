@@ -21,6 +21,7 @@ public sealed class ListSizeDirectiveArgumentRuleTests : RuleTestBase
                 """
                 {
                     "message": "The argument 'assumedSize' of the @listSize directive on field 'Query.field' in schema 'A' must not be negative (-1).",
+                    "resolution": "Set the argument 'assumedSize' of @listSize on 'Query.field' in schema 'A' to zero or a positive integer.",
                     "code": "INVALID_GRAPHQL",
                     "severity": "Error",
                     "coordinate": "Query.field",
@@ -97,6 +98,7 @@ public sealed class ListSizeDirectiveArgumentRuleTests : RuleTestBase
                 """
                 {
                     "message": "The argument 'slicingArguments' of the @listSize directive on field 'Query.field' in schema 'A' has an invalid value (1).",
+                    "resolution": "Pass a value of the declared type to the argument 'slicingArguments' of @listSize on 'Query.field' in schema 'A'.",
                     "code": "INVALID_GRAPHQL",
                     "severity": "Error",
                     "coordinate": "Query.field",
@@ -125,6 +127,7 @@ public sealed class ListSizeDirectiveArgumentRuleTests : RuleTestBase
                 """
                 {
                     "message": "The argument 'slicingArguments' of the @listSize directive on field 'Query.field' in schema 'A' has an invalid value ([\"first\", 1]).",
+                    "resolution": "Pass a value of the declared type to the argument 'slicingArguments' of @listSize on 'Query.field' in schema 'A'.",
                     "code": "INVALID_GRAPHQL",
                     "severity": "Error",
                     "coordinate": "Query.field",
@@ -153,6 +156,7 @@ public sealed class ListSizeDirectiveArgumentRuleTests : RuleTestBase
                 """
                 {
                     "message": "The argument 'sizedFields' of the @listSize directive on field 'Query.field' in schema 'A' has an invalid value ([\"edges\", 1]).",
+                    "resolution": "Pass a value of the declared type to the argument 'sizedFields' of @listSize on 'Query.field' in schema 'A'.",
                     "code": "INVALID_GRAPHQL",
                     "severity": "Error",
                     "coordinate": "Query.field",
@@ -181,6 +185,7 @@ public sealed class ListSizeDirectiveArgumentRuleTests : RuleTestBase
                 """
                 {
                     "message": "The argument 'assumedSize' of the @listSize directive on field 'Query.field' in schema 'A' has an invalid value (\"5\").",
+                    "resolution": "Pass a value of the declared type to the argument 'assumedSize' of @listSize on 'Query.field' in schema 'A'.",
                     "code": "INVALID_GRAPHQL",
                     "severity": "Error",
                     "coordinate": "Query.field",
@@ -209,6 +214,7 @@ public sealed class ListSizeDirectiveArgumentRuleTests : RuleTestBase
                 """
                 {
                     "message": "The argument 'requireOneSlicingArgument' of the @listSize directive on field 'Query.field' in schema 'A' has an invalid value (1).",
+                    "resolution": "Pass a value of the declared type to the argument 'requireOneSlicingArgument' of @listSize on 'Query.field' in schema 'A'.",
                     "code": "INVALID_GRAPHQL",
                     "severity": "Error",
                     "coordinate": "Query.field",
@@ -237,6 +243,7 @@ public sealed class ListSizeDirectiveArgumentRuleTests : RuleTestBase
                 """
                 {
                     "message": "The argument 'slicingArgumentDefaultValue' of the @listSize directive on field 'Query.field' in schema 'A' has an invalid value (\"5\").",
+                    "resolution": "Pass a value of the declared type to the argument 'slicingArgumentDefaultValue' of @listSize on 'Query.field' in schema 'A'.",
                     "code": "INVALID_GRAPHQL",
                     "severity": "Error",
                     "coordinate": "Query.field",

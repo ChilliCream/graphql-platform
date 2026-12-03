@@ -312,6 +312,7 @@ public sealed class SchemaComposerTests
             """
             {
                 "message": "Source-schema node resolution requires global object identification to be enabled.",
+                "resolution": "Enable global object identification, or set the node resolution mode to 'Gateway'.",
                 "code": "INVALID_NODE_RESOLUTION",
                 "severity": "Error",
                 "extensions": {}
@@ -352,6 +353,7 @@ public sealed class SchemaComposerTests
             """
             {
                 "message": "The @is directive on argument 'Query.tenantById(tenant:)' in schema 'A' contains a context path. A context path is only allowed in the 'field' argument of the @require directive.",
+                "resolution": "Remove the context path from the 'field' argument of @is on 'Query.tenantById(tenant:)' in schema 'A', or read the value with @require instead.",
                 "code": "IS_FIELDS_HAS_CONTEXT_PATH",
                 "severity": "Error",
                 "coordinate": "Query.tenantById(tenant:)",
@@ -387,6 +389,7 @@ public sealed class SchemaComposerTests
             """
             {
                 "message": "The node resolution mode '42' is invalid.",
+                "resolution": "Set the node resolution mode to 'Gateway' or 'SourceSchema'.",
                 "code": "INVALID_NODE_RESOLUTION",
                 "severity": "Error",
                 "extensions": {}
@@ -422,6 +425,7 @@ public sealed class SchemaComposerTests
             """
             {
                 "message": "The shareable field runtime type routing mode '42' is invalid.",
+                "resolution": "Set the shareable field runtime type routing mode to 'SourceLocal' or 'CommonRuntimeTypes'.",
                 "code": "INVALID_SHAREABLE_FIELD_RUNTIME_TYPE_ROUTING",
                 "severity": "Error",
                 "extensions": {}
@@ -476,6 +480,7 @@ public sealed class SchemaComposerTests
             """
             {
                 "message": "The merged field 'product' in type 'Query' cannot reference the deprecated type 'Product'. Either deprecate the field or change its return type.",
+                "resolution": "Deprecate the field 'Query.product' as well, or change its return type to a type that is not deprecated.",
                 "code": "REFERENCE_TO_DEPRECATED_TYPE",
                 "severity": "Error",
                 "coordinate": "Query.product",
@@ -792,6 +797,7 @@ public sealed class SchemaComposerTests
             """
             {
                 "message": "The lookup field 'Query.product' in schema 'A' must declare at least one argument.",
+                "resolution": "Add an argument for the key of the returned entity to 'Query.product' in schema 'A', or remove @lookup from the field.",
                 "code": "LOOKUP_MUST_HAVE_ARGUMENTS",
                 "severity": "Error",
                 "coordinate": "Query.product",
@@ -1222,6 +1228,7 @@ public sealed class SchemaComposerTests
             """
             {
                 "message": "The enum type 'OrderPriority' in schema 'warehouse' must define the value 'RUSH'.",
+                "resolution": "Add the value 'RUSH' to the enum type 'OrderPriority' in schema 'warehouse', or remove it from the other source schemas, so that all of them define the same values.",
                 "code": "ENUM_VALUES_MISMATCH",
                 "severity": "Error",
                 "coordinate": "OrderPriority",

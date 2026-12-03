@@ -46,6 +46,7 @@ public sealed class IsInvalidFieldTypeRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @is directive on argument 'Query.personById(id:)' in schema 'A' must specify a string value for the 'field' argument.",
+                    "resolution": "Pass the 'field' argument of @is on 'Query.personById(id:)' in schema 'A' as a string, for example @is(field: \"id\").",
                     "code": "IS_INVALID_FIELD_TYPE",
                     "severity": "Error",
                     "coordinate": "Query.personById(id:)",

@@ -63,6 +63,7 @@ public sealed class ReferenceToInternalTypeRuleTests : RuleTestBase
                 """
                 {
                     "message": "The merged field 'field2' in type 'Object1' cannot reference the internal type 'Object2'.",
+                    "resolution": "Mark the field 'Object1.field2' as @internal as well, or change its return type to a type that is not internal.",
                     "code": "REFERENCE_TO_INTERNAL_TYPE",
                     "severity": "Error",
                     "coordinate": "Object1.field2",

@@ -67,6 +67,7 @@ public sealed class InterfaceObjectNoInterfaceRuleTests : RuleTestBase
                 """
                 {
                     "message": "The type 'Media' is declared as an @interfaceObject stand-in, but no source schema defines 'Media' as an interface.",
+                    "resolution": "Define 'Media' as an interface in a source schema, or remove @interfaceObject from the type 'Media'.",
                     "code": "INTERFACE_OBJECT_NO_INTERFACE",
                     "severity": "Error",
                     "schema": "A",

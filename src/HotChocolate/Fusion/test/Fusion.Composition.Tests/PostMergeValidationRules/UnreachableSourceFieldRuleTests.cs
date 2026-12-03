@@ -49,6 +49,7 @@ public sealed class UnreachableSourceFieldRuleTests
             """
             {
                 "message": "The field 'User.email' in schema 'B' cannot be resolved, because the type 'User' is not reachable from the root types of schema 'B' and no other schema resolves the field.",
+                "resolution": "Add a lookup or a field that returns 'User' to schema 'B', or remove 'User.email' from that schema.",
                 "code": "UNREACHABLE_SOURCE_FIELD",
                 "severity": "Error",
                 "coordinate": "User.email",
@@ -108,6 +109,7 @@ public sealed class UnreachableSourceFieldRuleTests
             """
             {
                 "message": "The field 'Book.pageCount' in schema 'B' cannot be resolved, because the type 'Book' is not reachable from the root types of schema 'B' and no other schema resolves the field.",
+                "resolution": "Add a lookup or a field that returns 'Book' to schema 'B', or remove 'Book.pageCount' from that schema.",
                 "code": "UNREACHABLE_SOURCE_FIELD",
                 "severity": "Error",
                 "coordinate": "Book.pageCount",
@@ -212,6 +214,7 @@ public sealed class UnreachableSourceFieldRuleTests
             """
             {
                 "message": "The field 'Media.title' in schema 'B' cannot be resolved, because the type 'Media' is not reachable from the root types of schema 'B' and no other schema resolves the field.",
+                "resolution": "Add a lookup or a field that returns 'Media' to schema 'B', or remove 'Media.title' from that schema.",
                 "code": "UNREACHABLE_SOURCE_FIELD",
                 "severity": "Error",
                 "coordinate": "Media.title",
@@ -275,6 +278,7 @@ public sealed class UnreachableSourceFieldRuleTests
             """
             {
                 "message": "The field 'Viewer.avatarUrl' in schema 'C' cannot be resolved, because the type 'Viewer' is not reachable from the root types of schema 'C' and no other schema resolves the field.",
+                "resolution": "Add a lookup or a field that returns 'Viewer' to schema 'C', or remove 'Viewer.avatarUrl' from that schema.",
                 "code": "UNREACHABLE_SOURCE_FIELD",
                 "severity": "Error",
                 "coordinate": "Viewer.avatarUrl",
@@ -326,6 +330,7 @@ public sealed class UnreachableSourceFieldRuleTests
             """
             {
                 "message": "The field 'Product.name' in schema 'B' cannot be resolved, because the type 'Product' is not reachable from the root types of schema 'B' and no other schema resolves the field.",
+                "resolution": "Add a lookup or a field that returns 'Product' to schema 'B', or remove 'Product.name' from that schema.",
                 "code": "UNREACHABLE_SOURCE_FIELD",
                 "severity": "Error",
                 "coordinate": "Product.name",
@@ -403,6 +408,7 @@ public sealed class UnreachableSourceFieldRuleTests
             """
             {
                 "message": "The field 'Product.reviewCount' in schema 'A' cannot be resolved, because the type 'Product' is not reachable from the root types of schema 'A' and no other schema resolves the field.",
+                "resolution": "Add a lookup or a field that returns 'Product' to schema 'A', or remove 'Product.reviewCount' from that schema.",
                 "code": "UNREACHABLE_SOURCE_FIELD",
                 "severity": "Error",
                 "coordinate": "Product.reviewCount",
@@ -557,6 +563,7 @@ public sealed class UnreachableSourceFieldRuleTests
             """
             {
                 "message": "The field 'Tag.name' in schema 'A' cannot be resolved, because the type 'Tag' is not reachable from the root types of schema 'A' and no other schema resolves the field.",
+                "resolution": "Add a lookup or a field that returns 'Tag' to schema 'A', or remove 'Tag.name' from that schema.",
                 "code": "UNREACHABLE_SOURCE_FIELD",
                 "severity": "Error",
                 "coordinate": "Tag.name",
@@ -568,6 +575,7 @@ public sealed class UnreachableSourceFieldRuleTests
             """
             {
                 "message": "The field 'Category.name' in schema 'B' cannot be resolved, because the type 'Category' is not reachable from the root types of schema 'B' and no other schema resolves the field.",
+                "resolution": "Add a lookup or a field that returns 'Category' to schema 'B', or remove 'Category.name' from that schema.",
                 "code": "UNREACHABLE_SOURCE_FIELD",
                 "severity": "Error",
                 "coordinate": "Category.name",

@@ -83,6 +83,7 @@ public sealed class PolicyDirectiveRuleTests : RuleTestBase
                 """
                 {
                     "message": "The member 'Query.field' is marked with @authenticated in the source schemas 'A' but not in the source schemas 'B'. The composed member requires authentication.",
+                    "resolution": "Add @authenticated to 'Query.field' in the source schemas 'B' to make the requirement explicit.",
                     "code": "AUTHENTICATED_MISMATCH",
                     "severity": "Warning",
                     "coordinate": "Query.field",
@@ -122,6 +123,7 @@ public sealed class PolicyDirectiveRuleTests : RuleTestBase
                 """
                 {
                     "message": "The member 'Query' is marked with @authenticated in the source schemas 'B' but not in the source schemas 'A', 'C'. The composed member requires authentication.",
+                    "resolution": "Add @authenticated to 'Query' in the source schemas 'A', 'C' to make the requirement explicit.",
                     "code": "AUTHENTICATED_MISMATCH",
                     "severity": "Warning",
                     "coordinate": "Query",
@@ -159,6 +161,7 @@ public sealed class PolicyDirectiveRuleTests : RuleTestBase
                 """
                 {
                     "message": "The merged scopes requirement of 'Query.field' has 72 alternative groups, which exceeds the threshold of 64.",
+                    "resolution": "Reduce the number of alternative groups that the source schemas declare for the scopes requirement of 'Query.field'.",
                     "code": "POLICY_GROUP_COUNT_EXCEEDED",
                     "severity": "Warning",
                     "coordinate": "Query.field",
@@ -196,6 +199,7 @@ public sealed class PolicyDirectiveRuleTests : RuleTestBase
                 """
                 {
                     "message": "The merged policies requirement of 'Query.field' has 72 alternative groups, which exceeds the threshold of 64.",
+                    "resolution": "Reduce the number of alternative groups that the source schemas declare for the policies requirement of 'Query.field'.",
                     "code": "POLICY_GROUP_COUNT_EXCEEDED",
                     "severity": "Warning",
                     "coordinate": "Query.field",

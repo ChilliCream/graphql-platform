@@ -82,6 +82,7 @@ public sealed class EmptyMergedEnumTypeRuleTests : RuleTestBase
                 """
                 {
                     "message": "The merged enum type 'DeliveryStatus' is empty.",
+                    "resolution": "Make at least one value of the enum type 'DeliveryStatus' accessible, or remove the type from the source schemas.",
                     "code": "EMPTY_MERGED_ENUM_TYPE",
                     "severity": "Error",
                     "coordinate": "DeliveryStatus",

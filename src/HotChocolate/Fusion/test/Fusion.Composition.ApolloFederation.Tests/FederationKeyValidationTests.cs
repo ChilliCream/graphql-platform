@@ -39,6 +39,7 @@ public sealed class FederationKeyValidationTests
                 """
                 {
                   "message": "A @key directive on type 'Item' in schema 'A' contains invalid syntax in the 'fields' argument.",
+                  "resolution": "Rewrite the 'fields' argument of @key on type 'Item' in schema 'A' as a valid selection set, for example @key(fields: \"id\").",
                   "code": "KEY_INVALID_SYNTAX",
                   "severity": "Error",
                   "coordinate": "Item",

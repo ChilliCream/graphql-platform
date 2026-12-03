@@ -103,6 +103,7 @@ public sealed class EmptyMergedObjectTypeRuleTests : RuleTestBase
                 """
                 {
                     "message": "The merged object type 'Author' is empty.",
+                    "resolution": "Make at least one field of the object type 'Author' accessible, or remove the type from the source schemas.",
                     "code": "EMPTY_MERGED_OBJECT_TYPE",
                     "severity": "Error",
                     "coordinate": "Author",

@@ -93,6 +93,7 @@ public sealed class EnumValuesMismatchRuleTests : RuleTestBase
                 """
                 {
                     "message": "The enum type 'Genre' in schema 'A' must define the value 'SCIENCE_FICTION'.",
+                    "resolution": "Add the value 'SCIENCE_FICTION' to the enum type 'Genre' in schema 'A', or remove it from the other source schemas, so that all of them define the same values.",
                     "code": "ENUM_VALUES_MISMATCH",
                     "severity": "Error",
                     "coordinate": "Genre",
@@ -104,6 +105,7 @@ public sealed class EnumValuesMismatchRuleTests : RuleTestBase
                 """
                 {
                     "message": "The enum type 'Genre' in schema 'B' must define the value 'FANTASY'.",
+                    "resolution": "Add the value 'FANTASY' to the enum type 'Genre' in schema 'B', or remove it from the other source schemas, so that all of them define the same values.",
                     "code": "ENUM_VALUES_MISMATCH",
                     "severity": "Error",
                     "coordinate": "Genre",

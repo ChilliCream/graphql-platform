@@ -87,6 +87,12 @@ public sealed record LogEntry
     private void Serialize(Utf8JsonWriter writer)
     {
         writer.WriteString("message", Message);
+
+        if (Resolution is not null)
+        {
+            writer.WriteString("resolution", Resolution);
+        }
+
         writer.WriteString("code", Code);
         writer.WriteString("severity", Severity.ToString());
 

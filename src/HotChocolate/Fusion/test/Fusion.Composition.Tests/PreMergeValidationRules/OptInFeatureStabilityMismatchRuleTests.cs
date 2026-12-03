@@ -58,6 +58,7 @@ public sealed class OptInFeatureStabilityMismatchRuleTests : RuleTestBase
                 """
                 {
                     "message": "The opt-in feature 'experimental' has a different stability in schema 'A' (EXPERIMENTAL) than it does in schema 'B' (PREVIEW).",
+                    "resolution": "Declare the opt-in feature 'experimental' with the same stability in schema 'A' and in schema 'B'.",
                     "code": "OPT_IN_FEATURE_STABILITY_MISMATCH",
                     "severity": "Error",
                     "schema": "A",

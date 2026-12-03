@@ -84,6 +84,7 @@ public sealed class RequireContextOnInterfaceRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @require directive on argument 'Priced.price(tenant:)' in schema 'A' contains a context path, which is not allowed on an interface field or on a field that implements an interface field.",
+                    "resolution": "Remove the context path from @require on 'Priced.price(tenant:)' in schema 'A', or move the requirement to a field that is not part of an interface.",
                     "code": "REQUIRE_CONTEXT_ON_INTERFACE",
                     "severity": "Error",
                     "coordinate": "Priced.price(tenant:)",
@@ -119,6 +120,7 @@ public sealed class RequireContextOnInterfaceRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @require directive on argument 'Product.price(tenant:)' in schema 'A' contains a context path, which is not allowed on an interface field or on a field that implements an interface field.",
+                    "resolution": "Remove the context path from @require on 'Product.price(tenant:)' in schema 'A', or move the requirement to a field that is not part of an interface.",
                     "code": "REQUIRE_CONTEXT_ON_INTERFACE",
                     "severity": "Error",
                     "coordinate": "Product.price(tenant:)",

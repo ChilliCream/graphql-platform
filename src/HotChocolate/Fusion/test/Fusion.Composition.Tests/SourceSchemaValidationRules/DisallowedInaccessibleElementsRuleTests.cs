@@ -39,6 +39,7 @@ public sealed class DisallowedInaccessibleElementsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The built-in scalar type 'String' in schema 'A' is not accessible.",
+                    "resolution": "Remove @inaccessible from 'String' in schema 'A'.",
                     "code": "DISALLOWED_INACCESSIBLE",
                     "severity": "Error",
                     "coordinate": "String",
@@ -65,6 +66,7 @@ public sealed class DisallowedInaccessibleElementsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The built-in directive argument '@skip(if:)' in schema 'A' is not accessible.",
+                    "resolution": "Remove @inaccessible from '@skip(if:)' in schema 'A'.",
                     "code": "DISALLOWED_INACCESSIBLE",
                     "severity": "Error",
                     "coordinate": "@skip(if:)",
@@ -96,6 +98,7 @@ public sealed class DisallowedInaccessibleElementsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The introspection type '__Type' in schema 'A' is not accessible.",
+                    "resolution": "Remove @inaccessible from '__Type' in schema 'A'.",
                     "code": "DISALLOWED_INACCESSIBLE",
                     "severity": "Error",
                     "coordinate": "__Type",
@@ -125,6 +128,7 @@ public sealed class DisallowedInaccessibleElementsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The introspection field '__Type.kind' in schema 'A' is not accessible.",
+                    "resolution": "Remove @inaccessible from '__Type.kind' in schema 'A'.",
                     "code": "DISALLOWED_INACCESSIBLE",
                     "severity": "Error",
                     "coordinate": "__Type.kind",
@@ -154,6 +158,7 @@ public sealed class DisallowedInaccessibleElementsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The introspection argument '__Type.fields(includeDeprecated:)' in schema 'A' is not accessible.",
+                    "resolution": "Remove @inaccessible from '__Type.fields(includeDeprecated:)' in schema 'A'.",
                     "code": "DISALLOWED_INACCESSIBLE",
                     "severity": "Error",
                     "coordinate": "__Type.fields(includeDeprecated:)",

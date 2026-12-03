@@ -62,6 +62,7 @@ public sealed class RequireContextNotSetRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @require directive on argument 'Product.price(tenant:)' in schema 'A' references the context 'tenantContext', which is not set by any type in the schema.",
+                    "resolution": "Add @context(name: \"tenantContext\") to the type in schema 'A' that provides the value, or correct the context name in @require on 'Product.price(tenant:)'.",
                     "code": "REQUIRE_CONTEXT_NOT_SET",
                     "severity": "Error",
                     "coordinate": "Product.price(tenant:)",
@@ -94,6 +95,7 @@ public sealed class RequireContextNotSetRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @require directive on argument 'Product.price(tenant:)' in schema 'A' references the context 'tenantContext', which is not set by any type in the schema.",
+                    "resolution": "Add @context(name: \"tenantContext\") to the type in schema 'A' that provides the value, or correct the context name in @require on 'Product.price(tenant:)'.",
                     "code": "REQUIRE_CONTEXT_NOT_SET",
                     "severity": "Error",
                     "coordinate": "Product.price(tenant:)",
@@ -133,6 +135,7 @@ public sealed class RequireContextNotSetRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @require directive on argument 'Product.price(input:)' in schema 'A' references the context 'userContext', which is not set by any type in the schema.",
+                    "resolution": "Add @context(name: \"userContext\") to the type in schema 'A' that provides the value, or correct the context name in @require on 'Product.price(input:)'.",
                     "code": "REQUIRE_CONTEXT_NOT_SET",
                     "severity": "Error",
                     "coordinate": "Product.price(input:)",
@@ -144,6 +147,7 @@ public sealed class RequireContextNotSetRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @require directive on argument 'Product.price(input:)' in schema 'A' references the context 'regionContext', which is not set by any type in the schema.",
+                    "resolution": "Add @context(name: \"regionContext\") to the type in schema 'A' that provides the value, or correct the context name in @require on 'Product.price(input:)'.",
                     "code": "REQUIRE_CONTEXT_NOT_SET",
                     "severity": "Error",
                     "coordinate": "Product.price(input:)",

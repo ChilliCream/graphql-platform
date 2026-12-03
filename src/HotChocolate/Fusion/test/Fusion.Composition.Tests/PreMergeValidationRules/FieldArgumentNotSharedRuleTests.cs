@@ -119,6 +119,7 @@ public sealed class FieldArgumentNotSharedRuleTests : RuleTestBase
                 """
                 {
                     "message": "The argument 'Query.books(category:)' is not defined in schema 'B' and is removed from the composite schema.",
+                    "resolution": "Add the argument 'Query.books(category:)' to the field in schema 'B' to keep it in the composite schema.",
                     "code": "FIELD_ARGUMENT_NOT_SHARED",
                     "severity": "Warning",
                     "coordinate": "Query.books(category:)",
@@ -130,6 +131,7 @@ public sealed class FieldArgumentNotSharedRuleTests : RuleTestBase
                 """
                 {
                     "message": "The argument 'Query.books(limit:)' is not defined in schema 'B' and is removed from the composite schema.",
+                    "resolution": "Add the argument 'Query.books(limit:)' to the field in schema 'B' to keep it in the composite schema.",
                     "code": "FIELD_ARGUMENT_NOT_SHARED",
                     "severity": "Warning",
                     "coordinate": "Query.books(limit:)",

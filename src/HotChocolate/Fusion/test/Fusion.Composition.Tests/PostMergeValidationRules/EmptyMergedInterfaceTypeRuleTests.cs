@@ -81,6 +81,7 @@ public sealed class EmptyMergedInterfaceTypeRuleTests : RuleTestBase
                 """
                 {
                     "message": "The merged interface type 'Product' is empty.",
+                    "resolution": "Make at least one field of the interface type 'Product' accessible, or remove the type from the source schemas.",
                     "code": "EMPTY_MERGED_INTERFACE_TYPE",
                     "severity": "Error",
                     "coordinate": "Product",

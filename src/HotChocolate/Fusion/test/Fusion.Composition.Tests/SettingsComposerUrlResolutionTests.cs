@@ -313,6 +313,7 @@ public sealed class SettingsComposerUrlResolutionTests
             """
             {
               "message": "The source schema 'Reviews' does not specify a 'devUrl' for its HTTP transport. The composed configuration uses its 'url', which might not be reachable from the local development environment.",
+              "resolution": "Add a 'devUrl' to the HTTP transport settings of the source schema 'Reviews' if its 'url' is not reachable from the local development environment.",
               "code": "SOURCE_SCHEMA_DEV_URL_MISSING",
               "severity": "Warning",
               "extensions": {}
@@ -363,6 +364,7 @@ public sealed class SettingsComposerUrlResolutionTests
             """
             {
               "message": "The source schema 'Reviews' does not specify a 'devUrl' for its HTTP transport. The composed configuration uses its 'url', which might not be reachable from the local development environment.",
+              "resolution": "Add a 'devUrl' to the HTTP transport settings of the source schema 'Reviews' if its 'url' is not reachable from the local development environment.",
               "code": "SOURCE_SCHEMA_DEV_URL_MISSING",
               "severity": "Warning",
               "extensions": {}
@@ -594,6 +596,7 @@ public sealed class SettingsComposerUrlResolutionTests
             """
             {
               "message": "The 'devUrl' of the source schema 'Reviews' contains variables that are not defined for the environment 'Development'. The 'url' is used instead.",
+              "resolution": "Define the missing variables for the environment 'Development' in the 'environments' section of the settings of the source schema 'Reviews'.",
               "code": "SOURCE_SCHEMA_URL_VARIABLE_UNRESOLVED",
               "severity": "Warning",
               "extensions": {}
@@ -642,6 +645,7 @@ public sealed class SettingsComposerUrlResolutionTests
             """
             {
               "message": "The source schema 'Reviews' does not specify a 'devUrl' for its HTTP transport. The composed configuration uses its 'url', which might not be reachable from the local development environment.",
+              "resolution": "Add a 'devUrl' to the HTTP transport settings of the source schema 'Reviews' if its 'url' is not reachable from the local development environment.",
               "code": "SOURCE_SCHEMA_DEV_URL_MISSING",
               "severity": "Warning",
               "extensions": {}
@@ -650,6 +654,7 @@ public sealed class SettingsComposerUrlResolutionTests
             """
             {
               "message": "The 'url' of the source schema 'Reviews' contains variables that are not defined for the environment 'Development'. The configured value is composed as it is.",
+              "resolution": "Define the missing variables for the environment 'Development' in the 'environments' section of the settings of the source schema 'Reviews'.",
               "code": "SOURCE_SCHEMA_URL_VARIABLE_UNRESOLVED",
               "severity": "Warning",
               "extensions": {}

@@ -74,6 +74,7 @@ public sealed class IsInvalidFieldsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @is directive on argument 'Query.personById(id:)' in schema 'A' specifies an invalid field selection against the composed schema.",
+                    "resolution": "Change the 'field' argument of @is on 'Query.personById(id:)' in schema 'A' so that it selects fields that the returned type defines.",
                     "code": "IS_INVALID_FIELDS",
                     "severity": "Error",
                     "coordinate": "Query.personById(id:)",
@@ -112,6 +113,7 @@ public sealed class IsInvalidFieldsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @is directive on argument 'Query.personById(id:)' in schema 'A' specifies an invalid field selection against the composed schema.",
+                    "resolution": "Change the 'field' argument of @is on 'Query.personById(id:)' in schema 'A' so that it selects fields that the returned type defines.",
                     "code": "IS_INVALID_FIELDS",
                     "severity": "Error",
                     "coordinate": "Query.personById(id:)",
@@ -150,6 +152,7 @@ public sealed class IsInvalidFieldsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @is directive on argument 'Query.personById(id:)' in schema 'A' specifies an invalid field selection against the composed schema.",
+                    "resolution": "Change the 'field' argument of @is on 'Query.personById(id:)' in schema 'A' so that it selects fields that the returned type defines.",
                     "code": "IS_INVALID_FIELDS",
                     "severity": "Error",
                     "coordinate": "Query.personById(id:)",
@@ -187,6 +190,7 @@ public sealed class IsInvalidFieldsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @is directive on argument 'Query.personById(id:)' in schema 'A' specifies an invalid field selection against the composed schema.",
+                    "resolution": "Change the 'field' argument of @is on 'Query.personById(id:)' in schema 'A' so that it selects fields that the returned type defines.",
                     "code": "IS_INVALID_FIELDS",
                     "severity": "Error",
                     "coordinate": "Query.personById(id:)",
@@ -224,6 +228,7 @@ public sealed class IsInvalidFieldsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @is directive on argument 'Query.personsById(id:)' in schema 'A' specifies an invalid field selection against the composed schema.",
+                    "resolution": "Change the 'field' argument of @is on 'Query.personsById(id:)' in schema 'A' so that it selects fields that the returned type defines.",
                     "code": "IS_INVALID_FIELDS",
                     "severity": "Error",
                     "coordinate": "Query.personsById(id:)",
@@ -261,6 +266,7 @@ public sealed class IsInvalidFieldsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @is directive on argument 'Query.personByIds(ids:)' in schema 'A' specifies an invalid field selection against the composed schema.",
+                    "resolution": "Change the 'field' argument of @is on 'Query.personByIds(ids:)' in schema 'A' so that it selects fields that the returned type defines.",
                     "code": "IS_INVALID_FIELDS",
                     "severity": "Error",
                     "coordinate": "Query.personByIds(ids:)",
@@ -298,6 +304,7 @@ public sealed class IsInvalidFieldsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @is directive on argument 'Query.personById(id:)' in schema 'A' specifies an invalid field selection against the composed schema.",
+                    "resolution": "Change the 'field' argument of @is on 'Query.personById(id:)' in schema 'A' so that it selects fields that the returned type defines.",
                     "code": "IS_INVALID_FIELDS",
                     "severity": "Error",
                     "coordinate": "Query.personById(id:)",
@@ -335,6 +342,7 @@ public sealed class IsInvalidFieldsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @is directive on argument 'Query.personsByIds(ids:)' in schema 'A' specifies an invalid field selection against the composed schema.",
+                    "resolution": "Change the 'field' argument of @is on 'Query.personsByIds(ids:)' in schema 'A' so that it selects fields that the returned type defines.",
                     "code": "IS_INVALID_FIELDS",
                     "severity": "Error",
                     "coordinate": "Query.personsByIds(ids:)",

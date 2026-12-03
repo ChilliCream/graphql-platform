@@ -52,6 +52,7 @@ public sealed class ProvidesDirectiveInFieldsArgumentRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @provides directive on field 'User.profile' in schema 'A' references field 'name', which must not include directive applications.",
+                    "resolution": "Remove the directive applications from the 'fields' argument of @provides on 'User.profile' in schema 'A'.",
                     "code": "PROVIDES_DIRECTIVE_IN_FIELDS_ARGUMENT",
                     "severity": "Error",
                     "coordinate": "User.profile",
@@ -92,6 +93,7 @@ public sealed class ProvidesDirectiveInFieldsArgumentRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @provides directive on field 'User.profile' in schema 'A' references field 'info.name', which must not include directive applications.",
+                    "resolution": "Remove the directive applications from the 'fields' argument of @provides on 'User.profile' in schema 'A'.",
                     "code": "PROVIDES_DIRECTIVE_IN_FIELDS_ARGUMENT",
                     "severity": "Error",
                     "coordinate": "User.profile",
@@ -128,6 +130,7 @@ public sealed class ProvidesDirectiveInFieldsArgumentRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @provides directive on field 'User.profile' in schema 'A' references field 'id', which must not include directive applications.",
+                    "resolution": "Remove the directive applications from the 'fields' argument of @provides on 'User.profile' in schema 'A'.",
                     "code": "PROVIDES_DIRECTIVE_IN_FIELDS_ARGUMENT",
                     "severity": "Error",
                     "coordinate": "User.profile",
@@ -139,6 +142,7 @@ public sealed class ProvidesDirectiveInFieldsArgumentRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @provides directive on field 'User.profile' in schema 'A' references field 'name', which must not include directive applications.",
+                    "resolution": "Remove the directive applications from the 'fields' argument of @provides on 'User.profile' in schema 'A'.",
                     "code": "PROVIDES_DIRECTIVE_IN_FIELDS_ARGUMENT",
                     "severity": "Error",
                     "coordinate": "User.profile",

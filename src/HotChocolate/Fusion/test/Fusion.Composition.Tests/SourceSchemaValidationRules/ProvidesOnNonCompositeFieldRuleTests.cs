@@ -74,6 +74,7 @@ public sealed class ProvidesOnNonCompositeFieldRuleTests : RuleTestBase
                 """
                 {
                     "message": "The field 'User.email' in schema 'A' includes a @provides directive, but does not return a composite type.",
+                    "resolution": "Remove @provides from 'User.email' in schema 'A', or change the field to return an object, interface or union type.",
                     "code": "PROVIDES_ON_NON_COMPOSITE_FIELD",
                     "severity": "Error",
                     "coordinate": "User.email",
@@ -102,6 +103,7 @@ public sealed class ProvidesOnNonCompositeFieldRuleTests : RuleTestBase
                 """
                 {
                     "message": "The field 'User.email' in schema 'A' includes a @provides directive, but does not return a composite type.",
+                    "resolution": "Remove @provides from 'User.email' in schema 'A', or change the field to return an object, interface or union type.",
                     "code": "PROVIDES_ON_NON_COMPOSITE_FIELD",
                     "severity": "Error",
                     "coordinate": "User.email",
@@ -130,6 +132,7 @@ public sealed class ProvidesOnNonCompositeFieldRuleTests : RuleTestBase
                 """
                 {
                     "message": "The field 'User.emails' in schema 'A' includes a @provides directive, but does not return a composite type.",
+                    "resolution": "Remove @provides from 'User.emails' in schema 'A', or change the field to return an object, interface or union type.",
                     "code": "PROVIDES_ON_NON_COMPOSITE_FIELD",
                     "severity": "Error",
                     "coordinate": "User.emails",

@@ -52,6 +52,7 @@ public sealed class RootQueryUsedRuleTests : RuleTestBase
                 """
                 {
                     "message": "The root query type in schema 'A' must be named 'Query'.",
+                    "resolution": "Rename the root query type in schema 'A' to 'Query'. No other type may use that name.",
                     "code": "ROOT_QUERY_USED",
                     "severity": "Error",
                     "member": "A",
@@ -74,6 +75,7 @@ public sealed class RootQueryUsedRuleTests : RuleTestBase
                 """
                 {
                     "message": "The root query type in schema 'A' must be named 'Query'.",
+                    "resolution": "Rename the root query type in schema 'A' to 'Query'. No other type may use that name.",
                     "code": "ROOT_QUERY_USED",
                     "severity": "Error",
                     "member": "A",

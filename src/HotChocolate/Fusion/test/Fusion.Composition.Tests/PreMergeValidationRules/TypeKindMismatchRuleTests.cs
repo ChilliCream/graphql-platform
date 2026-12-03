@@ -53,6 +53,7 @@ public sealed class TypeKindMismatchRuleTests : RuleTestBase
                 """
                 {
                     "message": "The type 'User' has a different kind in schema 'A' (Object) than it does in schema 'B' (Interface).",
+                    "resolution": "Define 'User' with the same kind in schema 'A' and in schema 'B', or rename the type in one of them.",
                     "code": "TYPE_KIND_MISMATCH",
                     "severity": "Error",
                     "coordinate": "User",
@@ -119,6 +120,7 @@ public sealed class TypeKindMismatchRuleTests : RuleTestBase
                 """
                 {
                     "message": "The type 'Media' has a different kind in schema 'A' (Interface) than it does in schema 'B' (Object).",
+                    "resolution": "Define 'Media' with the same kind in schema 'A' and in schema 'B', or rename the type in one of them.",
                     "code": "TYPE_KIND_MISMATCH",
                     "severity": "Error",
                     "coordinate": "Media",

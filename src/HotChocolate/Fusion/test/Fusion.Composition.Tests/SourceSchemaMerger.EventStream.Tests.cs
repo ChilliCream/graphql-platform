@@ -361,6 +361,7 @@ public sealed class SourceSchemaMergerEventStreamTests : SourceSchemaMergerTestB
             """
             {
                 "message": "The output field 'Subscription.changed' has a different type shape in schema 'A' than it does in schema 'B'.",
+                "resolution": "Change the type of 'Subscription.changed' in schema 'A' (Book) or in schema 'B' (Node) so that both source schemas declare the same type.",
                 "code": "OUTPUT_FIELD_TYPES_NOT_MERGEABLE",
                 "severity": "Error",
                 "coordinate": "Subscription.changed",
@@ -406,6 +407,7 @@ public sealed class SourceSchemaMergerEventStreamTests : SourceSchemaMergerTestB
             """
             {
                 "message": "The @eventStream directive on field 'Subscription.nodeChanged' in schema 'A' selects an abstract type but its message does not include '__typename' at that level, which is required to resolve the concrete type at runtime.",
+                "resolution": "Add '__typename' to the message selection of @eventStream on 'Subscription.nodeChanged' in schema 'A', at the level that selects the abstract type.",
                 "code": "EVENT_STREAM_MESSAGE_ABSTRACT_TYPE_REQUIRES_TYPENAME",
                 "severity": "Error",
                 "coordinate": "Subscription.nodeChanged",
@@ -490,6 +492,7 @@ public sealed class SourceSchemaMergerEventStreamTests : SourceSchemaMergerTestB
             """
             {
                 "message": "The field 'Subscription.bookChanged' in schema 'A' must be shareable.",
+                "resolution": "Add @shareable to 'Subscription.bookChanged', or to its type, in every source schema that defines the field. If only one source schema should resolve the field, remove it from the other source schemas.",
                 "code": "INVALID_FIELD_SHARING",
                 "severity": "Error",
                 "coordinate": "Subscription.bookChanged",
@@ -501,6 +504,7 @@ public sealed class SourceSchemaMergerEventStreamTests : SourceSchemaMergerTestB
             """
             {
                 "message": "The field 'Subscription.bookChanged' in schema 'B' must be shareable.",
+                "resolution": "Add @shareable to 'Subscription.bookChanged', or to its type, in every source schema that defines the field. If only one source schema should resolve the field, remove it from the other source schemas.",
                 "code": "INVALID_FIELD_SHARING",
                 "severity": "Error",
                 "coordinate": "Subscription.bookChanged",

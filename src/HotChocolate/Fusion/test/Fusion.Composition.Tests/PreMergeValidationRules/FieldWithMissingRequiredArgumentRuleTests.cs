@@ -79,6 +79,7 @@ public sealed class FieldWithMissingRequiredArgumentRuleTests : RuleTestBase
                 """
                 {
                     "message": "The argument 'Query.books(author:)' must be defined as required in schema 'B'. Arguments marked with @require are treated as non-required.",
+                    "resolution": "Add the argument 'Query.books(author:)' to the field in schema 'B', or make it optional in the source schemas that require it.",
                     "code": "FIELD_WITH_MISSING_REQUIRED_ARGUMENT",
                     "severity": "Error",
                     "coordinate": "Query.books(author:)",
@@ -121,6 +122,7 @@ public sealed class FieldWithMissingRequiredArgumentRuleTests : RuleTestBase
                 """
                 {
                     "message": "The argument 'Collection.books(author:)' must be defined as required in schema 'A'. Arguments marked with @require are treated as non-required.",
+                    "resolution": "Add the argument 'Collection.books(author:)' to the field in schema 'A', or make it optional in the source schemas that require it.",
                     "code": "FIELD_WITH_MISSING_REQUIRED_ARGUMENT",
                     "severity": "Error",
                     "coordinate": "Collection.books(author:)",
@@ -177,6 +179,7 @@ public sealed class FieldWithMissingRequiredArgumentRuleTests : RuleTestBase
                 """
                 {
                     "message": "The argument 'Media.recommended(minRating:)' must be defined as required in schema 'B'. Arguments marked with @require are treated as non-required.",
+                    "resolution": "Add the argument 'Media.recommended(minRating:)' to the field in schema 'B', or make it optional in the source schemas that require it.",
                     "code": "FIELD_WITH_MISSING_REQUIRED_ARGUMENT",
                     "severity": "Error",
                     "coordinate": "Media.recommended(minRating:)",

@@ -50,6 +50,7 @@ public sealed class ExternalArgumentMissingRuleTests : RuleTestBase
                 """
                 {
                     "message": "The external field 'Product.name' in schema 'B' must define the argument 'language'.",
+                    "resolution": "Add the argument 'language' to the external field 'Product.name' in schema 'B', with the type that it has in the source schema that resolves the field.",
                     "code": "EXTERNAL_ARGUMENT_MISSING",
                     "severity": "Error",
                     "coordinate": "Product.name",

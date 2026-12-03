@@ -108,6 +108,7 @@ public sealed class ImplementedByInaccessibleRuleTests : RuleTestBase
                 """
                 {
                     "message": "The field 'User.id' implementing interface field 'Node.id' is inaccessible in the composed schema.",
+                    "resolution": "Remove @inaccessible from 'User.id', or mark the interface field 'Node.id' as @inaccessible as well.",
                     "code": "IMPLEMENTED_BY_INACCESSIBLE",
                     "severity": "Error",
                     "coordinate": "User.id",
@@ -140,6 +141,7 @@ public sealed class ImplementedByInaccessibleRuleTests : RuleTestBase
                 """
                 {
                     "message": "The field 'User.id' implementing interface field 'Node.id' is inaccessible in the composed schema.",
+                    "resolution": "Remove @inaccessible from 'User.id', or mark the interface field 'Node.id' as @inaccessible as well.",
                     "code": "IMPLEMENTED_BY_INACCESSIBLE",
                     "severity": "Error",
                     "coordinate": "User.id",

@@ -53,6 +53,7 @@ public sealed class ProvidesFieldsHasArgumentsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @provides directive on field 'Article.author' in schema 'A' references field 'User.tags', which must not have arguments.",
+                    "resolution": "Remove 'User.tags' from the 'fields' argument of @provides on 'Article.author' in schema 'A', or select a field without arguments.",
                     "code": "PROVIDES_FIELDS_HAS_ARGUMENTS",
                     "severity": "Error",
                     "coordinate": "Article.author",
@@ -95,6 +96,7 @@ public sealed class ProvidesFieldsHasArgumentsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @provides directive on field 'Article.author' in schema 'A' references field 'UserInfo.tags', which must not have arguments.",
+                    "resolution": "Remove 'UserInfo.tags' from the 'fields' argument of @provides on 'Article.author' in schema 'A', or select a field without arguments.",
                     "code": "PROVIDES_FIELDS_HAS_ARGUMENTS",
                     "severity": "Error",
                     "coordinate": "Article.author",

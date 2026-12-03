@@ -94,6 +94,7 @@ public sealed class InputFieldTypesMergeableRuleTests : RuleTestBase
                 """
                 {
                     "message": "The input field 'AuthorInput.birthdate' has a different type shape in schema 'A' than it does in schema 'B'.",
+                    "resolution": "Declare the input field 'AuthorInput.birthdate' with the same type in schema 'A' and in schema 'B'.",
                     "code": "INPUT_FIELD_TYPES_NOT_MERGEABLE",
                     "severity": "Error",
                     "coordinate": "AuthorInput.birthdate",
@@ -126,6 +127,7 @@ public sealed class InputFieldTypesMergeableRuleTests : RuleTestBase
                 """
                 {
                     "message": "The input field 'AuthorInput.birthdate' has a different type shape in schema 'A' than it does in schema 'B'.",
+                    "resolution": "Declare the input field 'AuthorInput.birthdate' with the same type in schema 'A' and in schema 'B'.",
                     "code": "INPUT_FIELD_TYPES_NOT_MERGEABLE",
                     "severity": "Error",
                     "coordinate": "AuthorInput.birthdate",

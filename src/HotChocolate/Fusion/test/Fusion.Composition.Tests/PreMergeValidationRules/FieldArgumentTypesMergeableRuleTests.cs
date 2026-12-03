@@ -163,6 +163,7 @@ public sealed class FieldArgumentTypesMergeableRuleTests : RuleTestBase
                 """
                 {
                     "message": "The argument 'User.field(argument:)' has a different type shape in schema 'A' than it does in schema 'B'.",
+                    "resolution": "Declare the argument 'User.field(argument:)' with the same type in schema 'A' and in schema 'B'.",
                     "code": "FIELD_ARGUMENT_TYPES_NOT_MERGEABLE",
                     "severity": "Error",
                     "coordinate": "User.field(argument:)",
@@ -195,6 +196,7 @@ public sealed class FieldArgumentTypesMergeableRuleTests : RuleTestBase
                 """
                 {
                     "message": "The argument 'User.field(argument:)' has a different type shape in schema 'A' than it does in schema 'B'.",
+                    "resolution": "Declare the argument 'User.field(argument:)' with the same type in schema 'A' and in schema 'B'.",
                     "code": "FIELD_ARGUMENT_TYPES_NOT_MERGEABLE",
                     "severity": "Error",
                     "coordinate": "User.field(argument:)",
@@ -232,6 +234,7 @@ public sealed class FieldArgumentTypesMergeableRuleTests : RuleTestBase
                 """
                 {
                     "message": "The argument 'User.field(argument:)' has a different type shape in schema 'A' than it does in schema 'B'.",
+                    "resolution": "Declare the argument 'User.field(argument:)' with the same type in schema 'A' and in schema 'B'.",
                     "code": "FIELD_ARGUMENT_TYPES_NOT_MERGEABLE",
                     "severity": "Error",
                     "coordinate": "User.field(argument:)",
@@ -243,6 +246,7 @@ public sealed class FieldArgumentTypesMergeableRuleTests : RuleTestBase
                 """
                 {
                     "message": "The argument 'User.field(argument:)' has a different type shape in schema 'B' than it does in schema 'C'.",
+                    "resolution": "Declare the argument 'User.field(argument:)' with the same type in schema 'B' and in schema 'C'.",
                     "code": "FIELD_ARGUMENT_TYPES_NOT_MERGEABLE",
                     "severity": "Error",
                     "coordinate": "User.field(argument:)",
