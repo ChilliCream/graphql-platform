@@ -99,6 +99,7 @@ public sealed class OperationCompiler
             var hasWideIncludeFlags = includeConditions.Count > 64;
             var hasWideDeferFlags = deferConditions.Count > 64;
 
+            var localConditions = new List<SelectionSetCondition>();
             CollectFields(
                 default,
                 operationDefinition.SelectionSet.Selections,
@@ -106,6 +107,7 @@ public sealed class OperationCompiler
                 fields,
                 includeConditions,
                 partitioning.ByFragment,
+                localConditions,
                 parentDeliveryGroup: null);
 
             var hasIncrementalParts = HasDeferDirective(operationDefinition);
@@ -117,6 +119,7 @@ public sealed class OperationCompiler
                 hasWideIncludeFlags,
                 includeConditions.Count,
                 hasWideDeferFlags,
+                localConditions,
                 ref lastId,
                 declaringSelection: null);
 
@@ -162,6 +165,7 @@ public sealed class OperationCompiler
         {
             var nodes = selection.SyntaxNodes;
             var first = nodes[0];
+            var localConditions = new List<SelectionSetCondition>();
 
             CollectFields(
                 new PathIncludeFlagsBuilder(first.PathConditionFlags.Word0, first.PathConditionFlags.Overflow),
@@ -170,6 +174,7 @@ public sealed class OperationCompiler
                 fields,
                 includeConditions,
                 deliveryGroupByFragment,
+                localConditions,
                 parentDeliveryGroup: first.DeliveryGroup);
 
             if (nodes.Length > 1)
@@ -185,6 +190,7 @@ public sealed class OperationCompiler
                         fields,
                         includeConditions,
                         deliveryGroupByFragment,
+                        localConditions,
                         parentDeliveryGroup: node.DeliveryGroup);
                 }
             }
@@ -196,6 +202,7 @@ public sealed class OperationCompiler
                 hasWideIncludeFlags,
                 includeConditions.Count,
                 hasWideDeferFlags,
+                localConditions,
                 ref lastId,
                 selection);
             compilationContext.Register(selectionSet, selectionSet.Id);
@@ -215,6 +222,7 @@ public sealed class OperationCompiler
         OrderedDictionary<string, List<FieldSelectionNode>> fields,
         IncludeConditionCollection includeConditions,
         IReadOnlyDictionary<InlineFragmentNode, DeliveryGroup> deliveryGroupByFragment,
+        List<SelectionSetCondition> localConditions,
         DeliveryGroup? parentDeliveryGroup)
     {
         for (var i = 0; i < selections.Count; i++)
@@ -235,6 +243,9 @@ public sealed class OperationCompiler
                 if (IncludeCondition.TryCreate(fieldNode, out var includeCondition))
                 {
                     var index = includeConditions.IndexOf(includeCondition);
+                    localConditions.Add(new SelectionSetCondition(
+                        index,
+                        new ConditionFlags(parentIncludeFlags.Word0, parentIncludeFlags.Overflow)));
                     pathIncludeFlags = pathIncludeFlags.Add(index);
                 }
 
@@ -252,6 +263,9 @@ public sealed class OperationCompiler
                 if (IncludeCondition.TryCreate(inlineFragmentNode, out var includeCondition))
                 {
                     var index = includeConditions.IndexOf(includeCondition);
+                    localConditions.Add(new SelectionSetCondition(
+                        index,
+                        new ConditionFlags(parentIncludeFlags.Word0, parentIncludeFlags.Overflow)));
                     pathIncludeFlags = pathIncludeFlags.Add(index);
                 }
 
@@ -270,6 +284,7 @@ public sealed class OperationCompiler
                     fields,
                     includeConditions,
                     deliveryGroupByFragment,
+                    localConditions,
                     deliveryGroup);
             }
         }
@@ -282,6 +297,7 @@ public sealed class OperationCompiler
         bool hasWideIncludeFlags,
         int includeConditionCount,
         bool hasWideDeferFlags,
+        List<SelectionSetCondition> localConditions,
         ref int lastId,
         Selection? declaringSelection)
     {
@@ -460,7 +476,10 @@ public sealed class OperationCompiler
             selections,
             isConditional,
             hasIncrementalParts,
-            declaringSelection);
+            declaringSelection)
+        {
+            LocalConditions = localConditions.ToArray()
+        };
     }
 
     /// <summary>

@@ -189,6 +189,9 @@
   <data name="ErrorHelper_NotAuthorized" xml:space="preserve">
     <value>The current user is not authorized to access this resource.</value>
   </data>
+  <data name="ErrorHelper_NullConditionVariable" xml:space="preserve">
+    <value>Argument "@{0}(if:)" has invalid value: Expected variable "${1}" provided to non-null type "Boolean!" not to be null.</value>
+  </data>
   <data name="ErrorHelper_NonNullViolation" xml:space="preserve">
     <value>Cannot return null for non-nullable field.</value>
   </data>

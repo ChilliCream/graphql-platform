@@ -25,6 +25,9 @@ internal sealed class ValueCompletion
     private IErrorHandler _errorHandler = default!;
     private ErrorHandlingMode _errorHandlingMode;
     private bool _propagateNullValues;
+    private IVariableValueCollection? _invalidConditionVariables;
+    private ConditionFlags _includedConditions;
+    private ConditionFlags _invalidConditions;
     private IObjectTypeDefinition? _typeMemoA;
     private IObjectTypeDefinition? _typeMemoB;
 
@@ -55,11 +58,37 @@ internal sealed class ValueCompletion
         _typeMemoB = null;
     }
 
+    internal void SetInvalidConditions(
+        IVariableValueCollection variables,
+        ConditionFlags included,
+        ConditionFlags invalid)
+    {
+        _invalidConditionVariables = invalid.Word0 != 0 || invalid.Overflow is not null ? variables : null;
+        _includedConditions = included;
+        _invalidConditions = invalid;
+    }
+
+    internal bool TryReportInvalidCondition(SelectionSet selectionSet, Path? path)
+    {
+        if (_invalidConditionVariables is not { } variables
+            || selectionSet.FindInvalidCondition(_includedConditions, _invalidConditions) is not { } condition
+            || !condition.TryGetNullVariable(variables, out var directive, out var variable))
+        {
+            return false;
+        }
+
+        _store.AddError(_errorHandler.Handle(ErrorHelper.NullConditionVariable(directive, variable, path)));
+        return true;
+    }
+
     /// <summary>
     /// Releases the request state so that the value completion can be initialized again.
     /// </summary>
     public void Clean()
     {
+        _invalidConditionVariables = null;
+        _includedConditions = default;
+        _invalidConditions = default;
         _schema = default!;
         _errorHandler = default!;
         _errorHandlingMode = default;
@@ -1568,6 +1597,18 @@ TryCompleteList_MoveNext:
                 ?? parentSelection.GetSelectionSet(objectType)
                 ?? throw new InvalidOperationException(
                     "Cannot initialize a result object without a selection set.");
+            if (_invalidConditionVariables is not null
+                && TryReportInvalidCondition(objectSelectionSet, target.Path))
+            {
+                if (!_propagateNullValues || target.IsNullable)
+                {
+                    target.SetNullValue();
+                    return true;
+                }
+
+                return false;
+            }
+
             target.InitializeObjectValue(objectSelectionSet, out objectContext);
         }
 

@@ -32,7 +32,7 @@ public sealed class ConditionedVariableNullNarrowedTests
         """;
 
     [Fact]
-    public async Task NarrowedInclude_Should_KeepThePlainField_When_VariableIsExplicitNull()
+    public async Task NarrowedInclude_Should_NullOnlyTheMatchingItemWithAnError_When_VariableIsExplicitNull()
     {
         // arrange
         const string document =
@@ -56,11 +56,18 @@ public sealed class ConditionedVariableNullNarrowedTests
         result.MatchInlineSnapshot(
             """
             {
+              "errors": [
+                {
+                  "message": "Argument \"@include(if:)\" has invalid value: Expected variable \"$v\" provided to non-null type \"Boolean!\" not to be null.",
+                  "path": [
+                    "nodes",
+                    0
+                  ]
+                }
+              ],
               "data": {
                 "nodes": [
-                  {
-                    "id": "a"
-                  },
+                  null,
                   {
                     "id": "b"
                   }
@@ -71,7 +78,7 @@ public sealed class ConditionedVariableNullNarrowedTests
     }
 
     [Fact]
-    public async Task NarrowedSkip_Should_MergeTheConditionedField_When_VariableIsExplicitNull()
+    public async Task NarrowedSkip_Should_NullOnlyTheMatchingItemWithAnError_When_VariableIsExplicitNull()
     {
         // arrange
         const string document =
@@ -95,11 +102,18 @@ public sealed class ConditionedVariableNullNarrowedTests
         result.MatchInlineSnapshot(
             """
             {
+              "errors": [
+                {
+                  "message": "Argument \"@skip(if:)\" has invalid value: Expected variable \"$v\" provided to non-null type \"Boolean!\" not to be null.",
+                  "path": [
+                    "nodes",
+                    0
+                  ]
+                }
+              ],
               "data": {
                 "nodes": [
-                  {
-                    "id": "a"
-                  },
+                  null,
                   {
                     "id": "b"
                   }

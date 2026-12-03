@@ -239,7 +239,7 @@ public class OperationCompilerTests : FusionTestBase
     }
 
     [Fact]
-    public void CreateIncludeConditionFlags_Should_TreatNullAsFalse_When_ConditionVariableIsNull()
+    public void CreateIncludeConditionFlags_Should_MarkConditionsInvalid_When_ConditionVariableIsNull()
     {
         // arrange
         const string sourceText =
@@ -268,14 +268,17 @@ public class OperationCompilerTests : FusionTestBase
         // act
         var compiler = new OperationCompiler(schema, _fieldMapPool);
         var operation = compiler.Compile("1", "1", "1", operationDefinition);
-        var flags = operation.CreateIncludeConditionFlags(variableValues);
+        var flags = operation.CreateIncludeConditionFlags(variableValues, out var invalid, out _);
 
         // assert
         var product = GetSelection(operation.RootSelectionSet, "product");
         var productSelectionSet = operation.GetSelectionSet(product);
 
         Assert.False(GetSelection(productSelectionSet, "id").IsIncluded(flags));
-        Assert.True(GetSelection(productSelectionSet, "name").IsIncluded(flags));
+        Assert.False(GetSelection(productSelectionSet, "name").IsIncluded(flags));
+        Assert.Null(operation.RootSelectionSet.FindInvalidCondition(flags, invalid));
+        Assert.Equal(0b11ul, invalid.Word0);
+        Assert.Equal("if1", productSelectionSet.FindInvalidCondition(flags, invalid)?.Include);
     }
 
     [Fact]

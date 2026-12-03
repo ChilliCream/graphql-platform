@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Text.Json;
 using HotChocolate.Execution;
 
 namespace HotChocolate.Fusion.Conformance.ConditionedVariableNull;
@@ -16,7 +18,7 @@ public sealed class ConditionedVariableNullTests
 
         type Shop {
           name: String
-          motto: String
+          motto(flag: Boolean): String
         }
 
         type Product @key(fields: "id") {
@@ -51,7 +53,7 @@ public sealed class ConditionedVariableNullTests
         """;
 
     [Fact]
-    public async Task FieldInclude_Should_ExcludeTheField_When_VariableIsExplicitNull()
+    public async Task FieldInclude_Should_NullTheParentWithAnError_When_VariableIsExplicitNull()
     {
         // arrange
         const string document =
@@ -76,17 +78,23 @@ public sealed class ConditionedVariableNullTests
         result.MatchInlineSnapshot(
             """
             {
-              "data": {
-                "shop": {
-                  "motto": "Fresh"
+              "errors": [
+                {
+                  "message": "Argument \"@include(if:)\" has invalid value: Expected variable \"$v\" provided to non-null type \"Boolean!\" not to be null.",
+                  "path": [
+                    "shop"
+                  ]
                 }
+              ],
+              "data": {
+                "shop": null
               }
             }
             """);
     }
 
     [Fact]
-    public async Task FieldSkip_Should_KeepTheField_When_VariableIsExplicitNull()
+    public async Task FieldSkip_Should_NullTheParentWithAnError_When_VariableIsExplicitNull()
     {
         // arrange
         const string document =
@@ -111,18 +119,23 @@ public sealed class ConditionedVariableNullTests
         result.MatchInlineSnapshot(
             """
             {
-              "data": {
-                "shop": {
-                  "motto": "Fresh",
-                  "name": "Corner"
+              "errors": [
+                {
+                  "message": "Argument \"@skip(if:)\" has invalid value: Expected variable \"$v\" provided to non-null type \"Boolean!\" not to be null.",
+                  "path": [
+                    "shop"
+                  ]
                 }
+              ],
+              "data": {
+                "shop": null
               }
             }
             """);
     }
 
     [Fact]
-    public async Task FragmentInclude_Should_ExcludeTheFragment_When_VariableIsExplicitNull()
+    public async Task FragmentInclude_Should_NullTheParentWithAnError_When_VariableIsExplicitNull()
     {
         // arrange
         const string document =
@@ -149,17 +162,23 @@ public sealed class ConditionedVariableNullTests
         result.MatchInlineSnapshot(
             """
             {
-              "data": {
-                "shop": {
-                  "motto": "Fresh"
+              "errors": [
+                {
+                  "message": "Argument \"@include(if:)\" has invalid value: Expected variable \"$v\" provided to non-null type \"Boolean!\" not to be null.",
+                  "path": [
+                    "shop"
+                  ]
                 }
+              ],
+              "data": {
+                "shop": null
               }
             }
             """);
     }
 
     [Fact]
-    public async Task EntityInclude_Should_ExcludeTheEntityField_When_VariableIsExplicitNull()
+    public async Task EntityInclude_Should_NullTheItemsWithErrors_When_VariableIsExplicitNull()
     {
         // arrange
         const string document =
@@ -183,17 +202,34 @@ public sealed class ConditionedVariableNullTests
         result.MatchInlineSnapshot(
             """
             {
+              "errors": [
+                  {
+                  "message": "Argument \"@include(if:)\" has invalid value: Expected variable \"$v\" provided to non-null type \"Boolean!\" not to be null.",
+                  "path": [
+                    "products",
+                    0
+                  ]
+                  },
+                  {
+                  "message": "Argument \"@include(if:)\" has invalid value: Expected variable \"$v\" provided to non-null type \"Boolean!\" not to be null.",
+                  "path": [
+                    "products",
+                    1
+                  ]
+                  },
+                  {
+                  "message": "Argument \"@include(if:)\" has invalid value: Expected variable \"$v\" provided to non-null type \"Boolean!\" not to be null.",
+                  "path": [
+                    "products",
+                    2
+                  ]
+                  }
+              ],
               "data": {
                 "products": [
-                  {
-                    "id": "P1"
-                  },
-                  {
-                    "id": "P2"
-                  },
-                  {
-                    "id": "P3"
-                  }
+                  null,
+                  null,
+                  null
                 ]
               }
             }
@@ -201,7 +237,7 @@ public sealed class ConditionedVariableNullTests
     }
 
     [Fact]
-    public async Task EntitySkip_Should_KeepTheEntityField_When_VariableIsExplicitNull()
+    public async Task EntitySkip_Should_NullTheItemsWithErrors_When_VariableIsExplicitNull()
     {
         // arrange
         const string document =
@@ -225,24 +261,34 @@ public sealed class ConditionedVariableNullTests
         result.MatchInlineSnapshot(
             """
             {
+              "errors": [
+                  {
+                  "message": "Argument \"@skip(if:)\" has invalid value: Expected variable \"$v\" provided to non-null type \"Boolean!\" not to be null.",
+                  "path": [
+                    "products",
+                    0
+                  ]
+                  },
+                  {
+                  "message": "Argument \"@skip(if:)\" has invalid value: Expected variable \"$v\" provided to non-null type \"Boolean!\" not to be null.",
+                  "path": [
+                    "products",
+                    1
+                  ]
+                  },
+                  {
+                  "message": "Argument \"@skip(if:)\" has invalid value: Expected variable \"$v\" provided to non-null type \"Boolean!\" not to be null.",
+                  "path": [
+                    "products",
+                    2
+                  ]
+                  }
+              ],
               "data": {
                 "products": [
-                  {
-                    "id": "P1",
-                    "summary": {
-                      "stars": 4
-                    }
-                  },
-                  {
-                    "id": "P2",
-                    "summary": null
-                  },
-                  {
-                    "id": "P3",
-                    "summary": {
-                      "stars": 2
-                    }
-                  }
+                  null,
+                  null,
+                  null
                 ]
               }
             }
@@ -250,7 +296,7 @@ public sealed class ConditionedVariableNullTests
     }
 
     [Fact]
-    public async Task EntityNested_Should_ExcludeTheNestedField_When_VariableIsExplicitNull()
+    public async Task EntityNested_Should_NullTheNonNullSummariesWithErrors_When_VariableIsExplicitNull()
     {
         // arrange
         const string document =
@@ -279,13 +325,29 @@ public sealed class ConditionedVariableNullTests
         result.MatchInlineSnapshot(
             """
             {
+              "errors": [
+                {
+                  "message": "Argument \"@include(if:)\" has invalid value: Expected variable \"$v\" provided to non-null type \"Boolean!\" not to be null.",
+                  "path": [
+                    "products",
+                    0,
+                    "summary"
+                  ]
+                },
+                {
+                  "message": "Argument \"@include(if:)\" has invalid value: Expected variable \"$v\" provided to non-null type \"Boolean!\" not to be null.",
+                  "path": [
+                    "products",
+                    2,
+                    "summary"
+                  ]
+                }
+              ],
               "data": {
                 "products": [
                   {
                     "id": "P1",
-                    "summary": {
-                      "text": "good"
-                    }
+                    "summary": null
                   },
                   {
                     "id": "P2",
@@ -293,26 +355,202 @@ public sealed class ConditionedVariableNullTests
                   },
                   {
                     "id": "P3",
-                    "summary": {
-                      "text": "fair"
-                    }
+                    "summary": null
                   }
                 ]
+              }
+                    }
+            """);
+    }
+
+    [Fact]
+    public async Task FieldInclude_Should_NotRaise_When_SkipExcludesTheSelection()
+    {
+        // arrange
+        const string document = """
+            query SkipFirst($v: Boolean = true, $skip: Boolean! = true) {
+              shop {
+                motto
+                name @skip(if: $skip) @include(if: $v)
+              }
+            }
+            """;
+        var requests = new ConcurrentQueue<ScriptedRequest>();
+        await using var gateway = await ComposeAsync(
+            """{"data":{"shop":{"motto":"Fresh"}}}""", catalogRequests: requests);
+
+        // act
+        var result = await ExecuteAsync(gateway, document);
+
+        // assert
+        var request = Assert.Single(requests);
+        Assert.False(request.Variables!.Value.GetProperty("v").GetBoolean());
+        result.MatchInlineSnapshot("""
+            {
+              "data": {
+                "shop": {
+                  "motto": "Fresh"
+                  }
               }
             }
             """);
     }
 
+    [Fact]
+    public async Task FieldConditions_Should_RaiseOnce_When_TwoVariablesAreExplicitNull()
+    {
+        // arrange
+        const string document = """
+            query TwoConditions($v: Boolean = true, $w: Boolean = true) {
+              shop {
+                name @include(if: $v)
+                motto @skip(if: $w)
+              }
+            }
+            """;
+        await using var gateway = await ComposeAsync("""{"data":{"shop":{}}}""");
+        var variables = new Dictionary<string, object?> { ["v"] = null, ["w"] = null };
+
+        // act
+        var response = await ExecuteAsync(gateway, document, variables);
+
+        // assert
+        using var result = JsonDocument.Parse(response.ToJson());
+        var error = Assert.Single(result.RootElement.GetProperty("errors").EnumerateArray());
+        Assert.Equal("shop", Assert.Single(error.GetProperty("path").EnumerateArray()).GetString());
+        Assert.Equal(JsonValueKind.Null, result.RootElement.GetProperty("data").GetProperty("shop").ValueKind);
+    }
+
+    [Theory]
+    [InlineData("query RootInclude($v: Boolean = true) { shop @include(if: $v) { name } }", "include")]
+    [InlineData("query RootSkip($v: Boolean = true) { shop @skip(if: $v) { name } }", "skip")]
+    [InlineData("query RootSibling($v: Boolean = true) { shop @include(if: $v) { name } products { id } }", "include")]
+    public async Task Root_Should_ReturnPathlessErrorWithoutFetching_When_VariableIsExplicitNull(
+        string document,
+        string directive)
+    {
+        // arrange
+        var requests = new ConcurrentQueue<ScriptedRequest>();
+        await using var gateway = await ComposeAsync(
+            """{"data":{"shop":{"name":"Corner"}}}""", catalogRequests: requests);
+
+        // act
+        var result = await ExecuteAsync(gateway, document);
+
+        // assert
+        Assert.Empty(requests);
+        result.MatchInlineSnapshot($$"""
+            {
+              "errors": [
+                {
+                  "message": "Argument \"@{{directive}}(if:)\" has invalid value: Expected variable \"$v\" provided to non-null type \"Boolean!\" not to be null."
+                }
+              ],
+              "data": null
+            }
+            """);
+    }
+
+    [Fact]
+    public async Task RootInclude_Should_KeepTheField_When_VariableIsOmitted()
+    {
+        // arrange
+        const string document = "query RootInclude($v: Boolean = true) { shop @include(if: $v) { name } }";
+        await using var gateway = await ComposeAsync("""{"data":{"shop":{"name":"Corner"}}}""");
+
+        // act
+        var result = await ExecuteAsync(gateway, document, new Dictionary<string, object?>());
+
+        // assert
+        result.MatchInlineSnapshot("""
+            {
+              "data": {
+                "shop": {
+                  "name": "Corner"
+                }
+              }
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData("false", "true", "true")]
+    [InlineData("true", "false", "false")]
+    [InlineData("true", null, "true")]
+    [InlineData("true", "null", "false")]
+    public async Task MixedCondition_Should_ForwardSeparateValues_When_ArgumentAlsoUsesVariable(
+        string defaultValue,
+        string? explicitValue,
+        string conditionValue)
+    {
+        // arrange
+        var document = $$"""
+            query MixedCondition($v: Boolean = {{defaultValue}}) {
+              shop {
+                motto(flag: $v)
+                name @include(if: $v)
+              }
+            }
+            """;
+        var variables = new Dictionary<string, object?>();
+        if (explicitValue is not null)
+        {
+            variables.Add("v", explicitValue == "null" ? null : bool.Parse(explicitValue));
+        }
+
+        var requests = new ConcurrentQueue<ScriptedRequest>();
+        var reply = conditionValue == "true"
+            ? """{"data":{"shop":{"motto":"Fresh","name":"Corner"}}}"""
+            : """{"data":{"shop":{"motto":"Fresh"}}}""";
+        await using var gateway = await ComposeAsync(reply, catalogRequests: requests);
+
+        // act
+        var result = await ExecuteAsync(gateway, document, variables);
+
+        // assert
+        var request = Assert.Single(requests);
+        Assert.Equal(
+            $$"""{"v":{{explicitValue ?? defaultValue}},"__fusion_condition_0_v":{{conditionValue}}}""",
+            request.Variables?.GetRawText());
+        Assert.Equal(
+            $"($v: Boolean = {defaultValue}, $__fusion_condition_0_v: Boolean = {defaultValue}) {{ shop {{ motto(flag: $v) name @include(if: $__fusion_condition_0_v) }} }}",
+            request.Query![request.Query!.IndexOf('(')..]);
+
+        if (explicitValue == "null")
+        {
+            result.MatchInlineSnapshot("""
+                {
+                  "errors": [
+                    {
+                      "message": "Argument \"@include(if:)\" has invalid value: Expected variable \"$v\" provided to non-null type \"Boolean!\" not to be null.",
+                      "path": [
+                        "shop"
+                ]
+              }
+                  ],
+                  "data": {
+                    "shop": null
+                  }
+            }
+            """);
+        }
+    }
+
     private static Task<FusionGateway> ComposeAsync(
         string catalogReply,
-        string reviewsReply = """{"data":{"_entities":[]}}""")
+        string reviewsReply = """{"data":{"_entities":[]}}""",
+        ConcurrentQueue<ScriptedRequest>? catalogRequests = null)
         => FusionGatewayBuilder.ComposeAsync(
             (
                 "catalog",
                 () => ScriptedSubgraph.BuildAsync(
                     "catalog",
                     CatalogSdl,
-                    _ => ScriptedReply.Json(catalogReply))),
+                    request =>
+                    {
+                        catalogRequests?.Enqueue(request);
+                        return ScriptedReply.Json(catalogReply);
+                    })),
             (
                 "reviews",
                 () => ScriptedSubgraph.BuildAsync(
@@ -320,11 +558,14 @@ public sealed class ConditionedVariableNullTests
                     ReviewsSdl,
                     _ => ScriptedReply.Json(reviewsReply))));
 
-    private static async Task<IExecutionResult> ExecuteAsync(FusionGateway gateway, string document)
+    private static async Task<IExecutionResult> ExecuteAsync(
+        FusionGateway gateway,
+        string document,
+        Dictionary<string, object?>? variables = null)
         => await gateway.Executor.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(document)
-                .SetVariableValues(new Dictionary<string, object?> { ["v"] = null })
+                .SetVariableValues(variables ?? new Dictionary<string, object?> { ["v"] = null })
                 .Build(),
             TestContext.Current.CancellationToken);
 }
