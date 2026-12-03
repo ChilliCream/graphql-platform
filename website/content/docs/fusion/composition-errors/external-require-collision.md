@@ -7,7 +7,7 @@ An `@external` field must not have an argument that is annotated with `@require`
 
 # Example
 
-The Catalog source schema declares `User.locale` as `@external` and annotates its argument `userId` with `@require`. Catalog reads the field with `@require` through the context `userContext` and defines the internal lookups `catalogUserById` and `productById`.
+The Catalog source schema declares `User.locale` as `@external` and annotates its argument `country` with `@require`, which reads `User.country` from Accounts. Catalog reads the field with `@require` through the context `userContext` and defines the internal lookups `catalogUserById` and `productById`.
 
 ```graphql
 # Source schema: Accounts
@@ -17,7 +17,8 @@ type Query {
 
 type User @key(fields: "id") {
   id: ID!
-  locale(userId: ID): String!
+  country: String!
+  locale(country: String): String!
 }
 ```
 
@@ -31,7 +32,7 @@ type Query {
 
 type User @key(fields: "id") @context(name: "userContext") {
   id: ID!
-  locale(userId: ID @require(field: "id")): String! @external
+  locale(country: String @require(field: "country")): String! @external
   products: [Product!]!
 }
 
@@ -49,7 +50,7 @@ The external field 'User.locale' in schema 'Catalog' must not have arguments tha
 
 # Fix
 
-Remove `@require` from the argument, so that the declaration matches the field in Accounts.
+Remove `@require` from the argument, so that the declaration matches the field in Accounts. If Catalog should resolve `User.locale` itself, remove `@external` instead and remove the field from Accounts.
 
 ```graphql
 # Source schema: Catalog
@@ -61,7 +62,7 @@ type Query {
 
 type User @key(fields: "id") @context(name: "userContext") {
   id: ID!
-  locale(userId: ID): String! @external
+  locale(country: String): String! @external
   products: [Product!]!
 }
 

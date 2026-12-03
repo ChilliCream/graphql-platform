@@ -7,7 +7,7 @@ An `@external` field must declare every argument that the source schema defining
 
 # Example
 
-The Accounts source schema defines `User.locale` with the argument `fallback`, and the Catalog source schema declares the field as `@external` without it. Catalog reads the field with `@require` through the context `userContext` and defines the internal lookups `catalogUserById` and `productById`.
+The Accounts source schema defines `User.locale` with the argument `fallback`, which is `@inaccessible`, and the Catalog source schema declares the field as `@external` without it. Catalog reads the field with `@require` through the context `userContext` and defines the internal lookups `catalogUserById` and `productById`.
 
 ```graphql
 # Source schema: Accounts
@@ -17,7 +17,7 @@ type Query {
 
 type User @key(fields: "id") {
   id: ID!
-  locale(fallback: String): String!
+  locale(fallback: String @inaccessible): String!
 }
 ```
 
@@ -47,7 +47,7 @@ Composition reports:
 The external field 'User.locale' in schema 'Catalog' must define the argument 'fallback'.
 ```
 
-Composition also reports `FIELD_ARGUMENT_NOT_SHARED` for the argument, or `FIELD_WITH_MISSING_REQUIRED_ARGUMENT` when the argument is required.
+An argument that is not `@inaccessible` is also reported as `FIELD_ARGUMENT_NOT_SHARED`, or as `FIELD_WITH_MISSING_REQUIRED_ARGUMENT` when it is required.
 
 # Fix
 

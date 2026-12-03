@@ -3,7 +3,7 @@ title: "PROVIDES_ON_NON_COMPOSITE_FIELD"
 description: "Composition reports PROVIDES_ON_NON_COMPOSITE_FIELD when a field that does not return an object, interface or union type has a @provides directive."
 ---
 
-The `@provides` directive selects fields of the type that the annotated field returns, so the field must return an object, interface or union type, also inside a list or a non-null type. Composition reports this error for each field with `@provides` that returns another type, such as a scalar or an enum.
+A field with `@provides` must return an object, interface or union type, also inside a list or a non-null type. Composition reports this error for each field with `@provides` that returns another type, such as a scalar or an enum.
 
 # Example
 

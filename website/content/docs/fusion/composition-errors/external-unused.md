@@ -3,19 +3,11 @@ title: "EXTERNAL_UNUSED"
 description: "Composition reports EXTERNAL_UNUSED when an @external field is not referenced by a @provides directive or an @require field selection map of its source schema."
 ---
 
-An `@external` field must be referenced by a `@provides` selection or by an `@require` field selection map of the source schema that declares it. Composition reports this error for each external field that nothing references. Composition removes unreferenced external fields before it validates the source schemas, so it reports this error only when the merger setting `removeUnreferencedDefinitions` is `false`.
+An `@external` field must be selected by a `@provides` directive or referenced by a `@require` field selection map of the source schema that declares it. Composition reports this error for each external field that neither references, and a `@provides` selection through an interface does not reference the external fields of the implementing types. Composition removes an external field that no `@provides` selection or `@require` map references before it validates, and reports the field with this error only when the merger setting `removeUnreferencedDefinitions` is `false` or when the selection goes through an interface.
 
 # Example
 
-With the following composition settings, the Reviews source schema declares `Product.name` as `@external` and nothing in Reviews selects the field.
-
-```json
-{
-  "merger": {
-    "removeUnreferencedDefinitions": false
-  }
-}
-```
+The Reviews source schema marks `Product.name` as `@external` and selects `name` through the interface `Item` on `Review.item`, which does not reference `Product.name`. Both source schemas define the interface `Item` that `Product` implements.
 
 ```graphql
 # Source schema: Products
@@ -23,7 +15,12 @@ type Query {
   productById(id: ID!): Product @lookup
 }
 
-type Product @key(fields: "id") {
+interface Item {
+  id: ID!
+  name: String
+}
+
+type Product implements Item @key(fields: "id") {
   id: ID!
   name: String
 }
@@ -37,10 +34,15 @@ type Query {
 
 type Review @key(fields: "id") {
   id: ID!
-  product: Product
+  item: Item @provides(fields: "name")
 }
 
-type Product @key(fields: "id") {
+interface Item {
+  id: ID!
+  name: String
+}
+
+type Product implements Item @key(fields: "id") {
   id: ID!
   name: String @external
 }
@@ -52,9 +54,11 @@ Composition reports:
 The external field 'Product.name' in schema 'Reviews' is not referenced by a @provides directive in the schema.
 ```
 
+Composition also reports `PROVIDES_FIELDS_MISSING_EXTERNAL` for `Item.name`, which the same selection references without `@external`.
+
 # Fix
 
-Select the field with `@provides`, here on `Review.product`. If Reviews does not need the field, remove the external declaration instead.
+Select the field with a type condition on the implementing type, here `... on Product { name }`. If Reviews resolves `Product.name` itself, remove `@external` and the `@provides` directive and mark the field `@shareable` in Products and Reviews instead.
 
 ```graphql
 # Source schema: Reviews
@@ -64,10 +68,15 @@ type Query {
 
 type Review @key(fields: "id") {
   id: ID!
-  product: Product @provides(fields: "name")
+  item: Item @provides(fields: "... on Product { name }")
 }
 
-type Product @key(fields: "id") {
+interface Item {
+  id: ID!
+  name: String
+}
+
+type Product implements Item @key(fields: "id") {
   id: ID!
   name: String @external
 }
