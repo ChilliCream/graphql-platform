@@ -215,8 +215,7 @@ sourceSchemas:
                       "__typename": "Order",
                       "id": "2-2"
                     }
-                  ],
-                  "__fusion_1_locale": null
+                  ]
                 }
         response:
           contentType: application/jsonl; charset=utf-8
