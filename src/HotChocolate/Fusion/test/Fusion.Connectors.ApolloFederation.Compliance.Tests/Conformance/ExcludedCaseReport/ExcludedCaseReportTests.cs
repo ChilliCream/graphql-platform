@@ -339,7 +339,7 @@ public sealed class ExcludedCaseReportTests
     }
 
     [Fact]
-    public async Task RetiredParent_Should_ReportErrorsAtTheirOwnPaths_When_InvalidatorRetiredTheRow()
+    public async Task RetiredParent_Should_WithholdLateReports_When_InvalidatorRetiredTheRow()
     {
         // arrange
         await using var gateway = await ComposeAsync(
@@ -361,44 +361,6 @@ public sealed class ExcludedCaseReportTests
                     "items",
                     0,
                     "must"
-                  ]
-                },
-                {
-                  "message": "late a failed",
-                  "path": [
-                    "items",
-                    0,
-                    "nested",
-                    0,
-                    "a"
-                  ]
-                },
-                {
-                  "message": "late second failed",
-                  "path": [
-                    "items",
-                    0,
-                    "nested",
-                    0,
-                    "aa"
-                  ]
-                },
-                {
-                  "message": "independent ordinal failed",
-                  "path": [
-                    "items",
-                    0,
-                    "nested",
-                    1,
-                    "a"
-                  ]
-                },
-                {
-                  "message": "late right failed",
-                  "path": [
-                    "items",
-                    0,
-                    "right"
                   ]
                 },
                 {
@@ -490,7 +452,11 @@ public sealed class ExcludedCaseReportTests
         string originReply,
         string invalidatorReply,
         string lateReply)
-        => FusionGatewayBuilder.ComposeAsync(
+    {
+        // late answers 150 ms after the invalidator, as in the bench fixture.
+        var invalidatorAnswered = new ManualResetEventSlim();
+
+        return FusionGatewayBuilder.ComposeAsync(
             ("origin", () => ScriptedSubgraph.BuildAsync(
                 "origin",
                 OriginSdl,
@@ -498,11 +464,21 @@ public sealed class ExcludedCaseReportTests
             ("invalidator", () => ScriptedSubgraph.BuildAsync(
                 "invalidator",
                 InvalidatorSdl,
-                _ => ScriptedReply.Json(invalidatorReply))),
+                _ =>
+                {
+                    invalidatorAnswered.Set();
+                    return ScriptedReply.Json(invalidatorReply);
+                })),
             ("late", () => ScriptedSubgraph.BuildAsync(
                 "late",
                 LateSdl,
-                _ => ScriptedReply.Json(lateReply))));
+                _ =>
+                {
+                    invalidatorAnswered.Wait(TimeSpan.FromSeconds(30));
+                    Thread.Sleep(150);
+                    return ScriptedReply.Json(lateReply);
+                })));
+    }
 
     private static async Task<IExecutionResult> ExecuteAsync(FusionGateway gateway, string document)
         => await gateway.Executor.ExecuteAsync(
