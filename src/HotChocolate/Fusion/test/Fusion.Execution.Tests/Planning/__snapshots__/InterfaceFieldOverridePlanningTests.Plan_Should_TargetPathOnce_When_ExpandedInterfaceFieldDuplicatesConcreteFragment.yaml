@@ -1,4 +1,4 @@
-id: de2d8a996c69998291bcbdd59c0d89c231608c2da85667d5fa4c8c933d16148f
+id: 8316f882ca54266822137d187d6a5e1b86eacbfd4cc5bdad96a7982dd342b3d2
 operation:
   - document: |
       {
@@ -55,15 +55,14 @@ nodes:
         query Op_123456789101112_2($__fusion_1_id: ID!) {
           textPostById(id: $__fusion_1_id) {
             createdAt
-            createdAt
           }
         }
-      hash: efdd87a45342afb06e5b50cb1147958f1933ce74aa60fc55b19545842b59715a
-      shortHash: efdd87a4
-      xxHash: 11333527135153846377
+      hash: 0e50d463b9d6b8106d683be94b445d67ac214211b18f01aca7088fc8b20269d4
+      shortHash: 0e50d463
+      xxHash: 8310339215803370248
     lookupTypeName: TextPost
     resultSelectionSet: >-
-      { createdAt createdAt }
+      { createdAt }
     source: $.textPostById
     target: $.feed<TextPost>
     requirements:
