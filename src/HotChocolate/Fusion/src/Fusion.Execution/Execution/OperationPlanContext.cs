@@ -680,15 +680,19 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
     /// <summary>
     /// Creates the representations variables of an entity lookup whose requirements read from
     /// contexts. The entities are grouped by equal context values, and every group gets its own
-    /// variables.
+    /// variables. <c>withheldPaths</c> holds the result paths of the entities that no group
+    /// contains because a context value they require is not available.
     /// </summary>
     internal ImmutableArray<RepresentationValue> CreateRepresentationVariableValues(
         ReadOnlySpan<SelectionPath> selectionSets,
         ReadOnlySpan<string> forwardedVariables,
         ReadOnlySpan<OperationRequirement> requirements,
         ImmutableArray<RepresentationShapeNode> requiredShape,
-        string entityTypeName)
+        string entityTypeName,
+        out ImmutableArray<CompactPath> withheldPaths)
     {
+        withheldPaths = [];
+
         if (requirements.Length == 0)
         {
             return [];
@@ -703,7 +707,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
                 GetPathThroughVariables(forwardedVariables),
                 requirements,
                 requiredShape,
-                entityTypeName);
+                entityTypeName,
+                out withheldPaths);
         }
 
         if (importedMatchCount != requirements.Length)
