@@ -204,6 +204,56 @@ public sealed class HttpSourceSchemaClientBufferedTests : SourceSchemaClientTest
     }
 
     [Fact]
+    public async Task ExecuteBufferedAsync_Should_MatchExecuteAsync_When_VariableBatchHasMoreThanSixtyFourSets()
+    {
+        // arrange
+        const int count = 70;
+        var indexes = Enumerable.Range(0, count).Reverse().ToArray();
+        await using var fixture = await SourceSchemaClientTestFixture.CreateAsync();
+        await using var client = CreateClient(
+            SourceSchemaClientCapabilities.Default,
+            JsonLines,
+            CreateVariableIndexDocuments(indexes));
+        var context = fixture.CreateContext();
+        var request = CreateRequest(fixture.RootNode, variableCount: count);
+
+        // act
+        var streamed = await ExecuteStreamedAsync(client, context, request);
+        var buffered = await ExecuteBufferedAsync(client, context, request);
+
+        // assert
+        Assert.Equal(streamed, buffered);
+        Assert.Equal(indexes.Select(i => $$"""0 [{{i}}] {"field":"{{i}}"}"""), buffered);
+    }
+
+    [Fact]
+    public async Task ExecuteBufferedAsync_Should_FailEveryVariableSet_When_VariableIndexIsRepeatedBeyondSixtyFourSets()
+    {
+        // arrange
+        const int count = 70;
+        var indexes = Enumerable.Range(0, 69).Append(68).Append(69).ToArray();
+        await using var fixture = await SourceSchemaClientTestFixture.CreateAsync();
+        await using var client = CreateClient(
+            SourceSchemaClientCapabilities.Default,
+            JsonLines,
+            CreateVariableIndexDocuments(indexes));
+        var context = fixture.CreateContext();
+        var request = CreateRequest(fixture.RootNode, variableCount: count);
+
+        // act
+        var streamed = await ExecuteStreamedAsync(client, context, request);
+        var buffered = await ExecuteBufferedAsync(client, context, request);
+
+        // assert
+        Assert.Equal(streamed, buffered);
+        Assert.Equal(
+            Enumerable.Range(0, 69)
+                .Select(i => $$"""0 [{{i}}] {"field":"{{i}}"}""")
+                .Append("InvalidOperationException: The batch response answers the variableIndex '68' more than once."),
+            buffered);
+    }
+
+    [Fact]
     public async Task ExecuteBufferedAsync_Should_FailEveryVariableSet_When_DataResultHasNoVariableIndex()
     {
         // arrange
@@ -1101,6 +1151,11 @@ public sealed class HttpSourceSchemaClientBufferedTests : SourceSchemaClientTest
             () => new MemoryStream(Encoding.UTF8.GetBytes(documents[next++ % documents.Length])),
             "application/json");
     }
+
+    private static string[] CreateVariableIndexDocuments(int[] variableIndexes)
+        => variableIndexes
+            .Select(i => $"{{\"variableIndex\":{i},\"data\":{{\"field\":\"{i}\"}}}}")
+            .ToArray();
 
     private static byte[] CreateJsonLines(params string[] documents)
     {
