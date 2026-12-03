@@ -19,7 +19,16 @@
       }
     ],
     "alive": "catalog-alive"
-  }
+  },
+  "errors": [
+    {
+      "message": "The source schema returned an object whose type is not part of the schema.",
+      "path": [
+        "items",
+        1
+      ]
+    }
+  ]
 }
 ```
 
@@ -40,7 +49,16 @@
       }
     ],
     "alive": "catalog-alive"
-  }
+  },
+  "errors": [
+    {
+      "message": "The source schema returned an object whose type is not part of the schema.",
+      "path": [
+        "items",
+        1
+      ]
+    }
+  ]
 }
 ```
 
@@ -87,6 +105,15 @@
       }
     ],
     "alive": "catalog-alive"
-  }
+  },
+  "errors": [
+    {
+      "message": "The source schema returned an object whose type is not part of the schema.",
+      "path": [
+        "extraItems",
+        1
+      ]
+    }
+  ]
 }
 ```

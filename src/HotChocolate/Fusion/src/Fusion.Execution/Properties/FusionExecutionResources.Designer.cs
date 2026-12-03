@@ -476,5 +476,11 @@ namespace HotChocolate.Fusion.Properties {
                 return ResourceManager.GetString("FetchResultStore_DeferredRequirementNotImported", resourceCulture);
             }
         }
+
+        internal static string ErrorHelper_InaccessibleRuntimeType {
+            get {
+                return ResourceManager.GetString("ErrorHelper_InaccessibleRuntimeType", resourceCulture);
+            }
+        }
     }
 }

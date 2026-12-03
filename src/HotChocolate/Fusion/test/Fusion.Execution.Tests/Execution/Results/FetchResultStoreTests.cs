@@ -620,7 +620,9 @@ public sealed class FetchResultStoreTests : FusionTestBase
         Assert.Equal(JsonValueKind.Object, storedValue.ValueKind);
         Assert.Equal("Baz", storedValue.GetProperty("__typename").AssertString());
         Assert.Equal("secret", storedValue.GetProperty("name").AssertString());
-        Assert.Null(store.Errors);
+        Assert.Equal(
+            ["The source schema returned an object whose type is not part of the schema. at value"],
+            store.Errors!.Select(e => $"{e.Message} at {e.Path?.Print()}"));
     }
 
     [Fact]
@@ -642,7 +644,9 @@ public sealed class FetchResultStoreTests : FusionTestBase
 
         // assert
         Assert.Equal("null", RenderData(store));
-        Assert.Null(store.Errors);
+        Assert.Equal(
+            ["The source schema returned an object whose type is not part of the schema. at value"],
+            store.Errors!.Select(e => $"{e.Message} at {e.Path?.Print()}"));
     }
 
     [Theory]
@@ -674,7 +678,9 @@ public sealed class FetchResultStoreTests : FusionTestBase
 
         // assert
         Assert.Equal(expected, RenderData(store));
-        Assert.Null(store.Errors);
+        Assert.Equal(
+            ["The source schema returned an object whose type is not part of the schema. at value[0]"],
+            store.Errors!.Select(e => $"{e.Message} at {e.Path?.Print()}"));
     }
 
     [Fact]

@@ -234,4 +234,7 @@
   <data name="FetchResultStore_DeferredRequirementNotImported" xml:space="preserve">
     <value>A deferred incremental plan fetch references a requirement that was not imported.</value>
   </data>
+  <data name="ErrorHelper_InaccessibleRuntimeType" xml:space="preserve">
+    <value>The source schema returned an object whose type is not part of the schema.</value>
+  </data>
 </root>
