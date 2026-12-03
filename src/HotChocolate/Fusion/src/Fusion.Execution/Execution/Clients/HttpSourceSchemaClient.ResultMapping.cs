@@ -12,6 +12,7 @@ public sealed partial class HttpSourceSchemaClient
     private static ReadOnlySpan<byte> VariableIndex => "variableIndex"u8;
     private static ReadOnlySpan<byte> RequestIndex => "requestIndex"u8;
     private static ReadOnlySpan<byte> Data => "data"u8;
+    private static ReadOnlySpan<byte> Errors => "errors"u8;
 
     /// <summary>
     /// Creates the result of a response to a request with at most one variable value set.
@@ -236,11 +237,22 @@ public sealed partial class HttpSourceSchemaClient
     }
 
     /// <summary>
-    /// Gets whether <paramref name="document"/> carries a <c>data</c> member, which a request
-    /// error never carries.
+    /// Gets whether <paramref name="document"/> is a request error: a non-empty <c>errors</c>
+    /// array and a <c>data</c> member that is absent or <c>null</c>.
     /// </summary>
-    private static bool HasData(SourceResultDocument document)
-        => document.Root.TryGetProperty(Data, out _);
+    private static bool IsRequestError(SourceResultDocument document)
+    {
+        var root = document.Root;
+
+        if (root.TryGetProperty(Data, out var data) && data.ValueKind is not JsonValueKind.Null)
+        {
+            return false;
+        }
+
+        return root.TryGetProperty(Errors, out var errors)
+            && errors.ValueKind is JsonValueKind.Array
+            && errors.GetArrayLength() > 0;
+    }
 
     /// <summary>
     /// Maps the documents of a response to a request with many variable value sets onto those
@@ -298,7 +310,7 @@ public sealed partial class HttpSourceSchemaClient
         {
             if (!TryGetIndex(document, out var index))
             {
-                if (HasData(document))
+                if (!IsRequestError(document))
                 {
                     document.Dispose();
                     throw _isVariableBatch ? ThrowHelper.MissingVariableIndex() : ThrowHelper.MissingRequestIndex();
@@ -312,7 +324,7 @@ public sealed partial class HttpSourceSchemaClient
             {
                 // A request error that follows the results of an operation batch without
                 // request indexes answers every variable value set.
-                if (_hasRequestIndex is false && !HasData(document))
+                if (_hasRequestIndex is false && IsRequestError(document))
                 {
                     SetErrorResult(document, out result);
                     return false;
@@ -510,7 +522,7 @@ public sealed partial class HttpSourceSchemaClient
 
             if (_requests.Length > 1)
             {
-                if (HasData(document))
+                if (!IsRequestError(document))
                 {
                     document.Dispose();
                     throw ThrowHelper.MissingRequestIndex();
@@ -564,7 +576,7 @@ public sealed partial class HttpSourceSchemaClient
 
             if (_variableIndex == -1)
             {
-                if (HasData(document))
+                if (!IsRequestError(document))
                 {
                     document.Dispose();
                     throw ThrowHelper.MissingVariableIndex();

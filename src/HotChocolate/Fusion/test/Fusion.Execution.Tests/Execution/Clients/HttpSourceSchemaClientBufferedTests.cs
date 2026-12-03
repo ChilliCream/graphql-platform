@@ -94,6 +94,60 @@ public sealed class HttpSourceSchemaClientBufferedTests : SourceSchemaClientTest
     }
 
     [Fact]
+    public async Task ExecuteBufferedAsync_Should_FanOutSourceErrors_When_IndexlessResultHasNullData()
+    {
+        // arrange
+        await using var fixture = await SourceSchemaClientTestFixture.CreateAsync();
+        await using var client = CreateClient(
+            SourceSchemaClientCapabilities.Default,
+            JsonLines,
+            """{"variableIndex":1,"data":{"field":"b"}}""",
+            """{"data":null,"errors":[{"message":"broken"}]}""");
+        var context = fixture.CreateContext();
+        var request = CreateRequest(fixture.RootNode, variableCount: 3);
+
+        // act
+        var streamed = await ExecuteStreamedAsync(client, context, request);
+        var buffered = await ExecuteBufferedAsync(client, context, request);
+
+        // assert
+        Assert.Equal(streamed, buffered);
+        buffered.MatchInlineSnapshots(
+        [
+            """0 [1] {"field":"b"}""",
+            "0 [0] errors",
+            "0 [1] errors",
+            "0 [2] errors"
+        ]);
+    }
+
+    [Fact]
+    public async Task ExecuteBufferedAsync_Should_FailEveryVariableSet_When_IndexlessResultHasNeitherDataNorErrors()
+    {
+        // arrange
+        await using var fixture = await SourceSchemaClientTestFixture.CreateAsync();
+        await using var client = CreateClient(
+            SourceSchemaClientCapabilities.Default,
+            JsonLines,
+            """{"variableIndex":0,"data":{"field":"a"}}""",
+            "{}");
+        var context = fixture.CreateContext();
+        var request = CreateRequest(fixture.RootNode, variableCount: 3);
+
+        // act
+        var streamed = await ExecuteStreamedAsync(client, context, request);
+        var buffered = await ExecuteBufferedAsync(client, context, request);
+
+        // assert
+        Assert.Equal(streamed, buffered);
+        buffered.MatchInlineSnapshots(
+        [
+            """0 [0] {"field":"a"}""",
+            "InvalidOperationException: The batch response contains a result without a variableIndex."
+        ]);
+    }
+
+    [Fact]
     public async Task ExecuteBufferedAsync_Should_FailEveryVariableSet_When_VariableIndexIsOutOfRange()
     {
         // arrange
@@ -460,6 +514,33 @@ public sealed class HttpSourceSchemaClientBufferedTests : SourceSchemaClientTest
             SourceSchemaClientCapabilities.Default,
             JsonLines,
             """{"errors":[{"message":"broken"}]}""");
+        var context = fixture.CreateContext();
+        var requests = ImmutableArray.Create(
+            CreateRequest(fixture.RootNode, variableCount: 0),
+            CreateRequest(fixture.RootNode, variableCount: 2));
+
+        // act
+        var streamed = await ExecuteBatchStreamedAsync(client, context, requests);
+        var buffered = await ExecuteBatchBufferedAsync(client, context, requests);
+
+        // assert
+        Assert.Equal(streamed, buffered);
+        buffered.MatchInlineSnapshots(
+        [
+            "0 root errors",
+            "1 [0] errors"
+        ]);
+    }
+
+    [Fact]
+    public async Task ExecuteBatchBufferedAsync_Should_MapResultToEveryRequest_When_IndexlessResultHasNullData()
+    {
+        // arrange
+        await using var fixture = await SourceSchemaClientTestFixture.CreateAsync();
+        await using var client = CreateClient(
+            SourceSchemaClientCapabilities.Default,
+            JsonLines,
+            """{"data":null,"errors":[{"message":"broken"}]}""");
         var context = fixture.CreateContext();
         var requests = ImmutableArray.Create(
             CreateRequest(fixture.RootNode, variableCount: 0),
