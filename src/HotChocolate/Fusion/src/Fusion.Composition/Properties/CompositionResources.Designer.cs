@@ -1979,6 +1979,42 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Make at least one field on the cycle through &apos;{0}&apos; nullable or a list in every source schema that defines the field. A field that only some source schemas define is removed from the merged type and cannot break the cycle..
+        /// </summary>
+        internal static string LogEntryHelper_InvalidMergedGraphQL_Resolution_UnbreakableCycle {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_InvalidMergedGraphQL_Resolution_UnbreakableCycle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Remove or change the default value of &apos;{0}&apos; in the source schema that declares it, so that the default values on the cycle no longer reference each other..
+        /// </summary>
+        internal static string LogEntryHelper_InvalidMergedGraphQL_Resolution_DefaultValueCycle {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_InvalidMergedGraphQL_Resolution_DefaultValueCycle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Change the default value of &apos;{0}&apos; in the source schemas so that it is a valid value of the merged type and names only input fields that are accessible in the composed schema..
+        /// </summary>
+        internal static string LogEntryHelper_InvalidMergedGraphQL_Resolution_DefaultValue {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_InvalidMergedGraphQL_Resolution_DefaultValue", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Remove @deprecated from &apos;{0}&apos;, or make it nullable or give it a default value in every source schema that defines it..
+        /// </summary>
+        internal static string LogEntryHelper_InvalidMergedGraphQL_Resolution_Deprecation {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_InvalidMergedGraphQL_Resolution_Deprecation", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The field &apos;{0}&apos; in schema &apos;{1}&apos; must not be marked as shareable..
         /// </summary>
         internal static string LogEntryHelper_InvalidShareableUsage {
