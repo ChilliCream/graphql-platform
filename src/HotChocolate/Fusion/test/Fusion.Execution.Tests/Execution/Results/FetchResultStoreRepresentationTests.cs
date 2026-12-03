@@ -300,7 +300,8 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
             [],
             requirements,
             RepresentationShapeBuilder.Build(lookupField, requirements, schema, "Transaction"),
-            "Transaction");
+            "Transaction",
+            out _);
 
         // assert
         representations
@@ -377,7 +378,8 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
             [],
             requirements,
             RepresentationShapeBuilder.Build(lookupField, requirements, schema, "Transaction"),
-            "Transaction");
+            "Transaction",
+            out _);
 
         // assert
         representations
@@ -457,7 +459,8 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
             [],
             requirements,
             RepresentationShapeBuilder.Build(lookupField, requirements, schema, "Transaction"),
-            "Transaction");
+            "Transaction",
+            out _);
 
         // assert
         var representation = Assert.Single(representations);
@@ -568,7 +571,8 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
             [],
             requirements,
             RepresentationShapeBuilder.Build(lookupField, requirements, schema, "Transaction"),
-            "Transaction");
+            "Transaction",
+            out _);
 
         // assert
         Assert.Empty(representations);
