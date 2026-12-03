@@ -55,7 +55,7 @@ internal static class RemoveExternalFields
     {
         var providesReferences = CollectProvidesReferences(schema);
         var keyReferences = CollectKeyReferences(schema);
-        var requireReferences = CollectRequireReferences(schema);
+        var requireReferences = CollectRequireReferences(schema, includeFlatMaps: false);
         var emptyObjectTypes = new List<MutableObjectTypeDefinition>();
 
         foreach (var type in schema.Types)
@@ -138,7 +138,7 @@ internal static class RemoveExternalFields
         }
 
         var providesReferences = CollectProvidesReferences(schema);
-        var requireReferences = CollectRequireReferences(schema);
+        var requireReferences = CollectRequireReferences(schema, includeFlatMaps: false);
         var removedAny = false;
 
         foreach (var type in schema.Types)
@@ -288,12 +288,13 @@ internal static class RemoveExternalFields
 
     /// <summary>
     /// Collects every field referenced by a <c>@require</c> field-selection map in the
-    /// schema, including intermediate path fields and leaf fields. This is the single
-    /// source of truth for "referenced by <c>@require</c>", shared with
-    /// <c>ExternalUnusedRule</c>.
+    /// schema, including intermediate path fields and leaf fields. A flat map (one without
+    /// an object-typed step and without a context) contributes its fields only when
+    /// <paramref name="includeFlatMaps"/> is <c>true</c>.
     /// </summary>
     internal static HashSet<(string TypeName, string FieldName)> CollectRequireReferences(
-        MutableSchemaDefinition schema)
+        MutableSchemaDefinition schema,
+        bool includeFlatMaps)
     {
         var referenced = new HashSet<(string, string)>();
         var validator = new FieldSelectionMapValidator(schema);
@@ -373,7 +374,7 @@ internal static class RemoveExternalFields
                             }
                         }
 
-                        if (!hasComplexIntermediate)
+                        if (!hasComplexIntermediate && !includeFlatMaps)
                         {
                             continue;
                         }
