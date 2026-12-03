@@ -428,6 +428,7 @@ internal sealed partial class FetchResultStore
         var nextIndex = 0;
         var hasLeafShape = IsLeafShape(requiredShape);
         TargetCursorPathSource? targetPathSource = null;
+        List<CompactPath>? withheldPaths = null;
         var rowShape = new RowShape(
             stackalloc byte[MaxRowShapePrefixLength],
             stackalloc int[MaxRowShapeLength]);
@@ -483,15 +484,25 @@ internal sealed partial class FetchResultStore
                         leafKey.Length,
                         representationWriter);
                 }
-                else if (!TryBufferRepresentationUnsafe(
-                    result,
-                    requiredShape,
-                    entityTypeName,
-                    representationWriter,
-                    representationJsonWriter,
-                    out startPosition))
+                else
                 {
-                    continue;
+                    var shapeResult = TryBufferRepresentationUnsafe(
+                        result,
+                        requiredShape,
+                        entityTypeName,
+                        representationWriter,
+                        representationJsonWriter,
+                        out startPosition);
+
+                    if (shapeResult is not ShapeWriteResult.Written)
+                    {
+                        if (shapeResult is ShapeWriteResult.MissingInput)
+                        {
+                            (withheldPaths ??= []).Add(result.CompactPath);
+                        }
+
+                        continue;
+                    }
                 }
 
                 if (producerTable is not null
@@ -542,6 +553,12 @@ internal sealed partial class FetchResultStore
                 nextIndex);
             completed = true;
             resultPaths = null;
+
+            if (withheldPaths is not null)
+            {
+                value = value with { WithheldPaths = [.. withheldPaths] };
+            }
+
             return value;
         }
         finally
@@ -811,7 +828,7 @@ internal sealed partial class FetchResultStore
                 entityTypeName,
                 representationWriter,
                 representationJsonWriter,
-                out var startPosition))
+                out var startPosition) is ShapeWriteResult.Written)
             {
                 TryDeduplicateRepresentation(representationWriter, startPosition, producerTable, i, out _);
             }
@@ -841,7 +858,7 @@ internal sealed partial class FetchResultStore
         return true;
     }
 
-    private bool TryBufferRepresentationUnsafe(
+    private ShapeWriteResult TryBufferRepresentationUnsafe(
         CompositeResultElement result,
         ImmutableArray<RepresentationShapeNode> requiredShape,
         string entityTypeName,
@@ -855,14 +872,16 @@ internal sealed partial class FetchResultStore
         representationJsonWriter.WritePropertyName(TypeNameFieldName);
         representationJsonWriter.WriteStringValue(entityTypeName);
 
-        if (!TryWriteShapeLevel(result, requiredShape, representationJsonWriter))
+        var shapeResult = TryWriteShapeLevel(result, requiredShape, representationJsonWriter);
+
+        if (shapeResult is not ShapeWriteResult.Written)
         {
             representationWriter.ResetTo(startPosition);
-            return false;
+            return shapeResult;
         }
 
         representationJsonWriter.WriteEndObject();
-        return true;
+        return ShapeWriteResult.Written;
     }
 
     private RepresentationWriteResult TryWriteRepresentationUnsafe(
@@ -983,7 +1002,7 @@ internal sealed partial class FetchResultStore
         return RepresentationWriteResult.Written;
     }
 
-    private bool TryWriteShapeLevel(
+    private ShapeWriteResult TryWriteShapeLevel(
         CompositeResultElement element,
         ImmutableArray<RepresentationShapeNode> level,
         JsonWriter writer)
@@ -995,19 +1014,19 @@ internal sealed partial class FetchResultStore
             if (node.ParentTypeCondition is not null
                 && !SatisfiesTypeCondition(element, node.ParentTypeCondition))
             {
-                return false;
+                return ShapeWriteResult.NotApplicable;
             }
 
             if (!element.TryGetProperty(node.ResponseNameUtf8, out var value))
             {
-                return false;
+                return ShapeWriteResult.NotApplicable;
             }
 
             var valueKind = value.ValueKind;
 
             if (valueKind is JsonValueKind.Undefined)
             {
-                return false;
+                return ShapeWriteResult.MissingInput;
             }
 
             if (node.TypeCondition is not null
@@ -1015,7 +1034,7 @@ internal sealed partial class FetchResultStore
                 && (valueKind is not JsonValueKind.Object
                     || !SatisfiesTypeCondition(value, node.TypeCondition)))
             {
-                return false;
+                return ShapeWriteResult.NotApplicable;
             }
 
             writer.WritePropertyName(node.NameUtf8);
@@ -1024,7 +1043,7 @@ internal sealed partial class FetchResultStore
             {
                 if (node.SkipOnNull)
                 {
-                    return false;
+                    return ShapeWriteResult.NotApplicable;
                 }
 
                 if (node.Nodes.IsDefault || node.IsList)
@@ -1035,7 +1054,7 @@ internal sealed partial class FetchResultStore
 
                 if (!TryWriteNullLeafStructure(node.Nodes, writer))
                 {
-                    return false;
+                    return ShapeWriteResult.NotApplicable;
                 }
 
                 continue;
@@ -1047,7 +1066,7 @@ internal sealed partial class FetchResultStore
                 {
                     if (!TryWriteLeafArray(value, node.ElementInputType, writer))
                     {
-                        return false;
+                        return ShapeWriteResult.NotApplicable;
                     }
                 }
                 else
@@ -1062,12 +1081,11 @@ internal sealed partial class FetchResultStore
             {
                 writer.WriteStartObject();
 
+                ShapeWriteResult nestedResult;
+
                 if (!node.Branches.IsEmpty)
                 {
-                    if (!TryWriteBranchedComposite(value, node, writer))
-                    {
-                        return false;
-                    }
+                    nestedResult = TryWriteBranchedComposite(value, node, writer);
                 }
                 else
                 {
@@ -1075,17 +1093,19 @@ internal sealed partial class FetchResultStore
                     {
                         if (!TryResolveRuntimeType(value, out var runtimeTypeName, out _))
                         {
-                            return false;
+                            return ShapeWriteResult.NotApplicable;
                         }
 
                         writer.WritePropertyName(TypeNameFieldName);
                         writer.WriteStringValue(runtimeTypeName);
                     }
 
-                    if (!TryWriteShapeLevel(value, node.Nodes, writer))
-                    {
-                        return false;
-                    }
+                    nestedResult = TryWriteShapeLevel(value, node.Nodes, writer);
+                }
+
+                if (nestedResult is not ShapeWriteResult.Written)
+                {
+                    return nestedResult;
                 }
 
                 writer.WriteEndObject();
@@ -1094,36 +1114,40 @@ internal sealed partial class FetchResultStore
 
             if (valueKind is JsonValueKind.Array)
             {
-                if (!TryWriteShapeElementArray(value, node, node.ElementInputType, writer))
+                var arrayResult = TryWriteShapeElementArray(value, node, node.ElementInputType, writer);
+
+                if (arrayResult is not ShapeWriteResult.Written)
                 {
-                    return false;
+                    return arrayResult;
                 }
 
                 continue;
             }
 
-            return false;
+            return ShapeWriteResult.NotApplicable;
         }
 
-        return true;
+        return ShapeWriteResult.Written;
     }
 
-    private bool TryWriteBranchedComposite(
+    private ShapeWriteResult TryWriteBranchedComposite(
         CompositeResultElement value,
         RepresentationShapeNode node,
         JsonWriter writer)
     {
         if (!TryResolveRuntimeType(value, out var runtimeTypeName, out var runtimeType))
         {
-            return false;
+            return ShapeWriteResult.NotApplicable;
         }
 
         writer.WritePropertyName(TypeNameFieldName);
         writer.WriteStringValue(runtimeTypeName);
 
-        if (!TryWriteShapeLevel(value, node.Nodes, writer))
+        var result = TryWriteShapeLevel(value, node.Nodes, writer);
+
+        if (result is not ShapeWriteResult.Written)
         {
-            return false;
+            return result;
         }
 
         var branches = node.Branches;
@@ -1133,17 +1157,23 @@ internal sealed partial class FetchResultStore
             var branch = branches[i];
             var branchType = _schema.Types.GetType<IOutputTypeDefinition>(branch.TypeCondition);
 
-            if (branchType.IsAssignableFrom(runtimeType)
-                && !TryWriteShapeLevel(value, branch.Nodes, writer))
+            if (!branchType.IsAssignableFrom(runtimeType))
             {
-                return false;
+                continue;
+            }
+
+            result = TryWriteShapeLevel(value, branch.Nodes, writer);
+
+            if (result is not ShapeWriteResult.Written)
+            {
+                return result;
             }
         }
 
-        return true;
+        return ShapeWriteResult.Written;
     }
 
-    private bool TryWriteShapeElementArray(
+    private ShapeWriteResult TryWriteShapeElementArray(
         CompositeResultElement array,
         RepresentationShapeNode node,
         ITypeNode? elementType,
@@ -1159,42 +1189,65 @@ internal sealed partial class FetchResultStore
             {
                 if (IsNonNullPosition(elementType))
                 {
-                    return false;
+                    return ShapeWriteResult.NotApplicable;
                 }
 
                 writer.WriteNullValue();
                 continue;
             }
 
+            ShapeWriteResult itemResult;
+
             if (itemKind is JsonValueKind.Array)
             {
-                if (!TryWriteShapeElementArray(item, node, GetElementType(elementType), writer))
+                itemResult = TryWriteShapeElementArray(item, node, GetElementType(elementType), writer);
+            }
+            else if (itemKind is JsonValueKind.Object)
+            {
+                writer.WriteStartObject();
+                itemResult = TryWriteShapeLevel(item, node.Nodes, writer);
+
+                if (itemResult is ShapeWriteResult.Written)
                 {
-                    return false;
+                    writer.WriteEndObject();
                 }
-
-                continue;
             }
-
-            if (itemKind is not JsonValueKind.Object)
+            else
             {
-                return false;
+                return ShapeWriteResult.NotApplicable;
             }
 
-            writer.WriteStartObject();
-
-            if (!TryWriteShapeLevel(item, node.Nodes, writer))
+            if (itemResult is not ShapeWriteResult.Written)
             {
-                return false;
+                return itemResult;
             }
-
-            writer.WriteEndObject();
         }
 
         writer.WriteEndArray();
-        return true;
+        return ShapeWriteResult.Written;
     }
 
+    /// <summary>
+    /// The outcome of writing the shape values of an entity to its representation.
+    /// </summary>
+    private enum ShapeWriteResult
+    {
+        /// <summary>
+        /// Every shape value was written.
+        /// </summary>
+        Written,
+
+        /// <summary>
+        /// The entity does not take part in the lookup, for instance because it does not
+        /// satisfy a type condition or a key value is null.
+        /// </summary>
+        NotApplicable,
+
+        /// <summary>
+        /// A shape value was not set in the result, so the representation is incomplete.
+        /// </summary>
+        MissingInput
+    }
     private static bool TryWriteNullLeafStructure(
         ImmutableArray<RepresentationShapeNode> level,
         JsonWriter writer)
