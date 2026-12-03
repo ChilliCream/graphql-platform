@@ -48,6 +48,7 @@ public sealed class RequireInvalidFieldTypeRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @require directive on argument 'User.profile(name:)' in schema 'A' must specify a string value for the 'field' argument.",
+                    "resolution": "Pass the 'field' argument of @require on 'User.profile(name:)' in schema 'A' as a string, for example @require(field: \"id\").",
                     "code": "REQUIRE_INVALID_FIELD_TYPE",
                     "severity": "Error",
                     "coordinate": "User.profile(name:)",

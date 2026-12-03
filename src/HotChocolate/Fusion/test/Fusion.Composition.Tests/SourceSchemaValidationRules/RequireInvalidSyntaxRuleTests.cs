@@ -48,6 +48,7 @@ public sealed class RequireInvalidSyntaxRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @require directive on argument 'User.profile(name:)' in schema 'A' contains invalid syntax in the 'field' argument.",
+                    "resolution": "Rewrite the 'field' argument of @require on 'User.profile(name:)' in schema 'A' as a valid field selection map, for example @require(field: \"id\").",
                     "code": "REQUIRE_INVALID_SYNTAX",
                     "severity": "Error",
                     "coordinate": "User.profile(name:)",

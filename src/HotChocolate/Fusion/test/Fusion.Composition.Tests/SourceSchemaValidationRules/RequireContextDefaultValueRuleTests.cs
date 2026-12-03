@@ -57,6 +57,7 @@ public sealed class RequireContextDefaultValueRuleTests : RuleTestBase
                 """
                 {
                     "message": "The argument 'Product.price(tenant:)' in schema 'A' reads from a context and must not have a default value.",
+                    "resolution": "Remove the default value from the argument 'Product.price(tenant:)' in schema 'A'.",
                     "code": "REQUIRE_CONTEXT_DEFAULT_VALUE",
                     "severity": "Error",
                     "coordinate": "Product.price(tenant:)",

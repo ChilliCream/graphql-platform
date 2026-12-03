@@ -52,6 +52,7 @@ public sealed class RootSubscriptionUsedRuleTests : RuleTestBase
                 """
                 {
                     "message": "The root subscription type in schema 'A' must be named 'Subscription'.",
+                    "resolution": "Rename the root subscription type in schema 'A' to 'Subscription'. No other type may use that name.",
                     "code": "ROOT_SUBSCRIPTION_USED",
                     "severity": "Error",
                     "member": "A",
@@ -74,6 +75,7 @@ public sealed class RootSubscriptionUsedRuleTests : RuleTestBase
                 """
                 {
                     "message": "The root subscription type in schema 'A' must be named 'Subscription'.",
+                    "resolution": "Rename the root subscription type in schema 'A' to 'Subscription'. No other type may use that name.",
                     "code": "ROOT_SUBSCRIPTION_USED",
                     "severity": "Error",
                     "member": "A",

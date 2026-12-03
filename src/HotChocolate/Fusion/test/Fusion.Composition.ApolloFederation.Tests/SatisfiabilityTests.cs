@@ -930,6 +930,7 @@ public sealed class SatisfiabilityTests
             """
             {
                 "message": "The @require directive on argument 'Order.price(customer:)' in schema 'a' specifies an invalid field selection against the composed schema.",
+                "resolution": "Change the 'field' argument of @require on 'Order.price(customer:)' in schema 'a' so that it selects fields of the declaring type that another source schema resolves.",
                 "code": "REQUIRE_INVALID_FIELDS",
                 "severity": "Error",
                 "coordinate": "Order.price(customer:)",

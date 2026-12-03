@@ -55,6 +55,7 @@ public sealed class QueryRootTypeInaccessibleRuleTests : RuleTestBase
                 """
                 {
                     "message": "The root query type in schema 'A' must be accessible.",
+                    "resolution": "Remove @inaccessible from the root query type in schema 'A'.",
                     "code": "QUERY_ROOT_TYPE_INACCESSIBLE",
                     "severity": "Error",
                     "coordinate": "Query",

@@ -52,6 +52,7 @@ public sealed class KeyInvalidArgumentsRuleTests : RuleTestBase
                 """
                 {
                     "message": "A @key directive on type 'User' in schema 'A' specifies invalid arguments. The argument 'limit' does not exist on field 'User.tags'.",
+                    "resolution": "Remove or correct the field arguments in the 'fields' argument of @key on type 'User' in schema 'A'.",
                     "code": "KEY_INVALID_ARGUMENTS",
                     "severity": "Error",
                     "coordinate": "User",
@@ -80,6 +81,7 @@ public sealed class KeyInvalidArgumentsRuleTests : RuleTestBase
                 """
                 {
                     "message": "A @key directive on type 'User' in schema 'A' specifies invalid arguments. The value provided for argument 'first' on field 'User.tags' is not compatible with the type 'Int'.",
+                    "resolution": "Remove or correct the field arguments in the 'fields' argument of @key on type 'User' in schema 'A'.",
                     "code": "KEY_INVALID_ARGUMENTS",
                     "severity": "Error",
                     "coordinate": "User",
@@ -108,6 +110,7 @@ public sealed class KeyInvalidArgumentsRuleTests : RuleTestBase
                 """
                 {
                     "message": "A @key directive on type 'User' in schema 'A' specifies invalid arguments. The required argument 'first' on field 'User.tags' was not provided.",
+                    "resolution": "Remove or correct the field arguments in the 'fields' argument of @key on type 'User' in schema 'A'.",
                     "code": "KEY_INVALID_ARGUMENTS",
                     "severity": "Error",
                     "coordinate": "User",
@@ -140,6 +143,7 @@ public sealed class KeyInvalidArgumentsRuleTests : RuleTestBase
                 """
                 {
                     "message": "A @key directive on type 'User' in schema 'A' specifies invalid arguments. The argument 'limit' does not exist on field 'UserInfo.tags'.",
+                    "resolution": "Remove or correct the field arguments in the 'fields' argument of @key on type 'User' in schema 'A'.",
                     "code": "KEY_INVALID_ARGUMENTS",
                     "severity": "Error",
                     "coordinate": "User",
@@ -168,6 +172,7 @@ public sealed class KeyInvalidArgumentsRuleTests : RuleTestBase
                 """
                 {
                     "message": "A @key directive on type 'User' in schema 'A' specifies invalid arguments. The value provided for argument 'first' on field 'User.tags' must be a constant value, not a variable.",
+                    "resolution": "Remove or correct the field arguments in the 'fields' argument of @key on type 'User' in schema 'A'.",
                     "code": "KEY_INVALID_ARGUMENTS",
                     "severity": "Error",
                     "coordinate": "User",
@@ -198,6 +203,7 @@ public sealed class KeyInvalidArgumentsRuleTests : RuleTestBase
                 """
                 {
                     "message": "A @key directive on type 'User' in schema 'A' specifies invalid arguments. The value provided for argument 'scope' on field 'User.id' must be a constant value, not a variable.",
+                    "resolution": "Remove or correct the field arguments in the 'fields' argument of @key on type 'User' in schema 'A'.",
                     "code": "KEY_INVALID_ARGUMENTS",
                     "severity": "Error",
                     "coordinate": "User",

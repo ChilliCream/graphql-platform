@@ -97,6 +97,7 @@ public sealed class InputFieldNotSharedRuleTests : RuleTestBase
                 """
                 {
                     "message": "The input field 'BookFilter.yearPublished' is not defined in schema 'A' and is removed from the composite schema.",
+                    "resolution": "Add the input field 'BookFilter.yearPublished' to schema 'A' to keep it in the composite schema.",
                     "code": "INPUT_FIELD_NOT_SHARED",
                     "severity": "Warning",
                     "coordinate": "BookFilter.yearPublished",
@@ -108,6 +109,7 @@ public sealed class InputFieldNotSharedRuleTests : RuleTestBase
                 """
                 {
                     "message": "The input field 'BookFilter.author' is not defined in schema 'B' and is removed from the composite schema.",
+                    "resolution": "Add the input field 'BookFilter.author' to schema 'B' to keep it in the composite schema.",
                     "code": "INPUT_FIELD_NOT_SHARED",
                     "severity": "Warning",
                     "coordinate": "BookFilter.author",

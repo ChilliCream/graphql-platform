@@ -42,6 +42,7 @@ public sealed class ProvidesInvalidSyntaxRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @provides directive on field 'User.address' in schema 'A' contains invalid syntax in the 'fields' argument.",
+                    "resolution": "Rewrite the 'fields' argument of @provides on 'User.address' in schema 'A' as a valid selection set, for example @provides(fields: \"name\").",
                     "code": "PROVIDES_INVALID_SYNTAX",
                     "severity": "Error",
                     "coordinate": "User.address",

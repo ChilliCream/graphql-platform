@@ -46,6 +46,7 @@ public sealed class IsInvalidSyntaxRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @is directive on argument 'Query.product(id:)' in schema 'A' contains invalid syntax in the 'field' argument.",
+                    "resolution": "Rewrite the 'field' argument of @is on 'Query.product(id:)' in schema 'A' as a valid field selection map, for example @is(field: \"id\").",
                     "code": "IS_INVALID_SYNTAX",
                     "severity": "Error",
                     "coordinate": "Query.product(id:)",

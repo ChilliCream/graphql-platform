@@ -53,6 +53,7 @@ public sealed class ProvidesInvalidFieldsTypeRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @provides directive on field 'Product.details' in schema 'A' must specify a string value for the 'fields' argument.",
+                    "resolution": "Pass the 'fields' argument of @provides on 'Product.details' in schema 'A' as a string, for example @provides(fields: \"name\").",
                     "code": "PROVIDES_INVALID_FIELDS_TYPE",
                     "severity": "Error",
                     "coordinate": "Product.details",

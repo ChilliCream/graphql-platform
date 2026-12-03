@@ -125,6 +125,7 @@ public sealed class InputFieldDefaultMismatchRuleTests : RuleTestBase
                 """
                 {
                     "message": "The default value '10' of input field 'BookFilter.minPageCount' in schema 'A' differs from the default value of '20' in schema 'B'.",
+                    "resolution": "Use the same default value for 'BookFilter.minPageCount' in schema 'A' and in schema 'B'.",
                     "code": "INPUT_FIELD_DEFAULT_MISMATCH",
                     "severity": "Error",
                     "coordinate": "BookFilter.minPageCount",
@@ -165,6 +166,7 @@ public sealed class InputFieldDefaultMismatchRuleTests : RuleTestBase
                 """
                 {
                     "message": "The default value '10' of input field 'BookFilter.minPageCount' in schema 'A' differs from the default value of '20' in schema 'C'.",
+                    "resolution": "Use the same default value for 'BookFilter.minPageCount' in schema 'A' and in schema 'C'.",
                     "code": "INPUT_FIELD_DEFAULT_MISMATCH",
                     "severity": "Error",
                     "coordinate": "BookFilter.minPageCount",
@@ -205,6 +207,7 @@ public sealed class InputFieldDefaultMismatchRuleTests : RuleTestBase
                 """
                 {
                     "message": "The default value '10' of input field 'BookFilter.minPageCount' in schema 'A' differs from the default value of '20' in schema 'B'.",
+                    "resolution": "Use the same default value for 'BookFilter.minPageCount' in schema 'A' and in schema 'B'.",
                     "code": "INPUT_FIELD_DEFAULT_MISMATCH",
                     "severity": "Error",
                     "coordinate": "BookFilter.minPageCount",
@@ -216,6 +219,7 @@ public sealed class InputFieldDefaultMismatchRuleTests : RuleTestBase
                 """
                 {
                     "message": "The default value '20' of input field 'BookFilter.minPageCount' in schema 'B' differs from the default value of '30' in schema 'C'.",
+                    "resolution": "Use the same default value for 'BookFilter.minPageCount' in schema 'B' and in schema 'C'.",
                     "code": "INPUT_FIELD_DEFAULT_MISMATCH",
                     "severity": "Error",
                     "coordinate": "BookFilter.minPageCount",

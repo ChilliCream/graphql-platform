@@ -88,6 +88,7 @@ public sealed class OutputFieldTypesMergeableRuleTests : RuleTestBase
                 """
                 {
                     "message": "The output field 'User.birthdate' has a different type shape in schema 'A' than it does in schema 'B'.",
+                    "resolution": "Change the type of 'User.birthdate' in schema 'A' (String!) or in schema 'B' (DateTime!) so that both source schemas declare the same type.",
                     "code": "OUTPUT_FIELD_TYPES_NOT_MERGEABLE",
                     "severity": "Error",
                     "coordinate": "User.birthdate",
@@ -126,6 +127,7 @@ public sealed class OutputFieldTypesMergeableRuleTests : RuleTestBase
                 """
                 {
                     "message": "The output field 'User.tags' has a different type shape in schema 'A' than it does in schema 'B'.",
+                    "resolution": "Change the type of 'User.tags' in schema 'A' ([Tag]) or in schema 'B' ([Tag]) so that both source schemas declare the same type.",
                     "code": "OUTPUT_FIELD_TYPES_NOT_MERGEABLE",
                     "severity": "Error",
                     "coordinate": "User.tags",
@@ -164,6 +166,7 @@ public sealed class OutputFieldTypesMergeableRuleTests : RuleTestBase
                 """
                 {
                     "message": "The output field 'User.birthdate' has a different type shape in schema 'A' than it does in schema 'B'.",
+                    "resolution": "Change the type of 'User.birthdate' in schema 'A' (String!) or in schema 'B' (DateTime!) so that both source schemas declare the same type.",
                     "code": "OUTPUT_FIELD_TYPES_NOT_MERGEABLE",
                     "severity": "Error",
                     "coordinate": "User.birthdate",
@@ -312,6 +315,7 @@ public sealed class OutputFieldTypesMergeableRuleTests : RuleTestBase
                 """
                 {
                     "message": "The output field 'Query.featured' has a different type shape in schema 'A' than it does in schema 'B'.",
+                    "resolution": "Change the type of 'Query.featured' in schema 'A' (FeaturedItem) or in schema 'B' (Review) so that both source schemas declare the same type.",
                     "code": "OUTPUT_FIELD_TYPES_NOT_MERGEABLE",
                     "severity": "Error",
                     "coordinate": "Query.featured",

@@ -49,6 +49,7 @@ public sealed class ContextNameInvalidRuleTests : RuleTestBase
                 """
                 {
                   "message": "The @context directive on type 'User' in schema 'A' has the invalid name 'user_context'. A context name must start with a letter and contain only letters and digits.",
+                  "resolution": "Rename the context of type 'User' in schema 'A' to a name that starts with a letter and contains only letters and digits, for example 'userContext'.",
                   "code": "CONTEXT_NAME_INVALID",
                   "severity": "Error",
                   "coordinate": "User",
@@ -80,6 +81,7 @@ public sealed class ContextNameInvalidRuleTests : RuleTestBase
                 """
                 {
                   "message": "The @context directive on type 'User' in schema 'A' has the invalid name '1user'. A context name must start with a letter and contain only letters and digits.",
+                  "resolution": "Rename the context of type 'User' in schema 'A' to a name that starts with a letter and contains only letters and digits, for example 'userContext'.",
                   "code": "CONTEXT_NAME_INVALID",
                   "severity": "Error",
                   "coordinate": "User",
@@ -111,6 +113,7 @@ public sealed class ContextNameInvalidRuleTests : RuleTestBase
                 """
                 {
                   "message": "The @context directive on type 'User' in schema 'A' has the invalid name ''. A context name must start with a letter and contain only letters and digits.",
+                  "resolution": "Rename the context of type 'User' in schema 'A' to a name that starts with a letter and contains only letters and digits, for example 'userContext'.",
                   "code": "CONTEXT_NAME_INVALID",
                   "severity": "Error",
                   "coordinate": "User",
@@ -149,6 +152,7 @@ public sealed class ContextNameInvalidRuleTests : RuleTestBase
                 """
                 {
                   "message": "The @context directive on type 'Media' in schema 'A' has the invalid name 'media-info'. A context name must start with a letter and contain only letters and digits.",
+                  "resolution": "Rename the context of type 'Media' in schema 'A' to a name that starts with a letter and contains only letters and digits, for example 'userContext'.",
                   "code": "CONTEXT_NAME_INVALID",
                   "severity": "Error",
                   "coordinate": "Media",
@@ -160,6 +164,7 @@ public sealed class ContextNameInvalidRuleTests : RuleTestBase
                 """
                 {
                   "message": "The @context directive on type 'Result' in schema 'A' has the invalid name '_result'. A context name must start with a letter and contain only letters and digits.",
+                  "resolution": "Rename the context of type 'Result' in schema 'A' to a name that starts with a letter and contains only letters and digits, for example 'userContext'.",
                   "code": "CONTEXT_NAME_INVALID",
                   "severity": "Error",
                   "coordinate": "Result",

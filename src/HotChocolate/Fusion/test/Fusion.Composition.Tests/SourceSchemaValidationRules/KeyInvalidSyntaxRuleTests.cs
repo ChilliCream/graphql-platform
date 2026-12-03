@@ -46,6 +46,7 @@ public sealed class KeyInvalidSyntaxRuleTests : RuleTestBase
                 """
                 {
                     "message": "A @key directive on type 'Product' in schema 'A' contains invalid syntax in the 'fields' argument.",
+                    "resolution": "Rewrite the 'fields' argument of @key on type 'Product' in schema 'A' as a valid selection set, for example @key(fields: \"id\").",
                     "code": "KEY_INVALID_SYNTAX",
                     "severity": "Error",
                     "coordinate": "Product",
