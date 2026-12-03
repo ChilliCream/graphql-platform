@@ -108,7 +108,10 @@ internal static partial class OperationPlanExecutor
 
             if (rootContext.TryCompleteInvalidRoot())
             {
-                return rootContext.Complete();
+                var result = rootContext.Complete();
+                executionCts.Dispose();
+                await rootContext.DisposeAsync();
+                return result;
             }
 
             switch (operationPlan.Operation.Definition.Operation)
