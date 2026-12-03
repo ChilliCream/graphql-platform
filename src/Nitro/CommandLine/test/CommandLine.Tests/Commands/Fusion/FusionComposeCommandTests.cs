@@ -558,7 +558,9 @@ public sealed class FusionComposeCommandTests(NitroCommandFixture fixture)
         result.AssertSuccess(
             """
             ⚠️ [WRN] The lookup field 'Query.userById' in schema 'Schema1' should return a nullable type. (LOOKUP_RETURNS_NON_NULLABLE_TYPE)
+               Fix: Change the return type of 'Query.userById' in schema 'Schema1' to a nullable type.
             ⚠️ [WRN] The lookup field 'Query.userById' in schema 'Schema2' should return a nullable type. (LOOKUP_RETURNS_NON_NULLABLE_TYPE)
+               Fix: Change the return type of 'Query.userById' in schema 'Schema2' to a nullable type.
 
             ✅ Composite schema written to '/path/to/archive-file.far'.
             """);
@@ -585,13 +587,17 @@ public sealed class FusionComposeCommandTests(NitroCommandFixture fixture)
         result.StdOut.MatchInlineSnapshot(
             """
             ⚠️ [WRN] The lookup field 'Query.userById' in schema 'Schema1' should return a nullable type. (LOOKUP_RETURNS_NON_NULLABLE_TYPE)
+               Fix: Change the return type of 'Query.userById' in schema 'Schema1' to a nullable type.
             ❌ [ERR] The @provides directive on field 'Query.userById' in schema 'Schema1' specifies an invalid field selection. (PROVIDES_INVALID_FIELDS)
                - The field 'username' does not exist on the type 'User'.
                - The field 'email' does not exist on the type 'User'.
+               Fix: Change the 'fields' argument of @provides on 'Query.userById' in schema 'Schema1' so that it selects fields that the return type defines.
             ⚠️ [WRN] The lookup field 'Query.userByUsername' in schema 'Schema2' should return a nullable type. (LOOKUP_RETURNS_NON_NULLABLE_TYPE)
+               Fix: Change the return type of 'Query.userByUsername' in schema 'Schema2' to a nullable type.
             ❌ [ERR] The @provides directive on field 'Query.userByUsername' in schema 'Schema2' specifies an invalid field selection. (PROVIDES_INVALID_FIELDS)
                - The field 'id' does not exist on the type 'User'.
                - The field 'email' does not exist on the type 'User'.
+               Fix: Change the 'fields' argument of @provides on 'Query.userByUsername' in schema 'Schema2' so that it selects fields that the return type defines.
             """);
         result.StdErr.MatchInlineSnapshot(
             """

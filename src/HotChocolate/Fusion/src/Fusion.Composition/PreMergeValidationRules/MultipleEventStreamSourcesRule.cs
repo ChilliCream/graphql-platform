@@ -44,6 +44,7 @@ internal sealed class MultipleEventStreamSourcesRule : IEventHandler<OutputField
                     OutputFieldTypesNotMergeable(
                         contributions[0].Field,
                         contributions[0].Schema,
+                        contributions[i].Field,
                         contributions[i].Schema));
                 return;
             }

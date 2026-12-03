@@ -93,20 +93,38 @@
   <data name="LogEntryHelper_AuthenticatedMismatch" xml:space="preserve">
     <value>The member '{0}' is marked with @authenticated in the source schemas {1} but not in the source schemas {2}. The composed member requires authentication.</value>
   </data>
+  <data name="LogEntryHelper_AuthenticatedMismatch_Resolution" xml:space="preserve">
+    <value>Add @authenticated to '{0}' in the source schemas {1} to make the requirement explicit.</value>
+  </data>
   <data name="LogEntryHelper_PolicyDirectiveArgumentInvalid" xml:space="preserve">
     <value>The '{1}' argument of the @{0} directive on '{2}' in schema '{3}' must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value {4}.</value>
+  </data>
+  <data name="LogEntryHelper_PolicyDirectiveArgumentInvalid_Resolution" xml:space="preserve">
+    <value>Pass a string such as "read", a list of alternatives such as ["read", "write"], or a list of groups such as [["read", "write"]] to the '{0}' argument.</value>
   </data>
   <data name="LogEntryHelper_PolicyGroupCountExceeded" xml:space="preserve">
     <value>The merged {0} requirement of '{1}' has {2} alternative groups, which exceeds the threshold of {3}.</value>
   </data>
+  <data name="LogEntryHelper_PolicyGroupCountExceeded_Resolution" xml:space="preserve">
+    <value>Reduce the number of alternative groups that the source schemas declare for the {0} requirement of '{1}'.</value>
+  </data>
   <data name="LogEntryHelper_PolicyInherited" xml:space="preserve">
     <value>The member '{0}' requires a policy through interface inheritance, but no source schema annotated it. The requirement comes from {1} in the source schemas {2}.</value>
+  </data>
+  <data name="LogEntryHelper_PolicyInherited_Resolution" xml:space="preserve">
+    <value>Annotate '{0}' with the inherited requirement to make the intent explicit, or review the requirement in the source schemas {1}.</value>
   </data>
   <data name="LogEntryHelper_PolicyOnInterfaceObject" xml:space="preserve">
     <value>The @interfaceObject type '{0}' in schema '{1}' cannot be annotated with @{2}. Annotate its fields instead.</value>
   </data>
+  <data name="LogEntryHelper_PolicyOnInterfaceObject_Resolution" xml:space="preserve">
+    <value>Move @{0} from the type '{1}' to its fields in schema '{2}'.</value>
+  </data>
   <data name="LogEntryHelper_PolicyTransitiveRequirementsMissing" xml:space="preserve">
     <value>The field '{0}' depends on '{1}' through '{2}' in schema '{3}', but does not declare all policy requirements of '{1}'. Not covered: {4}.</value>
+  </data>
+  <data name="LogEntryHelper_PolicyTransitiveRequirementsMissing_Resolution" xml:space="preserve">
+    <value>Declare the missing requirements on '{0}' in schema '{1}' so that they cover every requirement of '{2}'.</value>
   </data>
   <data name="SchemaHttpResponseReader_ResponseTooLarge" xml:space="preserve">
     <value>Source schema '{0}' returned a response larger than the maximum allowed size of {1} bytes.</value>
@@ -333,11 +351,20 @@
   <data name="LogEntryHelper_ContextNameInvalid" xml:space="preserve">
     <value>The @context directive on type '{0}' in schema '{1}' has the invalid name '{2}'. A context name must start with a letter and contain only letters and digits.</value>
   </data>
+  <data name="LogEntryHelper_ContextNameInvalid_Resolution" xml:space="preserve">
+    <value>Rename the context of type '{0}' in schema '{1}' to a name that starts with a letter and contains only letters and digits, for example 'userContext'.</value>
+  </data>
   <data name="LogEntryHelper_ContextOnInterfaceObject" xml:space="preserve">
     <value>The type '{0}' in schema '{1}' is annotated with @interfaceObject and must not be annotated with @context.</value>
   </data>
+  <data name="LogEntryHelper_ContextOnInterfaceObject_Resolution" xml:space="preserve">
+    <value>Remove @context from the type '{0}' in schema '{1}', or declare it on the interface '{0}' in the source schema that defines the interface.</value>
+  </data>
   <data name="LogEntryHelper_DisallowedInaccessibleBuiltInScalar" xml:space="preserve">
     <value>The built-in scalar type '{0}' in schema '{1}' is not accessible.</value>
+  </data>
+  <data name="LogEntryHelper_DisallowedInaccessible_Resolution" xml:space="preserve">
+    <value>Remove @inaccessible from '{0}' in schema '{1}'.</value>
   </data>
   <data name="LogEntryHelper_DisallowedInaccessibleIntrospectionType" xml:space="preserve">
     <value>The introspection type '{0}' in schema '{1}' is not accessible.</value>
@@ -354,128 +381,254 @@
   <data name="LogEntryHelper_EmptyMergedEnumType" xml:space="preserve">
     <value>The merged enum type '{0}' is empty.</value>
   </data>
+  <data name="LogEntryHelper_EmptyMergedEnumType_Resolution" xml:space="preserve">
+    <value>Make at least one value of the enum type '{0}' accessible, or remove the type from the source schemas.</value>
+  </data>
   <data name="LogEntryHelper_EmptyMergedInputObjectType" xml:space="preserve">
     <value>The merged input object type '{0}' is empty.</value>
+  </data>
+  <data name="LogEntryHelper_EmptyMergedInputObjectType_Resolution" xml:space="preserve">
+    <value>Make at least one field of the input object type '{0}' accessible, or remove the type from the source schemas.</value>
   </data>
   <data name="LogEntryHelper_EmptyMergedInterfaceType" xml:space="preserve">
     <value>The merged interface type '{0}' is empty.</value>
   </data>
+  <data name="LogEntryHelper_EmptyMergedInterfaceType_Resolution" xml:space="preserve">
+    <value>Make at least one field of the interface type '{0}' accessible, or remove the type from the source schemas.</value>
+  </data>
   <data name="LogEntryHelper_EmptyMergedObjectType" xml:space="preserve">
     <value>The merged object type '{0}' is empty.</value>
+  </data>
+  <data name="LogEntryHelper_EmptyMergedObjectType_Resolution" xml:space="preserve">
+    <value>Make at least one field of the object type '{0}' accessible, or remove the type from the source schemas.</value>
   </data>
   <data name="LogEntryHelper_EmptyMergedUnionType" xml:space="preserve">
     <value>The merged union type '{0}' is empty.</value>
   </data>
+  <data name="LogEntryHelper_EmptyMergedUnionType_Resolution" xml:space="preserve">
+    <value>Make at least one member type of the union type '{0}' accessible, or remove the type from the source schemas.</value>
+  </data>
   <data name="LogEntryHelper_EnumTypeDefaultValueInaccessible" xml:space="preserve">
     <value>The default value of '{0}' references the inaccessible enum value '{1}'.</value>
+  </data>
+  <data name="LogEntryHelper_EnumTypeDefaultValueInaccessible_Resolution" xml:space="preserve">
+    <value>Change the default value of '{0}' to an accessible enum value, or remove @inaccessible from '{1}'.</value>
   </data>
   <data name="LogEntryHelper_EnumValuesMismatch" xml:space="preserve">
     <value>The enum type '{0}' in schema '{1}' must define the value '{2}'.</value>
   </data>
+  <data name="LogEntryHelper_EnumValuesMismatch_Resolution" xml:space="preserve">
+    <value>Add the value '{0}' to the enum type '{1}' in schema '{2}', or remove it from the other source schemas, so that all of them define the same values.</value>
+  </data>
   <data name="LogEntryHelper_ExternalArgumentDefaultMismatch" xml:space="preserve">
     <value>The default value '{0}' of external argument '{1}' in schema '{2}' differs from the default value of '{3}' in schema '{4}'.</value>
+  </data>
+  <data name="LogEntryHelper_ExternalArgumentDefaultMismatch_Resolution" xml:space="preserve">
+    <value>Use the same default value for '{0}' in schema '{1}' and in schema '{2}'.</value>
   </data>
   <data name="LogEntryHelper_ExternalArgumentMissing" xml:space="preserve">
     <value>The external field '{0}' in schema '{1}' must define the argument '{2}'.</value>
   </data>
+  <data name="LogEntryHelper_ExternalArgumentMissing_Resolution" xml:space="preserve">
+    <value>Add the argument '{0}' to the external field '{1}' in schema '{2}', with the type that it has in the source schema that resolves the field.</value>
+  </data>
   <data name="LogEntryHelper_ExternalArgumentTypeMismatch" xml:space="preserve">
     <value>The argument '{0}' on external field '{1}' in schema '{2}' has a different type ({3}) than it does in schema '{4}' ({5}).</value>
+  </data>
+  <data name="LogEntryHelper_ExternalArgumentTypeMismatch_Resolution" xml:space="preserve">
+    <value>Change the type of the argument '{0}' on '{1}' in schema '{2}' to '{3}', the type that it has in schema '{4}'.</value>
   </data>
   <data name="LogEntryHelper_ExternalMissingOnBase" xml:space="preserve">
     <value>The external field '{0}' in schema '{1}' is not defined (non-external) in any other schema.</value>
   </data>
+  <data name="LogEntryHelper_ExternalMissingOnBase_Resolution" xml:space="preserve">
+    <value>Define '{0}' without @external in the source schema that resolves it, or remove @external from the field in schema '{1}' if that schema resolves it.</value>
+  </data>
   <data name="LogEntryHelper_ExternalOnInterface" xml:space="preserve">
     <value>The interface field '{0}' in schema '{1}' must not be marked as external.</value>
+  </data>
+  <data name="LogEntryHelper_ExternalOnInterface_Resolution" xml:space="preserve">
+    <value>Remove @external from the interface field '{0}' in schema '{1}'. To mark an implementation as external, apply @external to the field on the implementing object type.</value>
   </data>
   <data name="LogEntryHelper_ExternalOverrideCollision" xml:space="preserve">
     <value>The external field '{0}' in schema '{1}' must not be annotated with the @override directive.</value>
   </data>
+  <data name="LogEntryHelper_ExternalOverrideCollision_Resolution" xml:space="preserve">
+    <value>Keep only one of the two directives on '{0}' in schema '{1}': @external if another source schema resolves the field, @override if schema '{1}' takes it over.</value>
+  </data>
   <data name="LogEntryHelper_ExternalProvidesCollision" xml:space="preserve">
     <value>The external field '{0}' in schema '{1}' must not be annotated with the @provides directive.</value>
+  </data>
+  <data name="LogEntryHelper_ExternalProvidesCollision_Resolution" xml:space="preserve">
+    <value>Remove either @external or @provides from '{0}' in schema '{1}'.</value>
   </data>
   <data name="LogEntryHelper_ExternalRequireCollision" xml:space="preserve">
     <value>The external field '{0}' in schema '{1}' must not have arguments that are annotated with the @require directive.</value>
   </data>
+  <data name="LogEntryHelper_ExternalRequireCollision_Resolution" xml:space="preserve">
+    <value>Remove @require from the arguments of '{0}' in schema '{1}', or remove @external from the field if schema '{1}' resolves it.</value>
+  </data>
   <data name="LogEntryHelper_ExternalTypeMismatch" xml:space="preserve">
     <value>The external field '{0}' in schema '{1}' has a different type ({2}) than it does in schema '{3}' ({4}).</value>
+  </data>
+  <data name="LogEntryHelper_ExternalTypeMismatch_Resolution" xml:space="preserve">
+    <value>Change the type of '{0}' in schema '{1}' to '{2}', the type that it has in schema '{3}'.</value>
   </data>
   <data name="LogEntryHelper_ExternalUnused" xml:space="preserve">
     <value>The external field '{0}' in schema '{1}' is not referenced by a @provides directive in the schema.</value>
   </data>
+  <data name="LogEntryHelper_ExternalUnused_Resolution" xml:space="preserve">
+    <value>Remove the external field '{0}' from schema '{1}', or reference it from a @provides directive in that schema.</value>
+  </data>
   <data name="LogEntryHelper_EventCursorArgumentNotString" xml:space="preserve">
     <value>The @eventCursor argument '{0}' in schema '{1}' must be of type String.</value>
+  </data>
+  <data name="LogEntryHelper_EventCursorArgumentNotString_Resolution" xml:space="preserve">
+    <value>Change the type of the argument '{0}' in schema '{1}' to String.</value>
   </data>
   <data name="LogEntryHelper_EventCursorArgumentRequiresCursorField" xml:space="preserve">
     <value>The @eventCursor argument on field '{0}' in schema '{1}' requires an @eventCursor field on the event payload type.</value>
   </data>
+  <data name="LogEntryHelper_EventCursorArgumentRequiresCursorField_Resolution" xml:space="preserve">
+    <value>Mark a String field of the event payload type of '{0}' in schema '{1}' with @eventCursor, or remove @eventCursor from the argument.</value>
+  </data>
   <data name="LogEntryHelper_EventCursorFieldNotString" xml:space="preserve">
     <value>The @eventCursor field '{0}' in schema '{1}' must be of type String.</value>
+  </data>
+  <data name="LogEntryHelper_EventCursorFieldNotString_Resolution" xml:space="preserve">
+    <value>Change the type of the field '{0}' in schema '{1}' to String.</value>
   </data>
   <data name="LogEntryHelper_EventCursorMarkerOnNonSubscriptionField" xml:space="preserve">
     <value>The @eventCursor marker '{0}' in schema '{1}' must be reachable from an @eventStream subscription field.</value>
   </data>
+  <data name="LogEntryHelper_EventCursorMarkerOnNonSubscriptionField_Resolution" xml:space="preserve">
+    <value>Remove @eventCursor from '{0}' in schema '{1}', or use it only on an argument or a payload field of a subscription field that is marked with @eventStream.</value>
+  </data>
   <data name="LogEntryHelper_FieldArgumentTypesNotMergeable" xml:space="preserve">
     <value>The argument '{0}' has a different type shape in schema '{1}' than it does in schema '{2}'.</value>
+  </data>
+  <data name="LogEntryHelper_FieldArgumentTypesNotMergeable_Resolution" xml:space="preserve">
+    <value>Declare the argument '{0}' with the same type in schema '{1}' and in schema '{2}'.</value>
   </data>
   <data name="LogEntryHelper_FieldArgumentNotShared" xml:space="preserve">
     <value>The argument '{0}' is not defined in schema '{1}' and is removed from the composite schema.</value>
   </data>
+  <data name="LogEntryHelper_FieldArgumentNotShared_Resolution" xml:space="preserve">
+    <value>Add the argument '{0}' to the field in schema '{1}' to keep it in the composite schema.</value>
+  </data>
   <data name="LogEntryHelper_FieldWithMissingRequiredArgument" xml:space="preserve">
     <value>The argument '{0}' must be defined as required in schema '{1}'. Arguments marked with @require are treated as non-required.</value>
+  </data>
+  <data name="LogEntryHelper_FieldWithMissingRequiredArgument_Resolution" xml:space="preserve">
+    <value>Add the argument '{0}' to the field in schema '{1}', or make it optional in the source schemas that require it.</value>
   </data>
   <data name="LogEntryHelper_ImplementedByInaccessible" xml:space="preserve">
     <value>The field '{0}' implementing interface field '{1}' is inaccessible in the composed schema.</value>
   </data>
+  <data name="LogEntryHelper_ImplementedByInaccessible_Resolution" xml:space="preserve">
+    <value>Remove @inaccessible from '{0}', or mark the interface field '{1}' as @inaccessible as well.</value>
+  </data>
   <data name="LogEntryHelper_InputFieldDefaultMismatch" xml:space="preserve">
     <value>The default value '{0}' of input field '{1}' in schema '{2}' differs from the default value of '{3}' in schema '{4}'.</value>
+  </data>
+  <data name="LogEntryHelper_InputFieldDefaultMismatch_Resolution" xml:space="preserve">
+    <value>Use the same default value for '{0}' in schema '{1}' and in schema '{2}'.</value>
   </data>
   <data name="LogEntryHelper_InputFieldNotShared" xml:space="preserve">
     <value>The input field '{0}' is not defined in schema '{1}' and is removed from the composite schema.</value>
   </data>
+  <data name="LogEntryHelper_InputFieldNotShared_Resolution" xml:space="preserve">
+    <value>Add the input field '{0}' to schema '{1}' to keep it in the composite schema.</value>
+  </data>
   <data name="LogEntryHelper_InputFieldTypesNotMergeable" xml:space="preserve">
     <value>The input field '{0}' has a different type shape in schema '{1}' than it does in schema '{2}'.</value>
+  </data>
+  <data name="LogEntryHelper_InputFieldTypesNotMergeable_Resolution" xml:space="preserve">
+    <value>Declare the input field '{0}' with the same type in schema '{1}' and in schema '{2}'.</value>
   </data>
   <data name="LogEntryHelper_InputWithMissingRequiredFields" xml:space="preserve">
     <value>The input type '{0}' in schema '{1}' must define the required field '{2}'.</value>
   </data>
+  <data name="LogEntryHelper_InputWithMissingRequiredFields_Resolution" xml:space="preserve">
+    <value>Add the field '{0}' to the input type '{1}' in schema '{2}', with the type that it has in the other source schemas.</value>
+  </data>
   <data name="LogEntryHelper_ImplementWithoutDefault" xml:space="preserve">
     <value>The field '{0}' is marked with @implement in schema '{1}', but no applicable default implementation exists for it.</value>
+  </data>
+  <data name="LogEntryHelper_ImplementWithoutDefault_Resolution" xml:space="preserve">
+    <value>Remove @implement from '{0}' in schema '{1}', or contribute a default for the field through an @interfaceObject type.</value>
   </data>
   <data name="LogEntryHelper_InterfaceFieldNoImplementation" xml:space="preserve">
     <value>The merged object type '{0}' must implement the field '{1}' on interface '{2}'.</value>
   </data>
+  <data name="LogEntryHelper_InterfaceFieldNoImplementation_Resolution" xml:space="preserve">
+    <value>Add the field '{0}' to the object type '{1}' in a source schema, or remove '{2}' from the interfaces that '{1}' implements.</value>
+  </data>
   <data name="LogEntryHelper_InterfaceObjectFieldRequiresImplement" xml:space="preserve">
     <value>The field '{0}' provided by schema '{1}' replaces the default implementation contributed to interface '{2}'. Mark it with @implement to keep this implementation, or remove it to adopt the default.</value>
+  </data>
+  <data name="LogEntryHelper_InterfaceObjectFieldRequiresImplement_Resolution" xml:space="preserve">
+    <value>Add @implement to '{0}' in schema '{1}' to keep its own implementation, or remove the field to use the default.</value>
   </data>
   <data name="LogEntryHelper_InterfaceObjectKeyMismatch" xml:space="preserve">
     <value>The @interfaceObject stand-in '{0}' in schema '{1}' declares the key '{2}', which does not match any key declared on the interface it stands in for.</value>
   </data>
+  <data name="LogEntryHelper_InterfaceObjectKeyMismatch_Resolution" xml:space="preserve">
+    <value>Change the key of '{0}' in schema '{1}' to a key that the interface '{0}' declares.</value>
+  </data>
   <data name="LogEntryHelper_InterfaceObjectKeyMissing" xml:space="preserve">
     <value>The @interfaceObject stand-in '{0}' in schema '{1}' must declare at least one @key directive.</value>
+  </data>
+  <data name="LogEntryHelper_InterfaceObjectKeyMissing_Resolution" xml:space="preserve">
+    <value>Add a @key to '{0}' in schema '{1}' that matches a key of the interface '{0}'.</value>
   </data>
   <data name="LogEntryHelper_InterfaceObjectNoInterface" xml:space="preserve">
     <value>The type '{0}' is declared as an @interfaceObject stand-in, but no source schema defines '{0}' as an interface.</value>
   </data>
+  <data name="LogEntryHelper_InterfaceObjectNoInterface_Resolution" xml:space="preserve">
+    <value>Define '{0}' as an interface in a source schema, or remove @interfaceObject from the type '{0}'.</value>
+  </data>
   <data name="LogEntryHelper_InvalidFieldSharing" xml:space="preserve">
     <value>The field '{0}' in schema '{1}' must be shareable.</value>
+  </data>
+  <data name="LogEntryHelper_InvalidFieldSharing_Resolution" xml:space="preserve">
+    <value>Add @shareable to '{0}', or to its type, in every source schema that defines the field. If only one source schema should resolve the field, remove it from the other source schemas.</value>
   </data>
   <data name="LogEntryHelper_InvalidProjectedFieldSharing" xml:space="preserve">
     <value>The default field '{0}' on type '{1}' is contributed by unrelated interfaces {2}; every contributing @interfaceObject declaration must be marked @shareable.</value>
   </data>
+  <data name="LogEntryHelper_InvalidProjectedFieldSharing_Resolution" xml:space="preserve">
+    <value>Mark the field '{0}' as @shareable on every @interfaceObject type that contributes it, or remove the default from all but one interface.</value>
+  </data>
   <data name="LogEntryHelper_InvalidCostPlanCacheSizeSetting" xml:space="preserve">
     <value>The 'costPlanCacheSize' composition setting must be a positive integer ({0}).</value>
+  </data>
+  <data name="LogEntryHelper_InvalidCostPlanCacheSizeSetting_Resolution" xml:space="preserve">
+    <value>Set 'costPlanCacheSize' in the composition settings to a positive integer.</value>
   </data>
   <data name="LogEntryHelper_InvalidMaxFieldCostSetting" xml:space="preserve">
     <value>The 'maxFieldCost' composition setting must be a non-negative finite number ({0}).</value>
   </data>
+  <data name="LogEntryHelper_InvalidMaxFieldCostSetting_Resolution" xml:space="preserve">
+    <value>Set 'maxFieldCost' in the composition settings to a non-negative finite number.</value>
+  </data>
   <data name="LogEntryHelper_InvalidMaxResponseSizeSetting" xml:space="preserve">
     <value>The 'maxResponseSize' composition setting must be a non-negative finite number ({0}).</value>
+  </data>
+  <data name="LogEntryHelper_InvalidMaxResponseSizeSetting_Resolution" xml:space="preserve">
+    <value>Set 'maxResponseSize' in the composition settings to a non-negative finite number.</value>
   </data>
   <data name="LogEntryHelper_InvalidMaxTypeCostSetting" xml:space="preserve">
     <value>The 'maxTypeCost' composition setting must be a non-negative finite number ({0}).</value>
   </data>
+  <data name="LogEntryHelper_InvalidMaxTypeCostSetting_Resolution" xml:space="preserve">
+    <value>Set 'maxTypeCost' in the composition settings to a non-negative finite number.</value>
+  </data>
   <data name="LogEntryHelper_InvalidDefaultListSizeSettingRange" xml:space="preserve">
     <value>The 'defaultListSize' composition setting must be a non-negative integer no larger than 2147483647 ({0}).</value>
+  </data>
+  <data name="LogEntryHelper_InvalidDefaultListSizeSetting_Resolution" xml:space="preserve">
+    <value>Set 'defaultListSize' in the composition settings to an integer between 0 and 2147483647.</value>
   </data>
   <data name="LogEntryHelper_InvalidDefaultListSizeSettingType" xml:space="preserve">
     <value>The 'defaultListSize' composition setting must be an integer ({0}).</value>
@@ -483,173 +636,344 @@
   <data name="LogEntryHelper_InvalidGraphQL" xml:space="preserve">
     <value>Invalid GraphQL in source schema. Exception message: {0}.</value>
   </data>
+  <data name="LogEntryHelper_InvalidGraphQL_Resolution" xml:space="preserve">
+    <value>Fix the GraphQL syntax error in the SDL of schema '{0}'.</value>
+  </data>
   <data name="LogEntryHelper_InvalidGraphQLInExtensions" xml:space="preserve">
     <value>Invalid GraphQL in source schema extensions. Exception message: {0}.</value>
+  </data>
+  <data name="LogEntryHelper_InvalidGraphQLInExtensions_Resolution" xml:space="preserve">
+    <value>Fix the GraphQL syntax error in the schema extensions of schema '{0}'.</value>
   </data>
   <data name="LogEntryHelper_InvalidListSizeArgumentNegativeValue" xml:space="preserve">
     <value>The argument '{0}' of the @listSize directive on field '{1}' in schema '{2}' must not be negative ({3}).</value>
   </data>
+  <data name="LogEntryHelper_InvalidListSizeArgumentNegativeValue_Resolution" xml:space="preserve">
+    <value>Set the argument '{0}' of @listSize on '{1}' in schema '{2}' to zero or a positive integer.</value>
+  </data>
   <data name="LogEntryHelper_InvalidListSizeArgumentType" xml:space="preserve">
     <value>The argument '{0}' of the @listSize directive on field '{1}' in schema '{2}' has an invalid value ({3}).</value>
+  </data>
+  <data name="LogEntryHelper_InvalidListSizeArgumentType_Resolution" xml:space="preserve">
+    <value>Pass a value of the declared type to the argument '{0}' of @listSize on '{1}' in schema '{2}'.</value>
   </data>
   <data name="LogEntryHelper_InvalidMergedGraphQL" xml:space="preserve">
     <value>In the composed schema: {0}</value>
   </data>
+  <data name="LogEntryHelper_InvalidMergedGraphQL_Resolution" xml:space="preserve">
+    <value>Change the source schemas so that the merged types, default values and deprecations agree.</value>
+  </data>
   <data name="LogEntryHelper_InvalidShareableUsage" xml:space="preserve">
     <value>The field '{0}' in schema '{1}' must not be marked as shareable.</value>
+  </data>
+  <data name="LogEntryHelper_InvalidShareableUsage_Resolution" xml:space="preserve">
+    <value>Remove @shareable from '{0}' in schema '{1}'. Only fields of object types can be shareable.</value>
   </data>
   <data name="LogEntryHelper_MultipleEventStreamSources" xml:space="preserve">
     <value>The shareable subscription field '{0}' in schema '{1}' must declare the same @eventStream source in every source schema.</value>
   </data>
+  <data name="LogEntryHelper_MultipleEventStreamSources_Resolution" xml:space="preserve">
+    <value>Use the same @eventStream source for '{0}' in every source schema that defines the field.</value>
+  </data>
   <data name="LogEntryHelper_MultipleCursorArguments" xml:space="preserve">
     <value>The @eventStream field '{0}' in schema '{1}' must not declare more than one @eventCursor argument.</value>
+  </data>
+  <data name="LogEntryHelper_MultipleCursorArguments_Resolution" xml:space="preserve">
+    <value>Keep @eventCursor on one argument of '{0}' in schema '{1}' and remove it from the others.</value>
   </data>
   <data name="LogEntryHelper_EventStreamTopicsEmpty" xml:space="preserve">
     <value>The @eventStream directive on field '{0}' in schema '{1}' must not declare an empty list of topics. Omit the 'topics' argument to derive topics automatically.</value>
   </data>
+  <data name="LogEntryHelper_EventStreamTopicsEmpty_Resolution" xml:space="preserve">
+    <value>Add at least one topic to the 'topics' argument of @eventStream on '{0}' in schema '{1}', or omit the argument to derive the topics.</value>
+  </data>
   <data name="LogEntryHelper_EventStreamMessageAbstractTypeRequiresTypeName" xml:space="preserve">
     <value>The @eventStream directive on field '{0}' in schema '{1}' selects an abstract type but its message does not include '__typename' at that level, which is required to resolve the concrete type at runtime.</value>
+  </data>
+  <data name="LogEntryHelper_EventStreamMessageAbstractTypeRequiresTypeName_Resolution" xml:space="preserve">
+    <value>Add '__typename' to the message selection of @eventStream on '{0}' in schema '{1}', at the level that selects the abstract type.</value>
   </data>
   <data name="LogEntryHelper_MultipleCursorFields" xml:space="preserve">
     <value>The @eventStream field '{0}' in schema '{1}' must not declare more than one @eventCursor field on its return type.</value>
   </data>
+  <data name="LogEntryHelper_MultipleCursorFields_Resolution" xml:space="preserve">
+    <value>Keep @eventCursor on one field of the return type of '{0}' in schema '{1}' and remove it from the others.</value>
+  </data>
   <data name="LogEntryHelper_IsFieldsHasContextPath" xml:space="preserve">
     <value>The @is directive on argument '{0}' in schema '{1}' contains a context path. A context path is only allowed in the 'field' argument of the @require directive.</value>
+  </data>
+  <data name="LogEntryHelper_IsFieldsHasContextPath_Resolution" xml:space="preserve">
+    <value>Remove the context path from the 'field' argument of @is on '{0}' in schema '{1}', or read the value with @require instead.</value>
   </data>
   <data name="LogEntryHelper_IsInvalidFields" xml:space="preserve">
     <value>The @is directive on argument '{0}' in schema '{1}' specifies an invalid field selection against the composed schema.</value>
   </data>
+  <data name="LogEntryHelper_IsInvalidFields_Resolution" xml:space="preserve">
+    <value>Change the 'field' argument of @is on '{0}' in schema '{1}' so that it selects fields that the returned type defines.</value>
+  </data>
   <data name="LogEntryHelper_IsInvalidFieldType" xml:space="preserve">
     <value>The @is directive on argument '{0}' in schema '{1}' must specify a string value for the 'field' argument.</value>
+  </data>
+  <data name="LogEntryHelper_IsInvalidFieldType_Resolution" xml:space="preserve">
+    <value>Pass the 'field' argument of @is on '{0}' in schema '{1}' as a string, for example @is(field: "id").</value>
   </data>
   <data name="LogEntryHelper_IsInvalidSyntax" xml:space="preserve">
     <value>The @is directive on argument '{0}' in schema '{1}' contains invalid syntax in the 'field' argument.</value>
   </data>
+  <data name="LogEntryHelper_IsInvalidSyntax_Resolution" xml:space="preserve">
+    <value>Rewrite the 'field' argument of @is on '{0}' in schema '{1}' as a valid field selection map, for example @is(field: "id").</value>
+  </data>
   <data name="LogEntryHelper_IsInvalidUsage" xml:space="preserve">
     <value>The @is directive on argument '{0}' in schema '{1}' is invalid because the declaring field is not a lookup field.</value>
+  </data>
+  <data name="LogEntryHelper_IsInvalidUsage_Resolution" xml:space="preserve">
+    <value>Mark the field that declares '{0}' in schema '{1}' with @lookup, or remove @is from the argument.</value>
   </data>
   <data name="LogEntryHelper_KeyDirectiveInFieldsArgument" xml:space="preserve">
     <value>A @key directive on type '{0}' in schema '{1}' references field '{2}', which must not include directive applications.</value>
   </data>
+  <data name="LogEntryHelper_KeyDirectiveInFieldsArgument_Resolution" xml:space="preserve">
+    <value>Remove the directive applications from the 'fields' argument of @key on type '{0}' in schema '{1}'.</value>
+  </data>
   <data name="LogEntryHelper_KeyFieldsSelectInvalidType" xml:space="preserve">
     <value>A @key directive on type '{0}' in schema '{1}' references field '{2}', which must not be a list, interface, or union type.</value>
+  </data>
+  <data name="LogEntryHelper_KeyFieldsSelectInvalidType_Resolution" xml:space="preserve">
+    <value>Remove '{0}' from the 'fields' argument of @key on type '{1}' in schema '{2}', or select a scalar, enum or object field instead.</value>
   </data>
   <data name="LogEntryHelper_KeyInvalidArguments" xml:space="preserve">
     <value>A @key directive on type '{0}' in schema '{1}' specifies invalid arguments. {2}</value>
   </data>
+  <data name="LogEntryHelper_KeyInvalidArguments_Resolution" xml:space="preserve">
+    <value>Remove or correct the field arguments in the 'fields' argument of @key on type '{0}' in schema '{1}'.</value>
+  </data>
   <data name="LogEntryHelper_KeyInvalidFields" xml:space="preserve">
     <value>A @key directive on type '{0}' in schema '{1}' specifies an invalid field selection against the composed schema.</value>
+  </data>
+  <data name="LogEntryHelper_KeyInvalidFields_Resolution" xml:space="preserve">
+    <value>Add the missing fields to type '{0}' in schema '{1}', or change the 'fields' argument of @key so that it selects fields that the type defines.</value>
   </data>
   <data name="LogEntryHelper_KeyInvalidFieldsType" xml:space="preserve">
     <value>A @key directive on type '{0}' in schema '{1}' must specify a string value for the 'fields' argument.</value>
   </data>
+  <data name="LogEntryHelper_KeyInvalidFieldsType_Resolution" xml:space="preserve">
+    <value>Pass the 'fields' argument of @key on type '{0}' in schema '{1}' as a string, for example @key(fields: "id").</value>
+  </data>
   <data name="LogEntryHelper_KeyInvalidSyntax" xml:space="preserve">
     <value>A @key directive on type '{0}' in schema '{1}' contains invalid syntax in the 'fields' argument.</value>
+  </data>
+  <data name="LogEntryHelper_KeyInvalidSyntax_Resolution" xml:space="preserve">
+    <value>Rewrite the 'fields' argument of @key on type '{0}' in schema '{1}' as a valid selection set, for example @key(fields: "id").</value>
   </data>
   <data name="LogEntryHelper_LookupMustHaveArguments" xml:space="preserve">
     <value>The lookup field '{0}' in schema '{1}' must declare at least one argument.</value>
   </data>
+  <data name="LogEntryHelper_LookupMustHaveArguments_Resolution" xml:space="preserve">
+    <value>Add an argument for the key of the returned entity to '{0}' in schema '{1}', or remove @lookup from the field.</value>
+  </data>
   <data name="LogEntryHelper_LookupReturnsList" xml:space="preserve">
     <value>The lookup field '{0}' in schema '{1}' must not return a list.</value>
+  </data>
+  <data name="LogEntryHelper_LookupReturnsList_Resolution" xml:space="preserve">
+    <value>Change '{0}' in schema '{1}' to return a single nullable entity, or remove @lookup from the field.</value>
   </data>
   <data name="LogEntryHelper_LookupReturnsNonNullableType" xml:space="preserve">
     <value>The lookup field '{0}' in schema '{1}' should return a nullable type.</value>
   </data>
+  <data name="LogEntryHelper_LookupReturnsNonNullableType_Resolution" xml:space="preserve">
+    <value>Change the return type of '{0}' in schema '{1}' to a nullable type.</value>
+  </data>
   <data name="LogEntryHelper_NonNullInputFieldIsInaccessible" xml:space="preserve">
     <value>The non-null input field '{0}' in schema '{1}' must be accessible in the composed schema.</value>
+  </data>
+  <data name="LogEntryHelper_NonNullInputFieldIsInaccessible_Resolution" xml:space="preserve">
+    <value>Remove @inaccessible from '{0}' in schema '{1}', or make the input field nullable.</value>
   </data>
   <data name="LogEntryHelper_NoQueries" xml:space="preserve">
     <value>The merged query type has no accessible fields.</value>
   </data>
+  <data name="LogEntryHelper_NoQueries_Resolution" xml:space="preserve">
+    <value>Add at least one accessible field to the Query type of a source schema, or remove @inaccessible from the query fields that clients should see.</value>
+  </data>
   <data name="LogEntryHelper_OptInFeatureStabilityMismatch" xml:space="preserve">
     <value>The opt-in feature '{0}' has a different stability in schema '{1}' ({2}) than it does in schema '{3}' ({4}).</value>
+  </data>
+  <data name="LogEntryHelper_OptInFeatureStabilityMismatch_Resolution" xml:space="preserve">
+    <value>Declare the opt-in feature '{0}' with the same stability in schema '{1}' and in schema '{2}'.</value>
   </data>
   <data name="LogEntryHelper_OutputFieldTypesNotMergeable" xml:space="preserve">
     <value>The output field '{0}' has a different type shape in schema '{1}' than it does in schema '{2}'.</value>
   </data>
+  <data name="LogEntryHelper_OutputFieldTypesNotMergeable_Resolution" xml:space="preserve">
+    <value>Change the type of '{0}' in schema '{1}' ({2}) or in schema '{3}' ({4}) so that both source schemas declare the same type.</value>
+  </data>
   <data name="LogEntryHelper_OverrideFromSelf" xml:space="preserve">
     <value>The @override directive on field '{0}' in schema '{1}' must not reference the same schema.</value>
+  </data>
+  <data name="LogEntryHelper_OverrideFromSelf_Resolution" xml:space="preserve">
+    <value>Set the 'from' argument of @override on '{0}' in schema '{1}' to the name of the source schema that the field moves from, or remove @override.</value>
   </data>
   <data name="LogEntryHelper_OverrideOnInterface" xml:space="preserve">
     <value>The interface field '{0}' in schema '{1}' must not be annotated with the @override directive.</value>
   </data>
+  <data name="LogEntryHelper_OverrideOnInterface_Resolution" xml:space="preserve">
+    <value>Remove @override from the interface field '{0}' in schema '{1}' and apply it to the field on the implementing object types instead.</value>
+  </data>
   <data name="LogEntryHelper_ProvidesDirectiveInFieldsArgument" xml:space="preserve">
     <value>The @provides directive on field '{0}' in schema '{1}' references field '{2}', which must not include directive applications.</value>
+  </data>
+  <data name="LogEntryHelper_ProvidesDirectiveInFieldsArgument_Resolution" xml:space="preserve">
+    <value>Remove the directive applications from the 'fields' argument of @provides on '{0}' in schema '{1}'.</value>
   </data>
   <data name="LogEntryHelper_ProvidesFieldsHasArguments" xml:space="preserve">
     <value>The @provides directive on field '{0}' in schema '{1}' references field '{2}', which must not have arguments.</value>
   </data>
+  <data name="LogEntryHelper_ProvidesFieldsHasArguments_Resolution" xml:space="preserve">
+    <value>Remove '{0}' from the 'fields' argument of @provides on '{1}' in schema '{2}', or select a field without arguments.</value>
+  </data>
   <data name="LogEntryHelper_ProvidesFieldsMissingExternal" xml:space="preserve">
     <value>The @provides directive on field '{0}' in schema '{1}' references field '{2}', which must be marked as external.</value>
+  </data>
+  <data name="LogEntryHelper_ProvidesFieldsMissingExternal_Resolution" xml:space="preserve">
+    <value>Mark '{0}' as @external in schema '{1}', or remove it from the 'fields' argument of @provides on '{2}'.</value>
   </data>
   <data name="LogEntryHelper_ProvidesInvalidFields" xml:space="preserve">
     <value>The @provides directive on field '{0}' in schema '{1}' specifies an invalid field selection.</value>
   </data>
+  <data name="LogEntryHelper_ProvidesInvalidFields_Resolution" xml:space="preserve">
+    <value>Change the 'fields' argument of @provides on '{0}' in schema '{1}' so that it selects fields that the return type defines.</value>
+  </data>
   <data name="LogEntryHelper_ProvidesInvalidFieldsType" xml:space="preserve">
     <value>The @provides directive on field '{0}' in schema '{1}' must specify a string value for the 'fields' argument.</value>
+  </data>
+  <data name="LogEntryHelper_ProvidesInvalidFieldsType_Resolution" xml:space="preserve">
+    <value>Pass the 'fields' argument of @provides on '{0}' in schema '{1}' as a string, for example @provides(fields: "name").</value>
   </data>
   <data name="LogEntryHelper_ProvidesInvalidSyntax" xml:space="preserve">
     <value>The @provides directive on field '{0}' in schema '{1}' contains invalid syntax in the 'fields' argument.</value>
   </data>
+  <data name="LogEntryHelper_ProvidesInvalidSyntax_Resolution" xml:space="preserve">
+    <value>Rewrite the 'fields' argument of @provides on '{0}' in schema '{1}' as a valid selection set, for example @provides(fields: "name").</value>
+  </data>
   <data name="LogEntryHelper_ProvidesOnNonCompositeField" xml:space="preserve">
     <value>The field '{0}' in schema '{1}' includes a @provides directive, but does not return a composite type.</value>
+  </data>
+  <data name="LogEntryHelper_ProvidesOnNonCompositeField_Resolution" xml:space="preserve">
+    <value>Remove @provides from '{0}' in schema '{1}', or change the field to return an object, interface or union type.</value>
   </data>
   <data name="LogEntryHelper_EventStreamMessageInvalidFields" xml:space="preserve">
     <value>The @eventStream directive on field '{0}' in schema '{1}' specifies an invalid message selection.</value>
   </data>
+  <data name="LogEntryHelper_EventStreamMessageInvalidFields_Resolution" xml:space="preserve">
+    <value>Correct the message selection of @eventStream on '{0}' in schema '{1}' so that every selected field exists.</value>
+  </data>
   <data name="LogEntryHelper_QueryRootTypeInaccessible" xml:space="preserve">
     <value>The root query type in schema '{0}' must be accessible.</value>
+  </data>
+  <data name="LogEntryHelper_QueryRootTypeInaccessible_Resolution" xml:space="preserve">
+    <value>Remove @inaccessible from the root query type in schema '{0}'.</value>
   </data>
   <data name="LogEntryHelper_ReferenceToDeprecatedType" xml:space="preserve">
     <value>The merged field '{0}' in type '{1}' cannot reference the deprecated type '{2}'. Either deprecate the field or change its return type.</value>
   </data>
+  <data name="LogEntryHelper_ReferenceToDeprecatedType_Resolution" xml:space="preserve">
+    <value>Deprecate the field '{0}.{1}' as well, or change its return type to a type that is not deprecated.</value>
+  </data>
   <data name="LogEntryHelper_ReferenceToInaccessibleTypeFromFieldArgument" xml:space="preserve">
     <value>The merged field argument '{0}' on field '{1}' cannot reference the inaccessible type '{2}'.</value>
+  </data>
+  <data name="LogEntryHelper_ReferenceToInaccessibleTypeFromFieldArgument_Resolution" xml:space="preserve">
+    <value>Remove @inaccessible from the type '{0}', or change the type of the argument '{1}' on '{2}' to an accessible type.</value>
   </data>
   <data name="LogEntryHelper_ReferenceToInaccessibleTypeFromInputField" xml:space="preserve">
     <value>The merged input field '{0}' in type '{1}' cannot reference the inaccessible type '{2}'.</value>
   </data>
+  <data name="LogEntryHelper_ReferenceToInaccessibleTypeFromInputField_Resolution" xml:space="preserve">
+    <value>Remove @inaccessible from the type '{0}', or change the type of the input field '{1}.{2}' to an accessible type.</value>
+  </data>
   <data name="LogEntryHelper_ReferenceToInaccessibleTypeFromOutputField" xml:space="preserve">
     <value>The merged output field '{0}' in type '{1}' cannot reference the inaccessible type '{2}'.</value>
+  </data>
+  <data name="LogEntryHelper_ReferenceToInaccessibleTypeFromOutputField_Resolution" xml:space="preserve">
+    <value>Remove @inaccessible from the type '{0}', or mark the field '{1}.{2}' as @inaccessible as well.</value>
   </data>
   <data name="LogEntryHelper_ReferenceToInternalType" xml:space="preserve">
     <value>The merged field '{0}' in type '{1}' cannot reference the internal type '{2}'.</value>
   </data>
+  <data name="LogEntryHelper_ReferenceToInternalType_Resolution" xml:space="preserve">
+    <value>Mark the field '{0}.{1}' as @internal as well, or change its return type to a type that is not internal.</value>
+  </data>
   <data name="LogEntryHelper_RequireContextDefaultValue" xml:space="preserve">
     <value>The argument '{0}' in schema '{1}' reads from a context and must not have a default value.</value>
+  </data>
+  <data name="LogEntryHelper_RequireContextDefaultValue_Resolution" xml:space="preserve">
+    <value>Remove the default value from the argument '{0}' in schema '{1}'.</value>
   </data>
   <data name="LogEntryHelper_RequireContextNotSet" xml:space="preserve">
     <value>The @require directive on argument '{0}' in schema '{1}' references the context '{2}', which is not set by any type in the schema.</value>
   </data>
+  <data name="LogEntryHelper_RequireContextNotSet_Resolution" xml:space="preserve">
+    <value>Add @context(name: "{0}") to the type in schema '{1}' that provides the value, or correct the context name in @require on '{2}'.</value>
+  </data>
   <data name="LogEntryHelper_RequireContextOnInterface" xml:space="preserve">
     <value>The @require directive on argument '{0}' in schema '{1}' contains a context path, which is not allowed on an interface field or on a field that implements an interface field.</value>
+  </data>
+  <data name="LogEntryHelper_RequireContextOnInterface_Resolution" xml:space="preserve">
+    <value>Remove the context path from @require on '{0}' in schema '{1}', or move the requirement to a field that is not part of an interface.</value>
   </data>
   <data name="LogEntryHelper_RequireInvalidFields" xml:space="preserve">
     <value>The @require directive on argument '{0}' in schema '{1}' specifies an invalid field selection against the composed schema.</value>
   </data>
+  <data name="LogEntryHelper_RequireInvalidFields_Resolution" xml:space="preserve">
+    <value>Change the 'field' argument of @require on '{0}' in schema '{1}' so that it selects fields of the declaring type that another source schema resolves.</value>
+  </data>
   <data name="LogEntryHelper_RequireInvalidFieldType" xml:space="preserve">
     <value>The @require directive on argument '{0}' in schema '{1}' must specify a string value for the 'field' argument.</value>
+  </data>
+  <data name="LogEntryHelper_RequireInvalidFieldType_Resolution" xml:space="preserve">
+    <value>Pass the 'field' argument of @require on '{0}' in schema '{1}' as a string, for example @require(field: "id").</value>
   </data>
   <data name="LogEntryHelper_RequireInvalidSyntax" xml:space="preserve">
     <value>The @require directive on argument '{0}' in schema '{1}' contains invalid syntax in the 'field' argument.</value>
   </data>
+  <data name="LogEntryHelper_RequireInvalidSyntax_Resolution" xml:space="preserve">
+    <value>Rewrite the 'field' argument of @require on '{0}' in schema '{1}' as a valid field selection map, for example @require(field: "id").</value>
+  </data>
   <data name="LogEntryHelper_RootMutationUsed" xml:space="preserve">
     <value>The root mutation type in schema '{0}' must be named 'Mutation'.</value>
+  </data>
+  <data name="LogEntryHelper_RootMutationUsed_Resolution" xml:space="preserve">
+    <value>Rename the root mutation type in schema '{0}' to 'Mutation'. No other type may use that name.</value>
   </data>
   <data name="LogEntryHelper_RootQueryUsed" xml:space="preserve">
     <value>The root query type in schema '{0}' must be named 'Query'.</value>
   </data>
+  <data name="LogEntryHelper_RootQueryUsed_Resolution" xml:space="preserve">
+    <value>Rename the root query type in schema '{0}' to 'Query'. No other type may use that name.</value>
+  </data>
   <data name="LogEntryHelper_RootSubscriptionUsed" xml:space="preserve">
     <value>The root subscription type in schema '{0}' must be named 'Subscription'.</value>
+  </data>
+  <data name="LogEntryHelper_RootSubscriptionUsed_Resolution" xml:space="preserve">
+    <value>Rename the root subscription type in schema '{0}' to 'Subscription'. No other type may use that name.</value>
   </data>
   <data name="LogEntryHelper_SpecifiedByUrlMismatch" xml:space="preserve">
     <value>The scalar type '{0}' has a different specified-by URL in schema '{1}' ({2}) than it does in schema '{3}' ({4}).</value>
   </data>
+  <data name="LogEntryHelper_SpecifiedByUrlMismatch_Resolution" xml:space="preserve">
+    <value>Use the same @specifiedBy URL for the scalar type '{0}' in schema '{1}' and in schema '{2}'.</value>
+  </data>
   <data name="LogEntryHelper_TypeKindMismatch" xml:space="preserve">
     <value>The type '{0}' has a different kind in schema '{1}' ({2}) than it does in schema '{3}' ({4}).</value>
   </data>
+  <data name="LogEntryHelper_TypeKindMismatch_Resolution" xml:space="preserve">
+    <value>Define '{0}' with the same kind in schema '{1}' and in schema '{2}', or rename the type in one of them.</value>
+  </data>
   <data name="LogEntryHelper_UnreachableSourceField" xml:space="preserve">
     <value>The field '{0}' in schema '{1}' cannot be resolved, because the type '{2}' is not reachable from the root types of schema '{1}' and no other schema resolves the field.</value>
+  </data>
+  <data name="LogEntryHelper_UnreachableSourceField_Resolution" xml:space="preserve">
+    <value>Add a lookup or a field that returns '{0}' to schema '{1}', or remove '{2}' from that schema.</value>
   </data>
   <data name="LookupMutableDirectiveDefinition_Description" xml:space="preserve">
     <value>The @lookup directive is used within a source schema to specify output fields that can be used by the distributed GraphQL executor to resolve an entity by a stable key.</value>
@@ -753,11 +1077,20 @@
   <data name="SatisfiabilityValidator_InterfaceObjectNoCoveringLookup" xml:space="preserve">
     <value>The query path '{0}' cannot be satisfied: values of '{1}' produced by source schema '{2}' are opaque, and no source schema provides a lookup for '{1}' that covers the possible type(s) {3} introduced by source schema(s) {4}.</value>
   </data>
+  <data name="SatisfiabilityValidator_InterfaceObjectNoCoveringLookup_Resolution" xml:space="preserve">
+    <value>Add a lookup for '{0}' that returns the possible type(s) {1} to a source schema that defines them.</value>
+  </data>
   <data name="SatisfiabilityValidator_InterfaceObjectNoLookup" xml:space="preserve">
     <value>Source schema '{0}' contributes fields to '{1}' but provides no lookup to resolve them.</value>
   </data>
+  <data name="SatisfiabilityValidator_InterfaceObjectNoLookup_Resolution" xml:space="preserve">
+    <value>Add a lookup for '{0}' to source schema '{1}'.</value>
+  </data>
   <data name="SatisfiabilityValidator_NodeTypeHasNoNodeLookup" xml:space="preserve">
     <value>Type '{0}' implements the 'Node' interface, but no source schema provides a non-internal 'Query.node&lt;Node&gt;' lookup field for this type.</value>
+  </data>
+  <data name="SatisfiabilityValidator_NodeTypeHasNoNodeLookup_Resolution" xml:space="preserve">
+    <value>Add a non-internal 'node(id: ID!): Node' lookup field to the Query type of a source schema that can resolve '{0}'.</value>
   </data>
   <data name="SatisfiabilityValidator_NoLookupForRequiringField" xml:space="preserve">
     <value>The field '{0}' in schema '{1}' requires data from another schema, but schema '{1}' has no lookup for type '{2}' that could resolve the field once the required data has been fetched.</value>
@@ -770,6 +1103,9 @@
   </data>
   <data name="SatisfiabilityValidator_UnableToAccessField" xml:space="preserve">
     <value>Unable to access the field '{0}'.</value>
+  </data>
+  <data name="SatisfiabilityValidator_UnableToAccessField_Resolution" xml:space="preserve">
+    <value>Add a lookup for the type that declares '{0}' to the source schema that defines the field, or align the keys of that type across the source schemas. The nested entries name the step that failed.</value>
   </data>
   <data name="SatisfiabilityValidator_UnableToAccessFieldOnPath" xml:space="preserve">
     <value>Unable to access the field '{0}' on path '{1}'.</value>
@@ -797,5 +1133,8 @@
   </data>
   <data name="LogEntryHelper_InputWithMissingOneOf" xml:space="preserve">
     <value>The input type '{0}' in schema '{1}' must be annotated with the '@oneOf` directive, since the same type has been annotated with it in schema '{2}'.</value>
+  </data>
+  <data name="LogEntryHelper_InputWithMissingOneOf_Resolution" xml:space="preserve">
+    <value>Add @oneOf to the input type '{0}' in schema '{1}', or remove it from the input type in schema '{2}'.</value>
   </data>
 </root>
