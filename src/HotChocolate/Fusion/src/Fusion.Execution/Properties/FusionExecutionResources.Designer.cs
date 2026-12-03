@@ -405,6 +405,12 @@ namespace HotChocolate.Fusion.Properties {
             }
         }
 
+        internal static string ErrorHelper_InvalidSourceValue {
+            get {
+                return ResourceManager.GetString("ErrorHelper_InvalidSourceValue", resourceCulture);
+            }
+        }
+
         internal static string ErrorHelper_AuthorizationFailed {
             get {
                 return ResourceManager.GetString("ErrorHelper_AuthorizationFailed", resourceCulture);
