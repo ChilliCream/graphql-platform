@@ -751,6 +751,7 @@ internal static class LogEntryHelper
     public static LogEntry FieldArgumentTypesNotMergeable(
         MutableInputFieldDefinition argument,
         MutableSchemaDefinition schemaA,
+        MutableInputFieldDefinition otherArgument,
         MutableSchemaDefinition schemaB)
     {
         return LogEntryBuilder.New()
@@ -767,7 +768,9 @@ internal static class LogEntryHelper
                 LogEntryHelper_FieldArgumentTypesNotMergeable_Resolution,
                 argument.Coordinate,
                 schemaA.Name,
-                schemaB.Name)
+                argument.Type.ToTypeNode().ToString(indented: false),
+                schemaB.Name,
+                otherArgument.Type.ToTypeNode().ToString(indented: false))
             .Build();
     }
 
@@ -896,6 +899,7 @@ internal static class LogEntryHelper
     public static LogEntry InputFieldTypesNotMergeable(
         MutableInputFieldDefinition field,
         MutableSchemaDefinition schemaA,
+        MutableInputFieldDefinition otherField,
         MutableSchemaDefinition schemaB)
     {
         return LogEntryBuilder.New()
@@ -912,7 +916,9 @@ internal static class LogEntryHelper
                 LogEntryHelper_InputFieldTypesNotMergeable_Resolution,
                 field.Coordinate,
                 schemaA.Name,
-                schemaB.Name)
+                field.Type.ToTypeNode().ToString(indented: false),
+                schemaB.Name,
+                otherField.Type.ToTypeNode().ToString(indented: false))
             .Build();
     }
 

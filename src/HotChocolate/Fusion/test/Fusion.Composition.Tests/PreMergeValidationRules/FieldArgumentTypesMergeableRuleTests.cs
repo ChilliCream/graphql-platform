@@ -1,3 +1,6 @@
+using HotChocolate.Fusion.Logging;
+using static HotChocolate.Fusion.CompositionTestHelper;
+
 namespace HotChocolate.Fusion.PreMergeValidationRules;
 
 public sealed class FieldArgumentTypesMergeableRuleTests : RuleTestBase
@@ -163,7 +166,7 @@ public sealed class FieldArgumentTypesMergeableRuleTests : RuleTestBase
                 """
                 {
                     "message": "The argument 'User.field(argument:)' has a different type shape in schema 'A' than it does in schema 'B'.",
-                    "resolution": "Declare the argument 'User.field(argument:)' with the same type in schema 'A' and in schema 'B'.",
+                    "resolution": "Change the type of the argument 'User.field(argument:)' in schema 'A' (String!) or in schema 'B' (DateTime) so that both source schemas declare the same type.",
                     "code": "FIELD_ARGUMENT_TYPES_NOT_MERGEABLE",
                     "severity": "Error",
                     "coordinate": "User.field(argument:)",
@@ -196,7 +199,7 @@ public sealed class FieldArgumentTypesMergeableRuleTests : RuleTestBase
                 """
                 {
                     "message": "The argument 'User.field(argument:)' has a different type shape in schema 'A' than it does in schema 'B'.",
-                    "resolution": "Declare the argument 'User.field(argument:)' with the same type in schema 'A' and in schema 'B'.",
+                    "resolution": "Change the type of the argument 'User.field(argument:)' in schema 'A' ([String]) or in schema 'B' ([DateTime]) so that both source schemas declare the same type.",
                     "code": "FIELD_ARGUMENT_TYPES_NOT_MERGEABLE",
                     "severity": "Error",
                     "coordinate": "User.field(argument:)",
@@ -234,7 +237,7 @@ public sealed class FieldArgumentTypesMergeableRuleTests : RuleTestBase
                 """
                 {
                     "message": "The argument 'User.field(argument:)' has a different type shape in schema 'A' than it does in schema 'B'.",
-                    "resolution": "Declare the argument 'User.field(argument:)' with the same type in schema 'A' and in schema 'B'.",
+                    "resolution": "Change the type of the argument 'User.field(argument:)' in schema 'A' ([String]) or in schema 'B' ([DateTime]) so that both source schemas declare the same type.",
                     "code": "FIELD_ARGUMENT_TYPES_NOT_MERGEABLE",
                     "severity": "Error",
                     "coordinate": "User.field(argument:)",
@@ -246,7 +249,7 @@ public sealed class FieldArgumentTypesMergeableRuleTests : RuleTestBase
                 """
                 {
                     "message": "The argument 'User.field(argument:)' has a different type shape in schema 'B' than it does in schema 'C'.",
-                    "resolution": "Declare the argument 'User.field(argument:)' with the same type in schema 'B' and in schema 'C'.",
+                    "resolution": "Change the type of the argument 'User.field(argument:)' in schema 'B' ([DateTime]) or in schema 'C' ([Int]) so that both source schemas declare the same type.",
                     "code": "FIELD_ARGUMENT_TYPES_NOT_MERGEABLE",
                     "severity": "Error",
                     "coordinate": "User.field(argument:)",
@@ -256,5 +259,36 @@ public sealed class FieldArgumentTypesMergeableRuleTests : RuleTestBase
                 }
                 """
             ]);
+    }
+
+    [Fact]
+    public void Validate_Should_NameBothTypes_When_ArgumentTypesAreNotMergeable()
+    {
+        // arrange
+        var schemas = CreateSchemaDefinitions(
+        [
+            """
+            type User {
+                field(argument: [String!]): String
+            }
+            """,
+            """
+            type User {
+                field(argument: Int): String
+            }
+            """
+        ]);
+        var log = new CompositionLog();
+        var validator = new PreMergeValidator(schemas, [Rule], log);
+
+        // act
+        validator.Validate();
+
+        // assert
+        var entry = Assert.Single(log);
+        Assert.Equal(
+            "Change the type of the argument 'User.field(argument:)' in schema 'A' ([String!]) "
+            + "or in schema 'B' (Int) so that both source schemas declare the same type.",
+            entry.Resolution);
     }
 }
