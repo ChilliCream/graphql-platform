@@ -198,6 +198,9 @@
   <data name="ErrorHelper_SharedRuntimeTypeMismatch" xml:space="preserve">
     <value>Cannot merge shared results with different runtime types.</value>
   </data>
+  <data name="ErrorHelper_InvalidSourceValue" xml:space="preserve">
+    <value>The source schema returned a value that is not valid for the type '{0}'.</value>
+  </data>
   <data name="ErrorHelper_AuthorizationFailed" xml:space="preserve">
     <value>The authorization of the request could not be evaluated.</value>
   </data>

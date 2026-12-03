@@ -7,6 +7,7 @@ using HotChocolate.Execution.Relay;
 using HotChocolate.Fusion.Execution.CostAnalysis;
 using HotChocolate.Fusion.Policies;
 using HotChocolate.Fusion.Properties;
+using HotChocolate.Types;
 
 namespace HotChocolate.Fusion.Execution;
 
@@ -184,6 +185,14 @@ internal static class ErrorHelper
     public static IError SharedRuntimeTypeMismatch(Path path)
         => ErrorBuilder.New()
             .SetMessage(FusionExecutionResources.ErrorHelper_SharedRuntimeTypeMismatch)
+            .SetPath(path)
+            .Build();
+
+    public static IError InvalidSourceValue(Path path, IType type)
+        => ErrorBuilder.New()
+            .SetMessage(string.Format(
+                FusionExecutionResources.ErrorHelper_InvalidSourceValue,
+                type.Print()))
             .SetPath(path)
             .Build();
 

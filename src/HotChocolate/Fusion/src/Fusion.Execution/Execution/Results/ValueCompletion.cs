@@ -164,7 +164,9 @@ internal sealed class ValueCompletion
                 var propertyValueSnapshot = property.Value.CreateSnapshot();
                 var propertyValueKind = propertyValueSnapshot.ValueKind;
 
-                if (errorTrie is null && propertyValueKind.IsScalarValue())
+                if (errorTrie is null
+                    && propertyValueKind.IsScalarValue()
+                    && selection.UnwrappedKind is TypeKind.Scalar or TypeKind.Enum)
                 {
                     if (propertyValueKind is JsonValueKind.String && selection.IsEnumValue)
                     {
@@ -235,7 +237,9 @@ internal sealed class ValueCompletion
                 // Fast path: when there are no errors and the source value is a
                 // scalar (string, number, bool) we can set it directly without
                 // going through the full TryCompleteValue type-dispatch chain.
-                if (errorTrie is null && propertyValueKind.IsScalarValue())
+                if (errorTrie is null
+                    && propertyValueKind.IsScalarValue()
+                    && selection.UnwrappedKind is TypeKind.Scalar or TypeKind.Enum)
                 {
                     if (propertyValueKind is JsonValueKind.String && selection.IsEnumValue)
                     {
@@ -1052,7 +1056,22 @@ internal sealed class ValueCompletion
             AddFieldError(fieldError, target);
         }
 
-        switch (selection.UnwrappedKind)
+        var unwrappedKind = selection.UnwrappedKind;
+
+        if (!IsValidSourceValueKind(unwrappedKind, sourceValueKind))
+        {
+            ReportInvalidSourceValue(target, selection.Type);
+
+            if (selection.IsNonNull && _propagateNullValues)
+            {
+                return false;
+            }
+
+            target.SetNullValue();
+            return true;
+        }
+
+        switch (unwrappedKind)
         {
             case TypeKind.List:
                 // The element shape of the first list level is precomputed on the
@@ -1296,6 +1315,20 @@ internal sealed class ValueCompletion
             }
 
             var targetElement = targetEnumerator.Current;
+
+            if (!IsValidSourceValueKind(elementTypeKind, elementValueKind))
+            {
+                ReportInvalidSourceValue(targetElement, elementType);
+
+                if (isNonNull)
+                {
+                    return TryCompleteNullContainer(target);
+                }
+
+                targetElement.SetNullValue();
+                goto TryCompleteList_MoveNext;
+            }
+
             bool completed;
 
             switch (elementTypeKind)
@@ -1674,7 +1707,8 @@ TryCompleteList_MoveNext:
                 // Fast path: when there are no errors and the source value is a
                 // scalar (string, number, bool) we can set it directly without
                 // going through the full TryCompleteValue type-dispatch chain.
-                if (propertyValueKind.IsScalarValue())
+                if (propertyValueKind.IsScalarValue()
+                    && selection.UnwrappedKind is TypeKind.Scalar or TypeKind.Enum)
                 {
                     if (propertyValueKind is JsonValueKind.String && selection.IsEnumValue)
                     {
@@ -1820,7 +1854,9 @@ TryCompleteList_MoveNext:
             var propertyValueSnapshot = property.Value.CreateSnapshot();
             var propertyValueKind = propertyValueSnapshot.ValueKind;
 
-            if (errorTrie is null && propertyValueKind.IsScalarValue())
+            if (errorTrie is null
+                && propertyValueKind.IsScalarValue()
+                && selection.UnwrappedKind is TypeKind.Scalar or TypeKind.Enum)
             {
                 if (propertyValueKind is JsonValueKind.String && selection.IsEnumValue)
                 {
@@ -1990,6 +2026,31 @@ TryCompleteList_MoveNext:
         => abstractType is FusionUnionTypeDefinition unionType
             ? unionType.Types.ContainsName(objectType.Name, allowInaccessibleTypes: true)
             : abstractType.IsAssignableFrom(objectType);
+
+    /// <summary>
+    /// Determines whether a source value of kind <paramref name="valueKind"/> can be completed
+    /// at a position of kind <paramref name="typeKind"/>. Lists require an array, and objects,
+    /// interfaces and unions require an object. Other kinds accept every value.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool IsValidSourceValueKind(TypeKind typeKind, JsonValueKind valueKind)
+        => typeKind switch
+        {
+            TypeKind.List => valueKind is JsonValueKind.Array,
+            TypeKind.Object or TypeKind.Interface or TypeKind.Union => valueKind is JsonValueKind.Object,
+            _ => true
+        };
+
+    /// <summary>
+    /// Adds the error for a value at <paramref name="target"/> that is not valid for
+    /// <paramref name="type"/>.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void ReportInvalidSourceValue(CompositeResultElement target, IType type)
+    {
+        var error = ErrorHelper.InvalidSourceValue(target.CompactPath.ToPath(target.Operation), type);
+        _store.AddError(_errorHandler.Handle(error));
+    }
 
     /// <summary>
     /// Adds the error for a shared value at <paramref name="target"/> whose sources name
