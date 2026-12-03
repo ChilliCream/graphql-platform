@@ -997,7 +997,8 @@ internal sealed class ValueCompletion
         }
 
         // An error on a field that still has a value is forwarded without nulling the value.
-        if (errorTrie?.Error is { } fieldError)
+        // The error of an internal field is dropped, as the client does not see that field.
+        if (errorTrie?.Error is { } fieldError && !selection.IsInternal)
         {
             AddFieldError(fieldError, target);
         }
@@ -1066,15 +1067,18 @@ internal sealed class ValueCompletion
     {
         if (selection.IsNonNull)
         {
+            // The client does not see an internal field, so its failure is reported at the object
+            // that owns it, which is the position the client sees fail.
+            var errorTarget = selection.IsInternal ? target.Parent : target;
+            var path = errorTarget.CompactPath.ToPath(errorTarget.Operation);
+
             IError error;
             if (errorTrie?.FindFirstError() is { } errorFromPath)
             {
-                var path = target.CompactPath.ToPath(target.Operation);
                 error = errorFromPath.WithPath(path);
             }
             else
             {
-                var path = target.CompactPath.ToPath(target.Operation);
                 error = ErrorBuilder.New()
                     .SetMessage(FusionExecutionResources.ErrorHelper_NonNullViolation)
                     .SetCode(ErrorCodes.Execution.NonNullViolation)
@@ -1108,7 +1112,10 @@ internal sealed class ValueCompletion
         // or with a path below it.
         if (errorTrie?.FindFirstError() is { } nullErrorFromPath)
         {
-            ForwardError(nullErrorFromPath, target.Path);
+            if (!selection.IsInternal)
+            {
+                ForwardError(nullErrorFromPath, target.Path);
+            }
 
             if (sourceValueKind is JsonValueKind.Null)
             {
