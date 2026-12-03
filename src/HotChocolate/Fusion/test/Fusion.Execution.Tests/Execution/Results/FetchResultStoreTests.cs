@@ -867,12 +867,18 @@ public sealed class FetchResultStoreTests : FusionTestBase
     }
 
     [Theory]
-    [InlineData("RED", """{"color":"RED","broken":null}""", 1)]
-    [InlineData("YELLOW", """{"color":null,"broken":null}""", 2)]
+    [InlineData(
+        "RED",
+        """{"color":"RED","broken":null}""",
+        new[] { "boom at broken" })]
+    [InlineData(
+        "YELLOW",
+        """{"color":null,"broken":null}""",
+        new[] { "The source schema returned a value that is not valid for the type 'Color'. at color", "boom at broken" })]
     public void AddPartialResults_Should_CompleteEnumOnSlowPath_When_ErrorTrieIsPresent(
         string enumValue,
         string expected,
-        int expectedErrorCount)
+        string[] expectedErrors)
     {
         // arrange
         // the error trie disables the scalar fast path, so enums complete on the slow path
@@ -919,9 +925,7 @@ public sealed class FetchResultStoreTests : FusionTestBase
         // assert
         Assert.True(added);
         Assert.Equal(expected, RenderData(store));
-        Assert.NotNull(store.Errors);
-        Assert.Equal(expectedErrorCount, store.Errors.Count);
-        Assert.Equal("boom", store.Errors.Last().Message);
+        Assert.Equal(expectedErrors, store.Errors!.Select(e => $"{e.Message} at {e.Path?.Print()}"));
     }
 
     [Fact]
