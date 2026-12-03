@@ -55,7 +55,10 @@ jobs:
         id: check-library
         run: |
           changes=$(git diff --name-only HEAD~1 HEAD -- ':!./website')
-          if [[ -n "$changes" ]]; then
+          # The composition error pages are composed by the Fusion composition tests.
+          error_page_changes=$(git diff --name-only HEAD~1 HEAD -- ./website/content/docs/fusion/composition-errors)
+
+          if [[ -n "$changes" ]] || [[ -n "$error_page_changes" ]]; then
             echo "library_changes=true" >> $GITHUB_OUTPUT
           else
             echo "library_changes=false" >> $GITHUB_OUTPUT
