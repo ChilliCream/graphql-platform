@@ -17,6 +17,7 @@ public sealed partial class CompositeResultDocument
         internal const int SelectionAndFlagsOffset = 4;
         internal const int SizeOffset = 8;
         internal const int LocationOrRowsOffset = 12;
+        internal const int LocationMask = 0x1FFFFFFF;
         internal const int SourceAndTypeOffset = 16;
 
         // Bit layout of _selectionAndFlags, low to high: OperationReferenceId,
@@ -222,7 +223,8 @@ public sealed partial class CompositeResultDocument
     {
         None = 0,
         SelectionSet = 1,
-        Selection = 2
+        Selection = 2,
+        NumericId = 3
     }
 
     [Flags]

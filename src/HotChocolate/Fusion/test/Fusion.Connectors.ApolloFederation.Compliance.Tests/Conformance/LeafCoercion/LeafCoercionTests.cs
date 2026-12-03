@@ -1,3 +1,4 @@
+using System.Text.Json;
 using HotChocolate.Execution;
 
 namespace HotChocolate.Fusion.Conformance.LeafCoercion;
@@ -37,6 +38,7 @@ public sealed class LeafCoercionTests
           namesStrict: [String!]
           flag: Boolean
           code: ID
+          codes: [ID]
           shade: Shade
           strict: Strict
         }
@@ -871,7 +873,7 @@ public sealed class LeafCoercionTests
     }
 
     [Fact]
-    public async Task IdNumber_Should_KeepNumber_When_SourceReturnsIntegralNumberForId()
+    public async Task IdNumber_Should_SerializeString_When_SourceReturnsIntegralNumberForId()
     {
         // arrange
         const string catalogReply =
@@ -920,12 +922,130 @@ public sealed class LeafCoercionTests
               "data": {
                 "idNumber": {
                   "label": "idNumber",
-                  "code": 7,
+                  "code": "7",
                   "strict": {
-                    "code": 7
+                    "code": "7"
                   }
                 },
                 "alive": "yes"
+              }
+            }
+            """);
+    }
+
+    [Fact]
+    public async Task IdList_Should_SerializeCanonicalDigits_When_SourceUsesDifferentIntegralSpellings()
+    {
+        // arrange
+        const string catalogReply =
+            """
+            {"data":{"idNumber":{"codes":[-12,7.0,7e0,0.07e2,700e-2,7e2,-0.00,9007199254740993,"007",7.5,true]}}}
+            """;
+
+        await using var gateway = await FusionGatewayBuilder.ComposeAsync(
+            ("catalog", () => ScriptedSubgraph.BuildAsync(
+                "catalog",
+                CatalogSdl,
+                _ => ScriptedReply.Json(catalogReply))));
+
+        // act
+        var result = await gateway.Executor.ExecuteAsync(
+            OperationRequestBuilder.New().SetDocument("{ idNumber { codes } }").Build(),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "The source schema returned a value that is not valid for the type 'ID'.",
+                  "path": [
+                    "idNumber",
+                    "codes",
+                    9
+                  ]
+                },
+                {
+                  "message": "The source schema returned a value that is not valid for the type 'ID'.",
+                  "path": [
+                    "idNumber",
+                    "codes",
+                    10
+                  ]
+                }
+              ],
+              "data": {
+                "idNumber": {
+                  "codes": [
+                    "-12",
+                    "7",
+                    "7",
+                    "7",
+                    "7",
+                    "700",
+                    "0",
+                    "9007199254740993",
+                    "007",
+                    null,
+                    null
+                  ]
+                }
+              }
+            }
+            """);
+    }
+
+    [Fact]
+    public async Task IdKey_Should_SendOneStringRepresentation_When_SourceReturnsEquivalentIds()
+    {
+        // arrange
+        const string catalogReply =
+            """
+            {"data":{"numeric":{"id":7.0},"text":{"id":"7"}}}
+            """;
+        JsonElement? variables = null;
+        var lookupCount = 0;
+
+        await using var gateway = await FusionGatewayBuilder.ComposeAsync(
+            ("catalog", () => ScriptedSubgraph.BuildAsync(
+                "catalog",
+                CatalogSdl,
+                _ => ScriptedReply.Json(catalogReply))),
+            ("pricing", () => ScriptedSubgraph.BuildAsync(
+                "pricing",
+                PricingSdl,
+                request =>
+                {
+                    Interlocked.Increment(ref lookupCount);
+                    variables = request.Variables;
+                    return ScriptedReply.Json("""{"data":{"_entities":[{"price":42}]}}""");
+                })));
+
+        // act
+        var result = await gateway.Executor.ExecuteAsync(
+            OperationRequestBuilder.New()
+                .SetDocument("{ numeric: idNumber { id price } text: idNumber { id price } }")
+                .Build(),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal(1, lookupCount);
+        var representationVariable = Assert.Single(variables!.Value.EnumerateObject());
+        var representation = Assert.Single(representationVariable.Value.EnumerateArray());
+        Assert.Equal("7", representation.GetProperty("id").GetString());
+        result.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "numeric": {
+                  "id": "7",
+                  "price": 42
+                },
+                "text": {
+                  "id": "7",
+                  "price": 42
+                }
               }
             }
             """);
