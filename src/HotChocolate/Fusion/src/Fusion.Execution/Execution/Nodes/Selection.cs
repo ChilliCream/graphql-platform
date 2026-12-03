@@ -678,7 +678,7 @@ public sealed class Selection : ISelection
                 ancestor = ancestor.Parent;
             }
 
-        nextItem:
+nextItem:
             ;
         }
 
