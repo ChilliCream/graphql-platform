@@ -1,10 +1,12 @@
+using System.Collections.Frozen;
+
 namespace HotChocolate.Fusion.Logging;
 
 internal static class LogEntryDocumentation
 {
     private const string BaseUrl = "https://chillicream.com/docs/fusion/";
 
-    private static readonly Dictionary<string, string> s_conceptPaths = new()
+    private static readonly FrozenDictionary<string, string> s_conceptPaths = new Dictionary<string, string>
     {
         [LogEntryCodes.AuthenticatedMismatch] = "authentication-and-authorization#authorization",
         [LogEntryCodes.PolicyDirectiveArgumentInvalid] = "authentication-and-authorization#authorization",
@@ -123,7 +125,14 @@ internal static class LogEntryDocumentation
         [LogEntryCodes.MultipleCursorArguments] = "subscriptions",
         [LogEntryCodes.MultipleCursorFields] = "subscriptions",
         [LogEntryCodes.MultipleEventStreamSources] = "subscriptions"
-    };
+    }.ToFrozenDictionary();
+
+    private static readonly FrozenDictionary<string, (string DocumentationUrl, string ConceptUrl)> s_urls =
+        s_conceptPaths.ToFrozenDictionary(
+            entry => entry.Key,
+            entry => (
+                $"{BaseUrl}composition-errors/{entry.Key.ToLowerInvariant().Replace('_', '-')}",
+                BaseUrl + entry.Value));
 
     internal static IReadOnlyDictionary<string, string> ConceptPaths => s_conceptPaths;
 
@@ -132,14 +141,12 @@ internal static class LogEntryDocumentation
     /// composition code.
     /// </summary>
     public static string? GetDocumentationUrl(string code)
-        => s_conceptPaths.ContainsKey(code)
-            ? $"{BaseUrl}composition-errors/{code.ToLowerInvariant().Replace('_', '-')}"
-            : null;
+        => s_urls.TryGetValue(code, out var urls) ? urls.DocumentationUrl : null;
 
     /// <summary>
     /// Gets the URL of the docs for the concept behind the composition code, or <c>null</c> when the
     /// code is not a composition code.
     /// </summary>
     public static string? GetConceptUrl(string code)
-        => s_conceptPaths.TryGetValue(code, out var path) ? BaseUrl + path : null;
+        => s_urls.TryGetValue(code, out var urls) ? urls.ConceptUrl : null;
 }

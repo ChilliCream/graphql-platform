@@ -1,10 +1,9 @@
 using System.Reflection;
-using System.Text.RegularExpressions;
 using HotChocolate.Fusion.Logging;
 
 namespace HotChocolate.Fusion.Docs;
 
-public sealed partial class LogEntryDocumentationTests
+public sealed class LogEntryDocumentationTests
 {
     [Fact]
     public void ConceptUrl_Should_BeMappedForEveryLogEntryCode()
@@ -85,11 +84,6 @@ public sealed partial class LogEntryDocumentationTests
         }
 
         return parts.Length == 1
-            || File.ReadLines(file)
-                .Select(line => HeadingPattern().Match(line))
-                .Any(match => match.Success && FusionDocs.Slugify(match.Groups[1].Value) == parts[1]);
+            || FusionDocs.GetHeadingAnchors(File.ReadAllText(file)).Contains(parts[1]);
     }
-
-    [GeneratedRegex(@"^#{1,6}\s+(.+)$")]
-    private static partial Regex HeadingPattern();
 }
