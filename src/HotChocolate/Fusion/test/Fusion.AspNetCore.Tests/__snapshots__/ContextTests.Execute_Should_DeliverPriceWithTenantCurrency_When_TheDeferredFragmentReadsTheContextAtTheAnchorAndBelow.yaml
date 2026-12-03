@@ -1,0 +1,543 @@
+title: Execute_Should_DeliverPriceWithTenantCurrency_When_TheDeferredFragmentReadsTheContextAtTheAnchorAndBelow
+request:
+  document: |
+    {
+      products {
+        id
+        ... @defer {
+          price
+          related {
+            price
+          }
+        }
+      }
+    }
+stableResponseStream: |
+  {
+    "kind": "stable-stream",
+    "payloadCount": 2,
+    "initial": {
+      "data": {
+        "products": [
+          {
+            "id": "1"
+          },
+          {
+            "id": "2"
+          }
+        ]
+      }
+    },
+    "pending": [
+      {
+        "id": "0",
+        "path": [
+          "products"
+        ]
+      }
+    ],
+    "incremental": [
+      {
+        "id": "0",
+        "path": [
+          "products"
+        ],
+        "subPath": [
+          0
+        ],
+        "data": {
+          "price": 200,
+          "related": [
+            {
+              "price": 2200
+            },
+            {
+              "price": 4200
+            }
+          ]
+        }
+      },
+      {
+        "id": "0",
+        "path": [
+          "products"
+        ],
+        "subPath": [
+          1
+        ],
+        "data": {
+          "price": 400,
+          "related": [
+            {
+              "price": 2400
+            },
+            {
+              "price": 4400
+            }
+          ]
+        }
+      }
+    ],
+    "completed": [
+      {
+        "id": "0"
+      }
+    ],
+    "final": {
+      "data": {
+        "products": [
+          {
+            "id": "1",
+            "price": 200,
+            "related": [
+              {
+                "price": 2200
+              },
+              {
+                "price": 4200
+              }
+            ]
+          },
+          {
+            "id": "2",
+            "price": 400,
+            "related": [
+              {
+                "price": 2400
+              },
+              {
+                "price": 4400
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+sourceSchemas:
+  - name: A
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query @context(name: "tenant") {
+        tenantSettings: TenantSettings!
+        products: [Product!]!
+        productById(id: ID!): Product @lookup @internal
+      }
+
+      type Product @key(fields: "id") {
+        related: [Product!]!
+        price(currency: String! @require(field: "$tenant.tenantSettings.currency")): Int!
+        id: ID! @shareable
+      }
+
+      type TenantSettings {
+        currency: String!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_41b29884_1 {
+              products {
+                id
+              }
+              tenantSettings {
+                currency
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "products": [
+                    {
+                      "id": "1"
+                    },
+                    {
+                      "id": "2"
+                    }
+                  ],
+                  "tenantSettings": {
+                    "currency": "EUR"
+                  }
+                }
+              }
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_defer_2($__fusion_2_currency: String!, $__fusion_3_id: ID!) {
+              productById(id: $__fusion_3_id) {
+                price(currency: $__fusion_2_currency)
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_2_currency": "EUR",
+                "__fusion_3_id": "11"
+              },
+              {
+                "__fusion_2_currency": "EUR",
+                "__fusion_3_id": "21"
+              },
+              {
+                "__fusion_2_currency": "EUR",
+                "__fusion_3_id": "12"
+              },
+              {
+                "__fusion_2_currency": "EUR",
+                "__fusion_3_id": "22"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "productById": {
+                    "price": 2200
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "productById": {
+                    "price": 4200
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "productById": {
+                    "price": 2400
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "productById": {
+                    "price": 4400
+                  }
+                }
+              }
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          kind: OperationBatch
+          items:
+            - document: |
+                query Op_defer_1($__fusion_1_id: ID!) {
+                  productById(id: $__fusion_1_id) {
+                    related {
+                      id
+                    }
+                    id
+                  }
+                }
+              variables: |
+                [
+                  {
+                    "__fusion_1_id": "1"
+                  },
+                  {
+                    "__fusion_1_id": "2"
+                  }
+                ]
+            - document: |
+                query Op_defer_3 {
+                  tenantSettings {
+                    currency
+                  }
+                }
+            - document: |
+                query Op_defer_4($__fusion_4_currency: String!, $__fusion_5_id: ID!) {
+                  productById(id: $__fusion_5_id) {
+                    price(currency: $__fusion_4_currency)
+                  }
+                }
+              variables: |
+                [
+                  {
+                    "__fusion_4_currency": "EUR",
+                    "__fusion_5_id": "1"
+                  },
+                  {
+                    "__fusion_4_currency": "EUR",
+                    "__fusion_5_id": "2"
+                  }
+                ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "productById": {
+                    "related": [
+                      {
+                        "id": "11"
+                      },
+                      {
+                        "id": "21"
+                      }
+                    ],
+                    "id": "1"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "productById": {
+                    "related": [
+                      {
+                        "id": "12"
+                      },
+                      {
+                        "id": "22"
+                      }
+                    ],
+                    "id": "2"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "tenantSettings": {
+                    "currency": "EUR"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "productById": {
+                    "price": 200
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "productById": {
+                    "price": 400
+                  }
+                }
+              }
+operationPlan:
+  id: 0c4b7543eb858615d15d2aeb1201bc2608b6c9c58243004718e46c5aeef05ac0
+  operation:
+    - document: |
+        {
+          products {
+            id
+            id @fusion__requirement
+          }
+          tenantSettings @fusion__requirement {
+            currency @fusion__requirement
+          }
+        }
+      kind: Query
+      id: ab0b0a5832593f2e05a1269d5ce8b603
+      hash: 41b29884e9f588eb8b5ee3308a990567
+      shortHash: 41b29884
+  searchSpace: 1
+  expandedNodes: 1
+  nodes:
+    - id: 1
+      type: Operation
+      schema: A
+      operation:
+        name: Op_41b29884_1
+        kind: Query
+        document: |
+          query Op_41b29884_1 {
+            products {
+              id
+            }
+            tenantSettings {
+              currency
+            }
+          }
+        hash: a343ad804cdd9e4842d935f1f05fe67534bf6a3cf3ff8a2211b71daf52e392a8
+        shortHash: a343ad80
+        xxHash: 10511368237989452435
+      resultSelectionSet: >-
+        { products tenantSettings }
+  deliveryGroups:
+    - id: 0
+      path: $.products
+  incrementalPlans:
+    - deliveryGroupIds:
+        - 0
+      parentNodeId: 1
+      requirements:
+        - name: __fusion_1_id
+          type: ID!
+          path: $.products
+          selectionMap: >-
+            id
+        - name: __fusion_4_currency
+          type: String!
+          path: $.products
+          selectionMap: >-
+            $tenant.tenantSettings.currency
+          contextRoots:
+            - name: tenant
+              path: $
+        - name: __fusion_5_id
+          type: ID!
+          path: $.products
+          selectionMap: >-
+            id
+      operation:
+        - document: |
+            {
+              products {
+                price
+                related {
+                  price
+                  id @fusion__requirement
+                }
+                id @fusion__requirement
+              }
+              tenantSettings @fusion__requirement {
+                currency @fusion__requirement
+              }
+            }
+          kind: Query
+          id: ab0b0a5832593f2e05a1269d5ce8b603#defer_0
+          hash: 41b29884e9f588eb8b5ee3308a990567#defer_0
+          shortHash: 41b29884
+      nodes:
+        - id: 2
+          type: Operation
+          schema: A
+          operation:
+            name: Op_defer_2
+            kind: Query
+            document: |
+              query Op_defer_2($__fusion_2_currency: String!, $__fusion_3_id: ID!) {
+                productById(id: $__fusion_3_id) {
+                  price(currency: $__fusion_2_currency)
+                }
+              }
+            hash: 33857bdf81b9fdf91caaab2f755af596bf80b869abf25fe4022c6b7f0b061840
+            shortHash: 33857bdf
+            xxHash: 5180655130170675293
+          lookupTypeName: Product
+          resultSelectionSet: >-
+            { price }
+          source: $.productById
+          target: $.products.related
+          requirements:
+            - name: __fusion_2_currency
+              type: String!
+              path: $.products.related
+              selectionMap: >-
+                $tenant.tenantSettings.currency
+              contextRoots:
+                - name: tenant
+                  path: $
+            - name: __fusion_3_id
+              type: ID!
+              path: $.products.related
+              selectionMap: >-
+                id
+          dependencies:
+            - id: 5
+        - id: 1
+          type: Operation
+          schema: A
+          operation:
+            name: Op_defer_1
+            kind: Query
+            document: |
+              query Op_defer_1($__fusion_1_id: ID!) {
+                productById(id: $__fusion_1_id) {
+                  related {
+                    id
+                  }
+                  id
+                }
+              }
+            hash: f7768e886017643d3d7ae893fb9b9bb872c6461a1e1c89a18a8ad255d7a8ac96
+            shortHash: f7768e88
+            xxHash: 18168670450727085469
+          lookupTypeName: Product
+          resultSelectionSet: >-
+            { related id }
+          source: $.productById
+          target: $.products
+          batchingGroupId: 5
+          requirements:
+            - name: __fusion_1_id
+              type: ID!
+              path: $.products
+              selectionMap: >-
+                id
+          dependencies:
+            - parentNodeId: 1
+        - id: 3
+          type: Operation
+          schema: A
+          operation:
+            name: Op_defer_3
+            kind: Query
+            document: |
+              query Op_defer_3 {
+                tenantSettings {
+                  currency
+                }
+              }
+            hash: a3938e6c23004554607cfcc07e8dcfe9425814b75286bc27491d1af6006c1e6c
+            shortHash: a3938e6c
+            xxHash: 16703668007724872597
+          resultSelectionSet: >-
+            { tenantSettings }
+          batchingGroupId: 5
+        - id: 4
+          type: Operation
+          schema: A
+          operation:
+            name: Op_defer_4
+            kind: Query
+            document: |
+              query Op_defer_4($__fusion_4_currency: String!, $__fusion_5_id: ID!) {
+                productById(id: $__fusion_5_id) {
+                  price(currency: $__fusion_4_currency)
+                }
+              }
+            hash: 9210d4b3c92a0d40cb718bd6ebcac62e9d5ce35b44402084f0560bf13b96111d
+            shortHash: 9210d4b3
+            xxHash: 8468665002099781897
+          lookupTypeName: Product
+          resultSelectionSet: >-
+            { price }
+          source: $.productById
+          target: $.products
+          batchingGroupId: 5
+          requirements:
+            - name: __fusion_4_currency
+              type: String!
+              path: $.products
+              selectionMap: >-
+                $tenant.tenantSettings.currency
+              contextRoots:
+                - name: tenant
+                  path: $
+            - name: __fusion_5_id
+              type: ID!
+              path: $.products
+              selectionMap: >-
+                id
+          dependencies:
+            - parentNodeId: 1

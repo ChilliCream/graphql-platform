@@ -1,6 +1,6 @@
 ---
 title: Migrate Mocha from 16.7 to 16.8
-description: "Migration guide for Mocha v16.7 to v16.8: RabbitMQ publisher confirms, publish and start timeouts, connection and consumer recovery, Postgres outbox retry rules, source generator changes, and the health check, log, and trace changes that monitoring depends on."
+description: "Migration guide for Mocha v16.7 to v16.8: RabbitMQ publisher confirms, publish and start timeouts, connection and consumer recovery, Postgres outbox retry rules, keyed outbox processors, Entity Framework Core registration changes, source generator changes, and the health check, log, and trace changes that monitoring depends on."
 ---
 
 Update every `Mocha.*` package in the application to version 16.8 before applying these changes.
@@ -28,9 +28,31 @@ Assemblies that call or implement these methods must be recompiled against 16.8.
 
 `SchedulingDispatchContextExtensions.SkipScheduler()` and `SchedulingMiddlewareFeature` are removed. To send a message that has a scheduled time right away, set `context.ScheduledTime = null` in dispatch middleware registered with `before: DispatchMiddlewares.Serialization.Key`. The scheduler workers send a stored message directly to the transport and no longer set the feature.
 
+## `OutboxMessage` takes a creation time
+
+The `OutboxMessage` constructor now takes the creation time as a third argument, `OutboxMessage(Guid id, JsonDocument envelope, DateTime createdAt)`. Code that inserts outbox rows by hand passes the current UTC time.
+
 ## SkipOutbox and OutboxMiddlewareFeature are removed
 
 `OutboxDispatchContextExtensions.SkipOutbox()` and `OutboxMiddlewareFeature` are removed. The outbox processor and the scheduler workers send a stored message directly to the transport and no longer set the feature. There is no replacement for sending a single dispatch to the transport without storing it in the outbox.
+
+## `ConfigureEntityFrameworkServices` and `MessagingDbContextOptions` are internal
+
+`ConfigureEntityFrameworkServices` and `MessagingDbContextOptions` are no longer public. To add your own services to a DbContext, use Entity Framework Core's `AddInterceptors` or `ReplaceService` when configuring the context.
+
+## Resolve PostgreSQL outbox processors by DbContext type
+
+`PostgresOutboxProcessor` is now registered only as a keyed singleton, with the registered DbContext type as its key. Replace unkeyed calls such as `GetRequiredService<PostgresOutboxProcessor>()` with:
+
+```csharp
+using Microsoft.Extensions.DependencyInjection;
+using Mocha.Outbox;
+
+var processor = serviceProvider.GetRequiredKeyedService<PostgresOutboxProcessor>(
+    typeof(AppDbContext));
+```
+
+The host runs an outbox processor for each context registered with `UsePostgresOutbox()`. In 16.7 it ran only the outbox processor of the context registered last. `IMessageBus` publishes and sends, and the replies and faults Mocha sends from handlers, use the outbox of the first context registered with `UsePostgresOutbox()`.
 
 # Behavioral breaking changes
 
@@ -301,9 +323,15 @@ What you will observe:
 
 Each outbox processor now checks the database for new messages when it has not been notified for `PollingInterval`, ten seconds by default. This delivers messages committed outside Entity Framework Core, for example by another process. On .NET 8, where Mocha's Entity Framework Core interceptors are not applied, it also delivers messages written in an Entity Framework Core transaction. Configure the interval with `UsePostgresOutbox(options => options.PollingInterval = ...)`.
 
+## Entity Framework Core services are shared across hosts
+
+Contexts registered with `AddEntityFramework<TContext>` now share Entity Framework Core's internal service provider, and with it the model cache, across the hosts in one process, under the same rules as contexts without Mocha. In 16.7 each host had its own internal service provider.
+
+When `OnModelCreating` depends on a value that differs per host, for example a schema injected into the context, every host uses the model that was built first, and the outbox processor of every host uses the outbox table of that model. Replace Entity Framework Core's `IModelCacheKeyFactory` with one that adds the value to the cache key. See [Alternating between multiple models with the same DbContext type](https://learn.microsoft.com/ef/core/modeling/dynamic-model).
+
 ## The source generator registers message types differently
 
-- An assembly that publishes or sends messages through `IMessageBus` but has no handlers or sagas now gets a generated `Add{Module}()` method, which registers the message types it publishes or sends that are declared in the same assembly. Message types from a referenced assembly, such as a contracts project, are not registered by call sites. The compile-time type of the message argument decides what is registered: a call that passes the message as an interface, an abstract class, or `object` registers nothing. See [Module naming](../handler-registration.md#module-naming).
+- An assembly that publishes or sends messages through `IMessageBus` or `dbContext.Outbox(bus)` but has no handlers or sagas now gets a generated `Add{Module}()` method, which registers the message types it publishes or sends that are declared in the same assembly. Message types from a referenced assembly, such as a contracts project, are not registered by call sites. The compile-time type of the message argument decides what is registered: a call that passes the message as an interface, an abstract class, or `object` registers nothing. See [Module naming](../handler-registration.md#module-naming).
 - When two referenced assemblies now generate a method with the same name, a call to it fails to compile with `CS0121`. Give one of them a distinct name with `[assembly: MessagingModule("Name")]`.
 - The generated method no longer registers message types that the assembly dispatches only through the mediator (`ISender`, `IPublisher`).
 - The generated method skips message types that generated code cannot reference: types that are not accessible from the whole assembly, such as private or protected nested types, file-local types, anonymous types, and types that contain a type parameter. The bus registers such a type when it is first published or sent. With `IsAotCompatible` set, that publish throws an `InvalidOperationException`.
@@ -443,3 +471,9 @@ An open circuit pauses the processing of its endpoint. Alert on `CircuitOpen`. S
 ## The receive span carries the conversation ID
 
 The tag `messaging.message.conversation_id` of the receive span now holds the conversation ID of the message. In 16.7 it held the correlation ID. Change trace queries that look up receive spans by correlation ID through this tag. See [How correlation works](../messages.md#how-correlation-works).
+
+# Publish and schedule with SaveChanges
+
+Version 16.8 adds `dbContext.Outbox(bus)`, which writes published and sent messages in the same transaction as the entity changes of the context. Existing `IMessageBus.PublishAsync` calls keep their behavior. See [Publish with SaveChanges](../reliability.md#publish-with-savechanges) and [Schedule with SaveChanges](../scheduling.md#schedule-with-savechanges).
+
+During a rolling upgrade, a 16.7 instance that processes the same outbox table sends a message scheduled through `dbContext.Outbox(bus)` at once, without waiting for its scheduled time. Upgrade every instance that processes the outbox table before you schedule messages through `dbContext.Outbox(bus)`.

@@ -8,7 +8,6 @@ namespace Mocha.Features;
 /// </summary>
 public sealed class FeatureCollection : IFeatureCollection
 {
-    private static readonly KeyComparer s_featureKeyComparer = new();
     private readonly IFeatureCollection? _defaults;
     private readonly int _initialCapacity;
     private Dictionary<Type, object>? _features;
@@ -163,21 +162,17 @@ public sealed class FeatureCollection : IFeatureCollection
         if (_defaults != null)
         {
             // Don't return features masked by the wrapper.
-            foreach (var pair in _features == null ? _defaults : _defaults.Except(_features, s_featureKeyComparer))
+            foreach (var pair in _defaults)
             {
-                yield return pair;
+                if (_features is null || !_features.ContainsKey(pair.Key))
+                {
+                    yield return pair;
+                }
             }
         }
     }
 
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
-
-    private sealed class KeyComparer : IEqualityComparer<KeyValuePair<Type, object>>
-    {
-        public bool Equals(KeyValuePair<Type, object> x, KeyValuePair<Type, object> y) => x.Key.Equals(y.Key);
-
-        public int GetHashCode(KeyValuePair<Type, object> obj) => obj.Key.GetHashCode();
-    }
 
     /// <summary>
     /// Gets an empty feature collection.

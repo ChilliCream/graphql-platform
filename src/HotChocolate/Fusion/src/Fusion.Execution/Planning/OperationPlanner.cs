@@ -1247,7 +1247,8 @@ public sealed partial class OperationPlanner
             ExcessFanout = costState.ExcessFanout,
             OpsPerLevel = costState.OpsPerLevel,
             OperationStepDepths = costState.StepDepths,
-            EventStreamDirective = current.EventStreamDirective
+            EventStreamDirective = current.EventStreamDirective,
+            DeferAnchorPath = current.DeferAnchorPath
         };
 
         possiblePlans.EnqueueBranches(next);
@@ -1813,7 +1814,8 @@ public sealed partial class OperationPlanner
             ExcessFanout = current.ExcessFanout,
             OpsPerLevel = current.OpsPerLevel,
             OperationStepDepths = current.OperationStepDepths,
-            EventStreamDirective = current.EventStreamDirective
+            EventStreamDirective = current.EventStreamDirective,
+            DeferAnchorPath = current.DeferAnchorPath
         };
 
         possiblePlans.EnqueueBranches(next);
@@ -1896,12 +1898,18 @@ public sealed partial class OperationPlanner
 
         if (fieldRequirements is null)
         {
-            requirementAliases = new RequirementAliasContext([], current.RequirementAliases);
+            requirementAliases = new RequirementAliasContext(
+                [],
+                current.RequirementAliases,
+                aliasTypeConditions: false);
         }
         else if (fieldRequirements.Requirements is null)
         {
             // The requirements only read from contexts.
-            requirementAliases = new RequirementAliasContext(fieldRequirements.Fields, current.RequirementAliases);
+            requirementAliases = new RequirementAliasContext(
+                fieldRequirements.Fields,
+                current.RequirementAliases,
+                aliasTypeConditions: false);
         }
         else
         {
@@ -1917,10 +1925,13 @@ public sealed partial class OperationPlanner
                     out requirementAliases);
         }
 
-        Dictionary<string, RequirementContextRoot>? contextRoots = null;
+        Dictionary<string, List<RequirementContextRoot>>? contextRoots = null;
+        Dictionary<string, ImmutableArray<RequirementFieldAlias>>? contextAliases = null;
 
         if (fieldRequirements is { ContextRequirements.Count: > 0 })
         {
+            contextAliases = new Dictionary<string, ImmutableArray<RequirementFieldAlias>>(
+                StringComparer.Ordinal);
             contextRoots = InlineContextRequirements(
                 workItem,
                 lookup,
@@ -1931,7 +1942,14 @@ public sealed partial class OperationPlanner
                 indexBuilder,
                 ref backlog,
                 ref steps,
-                requirementAliases);
+                requirementAliases,
+                contextAliases);
+
+            // No ancestor sets a context in this schema, so another branch has to serve the field.
+            if (contextRoots is null)
+            {
+                return;
+            }
         }
 
         // if we have requirements that we could not inline into existing nodes of the
@@ -1979,7 +1997,9 @@ public sealed partial class OperationPlanner
                 argumentRequirementKey,
                 argument.Type,
                 workItem.Selection.Path,
-                fieldSelectionMap,
+                contextAliases is not { Count: > 0 }
+                    ? fieldSelectionMap
+                    : RewriteContextAliases(fieldSelectionMap, contextAliases),
                 GetRequirementContextRoots(fieldSelectionMap, contextRoots),
                 requirementAliases.GetInternalAlias(fieldSelectionMap));
 
@@ -2090,7 +2110,8 @@ public sealed partial class OperationPlanner
                 ExcessFanout = current.ExcessFanout,
                 OpsPerLevel = current.OpsPerLevel,
                 OperationStepDepths = current.OperationStepDepths,
-                EventStreamDirective = current.EventStreamDirective
+                EventStreamDirective = current.EventStreamDirective,
+                DeferAnchorPath = current.DeferAnchorPath
             };
 
             possiblePlans.EnqueueBranches(mergeNext);
@@ -2174,7 +2195,8 @@ public sealed partial class OperationPlanner
             ExcessFanout = costState.ExcessFanout,
             OpsPerLevel = costState.OpsPerLevel,
             OperationStepDepths = costState.StepDepths,
-            EventStreamDirective = current.EventStreamDirective
+            EventStreamDirective = current.EventStreamDirective,
+            DeferAnchorPath = current.DeferAnchorPath
         };
 
         possiblePlans.EnqueueBranches(next);
@@ -2409,7 +2431,8 @@ public sealed partial class OperationPlanner
             ExcessFanout = costState.ExcessFanout,
             OpsPerLevel = costState.OpsPerLevel,
             OperationStepDepths = costState.StepDepths,
-            EventStreamDirective = current.EventStreamDirective
+            EventStreamDirective = current.EventStreamDirective,
+            DeferAnchorPath = current.DeferAnchorPath
         };
 
         possiblePlans.EnqueueBranches(next);
@@ -2624,7 +2647,8 @@ public sealed partial class OperationPlanner
             ExcessFanout = costState.ExcessFanout,
             OpsPerLevel = costState.OpsPerLevel,
             OperationStepDepths = costState.StepDepths,
-            EventStreamDirective = current.EventStreamDirective
+            EventStreamDirective = current.EventStreamDirective,
+            DeferAnchorPath = current.DeferAnchorPath
         };
 
         possiblePlans.EnqueueBranches(next);
@@ -2868,7 +2892,10 @@ public sealed partial class OperationPlanner
         var sourceField = compositeField.Sources[current.SchemaName];
         var sourceRequirements = sourceField.Requirements!;
         var requirements = sourceRequirements.Requirements!;
-        requirementAliases = new RequirementAliasContext(sourceRequirements.Fields, current.RequirementAliases);
+        requirementAliases = new RequirementAliasContext(
+            sourceRequirements.Fields,
+            current.RequirementAliases,
+            aliasTypeConditions: false);
 
         return TryInlineRequirements(
             requirements,
@@ -2938,25 +2965,10 @@ public sealed partial class OperationPlanner
         // sibling selections and mint an alias so the requirement carries a distinct
         // response name through partitioning, leftover re-rooting and the internal
         // operation.
-        if (index.TryGetSelectionSet(target.SelectionSetId, out var siblingSelections))
-        {
-            var mintedAlias = false;
+        MintSiblingCollisionAliases(requirements, target.SelectionSetId, index, requirementAliases);
 
-            foreach (var selection in requirements.Selections)
-            {
-                if (selection is FieldNode field
-                    && HasArgumentConflict(field, siblingSelections.Selections))
-                {
-                    requirementAliases.MintAlias(field);
-                    mintedAlias = true;
-                }
-            }
-
-            if (mintedAlias)
-            {
-                requirements = requirementAliases.ApplyAliases(requirements);
-            }
-        }
+        // Applies the aliases settled for the context.
+        requirements = requirementAliases.ApplyAliases(requirements);
 
         var fullRequirements = requirements;
 
@@ -3208,7 +3220,10 @@ public sealed partial class OperationPlanner
                 var selection = resolvable.Selections[i];
 
                 if (selection is FieldNode field
-                    && HasArgumentConflict(field, existingSelectionSet.Selections))
+                    && HasArgumentConflict(
+                        field,
+                        existingSelectionSet.Selections,
+                        requirementAliases.AliasTypeConditions))
                 {
                     var internalAlias = requirementAliases.MintAlias(field);
                     var aliasedField = CreateFieldWithAlias(field, internalAlias);
@@ -3362,15 +3377,63 @@ public sealed partial class OperationPlanner
             field.Arguments,
             field.SelectionSet);
 
+    // Mints an alias for each requirement field that collides with a sibling client selection of the
+    // selection set. With aliasTypeConditions set, a client field in an inline fragment at any depth
+    // collides, and so do the fields inside type conditions of the requirements.
+    private static void MintSiblingCollisionAliases(
+        SelectionSetNode requirements,
+        uint selectionSetId,
+        SelectionSetIndexBuilder index,
+        RequirementAliasContext requirementAliases)
+    {
+        if (index.TryGetSelectionSet(selectionSetId, out var siblingSelections))
+        {
+            var aliasTypeConditions = requirementAliases.AliasTypeConditions;
+
+            foreach (var selection in requirements.Selections)
+            {
+                if (selection is FieldNode field
+                    && HasArgumentConflict(field, siblingSelections.Selections, aliasTypeConditions))
+                {
+                    requirementAliases.MintAlias(field);
+                }
+                else if (aliasTypeConditions
+                    && selection is InlineFragmentNode { TypeCondition: not null } fragment)
+                {
+                    foreach (var fragmentSelection in fragment.SelectionSet.Selections)
+                    {
+                        if (fragmentSelection is FieldNode fragmentField
+                            && HasArgumentConflict(
+                                fragmentField,
+                                siblingSelections.Selections,
+                                inlineFragments: true))
+                        {
+                            requirementAliases.MintAlias(fragmentField);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Mints and applies the aliases of requirement fields that collide with client selections. With
+    // aliasTypeConditions set, fields inside inline fragments with a type condition are aliased too.
     private sealed class RequirementAliasContext(
         ImmutableArray<IValueSelectionNode?> fieldSelectionMaps,
-        RequirementAliasRegistry registry)
+        RequirementAliasRegistry registry,
+        bool aliasTypeConditions)
     {
         private readonly Dictionary<IValueSelectionNode, string> _aliasesByMap = [];
-        private readonly List<(RequirementFieldSelectionKey Key, string Alias)> _aliases = [];
+        private readonly List<RequirementFieldAlias> _aliases = [];
         private RequirementAliasRegistry _registry = registry;
 
         public RequirementAliasRegistry Registry => _registry;
+
+        public bool AliasTypeConditions => aliasTypeConditions;
+
+        public IReadOnlyList<RequirementFieldAlias> Aliases => _aliases;
+
+        public void Adopt(RequirementAliasRegistry registry) => _registry = registry;
 
         public string? GetInternalAlias(IValueSelectionNode fieldSelectionMap)
             => _aliasesByMap.GetValueOrDefault(fieldSelectionMap);
@@ -3387,7 +3450,7 @@ public sealed partial class OperationPlanner
 
             _registry = _registry.GetOrAdd(field, out var alias);
             var key = new RequirementFieldSelectionKey(field);
-            _aliases.Add((key, alias));
+            _aliases.Add(new RequirementFieldAlias(key, alias));
             RecordMapAliases(key, alias);
             return alias;
         }
@@ -3411,6 +3474,20 @@ public sealed partial class OperationPlanner
                     rewritten = field.Alias?.Value.Equals(alias, StringComparison.Ordinal) == true
                         ? field
                         : CreateFieldWithAlias(field, alias);
+                }
+                else if (aliasTypeConditions
+                    && selection is InlineFragmentNode { TypeCondition: not null } fragment)
+                {
+                    var fragmentSelections = ApplyAliases(fragment.SelectionSet);
+
+                    if (!ReferenceEquals(fragmentSelections, fragment.SelectionSet))
+                    {
+                        rewritten = new InlineFragmentNode(
+                            fragment.Location,
+                            fragment.TypeCondition,
+                            fragment.Directives,
+                            fragmentSelections);
+                    }
                 }
 
                 if (!ReferenceEquals(rewritten, selection) && selections is null)
@@ -3469,14 +3546,18 @@ public sealed partial class OperationPlanner
         {
             switch (selection)
             {
+                case PathNode { ContextName: not null }:
+                    key = default;
+                    return false;
+
                 case PathNode path:
                     return TryCreateRootFieldSelectionKey(path.PathSegment, out key);
 
                 case PathObjectValueSelectionNode pathObject:
-                    return TryCreateRootFieldSelectionKey(pathObject.Path.PathSegment, out key);
+                    return TryCreateRootFieldSelectionKey(pathObject.Path, out key);
 
                 case PathListValueSelectionNode pathList:
-                    return TryCreateRootFieldSelectionKey(pathList.Path.PathSegment, out key);
+                    return TryCreateRootFieldSelectionKey(pathList.Path, out key);
 
                 case ObjectValueSelectionNode { Fields.Length: 1 } objectValue:
                     var field = objectValue.Fields[0];
@@ -3554,6 +3635,13 @@ public sealed partial class OperationPlanner
         }
     }
 
+    private readonly struct RequirementFieldAlias(RequirementFieldSelectionKey key, string alias)
+    {
+        public RequirementFieldSelectionKey Key { get; } = key;
+
+        public string Alias { get; } = alias;
+    }
+
     /// <summary>
     /// An operation-level registry that assigns a stable internal alias to each distinct
     /// requirement-field identity (field name and arguments). Identical identities from any
@@ -3564,10 +3652,10 @@ public sealed partial class OperationPlanner
     /// </summary>
     internal readonly struct RequirementAliasRegistry
     {
-        private readonly ImmutableArray<(RequirementFieldSelectionKey Key, string Alias)> _entries;
+        private readonly ImmutableArray<RequirementFieldAlias> _entries;
 
         private RequirementAliasRegistry(
-            ImmutableArray<(RequirementFieldSelectionKey Key, string Alias)> entries)
+            ImmutableArray<RequirementFieldAlias> entries)
             => _entries = entries;
 
         public static RequirementAliasRegistry Empty { get; } = new([]);
@@ -3586,8 +3674,38 @@ public sealed partial class OperationPlanner
             }
 
             alias = $"fusion__requirement_{field.Name.Value}_{entries.Length}";
-            return new(entries.Add((new RequirementFieldSelectionKey(field), alias)));
+            return new(entries.Add(new RequirementFieldAlias(new RequirementFieldSelectionKey(field), alias)));
         }
+    }
+
+    private static bool HasArgumentConflict(
+        FieldNode requirementField,
+        IReadOnlyList<ISelectionNode> existingSelections,
+        bool inlineFragments)
+    {
+        if (HasArgumentConflict(requirementField, existingSelections))
+        {
+            return true;
+        }
+
+        if (!inlineFragments)
+        {
+            return false;
+        }
+
+        foreach (var selection in existingSelections)
+        {
+            if (selection is InlineFragmentNode fragment
+                && HasArgumentConflict(
+                    requirementField,
+                    fragment.SelectionSet.Selections,
+                    inlineFragments: true))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool HasArgumentConflict(

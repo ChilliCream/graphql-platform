@@ -62,7 +62,7 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, IDisposable
     public static PostgresMessageOutbox Create(Type contextType, string optionsName, IServiceProvider services)
     {
         var dbContext = services.GetRequiredDbContext(contextType);
-        var signal = services.GetRequiredService<IOutboxSignal>();
+        var signal = services.GetRequiredKeyedService<IOutboxSignal>(contextType);
         var outboxOptionsMonitor = services.GetRequiredService<IOptionsMonitor<PostgresMessageOutboxOptions>>();
         var outboxOptions = outboxOptionsMonitor.Get(optionsName);
         var insertSql = outboxOptions.Queries.InsertEnvelope;
@@ -86,13 +86,9 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, IDisposable
     /// </exception>
     public async ValueTask PersistAsync(MessageEnvelope envelope, CancellationToken cancellationToken)
     {
-        if (_requireTransaction && !HasTransaction() && RequiresTransaction(envelope))
+        if (_requireTransaction && RequiresTransaction(envelope) && !HasTransaction())
         {
-            throw new InvalidOperationException(
-                $"The outbox for DbContext '{_originalDbContext.GetType().FullName}' "
-                + "requires a transaction to publish or send a message. "
-                + "Begin a transaction on that DbContext, use UseTransaction() for consumers, "
-                + "or set RequireTransaction to false in UsePostgresOutbox().");
+            throw ThrowHelper.OutboxRequiresTransaction(_originalDbContext.GetType());
         }
 
         await _semaphore.WaitAsync(cancellationToken);
@@ -120,7 +116,14 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, IDisposable
 
                 await command.ExecuteNonQueryAsync(cancellationToken);
 
-                if (_originalDbContext.Database.CurrentTransaction?.GetDbTransaction() is not NpgsqlTransaction)
+                if (_originalDbContext.Database.CurrentTransaction?.GetDbTransaction() is NpgsqlTransaction)
+                {
+                    // A context without the messaging extension has no outbox state and no commit interceptor.
+                    var services = _originalDbContext.GetInfrastructure();
+                    var state = services.GetService<DbContextOutboxState>();
+                    state?.HasUncommittedMessages = true;
+                }
+                else
                 {
                     _signal.SetAfterAmbientTransaction();
                 }
@@ -139,16 +142,7 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, IDisposable
 
     private bool HasTransaction()
         => _originalDbContext.Database.CurrentTransaction is not null
-            || HasSystemTransaction(_originalDbContext);
-
-    /// <summary>
-    /// Returns whether the connection of the context takes part in a <see cref="Transaction"/>, either enlisted
-    /// explicitly or joined as the ambient transaction.
-    /// </summary>
-    private static bool HasSystemTransaction(DbContext context)
-        => context.GetService<IDbContextTransactionManager>() is ITransactionEnlistmentManager manager
-            ? manager.EnlistedTransaction is not null || manager.CurrentAmbientTransaction is not null
-            : Transaction.Current is not null;
+            || _originalDbContext.HasSystemTransaction();
 
     // Replies and faults can be dispatched after the handler transaction rolls back.
     private static bool RequiresTransaction(MessageEnvelope envelope)

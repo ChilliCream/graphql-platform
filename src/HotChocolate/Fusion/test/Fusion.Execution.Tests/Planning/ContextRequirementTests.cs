@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Fusion.Types;
 using HotChocolate.Language;
 
@@ -422,12 +423,10 @@ public class ContextRequirementTests : FusionTestBase
     }
 
     [Fact]
-    public void Plan_Should_Throw_When_NoAncestorSetsTheContext()
+    public void Plan_Should_UseTheSchemaWithoutContextRequirement_When_NoAncestorSetsTheContext()
     {
         // arrange
-        // composition rejects this schema, so the context is removed from the composed schema
-        var schema = ComposeSchemaWithoutContext(
-            "User",
+        var schema = ComposeSchema(
             """
             type Query {
                 me: User
@@ -446,32 +445,929 @@ public class ContextRequirementTests : FusionTestBase
 
             type Transaction @key(fields: "id") {
                 id: ID!
-                amount(currency: String! @require(field: "$userContext.userCurrency.isoCode")): Int!
+                amount(currency: String! @require(field: "$userContext.userCurrency.isoCode")): Int! @shareable
+            }
+            """,
+            """
+            type Query {
+                latest: [Transaction!]!
+                transactionById(id: ID!): Transaction @lookup @internal
+            }
+
+            type Transaction @key(fields: "id") {
+                id: ID!
+                amount: Int! @shareable
             }
             """);
 
         // act
-        var exception = Assert.Throws<InvalidOperationException>(
-            () => PlanOperation(
-                schema,
-                """
-                {
-                  me {
-                    transactions {
-                      amount
-                    }
-                  }
-                }
-                """));
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              latest {
+                amount
+              }
+            }
+            """);
 
         // assert
-        Assert.Equal(
-            "The context 'userContext' required by field 'Transaction.amount' is not set on the query path.",
-            exception.Message);
+        MatchSnapshot(plan);
     }
 
     [Fact]
-    public void Plan_Should_Throw_When_OnlySomePossibleTypesOfTheNearestAncestorSetTheContext()
+    public void Plan_Should_FallBackToTheSchemaWithoutContextRequirement_When_TheContextSchemaServesASibling()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query {
+                me: User
+                transactionById(id: ID!): Transaction @lookup @internal
+            }
+
+            type User @key(fields: "id") @context(name: "userContext") {
+                id: ID!
+                userCurrency: Currency!
+                transactions: [Transaction!]!
+            }
+
+            type Currency {
+                isoCode: String!
+            }
+
+            type Transaction @key(fields: "id") {
+                id: ID!
+                amount(currency: String! @require(field: "$userContext.userCurrency.isoCode")): Int! @shareable
+                note: String!
+            }
+            """,
+            """
+            type Query {
+                transactionById(id: ID!): Transaction @lookup @internal
+            }
+
+            type Transaction @key(fields: "id") {
+                id: ID!
+                amount: Int! @shareable
+            }
+            """,
+            """
+            type Query {
+                latest: [Transaction!]!
+            }
+
+            type Transaction @key(fields: "id") {
+                id: ID!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              latest {
+                amount
+                note
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ReadTheContext_When_TheSameFieldIsAlsoServedWithoutContext()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query {
+                me: User
+                transactionById(id: ID!): Transaction @lookup @internal
+            }
+
+            type User @key(fields: "id") @context(name: "userContext") {
+                id: ID!
+                userCurrency: Currency!
+                transactions: [Transaction!]!
+            }
+
+            type Currency {
+                isoCode: String!
+            }
+
+            type Transaction @key(fields: "id") {
+                id: ID!
+                amount(currency: String! @require(field: "$userContext.userCurrency.isoCode")): Int! @shareable
+            }
+            """,
+            """
+            type Query {
+                latest: [Transaction!]!
+                transactionById(id: ID!): Transaction @lookup @internal
+            }
+
+            type Transaction @key(fields: "id") {
+                id: ID!
+                amount: Int! @shareable
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              me {
+                transactions {
+                  amount
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_UseTheOperationRootAsRoot_When_TheQueryTypeSetsTheContext()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query @context(name: "tenant") {
+                tenantSettings: TenantSettings!
+                products: [Product!]!
+                productById(id: ID!): Product @lookup @internal
+            }
+
+            type TenantSettings {
+                currency: String!
+            }
+
+            type Product @key(fields: "id") {
+                id: ID!
+                price(currency: String! @require(field: "$tenant.tenantSettings.currency")): Int!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              products {
+                price
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_FetchTheContextInTheRequiringSchema_When_TheRootStepIsInAnotherSchema()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query @context(name: "tenant") {
+                tenantSettings: TenantSettings!
+                products: [Product!]!
+                productById(id: ID!): Product @lookup @internal
+            }
+
+            type TenantSettings {
+                currency: String!
+            }
+
+            type Product @key(fields: "id") {
+                id: ID!
+                price(currency: String! @require(field: "$tenant.tenantSettings.currency")): Int!
+            }
+            """,
+            """
+            type Query {
+                reviews: [Review!]!
+            }
+
+            type Review {
+                product: Product!
+            }
+
+            type Product @key(fields: "id") {
+                id: ID!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              reviews {
+                product {
+                  price
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_InlineTheContextOnlyInTheRequiringSchema_When_TwoSchemasHaveRootSteps()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query @context(name: "tenant") {
+                tenantSettings: TenantSettings!
+                products: [Product!]!
+                productById(id: ID!): Product @lookup @internal
+            }
+
+            type TenantSettings {
+                currency: String!
+            }
+
+            type Product @key(fields: "id") {
+                id: ID!
+                price(currency: String! @require(field: "$tenant.tenantSettings.currency")): Int!
+            }
+            """,
+            """
+            type Query {
+                reviews: [Review!]!
+            }
+
+            type Review {
+                product: Product!
+            }
+
+            type Product @key(fields: "id") {
+                id: ID!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              products {
+                price
+              }
+              reviews {
+                product {
+                  id
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_NotUseTheQueryContext_When_TheOperationIsAMutation()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query @context(name: "tenant") {
+                tenantSettings: TenantSettings!
+                productById(id: ID!): Product @lookup @internal
+            }
+
+            type TenantSettings {
+                currency: String!
+            }
+
+            type Product @key(fields: "id") {
+                id: ID!
+                price(currency: String! @require(field: "$tenant.tenantSettings.currency")): Int! @shareable
+            }
+            """,
+            """
+            type Mutation {
+                createProduct: Product!
+            }
+
+            type Product @key(fields: "id") {
+                id: ID!
+            }
+            """,
+            """
+            type Query {
+                productById(id: ID!): Product @lookup @internal
+            }
+
+            type Product @key(fields: "id") {
+                id: ID!
+                price: Int! @shareable
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            mutation {
+              createProduct {
+                price
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_FetchTheQueryContextOnce_When_TwoFieldsReadIt()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query @context(name: "tenant") {
+                tenantSettings: TenantSettings!
+                productById(id: ID!): Product @lookup @internal
+            }
+
+            type TenantSettings {
+                currency: String!
+            }
+
+            type Product @key(fields: "id") {
+                id: ID!
+                price(currency: String! @require(field: "$tenant.tenantSettings.currency")): Int!
+                priceWithTax(currency: String! @require(field: "$tenant.tenantSettings.currency")): Int!
+            }
+            """,
+            """
+            type Query {
+                reviews: [Review!]!
+            }
+
+            type Review {
+                product: Product!
+            }
+
+            type Product @key(fields: "id") {
+                id: ID!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              reviews {
+                product {
+                  price
+                  priceWithTax
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_FallBackToTheQueryRoot_When_OnlySomeMembersSetTheContext()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query @context(name: "account") {
+                defaultLocale: String!
+                members: [Member!]!
+                transactionById(id: ID!): Transaction @lookup @internal
+            }
+
+            interface Member {
+                id: ID!
+                transactions: [Transaction!]!
+            }
+
+            type User implements Member @context(name: "account") {
+                id: ID!
+                locale: String!
+                transactions: [Transaction!]!
+            }
+
+            type Bot implements Member {
+                id: ID!
+                transactions: [Transaction!]!
+            }
+
+            type Transaction @key(fields: "id") {
+                id: ID!
+                label(locale: String! @require(field: "$account<User>.locale | $account<Query>.defaultLocale")): String!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              members {
+                transactions {
+                  label
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ReadTheNearestSettingTypeAndThenTheAncestor_When_OnlySomeMembersSetTheContext()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query {
+                org: Organization
+                transactionById(id: ID!): Transaction @lookup @internal
+            }
+
+            type Organization @context(name: "account") {
+                id: ID!
+                currency: String!
+                members: [Member!]!
+            }
+
+            interface Member {
+                id: ID!
+                transactions: [Transaction!]!
+            }
+
+            type User implements Member @context(name: "account") {
+                id: ID!
+                currency: String!
+                transactions: [Transaction!]!
+            }
+
+            type Bot implements Member {
+                id: ID!
+                transactions: [Transaction!]!
+            }
+
+            type Transaction @key(fields: "id") {
+                id: ID!
+                amount(currency: String! @require(field: "$account.currency")): Int!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              org {
+                members {
+                  transactions {
+                    amount
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_LookUpTheContextFieldInAnotherSchema_When_TheRootIsRestrictedToAType()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query {
+                org: Organization
+                transactionById(id: ID!): Transaction @lookup @internal
+            }
+
+            type Organization @context(name: "account") {
+                id: ID!
+                currency: String!
+                members: [Member!]!
+            }
+
+            interface Member {
+                id: ID!
+                transactions: [Transaction!]!
+            }
+
+            type User implements Member @key(fields: "id") @context(name: "account") {
+                id: ID!
+                transactions: [Transaction!]!
+            }
+
+            type Bot implements Member {
+                id: ID!
+                transactions: [Transaction!]!
+            }
+
+            type Transaction @key(fields: "id") {
+                id: ID!
+                amount(currency: String! @require(field: "$account.currency")): Int!
+            }
+            """,
+            """
+            type Query {
+                userById(id: ID!): User @lookup @internal
+            }
+
+            type User @key(fields: "id") {
+                id: ID!
+                currency: String!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              org {
+                members {
+                  transactions {
+                    amount
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ReadTheAliasedContextField_When_TheClientFieldIsInsideATypeCondition()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query {
+                org: Organization
+                transactionById(id: ID!): Transaction @lookup @internal
+            }
+
+            type Organization @context(name: "account") {
+                id: ID!
+                currency(region: String): Currency!
+                members: [Member!]!
+            }
+
+            interface Member {
+                id: ID!
+                transactions: [Transaction!]!
+            }
+
+            type User implements Member @context(name: "account") {
+                id: ID!
+                currency(region: String): Currency!
+                transactions: [Transaction!]!
+            }
+
+            type Bot implements Member {
+                id: ID!
+                transactions: [Transaction!]!
+            }
+
+            type Currency {
+                isoCode: String!
+            }
+
+            type Transaction @key(fields: "id") {
+                id: ID!
+                amount(currency: String! @require(field: "$account.currency.isoCode")): Int!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              org {
+                members {
+                  ... on User {
+                    currency(region: "EU") {
+                      isoCode
+                    }
+                  }
+                  transactions {
+                    amount
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ReadTheAliasedContextField_When_TheClientFieldIsInAFragmentOnAnOverlappingType()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query {
+                org: Organization
+                transactionById(id: ID!): Transaction @lookup @internal
+            }
+
+            type Organization @context(name: "account") {
+                id: ID!
+                currency(region: String): Currency!
+                members: [Member!]!
+            }
+
+            interface Member {
+                id: ID!
+                transactions: [Transaction!]!
+            }
+
+            interface Account {
+                currency(region: String): Currency!
+            }
+
+            type User implements Member & Account @context(name: "account") {
+                id: ID!
+                currency(region: String): Currency!
+                transactions: [Transaction!]!
+            }
+
+            type Bot implements Member {
+                id: ID!
+                transactions: [Transaction!]!
+            }
+
+            type Currency {
+                isoCode: String!
+            }
+
+            type Transaction @key(fields: "id") {
+                id: ID!
+                amount(currency: String! @require(field: "$account.currency.isoCode")): Int!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              org {
+                members {
+                  ... on Account {
+                    currency(region: "EU") {
+                      isoCode
+                    }
+                  }
+                  transactions {
+                    amount
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ReadTheAliasedContextField_When_TheClientFieldIsInANestedFragment()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query {
+                org: Organization
+                transactionById(id: ID!): Transaction @lookup @internal
+            }
+
+            type Organization @context(name: "account") {
+                id: ID!
+                currency(region: String): Currency!
+                members: [Member!]!
+            }
+
+            interface Member {
+                id: ID!
+                transactions: [Transaction!]!
+            }
+
+            interface Account {
+                currency(region: String): Currency!
+            }
+
+            type User implements Member & Account @context(name: "account") {
+                id: ID!
+                currency(region: String): Currency!
+                transactions: [Transaction!]!
+            }
+
+            type Bot implements Member {
+                id: ID!
+                transactions: [Transaction!]!
+            }
+
+            type Currency {
+                isoCode: String!
+            }
+
+            type Transaction @key(fields: "id") {
+                id: ID!
+                amount(currency: String! @require(field: "$account.currency.isoCode")): Int!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              org {
+                members {
+                  ... on Account {
+                    ... on User {
+                      currency(region: "EU") {
+                        isoCode
+                      }
+                    }
+                  }
+                  transactions {
+                    amount
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ReadTheAliasedContextField_When_EveryMemberSetsTheContext()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query {
+                org: Organization
+                transactionById(id: ID!): Transaction @lookup @internal
+            }
+
+            type Organization @context(name: "account") {
+                id: ID!
+                currency(region: String): Currency!
+                members: [Member!]!
+            }
+
+            interface Member {
+                id: ID!
+                currency(region: String): Currency!
+                transactions: [Transaction!]!
+            }
+
+            type User implements Member @context(name: "account") {
+                id: ID!
+                currency(region: String): Currency!
+                transactions: [Transaction!]!
+            }
+
+            type Bot implements Member @context(name: "account") {
+                id: ID!
+                currency(region: String): Currency!
+                transactions: [Transaction!]!
+            }
+
+            type Currency {
+                isoCode: String!
+            }
+
+            type Transaction @key(fields: "id") {
+                id: ID!
+                amount(currency: String! @require(field: "$account.currency.isoCode")): Int!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              org {
+                members {
+                  ... on User {
+                    currency(region: "EU") {
+                      isoCode
+                    }
+                  }
+                  transactions {
+                    amount
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ReadTheAliasedContextField_When_TheClientFieldIsAtTheFartherRoot()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query {
+                org: Organization
+                transactionById(id: ID!): Transaction @lookup @internal
+            }
+
+            type Organization @context(name: "account") {
+                id: ID!
+                currency(region: String): Currency!
+                members: [Member!]!
+            }
+
+            interface Member {
+                id: ID!
+                transactions: [Transaction!]!
+            }
+
+            type User implements Member @context(name: "account") {
+                id: ID!
+                currency(region: String): Currency!
+                transactions: [Transaction!]!
+            }
+
+            type Bot implements Member {
+                id: ID!
+                transactions: [Transaction!]!
+            }
+
+            type Currency {
+                isoCode: String!
+            }
+
+            type Transaction @key(fields: "id") {
+                id: ID!
+                amount(currency: String! @require(field: "$account.currency.isoCode")): Int!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              org {
+                currency(region: "EU") {
+                  isoCode
+                }
+                members {
+                  transactions {
+                    amount
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_RestrictTheRootToTheSettingTypes_When_NoAncestorSetsTheContextForAllTypes()
     {
         // arrange
         // composition rejects this schema, so the context is removed from one type of the composed schema
@@ -507,23 +1403,20 @@ public class ContextRequirementTests : FusionTestBase
             """);
 
         // act
-        var exception = Assert.Throws<InvalidOperationException>(
-            () => PlanOperation(
-                schema,
-                """
-                {
-                  owner {
-                    transactions {
-                      amount
-                    }
-                  }
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              owner {
+                transactions {
+                  amount
                 }
-                """));
+              }
+            }
+            """);
 
         // assert
-        Assert.Equal(
-            "The context 'ownerContext' required by field 'Transaction.amount' is set for only some of the possible types on the query path.",
-            exception.Message);
+        MatchSnapshot(plan);
     }
 
     [Fact]
@@ -710,6 +1603,879 @@ public class ContextRequirementTests : FusionTestBase
         // assert
         MatchSnapshot(plan);
     }
+
+    [Fact]
+    public void Plan_Should_ReadTheAliasedContextField_When_AClientSiblingHasOtherArguments()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query {
+                me: User
+                transactionById(id: ID!): Transaction @lookup @internal
+            }
+
+            type User @key(fields: "id") @context(name: "userContext") {
+                id: ID!
+                userCurrency(region: String): Currency!
+                transactions: [Transaction!]!
+            }
+
+            type Currency {
+                isoCode: String!
+            }
+
+            type Transaction @key(fields: "id") {
+                id: ID!
+                amount(currency: String! @require(field: "$userContext.userCurrency.isoCode")): Int!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              me {
+                userCurrency(region: "EU") {
+                  isoCode
+                }
+                transactions {
+                  amount
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_KeepEntityAndContextAliasesApart_When_BothPathsStartWithTheSameField()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query {
+                me: User
+                transactionById(id: ID!): Transaction @lookup @internal
+            }
+
+            type User @key(fields: "id") @context(name: "userContext") {
+                id: ID!
+                address(format: String): Address!
+                transactions: [Transaction!]!
+            }
+
+            type Address {
+                city: String! @shareable
+            }
+
+            input LabelInput {
+                a: String!
+                b: String!
+            }
+
+            type Transaction @key(fields: "id") {
+                id: ID!
+                label(
+                    input: LabelInput!
+                        @require(field: "{ a: $userContext.address.city, b: address.city }")
+                ): String!
+            }
+            """,
+            """
+            type Query {
+                transactionById(id: ID!): Transaction @lookup @internal
+            }
+
+            type Address {
+                city: String! @shareable
+            }
+
+            type Transaction @key(fields: "id") {
+                id: ID!
+                address(format: String): Address!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              me {
+                address(format: "short") {
+                  city
+                }
+                transactions {
+                  label
+                }
+              }
+            }
+            """);
+
+        // assert
+        Assert.All(
+            plan.AllNodes.OfType<OperationExecutionNode>().SelectMany(n => n.GetRequirementsArray()),
+            requirement => Assert.Null(requirement.InternalAlias));
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_NotAliasTheEntityPath_When_OnlyTheContextFieldCollides()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query {
+                me: User
+                transactionById(id: ID!): Transaction @lookup @internal
+            }
+
+            type User @key(fields: "id") @context(name: "userContext") {
+                id: ID!
+                address(format: String): Address!
+                transactions: [Transaction!]!
+            }
+
+            type Address {
+                city: String! @shareable
+            }
+
+            type Transaction @key(fields: "id") {
+                id: ID!
+                label(
+                    a: String! @require(field: "$userContext.address.city")
+                    b: String! @require(field: "address.city")
+                ): String!
+            }
+            """,
+            """
+            type Query {
+                transactionById(id: ID!): Transaction @lookup @internal
+            }
+
+            type Address {
+                city: String! @shareable
+            }
+
+            type Transaction @key(fields: "id") {
+                id: ID!
+                address(format: String): Address!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              me {
+                address(format: "short") {
+                  city
+                }
+                transactions {
+                  label
+                }
+              }
+            }
+            """);
+
+        // assert
+        Assert.All(
+            plan.AllNodes.OfType<OperationExecutionNode>().SelectMany(n => n.GetRequirementsArray()),
+            requirement => Assert.Null(requirement.InternalAlias));
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ReadTheAliasedContextField_When_AnotherSchemaServesTheCollidingField()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query {
+                me: User
+                transactionById(id: ID!): Transaction @lookup @internal
+            }
+
+            type User @key(fields: "id") @context(name: "userContext") {
+                id: ID!
+                transactions: [Transaction!]!
+            }
+
+            type Currency {
+                isoCode: String!
+            }
+
+            type Transaction @key(fields: "id") {
+                id: ID!
+                amount(currency: String! @require(field: "$userContext.userCurrency.isoCode")): Int!
+            }
+            """,
+            """
+            type Query {
+                userById(id: ID!): User @lookup @internal
+            }
+
+            type User @key(fields: "id") {
+                id: ID!
+                userCurrency(region: String): Currency!
+            }
+
+            type Currency {
+                isoCode: String!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              me {
+                userCurrency(region: "EU") {
+                  isoCode
+                }
+                transactions {
+                  amount
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ReadTheAliasedContextField_When_TheContextPathIsTyped()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query {
+                me: User
+                organization: Organization
+                transactionById(id: ID!): Transaction @lookup @internal
+            }
+
+            type User @context(name: "account") {
+                id: ID!
+                locale(fallback: String): String!
+                transactions: [Transaction!]!
+            }
+
+            type Organization @context(name: "account") {
+                id: ID!
+                defaultLocale: String!
+                transactions: [Transaction!]!
+            }
+
+            type Transaction @key(fields: "id") {
+                id: ID!
+                label(
+                    locale: String!
+                        @require(field: "$account<User>.locale | $account<Organization>.defaultLocale")
+                ): String!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              me {
+                locale(fallback: "en")
+                transactions {
+                  label
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_SelectSharedPrefixOnce_When_TwoContextPathsShareAPrefix()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query {
+                me: User
+                transactionById(id: ID!): Transaction @lookup @internal
+            }
+
+            type User @key(fields: "id") @context(name: "userContext") {
+                id: ID!
+                userCurrency: Currency!
+                transactions: [Transaction!]!
+            }
+
+            type Currency {
+                isoCode: String!
+                symbol: String!
+            }
+
+            input CurrencyFormatInput {
+                code: String!
+                symbol: String!
+            }
+
+            type Transaction @key(fields: "id") {
+                id: ID!
+                amountText(
+                    format: CurrencyFormatInput!
+                        @require(field: "{ code: $userContext.userCurrency.isoCode, symbol: $userContext.userCurrency.symbol }")
+                ): String!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              me {
+                transactions {
+                  amountText
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_PlanTheContextInTheIncrementalPlan_When_TheContextRootIsInsideTheDeferredFragment()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query {
+                me: User
+                transactionById(id: ID!): Transaction @lookup @internal
+            }
+
+            type User @key(fields: "id") @context(name: "userContext") {
+                id: ID!
+                userCurrency: Currency!
+                transactions: [Transaction!]!
+            }
+
+            type Currency {
+                isoCode: String!
+            }
+
+            type Transaction @key(fields: "id") {
+                id: ID!
+                amount(currency: String! @require(field: "$userContext.userCurrency.isoCode")): Int!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              ... @defer {
+                me {
+                  transactions {
+                    amount
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_PlanTheContextInTheIncrementalPlan_When_TheContextRootIsTheAnchorOfTheDeferredFragment()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query {
+                me: User
+                userById(id: ID!): User @lookup @internal
+                transactionById(id: ID!): Transaction @lookup @internal
+            }
+
+            type User @key(fields: "id") @context(name: "userContext") {
+                id: ID!
+                userCurrency: Currency!
+                transactions: [Transaction!]!
+            }
+
+            type Currency {
+                isoCode: String!
+            }
+
+            type Transaction @key(fields: "id") {
+                id: ID!
+                amount(currency: String! @require(field: "$userContext.userCurrency.isoCode")): Int!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              me {
+                ... @defer {
+                  transactions {
+                    amount
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ImportTheContextFromTheParentPlan_When_TheContextRootIsAnEntityAboveTheDeferredFragment()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query {
+                me: User
+                transactionById(id: ID!): Transaction @lookup @internal
+            }
+
+            type User @key(fields: "id") @context(name: "userContext") {
+                id: ID!
+                userCurrency: Currency!
+                transactions: [Transaction!]!
+                latestTransaction: Transaction!
+            }
+
+            type Currency {
+                isoCode: String!
+            }
+
+            type Transaction @key(fields: "id") {
+                id: ID!
+                amount(currency: String! @require(field: "$userContext.userCurrency.isoCode")): Int!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              me {
+                latestTransaction {
+                  id
+                  ... @defer {
+                    amount
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ImportTheContextFromTheParentPlan_When_TheQueryContextRootIsAboveTheDeferredFragment()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query @context(name: "tenant") {
+                tenantSettings: TenantSettings!
+                products: [Product!]!
+                productById(id: ID!): Product @lookup @internal
+            }
+
+            type TenantSettings {
+                currency: String!
+            }
+
+            type Product @key(fields: "id") {
+                id: ID!
+                price(currency: String! @require(field: "$tenant.tenantSettings.currency")): Int!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              products {
+                id
+                ... @defer {
+                  price
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ReadTheContext_When_TheDeferredFragmentReadsItAtTheAnchorAndBelow()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query @context(name: "tenant") {
+                tenantSettings: TenantSettings!
+                products: [Product!]!
+                productById(id: ID!): Product @lookup @internal
+            }
+
+            type TenantSettings {
+                currency: String!
+            }
+
+            type Product @key(fields: "id") {
+                id: ID!
+                related: [Product!]!
+                price(currency: String! @require(field: "$tenant.tenantSettings.currency")): Int!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              products {
+                id
+                ... @defer {
+                  price
+                  related {
+                    price
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ReadTheContext_When_TheContextPathIsInAListSelection()
+    {
+        // arrange
+        var schema = ComposeSchema(NestedContextSchemaA, NestedContextSchemaB);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              tenant {
+                users {
+                  orders {
+                    shippingSummary
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ReadTheContext_When_TheContextPathIsInAnObjectSelection()
+    {
+        // arrange
+        var schema = ComposeSchema(NestedContextSchemaA, NestedContextSchemaB);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              tenant {
+                users {
+                  orders {
+                    packagingSummary
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ReadBothContexts_When_AContextPathIsInTheSelectionOfAnotherContextPath()
+    {
+        // arrange
+        var schema = ComposeSchema(NestedContextSchemaA, NestedContextSchemaB);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              tenant {
+                users {
+                  orders {
+                    label
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ReadTheAliasedContextField_When_TheContextPathIsInAListSelection()
+    {
+        // arrange
+        var schema = ComposeSchema(NestedContextSchemaA, NestedContextSchemaB);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              tenant {
+                currency(region: "EU")
+                users {
+                  orders {
+                    shippingSummary
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_FetchTheListWithTypeName_When_TheListSelectionReadsOnlyAContext()
+    {
+        // arrange
+        var schema = ComposeSchema(ContextOnlySelectionSchemaA, NestedContextSchemaB);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              tenant {
+                users {
+                  orders {
+                    itemCurrencies
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_FetchTheObjectWithTypeName_When_TheObjectSelectionReadsOnlyAContext()
+    {
+        // arrange
+        var schema = ComposeSchema(ContextOnlySelectionSchemaA, NestedContextSchemaB);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              tenant {
+                users {
+                  orders {
+                    boxCurrency
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_FetchTheContextObjectWithTypeName_When_ItsSelectionReadsOnlyAnotherContext()
+    {
+        // arrange
+        var schema = ComposeSchema(ContextOnlySelectionSchemaA, NestedContextSchemaB);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              tenant {
+                users {
+                  orders {
+                    userLocale
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    private const string ContextOnlySelectionSchemaA =
+        """
+        type Query {
+            tenant: Tenant
+            orderById(id: ID!): Order @lookup @internal
+        }
+
+        type Tenant @context(name: "tenant") {
+            id: ID!
+            currency: String!
+            settings: TenantSettings!
+            users: [User!]!
+        }
+
+        type TenantSettings {
+            currency: String!
+            locale: String!
+        }
+
+        type User @context(name: "user") {
+            id: ID!
+            locale: String!
+            orders: [Order!]!
+        }
+
+        type Order @key(fields: "id") {
+            id: ID!
+            itemCurrencies(
+                lines: [CurrencyInput!]! @require(field: "items[{ currency: $tenant.currency }]")
+            ): String!
+            boxCurrency(
+                box: CurrencyInput @require(field: "dimension.{ currency: $tenant.currency }")
+            ): String
+            userLocale(
+                format: LocaleInput! @require(field: "$tenant.settings.{ locale: $user.locale }")
+            ): String!
+        }
+
+        input CurrencyInput {
+            currency: String!
+        }
+
+        input LocaleInput {
+            locale: String!
+        }
+        """;
+
+    private const string NestedContextSchemaA =
+        """
+        type Query {
+            tenant: Tenant
+            orderById(id: ID!): Order @lookup @internal
+        }
+
+        type Tenant @context(name: "tenant") {
+            id: ID!
+            currency(region: String): String!
+            settings: TenantSettings!
+            users: [User!]!
+        }
+
+        type TenantSettings {
+            currency: String!
+            locale: String!
+        }
+
+        type User @context(name: "user") {
+            id: ID!
+            locale: String!
+            orders: [Order!]!
+        }
+
+        type Order @key(fields: "id") {
+            id: ID!
+            shippingSummary(
+                lines: [LineInput!]! @require(field: "items[{ weight: weight, currency: $tenant.currency }]")
+            ): String!
+            packagingSummary(
+                box: BoxInput @require(field: "dimension.{ unit: unit, currency: $tenant.currency }")
+            ): String
+            label(
+                format: FormatInput! @require(field: "$tenant.settings.{ currency: currency, locale: $user.locale }")
+            ): String!
+        }
+
+        input LineInput {
+            weight: Int!
+            currency: String!
+        }
+
+        input BoxInput {
+            unit: String!
+            currency: String!
+        }
+
+        input FormatInput {
+            currency: String!
+            locale: String!
+        }
+        """;
+
+    private const string NestedContextSchemaB =
+        """
+        type Query {
+            orderById(id: ID!): Order @lookup @internal
+        }
+
+        type Order @key(fields: "id") {
+            id: ID!
+            items: [OrderItem!]!
+            dimension: Dimension
+        }
+
+        type OrderItem {
+            weight: Int!
+        }
+
+        type Dimension {
+            unit: String!
+        }
+        """;
 
     private static FusionSchemaDefinition ComposeSchemaWithoutContext(
         string typeName,

@@ -19,5 +19,10 @@ public class QueryableProjectionContext : ProjectionVisitorContext<Expression>
 
     public bool InMemory { get; }
 
+    /// <summary>
+    /// Gets a value indicating whether the projection is executed by LINQ to Objects.
+    /// </summary>
+    internal bool IsLinqToObjects { get; init; }
+
     internal NullabilityInfoContext NullabilityInfoContext { get; } = new();
 }

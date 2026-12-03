@@ -189,6 +189,30 @@ public class QuerySyntaxPrinterTests
         Assert.Empty(failingValues);
     }
 
+    [Theory]
+    [InlineData("\"d\" query { a }", false)]
+    [InlineData("\"d\" query { a }", true)]
+    [InlineData("\"\"\"\nThe first line.\nThe second line.\n\"\"\" query { a }", false)]
+    [InlineData("\"\"\"\nThe first line.\nThe second line.\n\"\"\" query { a }", true)]
+    [InlineData("\"d\" query Q { a }", false)]
+    [InlineData("\"d\" query Q { a }", true)]
+    public void ToString_Should_PrintDescriptionThatParsesBack_When_AnonymousQueryHasDescription(
+        string query,
+        bool indented)
+    {
+        // arrange
+        // WithName(null) turns the named query into an anonymous one
+        var node = ((OperationDefinitionNode)Utf8GraphQLParser.Parse(query).Definitions[0]).WithName(null);
+
+        // act
+        var printed = node.ToString(indented);
+        var reparsed = (OperationDefinitionNode)Utf8GraphQLParser.Parse(printed).Definitions[0];
+
+        // assert
+        Assert.Equal(node.Description!.Value, reparsed.Description?.Value);
+        Assert.Equal(printed, reparsed.ToString(indented));
+    }
+
     private static bool RoundTrips(string value, bool indented)
     {
         var blockString = new StringValueNode(null, value, block: true);
