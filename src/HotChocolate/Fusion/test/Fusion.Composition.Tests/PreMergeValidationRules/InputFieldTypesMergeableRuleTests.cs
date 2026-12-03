@@ -172,4 +172,42 @@ public sealed class InputFieldTypesMergeableRuleTests : RuleTestBase
             + "or in schema 'B' (Int) so that both source schemas declare the same type.",
             entry.Resolution);
     }
+
+    [Fact]
+    public void Validate_Should_NameBothKinds_When_InputFieldTypeKindsDiffer()
+    {
+        AssertInvalid(
+            [
+                """
+                input AuthorInput {
+                    tag: Tag
+                }
+
+                enum Tag {
+                    VALUE
+                }
+                """,
+                """
+                input AuthorInput {
+                    tag: Tag
+                }
+
+                scalar Tag
+                """
+            ],
+            [
+                """
+                {
+                    "message": "The input field 'AuthorInput.tag' has a different type shape in schema 'A' than it does in schema 'B'.",
+                    "resolution": "'AuthorInput.tag' has the type Tag in both source schemas, but 'Tag' has a different kind in schema 'A' (Enum) than it does in schema 'B' (Scalar). Define 'Tag' with the same kind in both source schemas, or rename the type in one of them.",
+                    "code": "INPUT_FIELD_TYPES_NOT_MERGEABLE",
+                    "severity": "Error",
+                    "coordinate": "AuthorInput.tag",
+                    "member": "tag",
+                    "schema": "A",
+                    "extensions": {}
+                }
+                """
+            ]);
+    }
 }

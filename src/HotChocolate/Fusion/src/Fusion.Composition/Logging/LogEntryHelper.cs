@@ -156,6 +156,41 @@ internal static class LogEntryHelper
     private static string FormatSchemaNames(IEnumerable<string> schemaNames)
         => string.Join(", ", schemaNames.Select(static n => $"'{n}'"));
 
+    private static string TypesNotMergeableResolution(
+        string format,
+        SchemaCoordinate coordinate,
+        MutableSchemaDefinition schemaA,
+        IType type,
+        MutableSchemaDefinition schemaB,
+        IType otherType)
+    {
+        var typeText = type.ToTypeNode().ToString(indented: false);
+        var otherTypeText = otherType.ToTypeNode().ToString(indented: false);
+        var namedType = type.NamedType();
+        var otherNamedType = otherType.NamedType();
+
+        if (typeText == otherTypeText && namedType.Kind != otherNamedType.Kind)
+        {
+            return string.Format(
+                LogEntryHelper_TypesNotMergeable_KindResolution,
+                coordinate,
+                typeText,
+                namedType.Name,
+                schemaA.Name,
+                namedType.Kind,
+                schemaB.Name,
+                otherNamedType.Kind);
+        }
+
+        return string.Format(
+            format,
+            coordinate,
+            schemaA.Name,
+            typeText,
+            schemaB.Name,
+            otherTypeText);
+    }
+
     public static LogEntry ContextNameInvalid(
         Directive contextDirective,
         ITypeDefinition type,
@@ -765,12 +800,13 @@ internal static class LogEntryHelper
             .SetTypeSystemMember(argument)
             .SetSchema(schemaA)
             .SetResolution(
-                LogEntryHelper_FieldArgumentTypesNotMergeable_Resolution,
-                argument.Coordinate,
-                schemaA.Name,
-                argument.Type.ToTypeNode().ToString(indented: false),
-                schemaB.Name,
-                otherArgument.Type.ToTypeNode().ToString(indented: false))
+                TypesNotMergeableResolution(
+                    LogEntryHelper_FieldArgumentTypesNotMergeable_Resolution,
+                    argument.Coordinate,
+                    schemaA,
+                    argument.Type,
+                    schemaB,
+                    otherArgument.Type))
             .Build();
     }
 
@@ -913,12 +949,13 @@ internal static class LogEntryHelper
             .SetTypeSystemMember(field)
             .SetSchema(schemaA)
             .SetResolution(
-                LogEntryHelper_InputFieldTypesNotMergeable_Resolution,
-                field.Coordinate,
-                schemaA.Name,
-                field.Type.ToTypeNode().ToString(indented: false),
-                schemaB.Name,
-                otherField.Type.ToTypeNode().ToString(indented: false))
+                TypesNotMergeableResolution(
+                    LogEntryHelper_InputFieldTypesNotMergeable_Resolution,
+                    field.Coordinate,
+                    schemaA,
+                    field.Type,
+                    schemaB,
+                    otherField.Type))
             .Build();
     }
 
@@ -1835,12 +1872,13 @@ internal static class LogEntryHelper
             .SetTypeSystemMember(field)
             .SetSchema(schemaA)
             .SetResolution(
-                LogEntryHelper_OutputFieldTypesNotMergeable_Resolution,
-                field.Coordinate,
-                schemaA.Name,
-                field.Type.ToTypeNode().ToString(indented: false),
-                schemaB.Name,
-                otherField.Type.ToTypeNode().ToString(indented: false))
+                TypesNotMergeableResolution(
+                    LogEntryHelper_OutputFieldTypesNotMergeable_Resolution,
+                    field.Coordinate,
+                    schemaA,
+                    field.Type,
+                    schemaB,
+                    otherField.Type))
             .Build();
     }
 

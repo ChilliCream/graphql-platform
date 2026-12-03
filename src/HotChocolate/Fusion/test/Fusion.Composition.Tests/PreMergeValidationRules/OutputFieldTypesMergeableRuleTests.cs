@@ -127,7 +127,7 @@ public sealed class OutputFieldTypesMergeableRuleTests : RuleTestBase
                 """
                 {
                     "message": "The output field 'User.tags' has a different type shape in schema 'A' than it does in schema 'B'.",
-                    "resolution": "Change the type of 'User.tags' in schema 'A' ([Tag]) or in schema 'B' ([Tag]) so that both source schemas declare the same type.",
+                    "resolution": "'User.tags' has the type [Tag] in both source schemas, but 'Tag' has a different kind in schema 'A' (Object) than it does in schema 'B' (Scalar). Define 'Tag' with the same kind in both source schemas, or rename the type in one of them.",
                     "code": "OUTPUT_FIELD_TYPES_NOT_MERGEABLE",
                     "severity": "Error",
                     "coordinate": "User.tags",
