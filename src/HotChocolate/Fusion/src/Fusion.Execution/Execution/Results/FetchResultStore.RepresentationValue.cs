@@ -1993,6 +1993,8 @@ internal sealed partial class FetchResultStore
                     return false;
                 }
             }
+
+            return true;
         }
 
         foreach (var (segment, childTrie) in errorTrie)
@@ -2048,15 +2050,14 @@ internal sealed partial class FetchResultStore
         ErrorTrie entryTrie,
         ResultSelectionSet resultSelectionSet)
     {
-        if (entryTrie.Error is { } entryError
-            && !SaveRepresentationErrorUnsafe(
+        if (entryTrie.Error is { } entryError)
+        {
+            return SaveRepresentationErrorUnsafe(
                 resultData,
                 resultPath.Path,
                 resultPath.AdditionalPaths.AsSpan(),
                 entryError,
-                resultSelectionSet))
-        {
-            return false;
+                resultSelectionSet);
         }
 
         foreach (var (segment, childTrie) in entryTrie)
