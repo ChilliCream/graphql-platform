@@ -675,6 +675,18 @@
   <data name="LogEntryHelper_InvalidMergedGraphQL_Resolution" xml:space="preserve">
     <value>Change the source schemas so that the merged types, default values and deprecations agree.</value>
   </data>
+  <data name="LogEntryHelper_InvalidMergedGraphQL_Resolution_UnbreakableCycle" xml:space="preserve">
+    <value>Make at least one field on the cycle through '{0}' nullable or a list in every source schema that defines the field. A field that only some source schemas define is removed from the merged type and cannot break the cycle.</value>
+  </data>
+  <data name="LogEntryHelper_InvalidMergedGraphQL_Resolution_DefaultValueCycle" xml:space="preserve">
+    <value>Remove or change the default value of '{0}' in the source schema that declares it, so that the default values on the cycle no longer reference each other.</value>
+  </data>
+  <data name="LogEntryHelper_InvalidMergedGraphQL_Resolution_DefaultValue" xml:space="preserve">
+    <value>Change the default value of '{0}' in the source schemas so that it is a valid value of the merged type and names only input fields that are accessible in the composed schema.</value>
+  </data>
+  <data name="LogEntryHelper_InvalidMergedGraphQL_Resolution_Deprecation" xml:space="preserve">
+    <value>Remove @deprecated from '{0}', or make it nullable or give it a default value in every source schema that defines it.</value>
+  </data>
   <data name="LogEntryHelper_InvalidShareableUsage" xml:space="preserve">
     <value>The field '{0}' in schema '{1}' must not be marked as shareable.</value>
   </data>

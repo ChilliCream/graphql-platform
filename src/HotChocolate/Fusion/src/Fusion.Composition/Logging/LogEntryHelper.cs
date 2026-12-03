@@ -4,6 +4,7 @@ using HotChocolate.Types;
 using HotChocolate.Types.Mutable;
 using static HotChocolate.Fusion.Properties.CompositionResources;
 using ValidationLogEntry = HotChocolate.Logging.LogEntry;
+using ValidationLogEntryCodes = HotChocolate.Logging.LogEntryCodes;
 
 namespace HotChocolate.Fusion.Logging;
 
@@ -1351,7 +1352,7 @@ internal static class LogEntryHelper
         const string specifiedBy =
             "https://graphql.github.io/graphql-federation-spec/draft/#sec-Invalid-Merged-GraphQL";
 
-        return LogEntryBuilder.New()
+        var builder = LogEntryBuilder.New()
             .SetMessage(LogEntryHelper_InvalidMergedGraphQL, validationLogEntry.Message)
             .SetCode(LogEntryCodes.InvalidMergedGraphQL)
             .SetSeverity(LogSeverity.Error)
@@ -1363,9 +1364,38 @@ internal static class LogEntryHelper
                     .Add(
                         "schemaValidation",
                         validationLogEntry.Extensions.SetItem("code", validationLogEntry.Code))
-                    .Add("specifiedBy", specifiedBy))
-            .SetResolution(LogEntryHelper_InvalidMergedGraphQL_Resolution)
-            .Build();
+                    .Add("specifiedBy", specifiedBy));
+
+        var resolution = GetInvalidMergedGraphQLResolution(validationLogEntry.Code);
+
+        if (resolution is not null && validationLogEntry.Coordinate is { } coordinate)
+        {
+            builder.SetResolution(resolution, coordinate.ToString());
+        }
+        else
+        {
+            builder.SetResolution(LogEntryHelper_InvalidMergedGraphQL_Resolution);
+        }
+
+        return builder.Build();
+    }
+
+    private static string? GetInvalidMergedGraphQLResolution(string validationCode)
+    {
+        return validationCode switch
+        {
+            ValidationLogEntryCodes.InputObjectUnbreakableCycle
+                => LogEntryHelper_InvalidMergedGraphQL_Resolution_UnbreakableCycle,
+            ValidationLogEntryCodes.InputObjectDefaultValueCycle
+                => LogEntryHelper_InvalidMergedGraphQL_Resolution_DefaultValueCycle,
+            ValidationLogEntryCodes.IncompatibleArgumentDefaultValue
+                or ValidationLogEntryCodes.IncompatibleInputFieldDefaultValue
+                => LogEntryHelper_InvalidMergedGraphQL_Resolution_DefaultValue,
+            ValidationLogEntryCodes.InvalidArgumentDeprecation
+                or ValidationLogEntryCodes.InvalidInputFieldDeprecation
+                => LogEntryHelper_InvalidMergedGraphQL_Resolution_Deprecation,
+            _ => null
+        };
     }
 
     public static LogEntry InvalidShareableUsage(
