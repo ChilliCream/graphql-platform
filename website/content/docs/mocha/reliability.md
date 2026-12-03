@@ -930,7 +930,7 @@ The outbox processor is a background hosted service (`IHostedService`). Each out
 
 Dispatch middleware runs once per message, when the message is written to the outbox. The processor does not run dispatch middleware again when it sends the stored envelope.
 
-The processor delivers one transaction at a time. Messages published in one database transaction or one `TransactionScope` are sent in the order they were published. A message published without a transaction is its own transaction. Order is guaranteed inside a transaction, not between transactions.
+The processor delivers one transaction at a time. Messages published in one database transaction or one `TransactionScope` are sent in the order they were published. Messages staged with `dbContext.Outbox(bus)` and written by one `SaveChanges` call without a transaction also form one transaction. A message that the bus writes without a transaction is its own transaction. Order is guaranteed inside a transaction, not between transactions.
 
 Each batch runs in one database transaction of the processor. It sends up to 100 messages of a transaction, deletes the sent messages, and commits. A larger transaction continues in the next batch, in order.
 

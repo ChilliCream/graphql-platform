@@ -34,5 +34,5 @@ public sealed class OutboxMessage(Guid id, JsonDocument envelope, DateTime creat
     /// Gets the identifier of the transaction that wrote the message. Messages with the same identifier are
     /// dispatched in the order they were written. <c>null</c> means the message is dispatched on its own.
     /// </summary>
-    public Guid? TransactionId { get; private set; }
+    public Guid? TransactionId { get; internal set; }
 }

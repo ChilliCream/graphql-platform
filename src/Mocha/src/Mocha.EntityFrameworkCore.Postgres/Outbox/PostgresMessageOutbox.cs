@@ -30,8 +30,7 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, IDisposable
     private readonly SemaphoreSlim _semaphore = new(1, 1);
     private PooledArrayWriter? _arrayWriter;
     private readonly string? _insertSql;
-    private Transaction? _systemTransaction;
-    private Guid _systemTransactionId;
+    private DbContextOutboxState? _detachedState;
 
     /// <summary>
     /// Creates a new <see cref="PostgresMessageOutbox"/> using the provided DbContext connection,
@@ -108,23 +107,25 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, IDisposable
                 writer.WriteEnvelope(envelope);
                 writer.Flush(); // we know it's not async
 
+                // A context without the messaging extension has no outbox state and no commit interceptor.
+                var state = _originalDbContext.GetInfrastructure().GetService<DbContextOutboxState>();
+                var id = OutboxMessageIdGenerator.Next();
+                var transactionId = (state ?? (_detachedState ??= new DbContextOutboxState()))
+                    .GetTransactionId(_originalDbContext, id);
+
                 // Execute the INSERT command
                 await using var command = connection.CreateCommand();
                 command.CommandText = _insertSql;
-                var id = OutboxMessageIdGenerator.Next();
                 command.Parameters.AddWithValue("@id", id);
                 command.Parameters.Add(
                     new NpgsqlParameter("@envelope", NpgsqlDbType.Json) { Value = _arrayWriter.WrittenMemory });
-                command.Parameters.AddWithValue("@transactionId", GetTransactionId(id));
+                command.Parameters.AddWithValue("@transactionId", transactionId);
                 await command.PrepareAsync(cancellationToken);
 
                 await command.ExecuteNonQueryAsync(cancellationToken);
 
                 if (_originalDbContext.Database.CurrentTransaction?.GetDbTransaction() is NpgsqlTransaction)
                 {
-                    // A context without the messaging extension has no outbox state and no commit interceptor.
-                    var services = _originalDbContext.GetInfrastructure();
-                    var state = services.GetService<DbContextOutboxState>();
                     state?.HasUncommittedMessages = true;
                 }
                 else
@@ -142,31 +143,6 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, IDisposable
             _arrayWriter?.Reset();
             _semaphore.Release();
         }
-    }
-
-    /// <summary>
-    /// Returns the identifier that the messages written in the current transaction share, or the message
-    /// identifier when no transaction is active.
-    /// </summary>
-    private Guid GetTransactionId(Guid messageId)
-    {
-        if (_originalDbContext.Database.CurrentTransaction is { } transaction)
-        {
-            return transaction.TransactionId;
-        }
-
-        if (_originalDbContext.GetSystemTransaction() is { } systemTransaction)
-        {
-            if (_systemTransaction != systemTransaction)
-            {
-                _systemTransaction = systemTransaction;
-                _systemTransactionId = messageId;
-            }
-
-            return _systemTransactionId;
-        }
-
-        return messageId;
     }
 
     private bool HasTransaction()
