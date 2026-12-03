@@ -161,6 +161,38 @@ public sealed class ApolloFederationV1SourceSettingsTests
     }
 
     [Fact]
+    public void Compose_Should_ReportNoFix_When_MemberHasTwoDifferentUndefinedDirectives()
+    {
+        // arrange
+        const string schema =
+            """
+            type Query {
+              product: Product
+            }
+
+            type Product @extends @foo {
+              id: ID!
+            }
+            """;
+
+        // act
+        var (result, log) = Compose(
+            [new SourceSchemaText("Products", schema)],
+            []);
+
+        // assert
+        Assert.True(result.IsFailure);
+        Assert.Equal(2, log.Count());
+        Assert.All(
+            log,
+            entry =>
+            {
+                Assert.Equal("HCV0026", entry.Code);
+                Assert.Null(entry.Resolution);
+            });
+    }
+
+    [Fact]
     public void Compose_Should_Succeed_When_FederationLinkUrlIsVersioned()
     {
         // arrange
