@@ -177,8 +177,11 @@ internal sealed class ValueCompletion
                         continue;
                     }
 
-                    resultField.SetLeafValue(propertyValueSnapshot);
-                    continue;
+                    if (IsValidLeafValue(selection, propertyValueSnapshot))
+                    {
+                        resultField.SetLeafValue(propertyValueSnapshot);
+                        continue;
+                    }
                 }
 
                 ErrorTrie? errorTrieForResponseName = null;
@@ -250,8 +253,11 @@ internal sealed class ValueCompletion
                         continue;
                     }
 
-                    resultField.SetLeafValue(propertyValueSnapshot);
-                    continue;
+                    if (IsValidLeafValue(selection, propertyValueSnapshot))
+                    {
+                        resultField.SetLeafValue(propertyValueSnapshot);
+                        continue;
+                    }
                 }
 
                 ErrorTrie? errorTrieForResponseName = null;
@@ -1058,7 +1064,8 @@ internal sealed class ValueCompletion
 
         var unwrappedKind = selection.UnwrappedKind;
 
-        if (!IsValidSourceValueKind(unwrappedKind, sourceValueKind))
+        if (!IsValidSourceValueKind(unwrappedKind, sourceValueKind)
+            || (unwrappedKind is TypeKind.Scalar && !IsValidLeafValue(selection, source)))
         {
             ReportInvalidSourceValue(target, selection.Type);
 
@@ -1345,6 +1352,19 @@ internal sealed class ValueCompletion
                     break;
 
                 case TypeKind.Scalar:
+                    if (!IsValidLeafValue(selection, elementSnapshot))
+                    {
+                        ReportInvalidSourceValue(targetElement, elementType);
+
+                        if (isNonNull && _propagateNullValues)
+                        {
+                            return TryCompleteNullContainer(target);
+                        }
+
+                        targetElement.SetNullValue();
+                        goto TryCompleteList_MoveNext;
+                    }
+
                     targetElement.SetLeafValue(elementSnapshot);
                     completed = true;
                     break;
@@ -1719,8 +1739,11 @@ TryCompleteList_MoveNext:
                         continue;
                     }
 
-                    targetProperty.SetLeafValue(propertyValueSnapshot);
-                    continue;
+                    if (IsValidLeafValue(selection, propertyValueSnapshot))
+                    {
+                        targetProperty.SetLeafValue(propertyValueSnapshot);
+                        continue;
+                    }
                 }
 
                 if (propertyValueKind is JsonValueKind.Object
@@ -1867,8 +1890,11 @@ TryCompleteList_MoveNext:
                     continue;
                 }
 
-                targetProperty.SetLeafValue(propertyValueSnapshot);
-                continue;
+                if (IsValidLeafValue(selection, propertyValueSnapshot))
+                {
+                    targetProperty.SetLeafValue(propertyValueSnapshot);
+                    continue;
+                }
             }
 
             ErrorTrie? errorTrieForResponseName = null;
@@ -2040,6 +2066,148 @@ TryCompleteList_MoveNext:
             TypeKind.Object or TypeKind.Interface or TypeKind.Union => valueKind is JsonValueKind.Object,
             _ => true
         };
+
+    /// <summary>
+    /// Determines whether the JSON token of <paramref name="source"/> is a valid value for the
+    /// leaf type of <paramref name="selection"/>. Scalars without a known serialization type accept
+    /// every value.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool IsValidLeafValue(Selection selection, SourceResultElementSnapshot source)
+        => selection.LeafCheck switch
+        {
+            Selection.LeafCheckKind.String => source.TokenType is JsonTokenType.String,
+            Selection.LeafCheckKind.Boolean => source.TokenType is JsonTokenType.True or JsonTokenType.False,
+            Selection.LeafCheckKind.Number => source.TokenType is JsonTokenType.Number,
+            Selection.LeafCheckKind.Integer
+                => source.TokenType is JsonTokenType.Number && IsIntegralNumber(source.ValueSpan, requireInt32: false),
+            Selection.LeafCheckKind.Int32
+                => source.TokenType is JsonTokenType.Number && IsIntegralNumber(source.ValueSpan, requireInt32: true),
+            Selection.LeafCheckKind.StringOrInteger
+                => source.TokenType is JsonTokenType.String
+                    || (source.TokenType is JsonTokenType.Number
+                        && IsIntegralNumber(source.ValueSpan, requireInt32: false)),
+            _ => true
+        };
+
+    /// <summary>
+    /// Determines whether the JSON number <paramref name="number"/> has an integral decimal value,
+    /// within the signed 32-bit range when <paramref name="requireInt32"/> is <c>true</c>.
+    /// </summary>
+    private static bool IsIntegralNumber(ReadOnlySpan<byte> number, bool requireInt32)
+    {
+        var negative = number.Length > 0 && number[0] == (byte)'-';
+        var digits = negative ? number[1..] : number;
+
+        if (digits.Length > 0 && !digits.ContainsAnyExceptInRange((byte)'0', (byte)'9'))
+        {
+            return !requireInt32 || digits.Length < 10 || IsIntegralNumberSlow(number, requireInt32);
+        }
+
+        return IsIntegralNumberSlow(number, requireInt32);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static bool IsIntegralNumberSlow(ReadOnlySpan<byte> number, bool requireInt32)
+    {
+        const long maxExponent = 1_000_000;
+
+        var negative = number[0] == (byte)'-';
+        var i = negative ? 1 : 0;
+
+        var integerStart = i;
+        while (i < number.Length && char.IsAsciiDigit((char)number[i]))
+        {
+            i++;
+        }
+
+        var integer = number[integerStart..i];
+        var fraction = ReadOnlySpan<byte>.Empty;
+
+        if (i < number.Length && number[i] == (byte)'.')
+        {
+            var fractionStart = ++i;
+            while (i < number.Length && char.IsAsciiDigit((char)number[i]))
+            {
+                i++;
+            }
+
+            fraction = number[fractionStart..i];
+        }
+
+        long exponent = 0;
+
+        if (i < number.Length && (number[i] | 0x20) == (byte)'e')
+        {
+            i++;
+            var negativeExponent = false;
+
+            if (i < number.Length && number[i] is (byte)'+' or (byte)'-')
+            {
+                negativeExponent = number[i] == (byte)'-';
+                i++;
+            }
+
+            while (i < number.Length && char.IsAsciiDigit((char)number[i]))
+            {
+                exponent = Math.Min(exponent * 10 + (number[i] - '0'), maxExponent);
+                i++;
+            }
+
+            if (negativeExponent)
+            {
+                exponent = -exponent;
+            }
+        }
+
+        // The significant digits are the integer digits followed by the fraction digits, with
+        // the decimal point after the digit at pointIndex - 1.
+        var pointIndex = integer.Length + exponent;
+        var lastNonZero = fraction.LastIndexOfAnyExcept((byte)'0');
+        lastNonZero = lastNonZero >= 0
+            ? integer.Length + lastNonZero
+            : integer.LastIndexOfAnyExcept((byte)'0');
+
+        if (lastNonZero < 0)
+        {
+            return true;
+        }
+
+        if (lastNonZero >= pointIndex)
+        {
+            return false;
+        }
+
+        if (!requireInt32)
+        {
+            return true;
+        }
+
+        var firstNonZero = integer.IndexOfAnyExcept((byte)'0');
+        if (firstNonZero < 0)
+        {
+            firstNonZero = integer.Length + fraction.IndexOfAnyExcept((byte)'0');
+        }
+
+        if (pointIndex - firstNonZero > 10)
+        {
+            return false;
+        }
+
+        long value = 0;
+
+        for (var k = firstNonZero; k < pointIndex; k++)
+        {
+            var digit = k < integer.Length
+                ? integer[k] - '0'
+                : k - integer.Length < fraction.Length
+                    ? fraction[k - integer.Length] - '0'
+                    : 0;
+            value = value * 10 + digit;
+        }
+
+        return value <= (negative ? 2147483648L : int.MaxValue);
+    }
 
     /// <summary>
     /// Adds the error for a value at <paramref name="target"/> that is not valid for
