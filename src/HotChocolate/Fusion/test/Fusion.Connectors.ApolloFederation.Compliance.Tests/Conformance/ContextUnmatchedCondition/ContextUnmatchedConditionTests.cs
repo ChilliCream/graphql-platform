@@ -50,6 +50,45 @@ public sealed class ContextUnmatchedConditionTests
         """;
 
     [Fact]
+    public async Task NestedCondition_Should_OmitTheArgument_When_TheNestedTypeDoesNotMatch()
+    {
+        // arrange
+        var sdl = TreeSdl.Replace(
+            "$ctx ... on Root { tag } ... on Book { bookTag }",
+            "$ctx { book { ... on Book { bookTag } } }")
+            .Replace("interface Holder @context(name: \"ctx\")", "interface Holder");
+        await using var gateway = await FusionGatewayBuilder.ComposeAsync(
+            ("tree", () => ScriptedSubgraph.BuildAsync(
+                "tree",
+                sdl,
+                request => request.Query?.Contains("_entities", StringComparison.Ordinal) == true
+                    ? ScriptedReply.Json(TagEntityReplies.Answer(request))
+                    : ScriptedReply.Json("""{"data":{"root":{"leaf":{"id":"l0"},"book":{"__typename":"Clip"}}}}"""))));
+
+        // act
+        var result = await gateway.Executor.ExecuteAsync(
+            OperationRequestBuilder.New()
+                .SetDocument("query { root { leaf { id seen } } }")
+                .Build(),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "root": {
+                  "leaf": {
+                    "id": "l0",
+                    "seen": "tag:absent"
+                  }
+                }
+              }
+            }
+            """);
+    }
+
+    [Fact]
     public async Task UnmatchedCondition_Should_OmitTheArgument_When_TheSetterHasNoConditionForTheType()
     {
         // arrange

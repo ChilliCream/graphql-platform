@@ -179,17 +179,23 @@ internal static class ResultDataMapper
         string? internalAlias,
         JsonWriter writer)
     {
+        var sawAbsent = false;
+        var sawMissing = false;
+
         foreach (var branch in node.Branches)
         {
             var outcome = Visit(branch, result, type, schema, contextRoots, internalAlias, writer);
 
-            if (outcome is not ResultMapOutcome.Missing)
+            if (outcome is ResultMapOutcome.Written)
             {
                 return outcome;
             }
+
+            sawAbsent |= outcome is ResultMapOutcome.Absent;
+            sawMissing |= outcome is ResultMapOutcome.Missing;
         }
 
-        return ResultMapOutcome.Missing;
+        return sawAbsent && !sawMissing ? ResultMapOutcome.Absent : ResultMapOutcome.Missing;
     }
 
     private static ResultMapOutcome VisitPath(
@@ -201,7 +207,14 @@ internal static class ResultDataMapper
         string? internalAlias,
         JsonWriter writer)
     {
-        var resolved = ResolvePath(schema, contextRoots, result, node, internalAlias, out var intermediateNull);
+        var resolved = ResolvePath(schema, contextRoots, result, node, internalAlias, out var intermediateNull, out var typeMismatch);
+        if (typeMismatch)
+        {
+            return contextRoots.IsEmpty || IsNonNullPosition(type)
+                ? ResultMapOutcome.Missing
+                : ResultMapOutcome.Absent;
+        }
+
         var valueKind = resolved.ValueKind;
 
         if (valueKind is JsonValueKind.Undefined)
@@ -354,7 +367,14 @@ internal static class ResultDataMapper
         string? internalAlias,
         JsonWriter writer)
     {
-        var resolved = ResolvePath(schema, contextRoots, result, node.Path, internalAlias, out var intermediateNull);
+        var resolved = ResolvePath(schema, contextRoots, result, node.Path, internalAlias, out var intermediateNull, out var typeMismatch);
+        if (typeMismatch)
+        {
+            return contextRoots.IsEmpty || IsNonNullPosition(type)
+                ? ResultMapOutcome.Missing
+                : ResultMapOutcome.Absent;
+        }
+
         var valueKind = resolved.ValueKind;
 
         if (valueKind is JsonValueKind.Undefined)
@@ -384,7 +404,14 @@ internal static class ResultDataMapper
         string? internalAlias,
         JsonWriter writer)
     {
-        var resolved = ResolvePath(schema, contextRoots, result, node.Path, internalAlias, out var intermediateNull);
+        var resolved = ResolvePath(schema, contextRoots, result, node.Path, internalAlias, out var intermediateNull, out var typeMismatch);
+        if (typeMismatch)
+        {
+            return contextRoots.IsEmpty || IsNonNullPosition(type)
+                ? ResultMapOutcome.Missing
+                : ResultMapOutcome.Absent;
+        }
+
         var valueKind = resolved.ValueKind;
 
         switch (valueKind)
@@ -477,9 +504,11 @@ internal static class ResultDataMapper
         CompositeResultElement result,
         PathNode path,
         string? internalAlias,
-        out bool intermediateNull)
+        out bool intermediateNull,
+        out bool typeMismatch)
     {
         intermediateNull = false;
+        typeMismatch = false;
 
         if (path.ContextName is not null)
         {
@@ -505,6 +534,7 @@ internal static class ResultDataMapper
 
             if (!type.IsAssignableFrom(result.AssertSelectionSet().Type))
             {
+                typeMismatch = true;
                 return default;
             }
         }
@@ -543,6 +573,7 @@ internal static class ResultDataMapper
 
                 if (!type.IsAssignableFrom(currentResult.AssertSelectionSet().Type))
                 {
+                    typeMismatch = true;
                     return default;
                 }
 
