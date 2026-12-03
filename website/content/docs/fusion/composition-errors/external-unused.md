@@ -3,11 +3,11 @@ title: "EXTERNAL_UNUSED"
 description: "Composition reports EXTERNAL_UNUSED when an @external field is not referenced by a @provides directive or an @require field selection map of its source schema."
 ---
 
-An `@external` field must be selected by a `@provides` directive or referenced by a `@require` field selection map of the source schema that declares it. Composition reports this error for each external field that neither references, and a `@provides` selection through an interface does not reference the external fields of the implementing types. Composition removes an external field that no `@provides` selection or `@require` map references before it validates, and reports the field with this error only when the merger setting `removeUnreferencedDefinitions` is `false` or when the selection goes through an interface.
+An `@external` field must be selected by a `@provides` directive or referenced by a `@require` field selection map of the source schema that declares it. Composition reports this error for each external field that neither references. Unless the merger setting `removeUnreferencedDefinitions` is `false`, composition removes an external field that no `@provides` directive or `@require` map selects before it validates.
 
 # Example
 
-The Reviews source schema marks `Product.name` as `@external` and selects `name` through the interface `Item` on `Review.item`, which does not reference `Product.name`. Both source schemas define the interface `Item` that `Product` implements.
+The Reviews source schema marks `Product.name` as `@external` and selects `name` through the interface `Item` on `Review.item`. The selection keeps `Product.name` from being removed, but does not reference it. Both source schemas define the interface `Item` that `Product` implements.
 
 ```graphql
 # Source schema: Products
