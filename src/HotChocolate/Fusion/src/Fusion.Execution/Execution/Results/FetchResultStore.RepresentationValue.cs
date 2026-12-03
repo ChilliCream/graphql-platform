@@ -1075,7 +1075,7 @@ internal sealed partial class FetchResultStore
                 {
                     if (!TryWriteLeafArray(value, node.ElementInputType, writer))
                     {
-                        return ShapeWriteResult.NotApplicable;
+                        result = ShapeWriteResult.MissingInput;
                     }
                 }
                 else
@@ -1214,7 +1214,7 @@ internal sealed partial class FetchResultStore
             {
                 if (IsNonNullPosition(elementType))
                 {
-                    return ShapeWriteResult.NotApplicable;
+                    result = ShapeWriteResult.MissingInput;
                 }
 
                 writer.WriteNullValue();
@@ -1315,6 +1315,7 @@ internal sealed partial class FetchResultStore
         ITypeNode? elementType,
         JsonWriter writer)
     {
+        var complete = true;
         writer.WriteStartArray();
 
         foreach (var item in array.EnumerateArray())
@@ -1325,7 +1326,7 @@ internal sealed partial class FetchResultStore
             {
                 if (IsNonNullPosition(elementType))
                 {
-                    return false;
+                    complete = false;
                 }
 
                 writer.WriteNullValue();
@@ -1334,7 +1335,7 @@ internal sealed partial class FetchResultStore
             {
                 if (!TryWriteLeafArray(item, GetElementType(elementType), writer))
                 {
-                    return false;
+                    complete = false;
                 }
             }
             else
@@ -1344,7 +1345,7 @@ internal sealed partial class FetchResultStore
         }
 
         writer.WriteEndArray();
-        return true;
+        return complete;
     }
 
     private static void WriteLeafValue(

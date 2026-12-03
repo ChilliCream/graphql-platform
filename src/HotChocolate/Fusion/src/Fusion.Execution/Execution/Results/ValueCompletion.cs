@@ -1073,10 +1073,12 @@ internal sealed class ValueCompletion
     {
         if (selection.IsNonNull)
         {
-            // The client does not see an internal field, so its failure is reported at the object
-            // that owns it, which is the position the client sees fail.
-            var errorTarget = selection.IsInternal ? target.Parent : target;
-            var path = errorTarget.CompactPath.ToPath(errorTarget.Operation);
+            if (selection.IsInternal)
+            {
+                return true;
+            }
+
+            var path = target.CompactPath.ToPath(target.Operation);
 
             IError error;
             if (errorTrie?.FindFirstError() is { } errorFromPath)
@@ -1237,7 +1239,7 @@ internal sealed class ValueCompletion
 
             if (errorTrie is not null)
             {
-                errorTrieForIndex = GetListElementErrorTrie(errorTrie, target, i);
+                errorTrieForIndex = GetListElementErrorTrie(errorTrie, target, i, selection);
             }
 
             var elementSnapshot = elements.Current;
@@ -1246,12 +1248,12 @@ internal sealed class ValueCompletion
             {
                 // The element might have been nulled due to a down-stream null propagation,
                 // so the errors below it are forwarded with their paths.
-                if (errorTrieForIndex is { Count: > 0 })
+                if (errorTrieForIndex is { Count: > 0 } && !selection.IsInternal)
                 {
                     ForwardListElementErrors(errorTrieForIndex, target, i, elementType, selection);
                 }
 
-                if (isNonNull)
+                if (isNonNull && !selection.IsInternal)
                 {
                     if (errorTrieForIndex?.FindFirstError() is null)
                     {
@@ -1384,11 +1386,12 @@ TryCompleteList_MoveNext:
     private ErrorTrie? GetListElementErrorTrie(
         ErrorTrie errorTrie,
         CompositeResultElement target,
-        int index)
+        int index,
+        Selection selection)
     {
         errorTrie.TryGetValue(index, out var errorTrieForIndex);
 
-        if (errorTrieForIndex?.Error is { } error)
+        if (errorTrieForIndex?.Error is { } error && !selection.IsInternal)
         {
             ForwardError(error, target.CompactPath.ToPath(target.Operation, index));
         }
