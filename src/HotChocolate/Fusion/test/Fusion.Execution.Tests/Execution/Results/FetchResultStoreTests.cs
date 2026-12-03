@@ -502,24 +502,12 @@ public sealed class FetchResultStoreTests : FusionTestBase
         // assert
         Assert.True(added);
         Assert.True(completed);
-        Assert.NotNull(store.Errors);
-        Assert.Collection(
-            store.Errors,
-            error =>
-            {
-                Assert.Equal("boom", error.Message);
-                Assert.Equal("aliasedFoos[0].aliasedId", error.Path?.Print());
-            },
-            error =>
-            {
-                Assert.Equal("boom", error.Message);
-                Assert.Equal("aliasedFoos[0].name", error.Path?.Print());
-            },
-            error =>
-            {
-                Assert.Equal("boom", error.Message);
-                Assert.Equal("aliasedFoos[0].aliasedSku", error.Path?.Print());
-            });
+        store.Errors!.Select(e => $"{e.Message} at {e.Path?.Print()}").MatchInlineSnapshots(
+            [
+                "boom at aliasedFoos[0].aliasedId",
+                "boom at aliasedFoos[0].name",
+                "boom at aliasedFoos[0].aliasedSku"
+            ]);
         RenderData(store).MatchInlineSnapshot(
             """
             {"aliasedFoos":[null,{"aliasedId":"2","name":"two","aliasedSku":"sku-2"}]}
