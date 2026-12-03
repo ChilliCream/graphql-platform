@@ -35,9 +35,12 @@ type Review {
 }
 ```
 
-# Invalid directive definitions
+# Other reports with this code
 
-Composition also reports this code for a locally declared directive definition that is invalid. A local `@cost` definition without a `weight` argument of type `String` is reported with the message `The @cost directive must have a 'weight' argument of type String.`, the source schema name and the usage coordinate.
+Composition also reports this code in two cases where the source schema parses:
+
+- The source schema defines `@cost` without an argument named `weight`. Each member that applies `@cost` is reported with the message `The @cost directive must have a 'weight' argument of type String.`
+- An argument of an applied `@listSize` directive has a value of the wrong kind, or `assumedSize` or `slicingArgumentDefaultValue` is negative. The messages are `The argument '<argument>' of the @listSize directive on field '<field>' in schema '<schema>' has an invalid value (<value>).` and `The argument '<argument>' of the @listSize directive on field '<field>' in schema '<schema>' must not be negative (<value>).`
 
 # See also
 
