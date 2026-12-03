@@ -95,13 +95,12 @@ internal sealed class InMemoryScheduledMessageWorker(
     private async Task DispatchAsync(ScheduledEntry entry, CancellationToken cancellationToken)
     {
         var envelope = entry.Envelope;
-        var messageType = GetMessageType(envelope.MessageType);
         var isReplyOrFault = envelope.Headers?.IsReplyOrFault() ?? false;
         var endpoint = isReplyOrFault
             ? GetReplyDispatchEndpoint(envelope.DestinationAddress)
             : GetDispatchEndpoint(envelope.DestinationAddress);
 
-        if (messageType is null || endpoint is null)
+        if (endpoint is null)
         {
             logger.CouldNotResolveScheduledMessage(entry.Id);
 
@@ -132,6 +131,7 @@ internal sealed class InMemoryScheduledMessageWorker(
         {
             await using var scope = services.CreateAsyncScope();
 
+            var messageType = runtime.GetMessageType(envelope.MessageType);
             context.Initialize(scope.ServiceProvider, endpoint, runtime, messageType, cancellationToken);
             context.Envelope = envelope;
 
@@ -151,18 +151,6 @@ internal sealed class InMemoryScheduledMessageWorker(
         {
             _contextPool.Return(context);
             activity?.Dispose();
-        }
-    }
-
-    private MessageType? GetMessageType(string? messageType)
-    {
-        try
-        {
-            return messageType is null ? null : runtime.Messages.GetMessageType(messageType);
-        }
-        catch
-        {
-            return null;
         }
     }
 
@@ -206,7 +194,7 @@ internal static partial class InMemorySchedulerLogs
     [LoggerMessage(
         1,
         LogLevel.Critical,
-        "Could not resolve the message type or endpoint for scheduled message {Id}. Message dropped.")]
+        "Could not resolve the endpoint for scheduled message {Id}. Message dropped.")]
     public static partial void CouldNotResolveScheduledMessage(this ILogger logger, Guid id);
 
     [LoggerMessage(2, LogLevel.Error, "Failed to dispatch scheduled message {Id}. Message dropped.")]
