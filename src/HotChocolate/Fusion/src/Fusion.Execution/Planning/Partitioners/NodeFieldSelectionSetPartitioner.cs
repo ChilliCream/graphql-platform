@@ -1,6 +1,5 @@
 using HotChocolate.Fusion.Types;
 using HotChocolate.Language;
-using HotChocolate.Types;
 
 namespace HotChocolate.Fusion.Planning.Partitioners;
 
@@ -57,7 +56,7 @@ internal sealed class NodeFieldSelectionSetPartitioner(FusionSchemaDefinition sc
                         continue;
                     }
 
-                    if (field is { Name: "node", Type: IInterfaceTypeDefinition { Name: "Node" } })
+                    if (field.IsGlobalObjectIdentificationNodeField())
                     {
                         var nodeField = new NodeField { Field = fieldNode, ParentFragments = context.FragmentPath?.ToArray() };
 
