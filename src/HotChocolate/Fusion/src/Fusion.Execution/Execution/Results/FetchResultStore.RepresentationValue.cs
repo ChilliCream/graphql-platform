@@ -1214,7 +1214,7 @@ internal sealed partial class FetchResultStore
             {
                 if (IsNonNullPosition(elementType))
                 {
-                    return ShapeWriteResult.NotApplicable;
+                    result = ShapeWriteResult.MissingInput;
                 }
 
                 writer.WriteNullValue();
