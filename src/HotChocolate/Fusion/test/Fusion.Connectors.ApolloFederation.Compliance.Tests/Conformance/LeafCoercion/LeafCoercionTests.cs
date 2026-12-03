@@ -1023,12 +1023,20 @@ public sealed class LeafCoercionTests
     }
 
     [Theory]
-    [InlineData("1e25")]
-    [InlineData("123456789012345678901")]
-    [InlineData("1e999999999999999999999999")]
-    public async Task IdNumber_Should_NullFieldWithError_When_CanonicalIdExceedsTwentyDigits(string number)
+    [InlineData("1e25", 0)]
+    [InlineData("123456789012345678901", 0)]
+    [InlineData("1e999999999999999999999999", 0)]
+    [InlineData("e-1000001", 1_000_000)]
+    public async Task IdNumber_Should_NullFieldWithError_When_SourceNumberIsOversizedOrFractional(
+        string number,
+        int trailingZeros)
     {
         // arrange
+        if (trailingZeros > 0)
+        {
+            number = "1" + new string('0', trailingZeros) + number;
+        }
+
         var catalogReply = $$$$"""{"data":{"idNumber":{"code":{{{{number}}}} }}}""";
         await using var gateway = await FusionGatewayBuilder.ComposeAsync(
             ("catalog", () => ScriptedSubgraph.BuildAsync(
