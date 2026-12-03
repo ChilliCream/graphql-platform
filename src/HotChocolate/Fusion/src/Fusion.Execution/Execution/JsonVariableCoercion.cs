@@ -1,6 +1,5 @@
 using System.Buffers;
 using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -484,32 +483,128 @@ internal ref struct JsonVariableCoercion
         intValue = null;
 
         if ((scalarType.SerializationType & ScalarSerializationType.Int) == 0
-            || (scalarType.SerializationType & rejected) != 0
-            || !decimal.TryParse(
-                floatValue.AsSpan(),
-                NumberStyles.Float,
-                CultureInfo.InvariantCulture,
-                out var number)
-            || decimal.Truncate(number) != number)
+            || (scalarType.SerializationType & rejected) != 0)
         {
             return false;
         }
 
-        Span<byte> buffer = stackalloc byte[48];
-        int written;
+        Span<byte> buffer = stackalloc byte[MaxIntegralDigits + 1];
 
-        // a negative zero must not keep its sign in the canonical text.
-        if (number == 0)
-        {
-            buffer[0] = (byte)'0';
-            written = 1;
-        }
-        else if (!number.TryFormat(buffer, out written, "F0", CultureInfo.InvariantCulture))
+        if (!TryWriteIntegralText(floatValue.AsSpan(), buffer, out var written))
         {
             return false;
         }
 
         intValue = new IntValueNode(WriteValue(buffer[..written]));
+        return true;
+    }
+
+    private const int MaxIntegralDigits = 20;
+    private const int MaxExponentDigits = 4;
+
+    /// <summary>
+    /// Writes the canonical integer text of a JSON number lexeme to <paramref name="destination"/>.
+    /// Returns false when the number is not integral or has more than 20 integer digits.
+    /// </summary>
+    private static bool TryWriteIntegralText(
+        ReadOnlySpan<byte> number,
+        Span<byte> destination,
+        out int written)
+    {
+        written = 0;
+
+        var negative = number[0] == (byte)'-';
+
+        if (negative)
+        {
+            number = number[1..];
+        }
+
+        var exponentIndex = number.IndexOfAny((byte)'e', (byte)'E');
+        var mantissa = exponentIndex < 0 ? number : number[..exponentIndex];
+        var exponent = 0;
+
+        if (exponentIndex >= 0)
+        {
+            var exponentDigits = number[(exponentIndex + 1)..];
+            var negativeExponent = exponentDigits[0] == (byte)'-';
+
+            if (exponentDigits[0] is (byte)'-' or (byte)'+')
+            {
+                exponentDigits = exponentDigits[1..];
+            }
+
+            exponentDigits = exponentDigits.TrimStart((byte)'0');
+
+            if (exponentDigits.Length > MaxExponentDigits)
+            {
+                return false;
+            }
+
+            foreach (var digit in exponentDigits)
+            {
+                exponent = (exponent * 10) + (digit - (byte)'0');
+            }
+
+            if (negativeExponent)
+            {
+                exponent = -exponent;
+            }
+        }
+
+        var pointIndex = mantissa.IndexOf((byte)'.');
+        var integerPart = pointIndex < 0 ? mantissa : mantissa[..pointIndex];
+        var fractionPart = pointIndex < 0 ? default : mantissa[(pointIndex + 1)..];
+
+        // the decimal point sits after this many digits of the integer and fraction digits.
+        var digitCount = integerPart.Length + fractionPart.Length;
+        var leftCount = Math.Clamp(integerPart.Length + exponent, 0, digitCount);
+        var trailingZeros = Math.Max(integerPart.Length + exponent - digitCount, 0);
+
+        var leftInteger = integerPart[..Math.Min(leftCount, integerPart.Length)];
+        var leftFraction = fractionPart[..Math.Max(leftCount - integerPart.Length, 0)];
+        var rightInteger = integerPart[leftInteger.Length..];
+        var rightFraction = fractionPart[leftFraction.Length..];
+
+        if (rightInteger.IndexOfAnyExcept((byte)'0') >= 0
+            || rightFraction.IndexOfAnyExcept((byte)'0') >= 0)
+        {
+            return false;
+        }
+
+        leftInteger = leftInteger.TrimStart((byte)'0');
+
+        if (leftInteger.IsEmpty)
+        {
+            leftFraction = leftFraction.TrimStart((byte)'0');
+        }
+
+        var length = leftInteger.Length + leftFraction.Length;
+
+        // zero has no sign and no trailing zeros.
+        if (length == 0)
+        {
+            destination[0] = (byte)'0';
+            written = 1;
+            return true;
+        }
+
+        if (length + trailingZeros > MaxIntegralDigits)
+        {
+            return false;
+        }
+
+        if (negative)
+        {
+            destination[written++] = (byte)'-';
+        }
+
+        leftInteger.CopyTo(destination[written..]);
+        written += leftInteger.Length;
+        leftFraction.CopyTo(destination[written..]);
+        written += leftFraction.Length;
+        destination.Slice(written, trailingZeros).Fill((byte)'0');
+        written += trailingZeros;
         return true;
     }
 
