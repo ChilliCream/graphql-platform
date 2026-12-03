@@ -1,3 +1,6 @@
+using HotChocolate.Fusion.Logging;
+using static HotChocolate.Fusion.CompositionTestHelper;
+
 namespace HotChocolate.Fusion.PreMergeValidationRules;
 
 public sealed class InputFieldTypesMergeableRuleTests : RuleTestBase
@@ -94,7 +97,7 @@ public sealed class InputFieldTypesMergeableRuleTests : RuleTestBase
                 """
                 {
                     "message": "The input field 'AuthorInput.birthdate' has a different type shape in schema 'A' than it does in schema 'B'.",
-                    "resolution": "Declare the input field 'AuthorInput.birthdate' with the same type in schema 'A' and in schema 'B'.",
+                    "resolution": "Change the type of the input field 'AuthorInput.birthdate' in schema 'A' (String!) or in schema 'B' (DateTime!) so that both source schemas declare the same type.",
                     "code": "INPUT_FIELD_TYPES_NOT_MERGEABLE",
                     "severity": "Error",
                     "coordinate": "AuthorInput.birthdate",
@@ -127,7 +130,7 @@ public sealed class InputFieldTypesMergeableRuleTests : RuleTestBase
                 """
                 {
                     "message": "The input field 'AuthorInput.birthdate' has a different type shape in schema 'A' than it does in schema 'B'.",
-                    "resolution": "Declare the input field 'AuthorInput.birthdate' with the same type in schema 'A' and in schema 'B'.",
+                    "resolution": "Change the type of the input field 'AuthorInput.birthdate' in schema 'A' (String!) or in schema 'B' ([String!]) so that both source schemas declare the same type.",
                     "code": "INPUT_FIELD_TYPES_NOT_MERGEABLE",
                     "severity": "Error",
                     "coordinate": "AuthorInput.birthdate",
@@ -137,5 +140,36 @@ public sealed class InputFieldTypesMergeableRuleTests : RuleTestBase
                 }
                 """
             ]);
+    }
+
+    [Fact]
+    public void Validate_Should_NameBothTypes_When_InputFieldTypesAreNotMergeable()
+    {
+        // arrange
+        var schemas = CreateSchemaDefinitions(
+        [
+            """
+            input AuthorInput {
+                birthdate: [String!]
+            }
+            """,
+            """
+            input AuthorInput {
+                birthdate: Int
+            }
+            """
+        ]);
+        var log = new CompositionLog();
+        var validator = new PreMergeValidator(schemas, [Rule], log);
+
+        // act
+        validator.Validate();
+
+        // assert
+        var entry = Assert.Single(log);
+        Assert.Equal(
+            "Change the type of the input field 'AuthorInput.birthdate' in schema 'A' ([String!]) "
+            + "or in schema 'B' (Int) so that both source schemas declare the same type.",
+            entry.Resolution);
     }
 }

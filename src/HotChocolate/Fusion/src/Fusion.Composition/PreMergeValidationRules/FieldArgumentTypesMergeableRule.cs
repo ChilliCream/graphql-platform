@@ -40,6 +40,7 @@ internal sealed class FieldArgumentTypesMergeableRule : IEventHandler<FieldArgum
                     FieldArgumentTypesNotMergeable(
                         argumentInfoA.Argument,
                         argumentInfoA.Schema,
+                        argumentInfoB.Argument,
                         argumentInfoB.Schema));
             }
         }

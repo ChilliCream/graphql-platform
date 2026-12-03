@@ -1475,7 +1475,7 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Declare the argument &apos;{0}&apos; with the same type in schema &apos;{1}&apos; and in schema &apos;{2}&apos;..
+        ///   Looks up a localized string similar to Change the type of the argument &apos;{0}&apos; in schema &apos;{1}&apos; ({2}) or in schema &apos;{3}&apos; ({4}) so that both source schemas declare the same type..
         /// </summary>
         internal static string LogEntryHelper_FieldArgumentTypesNotMergeable_Resolution {
             get {
@@ -1583,7 +1583,7 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Declare the input field &apos;{0}&apos; with the same type in schema &apos;{1}&apos; and in schema &apos;{2}&apos;..
+        ///   Looks up a localized string similar to Change the type of the input field &apos;{0}&apos; in schema &apos;{1}&apos; ({2}) or in schema &apos;{3}&apos; ({4}) so that both source schemas declare the same type..
         /// </summary>
         internal static string LogEntryHelper_InputFieldTypesNotMergeable_Resolution {
             get {

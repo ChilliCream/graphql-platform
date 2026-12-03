@@ -39,6 +39,7 @@ internal sealed class InputFieldTypesMergeableRule : IEventHandler<InputFieldGro
                     InputFieldTypesNotMergeable(
                         fieldInfoA.Field,
                         fieldInfoA.Schema,
+                        fieldInfoB.Field,
                         fieldInfoB.Schema));
             }
         }
