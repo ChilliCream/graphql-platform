@@ -17,7 +17,7 @@ public readonly record struct RepresentationValue(
     /// Gets the result paths of the entities whose representation was withheld because a value
     /// it requires is missing. The array is empty when no entity was withheld.
     /// </summary>
-    public ImmutableArray<CompactPath> WithheldPaths
+    internal ImmutableArray<CompactPath> WithheldPaths
     {
         get => _withheldPaths.IsDefault ? [] : _withheldPaths;
         init => _withheldPaths = value;
