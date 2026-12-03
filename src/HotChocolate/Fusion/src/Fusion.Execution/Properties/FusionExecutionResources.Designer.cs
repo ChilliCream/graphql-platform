@@ -399,6 +399,12 @@ namespace HotChocolate.Fusion.Properties {
             }
         }
 
+        internal static string ErrorHelper_SharedRuntimeTypeMismatch {
+            get {
+                return ResourceManager.GetString("ErrorHelper_SharedRuntimeTypeMismatch", resourceCulture);
+            }
+        }
+
         internal static string ErrorHelper_AuthorizationFailed {
             get {
                 return ResourceManager.GetString("ErrorHelper_AuthorizationFailed", resourceCulture);

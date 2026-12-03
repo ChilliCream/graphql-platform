@@ -195,6 +195,9 @@
   <data name="ErrorHelper_RuntimeTypeNotResolved" xml:space="preserve">
     <value>Cannot resolve the runtime type of the abstract type '{0}'.</value>
   </data>
+  <data name="ErrorHelper_SharedRuntimeTypeMismatch" xml:space="preserve">
+    <value>Cannot merge shared results with different runtime types.</value>
+  </data>
   <data name="ErrorHelper_AuthorizationFailed" xml:space="preserve">
     <value>The authorization of the request could not be evaluated.</value>
   </data>
