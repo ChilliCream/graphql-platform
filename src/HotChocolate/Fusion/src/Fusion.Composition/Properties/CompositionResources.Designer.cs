@@ -1745,11 +1745,20 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Add @shareable to &apos;{0}&apos;, or to its type, in every source schema that defines the field. If only one source schema should resolve the field, remove it from the other source schemas..
+        ///   Looks up a localized string similar to &apos;{0}&apos; is also defined in schema &apos;{2}&apos;. If both source schemas resolve the field the same way, add @shareable to it in schema &apos;{1}&apos;. If only schema &apos;{2}&apos; should resolve it, remove the field from schema &apos;{1}&apos;. If schema &apos;{1}&apos; takes the field over, add @override(from: &quot;{2}&quot;) to it in schema &apos;{1}&apos;..
         /// </summary>
         internal static string LogEntryHelper_InvalidFieldSharing_Resolution {
             get {
                 return ResourceManager.GetString("LogEntryHelper_InvalidFieldSharing_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to &apos;{0}&apos; is also defined in the source schemas {2}. If all of them resolve the field the same way, add @shareable to it in schema &apos;{1}&apos;. If schema &apos;{1}&apos; should not resolve it, remove the field from schema &apos;{1}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_InvalidFieldSharing_ResolutionMany {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_InvalidFieldSharing_ResolutionMany", resourceCulture);
             }
         }
 

@@ -1202,9 +1202,10 @@ internal static class LogEntryHelper
 
     public static LogEntry InvalidFieldSharing(
         MutableOutputFieldDefinition field,
-        MutableSchemaDefinition schema)
+        MutableSchemaDefinition schema,
+        ImmutableArray<string> otherSchemaNames)
     {
-        return LogEntryBuilder.New()
+        var builder = LogEntryBuilder.New()
             .SetMessage(
                 LogEntryHelper_InvalidFieldSharing,
                 field.Coordinate.ToString(),
@@ -1212,10 +1213,19 @@ internal static class LogEntryHelper
             .SetCode(LogEntryCodes.InvalidFieldSharing)
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(field)
-            .SetSchema(schema)
-            .SetResolution(
+            .SetSchema(schema);
+
+        return (otherSchemaNames.Length == 1
+            ? builder.SetResolution(
                 LogEntryHelper_InvalidFieldSharing_Resolution,
-                field.Coordinate)
+                field.Coordinate.ToString(),
+                schema.Name,
+                otherSchemaNames[0])
+            : builder.SetResolution(
+                LogEntryHelper_InvalidFieldSharing_ResolutionMany,
+                field.Coordinate.ToString(),
+                schema.Name,
+                FormatSchemaNames(otherSchemaNames)))
             .Build();
     }
 
