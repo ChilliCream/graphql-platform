@@ -25,6 +25,9 @@ public sealed class CompositionErrorPageTests
         LogEntryCodes.SourceSchemaUrlVariableUnresolved
     ];
 
+    // The other codes that the example of a page reports because the rules always fire together.
+    private static readonly Dictionary<string, string[]> s_accompanyingCodes = [];
+
     public static TheoryData<string> Pages
         => [.. GetPageFileNames()];
 
@@ -63,6 +66,27 @@ public sealed class CompositionErrorPageTests
         Assert.Equal(
             page.ExpectedMessages,
             string.Join('\n', log.Where(entry => entry.Code == page.Code).Select(entry => entry.Message)));
+    }
+
+    [Theory]
+    [MemberData(nameof(PagesWithSchemaExample))]
+    public void Example_Should_ReportOnlyTheDocumentedCode(string fileName)
+    {
+        // arrange
+        var page = CompositionErrorPage.Load(fileName);
+        var log = new CompositionLog();
+        var expected = s_accompanyingCodes.TryGetValue(page.Code, out var codes) ? codes : [];
+
+        // act
+        new SchemaComposer(page.ExampleSchemas, new SchemaComposerOptions(), log).Compose();
+
+        // assert
+        Assert.Equal(
+            expected.Order(StringComparer.Ordinal),
+            log.Select(entry => entry.Code)
+                .Where(code => code != page.Code)
+                .Distinct()
+                .Order(StringComparer.Ordinal));
     }
 
     [Theory]
