@@ -429,6 +429,7 @@ internal sealed partial class FetchResultStore
         var hasLeafShape = IsLeafShape(requiredShape);
         TargetCursorPathSource? targetPathSource = null;
         List<CompactPath>? withheldPaths = null;
+        HashSet<int>? withheldCursors = null;
         var rowShape = new RowShape(
             stackalloc byte[MaxRowShapePrefixLength],
             stackalloc int[MaxRowShapeLength]);
@@ -496,7 +497,9 @@ internal sealed partial class FetchResultStore
 
                     if (shapeResult is not ShapeWriteResult.Written)
                     {
-                        if (shapeResult is ShapeWriteResult.MissingInput)
+                        // An entity that several targets select is reported once.
+                        if (shapeResult is ShapeWriteResult.MissingInput
+                            && (withheldCursors ??= []).Add(result.Cursor.Value))
                         {
                             (withheldPaths ??= []).Add(result.CompactPath);
                         }
