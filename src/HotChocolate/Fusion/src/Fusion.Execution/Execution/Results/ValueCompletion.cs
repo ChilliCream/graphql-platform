@@ -134,8 +134,21 @@ internal sealed class ValueCompletion
         {
             objectContext = InitializeTargetObject(source, target);
         }
-        else if (TryUpgradeOpaqueTarget(objectContext.SelectionSet, target, source))
+        else if (GetConcreteSelectionSet(objectContext.SelectionSet, source) is { } concreteSelectionSet)
         {
+            if (_invalidConditionVariables is not null
+                && TryReportInvalidCondition(concreteSelectionSet, target.Path))
+            {
+                if (!_propagateNullValues)
+                {
+                    target.SetNullValue();
+                    return true;
+                }
+
+                return !PropagateNullValues(target);
+            }
+
+            _store.Result.UpgradeObject(target, concreteSelectionSet);
             objectContext = target.GetObjectContext();
         }
 
@@ -315,29 +328,22 @@ internal sealed class ValueCompletion
     }
 
     /// <summary>
-    /// When a covering lookup imports concrete data (carrying a <c>__typename</c>) into an element
-    /// that is still interface-typed from an <c>@interfaceObject</c> stand-in, upgrades the element
-    /// to its concrete type so the identity-dependent fields have slots to complete into.
+    /// Gets the concrete selection set when a covering lookup resolves an opaque interface object.
     /// </summary>
-    /// <returns>
-    /// <c>true</c>, if the target was upgraded. Any object context acquired for the
-    /// target before the call is then stale and must be refetched.
-    /// </returns>
-    private bool TryUpgradeOpaqueTarget(
+    private SelectionSet? GetConcreteSelectionSet(
         SelectionSet? targetSelectionSet,
-        CompositeResultElement target,
         SourceResultElement source)
     {
         if (targetSelectionSet is not { Type.Kind: TypeKind.Interface } interfaceSet
             || interfaceSet.DeclaringSelection is not { } parentSelection)
         {
-            return false;
+            return null;
         }
 
         if (!source.TryGetProperty(IntrospectionFieldNames.TypeNameSpan, out var typeName)
             || typeName.ValueKind is not JsonValueKind.String)
         {
-            return false;
+            return null;
         }
 
         var concreteType = _schema.Types.GetType<IObjectTypeDefinition>(typeName.AssertString());
@@ -348,9 +354,7 @@ internal sealed class ValueCompletion
             _store.Result.RequireNullMarkerFinalization();
         }
 
-        var concreteSelectionSet = parentSelection.GetSelectionSet(concreteType)!;
-        _store.Result.UpgradeObject(target, concreteSelectionSet);
-        return true;
+        return parentSelection.GetSelectionSet(concreteType);
     }
 
     /// <summary>

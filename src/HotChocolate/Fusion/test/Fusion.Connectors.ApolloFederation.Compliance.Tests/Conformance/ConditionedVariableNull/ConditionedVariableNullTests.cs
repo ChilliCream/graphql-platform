@@ -107,15 +107,21 @@ public sealed class ConditionedVariableNullTests
             }
             """;
 
+        var catalogRequests = new ConcurrentQueue<ScriptedRequest>();
+        var reviewsRequests = new ConcurrentQueue<ScriptedRequest>();
         await using var gateway = await ComposeAsync(
             """
-            {"data":{"shop":{"motto":"Fresh","name":"Corner"}}}
-            """);
+            {"data":{"shop":{"motto":"Fresh"}}}
+            """, catalogRequests: catalogRequests, reviewsRequests: reviewsRequests);
 
         // act
         var result = await ExecuteAsync(gateway, document);
 
         // assert
+        var request = Assert.Single(catalogRequests);
+        Assert.True(request.Variables!.Value.GetProperty("v").GetBoolean());
+        Assert.Empty(reviewsRequests);
+
         result.MatchInlineSnapshot(
             """
             {
@@ -193,12 +199,17 @@ public sealed class ConditionedVariableNullTests
             }
             """;
 
-        await using var gateway = await ComposeAsync(ProductsReply, SummaryStarsReply);
+        var catalogRequests = new ConcurrentQueue<ScriptedRequest>();
+        var reviewsRequests = new ConcurrentQueue<ScriptedRequest>();
+        await using var gateway = await ComposeAsync(ProductsReply, SummaryStarsReply, catalogRequests, reviewsRequests);
 
         // act
         var result = await ExecuteAsync(gateway, document);
 
         // assert
+        Assert.Single(catalogRequests);
+        Assert.Empty(reviewsRequests);
+
         result.MatchInlineSnapshot(
             """
             {
@@ -252,12 +263,17 @@ public sealed class ConditionedVariableNullTests
             }
             """;
 
-        await using var gateway = await ComposeAsync(ProductsReply, SummaryStarsReply);
+        var catalogRequests = new ConcurrentQueue<ScriptedRequest>();
+        var reviewsRequests = new ConcurrentQueue<ScriptedRequest>();
+        await using var gateway = await ComposeAsync(ProductsReply, SummaryStarsReply, catalogRequests, reviewsRequests);
 
         // act
         var result = await ExecuteAsync(gateway, document);
 
         // assert
+        Assert.Single(catalogRequests);
+        Assert.Empty(reviewsRequests);
+
         result.MatchInlineSnapshot(
             """
             {
@@ -312,16 +328,25 @@ public sealed class ConditionedVariableNullTests
             }
             """;
 
+        var catalogRequests = new ConcurrentQueue<ScriptedRequest>();
+        var reviewsRequests = new ConcurrentQueue<ScriptedRequest>();
         await using var gateway = await ComposeAsync(
             ProductsReply,
             """
             {"data":{"_entities":[{"summary":{"text":"good"}},{"summary":null},{"summary":{"text":"fair"}}]}}
-            """);
+            """, catalogRequests: catalogRequests, reviewsRequests: reviewsRequests);
 
         // act
         var result = await ExecuteAsync(gateway, document);
 
         // assert
+        Assert.Single(catalogRequests);
+        var request = Assert.Single(reviewsRequests);
+        var variables = request.Variables!.Value;
+        Assert.False(variables.GetProperty("v").GetBoolean());
+        variables.GetProperty("representations").GetRawText().MatchInlineSnapshot(
+            """[{"__typename":"Product","id":"P1"},{"__typename":"Product","id":"P2"},{"__typename":"Product","id":"P3"}]""");
+
         result.MatchInlineSnapshot(
             """
             {
@@ -539,7 +564,8 @@ public sealed class ConditionedVariableNullTests
     private static Task<FusionGateway> ComposeAsync(
         string catalogReply,
         string reviewsReply = """{"data":{"_entities":[]}}""",
-        ConcurrentQueue<ScriptedRequest>? catalogRequests = null)
+        ConcurrentQueue<ScriptedRequest>? catalogRequests = null,
+        ConcurrentQueue<ScriptedRequest>? reviewsRequests = null)
         => FusionGatewayBuilder.ComposeAsync(
             (
                 "catalog",
@@ -556,7 +582,11 @@ public sealed class ConditionedVariableNullTests
                 () => ScriptedSubgraph.BuildAsync(
                     "reviews",
                     ReviewsSdl,
-                    _ => ScriptedReply.Json(reviewsReply))));
+                    request =>
+                    {
+                        reviewsRequests?.Enqueue(request);
+                        return ScriptedReply.Json(reviewsReply);
+                    })));
 
     private static async Task<IExecutionResult> ExecuteAsync(
         FusionGateway gateway,

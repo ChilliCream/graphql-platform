@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using HotChocolate.Execution;
 
 namespace HotChocolate.Fusion.Conformance.ConditionedVariableNullNarrowed;
@@ -116,6 +117,76 @@ public sealed class ConditionedVariableNullNarrowedTests
                   null,
                   {
                     "id": "b"
+                  }
+                ]
+              }
+            }
+            """);
+    }
+
+    [Fact]
+    public async Task CoveringLookup_Should_NullOnlyTheMatchingItem_When_ConcreteTypeBecomesKnown()
+    {
+        // arrange
+        const string identitySdl = """
+            extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key"])
+
+            type Query { ready: Boolean }
+            interface Media @key(fields: "id") { id: ID! }
+            type Book implements Media @key(fields: "id") { id: ID! title: String }
+            type Film implements Media @key(fields: "id") { id: ID! }
+            """;
+        const string standInSdl = """
+            extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key", "@interfaceObject"])
+
+            type Query { media: [Media] }
+            type Media @key(fields: "id") @interfaceObject { id: ID! views: Int }
+            """;
+        const string document = """
+            query CoveringLookup($v: Boolean = true) {
+              media {
+                __typename
+                views
+                ... on Book { title @include(if: $v) }
+              }
+            }
+            """;
+        var identityRequests = new ConcurrentQueue<ScriptedRequest>();
+        await using var gateway = await FusionGatewayBuilder.ComposeAsync(
+            ("identity", () => ScriptedSubgraph.BuildAsync("identity", identitySdl, request =>
+            {
+                identityRequests.Enqueue(request);
+                return ScriptedReply.Json("""
+                    {"data":{"_entities":[{"__typename":"Book"},{"__typename":"Film"}]}}
+                    """);
+            })),
+            ("standIn", () => ScriptedSubgraph.BuildAsync("standIn", standInSdl, _ => ScriptedReply.Json("""
+                {"data":{"media":[{"__typename":"Media","id":"book","views":2},{"__typename":"Media","id":"film","views":3}]}}
+                """))));
+
+        // act
+        var result = await ExecuteAsync(gateway, document);
+
+        // assert
+        var request = Assert.Single(identityRequests);
+        Assert.False(request.Variables!.Value.GetProperty("v").GetBoolean());
+        result.MatchInlineSnapshot("""
+            {
+              "errors": [
+                {
+                  "message": "Argument \"@include(if:)\" has invalid value: Expected variable \"$v\" provided to non-null type \"Boolean!\" not to be null.",
+                  "path": [
+                    "media",
+                    0
+                  ]
+                }
+              ],
+              "data": {
+                "media": [
+                  null,
+                  {
+                    "__typename": "Film",
+                    "views": 3
                   }
                 ]
               }
