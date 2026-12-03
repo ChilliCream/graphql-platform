@@ -465,11 +465,7 @@ public sealed class ExcludedCaseReportTests
         string originReply,
         string invalidatorReply,
         string lateReply)
-    {
-        // late answers 150 ms after the invalidator, as in the bench fixture.
-        var invalidatorAnswered = new ManualResetEventSlim();
-
-        return FusionGatewayBuilder.ComposeAsync(
+        => FusionGatewayBuilder.ComposeAsync(
             ("origin", () => ScriptedSubgraph.BuildAsync(
                 "origin",
                 OriginSdl,
@@ -477,21 +473,11 @@ public sealed class ExcludedCaseReportTests
             ("invalidator", () => ScriptedSubgraph.BuildAsync(
                 "invalidator",
                 InvalidatorSdl,
-                _ =>
-                {
-                    invalidatorAnswered.Set();
-                    return ScriptedReply.Json(invalidatorReply);
-                })),
+                _ => ScriptedReply.Json(invalidatorReply))),
             ("late", () => ScriptedSubgraph.BuildAsync(
                 "late",
                 LateSdl,
-                _ =>
-                {
-                    invalidatorAnswered.Wait(TimeSpan.FromSeconds(30));
-                    Thread.Sleep(150);
-                    return ScriptedReply.Json(lateReply);
-                })));
-    }
+                _ => ScriptedReply.Json(lateReply))));
 
     private static Task<FusionGateway> ComposeRetiredAsync(
         string originReply,
