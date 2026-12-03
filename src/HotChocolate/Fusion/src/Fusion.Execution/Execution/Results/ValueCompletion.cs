@@ -351,7 +351,8 @@ internal sealed class ValueCompletion
         foreach (var responseName in resultSelectionSet.ResponseNames)
         {
             if (target.TryGetProperty(responseName, out var fieldResult)
-                && !fieldResult.IsInternal)
+                && !fieldResult.IsInternal
+                && !fieldResult.IsExcluded)
             {
                 ForwardError(error, errorPath.Append(responseName));
             }
@@ -393,6 +394,7 @@ internal sealed class ValueCompletion
 
             if (!target.TryGetProperty(responseName, out var fieldResult)
                 || fieldResult.IsInternal
+                || fieldResult.IsExcluded
                 || fieldResult.Selection is not { IsNonNull: true })
             {
                 continue;
