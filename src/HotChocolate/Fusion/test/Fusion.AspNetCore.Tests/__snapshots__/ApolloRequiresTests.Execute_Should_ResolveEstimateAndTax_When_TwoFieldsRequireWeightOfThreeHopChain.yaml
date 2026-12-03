@@ -29,7 +29,25 @@ response:
             "tax": 12
           }
         ]
-      }
+      },
+      "errors": [
+        {
+          "message": "A value that this field requires is not available.",
+          "path": [
+            "products",
+            1,
+            "estimate"
+          ]
+        },
+        {
+          "message": "A value that this field requires is not available.",
+          "path": [
+            "products",
+            1,
+            "tax"
+          ]
+        }
+      ]
     }
 sourceSchemas:
   - name: products
