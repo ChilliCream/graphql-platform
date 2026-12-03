@@ -69,11 +69,29 @@ namespace HotChocolate.Fusion.ApolloFederation.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Remove @{0} and its definition from schema &apos;{1}&apos;..
+        /// </summary>
+        internal static string FederationSchemaAnalyzer_DirectiveNotSupported_Resolution {
+            get {
+                return ResourceManager.GetString("FederationSchemaAnalyzer_DirectiveNotSupported_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The @fromContext directive on argument &apos;{0}&apos; in schema &apos;{1}&apos; has an invalid &apos;field&apos; value..
         /// </summary>
         internal static string FederationSchemaAnalyzer_FromContextInvalid {
             get {
                 return ResourceManager.GetString("FederationSchemaAnalyzer_FromContextInvalid", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Set the &apos;field&apos; argument of @fromContext on &apos;{0}&apos; in schema &apos;{1}&apos; to a &apos;$&apos; and a context name followed by a selection set, for example &quot;$userContext {{ id }}&quot;..
+        /// </summary>
+        internal static string FederationSchemaAnalyzer_FromContextInvalid_Resolution {
+            get {
+                return ResourceManager.GetString("FederationSchemaAnalyzer_FromContextInvalid_Resolution", resourceCulture);
             }
         }
 
@@ -87,6 +105,15 @@ namespace HotChocolate.Fusion.ApolloFederation.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Link schema &apos;{0}&apos; to the Apollo Federation v2 specification with @link, or set &apos;extensions.chillicream.apolloFederationSupport.version&apos; to &quot;1.0&quot; in its source schema settings..
+        /// </summary>
+        internal static string FederationSchemaAnalyzer_FederationV1NotSupported_Resolution {
+            get {
+                return ResourceManager.GetString("FederationSchemaAnalyzer_FederationV1NotSupported_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Apollo Federation v1 source schema '{0}' applies '@{1}' to '{2}' with invalid arguments. Expected {3}..
         /// </summary>
         internal static string FederationV1SchemaAnalyzer_InvalidDirectiveArguments {
@@ -96,11 +123,29 @@ namespace HotChocolate.Fusion.ApolloFederation.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Apply @{0} to &apos;{1}&apos; in schema &apos;{2}&apos; with {3}..
+        /// </summary>
+        internal static string FederationV1SchemaAnalyzer_InvalidDirectiveArguments_Resolution {
+            get {
+                return ResourceManager.GetString("FederationV1SchemaAnalyzer_InvalidDirectiveArguments_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Apollo Federation v1 source schema '{0}' applies '@{1}' at unsupported location '{2}'..
         /// </summary>
         internal static string FederationV1SchemaAnalyzer_InvalidDirectiveLocation {
             get {
                 return ResourceManager.GetString("FederationV1SchemaAnalyzer_InvalidDirectiveLocation", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Remove @{0} from &apos;{1}&apos; in schema &apos;{2}&apos;..
+        /// </summary>
+        internal static string FederationV1SchemaAnalyzer_InvalidDirectiveLocation_Resolution {
+            get {
+                return ResourceManager.GetString("FederationV1SchemaAnalyzer_InvalidDirectiveLocation_Resolution", resourceCulture);
             }
         }
 

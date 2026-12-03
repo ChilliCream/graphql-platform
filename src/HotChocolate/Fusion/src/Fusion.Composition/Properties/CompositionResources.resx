@@ -54,6 +54,9 @@
   <data name="CostDirective_WeightArgument_Invalid" xml:space="preserve">
     <value>The @cost directive must have a 'weight' argument of type String.</value>
   </data>
+  <data name="CostDirective_WeightArgument_Invalid_Resolution" xml:space="preserve">
+    <value>Add a 'weight' argument of type String to the definition of the @cost directive in schema '{0}', or remove the definition to use the built-in one.</value>
+  </data>
   <data name="DefaultSchemaFetcher_EmptyResponse" xml:space="preserve">
     <value>Source schema '{0}' returned an empty schema response.</value>
   </data>
@@ -132,6 +135,9 @@
   <data name="SourceSchemaSettingsReader_InvalidApolloFederationSupportShape" xml:space="preserve">
     <value>The source schema setting '{0}' for source schema '{1}' must be an object containing only the 'version' property.</value>
   </data>
+  <data name="SourceSchemaSettingsReader_InvalidApolloFederationSupportSettings_Resolution" xml:space="preserve">
+    <value>Set 'extensions.chillicream.apolloFederationSupport' in the settings of schema '{0}' to an object with only a 'version' of "1.0" or "2.0".</value>
+  </data>
   <data name="SourceSchemaSettingsReader_SettingMustBeObject" xml:space="preserve">
     <value>The source schema setting '{0}' for source schema '{1}' must be an object, but found '{2}'.</value>
   </data>
@@ -143,6 +149,9 @@
   </data>
   <data name="SourceSchemaParser_ConflictingApolloFederationVersion" xml:space="preserve">
     <value>Source schema '{0}' cannot enable Apollo Federation v1 support because it links to the Apollo Federation specification.</value>
+  </data>
+  <data name="SourceSchemaParser_ConflictingApolloFederationVersion_Resolution" xml:space="preserve">
+    <value>Remove 'extensions.chillicream.apolloFederationSupport' from the settings of schema '{0}', or remove the @link to the Apollo Federation specification from its SDL.</value>
   </data>
   <data name="ExternalMutableDirectiveDefinition_Description" xml:space="preserve">
     <value>The @external directive indicates that a field is recognized by the current source schema but is not directly contributed (resolved) by it.</value>

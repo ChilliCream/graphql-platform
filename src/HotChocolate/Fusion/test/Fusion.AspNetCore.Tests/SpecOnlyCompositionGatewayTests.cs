@@ -101,6 +101,7 @@ public sealed class SpecOnlyCompositionGatewayTests
             """
             {
               "message": "The @cost directive must have a 'weight' argument of type String.",
+              "resolution": "Add a 'weight' argument of type String to the definition of the @cost directive in schema 'A', or remove the definition to use the built-in one.",
               "code": "INVALID_GRAPHQL",
               "severity": "Error",
               "coordinate": "Query.field",

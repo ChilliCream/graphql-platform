@@ -4,6 +4,7 @@ using HotChocolate.Buffers;
 using HotChocolate.Fusion.Logging;
 using HotChocolate.Fusion.Logging.Contracts;
 using HotChocolate.Fusion.Options;
+using static HotChocolate.Fusion.Properties.CompositionResources;
 
 namespace HotChocolate.Fusion;
 
@@ -32,6 +33,9 @@ internal static class SourceSchemaSettingsReader
                     .SetMessage(errorMessage)
                     .SetCode(LogEntryCodes.InvalidApolloFederationSupportSettings)
                     .SetSeverity(LogSeverity.Error)
+                    .SetResolution(
+                        SourceSchemaSettingsReader_InvalidApolloFederationSupportSettings_Resolution,
+                        sourceSchemaName)
                     .Build());
             return false;
         }

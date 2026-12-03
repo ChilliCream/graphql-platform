@@ -327,6 +327,32 @@ public sealed class FromContextTransformTests
     }
 
     [Fact]
+    public void Validate_Should_ProposeContextSelection_When_FromContextFieldValueIsInvalid()
+    {
+        // arrange
+        var schema = SchemaParser.Parse(
+            Header
+            + """
+              type Query {
+                price(currency: String @fromContext(field: "userContext { id }")): Float
+              }
+              """);
+        schema.Name = "products";
+        var log = new CompositionLog();
+
+        // act
+        FederationSchemaAnalyzer.Validate(schema, log);
+
+        // assert
+        var entry = Assert.Single(log);
+        Assert.Equal(
+            "Set the 'field' argument of @fromContext on 'Query.price(currency:)' in schema "
+            + "'products' to a '$' and a context name followed by a selection set, for example "
+            + "\"$userContext { id }\".",
+            entry.Resolution);
+    }
+
+    [Fact]
     public void Transform_Should_Fail_When_FromContextFieldValueIsInvalid()
     {
         // arrange
