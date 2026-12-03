@@ -492,7 +492,7 @@ public sealed class SourceSchemaMergerEventStreamTests : SourceSchemaMergerTestB
             """
             {
                 "message": "The field 'Subscription.bookChanged' in schema 'A' must be shareable.",
-                "resolution": "Add @shareable to 'Subscription.bookChanged', or to its type, in every source schema that defines the field. If only one source schema should resolve the field, remove it from the other source schemas.",
+                "resolution": "'Subscription.bookChanged' is also defined in schema 'B'. If both source schemas resolve the field the same way, add @shareable to it in schema 'A'. If only schema 'B' should resolve it, remove the field from schema 'A'. If schema 'A' takes the field over, add @override(from: \"B\") to it in schema 'A'.",
                 "code": "INVALID_FIELD_SHARING",
                 "severity": "Error",
                 "coordinate": "Subscription.bookChanged",
@@ -504,7 +504,7 @@ public sealed class SourceSchemaMergerEventStreamTests : SourceSchemaMergerTestB
             """
             {
                 "message": "The field 'Subscription.bookChanged' in schema 'B' must be shareable.",
-                "resolution": "Add @shareable to 'Subscription.bookChanged', or to its type, in every source schema that defines the field. If only one source schema should resolve the field, remove it from the other source schemas.",
+                "resolution": "'Subscription.bookChanged' is also defined in schema 'A'. If both source schemas resolve the field the same way, add @shareable to it in schema 'B'. If only schema 'A' should resolve it, remove the field from schema 'B'. If schema 'B' takes the field over, add @override(from: \"A\") to it in schema 'B'.",
                 "code": "INVALID_FIELD_SHARING",
                 "severity": "Error",
                 "coordinate": "Subscription.bookChanged",

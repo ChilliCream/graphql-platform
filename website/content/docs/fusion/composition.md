@@ -219,9 +219,9 @@ Composition emits one diagnostic per non-shareable definition, so both source sc
 
 ```text
 ❌ [ERR] The field 'User.name' in schema 'Accounts' must be shareable. (INVALID_FIELD_SHARING)
-   Fix: Add @shareable to 'User.name', or to its type, in every source schema that defines the field. If only one source schema should resolve the field, remove it from the other source schemas.
+   Fix: 'User.name' is also defined in schema 'Reviews'. If both source schemas resolve the field the same way, add @shareable to it in schema 'Accounts'. If only schema 'Reviews' should resolve it, remove the field from schema 'Accounts'. If schema 'Accounts' takes the field over, add @override(from: "Reviews") to it in schema 'Accounts'.
 ❌ [ERR] The field 'User.name' in schema 'Reviews' must be shareable. (INVALID_FIELD_SHARING)
-   Fix: Add @shareable to 'User.name', or to its type, in every source schema that defines the field. If only one source schema should resolve the field, remove it from the other source schemas.
+   Fix: 'User.name' is also defined in schema 'Accounts'. If both source schemas resolve the field the same way, add @shareable to it in schema 'Reviews'. If only schema 'Accounts' should resolve it, remove the field from schema 'Reviews'. If schema 'Reviews' takes the field over, add @override(from: "Accounts") to it in schema 'Reviews'.
 ```
 
 Add `@shareable` to `User.name` in both source schemas that define it. See [Field Ownership](./field-ownership-and-sharing.md) for when sharing is appropriate.

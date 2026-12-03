@@ -44,7 +44,13 @@ internal sealed class InvalidFieldSharingRule : IEventHandler<ObjectFieldGroupEv
         {
             if (!field.IsShareable)
             {
-                context.Log.Write(InvalidFieldSharing(field, schema));
+                var otherSchemaNames =
+                    filteredFieldGroup
+                        .Select(i => i.Schema.Name)
+                        .Where(n => n != schema.Name)
+                        .ToImmutableArray();
+
+                context.Log.Write(InvalidFieldSharing(field, schema, otherSchemaNames));
             }
         }
     }
