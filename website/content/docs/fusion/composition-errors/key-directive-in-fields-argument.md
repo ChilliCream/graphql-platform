@@ -31,7 +31,7 @@ A @key directive on type 'User' in schema 'Accounts' references field 'name', wh
 
 # Fix
 
-Remove the directive application from the selection set. The key identifies the entity by the values of its fields as they are, so a directive has no place in it.
+Remove the directive application from the selection set. Here the key selects `name` without `@lowercase`.
 
 ```graphql
 # Source schema: Accounts

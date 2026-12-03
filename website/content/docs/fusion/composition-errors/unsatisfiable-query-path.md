@@ -59,6 +59,10 @@ type Order @key(fields: "id") {
 }
 ```
 
+# Source-schema node resolution
+
+With source-schema node resolution, composition reports a composite `Node` type that the `Node` dispatcher of a source schema does not cover as a warning with this code instead of an error. The source resolver then returns `null` or an error for that type at runtime. Confirm that this behavior is intended. See [Configure node resolution](../connectors/apollofederation.md#configure-node-resolution).
+
 # See also
 
 - [Entities and Lookups](../entities-and-lookups.md)

@@ -7,7 +7,7 @@ A source schema can only resolve a field when it can reach the type of the field
 
 # Example
 
-Clients reach `User` through `Query.users` of the Accounts source schema. The Reviews source schema declares `User.reviews`, but it has neither a lookup nor a field that returns `User`.
+Clients reach `User` through `Query.users` of the Accounts source schema. The Reviews source schema declares `User.reviews`, but it has neither a lookup nor a field that returns `User`. Both source schemas define `User.id` and mark it as `@shareable`.
 
 ```graphql
 # Source schema: Accounts
@@ -46,7 +46,7 @@ The field 'User.reviews' in schema 'Reviews' cannot be resolved, because the typ
 
 # Fix
 
-Add a lookup that returns `User` to the Reviews source schema, so that the gateway can enter it with the key of a user. Marking the lookup with `@internal` keeps it out of the composite schema. Both source schemas define `User.id` once the lookup exists, so both mark it as `@shareable`. Alternatively, add a field that returns the type to the root types of the source schema, or remove the field from it.
+Add a lookup that returns `User` to the Reviews source schema, so that the gateway can enter it with the key of a user. Marking the lookup with `@internal` keeps it out of the composite schema. Alternatively, add a field that returns the type to the root types of the source schema, or remove the field from it.
 
 ```graphql
 # Source schema: Reviews
