@@ -286,9 +286,10 @@ public readonly partial struct CompositeResultElement
     }
 
     /// <summary>
-    /// Gets a value indicating whether this element is excluded from the response.
+    /// Gets a value indicating whether this property value is excluded from the response.
+    /// This element must represent a property value.
     /// </summary>
-    public bool IsExcluded
+    internal bool IsExcluded
     {
         get
         {
