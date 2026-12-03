@@ -9,7 +9,19 @@ public readonly record struct RepresentationValue(
     JsonSegment Value,
     ImmutableArray<EntityResultPath> ResultPaths)
 {
+    private readonly ImmutableArray<CompactPath> _withheldPaths;
+
     public bool IsEmpty => Value.IsEmpty;
+
+    /// <summary>
+    /// Gets the result paths of the entities whose representation was withheld because a value
+    /// it requires is missing. The array is empty when no entity was withheld.
+    /// </summary>
+    internal ImmutableArray<CompactPath> WithheldPaths
+    {
+        get => _withheldPaths.IsDefault ? [] : _withheldPaths;
+        init => _withheldPaths = value;
+    }
 
     public static RepresentationValue Empty => default;
 

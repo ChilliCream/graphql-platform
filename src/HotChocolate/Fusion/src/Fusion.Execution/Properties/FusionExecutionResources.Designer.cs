@@ -393,6 +393,12 @@ namespace HotChocolate.Fusion.Properties {
             }
         }
 
+        internal static string ErrorHelper_RequirementNotAvailable {
+            get {
+                return ResourceManager.GetString("ErrorHelper_RequirementNotAvailable", resourceCulture);
+            }
+        }
+
         internal static string ErrorHelper_AuthorizationFailed {
             get {
                 return ResourceManager.GetString("ErrorHelper_AuthorizationFailed", resourceCulture);
