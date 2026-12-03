@@ -504,7 +504,8 @@ internal ref struct JsonVariableCoercion
 
     /// <summary>
     /// Writes the canonical integer text of a JSON number lexeme to <paramref name="destination"/>.
-    /// Returns false when the number is not integral, has more than 20 integer digits, or has an exponent of more than 4 digits.
+    /// Returns false when the number is not integral, has more than 20 integer digits,
+    /// or has an exponent of more than 4 digits.
     /// </summary>
     private static bool TryWriteIntegralText(
         ReadOnlySpan<byte> number,
