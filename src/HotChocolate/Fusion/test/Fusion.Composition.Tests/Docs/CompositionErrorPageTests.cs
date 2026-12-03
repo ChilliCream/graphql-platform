@@ -11,6 +11,7 @@ public sealed class CompositionErrorPageTests
     [
         LogEntryCodes.ConflictingApolloFederationVersion,
         LogEntryCodes.ConflictingSourceSchemaName,
+        LogEntryCodes.ExternalUnused,
         LogEntryCodes.FederationV1DirectiveNotSupported,
         LogEntryCodes.InvalidApolloFederationSupportSettings,
         LogEntryCodes.InvalidCostPlanCacheSizeSetting,
@@ -26,7 +27,10 @@ public sealed class CompositionErrorPageTests
     ];
 
     // The other codes that the example of a page reports because the rules always fire together.
-    private static readonly Dictionary<string, string[]> s_accompanyingCodes = [];
+    private static readonly Dictionary<string, string[]> s_accompanyingCodes = new()
+    {
+        [LogEntryCodes.ExternalArgumentMissing] = [LogEntryCodes.FieldArgumentNotShared]
+    };
 
     public static TheoryData<string> Pages
         => [.. GetPageFileNames()];

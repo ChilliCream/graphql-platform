@@ -4,6 +4,26 @@ items:
     title: Overview
   - path: enum-values-mismatch
     title: Enum Values Mismatch
+  - path: external-argument-default-mismatch
+    title: External Argument Default Mismatch
+  - path: external-argument-missing
+    title: External Argument Missing
+  - path: external-argument-type-mismatch
+    title: External Argument Type Mismatch
+  - path: external-missing-on-base
+    title: External Missing on Base
+  - path: external-on-interface
+    title: External on Interface
+  - path: external-override-collision
+    title: External Override Collision
+  - path: external-provides-collision
+    title: External Provides Collision
+  - path: external-require-collision
+    title: External Require Collision
+  - path: external-type-mismatch
+    title: External Type Mismatch
+  - path: external-unused
+    title: External Unused
   - path: field-argument-not-shared
     title: Field Argument Not Shared
   - path: field-argument-types-not-mergeable
@@ -64,6 +84,20 @@ items:
     title: Override from Self
   - path: override-on-interface
     title: Override on Interface
+  - path: provides-directive-in-fields-argument
+    title: Provides Directive in Fields Argument
+  - path: provides-fields-has-arguments
+    title: Provides Fields Has Arguments
+  - path: provides-fields-missing-external
+    title: Provides Fields Missing External
+  - path: provides-invalid-fields
+    title: Provides Invalid Fields
+  - path: provides-invalid-fields-type
+    title: Provides Invalid Fields Type
+  - path: provides-invalid-syntax
+    title: Provides Invalid Syntax
+  - path: provides-on-non-composite-field
+    title: Provides on Non Composite Field
   - path: root-mutation-used
     title: Root Mutation Used
   - path: root-query-used
