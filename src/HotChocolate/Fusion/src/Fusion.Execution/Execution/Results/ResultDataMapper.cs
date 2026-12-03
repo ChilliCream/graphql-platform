@@ -25,7 +25,7 @@ internal static class ResultDataMapper
         string? internalAlias,
         JsonWriter writer)
     {
-        switch (Map(result, valueSelection, type, schema, contextRoots, internalAlias, writer))
+        switch (MapCore(result, valueSelection, type, schema, contextRoots, internalAlias, writer, false))
         {
             case ResultMapOutcome.Written:
                 return true;
@@ -56,13 +56,24 @@ internal static class ResultDataMapper
         ReadOnlySpan<ContextRootElement> contextRoots,
         string? internalAlias,
         JsonWriter writer)
+        => MapCore(result, valueSelection, type, schema, contextRoots, internalAlias, writer, true);
+
+    private static ResultMapOutcome MapCore(
+        CompositeResultElement result,
+        IValueSelectionNode valueSelection,
+        ITypeNode type,
+        ISchemaDefinition schema,
+        ReadOnlySpan<ContextRootElement> contextRoots,
+        string? internalAlias,
+        JsonWriter writer,
+        bool omitTypeMismatch)
     {
         if (!contextRoots.IsEmpty && !Applies(valueSelection, schema, contextRoots))
         {
             return IsNonNullPosition(type) ? ResultMapOutcome.Missing : ResultMapOutcome.Absent;
         }
 
-        return Visit(valueSelection, result, type, schema, contextRoots, internalAlias, writer);
+        return Visit(valueSelection, result, type, schema, contextRoots, internalAlias, writer, omitTypeMismatch);
     }
 
     private static bool Applies(
@@ -146,24 +157,25 @@ internal static class ResultDataMapper
         ISchemaDefinition schema,
         ReadOnlySpan<ContextRootElement> contextRoots,
         string? internalAlias,
-        JsonWriter writer)
+        JsonWriter writer,
+        bool omitTypeMismatch)
     {
         switch (node)
         {
             case ChoiceValueSelectionNode choice:
-                return VisitChoice(choice, result, type, schema, contextRoots, internalAlias, writer);
+                return VisitChoice(choice, result, type, schema, contextRoots, internalAlias, writer, omitTypeMismatch);
 
             case PathNode path:
-                return VisitPath(path, result, type, schema, contextRoots, internalAlias, writer);
+                return VisitPath(path, result, type, schema, contextRoots, internalAlias, writer, omitTypeMismatch);
 
             case ObjectValueSelectionNode objectValue:
-                return VisitObject(objectValue, result, schema, contextRoots, internalAlias, writer);
+                return VisitObject(objectValue, result, schema, contextRoots, internalAlias, writer, omitTypeMismatch);
 
             case PathObjectValueSelectionNode pathObject:
-                return VisitPathObject(pathObject, result, type, schema, contextRoots, internalAlias, writer);
+                return VisitPathObject(pathObject, result, type, schema, contextRoots, internalAlias, writer, omitTypeMismatch);
 
             case PathListValueSelectionNode pathList:
-                return VisitPathList(pathList, result, type, schema, contextRoots, internalAlias, writer);
+                return VisitPathList(pathList, result, type, schema, contextRoots, internalAlias, writer, omitTypeMismatch);
 
             default:
                 throw new NotSupportedException("Unknown value selection node type.");
@@ -177,14 +189,15 @@ internal static class ResultDataMapper
         ISchemaDefinition schema,
         ReadOnlySpan<ContextRootElement> contextRoots,
         string? internalAlias,
-        JsonWriter writer)
+        JsonWriter writer,
+        bool omitTypeMismatch)
     {
         var sawAbsent = false;
         var sawMissing = false;
 
         foreach (var branch in node.Branches)
         {
-            var outcome = Visit(branch, result, type, schema, contextRoots, internalAlias, writer);
+            var outcome = Visit(branch, result, type, schema, contextRoots, internalAlias, writer, omitTypeMismatch);
 
             if (outcome is ResultMapOutcome.Written)
             {
@@ -205,12 +218,13 @@ internal static class ResultDataMapper
         ISchemaDefinition schema,
         ReadOnlySpan<ContextRootElement> contextRoots,
         string? internalAlias,
-        JsonWriter writer)
+        JsonWriter writer,
+        bool omitTypeMismatch)
     {
         var resolved = ResolvePath(schema, contextRoots, result, node, internalAlias, out var intermediateNull, out var typeMismatch);
         if (typeMismatch)
         {
-            return contextRoots.IsEmpty || IsNonNullPosition(type)
+            return !omitTypeMismatch || contextRoots.IsEmpty || IsNonNullPosition(type)
                 ? ResultMapOutcome.Missing
                 : ResultMapOutcome.Absent;
         }
@@ -313,7 +327,8 @@ internal static class ResultDataMapper
         ISchemaDefinition schema,
         ReadOnlySpan<ContextRootElement> contextRoots,
         string? internalAlias,
-        JsonWriter writer)
+        JsonWriter writer,
+        bool omitTypeMismatch)
     {
         if (result.ValueKind is not JsonValueKind.Object)
         {
@@ -336,11 +351,11 @@ internal static class ResultDataMapper
             if (field.ValueSelection is null)
             {
                 var pathNode = new PathNode(new PathSegmentNode(field.Name));
-                outcome = VisitPath(pathNode, result, null, schema, contextRoots, fieldInternalAlias, writer);
+                outcome = VisitPath(pathNode, result, null, schema, contextRoots, fieldInternalAlias, writer, omitTypeMismatch);
             }
             else
             {
-                outcome = Visit(field.ValueSelection, result, null, schema, contextRoots, fieldInternalAlias, writer);
+                outcome = Visit(field.ValueSelection, result, null, schema, contextRoots, fieldInternalAlias, writer, omitTypeMismatch);
             }
 
             if (outcome is ResultMapOutcome.Missing)
@@ -365,12 +380,13 @@ internal static class ResultDataMapper
         ISchemaDefinition schema,
         ReadOnlySpan<ContextRootElement> contextRoots,
         string? internalAlias,
-        JsonWriter writer)
+        JsonWriter writer,
+        bool omitTypeMismatch)
     {
         var resolved = ResolvePath(schema, contextRoots, result, node.Path, internalAlias, out var intermediateNull, out var typeMismatch);
         if (typeMismatch)
         {
-            return contextRoots.IsEmpty || IsNonNullPosition(type)
+            return !omitTypeMismatch || contextRoots.IsEmpty || IsNonNullPosition(type)
                 ? ResultMapOutcome.Missing
                 : ResultMapOutcome.Absent;
         }
@@ -392,7 +408,7 @@ internal static class ResultDataMapper
             throw new InvalidOperationException("Only object results are supported.");
         }
 
-        return VisitObject(node.ObjectValueSelection, resolved, schema, contextRoots, internalAlias: null, writer: writer);
+        return VisitObject(node.ObjectValueSelection, resolved, schema, contextRoots, internalAlias: null, writer: writer, omitTypeMismatch);
     }
 
     private static ResultMapOutcome VisitPathList(
@@ -402,12 +418,13 @@ internal static class ResultDataMapper
         ISchemaDefinition schema,
         ReadOnlySpan<ContextRootElement> contextRoots,
         string? internalAlias,
-        JsonWriter writer)
+        JsonWriter writer,
+        bool omitTypeMismatch)
     {
         var resolved = ResolvePath(schema, contextRoots, result, node.Path, internalAlias, out var intermediateNull, out var typeMismatch);
         if (typeMismatch)
         {
-            return contextRoots.IsEmpty || IsNonNullPosition(type)
+            return !omitTypeMismatch || contextRoots.IsEmpty || IsNonNullPosition(type)
                 ? ResultMapOutcome.Missing
                 : ResultMapOutcome.Absent;
         }
@@ -420,7 +437,7 @@ internal static class ResultDataMapper
                 return WriteNull(type, intermediateNull, writer);
 
             case JsonValueKind.Array:
-                return VisitList(node.ListValueSelection, resolved, GetElementType(type), schema, contextRoots, writer)
+                return VisitList(node.ListValueSelection, resolved, GetElementType(type), schema, contextRoots, writer, omitTypeMismatch)
                     ? ResultMapOutcome.Written
                     : ResultMapOutcome.Missing;
 
@@ -435,7 +452,8 @@ internal static class ResultDataMapper
         ITypeNode? elementType,
         ISchemaDefinition schema,
         ReadOnlySpan<ContextRootElement> contextRoots,
-        JsonWriter writer)
+        JsonWriter writer,
+        bool omitTypeMismatch)
     {
         if (result.ValueKind is not JsonValueKind.Array)
         {
@@ -457,7 +475,7 @@ internal static class ResultDataMapper
                 continue;
             }
 
-            var outcome = Visit(node.ElementSelection, item, elementType, schema, contextRoots, internalAlias: null, writer: writer);
+            var outcome = Visit(node.ElementSelection, item, elementType, schema, contextRoots, internalAlias: null, writer: writer, omitTypeMismatch);
 
             if (outcome is ResultMapOutcome.Missing)
             {
