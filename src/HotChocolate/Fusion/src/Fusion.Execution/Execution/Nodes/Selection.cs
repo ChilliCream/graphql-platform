@@ -815,6 +815,11 @@ nextItem:
             return LeafCheckKind.Int32;
         }
 
+        if (scalarType.Name.Equals(SpecScalarNames.ID.Name, StringComparison.Ordinal))
+        {
+            return LeafCheckKind.Id;
+        }
+
         return scalarType.SerializationType switch
         {
             ScalarSerializationType.Int => LeafCheckKind.Integer,
@@ -864,7 +869,12 @@ nextItem:
         /// <summary>
         /// A JSON string, or a JSON number with an integral value.
         /// </summary>
-        StringOrInteger
+        StringOrInteger,
+
+        /// <summary>
+        /// A JSON string, or a JSON number with an integral value of at most 20 digits.
+        /// </summary>
+        Id
     }
 
     [Flags]
