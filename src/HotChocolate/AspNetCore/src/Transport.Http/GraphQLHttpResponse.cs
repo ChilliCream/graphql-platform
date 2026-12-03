@@ -817,8 +817,7 @@ public sealed class GraphQLHttpResponse : IDisposable
         // to use status codes.
         if (mediaType.Equals(ContentType.GraphQL, StringComparison.OrdinalIgnoreCase))
         {
-            return new GraphQLHttpSingleResultEnumerable(
-                ct => ReadAsResultInternalAsync(arenaSource.GetNextArena(), shape: null, charSet, ct));
+            return new JsonResultEnumerable(_message, arenaSource, charSet);
         }
 
         _message.EnsureSuccessStatusCode();
