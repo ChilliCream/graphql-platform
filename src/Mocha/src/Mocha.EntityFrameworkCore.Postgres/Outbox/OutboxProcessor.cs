@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.ObjectPool;
 using Mocha.Middlewares;
+using Mocha.Scheduling;
 using Npgsql;
 
 namespace Mocha.Outbox;
@@ -389,7 +390,15 @@ public sealed class PostgresOutboxProcessor
 
             context.Envelope = envelope;
 
-            await endpoint.DispatchInternalAsync(context);
+            if (envelope.ScheduledTime is { } scheduledTime && scheduledTime > _timeProvider.GetUtcNow())
+            {
+                context.ScheduledTime = scheduledTime;
+                await context.GetScheduledMessageStore().PersistAsync(context, cancellationToken);
+            }
+            else
+            {
+                await endpoint.DispatchInternalAsync(context);
+            }
         }
         catch (Exception ex)
         {

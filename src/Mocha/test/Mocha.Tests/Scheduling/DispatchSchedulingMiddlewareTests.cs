@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Mocha.Middlewares;
+using Mocha.Outbox;
 using Mocha.Scheduling;
 
 namespace Mocha.Tests.Scheduling;
@@ -242,6 +243,66 @@ public class DispatchSchedulingMiddlewareTests
     }
 
     [Fact]
+    public async Task InvokeAsync_Should_PersistToCarriedOutbox_When_DispatchCarriesOutbox()
+    {
+        // arrange
+        var timeProvider = new FakeTimeProvider();
+        var middleware = new DispatchSchedulingMiddleware();
+        var store = new InMemoryScheduledMessageStore();
+        var outbox = new RecordingMessageOutbox();
+        await using var provider = BuildProvider(store);
+        using var scope = provider.CreateScope();
+
+        var scheduledTime = timeProvider.GetUtcNow().AddMinutes(10);
+        var context = new DispatchContext
+        {
+            ScheduledTime = scheduledTime,
+            Services = scope.ServiceProvider,
+            Envelope = new MessageEnvelope { MessageId = "msg-carried" },
+            Transport = new StubTransport()
+        };
+        context.Features.Set<IMessageOutbox>(outbox);
+
+        // act
+        await middleware.InvokeAsync(context, RunTarget);
+
+        // assert
+        var envelope = Assert.Single(outbox.Envelopes);
+        Assert.Equal("msg-carried", envelope.MessageId);
+        Assert.Equal(scheduledTime, envelope.ScheduledTime);
+        Assert.Empty(store.Entries);
+    }
+
+    [Fact]
+    public async Task InvokeAsync_Should_ThrowBeforeStoring_When_DispatchCarriesOutboxAndNoStoreMatchesTransport()
+    {
+        // arrange
+        var middleware = new DispatchSchedulingMiddleware();
+        var outbox = new RecordingMessageOutbox();
+        var services = new ServiceCollection();
+        services.AddScoped(ScheduledMessageStoreResolver.Create);
+        await using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+
+        var scheduledTime = DateTimeOffset.UtcNow.AddMinutes(10);
+        var context = new DispatchContext
+        {
+            ScheduledTime = scheduledTime,
+            Services = scope.ServiceProvider,
+            Envelope = new MessageEnvelope { MessageId = "msg-unsupported", ScheduledTime = scheduledTime },
+            Transport = new StubTransport()
+        };
+        context.Features.Set<IMessageOutbox>(outbox);
+
+        // act
+        await Assert.ThrowsAsync<NotSupportedException>(async () =>
+            await middleware.InvokeAsync(context, RunTarget));
+
+        // assert
+        Assert.Empty(outbox.Envelopes);
+    }
+
+    [Fact]
     public async Task InvokeAsync_Should_ThrowEnvelopeNotSet_When_EnvelopeIsNullAtTerminal()
     {
         // arrange
@@ -314,6 +375,17 @@ public class DispatchSchedulingMiddlewareTests
         protected override ReceiveEndpoint CreateReceiveEndpoint() => null!;
 
         protected override DispatchEndpoint CreateDispatchEndpoint() => null!;
+    }
+
+    private sealed class RecordingMessageOutbox : IMessageOutbox
+    {
+        public List<MessageEnvelope> Envelopes { get; } = [];
+
+        public ValueTask PersistAsync(MessageEnvelope envelope, CancellationToken cancellationToken)
+        {
+            Envelopes.Add(envelope);
+            return ValueTask.CompletedTask;
+        }
     }
 
     private sealed class InMemoryScheduledMessageStore : IScheduledMessageStore
