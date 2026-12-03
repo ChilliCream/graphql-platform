@@ -1010,6 +1010,8 @@ internal sealed partial class FetchResultStore
         ImmutableArray<RepresentationShapeNode> level,
         JsonWriter writer)
     {
+        var result = ShapeWriteResult.Written;
+
         for (var i = 0; i < level.Length; i++)
         {
             var node = level[i];
@@ -1029,7 +1031,11 @@ internal sealed partial class FetchResultStore
 
             if (valueKind is JsonValueKind.Undefined)
             {
-                return ShapeWriteResult.MissingInput;
+                // The scan goes on so that a later node can still rule the entity out.
+                writer.WritePropertyName(node.NameUtf8);
+                writer.WriteNullValue();
+                result = ShapeWriteResult.MissingInput;
+                continue;
             }
 
             if (node.TypeCondition is not null
@@ -1106,9 +1112,14 @@ internal sealed partial class FetchResultStore
                     nestedResult = TryWriteShapeLevel(value, node.Nodes, writer);
                 }
 
-                if (nestedResult is not ShapeWriteResult.Written)
+                if (nestedResult is ShapeWriteResult.NotApplicable)
                 {
                     return nestedResult;
+                }
+
+                if (nestedResult is ShapeWriteResult.MissingInput)
+                {
+                    result = nestedResult;
                 }
 
                 writer.WriteEndObject();
@@ -1119,9 +1130,14 @@ internal sealed partial class FetchResultStore
             {
                 var arrayResult = TryWriteShapeElementArray(value, node, node.ElementInputType, writer);
 
-                if (arrayResult is not ShapeWriteResult.Written)
+                if (arrayResult is ShapeWriteResult.NotApplicable)
                 {
                     return arrayResult;
+                }
+
+                if (arrayResult is ShapeWriteResult.MissingInput)
+                {
+                    result = arrayResult;
                 }
 
                 continue;
@@ -1130,7 +1146,7 @@ internal sealed partial class FetchResultStore
             return ShapeWriteResult.NotApplicable;
         }
 
-        return ShapeWriteResult.Written;
+        return result;
     }
 
     private ShapeWriteResult TryWriteBranchedComposite(
@@ -1148,7 +1164,7 @@ internal sealed partial class FetchResultStore
 
         var result = TryWriteShapeLevel(value, node.Nodes, writer);
 
-        if (result is not ShapeWriteResult.Written)
+        if (result is ShapeWriteResult.NotApplicable)
         {
             return result;
         }
@@ -1165,15 +1181,20 @@ internal sealed partial class FetchResultStore
                 continue;
             }
 
-            result = TryWriteShapeLevel(value, branch.Nodes, writer);
+            var branchResult = TryWriteShapeLevel(value, branch.Nodes, writer);
 
-            if (result is not ShapeWriteResult.Written)
+            if (branchResult is ShapeWriteResult.NotApplicable)
             {
-                return result;
+                return branchResult;
+            }
+
+            if (branchResult is ShapeWriteResult.MissingInput)
+            {
+                result = branchResult;
             }
         }
 
-        return ShapeWriteResult.Written;
+        return result;
     }
 
     private ShapeWriteResult TryWriteShapeElementArray(
@@ -1182,6 +1203,7 @@ internal sealed partial class FetchResultStore
         ITypeNode? elementType,
         JsonWriter writer)
     {
+        var result = ShapeWriteResult.Written;
         writer.WriteStartArray();
 
         foreach (var item in array.EnumerateArray())
@@ -1210,7 +1232,7 @@ internal sealed partial class FetchResultStore
                 writer.WriteStartObject();
                 itemResult = TryWriteShapeLevel(item, node.Nodes, writer);
 
-                if (itemResult is ShapeWriteResult.Written)
+                if (itemResult is not ShapeWriteResult.NotApplicable)
                 {
                     writer.WriteEndObject();
                 }
@@ -1220,14 +1242,19 @@ internal sealed partial class FetchResultStore
                 return ShapeWriteResult.NotApplicable;
             }
 
-            if (itemResult is not ShapeWriteResult.Written)
+            if (itemResult is ShapeWriteResult.NotApplicable)
             {
                 return itemResult;
+            }
+
+            if (itemResult is ShapeWriteResult.MissingInput)
+            {
+                result = itemResult;
             }
         }
 
         writer.WriteEndArray();
-        return ShapeWriteResult.Written;
+        return result;
     }
 
     /// <summary>
@@ -1251,6 +1278,7 @@ internal sealed partial class FetchResultStore
         /// </summary>
         MissingInput
     }
+
     private static bool TryWriteNullLeafStructure(
         ImmutableArray<RepresentationShapeNode> level,
         JsonWriter writer)

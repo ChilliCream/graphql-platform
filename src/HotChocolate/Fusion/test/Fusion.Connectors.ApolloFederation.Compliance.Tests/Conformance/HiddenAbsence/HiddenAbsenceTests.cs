@@ -21,6 +21,20 @@ public sealed class HiddenAbsenceTests
         }
         """;
 
+    private const string NullableKeyProductsSdl =
+        """
+        extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key"])
+
+        type Query {
+          products: [Product]
+        }
+
+        type Product @key(fields: "id") {
+          id: ID
+          name: String
+        }
+        """;
+
     private const string MetricsSdl =
         """
         extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key"])
@@ -102,6 +116,74 @@ public sealed class HiddenAbsenceTests
                     "id": "B",
                     "name": "Blue",
                     "estimate": 99
+                  },
+                  {
+                    "id": "C",
+                    "name": "Coral",
+                    "estimate": null
+                  }
+                ]
+              }
+            }
+            """);
+    }
+
+    [Fact]
+    public async Task Estimate_Should_ReportErrorOnlyForMissingWeight_When_AnotherProductHasNullKey()
+    {
+        // arrange
+        await using var gateway = await FusionGatewayBuilder.ComposeAsync(
+            ("products", () => ScriptedSubgraph.BuildAsync(
+                "products",
+                NullableKeyProductsSdl,
+                _ => ScriptedReply.Json(
+                    """
+                    {"data":{"products":[{"id":"A","name":"Amber"},{"id":null,"name":"Blue"},{"id":"C","name":"Coral"}]}}
+                    """))),
+            ("metrics", () => ScriptedSubgraph.BuildAsync(
+                "metrics",
+                MetricsSdl,
+                _ => ScriptedReply.Json(
+                    """
+                    {"data":{"_entities":[{"weight":15},{}]}}
+                    """))),
+            ("shipping", () => ScriptedSubgraph.BuildAsync(
+                "shipping",
+                ShippingSdl,
+                request => ScriptedReply.Json(AnswerEstimates(request)))));
+
+        // act
+        var result = await gateway.Executor.ExecuteAsync(
+            OperationRequestBuilder.New()
+                .SetDocument("query Estimate { products { id name estimate } }")
+                .Build(),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "A value that this field requires is not available.",
+                  "path": [
+                    "products",
+                    2,
+                    "estimate"
+                  ]
+                }
+              ],
+              "data": {
+                "products": [
+                  {
+                    "id": "A",
+                    "name": "Amber",
+                    "estimate": 150
+                  },
+                  {
+                    "id": null,
+                    "name": "Blue",
+                    "estimate": null
                   },
                   {
                     "id": "C",
