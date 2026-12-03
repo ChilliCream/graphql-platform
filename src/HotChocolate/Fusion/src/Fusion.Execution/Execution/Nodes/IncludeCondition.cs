@@ -24,12 +24,12 @@ internal readonly struct IncludeCondition : IEquatable<IncludeCondition>
     {
         if (_skip is not null)
         {
-            if (!variableValues.TryGetValue<BooleanValueNode>(_skip, out var value))
+            if (!TryGetBoolean(variableValues, _skip, out var value))
             {
                 throw new InvalidOperationException($"The variable {_skip} has an invalid value.");
             }
 
-            if (value.Value)
+            if (value)
             {
                 return false;
             }
@@ -37,18 +37,38 @@ internal readonly struct IncludeCondition : IEquatable<IncludeCondition>
 
         if (_include is not null)
         {
-            if (!variableValues.TryGetValue<BooleanValueNode>(_include, out var value))
+            if (!TryGetBoolean(variableValues, _include, out var value))
             {
                 throw new InvalidOperationException($"The variable {_include} has an invalid value.");
             }
 
-            if (!value.Value)
+            if (!value)
             {
                 return false;
             }
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Reads the <c>if</c> value of a condition variable. A variable that holds an explicit
+    /// null reads as <see langword="false"/>, and a variable that is absent or not a boolean
+    /// is not read.
+    /// </summary>
+    public static bool TryGetBoolean(
+        IVariableValueCollection variableValues,
+        string variableName,
+        out bool value)
+    {
+        if (variableValues.TryGetValue<BooleanValueNode>(variableName, out var booleanValue))
+        {
+            value = booleanValue.Value;
+            return true;
+        }
+
+        value = false;
+        return variableValues.TryGetValue<NullValueNode>(variableName, out _);
     }
 
     public bool Equals(IncludeCondition other)

@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using HotChocolate.Execution;
-using HotChocolate.Language;
 
 namespace HotChocolate.Fusion.Execution.Nodes;
 
@@ -348,12 +347,12 @@ public abstract class ExecutionNode : IOperationPlanNode, IEquatable<ExecutionNo
 
         while (Unsafe.IsAddressLessThan(ref condition, ref end))
         {
-            if (!variables.TryGetValue<BooleanValueNode>(condition.VariableName, out var booleanValueNode))
+            if (!IncludeCondition.TryGetBoolean(variables, condition.VariableName, out var value))
             {
                 throw ThrowHelper.MissingBooleanVariable(condition.VariableName);
             }
 
-            if (booleanValueNode.Value != condition.PassingValue)
+            if (value != condition.PassingValue)
             {
                 return false;
             }

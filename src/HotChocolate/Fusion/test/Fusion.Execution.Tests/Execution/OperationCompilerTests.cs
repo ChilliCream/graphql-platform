@@ -239,6 +239,46 @@ public class OperationCompilerTests : FusionTestBase
     }
 
     [Fact]
+    public void CreateIncludeConditionFlags_Should_TreatNullAsFalse_When_ConditionVariableIsNull()
+    {
+        // arrange
+        const string sourceText =
+            """
+            query ($if1: Boolean, $if2: Boolean) {
+                product {
+                    id @include(if: $if1)
+                    name @skip(if: $if2)
+                }
+            }
+            """;
+
+        var document = Utf8GraphQLParser.Parse(sourceText);
+        var operationDefinition = document.Definitions.OfType<OperationDefinitionNode>().First();
+        var schema = CreateSchema();
+
+        var booleanType = schema.Types.GetType<IScalarTypeDefinition>("Boolean");
+
+        var variableValues = new VariableValueCollection(
+            new Dictionary<string, VariableValue>
+            {
+                { "if1", new VariableValue("if1", booleanType, NullValueNode.Default) },
+                { "if2", new VariableValue("if2", booleanType, NullValueNode.Default) }
+            });
+
+        // act
+        var compiler = new OperationCompiler(schema, _fieldMapPool);
+        var operation = compiler.Compile("1", "1", "1", operationDefinition);
+        var flags = operation.CreateIncludeConditionFlags(variableValues);
+
+        // assert
+        var product = GetSelection(operation.RootSelectionSet, "product");
+        var productSelectionSet = operation.GetSelectionSet(product);
+
+        Assert.False(GetSelection(productSelectionSet, "id").IsIncluded(flags));
+        Assert.True(GetSelection(productSelectionSet, "name").IsIncluded(flags));
+    }
+
+    [Fact]
     public void Internal_Field_Should_Not_Make_Conditional_User_Field_Always_Included()
     {
         // arrange
