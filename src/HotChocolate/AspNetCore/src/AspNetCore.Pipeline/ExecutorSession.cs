@@ -11,6 +11,7 @@ using HotChocolate.PersistedOperations;
 using HotChocolate.Serialization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace HotChocolate.AspNetCore;
 
@@ -371,12 +372,47 @@ public sealed class ExecutorSession
         IExecutionResult result,
         AcceptMediaType[] acceptMediaTypes,
         HttpStatusCode? statusCode = null)
-        => _responseFormatter.FormatAsync(
+    {
+        // subscriptions are unbounded, so unlike other requests they would keep the host from
+        // shutting down until its shutdown timeout elapses. Like WebSocket sessions, we end them
+        // as soon as the application starts stopping.
+        if (result is IResponseStream { Kind: ExecutionResultKind.SubscriptionResult }
+            && context.RequestServices.GetService<IHostApplicationLifetime>() is { } lifetime)
+        {
+            return WriteSubscriptionResultAsync(
+                context,
+                result,
+                acceptMediaTypes,
+                statusCode,
+                lifetime.ApplicationStopping);
+        }
+
+        return _responseFormatter.FormatAsync(
             context.Response,
             result,
             acceptMediaTypes,
             statusCode,
             context.RequestAborted);
+    }
+
+    private async ValueTask WriteSubscriptionResultAsync(
+        HttpContext context,
+        IExecutionResult result,
+        AcceptMediaType[] acceptMediaTypes,
+        HttpStatusCode? statusCode,
+        CancellationToken applicationStopping)
+    {
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(
+            context.RequestAborted,
+            applicationStopping);
+
+        await _responseFormatter.FormatAsync(
+            context.Response,
+            result,
+            acceptMediaTypes,
+            statusCode,
+            cts.Token);
+    }
 
     public async Task WriteSchemaAsync(
         HttpContext context)
