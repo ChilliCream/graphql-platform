@@ -32,6 +32,45 @@ internal static class FusionDocs
         return slug.ToString();
     }
 
+    public static IReadOnlyList<string> GetHeadingAnchors(string markdown)
+    {
+        var anchors = new List<string>();
+        var inFence = false;
+
+        foreach (var line in markdown.Split('\n'))
+        {
+            var trimmed = line.TrimStart();
+
+            if (trimmed.StartsWith("```", StringComparison.Ordinal))
+            {
+                inFence = !inFence;
+                continue;
+            }
+
+            if (inFence)
+            {
+                continue;
+            }
+
+            var level = 0;
+
+            while (level < trimmed.Length && trimmed[level] == '#')
+            {
+                level++;
+            }
+
+            if (level is >= 1 and <= 6
+                && level < trimmed.Length
+                && char.IsWhiteSpace(trimmed[level])
+                && trimmed.AsSpan(level).Trim().Length > 0)
+            {
+                anchors.Add(Slugify(trimmed[level..]));
+            }
+        }
+
+        return anchors;
+    }
+
     private static string FindRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
