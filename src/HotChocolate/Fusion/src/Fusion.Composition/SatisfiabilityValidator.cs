@@ -273,7 +273,7 @@ internal sealed partial class SatisfiabilityValidator
 
     /// <summary>
     /// Creates the fix for the unreachable <paramref name="field"/> on <paramref name="type"/>,
-    /// naming the source schemas offering the field that have no lookup for the type.
+    /// naming the source schemas that define the type, offer the field and have no lookup for the type.
     /// </summary>
     private string CreateUnableToAccessFieldResolution(
         MutableObjectTypeDefinition type,
@@ -289,6 +289,7 @@ internal sealed partial class SatisfiabilityValidator
 
             if (!string.Equals(schemaName, previousSchemaName, StringComparison.Ordinal)
                 && !schemaNames.Contains(schemaName)
+                && type.ExistsInSchema(schemaName)
                 && _lookupCache.GetPossibleFusionLookupDirectives(type, schemaName).Count == 0)
             {
                 schemaNames.Add(schemaName);
