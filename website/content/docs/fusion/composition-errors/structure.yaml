@@ -97,7 +97,7 @@ items:
   - path: provides-invalid-syntax
     title: Provides Invalid Syntax
   - path: provides-on-non-composite-field
-    title: Provides on Non Composite Field
+    title: Provides on Non-Composite Field
   - path: root-mutation-used
     title: Root Mutation Used
   - path: root-query-used
