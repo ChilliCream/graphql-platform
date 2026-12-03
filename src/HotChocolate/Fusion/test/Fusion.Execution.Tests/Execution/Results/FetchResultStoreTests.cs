@@ -509,6 +509,16 @@ public sealed class FetchResultStoreTests : FusionTestBase
             {
                 Assert.Equal("boom", error.Message);
                 Assert.Equal("aliasedFoos[0].aliasedId", error.Path?.Print());
+            },
+            error =>
+            {
+                Assert.Equal("boom", error.Message);
+                Assert.Equal("aliasedFoos[0].name", error.Path?.Print());
+            },
+            error =>
+            {
+                Assert.Equal("boom", error.Message);
+                Assert.Equal("aliasedFoos[0].aliasedSku", error.Path?.Print());
             });
         RenderData(store).MatchInlineSnapshot(
             """

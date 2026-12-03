@@ -197,4 +197,78 @@ public sealed class UnexplainedNullDataTests
             }
             """);
     }
+
+    [Fact]
+    public async Task RootStrictNullableBeneath_Should_ReportBothRoots_When_ReplyHasNoUsablePayload()
+    {
+        // arrange
+        const string catalogReply =
+            """
+            {"data":null,"errors":[{"message":"catalog lost the batch","path":["shelfStrict","label"],"extensions":{"code":"LOST_BATCH"}}]}
+            """;
+
+        await using var gateway = await FusionGatewayBuilder.ComposeAsync(
+            ("catalog", () => ScriptedSubgraph.BuildAsync(
+                "catalog",
+                CatalogSdl,
+                _ => ScriptedReply.Json(catalogReply))),
+            ("inventory", () => ScriptedSubgraph.BuildAsync(
+                "inventory",
+                InventorySdl,
+                _ => ScriptedReply.Json("""{"data":null}"""))),
+            ("ledger", () => ScriptedSubgraph.BuildAsync(
+                "ledger",
+                LedgerSdl,
+                _ => ScriptedReply.Json("""{"data":null}"""))),
+            ("journal", () => ScriptedSubgraph.BuildAsync(
+                "journal",
+                JournalSdl,
+                _ => ScriptedReply.Json("""{"data":null}"""))));
+
+        // act
+        var result = await gateway.Executor.ExecuteAsync(
+            OperationRequestBuilder.New()
+                .SetDocument(
+                    """
+                    query RootStrictNullableBeneath {
+                      shelfStrict(case: "root-strict-nullable-beneath") {
+                        id
+                        label
+                      }
+                      note(case: "root-strict-nullable-beneath") {
+                        text
+                      }
+                    }
+                    """)
+                .Build(),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "catalog lost the batch",
+                  "path": [
+                    "note"
+                  ],
+                  "extensions": {
+                    "code": "LOST_BATCH"
+                  }
+                },
+                {
+                  "message": "catalog lost the batch",
+                  "path": [
+                    "shelfStrict"
+                  ],
+                  "extensions": {
+                    "code": "LOST_BATCH"
+                  }
+                }
+              ],
+              "data": null
+            }
+            """);
+    }
 }
