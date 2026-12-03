@@ -262,11 +262,55 @@ internal sealed partial class SatisfiabilityValidator
                     .SetCode(LogEntryCodes.UnsatisfiableQueryPath)
                     .SetSeverity(LogSeverity.Error)
                     .SetExtension("error", error)
-                    .SetResolution(
-                        SatisfiabilityValidator_UnableToAccessField_Resolution,
-                        field.Coordinate)
+                    .SetResolution(CreateUnableToAccessFieldResolution(
+                        type,
+                        field,
+                        options,
+                        previousSchemaName))
                     .Build());
         }
+    }
+
+    /// <summary>
+    /// Creates the fix for the unreachable <paramref name="field"/> on <paramref name="type"/>,
+    /// naming the source schemas offering the field that have no lookup for the type.
+    /// </summary>
+    private string CreateUnableToAccessFieldResolution(
+        MutableObjectTypeDefinition type,
+        MutableOutputFieldDefinition field,
+        FieldOptionSet options,
+        string? previousSchemaName)
+    {
+        var schemaNames = new List<string>();
+
+        foreach (var option in options.StartingWith(previousSchemaName))
+        {
+            var schemaName = option.SchemaName;
+
+            if (!string.Equals(schemaName, previousSchemaName, StringComparison.Ordinal)
+                && !schemaNames.Contains(schemaName)
+                && _lookupCache.GetPossibleFusionLookupDirectives(type, schemaName).Count == 0)
+            {
+                schemaNames.Add(schemaName);
+            }
+        }
+
+        return schemaNames.Count switch
+        {
+            0 => string.Format(
+                SatisfiabilityValidator_UnableToAccessField_Resolution,
+                field.Coordinate.ToString()),
+            1 => string.Format(
+                SatisfiabilityValidator_UnableToAccessField_AddLookupToSchema_Resolution,
+                type.Name,
+                schemaNames[0],
+                field.Coordinate.ToString()),
+            _ => string.Format(
+                SatisfiabilityValidator_UnableToAccessField_AddLookupToOneOfSchemas_Resolution,
+                type.Name,
+                string.Join(", ", schemaNames.Select(static s => $"'{s}'")),
+                field.Coordinate.ToString())
+        };
     }
 
     /// <summary>
