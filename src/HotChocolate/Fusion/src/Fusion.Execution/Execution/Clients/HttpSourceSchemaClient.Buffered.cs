@@ -100,32 +100,41 @@ public sealed partial class HttpSourceSchemaClient
     {
         var mapper = new VariableBatchResultMapper(variables, body, _supportsVariableBatching);
 
-        // Every document of the stream answers the operation of the request.
-        var documents = httpResponse.ReadAsResultStreamAsync(
-            context.MemorySource,
-            requireStreaming: false,
-            Timeout.InfiniteTimeSpan,
-            new SourceResultShapeSelector(resultShape));
-
-        await foreach (var document in documents.WithCancellation(cancellationToken).ConfigureAwait(false))
+        try
         {
-            if (!mapper.TryMap(document, out var result))
+            // Every document of the stream answers the operation of the request.
+            var documents = httpResponse.ReadAsResultStreamAsync(
+                context.MemorySource,
+                requireStreaming: false,
+                Timeout.InfiniteTimeSpan,
+                new SourceResultShapeSelector(resultShape));
+
+            await foreach (var document in documents.WithCancellation(cancellationToken).ConfigureAwait(false))
             {
-                break;
+                if (!mapper.TryMap(document, out var result))
+                {
+                    break;
+                }
+
+                if (!OnResult(context, node, sink, requestIndex: 0, result))
+                {
+                    return;
+                }
             }
 
-            if (!OnResult(context, node, sink, requestIndex: 0, result))
+            mapper.ThrowIfIncomplete();
+
+            for (var i = 0; i < mapper.ErrorResultCount; i++)
             {
-                return;
+                if (!OnResult(context, node, sink, requestIndex: 0, mapper.CreateErrorResult(i)))
+                {
+                    return;
+                }
             }
         }
-
-        for (var i = 0; i < mapper.ErrorResultCount; i++)
+        finally
         {
-            if (!OnResult(context, node, sink, requestIndex: 0, mapper.CreateErrorResult(i)))
-            {
-                return;
-            }
+            mapper.Dispose();
         }
     }
 
@@ -163,16 +172,15 @@ public sealed partial class HttpSourceSchemaClient
         var (httpRequest, buffer) = CreateBufferedHttpBatchRequest(context, requests);
         GraphQLHttpResponse? httpResponse = null;
         SourceResultShape?[]? rentedShapes = null;
+        var mapper = new BatchResultMapper(
+            requests,
+            httpRequest.Body,
+            _supportsVariableBatching);
 
         try
         {
             httpResponse = await _client.SendAsync(httpRequest, cancellationToken).ConfigureAwait(false);
             context.TrackTransport(requests.ItemRef(0).Node, httpRequest.Uri, httpResponse.RawContentType);
-
-            var mapper = new BatchResultMapper(
-                requests,
-                httpRequest.Body,
-                _supportsVariableBatching);
 
             var documents = httpResponse.ReadAsResultStreamAsync(
                 context.MemorySource,
@@ -192,9 +200,12 @@ public sealed partial class HttpSourceSchemaClient
                     }
                 }
             }
+
+            mapper.ThrowIfIncomplete();
         }
         finally
         {
+            mapper.Dispose();
             ReturnResultShapes(rentedShapes);
             httpResponse?.Dispose();
             buffer?.Dispose();

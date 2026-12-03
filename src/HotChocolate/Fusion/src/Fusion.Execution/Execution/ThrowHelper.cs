@@ -161,8 +161,31 @@ internal static class ThrowHelper
             variableIndex,
             nodeId));
 
-    public static InvalidOperationException MissingBatchRequestIndex()
-        => new("Expected requestIndex in batch response but it was missing.");
+    public static InvalidOperationException RepeatedVariableIndex(int variableIndex)
+        => new(string.Format(
+            FusionExecutionResources.HttpSourceSchemaClient_RepeatedVariableIndex,
+            variableIndex));
+
+    public static InvalidOperationException RepeatedRequestIndex(int requestIndex)
+        => new(string.Format(
+            FusionExecutionResources.HttpSourceSchemaClient_RepeatedRequestIndex,
+            requestIndex));
+
+    public static InvalidOperationException UnansweredVariableIndex(int variableIndex)
+        => new(string.Format(
+            FusionExecutionResources.HttpSourceSchemaClient_UnansweredVariableIndex,
+            variableIndex));
+
+    public static InvalidOperationException UnansweredRequestIndex(int requestIndex)
+        => new(string.Format(
+            FusionExecutionResources.HttpSourceSchemaClient_UnansweredRequestIndex,
+            requestIndex));
+
+    public static InvalidOperationException MissingVariableIndex()
+        => new(FusionExecutionResources.HttpSourceSchemaClient_MissingVariableIndex);
+
+    public static InvalidOperationException MissingRequestIndex()
+        => new(FusionExecutionResources.HttpSourceSchemaClient_MissingRequestIndex);
 
     public static ArgumentException InvalidClientConfiguration(Type expected, Type actual)
         => new($"Expected client configuration of type '{expected.Name}' but received '{actual.Name}'.");

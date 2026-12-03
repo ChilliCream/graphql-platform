@@ -11,6 +11,7 @@ public sealed partial class HttpSourceSchemaClient
 {
     private static ReadOnlySpan<byte> VariableIndex => "variableIndex"u8;
     private static ReadOnlySpan<byte> RequestIndex => "requestIndex"u8;
+    private static ReadOnlySpan<byte> Data => "data"u8;
 
     /// <summary>
     /// Creates the result of a response to a request with at most one variable value set.
@@ -235,6 +236,13 @@ public sealed partial class HttpSourceSchemaClient
     }
 
     /// <summary>
+    /// Gets whether <paramref name="document"/> carries a <c>data</c> member, which a request
+    /// error never carries.
+    /// </summary>
+    private static bool HasData(SourceResultDocument document)
+        => document.Root.TryGetProperty(Data, out _);
+
+    /// <summary>
     /// Maps the documents of a response to a request with many variable value sets onto those
     /// variable value sets.
     /// </summary>
@@ -245,6 +253,7 @@ public sealed partial class HttpSourceSchemaClient
         private bool? _hasRequestIndex;
         private int _nextIndex;
         private SourceSchemaResult? _errorResult;
+        private AnsweredIndexSet _answered;
 
         /// <summary>
         /// Initializes a mapper for the given variable value sets.
@@ -268,6 +277,7 @@ public sealed partial class HttpSourceSchemaClient
             _variables = variables;
             _isVariableBatch = body is VariableBatchRequest;
             _hasRequestIndex = alwaysSendsRequestIndex ? true : null;
+            _answered = new AnsweredIndexSet(variables.Length);
         }
 
         /// <summary>
@@ -276,25 +286,50 @@ public sealed partial class HttpSourceSchemaClient
         public readonly int ErrorResultCount => _errorResult is null ? 0 : _variables.Length;
 
         /// <summary>
-        /// Maps a document onto its variable value set. Returns <c>false</c> when the document
-        /// breaks the batch protocol, in which case reading must stop and the error results follow.
+        /// Maps a document onto its variable value set. Returns <c>false</c> when the document is
+        /// a request error that answers every variable value set, in which case reading must stop
+        /// and the error results follow.
         /// </summary>
+        /// <exception cref="InvalidOperationException">
+        /// The document names no variable value set, one that does not exist, or one that an
+        /// earlier document answered.
+        /// </exception>
         public bool TryMap(SourceResultDocument document, [NotNullWhen(true)] out SourceSchemaResult? result)
         {
             if (!TryGetIndex(document, out var index))
             {
-                // if we do not get the index the batch calls for we have a protocol error
-                // and must terminate the request.
+                if (HasData(document))
+                {
+                    document.Dispose();
+                    throw _isVariableBatch ? ThrowHelper.MissingVariableIndex() : ThrowHelper.MissingRequestIndex();
+                }
+
                 SetErrorResult(document, out result);
                 return false;
             }
 
             if ((uint)index >= (uint)_variables.Length)
             {
-                // if the index is larger than the amount of variable sets we have
-                // we also have a protocol issue and must terminate the request.
-                SetErrorResult(document, out result);
-                return false;
+                // A request error that follows the results of an operation batch without
+                // request indexes answers every variable value set.
+                if (_hasRequestIndex is false && !HasData(document))
+                {
+                    SetErrorResult(document, out result);
+                    return false;
+                }
+
+                document.Dispose();
+                throw _isVariableBatch
+                    ? ThrowHelper.VariableIndexOutOfRange(index)
+                    : ThrowHelper.RequestIndexOutOfRange(index);
+            }
+
+            if (!_answered.TryAdd(index))
+            {
+                document.Dispose();
+                throw _isVariableBatch
+                    ? ThrowHelper.RepeatedVariableIndex(index)
+                    : ThrowHelper.RepeatedRequestIndex(index);
             }
 
             ref readonly var variable = ref _variables.ItemRef(index);
@@ -310,6 +345,28 @@ public sealed partial class HttpSourceSchemaClient
             ref readonly var variable = ref _variables.ItemRef(index);
             return _errorResult!.WithPath(variable.Path, variable.AdditionalPaths);
         }
+
+        /// <summary>
+        /// Throws when the response ended without answering every variable value set
+        /// and without a request error.
+        /// </summary>
+        public readonly void ThrowIfIncomplete()
+        {
+            if (_errorResult is not null || _answered.IsComplete)
+            {
+                return;
+            }
+
+            var index = _answered.FindFirstMissing();
+            throw _isVariableBatch
+                ? ThrowHelper.UnansweredVariableIndex(index)
+                : ThrowHelper.UnansweredRequestIndex(index);
+        }
+
+        /// <summary>
+        /// Releases the memory the mapper rented.
+        /// </summary>
+        public void Dispose() => _answered.Dispose();
 
         private bool TryGetIndex(SourceResultDocument document, out int index)
         {
@@ -368,6 +425,7 @@ public sealed partial class HttpSourceSchemaClient
         private int _requestIndex;
         private int _variableIndex;
         private int _position;
+        private AnsweredIndexSet _answered;
 
         /// <summary>
         /// Initializes a mapper for the requests of a batch.
@@ -393,6 +451,7 @@ public sealed partial class HttpSourceSchemaClient
             _requests = requests;
             _body = body;
             _alwaysSendsRequestIndex = alwaysSendsRequestIndex;
+            _answered = new AnsweredIndexSet(GetOperationOffset(requests.Length));
         }
 
         /// <summary>
@@ -414,15 +473,23 @@ public sealed partial class HttpSourceSchemaClient
                 {
                     if (!document.Root.TryGetProperty(RequestIndex, out var requestIndex))
                     {
-                        throw ThrowHelper.MissingBatchRequestIndex();
+                        document.Dispose();
+                        throw ThrowHelper.MissingRequestIndex();
                     }
 
                     BeginOperation(document, requestIndex.GetInt32());
                     return;
                 }
 
+                if (_currentRequestIndex == _requests.Length)
+                {
+                    document.Dispose();
+                    throw ThrowHelper.RequestIndexOutOfRange(GetOperationOffset(_requests.Length));
+                }
+
                 _requestIndex = _currentRequestIndex;
                 _variableIndex = _currentVariableIndex;
+                _answered.TryAdd(GetOperationOffset(_requestIndex) + _variableIndex);
 
                 if (++_currentVariableIndex
                     >= Math.Max(1, _requests.ItemRef(_currentRequestIndex).Variables.Length))
@@ -443,6 +510,13 @@ public sealed partial class HttpSourceSchemaClient
 
             if (_requests.Length > 1)
             {
+                if (HasData(document))
+                {
+                    document.Dispose();
+                    throw ThrowHelper.MissingRequestIndex();
+                }
+
+                _answered.AddRange(0, GetOperationOffset(_requests.Length));
                 _kind = BatchResultKind.EveryRequest;
                 return;
             }
@@ -469,6 +543,12 @@ public sealed partial class HttpSourceSchemaClient
                 return;
             }
 
+            if (!_answered.TryAdd(GetOperationOffset(_requestIndex) + variableIndex))
+            {
+                document.Dispose();
+                throw ThrowHelper.RepeatedRequestIndex(operationIndex);
+            }
+
             _variableIndex = variableIndex;
             _kind = BatchResultKind.Single;
         }
@@ -484,6 +564,13 @@ public sealed partial class HttpSourceSchemaClient
 
             if (_variableIndex == -1)
             {
+                if (HasData(document))
+                {
+                    document.Dispose();
+                    throw ThrowHelper.MissingVariableIndex();
+                }
+
+                _answered.AddRange(GetOperationOffset(_requestIndex), request.Variables.Length);
                 _kind = BatchResultKind.EveryVariableValueSet;
                 return;
             }
@@ -494,7 +581,69 @@ public sealed partial class HttpSourceSchemaClient
                 throw ThrowHelper.InvalidVariableIndex(_variableIndex, request.Node.Id);
             }
 
+            if (!_answered.TryAdd(GetOperationOffset(_requestIndex) + _variableIndex))
+            {
+                document.Dispose();
+                throw request.Variables.Length > 1
+                    ? ThrowHelper.RepeatedVariableIndex(_variableIndex)
+                    : ThrowHelper.RepeatedRequestIndex(_requestIndex);
+            }
+
             _kind = BatchResultKind.Single;
+        }
+
+        /// <summary>
+        /// Throws when the response ended without answering every variable value set
+        /// of every request.
+        /// </summary>
+        public readonly void ThrowIfIncomplete()
+        {
+            if (_answered.IsComplete)
+            {
+                return;
+            }
+
+            var operationIndex = _answered.FindFirstMissing();
+            var requestIndex = 0;
+
+            while (operationIndex >= GetOperationOffset(requestIndex + 1))
+            {
+                requestIndex++;
+            }
+
+            var variableIndex = operationIndex - GetOperationOffset(requestIndex);
+
+            // Every variable value set has an operation of its own when the counts differ.
+            if (_body is OperationBatchRequest batch && batch.Requests.Length != _requests.Length)
+            {
+                throw ThrowHelper.UnansweredRequestIndex(operationIndex);
+            }
+
+            throw _requests.ItemRef(requestIndex).Variables.Length > 1
+                ? ThrowHelper.UnansweredVariableIndex(variableIndex)
+                : ThrowHelper.UnansweredRequestIndex(requestIndex);
+        }
+
+        /// <summary>
+        /// Releases the memory the mapper rented.
+        /// </summary>
+        public void Dispose() => _answered.Dispose();
+
+        /// <summary>
+        /// Gets the position of the first variable value set of the request at
+        /// <paramref name="requestIndex"/> among the variable value sets of every request,
+        /// a request without variable value sets counting as one.
+        /// </summary>
+        private readonly int GetOperationOffset(int requestIndex)
+        {
+            var offset = 0;
+
+            for (var i = 0; i < requestIndex; i++)
+            {
+                offset += Math.Max(1, _requests.ItemRef(i).Variables.Length);
+            }
+
+            return offset;
         }
 
         /// <summary>
@@ -552,6 +701,96 @@ public sealed partial class HttpSourceSchemaClient
             requestIndex = -1;
             result = null;
             return false;
+        }
+    }
+
+    /// <summary>
+    /// The set of the indexes in <c>[0, count)</c> that the documents of a batch response answered.
+    /// </summary>
+    private struct AnsweredIndexSet
+    {
+        private readonly int _count;
+        private ulong[]? _rented;
+        private ulong _bits;
+        private int _answered;
+
+        /// <summary>
+        /// Initializes an empty set for the indexes in <c>[0, count)</c>.
+        /// </summary>
+        public AnsweredIndexSet(int count)
+        {
+            _count = count;
+
+            if (count > 64)
+            {
+                var length = (count + 63) >> 6;
+                _rented = ArrayPool<ulong>.Shared.Rent(length);
+                _rented.AsSpan(0, length).Clear();
+            }
+        }
+
+        /// <summary>
+        /// Gets whether every index is answered.
+        /// </summary>
+        public readonly bool IsComplete => _answered == _count;
+
+        /// <summary>
+        /// Adds <paramref name="index"/>. Returns <c>false</c> when it was answered before.
+        /// </summary>
+        public bool TryAdd(int index)
+        {
+            ref var word = ref _rented is null ? ref _bits : ref _rented[index >> 6];
+            var mask = 1UL << index;
+
+            if ((word & mask) != 0)
+            {
+                return false;
+            }
+
+            word |= mask;
+            _answered++;
+            return true;
+        }
+
+        /// <summary>
+        /// Adds the <paramref name="length"/> indexes that start at <paramref name="start"/>.
+        /// </summary>
+        public void AddRange(int start, int length)
+        {
+            for (var i = start; i < start + length; i++)
+            {
+                TryAdd(i);
+            }
+        }
+
+        /// <summary>
+        /// Gets the lowest index that is not answered, or <c>-1</c> when every index is.
+        /// </summary>
+        public readonly int FindFirstMissing()
+        {
+            for (var i = 0; i < _count; i++)
+            {
+                var word = _rented is null ? _bits : _rented[i >> 6];
+
+                if ((word & (1UL << i)) == 0)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        /// <summary>
+        /// Returns the rented memory.
+        /// </summary>
+        public void Dispose()
+        {
+            if (_rented is not null)
+            {
+                ArrayPool<ulong>.Shared.Return(_rented);
+                _rented = null;
+            }
         }
     }
 

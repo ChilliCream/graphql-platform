@@ -354,16 +354,15 @@ public sealed partial class HttpSourceSchemaClient : ISourceSchemaClient
         var arenaSource = context.MemorySource;
         GraphQLHttpResponse? httpResponse = null;
         SourceResultShape?[]? rentedShapes = null;
+        var mapper = new BatchResultMapper(
+            requests,
+            httpRequest.Body,
+            _supportsVariableBatching);
 
         try
         {
             httpResponse = await _client.SendAsync(httpRequest, cancellationToken).ConfigureAwait(false);
             context.TrackTransport(requests.ItemRef(0).Node, httpRequest.Uri, httpResponse.RawContentType);
-
-            var mapper = new BatchResultMapper(
-                requests,
-                httpRequest.Body,
-                _supportsVariableBatching);
 
             var documents = httpResponse.ReadAsResultStreamAsync(
                 arenaSource,
@@ -380,9 +379,12 @@ public sealed partial class HttpSourceSchemaClient : ISourceSchemaClient
                     yield return new SourceSchemaBatchResult(requestIndex, sourceSchemaResult);
                 }
             }
+
+            mapper.ThrowIfIncomplete();
         }
         finally
         {
+            mapper.Dispose();
             ReturnResultShapes(rentedShapes);
             httpResponse?.Dispose();
             buffer?.Dispose();
@@ -794,26 +796,35 @@ public sealed partial class HttpSourceSchemaClient : ISourceSchemaClient
 
         var mapper = new VariableBatchResultMapper(variables, body, _supportsVariableBatching);
 
-        // Every document of the stream answers the operation of the request.
-        var documents = response.ReadAsResultStreamAsync(
-            context.MemorySource,
-            requireStreaming: false,
-            Timeout.InfiniteTimeSpan,
-            new SourceResultShapeSelector(resultShape));
-
-        await foreach (var document in documents.WithCancellation(cancellationToken))
+        try
         {
-            if (!mapper.TryMap(document, out var result))
+            // Every document of the stream answers the operation of the request.
+            var documents = response.ReadAsResultStreamAsync(
+                context.MemorySource,
+                requireStreaming: false,
+                Timeout.InfiniteTimeSpan,
+                new SourceResultShapeSelector(resultShape));
+
+            await foreach (var document in documents.WithCancellation(cancellationToken))
             {
-                break;
+                if (!mapper.TryMap(document, out var result))
+                {
+                    break;
+                }
+
+                yield return result;
             }
 
-            yield return result;
-        }
+            mapper.ThrowIfIncomplete();
 
-        for (var i = 0; i < mapper.ErrorResultCount; i++)
+            for (var i = 0; i < mapper.ErrorResultCount; i++)
+            {
+                yield return mapper.CreateErrorResult(i);
+            }
+        }
+        finally
         {
-            yield return mapper.CreateErrorResult(i);
+            mapper.Dispose();
         }
     }
 
