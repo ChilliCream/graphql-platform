@@ -433,7 +433,7 @@ public sealed class NitroSchemaCompositionTests : IAsyncLifetime
             Warnings:
             Attempt 1 of 1 to download the fusion configuration for the api QXBpCmdhdGV3YXk and the stage production from https://nitro.test/api/v1/apis/QXBpCmdhdGV3YXk/fusion/configurations/latest/download?stage=production&format=far&fusionVersion=2.0.0 failed. Nitro returned the status code 503.
             A fresh fusion configuration could NOT be fetched from Nitro. The fusion configuration for the api 'QXBpCmdhdGV3YXk' and the stage 'production' could not be downloaded from 'https://nitro.test/' after 1 attempts (Nitro returned the status code 503.). Falling back to the fusion configuration that was downloaded at 2026-07-29 12:00:00Z, which may be out of date.
-            The source schema 'orders' does not specify a 'devUrl' for its HTTP transport. The composed configuration uses its 'url', which might not be reachable from the local development environment.
+            The source schema 'orders' does not specify a 'devUrl' for its HTTP transport. The composed configuration uses its 'url', which might not be reachable from the local development environment. Fix: Add a 'devUrl' to the HTTP transport settings of the source schema 'orders' if its 'url' is not reachable from the local development environment.
             gateway composed against a fusion configuration that could NOT be refreshed. The configuration of the Nitro api QXBpCmdhdGV3YXk for the stage production was downloaded at 2026-07-29 12:00:00Z and may be out of date, run 'nitro login' when the sign-in expired. Source schemas from Nitro: orders (https://orders.example.com/graphql), reviews (https://reviews.dev.example.com/graphql).
             """);
     }
