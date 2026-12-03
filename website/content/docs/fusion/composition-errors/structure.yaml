@@ -6,7 +6,39 @@ items:
     title: Invalid Field Sharing
   - path: invalid-shareable-usage
     title: Invalid Shareable Usage
+  - path: is-fields-has-context-path
+    title: Is Fields Has Context Path
+  - path: is-invalid-fields
+    title: Is Invalid Fields
+  - path: is-invalid-field-type
+    title: Is Invalid Field Type
+  - path: is-invalid-syntax
+    title: Is Invalid Syntax
+  - path: is-invalid-usage
+    title: Is Invalid Usage
+  - path: key-directive-in-fields-argument
+    title: Key Directive in Fields Argument
+  - path: key-fields-select-invalid-type
+    title: Key Fields Select Invalid Type
+  - path: key-invalid-arguments
+    title: Key Invalid Arguments
+  - path: key-invalid-fields
+    title: Key Invalid Fields
+  - path: key-invalid-fields-type
+    title: Key Invalid Fields Type
+  - path: key-invalid-syntax
+    title: Key Invalid Syntax
+  - path: lookup-must-have-arguments
+    title: Lookup Must Have Arguments
+  - path: lookup-returns-list
+    title: Lookup Returns List
+  - path: lookup-returns-non-nullable-type
+    title: Lookup Returns Non-Nullable Type
   - path: override-from-self
     title: Override from Self
   - path: override-on-interface
     title: Override on Interface
+  - path: unreachable-source-field
+    title: Unreachable Source Field
+  - path: unsatisfiable-query-path
+    title: Unsatisfiable Query Path
