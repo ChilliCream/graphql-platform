@@ -81,7 +81,27 @@ response:
             }
           }
         ]
-      }
+      },
+      "errors": [
+        {
+          "message": "The source schema returned a value that is not valid for the type \u0027ProductStatus\u0027.",
+          "path": [
+            "featured",
+            0,
+            "product",
+            "status"
+          ]
+        },
+        {
+          "message": "The source schema returned a value that is not valid for the type \u0027ProductStatus\u0027.",
+          "path": [
+            "listings",
+            2,
+            "product",
+            "status"
+          ]
+        }
+      ]
     }
 sourceSchemas:
   - name: listings-api
