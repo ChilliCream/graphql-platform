@@ -923,10 +923,40 @@ public sealed class LeafCoercionTests
 
         // assert
         using var wire = JsonDocument.Parse(result.ToJson(withIndentations: indented));
-        var reading = wire.RootElement.GetProperty("data").GetProperty("idNumber");
-        Assert.Equal(
-            ("\"7\"", "\"7\""),
-            (reading.GetProperty("code").GetRawText(), reading.GetProperty("strict").GetProperty("code").GetRawText()));
+        using var expected = JsonDocument.Parse(
+            """
+            {"data":{"idNumber":{"label":"idNumber","code":"7","strict":{"code":"7"}},"alive":"yes"}}
+            """);
+        Assert.Equal(expected.RootElement, wire.RootElement, JsonElement.DeepEquals);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task IdNumber_Should_PreserveExactValue_When_NegativeExponentExceedsOneMillion(bool indented)
+    {
+        // arrange
+        var trailingZeros = new string('0', 1_000_001);
+        var catalogReply =
+            $$$$"""
+            {"data":{"idNumber":{"code":1{{{{trailingZeros}}}}e-1000001}}}
+            """;
+
+        await using var gateway = await FusionGatewayBuilder.ComposeAsync(
+            ("catalog", () => ScriptedSubgraph.BuildAsync(
+                "catalog",
+                CatalogSdl,
+                _ => ScriptedReply.Json(catalogReply))));
+
+        // act
+        var result = await gateway.Executor.ExecuteAsync(
+            OperationRequestBuilder.New().SetDocument("{ idNumber { code } }").Build(),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        using var wire = JsonDocument.Parse(result.ToJson(withIndentations: indented));
+        using var expected = JsonDocument.Parse("""{"data":{"idNumber":{"code":"1"}}}""");
+        Assert.Equal(expected.RootElement, wire.RootElement, JsonElement.DeepEquals);
     }
 
     [Fact]

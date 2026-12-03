@@ -139,8 +139,7 @@ public sealed partial class CompositeResultDocument : IRawJsonFormatter
 
             if (negativeExponent)
             {
-                // Match the negative exponent saturation used in leaf validation.
-                exponent = -Math.Min(exponent, 1_000_000);
+                exponent = -exponent;
             }
         }
 
