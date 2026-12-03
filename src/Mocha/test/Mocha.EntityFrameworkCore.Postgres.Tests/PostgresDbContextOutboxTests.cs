@@ -315,48 +315,11 @@ public sealed class PostgresDbContextOutboxTests(PostgresFixture fixture) : ICla
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task OutboxDispatch_Should_ThrowNotSupported_When_ScheduledTimeIsSet(bool send)
-    {
-        // arrange
-        var connectionString = await CreateDatabaseAsync();
-        await using var provider = await CreateProviderAsync(connectionString, new StubOutboxSignal());
-        await EnsureCreatedAsync(provider);
-        await using var scope = provider.CreateAsyncScope();
-        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
-        var db = scope.ServiceProvider.GetRequiredService<UnitOfWorkDbContext>();
-        var outbox = db.Outbox(bus);
-        var scheduledTime = new DateTimeOffset(2050, 1, 1, 0, 0, 0, TimeSpan.Zero);
-
-        // act
-        var exception = await Assert.ThrowsAsync<NotSupportedException>(async () =>
-        {
-            if (send)
-            {
-                await outbox.SendAsync(new FulfillOrder(3), new SendOptions { ScheduledTime = scheduledTime }, TestToken);
-            }
-            else
-            {
-                await outbox.PublishAsync(
-                    new OrderPlaced { OrderId = 3 },
-                    new PublishOptions { ScheduledTime = scheduledTime },
-                    TestToken);
-            }
-        });
-
-        // assert
-        Assert.Equal(
-            "The DbContext outbox does not stage messages with a scheduled time. "
-            + "Schedule the message through IMessageBus.",
-            exception.Message);
-        Assert.Empty(db.ChangeTracker.Entries<OutboxMessage>());
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task OutboxDispatch_Should_StageNothing_When_MiddlewareThrowsAfterNext(bool send)
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task OutboxDispatch_Should_StageNothing_When_MiddlewareThrowsAfterNext(bool send, bool scheduled)
     {
         // arrange
         var connectionString = await CreateDatabaseAsync();
@@ -380,6 +343,7 @@ public sealed class PostgresDbContextOutboxTests(PostgresFixture fixture) : ICla
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
         var db = scope.ServiceProvider.GetRequiredService<UnitOfWorkDbContext>();
         var outbox = db.Outbox(bus);
+        var scheduledTime = scheduled ? new DateTimeOffset(2050, 1, 1, 0, 0, 0, TimeSpan.Zero) : (DateTimeOffset?)null;
         await outbox.PublishAsync(new OrderPlaced { OrderId = 1 }, TestToken);
         db.Orders.Add(new Order { Id = 2 });
         fail = true;
@@ -389,11 +353,14 @@ public sealed class PostgresDbContextOutboxTests(PostgresFixture fixture) : ICla
         {
             if (send)
             {
-                await outbox.SendAsync(new FulfillOrder(3), TestToken);
+                await outbox.SendAsync(new FulfillOrder(3), new SendOptions { ScheduledTime = scheduledTime }, TestToken);
             }
             else
             {
-                await outbox.PublishAsync(new OrderPlaced { OrderId = 3 }, TestToken);
+                await outbox.PublishAsync(
+                    new OrderPlaced { OrderId = 3 },
+                    new PublishOptions { ScheduledTime = scheduledTime },
+                    TestToken);
             }
         });
         await db.SaveChangesAsync(TestToken);
