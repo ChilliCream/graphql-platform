@@ -268,4 +268,86 @@ public sealed class SourceSchemaNodePlanningTests : FusionTestBase
         // assert
         snapshot.MatchMarkdownSnapshot();
     }
+
+    [Fact]
+    public void Plan_Should_PlanNodeAsSourceField_When_GlobalObjectIdentificationIsDisabled()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            options => options.Merger.EnableGlobalObjectIdentification = false,
+            """
+            # name: a
+            type Query {
+              node(id: ID!): Node
+              alive: String
+            }
+
+            interface Node {
+              id: ID!
+            }
+
+            type Account implements Node {
+              id: ID!
+            }
+
+            type Chat implements Node {
+              id: ID!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query NodeAsSourceField {
+              node(id: "a1") {
+                id
+              }
+              alive
+            }
+            """);
+
+        // assert
+        MatchInline(
+            plan,
+            """
+            id: 558343ca23ad689bc132e7a08aec0d1005a78f605f6132fe96c7775d4aaa0883
+            operation:
+              - document: |
+                  query NodeAsSourceField {
+                    node(id: "a1") {
+                      __typename @fusion__requirement
+                      id
+                    }
+                    alive
+                  }
+                name: NodeAsSourceField
+                kind: Query
+                id: "123456789101112"
+                hash: "123456789101112"
+                shortHash: "123456789101112"
+            searchSpace: 1
+            expandedNodes: 1
+            nodes:
+              - id: 1
+                type: Operation
+                schema: a
+                operation:
+                  name: NodeAsSourceField_123456789101112_1
+                  kind: Query
+                  document: |
+                    query NodeAsSourceField_123456789101112_1 {
+                      node(id: "a1") {
+                        __typename
+                        id
+                      }
+                      alive
+                    }
+                  hash: 653f3e7de3272461a18ebcb720ea66a98d57169ca6a9c617b8403953025118ba
+                  shortHash: 653f3e7d
+                  xxHash: 2794455559727041258
+                resultSelectionSet: >-
+                  { node alive }
+            """);
+    }
 }

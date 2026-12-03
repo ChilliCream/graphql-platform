@@ -140,7 +140,7 @@ internal static class SourceSchemaRanking
 
                         var field = complexType.Fields.GetField(fieldNode.Name.Value, allowInaccessibleFields: true);
 
-                        if (field is { Name: "node", Type: IInterfaceTypeDefinition { Name: "Node" } })
+                        if (field.IsGlobalObjectIdentificationNodeField())
                         {
                             continue;
                         }
@@ -219,7 +219,7 @@ internal static class SourceSchemaRanking
 
                         var field = complexType.Fields.GetField(fieldNode.Name.Value, allowInaccessibleFields: true);
 
-                        if (field is { Name: "node", Type: IInterfaceTypeDefinition { Name: "Node" } })
+                        if (field.IsGlobalObjectIdentificationNodeField())
                         {
                             continue;
                         }

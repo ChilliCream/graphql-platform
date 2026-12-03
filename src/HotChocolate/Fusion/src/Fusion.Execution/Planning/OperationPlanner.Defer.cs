@@ -437,7 +437,7 @@ public sealed partial class OperationPlanner
                     candidate.Name.Value,
                     allowInaccessibleFields: true,
                     out var field)
-                    && field is { Name: "node", Type: IInterfaceTypeDefinition { Name: "Node" } })
+                    && field.IsGlobalObjectIdentificationNodeField())
                 {
                     nodeField = candidate;
                     return true;
