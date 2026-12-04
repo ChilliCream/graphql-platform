@@ -221,7 +221,7 @@ type Transaction @key(fields: "id") {
 
 The composed schema has no `currencyCode` argument. At runtime, the gateway resolves the value from the `User` above the `Transaction` and passes it as the `currencyCode` field argument in the `_entities` request. It sends one `_entities` request per distinct context value, with the representations of the entities that share that value.
 
-The rules of [`@context`](../directives-reference.md#context) apply to the translated schema. Every query path to a field that reads from a context must pass through a type that provides the context.
+The rules of [`@context`](../directives-reference.md#context) apply to the translated schema. Every query path to a field that reads from a context must pass through a type that provides the context, unless another source schema can resolve the field without it.
 
 Apollo Federation requires a resolvable `@key` on a type that uses `@fromContext` (`CONTEXT_NO_RESOLVABLE_KEY`). Fusion reports a missing key as `UNSATISFIABLE_QUERY_PATH`.
 

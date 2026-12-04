@@ -262,6 +262,22 @@ public static class MessageBusHostBuilderExtensions
     }
 
     /// <summary>
+    /// Registers a convention through the host builder.
+    /// </summary>
+    /// <param name="builder">The host builder.</param>
+    /// <param name="convention">The convention to add.</param>
+    /// <returns>The builder for method chaining.</returns>
+    public static IMessageBusHostBuilder AddConvention(
+        this IMessageBusHostBuilder builder,
+        IConvention convention)
+    {
+        ArgumentNullException.ThrowIfNull(convention);
+
+        builder.ConfigureMessageBus(h => h.AddConvention(convention));
+        return builder;
+    }
+
+    /// <summary>
     /// Configures host information through the host builder.
     /// </summary>
     /// <param name="builder">The host builder.</param>
