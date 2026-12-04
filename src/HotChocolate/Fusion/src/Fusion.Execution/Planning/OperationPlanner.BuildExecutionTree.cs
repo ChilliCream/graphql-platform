@@ -61,7 +61,10 @@ public sealed partial class OperationPlanner
             return introspectionPlan;
         }
 
-        var ctx = new ExecutionPlanBuildContext(nextNodeId);
+        var ctx = new ExecutionPlanBuildContext(nextNodeId)
+        {
+            ClientVariableDefinitions = operationDefinition.VariableDefinitions
+        };
         var marker = policyContext is null
             ? null
             : PolicyMarker.TryCreate(_schema, policyContext, operation);
@@ -858,6 +861,57 @@ public sealed partial class OperationPlanner
         }
     }
 
+    private static OperationDefinitionNode SplitMixedConditionVariables(
+        OperationDefinitionNode operation,
+        IReadOnlyList<VariableDefinitionNode> clientVariables,
+        ref string[] forwardedVariables)
+    {
+        var usages = ExecutionNode.CollectVariableUsages(operation);
+        Dictionary<string, VariableNode>? aliases = null;
+        List<VariableDefinitionNode>? definitions = null;
+        List<string>? forwarded = null;
+
+        foreach (var definition in operation.VariableDefinitions)
+        {
+            var name = definition.Variable.Name.Value;
+            var usage = usages.GetValueOrDefault(name);
+            if ((usage & ExecutionNode.VariableUsage.Other) == 0
+                || (usage & (ExecutionNode.VariableUsage.Include | ExecutionNode.VariableUsage.Skip)) == 0
+                || !forwardedVariables.Contains(name, StringComparer.Ordinal))
+            {
+                continue;
+            }
+
+            var index = 0;
+            string alias;
+            do
+            {
+                alias = $"{ExecutionNode.ConditionVariablePrefix}{index++}_{name}";
+            }
+            while (clientVariables.Any(t => t.Variable.Name.Value == alias)
+                || operation.VariableDefinitions.Any(t => t.Variable.Name.Value == alias));
+
+            var variable = new VariableNode(alias);
+            (aliases ??= new(StringComparer.Ordinal)).Add(name, variable);
+            (definitions ??= [.. operation.VariableDefinitions]).Add(definition.WithVariable(variable));
+            (forwarded ??= [.. forwardedVariables]).Add(alias);
+        }
+
+        if (aliases is null)
+        {
+            return operation;
+        }
+
+        forwardedVariables = forwarded!.ToArray();
+        var rewritten = (OperationDefinitionNode)SyntaxRewriter.Create<Dictionary<string, VariableNode>>(
+            rewrite: static (node, aliases) => node is DirectiveNode directive
+                && ExecutionNode.TryGetConditionVariable(directive, out var variable)
+                && aliases.TryGetValue(variable.Name.Value, out var alias)
+                    ? directive.WithArguments([directive.Arguments[0].WithValue(alias)])
+                    : node).Rewrite(operation, aliases)!;
+        return rewritten.WithVariableDefinitions(definitions!);
+    }
+
     private static ExecutionNode CreateOperationExecutionNode(
         OperationPlanStep operationStep,
         ExecutionPlanBuildContext ctx,
@@ -906,6 +960,10 @@ public sealed partial class OperationPlanner
                 operationStep.SchemaName,
                 schema);
         var operation = RemoveInternalDirectives(sourceRewrite.Operation);
+        if (forwardedVariables.Length > 0)
+        {
+            operation = SplitMixedConditionVariables(operation, ctx.ClientVariableDefinitions, ref forwardedVariables);
+        }
         var operationSource = operation.ToSourceText();
 
         // A lookup operation reads its data from the single root selection that the planner
@@ -4159,6 +4217,8 @@ public sealed partial class OperationPlanner
     private sealed class ExecutionPlanBuildContext(int nextNodeId)
     {
         private int _nextNodeId = nextNodeId;
+
+        public IReadOnlyList<VariableDefinitionNode> ClientVariableDefinitions { get; init; } = [];
 
         public HashSet<int> ProcessedStepIds { get; } = [];
         public Dictionary<int, ExecutionNode> ExecutionNodes { get; } = [];

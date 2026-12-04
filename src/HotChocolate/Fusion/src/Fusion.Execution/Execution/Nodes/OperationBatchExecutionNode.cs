@@ -7,6 +7,7 @@ namespace HotChocolate.Fusion.Execution.Nodes;
 public sealed class OperationBatchExecutionNode : ExecutionNode
 {
     private readonly OperationDefinition[] _operations;
+    private readonly Dictionary<string, VariableUsage>?[] _sourceConditions;
     private readonly bool _requiresFileUpload;
 
     internal OperationBatchExecutionNode(
@@ -15,6 +16,7 @@ public sealed class OperationBatchExecutionNode : ExecutionNode
     {
         Id = id;
         _operations = operations;
+        _sourceConditions = operations.Select(t => GetSourceConditionVariables(t.SourceText, t.ForwardedVariables)).ToArray();
         SchemaName = operations[0].SchemaName!;
         _requiresFileUpload = operations.Any(t => t.RequiresFileUpload);
     }
@@ -77,7 +79,7 @@ public sealed class OperationBatchExecutionNode : ExecutionNode
                 await httpClient
                     .ExecuteBufferedAsync(
                         context,
-                        CreateRequest(schemaName, operation, variables),
+                        CreateRequest(context, schemaName, operation, variables),
                         sink,
                         cancellationToken)
                     .ConfigureAwait(false);
@@ -85,7 +87,7 @@ public sealed class OperationBatchExecutionNode : ExecutionNode
             else
             {
                 await foreach (var result in client
-                    .ExecuteAsync(context, CreateRequest(schemaName, operation, variables), cancellationToken)
+                    .ExecuteAsync(context, CreateRequest(context, schemaName, operation, variables), cancellationToken)
                     .ConfigureAwait(false))
                 {
                     if (!sink.OnResult(0, result))
@@ -115,6 +117,7 @@ public sealed class OperationBatchExecutionNode : ExecutionNode
     }
 
     private SourceSchemaClientRequest CreateRequest(
+        OperationPlanContext context,
         string schemaName,
         OperationDefinition operation,
         ImmutableArray<VariableValues> variables)
@@ -124,11 +127,11 @@ public sealed class OperationBatchExecutionNode : ExecutionNode
             SchemaName = schemaName,
             OperationType = operation.SourceText.Type,
             OperationSourceText = operation.SourceText,
-            Variables = variables,
+            Variables = SubstituteNullConditionVariables(context, _sourceConditions[0], variables),
             RequiresFileUpload = operation.RequiresFileUpload,
             OperationDocument = operation.Document,
             LookupTypeName = operation.LookupTypeName,
-            ForwardedVariables = operation.GetForwardedVariablesArray()
+            ForwardedVariables = context.HasNullConditionVariables ? [] : operation.GetForwardedVariablesArray()
         };
 
     private async ValueTask<ExecutionStatus> ExecuteBatchAsync(
@@ -283,8 +286,9 @@ public sealed class OperationBatchExecutionNode : ExecutionNode
         var operationCount = 0;
         hasReusedEntities = false;
 
-        foreach (var operation in _operations)
+        for (var i = 0; i < _operations.Length; i++)
         {
+            var operation = _operations[i];
             if (IsSkipped(context, operation))
             {
                 context.TrackSkippedDefinition(this, operation);
@@ -325,11 +329,11 @@ public sealed class OperationBatchExecutionNode : ExecutionNode
                 SchemaName = schemaName,
                 OperationType = operation.SourceText.Type,
                 OperationSourceText = operation.SourceText,
-                Variables = variables,
+                Variables = SubstituteNullConditionVariables(context, _sourceConditions[i], variables),
                 RequiresFileUpload = _requiresFileUpload,
                 OperationDocument = operation.Document,
                 LookupTypeName = operation.LookupTypeName,
-                ForwardedVariables = operation.GetForwardedVariablesArray(),
+                ForwardedVariables = context.HasNullConditionVariables ? [] : operation.GetForwardedVariablesArray(),
                 ResultShape = operation.ResultShape
             });
 

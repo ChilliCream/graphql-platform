@@ -28,6 +28,7 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
         SelectionPath.Root.AppendField("_entities");
 
     private readonly OperationDefinition[] _operations;
+    private readonly Dictionary<string, VariableUsage>?[] _sourceConditions;
     private readonly ApolloEntityLookup[] _lookups;
     private readonly OperationResultShape?[] _resultShapes;
     private readonly string _schemaName;
@@ -42,6 +43,7 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
     {
         Id = id;
         _operations = operations;
+        _sourceConditions = new Dictionary<string, VariableUsage>?[lookups.Length];
         _lookups = new ApolloEntityLookup[lookups.Length];
         _resultShapes = new OperationResultShape?[lookups.Length];
         _schemaName = schemaName;
@@ -49,6 +51,7 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
         for (var i = 0; i < lookups.Length; i++)
         {
             var lookup = lookups[i];
+            _sourceConditions[i] = GetSourceConditionVariables(lookup.Operation, operations[i].ForwardedVariables);
 
             if (!lookup.RepresentationShape.IsDefault)
             {
@@ -199,7 +202,7 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
             OperationSourceText = lookup.Operation,
             OperationDocument = lookup.OperationDocument,
             LookupTypeName = lookup.EntityTypeName,
-            Variables = requestVariables,
+            Variables = SubstituteNullConditionVariables(context, _sourceConditions[0], requestVariables),
             RequiresFileUpload = false,
             ResultShape = GetResultShape(0)
         };
@@ -524,7 +527,7 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
                 // Every group of entities that share their context values is its own request.
                 foreach (var group in groups)
                 {
-                    requestBuilder.Add(CreateContextGroupRequest(schemaName, lookup, i, group));
+                    requestBuilder.Add(CreateContextGroupRequest(context, schemaName, lookup, i, group));
                     EnsureCapacity(ref operationByIndex, operationCount + 1, operationCount);
                     EnsureCapacity(ref representationByIndex, operationCount + 1, operationCount);
                     operationByIndex[operationCount] = operation;
@@ -567,7 +570,7 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
                 OperationSourceText = lookup.Operation,
                 OperationDocument = lookup.OperationDocument,
                 LookupTypeName = lookup.EntityTypeName,
-                Variables = requestVariables,
+                Variables = SubstituteNullConditionVariables(context, _sourceConditions[i], requestVariables),
                 RequiresFileUpload = false,
                 ResultShape = GetResultShape(i)
             });
@@ -584,6 +587,7 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
     }
 
     private SourceSchemaClientRequest CreateContextGroupRequest(
+        OperationPlanContext context,
         string schemaName,
         ApolloEntityLookup lookup,
         int lookupIndex,
@@ -599,7 +603,8 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
 
             // The combined representations object must be the request's single
             // variable set so the request is routed as a single operation.
-            Variables = [new VariableValues(CompactPath.Root, representation.Value)],
+            Variables = SubstituteNullConditionVariables(
+                context, _sourceConditions[lookupIndex], [new VariableValues(CompactPath.Root, representation.Value)]),
             RequiresFileUpload = false,
             ResultShape = GetResultShape(lookupIndex)
         };

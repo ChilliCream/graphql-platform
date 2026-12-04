@@ -80,7 +80,9 @@ public sealed partial class OperationPlanContext
                 break;
         }
 
-        IncludeConditionFlags = operationPlan.Operation.CreateIncludeConditionFlags(variables);
+        IncludeConditionFlags = operationPlan.Operation.CreateIncludeConditionFlags(
+            variables, out var invalidFlags, out var hasNullConditionVariables);
+        HasNullConditionVariables = hasNullConditionVariables;
         DeferConditionFlags = operationPlan.Operation.CreateDeferConditionFlags(variables);
         _collectTelemetry = requestContext.CollectOperationPlanTelemetry();
         _clientScope ??= requestContext.CreateClientScope();
@@ -101,12 +103,17 @@ public sealed partial class OperationPlanContext
             DeferConditionFlags,
             requestContext.Schema.GetOptions().PathSegmentLocalPoolCapacity);
 
+        _resultStore.SetInvalidConditions(variables, IncludeConditionFlags, invalidFlags);
         _executionState.Initialize(_collectTelemetry, cancellationTokenSource);
 
         var maxNodeId = operationPlan.MaxNodeId;
         EnsureNodeArrayCapacity(maxNodeId);
         _activeNodeSlotCount = maxNodeId + 1;
     }
+
+    internal bool HasNullConditionVariables { get; private set; }
+
+    internal bool TryCompleteInvalidRoot() => _resultStore.TryCompleteInvalidRoot();
 
     /// <summary>
     /// Gets the delivery groups that are active for the request, indexed by
