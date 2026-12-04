@@ -19,6 +19,7 @@ import {
   historyTimeScale,
   type HistoryMetric,
   type HistoryValues,
+  type SubgraphChange,
 } from "@/src/components/benchmarks/benchmarkView";
 import { BenchmarkHistoryLegend } from "@/src/components/benchmarks/BenchmarkHistoryLegend";
 import { useSeriesHighlight } from "@/src/components/benchmarks/useSeriesHighlight";
@@ -95,6 +96,8 @@ interface BenchmarkHistoryChartFrameProps {
   >;
   /** Every charted run date, oldest first. */
   readonly dates: readonly number[];
+  /** The runs whose subgraph framework or runtime changed in name, major or minor version, oldest first, whether or not their dates are charted. */
+  readonly subgraphChanges: readonly SubgraphChange[];
 }
 
 const METRICS = Object.keys(HISTORY_METRICS) as HistoryMetric[];
@@ -116,6 +119,10 @@ const isOnElement = (event: MouseEvent, element: Element) => {
   );
 };
 
+/** The dashes of a vertical time line in `color`, as a CSS background image. */
+const timeLine = (color: string) =>
+  `repeating-linear-gradient(${color} 0 3px,transparent 0 6px)`;
+
 // The chart sets `--highlight` and `--highlight-<index>` for its highlighted series, which sets `--active` on those series and `--dim` on the others.
 const CHART_STYLES = `
 [data-history-chart] svg[data-series]{z-index:var(--active,0);opacity:calc(1 - var(--dim,0)*.85);transition:opacity .1s}
@@ -125,7 +132,8 @@ const CHART_STYLES = `
 [data-history-chart] [data-point]::before{content:"";position:absolute;top:50%;left:50%;translate:-50% -50%;width:var(--point-size);height:var(--point-size);border:1px solid var(--point-color);border-radius:9999px;background:var(--point-fill);box-shadow:0 0 0 calc(2px - var(--dim,0)*2px) var(--color-cc-bg);opacity:calc(1 - var(--dim,0)*.8);transition:opacity .1s}
 [data-history-chart] [data-point][data-failed]::before{display:none}
 [data-history-chart] [data-point]>svg{position:absolute;top:50%;left:50%;translate:-50% -50%;opacity:calc(1 - var(--dim,0)*.8)}
-[data-history-chart] [data-point]:is(:hover,:focus-visible)::after{content:"";position:absolute;z-index:-1;top:calc(50% - (var(--fit-top) + var(--y)*var(--fit-height)/100)*1cqh);left:50%;width:1px;height:100cqh;translate:-50% 0;background:repeating-linear-gradient(var(--color-cc-ink-dim) 0 3px,transparent 0 6px) 50% 0/1px 100% no-repeat;pointer-events:none}
+[data-history-chart] [data-point]:is(:hover,:focus-visible)::after{content:"";position:absolute;z-index:-1;top:calc(50% - (var(--fit-top) + var(--y)*var(--fit-height)/100)*1cqh);left:50%;width:1px;height:100cqh;translate:-50% 0;background:${timeLine("var(--color-cc-ink-dim)")} 50% 0/1px 100% no-repeat;pointer-events:none}
+[data-history-chart] [data-subgraph-change]>i{flex:1;width:1px;background:${timeLine("currentColor")}}
 [data-history-chart] [data-point]>i{position:absolute;z-index:-1;top:calc(50% - (var(--fit-top) + var(--y)*var(--fit-height)/100 - var(--band-top,0))*1cqh);left:50%;width:var(--column-width);height:calc((var(--band-bottom,100) - var(--band-top,0))*1cqh);translate:-50% 0;cursor:default}
 [data-history-chart] [data-point]>span{display:none}
 [data-history-chart] [data-point]:is(:hover,:focus-visible)>span{--below:clamp(0,(25 - var(--fit-top) - var(--y)*var(--fit-height)/100)*1000,1);--start:clamp(0,(15 - var(--x))*1000,1);--end:clamp(0,(var(--x) - 85)*1000,1);position:absolute;top:50%;left:50%;z-index:10;display:flex;flex-direction:column;width:max-content;translate:calc(-50% + var(--start)*50% - var(--end)*50%) calc(var(--below)*16px + (1 - var(--below))*(-100% - 16px));padding:.5rem .75rem;border:1px solid var(--color-cc-card-border);border-radius:.25rem;background:var(--color-cc-bg);box-shadow:0 10px 15px -3px rgb(0 0 0/.1),0 4px 6px -4px rgb(0 0 0/.1);color:var(--color-cc-heading);font-size:.75rem;line-height:1rem;text-align:left;white-space:nowrap;pointer-events:none}
@@ -140,12 +148,13 @@ const CHART_STYLES = `
 [data-history-chart] li[data-series]>button:not([aria-pressed=true]):hover{background-color:var(--color-cc-hover)}
 `;
 
-/** A history chart that shows the series that match the filters, plotting the metric chosen in its menu on a scale fitted to the pinned series, or to every shown series when none is pinned. Series outside the fitted scale are cut off at the edges of the plot. Hovering or focusing a point or legend entry highlights its series and shows the point's tooltip. Clicking a point pins its series, clicking a legend entry toggles the pin of its series, and clicking anywhere else in the plot removes every pin. While series are pinned, hovering anywhere in a date's column shows the nearest point of a pinned series. */
+/** A history chart that shows the series that match the filters, plotting the metric chosen in its menu on a scale fitted to the pinned series, or to every shown series when none is pinned. Series outside the fitted scale are cut off at the edges of the plot. Hovering or focusing a point or legend entry highlights its series and shows the point's tooltip. Clicking a point pins its series, clicking a legend entry toggles the pin of its series, and clicking anywhere else in the plot removes every pin. While series are pinned, hovering anywhere in a date's column shows the nearest point of a pinned series. A time line with a downward triangle on top marks each subgraph change, between the charted dates around it when its own date is not charted, and hovering either shows what changed. */
 export function BenchmarkHistoryChartFrame({
   id,
   series,
   domains,
   dates,
+  subgraphChanges,
 }: BenchmarkHistoryChartFrameProps) {
   const { filters, historyMetric, setHistoryMetric } =
     useBenchmarkPreferences();
@@ -318,7 +327,10 @@ export function BenchmarkHistoryChartFrame({
                   (event.detail === 0 || isOnElement(event, button))
                 ) {
                   pin(button.dataset.series!);
-                } else if (pinned.length > 0) {
+                } else if (
+                  pinned.length > 0 &&
+                  !target?.closest("[data-subgraph-change]")
+                ) {
                   unpin();
                 }
               }}
@@ -336,6 +348,14 @@ export function BenchmarkHistoryChartFrame({
                   data-date-runs={dateRuns(index)}
                   className="border-cc-card-border/50 absolute inset-y-0 border-l"
                   style={{ left: `${x(date)}%` }}
+                />
+              ))}
+              {subgraphChanges.map((change) => (
+                <HistoryChartSubgraphChange
+                  key={change.timestamp}
+                  change={change}
+                  x={round(x(change.timestamp))}
+                  includeYear={includeYear}
                 />
               ))}
               <div
@@ -517,6 +537,50 @@ const HistoryChartPlot = memo(function HistoryChartPlot({
     </>
   );
 });
+
+interface HistoryChartSubgraphChangeProps {
+  readonly change: SubgraphChange;
+  /** The position of the change on the time axis, in percent of the plot width. */
+  readonly x: number;
+  readonly includeYear: boolean;
+}
+
+/** A button at a subgraph change: a downward triangle above the plot and a time line across it, dashed like the time line of a hovered point, either of which shows what changed on hover, as does keyboard focus. Points on the line stay in front of it. */
+function HistoryChartSubgraphChange({
+  change,
+  x,
+  includeYear,
+}: HistoryChartSubgraphChangeProps) {
+  const date = formatHistoryDate(change.timestamp, includeYear);
+  const align =
+    x < 15 ? "left-0" : x > 85 ? "right-0" : "left-1/2 -translate-x-1/2";
+  return (
+    <button
+      type="button"
+      data-subgraph-change=""
+      aria-label={`Subgraph update on ${date}: ${change.components
+        .map((component) => `${component.from} to ${component.to}`)
+        .join(", ")}`}
+      className="group text-cc-ink-dim hover:text-cc-prose focus-visible:text-cc-prose focus-visible:outline-cc-accent absolute -top-4 bottom-0 flex w-3 flex-col items-center rounded-full focus-visible:outline-2"
+      style={{ left: `calc(${x}% - 0.375rem)` }}
+    >
+      <span className="mt-2 h-2 w-2.5 shrink-0 bg-current [clip-path:polygon(0_0,100%_0,50%_100%)]" />
+      <i />
+      <span
+        className={`border-cc-card-border bg-cc-bg text-cc-heading pointer-events-none absolute bottom-full z-10 hidden w-max flex-col rounded border px-3 py-2 text-left text-xs whitespace-nowrap shadow-lg group-hover:flex group-focus-visible:flex ${align}`}
+      >
+        <span className="font-semibold">Subgraph update</span>
+        <span className="mt-1 flex flex-col">
+          {change.components.map((component) => (
+            <span key={component.from}>
+              {component.from} → {component.to}
+            </span>
+          ))}
+        </span>
+      </span>
+    </button>
+  );
+}
 
 const compositionName = (series: HistoryChartSeries) =>
   COMPOSITION_GROUPS.find((group) => group.id === series.composition)?.name ??
