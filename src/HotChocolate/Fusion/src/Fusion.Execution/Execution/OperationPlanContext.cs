@@ -423,7 +423,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
                 return [_resultStore.CreateVariableValueSets(ToResultPath(selectionSet), [])];
             }
 
-            return [_resultStore.CreateVariableValueSets(CompactPath.Root, Variables, forwardedVariables)];
+            return [_resultStore.CreateVariableValueSets(
+                CompactPath.Root, Variables, forwardedVariables, OperationPlan.Operation.Definition.VariableDefinitions)];
         }
         else
         {
@@ -506,7 +507,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
                 return [];
             }
 
-            return [_resultStore.CreateVariableValueSets(CompactPath.Root, Variables, forwardedVariables)];
+            return [_resultStore.CreateVariableValueSets(
+                CompactPath.Root, Variables, forwardedVariables, OperationPlan.Operation.Definition.VariableDefinitions)];
         }
         else
         {
@@ -1048,6 +1050,37 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
         return operationResult;
     }
 
+    // Condition aliases encode the original name after the collision counter. Declared client
+    // variables always keep their name, even if they look like a generated alias.
+    internal static string GetClientVariableName(string name, IReadOnlyList<VariableDefinitionNode> clientVariables)
+    {
+        if (name.StartsWith(ExecutionNode.ConditionVariablePrefix, StringComparison.Ordinal))
+        {
+            foreach (var definition in clientVariables)
+            {
+                if (definition.Variable.Name.Value == name)
+                {
+                    return name;
+                }
+            }
+
+            var separator = name.IndexOf('_', ExecutionNode.ConditionVariablePrefix.Length);
+            if (separator >= 0)
+            {
+                var original = name.AsSpan(separator + 1);
+                foreach (var definition in clientVariables)
+                {
+                    if (original.SequenceEqual(definition.Variable.Name.Value))
+                    {
+                        return definition.Variable.Name.Value;
+                    }
+                }
+            }
+        }
+
+        return name;
+    }
+
     private ObjectFieldNode[] GetPathThroughVariables(
         ReadOnlySpan<string> forwardedVariables)
     {
@@ -1061,7 +1094,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
 
         foreach (var variableName in forwardedVariables)
         {
-            if (Variables.TryGetValue<IValueNode>(variableName, out var variableValue))
+            var clientName = GetClientVariableName(variableName, OperationPlan.Operation.Definition.VariableDefinitions);
+            if (Variables.TryGetValue<IValueNode>(clientName, out var variableValue))
             {
                 buffer[count++] = new ObjectFieldNode(variableName, variableValue);
             }
