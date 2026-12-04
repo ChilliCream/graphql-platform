@@ -354,9 +354,9 @@ internal static class RemoveExternalFields
                         // traversable and its leaf fields belong to the same non-resolvable
                         // input contribution, so dropping them would leave the intermediate
                         // type empty. A map that is a flat, root-level scalar requirement
-                        // (such as "price") keeps nothing: its external leaf is removed so it
-                        // never competes with its real owner as a spurious partial
-                        // contribution.
+                        // (such as "price") keeps nothing unless includeFlatMaps is true: the
+                        // removal passes drop its external leaf so it never competes with its
+                        // real owner as a spurious partial contribution.
                         //
                         // A map that reads a context selects fields of the types that set the
                         // context, so it keeps every selected field the same way.
