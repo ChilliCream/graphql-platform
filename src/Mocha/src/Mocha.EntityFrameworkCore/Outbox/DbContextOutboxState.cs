@@ -43,13 +43,19 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
     }
 
     /// <summary>
-    /// Marks the end of a save of the context, after which the context holds no staged outbox messages.
+    /// Marks the end of a save of the context. A save that succeeded leaves no staged outbox messages, and a
+    /// save that did not succeed keeps them staged.
     /// </summary>
-    public void EndSave()
+    /// <param name="succeeded">Whether the save wrote its changes.</param>
+    public void EndSave(bool succeeded)
     {
         IsSaving = false;
-        HasStagedMessages = false;
         _saveTransactionId = null;
+
+        if (succeeded)
+        {
+            HasStagedMessages = false;
+        }
     }
 
     /// <summary>

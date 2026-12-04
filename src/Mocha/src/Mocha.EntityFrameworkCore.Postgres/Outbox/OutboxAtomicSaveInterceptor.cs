@@ -33,7 +33,7 @@ internal sealed class OutboxAtomicSaveInterceptor : SaveChangesInterceptor
     /// <inheritdoc />
     public override int SavedChanges(SaveChangesCompletedEventData eventData, int result)
     {
-        CompleteSave(eventData.Context);
+        CompleteSave(eventData.Context, succeeded: true);
         return result;
     }
 
@@ -43,38 +43,38 @@ internal sealed class OutboxAtomicSaveInterceptor : SaveChangesInterceptor
         int result,
         CancellationToken cancellationToken = default)
     {
-        CompleteSave(eventData.Context);
+        CompleteSave(eventData.Context, succeeded: true);
         return new(result);
     }
 
     /// <inheritdoc />
     public override void SaveChangesFailed(DbContextErrorEventData eventData)
-        => CompleteSave(eventData.Context);
+        => CompleteSave(eventData.Context, succeeded: false);
 
     /// <inheritdoc />
     public override Task SaveChangesFailedAsync(
         DbContextErrorEventData eventData,
         CancellationToken cancellationToken = default)
     {
-        CompleteSave(eventData.Context);
+        CompleteSave(eventData.Context, succeeded: false);
         return Task.CompletedTask;
     }
 
     /// <inheritdoc />
     public override void SaveChangesCanceled(DbContextEventData eventData)
-        => CompleteSave(eventData.Context);
+        => CompleteSave(eventData.Context, succeeded: false);
 
     /// <inheritdoc />
     public override Task SaveChangesCanceledAsync(
         DbContextEventData eventData,
         CancellationToken cancellationToken = default)
     {
-        CompleteSave(eventData.Context);
+        CompleteSave(eventData.Context, succeeded: false);
         return Task.CompletedTask;
     }
 
-    private static void CompleteSave(DbContext? context)
-        => context?.GetService<DbContextOutboxState>().EndSave();
+    private static void CompleteSave(DbContext? context, bool succeeded)
+        => context?.GetService<DbContextOutboxState>().EndSave(succeeded);
 
     private static void PrepareSave(DbContext? context)
     {

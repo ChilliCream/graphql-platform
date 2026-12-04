@@ -665,6 +665,34 @@ public sealed class PostgresDbContextOutboxTests(PostgresFixture fixture) : ICla
     }
 
     [Fact]
+    public async Task OutboxPublishAsync_Should_ShareTransactionId_When_InterceptorPublishesInRetriedSave()
+    {
+        // arrange
+        var connectionString = await CreateDatabaseAsync();
+        await using var provider = await CreateProviderAsync(
+            connectionString,
+            new StubOutboxSignal(),
+            interceptor: new PublishOnSaveInterceptor());
+        await EnsureCreatedAsync(provider);
+        await SaveOrderAsync(provider, 1);
+        await using var scope = provider.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<UnitOfWorkDbContext>();
+        var conflictingOrder = db.Orders.Add(new Order { Id = 1 });
+        db.MessageBus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+        db.PendingEvents.Enqueue(new OrderPlaced { OrderId = 1 });
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync(TestToken));
+        conflictingOrder.State = EntityState.Detached;
+        db.PendingEvents.Enqueue(new OrderPlaced { OrderId = 2 });
+
+        // act
+        await db.SaveChangesAsync(TestToken);
+
+        // assert
+        var rows = await MessageRows.ReadOutboxAsync(connectionString, TestToken);
+        Assert.Equal([rows[0].Id, rows[0].Id], rows.Select(r => r.TransactionId));
+    }
+
+    [Fact]
     public async Task OutboxPublishAsync_Should_SaveOnlyLaterMessage_When_ChangeTrackerIsClearedBeforeSave()
     {
         // arrange
