@@ -218,6 +218,75 @@ export interface HistorySeries {
   readonly points: readonly HistoryPoint[];
 }
 
+/** A run whose subgraph framework or runtime differs from the run before it in name, major or minor version. */
+export interface SubgraphChange {
+  readonly timestamp: number;
+  /** Each framework or runtime that changed, from its name and version before to its version after, or to its name and version after when the name changed. */
+  readonly components: readonly {
+    readonly from: string;
+    readonly to: string;
+  }[];
+}
+
+const runDate = (version: BenchmarkHistoryVersion) =>
+  Date.parse(version.run.completedAt ?? version.run.startedAt!);
+
+const subgraphComponents = ({
+  framework,
+  platform,
+}: BenchmarkHistoryVersion["subgraphs"]) => [
+  { name: framework.name, version: framework.version },
+  {
+    name: platform.runtime?.name ?? platform.language.name,
+    version: platform.runtime?.version,
+  },
+];
+
+const minorVersion = (version: string | undefined) =>
+  version?.split(/[.+-]/).slice(0, 2).join(".");
+
+const componentLabel = ({
+  name,
+  version,
+}: {
+  name: string;
+  version?: string;
+}) => (version ? `${name} ${version}` : name);
+
+/** Returns the runs of a scenario whose subgraph framework or runtime differs from the run before it in name, major or minor version, oldest first. */
+export function subgraphChanges(
+  scenario: BenchmarkHistoryScenario,
+): readonly SubgraphChange[] {
+  const runs = new Map(
+    scenario.variants.flatMap(({ results }) =>
+      results.map((result) => [runDate(result), result.subgraphs] as const),
+    ),
+  );
+  const dates = [...runs.keys()].toSorted((a, b) => a - b);
+  return dates.slice(1).flatMap((timestamp, index) => {
+    const before = subgraphComponents(runs.get(dates[index])!);
+    const components = subgraphComponents(runs.get(timestamp)!).flatMap(
+      (after, component) => {
+        const from = before[component];
+        if (
+          from.name === after.name &&
+          minorVersion(from.version) === minorVersion(after.version)
+        ) {
+          return [];
+        }
+        return {
+          from: componentLabel(from),
+          to:
+            from.name === after.name && after.version
+              ? after.version
+              : componentLabel(after),
+        };
+      },
+    );
+    return components.length > 0 ? [{ timestamp, components }] : [];
+  });
+}
+
 /** Returns one series per variant with its dated runs. Series that share a name and runtime are told apart by their newest major version, except that a released series keeps its name next to a preview. */
 export function historySeries(
   scenario: BenchmarkHistoryScenario,
@@ -226,8 +295,6 @@ export function historySeries(
 ): readonly HistorySeries[] {
   const catalogOrder = [...variants.keys()];
   const decisive = decisiveFeatures(variants);
-  const runDate = (version: BenchmarkHistoryVersion) =>
-    Date.parse(version.run.completedAt ?? version.run.startedAt!);
   const histories = scenario.variants.map((history) => ({
     history,
     versions: history.results.toSorted((a, b) => runDate(a) - runDate(b)),
@@ -268,9 +335,7 @@ export function historySeries(
       color: colors[colorIndex % colors.length],
       dashed: colorIndex >= colors.length,
       points: sampled.map((version) => ({
-        timestamp: Date.parse(
-          version.run.completedAt ?? version.run.startedAt!,
-        ),
+        timestamp: runDate(version),
         runNumber: version.run.number,
         runtime: formatPlatformTag(
           version.platform,
@@ -307,16 +372,24 @@ export function historySeries(
   );
 }
 
-/** Returns equally spaced positions for recorded runs. A single run is centered. */
+/** Returns equally spaced positions for recorded runs, and for a time between two recorded runs a position between theirs in proportion to the time. A single run is centered. */
 export function historyTimeScale(values: readonly number[]) {
   const dates = [...new Set(values)].toSorted((a, b) => a - b);
   const positions = new Map(dates.map((date, index) => [date, index]));
+  const position = (value: number) => {
+    const index = positions.get(value);
+    if (index !== undefined) {
+      return index;
+    }
+    const next = dates.findIndex((date) => date > value);
+    return (
+      next - 1 + (value - dates[next - 1]) / (dates[next] - dates[next - 1])
+    );
+  };
   return {
     ticks: dates,
     x: (value: number) =>
-      dates.length < 2
-        ? 50
-        : (positions.get(value)! / (dates.length - 1)) * 100,
+      dates.length < 2 ? 50 : (position(value) / (dates.length - 1)) * 100,
   };
 }
 

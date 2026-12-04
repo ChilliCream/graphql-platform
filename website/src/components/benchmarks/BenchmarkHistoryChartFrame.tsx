@@ -19,10 +19,12 @@ import {
   historyTimeScale,
   type HistoryMetric,
   type HistoryValues,
+  type SubgraphChange,
 } from "@/src/components/benchmarks/benchmarkView";
 import { BenchmarkHistoryLegend } from "@/src/components/benchmarks/BenchmarkHistoryLegend";
 import { useSeriesHighlight } from "@/src/components/benchmarks/useSeriesHighlight";
 import { Dropdown, DropdownItem } from "@/src/design-system/Dropdown";
+import { CircleInfoIcon } from "@/src/icons/CircleInfoIcon";
 import { WarningIcon } from "@/src/icons/Warning";
 import type { Composition } from "@/src/helpers/benchmarkReport";
 
@@ -95,6 +97,8 @@ interface BenchmarkHistoryChartFrameProps {
   >;
   /** Every charted run date, oldest first. */
   readonly dates: readonly number[];
+  /** The runs whose subgraph framework or runtime changed in name, major or minor version, oldest first, whether or not their dates are charted. */
+  readonly subgraphChanges: readonly SubgraphChange[];
 }
 
 const METRICS = Object.keys(HISTORY_METRICS) as HistoryMetric[];
@@ -140,12 +144,13 @@ const CHART_STYLES = `
 [data-history-chart] li[data-series]>button:not([aria-pressed=true]):hover{background-color:var(--color-cc-hover)}
 `;
 
-/** A history chart that shows the series that match the filters, plotting the metric chosen in its menu on a scale fitted to the pinned series, or to every shown series when none is pinned. Series outside the fitted scale are cut off at the edges of the plot. Hovering or focusing a point or legend entry highlights its series and shows the point's tooltip. Clicking a point pins its series, clicking a legend entry toggles the pin of its series, and clicking anywhere else in the plot removes every pin. While series are pinned, hovering anywhere in a date's column shows the nearest point of a pinned series. */
+/** A history chart that shows the series that match the filters, plotting the metric chosen in its menu on a scale fitted to the pinned series, or to every shown series when none is pinned. Series outside the fitted scale are cut off at the edges of the plot. Hovering or focusing a point or legend entry highlights its series and shows the point's tooltip. Clicking a point pins its series, clicking a legend entry toggles the pin of its series, and clicking anywhere else in the plot removes every pin. While series are pinned, hovering anywhere in a date's column shows the nearest point of a pinned series. A dotted line with an info button above the plot marks each subgraph change, between the charted dates around it when its own date is not charted. */
 export function BenchmarkHistoryChartFrame({
   id,
   series,
   domains,
   dates,
+  subgraphChanges,
 }: BenchmarkHistoryChartFrameProps) {
   const { filters, historyMetric, setHistoryMetric } =
     useBenchmarkPreferences();
@@ -318,7 +323,10 @@ export function BenchmarkHistoryChartFrame({
                   (event.detail === 0 || isOnElement(event, button))
                 ) {
                   pin(button.dataset.series!);
-                } else if (pinned.length > 0) {
+                } else if (
+                  pinned.length > 0 &&
+                  !target?.closest("[data-subgraph-change]")
+                ) {
                   unpin();
                 }
               }}
@@ -336,6 +344,14 @@ export function BenchmarkHistoryChartFrame({
                   data-date-runs={dateRuns(index)}
                   className="border-cc-card-border/50 absolute inset-y-0 border-l"
                   style={{ left: `${x(date)}%` }}
+                />
+              ))}
+              {subgraphChanges.map((change) => (
+                <HistoryChartSubgraphChange
+                  key={change.timestamp}
+                  change={change}
+                  x={round(x(change.timestamp))}
+                  includeYear={includeYear}
                 />
               ))}
               <div
@@ -517,6 +533,55 @@ const HistoryChartPlot = memo(function HistoryChartPlot({
     </>
   );
 });
+
+interface HistoryChartSubgraphChangeProps {
+  readonly change: SubgraphChange;
+  /** The position of the change on the time axis, in percent of the plot width. */
+  readonly x: number;
+  readonly includeYear: boolean;
+}
+
+/** A dotted line across the plot at a subgraph change, with an info button above the plot that shows what changed on hover and keyboard focus. */
+function HistoryChartSubgraphChange({
+  change,
+  x,
+  includeYear,
+}: HistoryChartSubgraphChangeProps) {
+  const date = formatHistoryDate(change.timestamp, includeYear);
+  const align =
+    x < 15 ? "left-0" : x > 85 ? "right-0" : "left-1/2 -translate-x-1/2";
+  return (
+    <>
+      <button
+        type="button"
+        data-subgraph-change=""
+        aria-label={`Subgraph update on ${date}: ${change.components
+          .map((component) => `${component.from} to ${component.to}`)
+          .join(", ")}`}
+        className="group peer text-cc-ink-dim hover:text-cc-prose focus-visible:text-cc-prose focus-visible:outline-cc-accent absolute top-0 flex h-4 w-5 -translate-x-1/2 -translate-y-full items-center justify-center rounded-full hover:z-10 focus-visible:z-10 focus-visible:outline-2"
+        style={{ left: `${x}%` }}
+      >
+        <CircleInfoIcon className="size-3.5" />
+        <span
+          className={`border-cc-card-border bg-cc-bg text-cc-heading pointer-events-none absolute top-full mt-2 hidden w-max flex-col rounded border px-3 py-2 text-left text-xs whitespace-nowrap shadow-lg group-hover:flex group-focus-visible:flex ${align}`}
+        >
+          <span className="font-semibold">Subgraph update</span>
+          <span className="mt-1 flex flex-col">
+            {change.components.map((component) => (
+              <span key={component.from}>
+                {component.from} → {component.to}
+              </span>
+            ))}
+          </span>
+        </span>
+      </button>
+      <div
+        className="border-cc-ink-dim/60 peer-hover:border-cc-prose peer-focus-visible:border-cc-prose pointer-events-none absolute inset-y-0 border-l border-dotted"
+        style={{ left: `${x}%` }}
+      />
+    </>
+  );
+}
 
 const compositionName = (series: HistoryChartSeries) =>
   COMPOSITION_GROUPS.find((group) => group.id === series.composition)?.name ??

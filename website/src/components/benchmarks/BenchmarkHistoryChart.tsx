@@ -10,6 +10,7 @@ import {
   historySeries,
   latestCompletedPoint,
   seriesChange,
+  subgraphChanges,
   type HistorySeries,
 } from "@/src/components/benchmarks/benchmarkView";
 import type {
@@ -102,6 +103,7 @@ export function BenchmarkHistoryChart({
       }))}
       domains={domains}
       dates={dates}
+      subgraphChanges={subgraphChanges(scenario)}
     />
   );
 }
