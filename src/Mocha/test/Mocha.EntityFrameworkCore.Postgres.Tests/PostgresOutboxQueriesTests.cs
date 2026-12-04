@@ -187,7 +187,7 @@ public sealed class PostgresOutboxQueriesTests(PostgresFixture fixture) : IClass
     }
 
     [Fact]
-    public async Task RescheduleEvent_Should_CountAttemptAndDelayRow_When_Executed()
+    public async Task RescheduleEvent_Should_StoreAttemptAndDelayRow_When_Executed()
     {
         // arrange
         var connectionString = await CreateDatabaseAsync();
@@ -199,6 +199,7 @@ public sealed class PostgresOutboxQueriesTests(PostgresFixture fixture) : IClass
         {
             command.CommandText = s_queries.RescheduleEvent;
             command.Parameters.AddWithValue("@EventId", id);
+            command.Parameters.AddWithValue("@TimesSent", 3);
             await command.ExecuteNonQueryAsync(TestToken);
         }
 
@@ -207,8 +208,35 @@ public sealed class PostgresOutboxQueriesTests(PostgresFixture fixture) : IClass
 
         // assert
         var rows = await MessageRows.ReadOutboxAsync(connectionString, TestToken);
-        Assert.Equal([(id, null, 1)], rows);
+        Assert.Equal([(id, null, 3)], rows);
         Assert.Empty(claimed);
+    }
+
+    [Fact]
+    public async Task RescheduleEvent_Should_DelayFromStatementTime_When_TransactionStartedEarlier()
+    {
+        // arrange
+        var connectionString = await CreateDatabaseAsync();
+        var id = await MessageRows.InsertOutboxAsync(connectionString, CreateEnvelope(), TestToken);
+        await using var connection = await OpenAsync(connectionString);
+        await using var transaction = await connection.BeginTransactionAsync(TestToken);
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "SELECT pg_sleep(1);";
+        await command.ExecuteNonQueryAsync(TestToken);
+
+        // act
+        command.CommandText = s_queries.RescheduleEvent;
+        command.Parameters.AddWithValue("@EventId", id);
+        command.Parameters.AddWithValue("@TimesSent", 1);
+        await command.ExecuteNonQueryAsync(TestToken);
+
+        // assert
+        // NOW() is the start of the transaction, one second before the statement ran
+        command.CommandText =
+            """SELECT EXTRACT(EPOCH FROM ("created_at" - NOW()))::double precision FROM "outbox_messages";""";
+        var secondsUntilDue = (double)(await command.ExecuteScalarAsync(TestToken))!;
+        Assert.InRange(secondsUntilDue, PostgresMessageOutboxQueries.RetryDelaySeconds + 1, 60);
     }
 
     [Fact]

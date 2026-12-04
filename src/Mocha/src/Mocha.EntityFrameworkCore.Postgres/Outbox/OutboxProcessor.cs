@@ -162,6 +162,7 @@ public sealed class PostgresOutboxProcessor
             Guid? transactionId = null;
             var lastHandledId = Guid.Empty;
             var failedId = Guid.Empty;
+            var failedAttempt = 0;
             var handled = 0;
             var rows = 0;
             var failed = false;
@@ -196,6 +197,7 @@ public sealed class PostgresOutboxProcessor
                         {
                             failed = true;
                             failedId = id;
+                            failedAttempt = attempt;
                             break;
                         }
 
@@ -242,12 +244,11 @@ public sealed class PostgresOutboxProcessor
                 {
                     await DeleteEventAsync(connection, lastHandledId, transaction, CancellationToken.None);
                 }
+            }
 
-                // The claim counted the attempt of the first message only.
-                if (failed)
-                {
-                    await RescheduleEventAsync(connection, failedId, transaction, CancellationToken.None);
-                }
+            if (failed)
+            {
+                await RescheduleEventAsync(connection, failedId, failedAttempt, transaction, CancellationToken.None);
             }
 
             // The transaction is committed after a failure too, so that the incremented attempt count and the
@@ -525,6 +526,7 @@ public sealed class PostgresOutboxProcessor
     private async Task RescheduleEventAsync(
         NpgsqlConnection connection,
         Guid eventId,
+        int attempt,
         NpgsqlTransaction transaction,
         CancellationToken cancellationToken)
     {
@@ -533,6 +535,7 @@ public sealed class PostgresOutboxProcessor
         command.Connection = connection;
         command.Transaction = transaction;
         command.Parameters.AddWithValue("@EventId", eventId);
+        command.Parameters.AddWithValue("@TimesSent", attempt);
 
         await command.PrepareAsync(cancellationToken);
 

@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Transactions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -27,11 +29,11 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
 
     /// <summary>
     /// Returns the identifier that the outbox messages written in the current transaction of the context
-    /// share. The first call in a <see cref="Transaction"/> makes <paramref name="candidate"/> its identifier,
-    /// and without a transaction the result is <paramref name="candidate"/>.
+    /// share. Every context in the same <see cref="Transaction"/> gets the same identifier, and without a
+    /// transaction the result is <paramref name="candidate"/>.
     /// </summary>
     /// <param name="context">The context that writes the outbox messages.</param>
-    /// <param name="candidate">The identifier to use when the transaction has none yet.</param>
+    /// <param name="candidate">The identifier to use when no transaction is active.</param>
     public Guid GetTransactionId(DbContext context, Guid candidate)
     {
         if (context.Database.CurrentTransaction is { } transaction)
@@ -44,13 +46,21 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
             if (_systemTransaction != systemTransaction)
             {
                 _systemTransaction = systemTransaction;
-                _systemTransactionId = candidate;
+                _systemTransactionId = CreateTransactionId(systemTransaction);
             }
 
             return _systemTransactionId;
         }
 
         return candidate;
+    }
+
+    private static Guid CreateTransactionId(Transaction transaction)
+    {
+        Span<byte> hash = stackalloc byte[SHA256.HashSizeInBytes];
+        SHA256.HashData(MemoryMarshal.AsBytes(transaction.TransactionInformation.LocalIdentifier.AsSpan()), hash);
+
+        return new Guid(hash[..16]);
     }
 
     public void ResetState()

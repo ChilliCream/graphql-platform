@@ -108,7 +108,33 @@ public sealed class PostgresDbContextOutboxTransactionIdTests(PostgresFixture fi
 
         // assert
         var rows = await MessageRows.ReadOutboxAsync(connectionString, TestToken);
-        Assert.Equal([rows[0].Id, rows[0].Id, rows[0].Id], rows.Select(r => r.TransactionId));
+        var expected = rows[0].TransactionId;
+        Assert.NotNull(expected);
+        Assert.Equal([expected, expected, expected], rows.Select(r => r.TransactionId));
+    }
+
+    [Fact]
+    public async Task PublishAsync_Should_ShareTransactionId_When_TwoContextsWriteInsideOneTransactionScope()
+    {
+        // arrange
+        var connectionString = await fixture.CreateDatabaseAsync();
+        await using var provider = await CreateProviderAsync(connectionString);
+        await using var first = provider.CreateAsyncScope();
+        await using var second = provider.CreateAsyncScope();
+
+        // act
+        using (var transaction = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
+        {
+            await first.ServiceProvider.GetRequiredService<IMessageBus>().PublishAsync(new OrderPlaced(1), TestToken);
+            await second.ServiceProvider.GetRequiredService<IMessageBus>().PublishAsync(new OrderPlaced(2), TestToken);
+            transaction.Complete();
+        }
+
+        // assert
+        var rows = await MessageRows.ReadOutboxAsync(connectionString, TestToken);
+        var expected = rows[0].TransactionId;
+        Assert.NotNull(expected);
+        Assert.Equal([expected, expected], rows.Select(r => r.TransactionId));
     }
 
     private static async Task<ServiceProvider> CreateProviderAsync(string connectionString)

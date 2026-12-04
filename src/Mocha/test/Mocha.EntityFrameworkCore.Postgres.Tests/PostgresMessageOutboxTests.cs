@@ -178,7 +178,8 @@ public sealed class PostgresMessageOutboxTests : IClassFixture<PostgresFixture>
 
         // assert
         var rows = await ReadRowsAsync(context);
-        Assert.Equal([rows[0].Id, rows[0].Id], rows.Select(r => r.TransactionId));
+        Assert.NotNull(rows[0].TransactionId);
+        Assert.Equal([rows[0].TransactionId, rows[0].TransactionId], rows.Select(r => r.TransactionId));
     }
 
     [Fact]
@@ -199,7 +200,9 @@ public sealed class PostgresMessageOutboxTests : IClassFixture<PostgresFixture>
 
         // assert
         var rows = await ReadRowsAsync(context);
-        Assert.Equal([rows[0].Id, rows[1].Id], rows.Select(r => r.TransactionId));
+        Assert.NotNull(rows[0].TransactionId);
+        Assert.NotNull(rows[1].TransactionId);
+        Assert.NotEqual(rows[0].TransactionId, rows[1].TransactionId);
     }
 
     [Fact]

@@ -46,7 +46,8 @@ internal sealed class PostgresMessageOutboxQueries
     public string DeleteTransactionEvents { get; set; } = null!;
 
     /// <summary>
-    /// Gets or sets the SQL statement that counts a failed attempt for a message and sets its next due time.
+    /// Gets or sets the SQL statement that stores the attempt count of a failed message and makes the message
+    /// due after the retry delay, counted from the time the statement runs.
     /// </summary>
     public string RescheduleEvent { get; set; } = null!;
 
@@ -121,7 +122,8 @@ internal sealed class PostgresMessageOutboxQueries
 
             RescheduleEvent = $"""
                 UPDATE {table}
-                SET {recordAttempt}
+                SET "{t.TimesSent}" = @TimesSent,
+                    "{t.CreatedAt}" = clock_timestamp() + INTERVAL '{RetryDelaySeconds} seconds'
                 WHERE "{t.Id}" = @EventId;
                 """
         };
