@@ -113,6 +113,11 @@ public sealed class SelectionSet : ISelectionSet
             return clientConditions.FindInvalid(variables);
         }
 
+        return FindInvalidCondition(included, invalid);
+    }
+
+    internal IncludeCondition? FindInvalidCondition(ConditionFlags included, ConditionFlags invalid)
+    {
         foreach (var condition in LocalConditions)
         {
             if ((condition.Index < 64 || invalid.Overflow is not null)
