@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Concurrent;
 using System.Reflection;
 using System.Text;
@@ -5,6 +6,8 @@ using System.Text.Json;
 using HotChocolate.Caching.Memory;
 using HotChocolate.Execution;
 using HotChocolate.Fusion.Execution.Nodes;
+using HotChocolate.Fusion.Execution.Rewriters;
+using HotChocolate.Fusion.Types;
 using HotChocolate.Language;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -34,14 +37,17 @@ public sealed class ConditionedVariableNullTests
 
         interface Store {
           name: String
+          related: Store
         }
 
         type Grocery implements Store {
           name: String
+          related: Store
         }
 
         type Bookstore implements Store {
           name: String
+          related: Store
         }
 
         type Product @key(fields: "id") {
@@ -983,6 +989,104 @@ public sealed class ConditionedVariableNullTests
         {
             Assert.Null(metadata);
         }
+    }
+
+    [Fact]
+    public async Task ConditionChecks_Should_ReportTheFirstClientError_When_RewritingReordersGuards()
+    {
+        // arrange
+        const string document = """
+            query Ordered($v: Boolean = false, $w: Boolean = true) {
+              stores { name @skip(if: $v) ... on Grocery { other: name @include(if: $w) } }
+            }
+            """;
+        await using var gateway = await ComposeAsync("""{"data":{"stores":[{"__typename":"Grocery"}]}}""");
+
+        // act
+        var result = await ExecuteAsync(gateway, document, new Dictionary<string, object?> { ["v"] = null, ["w"] = null });
+
+        // assert
+        result.MatchInlineSnapshot("""
+            {
+              "errors": [
+                {
+                  "message": "Argument \"@skip(if:)\" has invalid value: Expected variable \"$v\" provided to non-null type \"Boolean!\" not to be null.",
+                  "path": [
+                    "stores",
+                    0
+                  ]
+                }
+              ],
+              "data": {
+                "stores": [
+                  null
+                ]
+              }
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 7)]
+    public async Task Bind_Should_BoundSelectionVisits_When_NestedFieldsHaveAbstractTypes(
+        bool conditionInAbstractBranch,
+        int maximumVisits)
+    {
+        // arrange
+        var parsed = Utf8GraphQLParser.Parse("query Bound($v: Boolean = true) { shop { name @include(if: $v) } }");
+        var operation = (OperationDefinitionNode)parsed.Definitions[0];
+        var leaf = conditionInAbstractBranch
+            ? ((FieldNode)operation.SelectionSet.Selections[0]).SelectionSet!.Selections[0]
+            : new FieldNode("name");
+        var counted = new CountedSelections(leaf);
+        var nested = new SelectionSetNode(counted);
+        for (var i = 0; i < 4; i++)
+        {
+            nested = new SelectionSetNode([new FieldNode("related").WithSelectionSet(nested)]);
+        }
+
+        var selections = new SelectionSetNode([.. operation.SelectionSet.Selections,
+            new FieldNode("stores").WithSelectionSet(nested)]);
+        var document = parsed.WithDefinitions([operation.WithSelectionSet(selections)]);
+        await using var gateway = await ComposeAsync("""{"data":{}}""");
+        var schema = (FusionSchemaDefinition)gateway.Executor.Schema;
+        const BindingFlags internalStatic = BindingFlags.Static | BindingFlags.NonPublic;
+        const BindingFlags internalInstance = BindingFlags.Instance | BindingFlags.NonPublic;
+        var captured = typeof(DocumentRewriter).GetMethod("CaptureClientConditions", internalStatic)!
+            .Invoke(null, [document, null])!;
+        counted.Visits = 0;
+
+        // act
+        var metadata = captured.GetType().GetMethod("Bind", internalInstance)!
+            .Invoke(captured, [selections, schema.GetOperationType(OperationType.Query), schema]);
+
+        // assert
+        Assert.Null(metadata);
+        Assert.InRange(counted.Visits, 1, maximumVisits);
+    }
+
+    private sealed class CountedSelections(ISelectionNode selection) : IReadOnlyList<ISelectionNode>
+    {
+        public int Visits { get; set; }
+
+        public int Count => 1;
+
+        public ISelectionNode this[int index]
+        {
+            get
+            {
+                Visits++;
+                return selection;
+            }
+        }
+
+        public IEnumerator<ISelectionNode> GetEnumerator()
+        {
+            yield return this[0];
+        }
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
     private static OperationPlan GetCachedPlan(FusionGateway gateway, string document)
