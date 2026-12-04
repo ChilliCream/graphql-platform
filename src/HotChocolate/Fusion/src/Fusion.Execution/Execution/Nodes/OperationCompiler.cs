@@ -63,6 +63,14 @@ public sealed class OperationCompiler
         string hash,
         string shortHash,
         OperationDefinitionNode operationDefinition)
+        => Compile(id, hash, shortHash, operationDefinition, null);
+
+    internal Operation Compile(
+        string id,
+        string hash,
+        string shortHash,
+        OperationDefinitionNode operationDefinition,
+        ClientConditionDocument? clientConditions)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         ArgumentNullException.ThrowIfNull(operationDefinition);
@@ -121,7 +129,8 @@ public sealed class OperationCompiler
                 hasWideDeferFlags,
                 localConditions,
                 ref lastId,
-                declaringSelection: null);
+                declaringSelection: null,
+                clientConditions?.Root);
 
             compilationContext.Register(selectionSet, selectionSet.Id);
 
@@ -204,7 +213,8 @@ public sealed class OperationCompiler
                 hasWideDeferFlags,
                 localConditions,
                 ref lastId,
-                selection);
+                selection,
+                selection.DeclaringSelectionSet.ClientConditions?.ForField(selection));
             compilationContext.Register(selectionSet, selectionSet.Id);
             elementsById = compilationContext.ElementsById;
             return selectionSet;
@@ -299,7 +309,8 @@ public sealed class OperationCompiler
         bool hasWideDeferFlags,
         List<SelectionSetCondition> localConditions,
         ref int lastId,
-        Selection? declaringSelection)
+        Selection? declaringSelection,
+        ClientConditionScope? clientConditions)
     {
         var i = 0;
         var selections = new Selection[fieldMap.Count];
@@ -478,7 +489,8 @@ public sealed class OperationCompiler
             hasIncrementalParts,
             declaringSelection)
         {
-            LocalConditions = localConditions.ToArray()
+            LocalConditions = localConditions.ToArray(),
+            ClientConditions = clientConditions?.Bind(typeContext, _schema)
         };
     }
 

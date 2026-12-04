@@ -2,6 +2,7 @@ using System.Collections.Frozen;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using HotChocolate.Execution;
+using HotChocolate.Fusion.Execution.Rewriters;
 using HotChocolate.Types;
 
 namespace HotChocolate.Fusion.Execution.Nodes;
@@ -99,8 +100,19 @@ public sealed class SelectionSet : ISelectionSet
 
     internal SelectionSetCondition[] LocalConditions { get; init; } = [];
 
-    internal IncludeCondition? FindInvalidCondition(ConditionFlags included, ConditionFlags invalid)
+    internal ClientConditionScope? ClientConditions { get; init; }
+
+    internal IncludeCondition? FindInvalidCondition(
+        IVariableValueCollection variables,
+        ConditionFlags included,
+        ConditionFlags invalid)
     {
+        if (ClientConditions is { } clientConditions)
+        {
+            // Rewritten conditions express dispatch, not original collection reachability.
+            return clientConditions.FindInvalid(variables);
+        }
+
         foreach (var condition in LocalConditions)
         {
             if ((condition.Index < 64 || invalid.Overflow is not null)

@@ -14,11 +14,28 @@ public sealed class ConditionedVariableNullTests
         type Query {
           shop: Shop
           products: [Product]
+          stores: [Store]
+        }
+
+        type Mutation {
+          updateShop(name: String!): Shop
         }
 
         type Shop {
           name: String
           motto(flag: Boolean): String
+        }
+
+        interface Store {
+          name: String
+        }
+
+        type Grocery implements Store {
+          name: String
+        }
+
+        type Bookstore implements Store {
+          name: String
         }
 
         type Product @key(fields: "id") {
@@ -559,6 +576,284 @@ public sealed class ConditionedVariableNullTests
             }
             """);
         }
+    }
+
+    [Fact]
+    public async Task DuplicateConditionedField_Should_NullTheParentWithAnError_When_VariableIsExplicitNull()
+    {
+        // arrange
+        const string document = "query Duplicate($v: Boolean = true) { shop { name @include(if: $v) name } }";
+        var requests = new ConcurrentQueue<ScriptedRequest>();
+        await using var gateway = await ComposeAsync(
+            """{"data":{"shop":{"name":"Corner"}}}""", catalogRequests: requests);
+
+        // act
+        var result = await ExecuteAsync(gateway, document);
+
+        // assert
+        var request = Assert.Single(requests);
+        Assert.Equal("{ shop { name } }", request.Query![request.Query!.IndexOf('{')..]);
+        result.MatchInlineSnapshot("""
+            {
+              "errors": [
+                {
+                  "message": "Argument \"@include(if:)\" has invalid value: Expected variable \"$v\" provided to non-null type \"Boolean!\" not to be null.",
+                  "path": [
+                    "shop"
+                  ]
+                }
+              ],
+              "data": {
+                "shop": null
+              }
+            }
+            """);
+    }
+
+    [Fact]
+    public async Task ContradictoryNestedConditions_Should_NullTheParentWithAnError_When_VariableIsExplicitNull()
+    {
+        // arrange
+        const string document = """
+            query Contradictory($v: Boolean = true) {
+              shop { ... @include(if: $v) { name @skip(if: $v) } motto }
+            }
+            """;
+        var requests = new ConcurrentQueue<ScriptedRequest>();
+        await using var gateway = await ComposeAsync(
+            """{"data":{"shop":{"motto":"Fresh"}}}""", catalogRequests: requests);
+
+        // act
+        var result = await ExecuteAsync(gateway, document);
+
+        // assert
+        var request = Assert.Single(requests);
+        Assert.Equal("{ shop { motto } }", request.Query![request.Query!.IndexOf('{')..]);
+        result.MatchInlineSnapshot("""
+            {
+              "errors": [
+                {
+                  "message": "Argument \"@include(if:)\" has invalid value: Expected variable \"$v\" provided to non-null type \"Boolean!\" not to be null.",
+                  "path": [
+                    "shop"
+                  ]
+                }
+              ],
+              "data": {
+                "shop": null
+              }
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData("second: updateShop(name: \"Second\") { name } second: updateShop(name: \"Second\") @include(if: $v) { name }")]
+    [InlineData("... @include(if: $v) { omitted: updateShop(name: \"Omitted\") @skip(if: $v) { name } } second: updateShop(name: \"Second\") { name }")]
+    public async Task ErasedMutationCondition_Should_RejectBeforeDispatch_When_VariableIsNull(string selections)
+    {
+        // arrange
+        var document = $$"""
+            mutation Erased($v: Boolean = true) { first: updateShop(name: "First") { name } {{selections}} }
+            """;
+        var requests = new ConcurrentQueue<ScriptedRequest>();
+        await using var gateway = await ComposeAsync("""{"data":{}}""", catalogRequests: requests);
+
+        // act
+        var result = await ExecuteAsync(gateway, document);
+
+        // assert
+        Assert.Empty(requests);
+        result.MatchInlineSnapshot("""
+            {
+              "errors": [
+                {
+                  "message": "Argument \"@include(if:)\" has invalid value: Expected variable \"$v\" provided to non-null type \"Boolean!\" not to be null."
+                }
+              ],
+              "data": null
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ErasedMutationCondition_Should_DispatchInSerialOrder_When_VariableIsValid(bool? value)
+    {
+        // arrange
+        const string document = """
+            mutation Erased($v: Boolean = true) {
+              first: updateShop(name: "First") { name }
+              ... @include(if: $v) { omitted: updateShop(name: "Omitted") @skip(if: $v) { name } }
+              second: updateShop(name: "Second") { name }
+              second: updateShop(name: "Second") @include(if: $v) { name }
+            }
+            """;
+        var requests = new ConcurrentQueue<ScriptedRequest>();
+        await using var gateway = await ComposeAsync(
+            """{"data":{"first":{"name":"First"},"second":{"name":"Second"}}}""", catalogRequests: requests);
+        var variables = value.HasValue
+            ? new Dictionary<string, object?> { ["v"] = value.Value }
+            : [];
+
+        // act
+        var result = await ExecuteAsync(gateway, document, variables);
+
+        // assert
+        Assert.Collection(
+            requests,
+            r => Assert.Equal("{ first: updateShop(name: \"First\") { name } }", r.Query![r.Query!.IndexOf('{')..]),
+            r => Assert.Equal("{ second: updateShop(name: \"Second\") { name } }", r.Query![r.Query!.IndexOf('{')..]));
+        result.MatchInlineSnapshot("""
+            {
+              "data": {
+                "first": {
+                  "name": "First"
+                },
+                "second": {
+                  "name": "Second"
+                }
+              }
+            }
+            """);
+    }
+
+    [Fact]
+    public async Task ErasedConditions_Should_KeepTheOriginalTypeGuard_When_UsingCachedPlans()
+    {
+        // arrange
+        const string grocery = """
+            query Cached($v: Boolean = true) {
+              stores { ...GroceryFields @include(if: $v) ...GroceryFields ... on Bookstore { name } }
+            }
+            fragment GroceryFields on Grocery { name }
+            """;
+        const string bookstore = """
+            query Cached($v: Boolean = true) {
+              stores { ... on Grocery { name } ...BookstoreFields @include(if: $v) ...BookstoreFields }
+            }
+            fragment BookstoreFields on Bookstore { name }
+            """;
+        var requests = new ConcurrentQueue<ScriptedRequest>();
+        await using var gateway = await ComposeAsync(
+            """{"data":{"stores":[{"__typename":"Grocery","name":"Market"},{"__typename":"Bookstore","name":"Books"}]}}""",
+            catalogRequests: requests);
+        var warmup = new Dictionary<string, object?> { ["v"] = true };
+        await ExecuteAsync(gateway, grocery, warmup);
+        await ExecuteAsync(gateway, bookstore, warmup);
+
+        // act
+        var groceryResult = await ExecuteAsync(gateway, grocery);
+        var bookstoreResult = await ExecuteAsync(gateway, bookstore);
+
+        // assert
+        const string sourceSelections = "{ stores { __typename ... on Grocery { name } ... on Bookstore { name } } }";
+        Assert.Equal(4, requests.Count);
+        Assert.All(requests, r => Assert.Equal(sourceSelections, r.Query![r.Query!.IndexOf('{')..]));
+        groceryResult.MatchInlineSnapshot("""
+            {
+              "errors": [
+                {
+                  "message": "Argument \"@include(if:)\" has invalid value: Expected variable \"$v\" provided to non-null type \"Boolean!\" not to be null.",
+                  "path": [
+                    "stores",
+                    0
+                  ]
+                }
+              ],
+              "data": {
+                "stores": [
+                  null,
+                  {
+                    "name": "Books"
+                  }
+                ]
+              }
+            }
+            """);
+        bookstoreResult.MatchInlineSnapshot("""
+            {
+              "errors": [
+                {
+                  "message": "Argument \"@include(if:)\" has invalid value: Expected variable \"$v\" provided to non-null type \"Boolean!\" not to be null.",
+                  "path": [
+                    "stores",
+                    1
+                  ]
+                }
+              ],
+              "data": {
+                "stores": [
+                  {
+                    "name": "Market"
+                  },
+                  null
+                ]
+              }
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData("name name @skip(if: $v)", "name")]
+    [InlineData("name @include(if: false) @skip(if: $v) motto", "motto")]
+    public async Task ErasedSkip_Should_NullTheAliasedParent_When_VariableIsNull(string selections, string surviving)
+    {
+        // arrange
+        var document = $"query Erased($v: Boolean = true) {{ location: shop {{ {selections} }} }}";
+        var requests = new ConcurrentQueue<ScriptedRequest>();
+        await using var gateway = await ComposeAsync(
+            """{"data":{"location":{"name":"Corner","motto":"Fresh"}}}""", catalogRequests: requests);
+
+        // act
+        var result = await ExecuteAsync(gateway, document);
+
+        // assert
+        var request = Assert.Single(requests);
+        Assert.Equal($"{{ location: shop {{ {surviving} }} }}", request.Query![request.Query!.IndexOf('{')..]);
+        result.MatchInlineSnapshot("""
+            {
+              "errors": [
+                {
+                  "message": "Argument \"@skip(if:)\" has invalid value: Expected variable \"$v\" provided to non-null type \"Boolean!\" not to be null.",
+                  "path": [
+                    "location"
+                  ]
+                }
+              ],
+              "data": {
+                "location": null
+              }
+            }
+            """);
+    }
+
+    [Fact]
+    public async Task ErasedInnerCondition_Should_NotReportAnError_When_OuterSelectionIsSkipped()
+    {
+        // arrange
+        const string document = """
+            query Erased($v: Boolean = true, $outer: Boolean! = true) {
+              shop @skip(if: $outer) { ... @include(if: $v) { name } }
+              shop { name }
+            }
+            """;
+        await using var gateway = await ComposeAsync("""{"data":{"shop":{"name":"Corner"}}}""");
+
+        // act
+        var result = await ExecuteAsync(gateway, document);
+
+        // assert
+        result.MatchInlineSnapshot("""
+            {
+              "data": {
+                "shop": {
+                  "name": "Corner"
+                }
+              }
+            }
+            """);
     }
 
     private static Task<FusionGateway> ComposeAsync(

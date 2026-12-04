@@ -65,6 +65,7 @@ internal sealed class OperationPlanMiddleware
                     operationHash,
                     operationShortHash,
                     operation,
+                    OperationDocumentNormalizer.GetClientConditions(context),
                     context.RequestAborted);
             OnAfterPlanCompleted(operationDocumentInfo, operationPlan);
 

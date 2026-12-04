@@ -1,6 +1,8 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using HotChocolate.Execution;
+using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Fusion.Planning;
 using HotChocolate.Fusion.Types;
 using HotChocolate.Language;
@@ -20,6 +22,23 @@ public sealed partial class DocumentRewriter(
             [new DirectiveNode("fusion__empty")],
             ImmutableArray<ArgumentNode>.Empty,
             null);
+
+    internal static ClientConditionDocument? CaptureClientConditions(DocumentNode document, string? operationName)
+    {
+        var operation = document.GetOperation(operationName);
+        List<string>? variables = null;
+        foreach (var variable in operation.VariableDefinitions)
+        {
+            if (variable.Type is NamedTypeNode { Name.Value: "Boolean" })
+            {
+                (variables ??= []).Add(variable.Variable.Name.Value);
+            }
+        }
+
+        return variables is null
+            ? null
+            : new ClientConditionDocument(operation.SelectionSet, CreateFragmentLookup(document), variables.ToArray());
+    }
 
     public DocumentNode RewriteDocument(DocumentNode document, string? operationName = null)
     {
@@ -1700,4 +1719,190 @@ public sealed partial class DocumentRewriter(
     }
 
     #endregion
+}
+
+/// <summary>
+/// Client collection input, independent of the syntax used for routing and rendering.
+/// </summary>
+internal sealed class ClientConditionDocument(
+    SelectionSetNode root,
+    Dictionary<string, FragmentDefinitionNode> fragments,
+    string[] variables)
+{
+    public ClientConditionScope Root => new(this, [new(root, null)]);
+
+    internal FragmentDefinitionNode GetFragment(string name) => fragments[name];
+
+    internal bool HasNullVariable(IVariableValueCollection values)
+    {
+        foreach (var variable in variables)
+        {
+            if (IncludeCondition.IsNull(values, variable))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}
+
+// A scope is bound to the runtime type before matching child response names.
+internal sealed class ClientConditionScope(
+    ClientConditionDocument document,
+    ClientConditionScope.Occurrence[] occurrences)
+{
+    private readonly List<Guard> _local = [];
+    private readonly HashSet<(string Name, Guard? Guard)> _visitedFragments = [];
+    private readonly Dictionary<(IncludeCondition Condition, Guard? Parent), Guard> _guards = [];
+    private readonly Dictionary<(string ResponseName, string FieldName), List<Occurrence>> _children = [];
+
+    internal ClientConditionScope Bind(IComplexTypeDefinition type, FusionSchemaDefinition schema)
+    {
+        foreach (var occurrence in occurrences)
+        {
+            Collect(occurrence.SelectionSet, occurrence.Guard, type, schema);
+        }
+
+        return this;
+    }
+
+    internal ClientConditionScope? ForField(Selection selection)
+        => _children.TryGetValue((selection.ResponseName, selection.Field.Name), out var children)
+            ? new ClientConditionScope(document, children.ToArray())
+            : null;
+
+    internal bool HasNullVariable(IVariableValueCollection values) => document.HasNullVariable(values);
+
+    internal IncludeCondition? FindInvalid(IVariableValueCollection values)
+    {
+        foreach (var guard in _local)
+        {
+            if ((guard.Parent is null || guard.Parent.IsIncluded(values))
+                && guard.Condition.Evaluate(values, out _) is ConditionState.Invalid)
+            {
+                return guard.Condition;
+            }
+        }
+
+        return null;
+    }
+
+    private void Collect(
+        SelectionSetNode selectionSet,
+        Guard? parent,
+        IComplexTypeDefinition type,
+        FusionSchemaDefinition schema)
+    {
+        foreach (var selection in selectionSet.Selections)
+        {
+            var directives = selection.Directives;
+            if (selection is FragmentSpreadNode spread)
+            {
+                var fragment = document.GetFragment(spread.Name.Value);
+                if (Applies(fragment.TypeCondition)
+                    && TryCollect(directives, parent, out var guard)
+                    && _visitedFragments.Add((spread.Name.Value, guard)))
+                {
+                    Collect(fragment.SelectionSet, guard, type, schema);
+                }
+            }
+            else if (selection is InlineFragmentNode inline)
+            {
+                if (Applies(inline.TypeCondition) && TryCollect(directives, parent, out var guard))
+                {
+                    Collect(inline.SelectionSet, guard, type, schema);
+                }
+            }
+            else if (selection is FieldNode field
+                && TryCollect(directives, parent, out var guard)
+                && field.SelectionSet is { } children)
+            {
+                var key = (field.Alias?.Value ?? field.Name.Value, field.Name.Value);
+                if (!_children.TryGetValue(key, out var childOccurrences))
+                {
+                    childOccurrences = [];
+                    _children.Add(key, childOccurrences);
+                }
+
+                childOccurrences.Add(new Occurrence(children, guard));
+            }
+        }
+
+        bool Applies(NamedTypeNode? condition)
+            => condition is null
+                || condition.Name.Value.Equals(type.Name, StringComparison.Ordinal)
+                || (schema.Types.TryGetType(condition.Name.Value, allowInaccessibleFields: true, out var conditionType)
+                    && conditionType.IsAssignableFrom(type));
+    }
+
+    private bool TryCollect(IReadOnlyList<DirectiveNode> directives, Guard? parent, out Guard? guard)
+    {
+        string? skip = null;
+        string? include = null;
+        var excluded = false;
+        foreach (var directive in directives)
+        {
+            if (directive.Name.Value.Equals(DirectiveNames.Skip.Name, StringComparison.Ordinal))
+            {
+                if (directive.Arguments is [{ Value: BooleanValueNode { Value: true } }])
+                {
+                    guard = null;
+                    return false;
+                }
+
+                if (directive.Arguments is [{ Value: VariableNode variable }])
+                {
+                    skip = variable.Name.Value;
+                }
+            }
+            else if (directive.Name.Value.Equals(DirectiveNames.Include.Name, StringComparison.Ordinal))
+            {
+                if (directive.Arguments is [{ Value: BooleanValueNode { Value: false } }])
+                {
+                    excluded = true;
+                }
+                else if (directive.Arguments is [{ Value: VariableNode variable }])
+                {
+                    include = variable.Name.Value;
+                }
+            }
+        }
+
+        guard = parent;
+        if (skip is not null || include is not null)
+        {
+            var condition = new IncludeCondition(skip, include);
+            if (!_guards.TryGetValue((condition, parent), out guard))
+            {
+                guard = new Guard(condition, parent);
+                _guards.Add((condition, parent), guard);
+                _local.Add(guard);
+            }
+        }
+
+        return !excluded;
+    }
+
+    internal sealed record Occurrence(SelectionSetNode SelectionSet, Guard? Guard);
+
+    internal sealed class Guard(IncludeCondition condition, Guard? parent)
+    {
+        internal IncludeCondition Condition { get; } = condition;
+
+        internal Guard? Parent { get; } = parent;
+
+        internal bool IsIncluded(IVariableValueCollection values)
+        {
+            for (var current = this; current is not null; current = current.Parent)
+            {
+                if (current.Condition.Evaluate(values, out _) is not ConditionState.Included)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+    }
 }

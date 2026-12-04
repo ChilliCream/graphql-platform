@@ -5,6 +5,7 @@ using System.Diagnostics.CodeAnalysis;
 using HotChocolate.Execution;
 using HotChocolate.Fusion.Converters;
 using HotChocolate.Fusion.Execution.Nodes;
+using HotChocolate.Fusion.Execution.Rewriters;
 using HotChocolate.Fusion.Language;
 using HotChocolate.Fusion.Planning.Partitioners;
 using HotChocolate.Fusion.Policies;
@@ -111,6 +112,15 @@ public sealed partial class OperationPlanner
         string shortHash,
         OperationDefinitionNode operationDefinition,
         CancellationToken cancellationToken = default)
+        => CreatePlan(id, hash, shortHash, operationDefinition, null, cancellationToken);
+
+    internal OperationPlan CreatePlan(
+        string id,
+        string hash,
+        string shortHash,
+        OperationDefinitionNode operationDefinition,
+        ClientConditionDocument? clientConditions,
+        CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(id);
         ArgumentException.ThrowIfNullOrEmpty(hash);
@@ -327,7 +337,7 @@ public sealed partial class OperationPlanner
             }
 
             // Use the latest root operation definition after deferred planning.
-            var operation = _operationCompiler.Compile(id, hash, shortHash, internalOperationDefinition);
+            var operation = _operationCompiler.Compile(id, hash, shortHash, internalOperationDefinition, clientConditions);
 
             if (deferContextGraph is not null)
             {
@@ -3335,34 +3345,34 @@ public sealed partial class OperationPlanner
             switch (selection)
             {
                 case FieldNode { SelectionSet: not null } field:
-                {
-                    var result = FindSelectionSet(
-                        field.SelectionSet,
-                        index,
-                        targetSelectionSetId);
-
-                    if (result is not null)
                     {
-                        return result;
-                    }
+                        var result = FindSelectionSet(
+                            field.SelectionSet,
+                            index,
+                            targetSelectionSetId);
 
-                    break;
-                }
+                        if (result is not null)
+                        {
+                            return result;
+                        }
+
+                        break;
+                    }
 
                 case InlineFragmentNode inlineFragment:
-                {
-                    var result = FindSelectionSet(
-                        inlineFragment.SelectionSet,
-                        index,
-                        targetSelectionSetId);
-
-                    if (result is not null)
                     {
-                        return result;
-                    }
+                        var result = FindSelectionSet(
+                            inlineFragment.SelectionSet,
+                            index,
+                            targetSelectionSetId);
 
-                    break;
-                }
+                        if (result is not null)
+                        {
+                            return result;
+                        }
+
+                        break;
+                    }
             }
         }
 

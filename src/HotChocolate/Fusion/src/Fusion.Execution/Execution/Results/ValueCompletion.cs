@@ -61,9 +61,11 @@ internal sealed class ValueCompletion
     internal void SetInvalidConditions(
         IVariableValueCollection variables,
         ConditionFlags included,
-        ConditionFlags invalid)
+        ConditionFlags invalid,
+        SelectionSet root)
     {
-        _invalidConditionVariables = invalid.Word0 != 0 || invalid.Overflow is not null ? variables : null;
+        _invalidConditionVariables = (invalid.Word0 != 0 || invalid.Overflow is not null
+            || root.ClientConditions?.HasNullVariable(variables) == true) ? variables : null;
         _includedConditions = included;
         _invalidConditions = invalid;
     }
@@ -71,7 +73,7 @@ internal sealed class ValueCompletion
     internal bool TryReportInvalidCondition(SelectionSet selectionSet, Path? path)
     {
         if (_invalidConditionVariables is not { } variables
-            || selectionSet.FindInvalidCondition(_includedConditions, _invalidConditions) is not { } condition
+            || selectionSet.FindInvalidCondition(variables, _includedConditions, _invalidConditions) is not { } condition
             || !condition.TryGetNullVariable(variables, out var directive, out var variable))
         {
             return false;
@@ -1339,7 +1341,7 @@ internal sealed class ValueCompletion
                 goto TryCompleteList_MoveNext;
             }
 
-TryCompleteList_MoveNext:
+        TryCompleteList_MoveNext:
             i++;
         }
 
