@@ -13,6 +13,7 @@ public sealed class OperationExecutionNode : ExecutionNode
 {
     private readonly OperationRequirement[] _requirements;
     private readonly string[] _forwardedVariables;
+    private readonly Dictionary<string, VariableUsage>? _sourceConditions;
     private readonly ResultSelectionSet _resultSelectionSet;
     private readonly ExecutionNodeCondition[] _conditions;
     private readonly ExecutionNodeCondition[][] _conditionAlternatives;
@@ -48,6 +49,7 @@ public sealed class OperationExecutionNode : ExecutionNode
         _source = source;
         _requirements = requirements;
         _forwardedVariables = forwardedVariables;
+        _sourceConditions = GetSourceConditionVariables(operation, forwardedVariables);
         _resultSelectionSet = resultSelectionSet;
         _conditions = conditions;
         _conditionAlternatives = conditionAlternatives;
@@ -155,13 +157,13 @@ public sealed class OperationExecutionNode : ExecutionNode
                 && HttpSourceSchemaClient.CanExecuteBuffered(_operation.Type, _requiresFileUpload))
             {
                 await httpClient
-                    .ExecuteBufferedAsync(context, CreateRequest(schemaName, variables), results, cancellationToken)
+                    .ExecuteBufferedAsync(context, CreateRequest(context, schemaName, variables), results, cancellationToken)
                     .ConfigureAwait(false);
             }
             else
             {
                 await foreach (var result in client
-                    .ExecuteAsync(context, CreateRequest(schemaName, variables), cancellationToken)
+                    .ExecuteAsync(context, CreateRequest(context, schemaName, variables), cancellationToken)
                     .ConfigureAwait(false))
                 {
                     results.OnResult(0, result);
@@ -263,18 +265,21 @@ public sealed class OperationExecutionNode : ExecutionNode
         return Interlocked.CompareExchange(ref _resultShape, created, null) ?? created;
     }
 
-    private SourceSchemaClientRequest CreateRequest(string schemaName, ImmutableArray<VariableValues> variables)
+    private SourceSchemaClientRequest CreateRequest(
+        OperationPlanContext context,
+        string schemaName,
+        ImmutableArray<VariableValues> variables)
         => new()
         {
             Node = this,
             SchemaName = schemaName,
             OperationType = _operation.Type,
             OperationSourceText = _operation,
-            Variables = variables,
+            Variables = SubstituteNullConditionVariables(context, _sourceConditions, variables),
             RequiresFileUpload = _requiresFileUpload,
             OperationDocument = _operationDocument,
             LookupTypeName = _lookupTypeName,
-            ForwardedVariables = GetForwardedVariablesArray(),
+            ForwardedVariables = context.HasNullConditionVariables ? [] : GetForwardedVariablesArray(),
             ResultShape = _resultShape ?? InitializeResultShape()
         };
 
@@ -298,7 +303,7 @@ public sealed class OperationExecutionNode : ExecutionNode
             SchemaName = schemaName,
             OperationType = _operation.Type,
             OperationSourceText = _operation,
-            Variables = variables,
+            Variables = SubstituteNullConditionVariables(context, _sourceConditions, variables),
             OperationDocument = _operationDocument
         };
 

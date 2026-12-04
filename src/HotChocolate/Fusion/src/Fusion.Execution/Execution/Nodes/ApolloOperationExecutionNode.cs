@@ -18,6 +18,7 @@ public sealed class ApolloOperationExecutionNode : ExecutionNode
 
     private readonly OperationRequirement[] _requirements;
     private readonly string[] _forwardedVariables;
+    private readonly Dictionary<string, VariableUsage>? _sourceConditions;
     private readonly ResultSelectionSet _resultSelectionSet;
     private readonly ExecutionNodeCondition[] _conditions;
     private readonly ExecutionNodeCondition[][] _conditionAlternatives;
@@ -68,6 +69,7 @@ public sealed class ApolloOperationExecutionNode : ExecutionNode
         _target = target;
         _requirements = requirements;
         _forwardedVariables = forwardedVariables;
+        _sourceConditions = GetSourceConditionVariables(lookup.Operation, forwardedVariables);
         _resultSelectionSet = resultSelectionSet;
         _conditions = conditions;
         _conditionAlternatives = conditionAlternatives;
@@ -268,7 +270,7 @@ public sealed class ApolloOperationExecutionNode : ExecutionNode
             SchemaName = schemaName,
             OperationType = _lookup.Operation.Type,
             OperationSourceText = _lookup.Operation,
-            Variables = requestVariables,
+            Variables = SubstituteNullConditionVariables(context, _sourceConditions, requestVariables),
             RequiresFileUpload = false,
             OperationDocument = _lookup.OperationDocument,
             LookupTypeName = _lookup.EntityTypeName,
@@ -424,7 +426,8 @@ public sealed class ApolloOperationExecutionNode : ExecutionNode
                 SchemaName = schemaName,
                 OperationType = _lookup.Operation.Type,
                 OperationSourceText = _lookup.Operation,
-                Variables = [new VariableValues(CompactPath.Root, representations[i].Value)],
+                Variables = SubstituteNullConditionVariables(
+                    context, _sourceConditions, [new VariableValues(CompactPath.Root, representations[i].Value)]),
                 RequiresFileUpload = false,
                 OperationDocument = _lookup.OperationDocument,
                 LookupTypeName = _lookup.EntityTypeName,
