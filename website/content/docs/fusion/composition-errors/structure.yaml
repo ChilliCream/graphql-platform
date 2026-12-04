@@ -2,6 +2,10 @@ title: Composition Errors
 items:
   - path: index
     title: Overview
+  - path: context-name-invalid
+    title: Context Name Invalid
+  - path: context-on-interface-object
+    title: Context on Interface Object
   - path: enum-values-mismatch
     title: Enum Values Mismatch
   - path: external-argument-default-mismatch
@@ -98,6 +102,18 @@ items:
     title: Provides Invalid Syntax
   - path: provides-on-non-composite-field
     title: Provides on Non Composite Field
+  - path: require-context-default-value
+    title: Require Context Default Value
+  - path: require-context-not-set
+    title: Require Context Not Set
+  - path: require-context-on-interface
+    title: Require Context on Interface
+  - path: require-invalid-fields
+    title: Require Invalid Fields
+  - path: require-invalid-field-type
+    title: Require Invalid Field Type
+  - path: require-invalid-syntax
+    title: Require Invalid Syntax
   - path: root-mutation-used
     title: Root Mutation Used
   - path: root-query-used
