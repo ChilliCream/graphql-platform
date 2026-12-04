@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Buffers.Text;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -454,7 +455,10 @@ internal ref struct JsonVariableCoercion
                 value = intValue;
             }
 
-            if (!((IScalarTypeDefinition)scalarType).IsValueCompatible(value))
+            if (!((IScalarTypeDefinition)scalarType).IsValueCompatible(value)
+                || (value is IntValueNode intLiteral
+                    && IsBuiltInInt(scalarType)
+                    && !IsInt32(intLiteral.AsSpan())))
             {
                 error = ErrorBuilder.New()
                     .SetMessage(
@@ -490,7 +494,8 @@ internal ref struct JsonVariableCoercion
 
         Span<byte> buffer = stackalloc byte[MaxIntegralDigits + 1];
 
-        if (!TryWriteIntegralText(floatValue.AsSpan(), buffer, out var written))
+        if (!TryWriteIntegralText(floatValue.AsSpan(), buffer, out var written)
+            || (IsBuiltInInt(scalarType) && !IsInt32(buffer[..written])))
         {
             return false;
         }
@@ -499,13 +504,20 @@ internal ref struct JsonVariableCoercion
         return true;
     }
 
+    private static bool IsBuiltInInt(FusionScalarTypeDefinition scalarType)
+        => scalarType.Name.Equals(SpecScalarNames.Int.Name, StringComparison.Ordinal);
+
+    private static bool IsInt32(ReadOnlySpan<byte> integerText)
+        => Utf8Parser.TryParse(integerText, out int _, out var consumed)
+            && consumed == integerText.Length;
+
     private const int MaxIntegralDigits = 20;
     private const int MaxExponentDigits = 4;
 
     /// <summary>
     /// Writes the canonical integer text of a JSON number lexeme to <paramref name="destination"/>.
     /// Returns false when the number is not integral, has more than 20 integer digits,
-    /// or has an exponent of more than 4 digits.
+    /// or has a non-zero significand and an exponent of more than 4 digits.
     /// </summary>
     private static bool TryWriteIntegralText(
         ReadOnlySpan<byte> number,
@@ -523,6 +535,15 @@ internal ref struct JsonVariableCoercion
 
         var exponentIndex = number.IndexOfAny((byte)'e', (byte)'E');
         var mantissa = exponentIndex < 0 ? number : number[..exponentIndex];
+
+        // a zero significand is zero whatever its exponent.
+        if (mantissa.IndexOfAnyExcept((byte)'0', (byte)'.') < 0)
+        {
+            destination[0] = (byte)'0';
+            written = 1;
+            return true;
+        }
+
         var exponent = 0;
 
         if (exponentIndex >= 0)
@@ -581,14 +602,6 @@ internal ref struct JsonVariableCoercion
         }
 
         var length = leftInteger.Length + leftFraction.Length;
-
-        // zero has no sign and no trailing zeros.
-        if (length == 0)
-        {
-            destination[0] = (byte)'0';
-            written = 1;
-            return true;
-        }
 
         if (length + trailingZeros > MaxIntegralDigits)
         {

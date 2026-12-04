@@ -639,7 +639,10 @@ public class VariableCoercionHelperTests : FusionTestBase
     [InlineData("-1.0e1", "-10")]
     [InlineData("-12300e-2", "-123")]
     [InlineData("1e00001", "10")]
-    [InlineData("1e19", "10000000000000000000")]
+    [InlineData("2147483647", "2147483647")]
+    [InlineData("-2147483648", "-2147483648")]
+    [InlineData("2.147483647e9", "2147483647")]
+    [InlineData("0e10000", "0")]
     public void TryCoerceVariableValues_Should_CoerceToInt_When_IntValueHasIntegralFraction(
         string json,
         string expected)
@@ -764,8 +767,47 @@ public class VariableCoercionHelperTests : FusionTestBase
     [Theory]
     [InlineData("1e20")]
     [InlineData("1e10000")]
-    [InlineData("0e10000")]
     public void TryCoerceVariableValues_Should_Fail_When_IntValueExceedsTheIntegralTextLimits(
+        string json)
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query {
+              field(value: Int): String
+            }
+            """);
+        var variableDefinitions = new List<VariableDefinitionNode>
+        {
+            CreateVariableDefinition("value", new NamedTypeNode("Int"))
+        };
+        using var variableValues = JsonDocument.Parse("{\"value\": " + json + "}");
+
+        // act
+        var success = VariableCoercionHelper.TryCoerceVariableValues(
+            new MockFeatureProvider(),
+            schema,
+            variableDefinitions,
+            variableValues.RootElement,
+            ignoreAdditionalInputFields: false,
+            out var coercedVariableValues,
+            out var error);
+
+        // assert
+        Assert.False(success);
+        Assert.Null(coercedVariableValues);
+        Assert.NotNull(error);
+        Assert.Equal(
+            $"The value `{json}` is not a valid value for the scalar type `Int`.",
+            error.Message);
+    }
+
+    [Theory]
+    [InlineData("2147483648")]
+    [InlineData("-2147483649")]
+    [InlineData("2147483648.0")]
+    [InlineData("1e19")]
+    public void TryCoerceVariableValues_Should_Fail_When_IntValueIsOutsideTheInt32Range(
         string json)
     {
         // arrange
