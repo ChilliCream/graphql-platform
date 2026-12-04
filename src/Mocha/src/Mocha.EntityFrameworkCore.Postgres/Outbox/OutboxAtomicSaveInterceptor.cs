@@ -47,8 +47,34 @@ internal sealed class OutboxAtomicSaveInterceptor : SaveChangesInterceptor
         return new(result);
     }
 
+    /// <inheritdoc />
+    public override void SaveChangesFailed(DbContextErrorEventData eventData)
+        => CompleteSave(eventData.Context);
+
+    /// <inheritdoc />
+    public override Task SaveChangesFailedAsync(
+        DbContextErrorEventData eventData,
+        CancellationToken cancellationToken = default)
+    {
+        CompleteSave(eventData.Context);
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public override void SaveChangesCanceled(DbContextEventData eventData)
+        => CompleteSave(eventData.Context);
+
+    /// <inheritdoc />
+    public override Task SaveChangesCanceledAsync(
+        DbContextEventData eventData,
+        CancellationToken cancellationToken = default)
+    {
+        CompleteSave(eventData.Context);
+        return Task.CompletedTask;
+    }
+
     private static void CompleteSave(DbContext? context)
-        => context?.GetService<DbContextOutboxState>().HasStagedMessages = false;
+        => context?.GetService<DbContextOutboxState>().EndSave();
 
     private static void PrepareSave(DbContext? context)
     {
@@ -59,13 +85,12 @@ internal sealed class OutboxAtomicSaveInterceptor : SaveChangesInterceptor
 
         var isAtomic = IsSaveAtomic(context);
         var state = context.GetService<DbContextOutboxState>();
+        state.BeginSave();
 
         if (isAtomic && !state.HasStagedMessages)
         {
             return;
         }
-
-        Guid? transactionId = null;
 
         foreach (var entry in context.ChangeTracker.Entries<OutboxMessage>())
         {
@@ -79,8 +104,7 @@ internal sealed class OutboxAtomicSaveInterceptor : SaveChangesInterceptor
                 throw ThrowHelper.OutboxRequiresAtomicSave(context.GetType());
             }
 
-            transactionId ??= state.GetTransactionId(context, entry.Entity.Id);
-            entry.Entity.TransactionId = transactionId;
+            entry.Entity.TransactionId = state.GetSaveTransactionId(context, entry.Entity.Id);
         }
     }
 

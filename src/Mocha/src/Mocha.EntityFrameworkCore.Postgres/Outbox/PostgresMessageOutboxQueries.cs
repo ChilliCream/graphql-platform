@@ -103,11 +103,16 @@ internal sealed class PostgresMessageOutboxQueries
                 FROM head h
                 JOIN {table} m ON m."{t.Id}" = h."{t.Id}"
                 UNION ALL
-                SELECT m."{t.Id}", m."{t.Envelope}", h."{t.TransactionId}", m."{t.TimesSent}" + 1
+                SELECT r."{t.Id}", r."{t.Envelope}", h."{t.TransactionId}", r."{t.TimesSent}" + 1
                 FROM head h
-                JOIN {table} m ON m."{t.TransactionId}" = h."{t.TransactionId}" AND m."{t.Id}" > h."{t.Id}"
-                ORDER BY 1
-                LIMIT {BatchSize};
+                CROSS JOIN LATERAL (
+                    SELECT m."{t.Id}", m."{t.Envelope}", m."{t.TimesSent}"
+                    FROM {table} m
+                    WHERE m."{t.TransactionId}" = h."{t.TransactionId}" AND m."{t.Id}" > h."{t.Id}"
+                    ORDER BY m."{t.Id}"
+                    LIMIT {BatchSize - 1}
+                ) r
+                ORDER BY 1;
                 """,
 
             DeleteEvent = $"""

@@ -13,6 +13,7 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
 {
     private Transaction? _systemTransaction;
     private Guid _systemTransactionId;
+    private Guid? _saveTransactionId;
 
     /// <summary>
     /// Gets or sets whether the context holds outbox messages that are staged, or written in a transaction,
@@ -25,7 +26,40 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
     /// </summary>
     public bool HasStagedMessages { get; set; }
 
+    /// <summary>
+    /// Gets whether a save of the context is in progress.
+    /// </summary>
+    public bool IsSaving { get; private set; }
+
     public int Version { get; private set; }
+
+    /// <summary>
+    /// Marks the start of a save of the context.
+    /// </summary>
+    public void BeginSave()
+    {
+        IsSaving = true;
+        _saveTransactionId = null;
+    }
+
+    /// <summary>
+    /// Marks the end of a save of the context, after which the context holds no staged outbox messages.
+    /// </summary>
+    public void EndSave()
+    {
+        IsSaving = false;
+        HasStagedMessages = false;
+        _saveTransactionId = null;
+    }
+
+    /// <summary>
+    /// Returns the identifier that the outbox messages written by the save in progress share. The first call
+    /// in a save resolves it with <see cref="GetTransactionId"/>.
+    /// </summary>
+    /// <param name="context">The context that is saved.</param>
+    /// <param name="candidate">The identifier to use when no transaction is active.</param>
+    public Guid GetSaveTransactionId(DbContext context, Guid candidate)
+        => _saveTransactionId ??= GetTransactionId(context, candidate);
 
     /// <summary>
     /// Returns the identifier that the outbox messages written in the current transaction of the context
@@ -68,6 +102,8 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
         Version++;
         HasUncommittedMessages = false;
         HasStagedMessages = false;
+        IsSaving = false;
+        _saveTransactionId = null;
         _systemTransaction = null;
         _systemTransactionId = Guid.Empty;
     }
