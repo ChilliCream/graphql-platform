@@ -130,7 +130,7 @@ public sealed class OperationCompiler
                 localConditions,
                 ref lastId,
                 declaringSelection: null,
-                clientConditions?.Root);
+                clientConditions?.Bind(operationDefinition.SelectionSet, rootType, _schema));
 
             compilationContext.Register(selectionSet, selectionSet.Id);
 
@@ -214,7 +214,7 @@ public sealed class OperationCompiler
                 localConditions,
                 ref lastId,
                 selection,
-                selection.DeclaringSelectionSet.ClientConditions?.ForField(selection));
+                selection.DeclaringSelectionSet.ClientConditions?.ForField(selection, objectType));
             compilationContext.Register(selectionSet, selectionSet.Id);
             elementsById = compilationContext.ElementsById;
             return selectionSet;
@@ -490,7 +490,7 @@ public sealed class OperationCompiler
             declaringSelection)
         {
             LocalConditions = localConditions.ToArray(),
-            ClientConditions = clientConditions?.Bind(typeContext, _schema)
+            ClientConditions = clientConditions
         };
     }
 

@@ -35,9 +35,51 @@ public sealed partial class DocumentRewriter(
             }
         }
 
-        return variables is null
-            ? null
-            : new ClientConditionDocument(operation.SelectionSet, CreateFragmentLookup(document), variables.ToArray());
+        if (variables is null)
+        {
+            return null;
+        }
+
+        var fragments = CreateFragmentLookup(document);
+        var candidates = new HashSet<string>(variables, StringComparer.Ordinal);
+        var referenced = new HashSet<string>(StringComparer.Ordinal);
+        var visited = new HashSet<string>(StringComparer.Ordinal);
+        FindConditionVariables(operation.SelectionSet);
+        return referenced.Count == 0 ? null : new ClientConditionDocument(operation.SelectionSet, fragments, referenced);
+
+        void FindConditionVariables(SelectionSetNode set)
+        {
+            foreach (var selection in set.Selections)
+            {
+                if (selection.Directives.Any(d => d is
+                    { Name.Value: "skip", Arguments: [{ Value: BooleanValueNode { Value: true } }] }))
+                {
+                    continue;
+                }
+
+                foreach (var directive in selection.Directives)
+                {
+                    if (directive is { Name.Value: "skip" or "include", Arguments: [{ Value: VariableNode variable }] }
+                        && candidates.Contains(variable.Name.Value))
+                    {
+                        referenced.Add(variable.Name.Value);
+                    }
+                }
+
+                if (selection is FieldNode { SelectionSet: { } children })
+                {
+                    FindConditionVariables(children);
+                }
+                else if (selection is InlineFragmentNode inline)
+                {
+                    FindConditionVariables(inline.SelectionSet);
+                }
+                else if (selection is FragmentSpreadNode spread && visited.Add(spread.Name.Value))
+                {
+                    FindConditionVariables(fragments[spread.Name.Value].SelectionSet);
+                }
+            }
+        }
     }
 
     public DocumentNode RewriteDocument(DocumentNode document, string? operationName = null)
@@ -1727,15 +1769,99 @@ public sealed partial class DocumentRewriter(
 internal sealed class ClientConditionDocument(
     SelectionSetNode root,
     Dictionary<string, FragmentDefinitionNode> fragments,
-    string[] variables)
+    HashSet<string> variables)
 {
-    public ClientConditionScope Root => new(this, [new(root, null)]);
+    internal ClientConditionScope? Bind(
+        SelectionSetNode rewritten,
+        IComplexTypeDefinition rootType,
+        FusionSchemaDefinition schema)
+    {
+        var affectedVariables = new HashSet<string>(StringComparer.Ordinal);
+        var scope = Compare([new(root, null)], [new(rewritten, null)], rootType);
+        scope?.RequestVariables = affectedVariables.ToArray();
 
-    internal FragmentDefinitionNode GetFragment(string name) => fragments[name];
+        return scope;
+
+        ClientConditionScope? Compare(
+            IReadOnlyList<CollectionScope.Occurrence> originalOccurrences,
+            IReadOnlyList<CollectionScope.Occurrence> compiledOccurrences,
+            IComplexTypeDefinition type)
+        {
+            // Compare collection at the same response path and runtime type, independent of rewritten node identity.
+            var original = new CollectionScope(originalOccurrences, fragments, type, schema);
+            var compiled = new CollectionScope(compiledOccurrences, null, type, schema);
+            var originalChecks = original.Local.Where(CanBeInvalid).ToArray();
+            var compiledChecks = compiled.Local.Where(CanBeInvalid).ToHashSet();
+            CollectionScope.Guard[]? local = null;
+            if (!compiledChecks.SetEquals(originalChecks))
+            {
+                local = originalChecks;
+                compiledChecks.SymmetricExceptWith(originalChecks);
+                foreach (var check in compiledChecks)
+                {
+                    if (check.Condition.Skip is { } skip && variables.Contains(skip))
+                    {
+                        affectedVariables.Add(skip);
+                    }
+
+                    if (check.Condition.Include is { } include && variables.Contains(include))
+                    {
+                        affectedVariables.Add(include);
+                    }
+                }
+            }
+
+            Dictionary<(string ResponseName, string FieldName, string Type), ClientConditionScope>? children = null;
+            foreach (var (key, occurrences) in compiled.Children)
+            {
+                var field = ((FusionComplexTypeDefinition)type).Fields.GetField(key.FieldName, allowInaccessibleFields: true);
+                var originalChildren = original.Children.GetValueOrDefault(key);
+                var childType = field.Type.NamedType();
+                if (childType is IComplexTypeDefinition complexType)
+                {
+                    AddChild(complexType);
+                }
+
+                if (childType.IsAbstractType())
+                {
+                    foreach (var possibleType in schema.GetPossibleTypes(childType, includeInaccessible: true))
+                    {
+                        AddChild(possibleType);
+                    }
+                }
+
+                void AddChild(IComplexTypeDefinition concreteType)
+                {
+                    if (Compare(originalChildren ?? [], occurrences, concreteType) is { } child)
+                    {
+                        (children ??= []).Add((key.ResponseName, key.FieldName, concreteType.Name), child);
+                    }
+                }
+            }
+
+            return local is null && children is null ? null : new ClientConditionScope(local, children);
+        }
+
+        bool CanBeInvalid(CollectionScope.Guard guard)
+            => (guard.Condition.Skip is { } skip && variables.Contains(skip))
+                || (guard.Condition.Include is { } include && variables.Contains(include));
+    }
+}
+
+internal sealed class ClientConditionScope(
+    CollectionScope.Guard[]? local,
+    Dictionary<(string ResponseName, string FieldName, string Type), ClientConditionScope>? children)
+{
+    internal string[] RequestVariables { get; set; } = [];
+
+    internal bool HasLocalChecks => local is not null;
+
+    internal ClientConditionScope? ForField(Selection selection, IComplexTypeDefinition type)
+        => children?.GetValueOrDefault((selection.ResponseName, selection.Field.Name, type.Name));
 
     internal bool HasNullVariable(IVariableValueCollection values)
     {
-        foreach (var variable in variables)
+        foreach (var variable in RequestVariables)
         {
             if (IncludeCondition.IsNull(values, variable))
             {
@@ -1745,38 +1871,10 @@ internal sealed class ClientConditionDocument(
 
         return false;
     }
-}
-
-// A scope is bound to the runtime type before matching child response names.
-internal sealed class ClientConditionScope(
-    ClientConditionDocument document,
-    ClientConditionScope.Occurrence[] occurrences)
-{
-    private readonly List<Guard> _local = [];
-    private readonly HashSet<(string Name, Guard? Guard)> _visitedFragments = [];
-    private readonly Dictionary<(IncludeCondition Condition, Guard? Parent), Guard> _guards = [];
-    private readonly Dictionary<(string ResponseName, string FieldName), List<Occurrence>> _children = [];
-
-    internal ClientConditionScope Bind(IComplexTypeDefinition type, FusionSchemaDefinition schema)
-    {
-        foreach (var occurrence in occurrences)
-        {
-            Collect(occurrence.SelectionSet, occurrence.Guard, type, schema);
-        }
-
-        return this;
-    }
-
-    internal ClientConditionScope? ForField(Selection selection)
-        => _children.TryGetValue((selection.ResponseName, selection.Field.Name), out var children)
-            ? new ClientConditionScope(document, children.ToArray())
-            : null;
-
-    internal bool HasNullVariable(IVariableValueCollection values) => document.HasNullVariable(values);
 
     internal IncludeCondition? FindInvalid(IVariableValueCollection values)
     {
-        foreach (var guard in _local)
+        foreach (var guard in local.AsSpan())
         {
             if ((guard.Parent is null || guard.Parent.IsIncluded(values))
                 && guard.Condition.Evaluate(values, out _) is ConditionState.Invalid)
@@ -1787,6 +1885,30 @@ internal sealed class ClientConditionScope(
 
         return null;
     }
+}
+
+internal sealed class CollectionScope
+{
+    private readonly Dictionary<string, FragmentDefinitionNode>? _fragments;
+    private readonly HashSet<(string Name, Guard? Guard)> _visitedFragments = [];
+    private readonly HashSet<Guard> _guards = [];
+
+    internal CollectionScope(
+        IReadOnlyList<Occurrence> occurrences,
+        Dictionary<string, FragmentDefinitionNode>? fragments,
+        IComplexTypeDefinition type,
+        FusionSchemaDefinition schema)
+    {
+        _fragments = fragments;
+        foreach (var occurrence in occurrences)
+        {
+            Collect(occurrence.SelectionSet, occurrence.Guard, type, schema);
+        }
+    }
+
+    internal List<Guard> Local { get; } = [];
+
+    internal Dictionary<(string ResponseName, string FieldName), List<Occurrence>> Children { get; } = [];
 
     private void Collect(
         SelectionSetNode selectionSet,
@@ -1799,9 +1921,9 @@ internal sealed class ClientConditionScope(
             var directives = selection.Directives;
             if (selection is FragmentSpreadNode spread)
             {
-                var fragment = document.GetFragment(spread.Name.Value);
-                if (Applies(fragment.TypeCondition)
-                    && TryCollect(directives, parent, out var guard)
+                var fragment = _fragments![spread.Name.Value];
+                if (TryCollect(directives, parent, out var guard)
+                    && Applies(fragment.TypeCondition)
                     && _visitedFragments.Add((spread.Name.Value, guard)))
                 {
                     Collect(fragment.SelectionSet, guard, type, schema);
@@ -1809,7 +1931,11 @@ internal sealed class ClientConditionScope(
             }
             else if (selection is InlineFragmentNode inline)
             {
-                if (Applies(inline.TypeCondition) && TryCollect(directives, parent, out var guard))
+                // The compiled check tests the type first; client collection tests the directive first.
+                var applies = Applies(inline.TypeCondition);
+                if ((_fragments is not null || applies)
+                    && TryCollect(directives, parent, out var guard)
+                    && applies)
                 {
                     Collect(inline.SelectionSet, guard, type, schema);
                 }
@@ -1819,10 +1945,10 @@ internal sealed class ClientConditionScope(
                 && field.SelectionSet is { } children)
             {
                 var key = (field.Alias?.Value ?? field.Name.Value, field.Name.Value);
-                if (!_children.TryGetValue(key, out var childOccurrences))
+                if (!Children.TryGetValue(key, out var childOccurrences))
                 {
                     childOccurrences = [];
-                    _children.Add(key, childOccurrences);
+                    Children.Add(key, childOccurrences);
                 }
 
                 childOccurrences.Add(new Occurrence(children, guard));
@@ -1872,12 +1998,10 @@ internal sealed class ClientConditionScope(
         guard = parent;
         if (skip is not null || include is not null)
         {
-            var condition = new IncludeCondition(skip, include);
-            if (!_guards.TryGetValue((condition, parent), out guard))
+            guard = new Guard(new IncludeCondition(skip, include), parent);
+            if (_guards.Add(guard))
             {
-                guard = new Guard(condition, parent);
-                _guards.Add((condition, parent), guard);
-                _local.Add(guard);
+                Local.Add(guard);
             }
         }
 
@@ -1886,12 +2010,8 @@ internal sealed class ClientConditionScope(
 
     internal sealed record Occurrence(SelectionSetNode SelectionSet, Guard? Guard);
 
-    internal sealed class Guard(IncludeCondition condition, Guard? parent)
+    internal sealed record Guard(IncludeCondition Condition, Guard? Parent)
     {
-        internal IncludeCondition Condition { get; } = condition;
-
-        internal Guard? Parent { get; } = parent;
-
         internal bool IsIncluded(IVariableValueCollection values)
         {
             for (var current = this; current is not null; current = current.Parent)

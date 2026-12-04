@@ -1,6 +1,12 @@
 using System.Collections.Concurrent;
+using System.Reflection;
+using System.Text;
 using System.Text.Json;
+using HotChocolate.Caching.Memory;
 using HotChocolate.Execution;
+using HotChocolate.Fusion.Execution.Nodes;
+using HotChocolate.Language;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion.Conformance.ConditionedVariableNull;
 
@@ -649,7 +655,11 @@ public sealed class ConditionedVariableNullTests
     [Theory]
     [InlineData("second: updateShop(name: \"Second\") { name } second: updateShop(name: \"Second\") @include(if: $v) { name }")]
     [InlineData("... @include(if: $v) { omitted: updateShop(name: \"Omitted\") @skip(if: $v) { name } } second: updateShop(name: \"Second\") { name }")]
-    public async Task ErasedMutationCondition_Should_RejectBeforeDispatch_When_VariableIsNull(string selections)
+    [InlineData("... @include(if: $v) { ... @skip(if: $v) { omitted: updateShop(name: \"Omitted\") { name } } } second: updateShop(name: \"Second\") { name }")]
+    [InlineData("omitted: updateShop(name: \"Omitted\") @include(if: false) @skip(if: $v) { name }", "skip")]
+    public async Task ErasedMutationCondition_Should_RejectBeforeDispatch_When_VariableIsNull(
+        string selections,
+        string directive = "include")
     {
         // arrange
         var document = $$"""
@@ -663,11 +673,11 @@ public sealed class ConditionedVariableNullTests
 
         // assert
         Assert.Empty(requests);
-        result.MatchInlineSnapshot("""
+        result.MatchInlineSnapshot($$"""
             {
               "errors": [
                 {
-                  "message": "Argument \"@include(if:)\" has invalid value: Expected variable \"$v\" provided to non-null type \"Boolean!\" not to be null."
+                  "message": "Argument \"@{{directive}}(if:)\" has invalid value: Expected variable \"$v\" provided to non-null type \"Boolean!\" not to be null."
                 }
               ],
               "data": null
@@ -725,15 +735,15 @@ public sealed class ConditionedVariableNullTests
         // arrange
         const string grocery = """
             query Cached($v: Boolean = true) {
-              stores { ...GroceryFields @include(if: $v) ...GroceryFields ... on Bookstore { name } }
+              stores { ...GroceryFields ... on Bookstore { name } }
             }
-            fragment GroceryFields on Grocery { name }
+            fragment GroceryFields on Grocery { name @include(if: $v) name }
             """;
         const string bookstore = """
             query Cached($v: Boolean = true) {
-              stores { ... on Grocery { name } ...BookstoreFields @include(if: $v) ...BookstoreFields }
+              stores { ... on Grocery { name } ...BookstoreFields }
             }
-            fragment BookstoreFields on Bookstore { name }
+            fragment BookstoreFields on Bookstore { name @include(if: $v) name }
             """;
         var requests = new ConcurrentQueue<ScriptedRequest>();
         await using var gateway = await ComposeAsync(
@@ -743,11 +753,19 @@ public sealed class ConditionedVariableNullTests
         await ExecuteAsync(gateway, grocery, warmup);
         await ExecuteAsync(gateway, bookstore, warmup);
 
+        var groceryPlan = GetCachedPlan(gateway, grocery);
+        var bookstorePlan = GetCachedPlan(gateway, bookstore);
+
         // act
         var groceryResult = await ExecuteAsync(gateway, grocery);
         var bookstoreResult = await ExecuteAsync(gateway, bookstore);
 
         // assert
+        Assert.Same(groceryPlan, GetCachedPlan(gateway, grocery));
+        Assert.Same(bookstorePlan, GetCachedPlan(gateway, bookstore));
+        Assert.Equal(
+            groceryPlan.Operation.Definition.SelectionSet.ToString(),
+            bookstorePlan.Operation.Definition.SelectionSet.ToString());
         const string sourceSelections = "{ stores { __typename ... on Grocery { name } ... on Bookstore { name } } }";
         Assert.Equal(4, requests.Count);
         Assert.All(requests, r => Assert.Equal(sourceSelections, r.Query![r.Query!.IndexOf('{')..]));
@@ -854,6 +872,126 @@ public sealed class ConditionedVariableNullTests
               }
             }
             """);
+    }
+
+    [Theory]
+    [InlineData("...GroceryFields @include(if: $v) ...GroceryFields ... on Bookstore { name }", "fragment GroceryFields on Grocery { name }")]
+    [InlineData("... on Grocery @include(if: $v) { name } ... on Grocery { name } ... on Bookstore { name }", "")]
+    public async Task ErasedFragmentDirective_Should_NullTheObject_When_ItsOwnVariableIsNull(
+        string selections,
+        string fragments)
+    {
+        // arrange
+        var document = $"query Erased($v: Boolean = true) {{ stores {{ {selections} }} }} {fragments}";
+        var requests = new ConcurrentQueue<ScriptedRequest>();
+        await using var gateway = await ComposeAsync(
+            """{"data":{"stores":[{"__typename":"Grocery","name":"Market"},{"__typename":"Bookstore","name":"Books"}]}}""",
+            catalogRequests: requests);
+
+        // act
+        var result = await ExecuteAsync(gateway, document);
+
+        // assert
+        var request = Assert.Single(requests);
+        Assert.Equal(
+            "{ stores { __typename ... on Grocery { name } ... on Bookstore { name } } }",
+            request.Query![request.Query!.IndexOf('{')..]);
+        result.MatchInlineSnapshot("""
+            {
+              "errors": [
+                {
+                  "message": "Argument \"@include(if:)\" has invalid value: Expected variable \"$v\" provided to non-null type \"Boolean!\" not to be null.",
+                  "path": [
+                    "stores",
+                    0
+                  ]
+                },
+                {
+                  "message": "Argument \"@include(if:)\" has invalid value: Expected variable \"$v\" provided to non-null type \"Boolean!\" not to be null.",
+                  "path": [
+                    "stores",
+                    1
+                  ]
+                }
+              ],
+              "data": {
+                "stores": [
+                  null,
+                  null
+                ]
+              }
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData("shop @include(if: $v) { name } shop { name }")]
+    [InlineData("shop { name } shop @include(if: $v) { name }")]
+    public async Task ErasedRootCondition_Should_RejectBeforeDispatch_When_VariableIsNull(string selections)
+    {
+        // arrange
+        var document = $"query Erased($v: Boolean = true) {{ {selections} }}";
+        var requests = new ConcurrentQueue<ScriptedRequest>();
+        await using var gateway = await ComposeAsync(
+            """{"data":{"shop":{"name":"Corner"}}}""", catalogRequests: requests);
+
+        // act
+        var result = await ExecuteAsync(gateway, document);
+
+        // assert
+        Assert.Empty(requests);
+        result.MatchInlineSnapshot("""
+            {
+              "errors": [
+                {
+                  "message": "Argument \"@include(if:)\" has invalid value: Expected variable \"$v\" provided to non-null type \"Boolean!\" not to be null."
+                }
+              ],
+              "data": null
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData("motto(flag: $flag)", false)]
+    [InlineData("motto(flag: $flag) name @include(if: $v)", false)]
+    [InlineData("motto(flag: $flag) name @include(if: $v) name", true)]
+    public async Task ClientConditionMetadata_Should_TrackOnlyErasedConditionVariables(string selections, bool erased)
+    {
+        // arrange
+        var definitions = selections.Contains("$v", StringComparison.Ordinal)
+            ? "$flag: Boolean, $v: Boolean = true"
+            : "$flag: Boolean";
+        var document = $"query Gate({definitions}) {{ shop {{ {selections} }} }}";
+        await using var gateway = await ComposeAsync("""{"data":{"shop":{"motto":"Fresh","name":"Corner"}}}""");
+
+        // act
+        await ExecuteAsync(gateway, document, new Dictionary<string, object?> { ["flag"] = null });
+        var root = GetCachedPlan(gateway, document).Operation.RootSelectionSet;
+        var metadata = typeof(SelectionSet).GetProperty("ClientConditions", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(root);
+
+        // assert
+        if (erased)
+        {
+            var variables = metadata!.GetType()
+                .GetProperty("RequestVariables", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .GetValue(metadata);
+            Assert.Equal(["v"], Assert.IsType<string[]>(variables));
+        }
+        else
+        {
+            Assert.Null(metadata);
+        }
+    }
+
+    private static OperationPlan GetCachedPlan(FusionGateway gateway, string document)
+    {
+        var services = gateway.Executor.Schema.Services;
+        var hash = services.GetRequiredService<IDocumentHashProvider>().ComputeHash(Encoding.UTF8.GetBytes(document));
+        var cache = services.GetRequiredService<Cache<OperationPlan>>();
+        Assert.True(cache.TryGet(hash.Value, out var plan));
+        return plan;
     }
 
     private static Task<FusionGateway> ComposeAsync(

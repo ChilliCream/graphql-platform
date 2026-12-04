@@ -105,9 +105,10 @@ public sealed class SelectionSet : ISelectionSet
     internal IncludeCondition? FindInvalidCondition(
         IVariableValueCollection variables,
         ConditionFlags included,
-        ConditionFlags invalid)
+        ConditionFlags invalid,
+        bool hasErasedConditionNull)
     {
-        if (ClientConditions is { } clientConditions)
+        if (hasErasedConditionNull && ClientConditions is { HasLocalChecks: true } clientConditions)
         {
             // Rewritten conditions express dispatch, not original collection reachability.
             return clientConditions.FindInvalid(variables);
