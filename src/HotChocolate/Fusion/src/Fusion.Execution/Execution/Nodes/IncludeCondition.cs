@@ -20,41 +20,75 @@ internal readonly struct IncludeCondition : IEquatable<IncludeCondition>
 
     public string? Include => _include;
 
-    public bool IsIncluded(IVariableValueCollection variableValues)
+    /// <summary>
+    /// Evaluates the condition against the variable values. A <c>@skip</c> variable is read
+    /// before an <c>@include</c> variable.
+    /// </summary>
+    public ConditionState Evaluate(IVariableValueCollection variableValues, out bool hasNullVariable)
     {
+        hasNullVariable = false;
         if (_skip is not null)
         {
-            if (!TryGetBoolean(variableValues, _skip, out var value))
+            if (!TryGetBoolean(variableValues, _skip, out var skip))
             {
-                throw new InvalidOperationException($"The variable {_skip} has an invalid value.");
+                return GetUnreadableState(variableValues, _skip, out hasNullVariable);
             }
 
-            if (value)
+            if (skip)
             {
-                return false;
+                // The include directive is not evaluated, but its null must still stay off the wire.
+                hasNullVariable = _include is not null && IsNull(variableValues, _include);
+                return ConditionState.Excluded;
             }
         }
 
         if (_include is not null)
         {
-            if (!TryGetBoolean(variableValues, _include, out var value))
+            if (!TryGetBoolean(variableValues, _include, out var include))
             {
-                throw new InvalidOperationException($"The variable {_include} has an invalid value.");
+                return GetUnreadableState(variableValues, _include, out hasNullVariable);
             }
 
-            if (!value)
+            if (!include)
             {
-                return false;
+                return ConditionState.Excluded;
             }
         }
 
-        return true;
+        return ConditionState.Included;
     }
 
     /// <summary>
-    /// Reads the <c>if</c> value of a condition variable. A variable that holds an explicit
-    /// null reads as <see langword="false"/>, and a variable that is absent or not a boolean
-    /// is not read.
+    /// Gets the directive and the variable of the first condition variable that holds an
+    /// explicit null.
+    /// </summary>
+    public bool TryGetNullVariable(
+        IVariableValueCollection variableValues,
+        [NotNullWhen(true)] out string? directiveName,
+        [NotNullWhen(true)] out string? variableName)
+    {
+        if (_skip is not null && IsNull(variableValues, _skip))
+        {
+            directiveName = DirectiveNames.Skip.Name;
+            variableName = _skip;
+            return true;
+        }
+
+        if (_include is not null && IsNull(variableValues, _include))
+        {
+            directiveName = DirectiveNames.Include.Name;
+            variableName = _include;
+            return true;
+        }
+
+        directiveName = null;
+        variableName = null;
+        return false;
+    }
+
+    /// <summary>
+    /// Reads the <c>if</c> value of a condition variable. A variable that is absent, holds an
+    /// explicit null or is not a boolean is not read.
     /// </summary>
     public static bool TryGetBoolean(
         IVariableValueCollection variableValues,
@@ -68,7 +102,24 @@ internal readonly struct IncludeCondition : IEquatable<IncludeCondition>
         }
 
         value = false;
-        return variableValues.TryGetValue<NullValueNode>(variableName, out _);
+        return false;
+    }
+
+    /// <summary>
+    /// Determines whether a condition variable holds an explicit null.
+    /// </summary>
+    public static bool IsNull(IVariableValueCollection variableValues, string variableName)
+        => variableValues.TryGetValue<NullValueNode>(variableName, out _);
+
+    private static ConditionState GetUnreadableState(
+        IVariableValueCollection variableValues,
+        string variableName,
+        out bool hasNullVariable)
+    {
+        hasNullVariable = IsNull(variableValues, variableName);
+        return hasNullVariable
+            ? ConditionState.Invalid
+            : throw new InvalidOperationException($"The variable {variableName} has an invalid value.");
     }
 
     public bool Equals(IncludeCondition other)
@@ -171,4 +222,26 @@ internal readonly struct IncludeCondition : IEquatable<IncludeCondition>
             include = includeVariable.Name.Value;
         }
     }
+}
+
+/// <summary>
+/// The outcome of evaluating an <see cref="IncludeCondition"/> for a request.
+/// </summary>
+internal enum ConditionState
+{
+    /// <summary>
+    /// The selection is collected.
+    /// </summary>
+    Included,
+
+    /// <summary>
+    /// The selection is not collected.
+    /// </summary>
+    Excluded,
+
+    /// <summary>
+    /// A condition variable holds an explicit null, which raises an error where the
+    /// selection set that holds the directive is collected.
+    /// </summary>
+    Invalid
 }

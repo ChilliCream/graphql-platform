@@ -393,6 +393,15 @@ namespace HotChocolate.Fusion.Properties {
             }
         }
 
+        /// <summary>
+        ///   Looks up a localized string for an explicit null condition variable.
+        /// </summary>
+        internal static string ErrorHelper_NullConditionVariable {
+            get {
+                return ResourceManager.GetString("ErrorHelper_NullConditionVariable", resourceCulture);
+            }
+        }
+
         internal static string ErrorHelper_AuthorizationFailed {
             get {
                 return ResourceManager.GetString("ErrorHelper_AuthorizationFailed", resourceCulture);
