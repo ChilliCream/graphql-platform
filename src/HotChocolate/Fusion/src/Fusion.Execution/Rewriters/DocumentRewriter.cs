@@ -1,6 +1,9 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
+using HotChocolate.Execution;
+using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Fusion.Planning;
 using HotChocolate.Fusion.Types;
 using HotChocolate.Language;
@@ -20,6 +23,65 @@ public sealed partial class DocumentRewriter(
             [new DirectiveNode("fusion__empty")],
             ImmutableArray<ArgumentNode>.Empty,
             null);
+
+    internal static ClientConditionDocument? CaptureClientConditions(DocumentNode document, string? operationName)
+    {
+        var operation = document.GetOperation(operationName);
+        List<string>? variables = null;
+        foreach (var variable in operation.VariableDefinitions)
+        {
+            if (variable.Type is NamedTypeNode { Name.Value: "Boolean" })
+            {
+                (variables ??= []).Add(variable.Variable.Name.Value);
+            }
+        }
+
+        if (variables is null)
+        {
+            return null;
+        }
+
+        var fragments = CreateFragmentLookup(document);
+        var candidates = new HashSet<string>(variables, StringComparer.Ordinal);
+        var referenced = new HashSet<string>(StringComparer.Ordinal);
+        var visited = new HashSet<string>(StringComparer.Ordinal);
+        FindConditionVariables(operation.SelectionSet);
+        return referenced.Count == 0 ? null : new ClientConditionDocument(operation.SelectionSet, fragments, referenced);
+
+        void FindConditionVariables(SelectionSetNode set)
+        {
+            foreach (var selection in set.Selections)
+            {
+                if (selection.Directives.Any(d => d is
+                    { Name.Value: "skip", Arguments: [{ Value: BooleanValueNode { Value: true } }] }))
+                {
+                    continue;
+                }
+
+                foreach (var directive in selection.Directives)
+                {
+                    if (directive is { Name.Value: "skip" or "include", Arguments: [{ Value: VariableNode variable }] }
+                        && candidates.Contains(variable.Name.Value))
+                    {
+                        referenced.Add(variable.Name.Value);
+                    }
+                }
+
+                if (selection is FieldNode { SelectionSet: { } children })
+                {
+                    FindConditionVariables(children);
+                }
+                else if (selection is InlineFragmentNode inline)
+                {
+                    FindConditionVariables(inline.SelectionSet);
+                }
+                else if (selection is FragmentSpreadNode spread && visited.Add(spread.Name.Value))
+                {
+                    FindConditionVariables(fragments[spread.Name.Value].SelectionSet);
+                }
+            }
+        }
+    }
 
     public DocumentNode RewriteDocument(DocumentNode document, string? operationName = null)
     {
@@ -1700,4 +1762,396 @@ public sealed partial class DocumentRewriter(
     }
 
     #endregion
+}
+
+/// <summary>
+/// Client collection input, independent of the syntax used for routing and rendering.
+/// </summary>
+internal sealed class ClientConditionDocument(
+    SelectionSetNode root,
+    Dictionary<string, FragmentDefinitionNode> fragments,
+    HashSet<string> variables)
+{
+    internal ClientConditionScope? Bind(
+        SelectionSetNode rewritten,
+        IComplexTypeDefinition rootType,
+        FusionSchemaDefinition schema)
+    {
+        var affectedVariables = new HashSet<string>(StringComparer.Ordinal);
+        var relevantSubtrees = new Dictionary<SelectionSetNode, bool>(ReferenceEqualityComparer.Instance);
+        var comparisons = new Dictionary<ComparisonKey, ClientConditionScope?>();
+        var scope = Compare([new(root, null)], [new(rewritten, null)], rootType);
+        scope?.RequestVariables = affectedVariables.ToArray();
+
+        return scope;
+
+        ClientConditionScope? Compare(
+            IReadOnlyList<CollectionScope.Occurrence> originalOccurrences,
+            IReadOnlyList<CollectionScope.Occurrence> compiledOccurrences,
+            IComplexTypeDefinition type)
+        {
+            // Memoize input pairs within this bind, without using node identity to map client selections to compiled selections.
+            var comparison = new ComparisonKey(originalOccurrences, compiledOccurrences, type.Name);
+            if (comparisons.TryGetValue(comparison, out var existing))
+            {
+                return existing;
+            }
+
+            var original = new CollectionScope(originalOccurrences, fragments, type, schema);
+            var compiled = new CollectionScope(compiledOccurrences, null, type, schema);
+            var originalChecks = original.Local.Where(CanBeInvalid).ToArray();
+            var compiledChecks = compiled.Local.Where(CanBeInvalid).ToArray();
+            CollectionScope.Guard[]? local = null;
+            if (!originalChecks.AsSpan().SequenceEqual(compiledChecks))
+            {
+                local = originalChecks;
+                var originalSet = originalChecks.ToHashSet();
+                var compiledSet = compiledChecks.ToHashSet();
+                foreach (var check in originalChecks)
+                {
+                    if (!compiledSet.Contains(check))
+                    {
+                        TrackVariables(check);
+                    }
+                }
+
+                foreach (var check in compiledChecks)
+                {
+                    if (!originalSet.Contains(check))
+                    {
+                        TrackVariables(check);
+                    }
+                }
+
+                // Shared guards can change precedence even when neither side lost a guard.
+                var originalShared = originalChecks.Where(compiledSet.Contains);
+                var compiledShared = compiledChecks.Where(originalSet.Contains);
+                foreach (var (before, after) in originalShared.Zip(compiledShared))
+                {
+                    if (before != after)
+                    {
+                        TrackVariables(before);
+                        TrackVariables(after);
+                    }
+                }
+            }
+
+            Dictionary<(string ResponseName, string FieldName, string Type), ClientConditionScope>? children = null;
+            foreach (var (key, occurrences) in compiled.Children)
+            {
+                var originalChildren = original.Children.GetValueOrDefault(key);
+                if (originalChildren?.Any(ContainsRelevantCheck) != true && !occurrences.Any(ContainsRelevantCheck))
+                {
+                    continue;
+                }
+
+                var field = ((FusionComplexTypeDefinition)type).Fields.GetField(key.FieldName, allowInaccessibleFields: true);
+                var childType = field.Type.NamedType();
+                if (childType is IComplexTypeDefinition complexType)
+                {
+                    AddChild(complexType);
+                }
+
+                if (childType.IsAbstractType())
+                {
+                    foreach (var possibleType in schema.GetPossibleTypes(childType, includeInaccessible: true))
+                    {
+                        AddChild(possibleType);
+                    }
+                }
+
+                void AddChild(IComplexTypeDefinition concreteType)
+                {
+                    if (Compare(originalChildren ?? [], occurrences, concreteType) is { } child)
+                    {
+                        (children ??= []).Add((key.ResponseName, key.FieldName, concreteType.Name), child);
+                    }
+                }
+            }
+
+            var result = local is null && children is null ? null : new ClientConditionScope(local, children);
+            comparisons.Add(comparison, result);
+            return result;
+        }
+
+        bool ContainsRelevantCheck(CollectionScope.Occurrence occurrence) => IsRelevant(occurrence.SelectionSet);
+
+        bool IsRelevant(SelectionSetNode set)
+        {
+            if (!relevantSubtrees.TryGetValue(set, out var relevant))
+            {
+                relevant = set.Selections.Any(IsRelevantSelection);
+                relevantSubtrees.Add(set, relevant);
+            }
+
+            return relevant;
+        }
+
+        bool IsRelevantSelection(ISelectionNode selection)
+        {
+            foreach (var directive in selection.Directives)
+            {
+                if (directive is { Name.Value: "skip" or "include", Arguments: [{ Value: VariableNode variable }] }
+                    && variables.Contains(variable.Name.Value))
+                {
+                    return true;
+                }
+            }
+
+            return selection switch
+            {
+                FieldNode { SelectionSet: { } children } => IsRelevant(children),
+                InlineFragmentNode inline => IsRelevant(inline.SelectionSet),
+                FragmentSpreadNode spread => IsRelevant(fragments[spread.Name.Value].SelectionSet),
+                _ => false
+            };
+        }
+
+        void TrackVariables(CollectionScope.Guard guard)
+        {
+            if (guard.Condition.Skip is { } skip && variables.Contains(skip))
+            {
+                affectedVariables.Add(skip);
+            }
+
+            if (guard.Condition.Include is { } include && variables.Contains(include))
+            {
+                affectedVariables.Add(include);
+            }
+        }
+
+        bool CanBeInvalid(CollectionScope.Guard guard)
+            => (guard.Condition.Skip is { } skip && variables.Contains(skip))
+                || (guard.Condition.Include is { } include && variables.Contains(include));
+    }
+
+    private readonly record struct ComparisonKey(
+        IReadOnlyList<CollectionScope.Occurrence> Original,
+        IReadOnlyList<CollectionScope.Occurrence> Compiled,
+        string Type)
+    {
+        public bool Equals(ComparisonKey other)
+            => Type.Equals(other.Type, StringComparison.Ordinal)
+                && OccurrencesEqual(Original, other.Original)
+                && OccurrencesEqual(Compiled, other.Compiled);
+
+        public override int GetHashCode()
+        {
+            var hash = new HashCode();
+            hash.Add(Type, StringComparer.Ordinal);
+            AddOccurrences(ref hash, Original);
+            AddOccurrences(ref hash, Compiled);
+            return hash.ToHashCode();
+        }
+
+        private static bool OccurrencesEqual(
+            IReadOnlyList<CollectionScope.Occurrence> left,
+            IReadOnlyList<CollectionScope.Occurrence> right)
+        {
+            if (left.Count != right.Count)
+            {
+                return false;
+            }
+
+            for (var i = 0; i < left.Count; i++)
+            {
+                if (!ReferenceEquals(left[i].SelectionSet, right[i].SelectionSet) || left[i].Guard != right[i].Guard)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static void AddOccurrences(ref HashCode hash, IReadOnlyList<CollectionScope.Occurrence> occurrences)
+        {
+            hash.Add(occurrences.Count);
+            for (var i = 0; i < occurrences.Count; i++)
+            {
+                var occurrence = occurrences[i];
+                hash.Add(RuntimeHelpers.GetHashCode(occurrence.SelectionSet));
+                hash.Add(occurrence.Guard);
+            }
+        }
+    }
+}
+
+internal sealed class ClientConditionScope(
+    CollectionScope.Guard[]? local,
+    Dictionary<(string ResponseName, string FieldName, string Type), ClientConditionScope>? children)
+{
+    internal string[] RequestVariables { get; set; } = [];
+
+    internal bool HasLocalChecks => local is not null;
+
+    internal ClientConditionScope? ForField(Selection selection, IComplexTypeDefinition type)
+        => children?.GetValueOrDefault((selection.ResponseName, selection.Field.Name, type.Name));
+
+    internal bool HasNullVariable(IVariableValueCollection values)
+    {
+        foreach (var variable in RequestVariables)
+        {
+            if (IncludeCondition.IsNull(values, variable))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    internal IncludeCondition? FindInvalid(IVariableValueCollection values)
+    {
+        foreach (var guard in local.AsSpan())
+        {
+            if ((guard.Parent is null || guard.Parent.IsIncluded(values))
+                && guard.Condition.Evaluate(values, out _) is ConditionState.Invalid)
+            {
+                return guard.Condition;
+            }
+        }
+
+        return null;
+    }
+}
+
+internal sealed class CollectionScope
+{
+    private readonly Dictionary<string, FragmentDefinitionNode>? _fragments;
+    private readonly HashSet<(string Name, Guard? Guard)> _visitedFragments = [];
+    private readonly HashSet<Guard> _guards = [];
+
+    internal CollectionScope(
+        IReadOnlyList<Occurrence> occurrences,
+        Dictionary<string, FragmentDefinitionNode>? fragments,
+        IComplexTypeDefinition type,
+        FusionSchemaDefinition schema)
+    {
+        _fragments = fragments;
+        foreach (var occurrence in occurrences)
+        {
+            Collect(occurrence.SelectionSet, occurrence.Guard, type, schema);
+        }
+    }
+
+    internal List<Guard> Local { get; } = [];
+
+    internal Dictionary<(string ResponseName, string FieldName), List<Occurrence>> Children { get; } = [];
+
+    private void Collect(
+        SelectionSetNode selectionSet,
+        Guard? parent,
+        IComplexTypeDefinition type,
+        FusionSchemaDefinition schema)
+    {
+        foreach (var selection in selectionSet.Selections)
+        {
+            var directives = selection.Directives;
+            if (selection is FragmentSpreadNode spread)
+            {
+                var fragment = _fragments![spread.Name.Value];
+                if (TryCollect(directives, parent, out var guard)
+                    && Applies(fragment.TypeCondition)
+                    && _visitedFragments.Add((spread.Name.Value, guard)))
+                {
+                    Collect(fragment.SelectionSet, guard, type, schema);
+                }
+            }
+            else if (selection is InlineFragmentNode inline)
+            {
+                // The compiled check tests the type first; client collection tests the directive first.
+                var applies = Applies(inline.TypeCondition);
+                if ((_fragments is not null || applies)
+                    && TryCollect(directives, parent, out var guard)
+                    && applies)
+                {
+                    Collect(inline.SelectionSet, guard, type, schema);
+                }
+            }
+            else if (selection is FieldNode field
+                && TryCollect(directives, parent, out var guard)
+                && field.SelectionSet is { } children)
+            {
+                var key = (field.Alias?.Value ?? field.Name.Value, field.Name.Value);
+                if (!Children.TryGetValue(key, out var childOccurrences))
+                {
+                    childOccurrences = [];
+                    Children.Add(key, childOccurrences);
+                }
+
+                childOccurrences.Add(new Occurrence(children, guard));
+            }
+        }
+
+        bool Applies(NamedTypeNode? condition)
+            => condition is null
+                || condition.Name.Value.Equals(type.Name, StringComparison.Ordinal)
+                || (schema.Types.TryGetType(condition.Name.Value, allowInaccessibleFields: true, out var conditionType)
+                    && conditionType.IsAssignableFrom(type));
+    }
+
+    private bool TryCollect(IReadOnlyList<DirectiveNode> directives, Guard? parent, out Guard? guard)
+    {
+        string? skip = null;
+        string? include = null;
+        var excluded = false;
+        foreach (var directive in directives)
+        {
+            if (directive.Name.Value.Equals(DirectiveNames.Skip.Name, StringComparison.Ordinal))
+            {
+                if (directive.Arguments is [{ Value: BooleanValueNode { Value: true } }])
+                {
+                    guard = null;
+                    return false;
+                }
+
+                if (directive.Arguments is [{ Value: VariableNode variable }])
+                {
+                    skip = variable.Name.Value;
+                }
+            }
+            else if (directive.Name.Value.Equals(DirectiveNames.Include.Name, StringComparison.Ordinal))
+            {
+                if (directive.Arguments is [{ Value: BooleanValueNode { Value: false } }])
+                {
+                    excluded = true;
+                }
+                else if (directive.Arguments is [{ Value: VariableNode variable }])
+                {
+                    include = variable.Name.Value;
+                }
+            }
+        }
+
+        guard = parent;
+        if (skip is not null || include is not null)
+        {
+            guard = new Guard(new IncludeCondition(skip, include), parent);
+            if (_guards.Add(guard))
+            {
+                Local.Add(guard);
+            }
+        }
+
+        return !excluded;
+    }
+
+    internal sealed record Occurrence(SelectionSetNode SelectionSet, Guard? Guard);
+
+    internal sealed record Guard(IncludeCondition Condition, Guard? Parent)
+    {
+        internal bool IsIncluded(IVariableValueCollection values)
+        {
+            for (var current = this; current is not null; current = current.Parent)
+            {
+                if (current.Condition.Evaluate(values, out _) is not ConditionState.Included)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+    }
 }

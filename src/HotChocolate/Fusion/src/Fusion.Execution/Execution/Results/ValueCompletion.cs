@@ -26,6 +26,7 @@ internal sealed class ValueCompletion
     private ErrorHandlingMode _errorHandlingMode;
     private bool _propagateNullValues;
     private IVariableValueCollection? _invalidConditionVariables;
+    private bool _hasErasedConditionNull;
     private ConditionFlags _includedConditions;
     private ConditionFlags _invalidConditions;
     private IObjectTypeDefinition? _typeMemoA;
@@ -61,9 +62,13 @@ internal sealed class ValueCompletion
     internal void SetInvalidConditions(
         IVariableValueCollection variables,
         ConditionFlags included,
-        ConditionFlags invalid)
+        ConditionFlags invalid,
+        SelectionSet root)
     {
-        _invalidConditionVariables = invalid.Word0 != 0 || invalid.Overflow is not null ? variables : null;
+        _hasErasedConditionNull = root.ClientConditions?.HasNullVariable(variables) == true;
+        _invalidConditionVariables = invalid.Word0 != 0 || invalid.Overflow is not null || _hasErasedConditionNull
+            ? variables
+            : null;
         _includedConditions = included;
         _invalidConditions = invalid;
     }
@@ -71,7 +76,8 @@ internal sealed class ValueCompletion
     internal bool TryReportInvalidCondition(SelectionSet selectionSet, Path? path)
     {
         if (_invalidConditionVariables is not { } variables
-            || selectionSet.FindInvalidCondition(_includedConditions, _invalidConditions) is not { } condition
+            || selectionSet.FindInvalidCondition(
+                variables, _includedConditions, _invalidConditions, _hasErasedConditionNull) is not { } condition
             || !condition.TryGetNullVariable(variables, out var directive, out var variable))
         {
             return false;
@@ -87,6 +93,7 @@ internal sealed class ValueCompletion
     public void Clean()
     {
         _invalidConditionVariables = null;
+        _hasErasedConditionNull = false;
         _includedConditions = default;
         _invalidConditions = default;
         _schema = default!;

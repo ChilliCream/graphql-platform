@@ -15,7 +15,7 @@ internal sealed partial class FetchResultStore
         IVariableValueCollection variables,
         ConditionFlags included,
         ConditionFlags invalid)
-        => _valueCompletion.SetInvalidConditions(variables, included, invalid);
+        => _valueCompletion.SetInvalidConditions(variables, included, invalid, _operation.RootSelectionSet);
 
     internal bool TryCompleteInvalidRoot()
     {
