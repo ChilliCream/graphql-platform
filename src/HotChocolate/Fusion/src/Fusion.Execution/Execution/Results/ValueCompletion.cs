@@ -1341,7 +1341,7 @@ internal sealed class ValueCompletion
                 goto TryCompleteList_MoveNext;
             }
 
-        TryCompleteList_MoveNext:
+TryCompleteList_MoveNext:
             i++;
         }
 

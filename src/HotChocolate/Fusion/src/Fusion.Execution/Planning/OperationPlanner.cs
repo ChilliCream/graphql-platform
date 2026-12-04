@@ -3345,34 +3345,34 @@ public sealed partial class OperationPlanner
             switch (selection)
             {
                 case FieldNode { SelectionSet: not null } field:
+                {
+                    var result = FindSelectionSet(
+                        field.SelectionSet,
+                        index,
+                        targetSelectionSetId);
+
+                    if (result is not null)
                     {
-                        var result = FindSelectionSet(
-                            field.SelectionSet,
-                            index,
-                            targetSelectionSetId);
-
-                        if (result is not null)
-                        {
-                            return result;
-                        }
-
-                        break;
+                        return result;
                     }
+
+                    break;
+                }
 
                 case InlineFragmentNode inlineFragment:
+                {
+                    var result = FindSelectionSet(
+                        inlineFragment.SelectionSet,
+                        index,
+                        targetSelectionSetId);
+
+                    if (result is not null)
                     {
-                        var result = FindSelectionSet(
-                            inlineFragment.SelectionSet,
-                            index,
-                            targetSelectionSetId);
-
-                        if (result is not null)
-                        {
-                            return result;
-                        }
-
-                        break;
+                        return result;
                     }
+
+                    break;
+                }
             }
         }
 
