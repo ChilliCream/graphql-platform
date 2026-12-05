@@ -185,7 +185,7 @@ Outbox message <id> (message ID <message id>, type <type>) to <destination> fail
 ```
 
 - The 16.7 Critical entry `Message with ID <id> exhausted all 10 attempts and will not be retried.` is no longer written. Change alert rules that match it to the new text.
-- A message that cannot be read, has an unknown message type, or matches no endpoint is retried in the same way. Its Critical entry shows `(null)` for the message ID, the type, and the destination when the stored envelope cannot be read.
+- A message that cannot be read or matches no endpoint is retried in the same way. A message whose type is not registered in the processing instance is delivered. Its Critical entry shows `(null)` for the message ID, the type, and the destination when the stored envelope cannot be read.
 - A failed dispatch no longer ends the processing run. The processor logs the exception at Error with the text `The dispatch of outbox message <id> (message ID <message id>, type <type>) to <destination> failed on attempt <n>. The message is retried.` and continues with the next message. In 16.7 the failure was logged as `An unexpected error occurred while processing outbox event`. Change alert rules that match that text for a failed dispatch.
 
 ## The Postgres outbox delivers messages per transaction

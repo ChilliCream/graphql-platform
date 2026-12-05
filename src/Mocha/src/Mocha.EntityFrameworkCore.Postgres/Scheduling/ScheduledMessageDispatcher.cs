@@ -184,16 +184,6 @@ public sealed class ScheduledMessageDispatcher
                         return MessageResult.Processed;
                     }
 
-                    var messageType = GetMessageType(envelope.MessageType);
-
-                    if (messageType is null)
-                    {
-                        _logger.CouldNotResolveScheduledMessageType(id, envelope.MessageType);
-                        LogIfRepeatedlyFailed(id, envelope, timesSent);
-
-                        return MessageResult.Processed;
-                    }
-
                     var endpoint = ResolveDispatchEndpoint(envelope);
 
                     if (endpoint is null)
@@ -206,7 +196,7 @@ public sealed class ScheduledMessageDispatcher
 
                     try
                     {
-                        await SendAsync(envelope, endpoint, messageType, cancellationToken);
+                        await SendAsync(envelope, endpoint, cancellationToken);
 
                         await reader.CloseAsync();
 
@@ -299,23 +289,6 @@ public sealed class ScheduledMessageDispatcher
         NoneDue
     }
 
-    private MessageType? GetMessageType(string? messageType)
-    {
-        try
-        {
-            if (messageType is null)
-            {
-                return null;
-            }
-
-            return _runtime.Messages.GetMessageType(messageType);
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
     private DispatchEndpoint? ResolveDispatchEndpoint(MessageEnvelope envelope)
     {
         return envelope.Headers?.IsReplyOrFault() ?? false
@@ -360,7 +333,6 @@ public sealed class ScheduledMessageDispatcher
     private async ValueTask SendAsync(
         MessageEnvelope envelope,
         DispatchEndpoint endpoint,
-        MessageType messageType,
         CancellationToken cancellationToken)
     {
         Activity? activity = null;
@@ -387,6 +359,7 @@ public sealed class ScheduledMessageDispatcher
         {
             await using var scope = _services.CreateAsyncScope();
 
+            var messageType = _runtime.GetMessageType(envelope.MessageType);
             context.Initialize(scope.ServiceProvider, endpoint, _runtime, messageType, cancellationToken);
 
             context.Envelope = envelope;
@@ -478,12 +451,6 @@ internal static partial class SchedulerLogs
         string? messageType,
         string? destinationAddress,
         int attempt);
-
-    [LoggerMessage(
-        6,
-        LogLevel.Warning,
-        "Could not resolve the message type {MessageType} of scheduled message with ID {Id}. The message will be retried.")]
-    public static partial void CouldNotResolveScheduledMessageType(this ILogger logger, Guid id, string? messageType);
 
     [LoggerMessage(
         7,

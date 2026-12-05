@@ -312,16 +312,6 @@ public sealed class PostgresOutboxProcessor
             return true;
         }
 
-        var messageType = GetMessageType(envelope.MessageType);
-
-        if (messageType is null)
-        {
-            _logger.CouldNotResolveMessageType(id, envelope.MessageType);
-            LogIfRepeatedlyFailed(id, envelope, attempt);
-
-            return false;
-        }
-
         var endpoint = ResolveDispatchEndpoint(envelope);
 
         if (endpoint is null)
@@ -334,7 +324,7 @@ public sealed class PostgresOutboxProcessor
 
         try
         {
-            await SendAsync(envelope, endpoint, messageType, cancellationToken);
+            await SendAsync(envelope, endpoint, cancellationToken);
 
             return true;
         }
@@ -369,23 +359,6 @@ public sealed class PostgresOutboxProcessor
     private readonly record struct EventResult(bool WasProcessed, TimeSpan? NextPollingInterval)
     {
         public static EventResult Processed { get; } = new(true, null);
-    }
-
-    private MessageType? GetMessageType(string? messageType)
-    {
-        try
-        {
-            if (messageType is null)
-            {
-                return null;
-            }
-
-            return _runtime.Messages.GetMessageType(messageType);
-        }
-        catch
-        {
-            return null;
-        }
     }
 
     private DispatchEndpoint? ResolveDispatchEndpoint(MessageEnvelope envelope)
@@ -433,7 +406,6 @@ public sealed class PostgresOutboxProcessor
     private async ValueTask SendAsync(
         MessageEnvelope envelope,
         DispatchEndpoint endpoint,
-        MessageType messageType,
         CancellationToken cancellationToken)
     {
         Activity? activity = null;
@@ -460,6 +432,7 @@ public sealed class PostgresOutboxProcessor
         {
             await using var scope = _services.CreateAsyncScope();
 
+            var messageType = _runtime.GetMessageType(envelope.MessageType);
             context.Initialize(scope.ServiceProvider, endpoint, _runtime, messageType, cancellationToken);
 
             context.Envelope = envelope;
@@ -565,12 +538,6 @@ internal static partial class Logs
 
     [LoggerMessage(5, LogLevel.Error, "An unexpected error occurred while processing outbox event")]
     public static partial void UnexpectedErrorWhileProcessingOutboxEvent(this ILogger logger, Exception exception);
-
-    [LoggerMessage(
-        6,
-        LogLevel.Warning,
-        "Could not resolve the message type {MessageType} of message with ID {Id}. The message will be retried.")]
-    public static partial void CouldNotResolveMessageType(this ILogger logger, Guid id, string? messageType);
 
     [LoggerMessage(
         7,
