@@ -165,6 +165,16 @@ internal static class ErrorHelper
         return builder.Build();
     }
 
+    public static IError NullConditionVariable(string directive, string variable, Path? path)
+        => new Error
+        {
+            Message = string.Format(
+                FusionExecutionResources.ErrorHelper_NullConditionVariable,
+                directive,
+                variable),
+            Path = path
+        };
+
     public static IError NonNullViolation(Path path)
         => new Error
         {

@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Net;
 using System.Runtime.CompilerServices;
 using System.Text;
 using HotChocolate.Execution;
@@ -9,6 +10,7 @@ using HotChocolate.Fusion.Text.Json;
 using HotChocolate.Fusion.Types;
 using HotChocolate.Language;
 using HotChocolate.Types;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.ObjectPool;
 
 namespace HotChocolate.Fusion.Execution;
@@ -17,6 +19,80 @@ public class OperationCompilerTests : FusionTestBase
 {
     private readonly ObjectPool<OrderedDictionary<string, List<FieldSelectionNode>>> _fieldMapPool =
         new DefaultObjectPool<OrderedDictionary<string, List<FieldSelectionNode>>>(new FieldMapPooledObjectPolicy());
+
+    [Fact]
+    public async Task Execute_Should_ReturnTheContext_When_AnIncrementalPlanHasAnInvalidRootCondition()
+    {
+        // arrange
+        const string document =
+            """
+            query ($v: Boolean = true) {
+              featured @include(if: $v)
+              user(id: "1") {
+                name
+                ... @defer { email }
+              }
+            }
+            """;
+        var schema = ComposeSchemaDocument(
+            """
+            # name: a
+            type Query {
+              featured: String
+              user(id: ID!): User @lookup
+            }
+            type User @key(fields: "id") {
+              id: ID!
+              name: String!
+            }
+            """,
+            """
+            # name: b
+            type Query {
+              userById(id: ID!): User @lookup
+            }
+            type User @key(fields: "id") {
+              id: ID!
+              email: String!
+            }
+            """);
+        var serviceCollection = new ServiceCollection();
+        var sourceRequests = 0;
+        serviceCollection.AddHttpClient();
+        serviceCollection.ConfigureHttpClientDefaults(builder => builder.ConfigurePrimaryHttpMessageHandler(
+            () => new CountingSourceHandler(() => Interlocked.Increment(ref sourceRequests))));
+        serviceCollection.AddGraphQLGateway().AddInMemoryConfiguration(schema);
+        await using var services = serviceCollection.BuildServiceProvider();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var executor = await services.GetRequestExecutorAsync(cancellationToken: cancellationToken);
+        var plan = PlanOperation((FusionSchemaDefinition)executor.Schema, document);
+        var pool = executor.Schema.Services.GetRequiredService<OperationPlanContextPool>();
+        var originalContext = pool.Rent();
+        await originalContext.DisposeAsync();
+        var request = OperationRequestBuilder.New()
+            .SetDocument(document)
+            .SetVariableValues(new Dictionary<string, object?> { ["v"] = null })
+            .Build();
+
+        // act
+        await using var result = await executor.ExecuteAsync(request, cancellationToken);
+        await using var returnedContext = pool.Rent();
+
+        // assert
+        Assert.Single(plan.IncrementalPlans);
+        Assert.Equal(0, sourceRequests);
+        result.MatchInlineSnapshot("""
+            {
+              "errors": [
+                {
+                  "message": "Argument \"@include(if:)\" has invalid value: Expected variable \"$v\" provided to non-null type \"Boolean!\" not to be null."
+                }
+              ],
+              "data": null
+            }
+            """);
+        Assert.Same(originalContext, returnedContext);
+    }
 
     [Fact]
     public void Query_NoName_No_Skip_No_Include_No_Internal()
@@ -236,6 +312,49 @@ public class OperationCompilerTests : FusionTestBase
         var name = GetSelection(productSelectionSet, "name");
 
         Assert.True(name.IsIncluded(flags));
+    }
+
+    [Fact]
+    public void CreateIncludeConditionFlags_Should_MarkConditionsInvalid_When_ConditionVariableIsNull()
+    {
+        // arrange
+        const string sourceText =
+            """
+            query ($if1: Boolean, $if2: Boolean) {
+                product {
+                    id @include(if: $if1)
+                    name @skip(if: $if2)
+                }
+            }
+            """;
+
+        var document = Utf8GraphQLParser.Parse(sourceText);
+        var operationDefinition = document.Definitions.OfType<OperationDefinitionNode>().First();
+        var schema = CreateSchema();
+
+        var booleanType = schema.Types.GetType<IScalarTypeDefinition>("Boolean");
+
+        var variableValues = new VariableValueCollection(
+            new Dictionary<string, VariableValue>
+            {
+                { "if1", new VariableValue("if1", booleanType, NullValueNode.Default) },
+                { "if2", new VariableValue("if2", booleanType, NullValueNode.Default) }
+            });
+
+        // act
+        var compiler = new OperationCompiler(schema, _fieldMapPool);
+        var operation = compiler.Compile("1", "1", "1", operationDefinition);
+        var flags = operation.CreateIncludeConditionFlags(variableValues, out var invalid, out _);
+
+        // assert
+        var product = GetSelection(operation.RootSelectionSet, "product");
+        var productSelectionSet = operation.GetSelectionSet(product);
+
+        Assert.False(GetSelection(productSelectionSet, "id").IsIncluded(flags));
+        Assert.False(GetSelection(productSelectionSet, "name").IsIncluded(flags));
+        Assert.Null(operation.RootSelectionSet.FindInvalidCondition(flags, invalid));
+        Assert.Equal(0b11ul, invalid.Word0);
+        Assert.Equal("if1", productSelectionSet.FindInvalidCondition(flags, invalid)?.Include);
     }
 
     [Fact]
@@ -636,5 +755,19 @@ public class OperationCompilerTests : FusionTestBase
         }
 
         return result.ToString();
+    }
+
+    private sealed class CountingSourceHandler(Action onSend) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            onSend();
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"data":null}""", Encoding.UTF8, "application/json")
+            });
+        }
     }
 }

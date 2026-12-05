@@ -3742,7 +3742,8 @@ AddErrors_Next:
     internal VariableValues CreateVariableValueSets(
         CompactPath path,
         IVariableValueCollection variables,
-        ReadOnlySpan<string> forwardedVariables)
+        ReadOnlySpan<string> forwardedVariables,
+        IReadOnlyList<VariableDefinitionNode> clientVariables)
     {
         _jsonWriter.Reset(GetVariableWriter());
         var startPosition = _variableWriter.Position;
@@ -3752,7 +3753,8 @@ AddErrors_Next:
         {
             foreach (var name in forwardedVariables)
             {
-                if (variables.TryGetValue<IValueNode>(name, out var value))
+                var clientName = OperationPlanContext.GetClientVariableName(name, clientVariables);
+                if (variables.TryGetValue<IValueNode>(clientName, out var value))
                 {
                     _jsonWriter.WritePropertyName(name);
                     WriteValueNode(value);

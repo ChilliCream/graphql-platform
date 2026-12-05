@@ -46,6 +46,11 @@ internal static partial class OperationPlanExecutor
 
             context.Begin();
 
+            if (context.TryCompleteInvalidRoot())
+            {
+                return context.Complete();
+            }
+
             switch (operationPlan.Operation.Definition.Operation)
             {
                 case OperationType.Query:
@@ -100,6 +105,14 @@ internal static partial class OperationPlanExecutor
                 executionCts);
 
             rootContext.Begin();
+
+            if (rootContext.TryCompleteInvalidRoot())
+            {
+                var result = rootContext.Complete();
+                executionCts.Dispose();
+                await rootContext.DisposeAsync();
+                return result;
+            }
 
             switch (operationPlan.Operation.Definition.Operation)
             {

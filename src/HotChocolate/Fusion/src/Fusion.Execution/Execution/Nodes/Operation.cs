@@ -120,6 +120,8 @@ public sealed class Operation : IOperation
     /// </returns>
     public SelectionSet RootSelectionSet { get; }
 
+    internal IncludeCondition GetIncludeCondition(int index) => _includeConditions[index];
+
     ISelectionSet IOperation.RootSelectionSet
         => RootSelectionSet;
 
@@ -274,7 +276,7 @@ public sealed class Operation : IOperation
 
         foreach (var includeCondition in _includeConditions)
         {
-            if (includeCondition.IsIncluded(variables))
+            if (includeCondition.Evaluate(variables, out _) is ConditionState.Included)
             {
                 includeFlags |= 1ul << index;
             }
@@ -328,16 +330,28 @@ public sealed class Operation : IOperation
     /// Creates the include condition flags for the specified variable values.
     /// </summary>
     public ConditionFlags CreateIncludeConditionFlags(IVariableValueCollection variables)
+        => CreateIncludeConditionFlags(variables, out _, out _);
+
+    internal ConditionFlags CreateIncludeConditionFlags(
+        IVariableValueCollection variables,
+        out ConditionFlags invalidFlags,
+        out bool hasNullConditionVariables)
     {
+        hasNullConditionVariables = false;
         var overflow = HasWideIncludeFlags
             ? new ulong[(_includeConditions.Count - 1) >> 6]
             : null;
         var index = 0;
         var word0 = 0ul;
 
+        var invalidWord0 = 0ul;
+        ulong[]? invalidOverflow = null;
+
         foreach (var includeCondition in _includeConditions)
         {
-            if (includeCondition.IsIncluded(variables))
+            var state = includeCondition.Evaluate(variables, out var hasNullVariable);
+            hasNullConditionVariables |= hasNullVariable;
+            if (state is ConditionState.Included)
             {
                 if (index < 64)
                 {
@@ -348,10 +362,23 @@ public sealed class Operation : IOperation
                     overflow![(index >> 6) - 1] |= 1ul << (index & 63);
                 }
             }
+            else if (state is ConditionState.Invalid)
+            {
+                if (index < 64)
+                {
+                    invalidWord0 |= 1ul << index;
+                }
+                else
+                {
+                    invalidOverflow ??= new ulong[overflow!.Length];
+                    invalidOverflow[(index >> 6) - 1] |= 1ul << (index & 63);
+                }
+            }
 
             index++;
         }
 
+        invalidFlags = new ConditionFlags(invalidWord0, invalidOverflow);
         return new ConditionFlags(word0, overflow);
     }
 

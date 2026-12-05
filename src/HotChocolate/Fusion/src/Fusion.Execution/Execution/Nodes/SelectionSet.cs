@@ -97,6 +97,23 @@ public sealed class SelectionSet : ISelectionSet
     /// </summary>
     internal ObjectTemplate ObjectTemplate => _objectTemplate;
 
+    internal SelectionSetCondition[] LocalConditions { get; init; } = [];
+
+    internal IncludeCondition? FindInvalidCondition(ConditionFlags included, ConditionFlags invalid)
+    {
+        foreach (var condition in LocalConditions)
+        {
+            if ((condition.Index < 64 || invalid.Overflow is not null)
+                && invalid.IsSet(condition.Index)
+                && condition.IsReachable(included))
+            {
+                return DeclaringOperation.GetIncludeCondition(condition.Index);
+            }
+        }
+
+        return null;
+    }
+
     IEnumerable<ISelection> ISelectionSet.GetSelections() => _selections;
 
     /// <summary>
@@ -169,5 +186,29 @@ public sealed class SelectionSet : ISelectionSet
         }
 
         _objectTemplate = ObjectTemplate.Create(this);
+    }
+}
+
+internal readonly record struct SelectionSetCondition(int Index, ConditionFlags Ancestors)
+{
+    public bool IsReachable(ConditionFlags included)
+    {
+        if ((Ancestors.Word0 & included.Word0) != Ancestors.Word0)
+        {
+            return false;
+        }
+
+        if (Ancestors.Overflow is { } overflow)
+        {
+            for (var i = 0; i < overflow.Length; i++)
+            {
+                if ((overflow[i] & included.Overflow![i]) != overflow[i])
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 }

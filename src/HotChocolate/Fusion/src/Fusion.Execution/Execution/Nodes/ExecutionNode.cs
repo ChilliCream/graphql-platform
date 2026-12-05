@@ -1,13 +1,166 @@
+using System.Buffers;
+using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Text.Json;
+using HotChocolate.Buffers;
 using HotChocolate.Execution;
 using HotChocolate.Language;
+using HotChocolate.Language.Visitors;
 
 namespace HotChocolate.Fusion.Execution.Nodes;
 
 public abstract class ExecutionNode : IOperationPlanNode, IEquatable<ExecutionNode>
 {
+    private static readonly SourceConditionVisitor s_sourceConditionVisitor = new();
+    internal const string ConditionVariablePrefix = "__fusion_condition_";
+
+    [Flags]
+    internal enum VariableUsage
+    {
+        Include = 1,
+        Skip = 2,
+        Other = 4
+    }
+
+    internal static Dictionary<string, VariableUsage> CollectVariableUsages(ISyntaxNode operation)
+    {
+        var usages = new Dictionary<string, VariableUsage>(StringComparer.Ordinal);
+        s_sourceConditionVisitor.Visit(operation, usages);
+        return usages;
+    }
+
+    internal static bool TryGetConditionVariable(DirectiveNode directive, out VariableNode variable)
+    {
+        if (directive.Name.Value is "include" or "skip"
+            && directive.Arguments is [{ Name.Value: "if", Value: VariableNode value }])
+        {
+            variable = value;
+            return true;
+        }
+
+        variable = null!;
+        return false;
+    }
+
+    private sealed class SourceConditionVisitor()
+        : SyntaxWalker<Dictionary<string, VariableUsage>>(new SyntaxVisitorOptions
+        {
+            VisitArguments = true,
+            VisitDirectives = true
+        })
+    {
+        protected override ISyntaxVisitorAction Enter(ISyntaxNode node, Dictionary<string, VariableUsage> usages)
+        {
+            if (node is DirectiveNode directive && TryGetConditionVariable(directive, out var variable))
+            {
+                var name = variable.Name.Value;
+                var usage = directive.Name.Value == "skip" ? VariableUsage.Skip : VariableUsage.Include;
+                usages[name] = usages.GetValueOrDefault(name) | usage;
+                return Skip;
+            }
+
+            if (node is VariableDefinitionNode)
+            {
+                return Skip;
+            }
+
+            if (node is VariableNode other)
+            {
+                var name = other.Name.Value;
+                usages[name] = usages.GetValueOrDefault(name) | VariableUsage.Other;
+            }
+
+            return Continue;
+        }
+    }
+
+    internal static Dictionary<string, VariableUsage>? GetSourceConditionVariables(
+        OperationSourceText source,
+        ReadOnlySpan<string> forwardedVariables)
+    {
+        if (forwardedVariables.IsEmpty
+            || (source.Value.Span.IndexOf("@include"u8) < 0 && source.Value.Span.IndexOf("@skip"u8) < 0))
+        {
+            return null;
+        }
+
+        var usages = CollectVariableUsages(Utf8GraphQLParser.Parse(source.Value.Span, ParserOptions.Trusted));
+        Dictionary<string, VariableUsage>? conditions = null;
+
+        foreach (var name in forwardedVariables)
+        {
+            var usage = usages.GetValueOrDefault(name);
+            if (usage is VariableUsage.Include or VariableUsage.Skip or (VariableUsage.Include | VariableUsage.Skip))
+            {
+                (conditions ??= new(StringComparer.Ordinal)).Add(name, usage);
+            }
+        }
+
+        return conditions;
+    }
+
+    internal static ImmutableArray<VariableValues> SubstituteNullConditionVariables(
+        OperationPlanContext context,
+        Dictionary<string, VariableUsage>? conditions,
+        ImmutableArray<VariableValues> variables)
+    {
+        if (!context.HasNullConditionVariables || conditions is null || variables.IsDefaultOrEmpty)
+        {
+            return variables;
+        }
+
+        ImmutableArray<VariableValues>.Builder? rewritten = null;
+
+        for (var i = 0; i < variables.Length; i++)
+        {
+            if (variables[i].IsEmpty)
+            {
+                continue;
+            }
+
+            var values = variables[i].Values;
+            using var document = JsonDocument.Parse(values.AsSequence());
+            var properties = document.RootElement.EnumerateObject();
+
+            foreach (var property in properties)
+            {
+                if (property.Value.ValueKind == JsonValueKind.Null && conditions.ContainsKey(property.Name))
+                {
+                    rewritten ??= variables.ToBuilder();
+                    using var buffer = new PooledArrayWriter();
+                    using (var writer = new Utf8JsonWriter(buffer))
+                    {
+                        writer.WriteStartObject();
+                        foreach (var field in document.RootElement.EnumerateObject())
+                        {
+                            if (field.Value.ValueKind == JsonValueKind.Null
+                                && conditions.TryGetValue(field.Name, out var usage))
+                            {
+                                writer.WriteBoolean(field.Name, usage == VariableUsage.Skip);
+                            }
+                            else
+                            {
+                                field.WriteTo(writer);
+                            }
+                        }
+
+                        writer.WriteEndObject();
+                    }
+
+                    rewritten[i] = variables[i] with
+                    {
+                        Values = JsonSegment.Create(new ReadOnlySequence<byte>(buffer.WrittenSpan.ToArray()))
+                    };
+                    break;
+                }
+            }
+        }
+
+        return rewritten?.MoveToImmutable() ?? variables;
+    }
+
     private bool _isSealed;
     private IOperationPlanNode[] _dependents = [];
     private IOperationPlanNode[] _dependencies = [];
@@ -348,12 +501,17 @@ public abstract class ExecutionNode : IOperationPlanNode, IEquatable<ExecutionNo
 
         while (Unsafe.IsAddressLessThan(ref condition, ref end))
         {
-            if (!variables.TryGetValue<BooleanValueNode>(condition.VariableName, out var booleanValueNode))
+            if (!IncludeCondition.TryGetBoolean(variables, condition.VariableName, out var value))
             {
+                if (IncludeCondition.IsNull(variables, condition.VariableName))
+                {
+                    return false;
+                }
+
                 throw ThrowHelper.MissingBooleanVariable(condition.VariableName);
             }
 
-            if (booleanValueNode.Value != condition.PassingValue)
+            if (value != condition.PassingValue)
             {
                 return false;
             }

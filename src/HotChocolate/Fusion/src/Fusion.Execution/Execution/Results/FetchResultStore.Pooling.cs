@@ -11,6 +11,23 @@ namespace HotChocolate.Fusion.Execution.Results;
 
 internal sealed partial class FetchResultStore
 {
+    internal void SetInvalidConditions(
+        IVariableValueCollection variables,
+        ConditionFlags included,
+        ConditionFlags invalid)
+        => _valueCompletion.SetInvalidConditions(variables, included, invalid);
+
+    internal bool TryCompleteInvalidRoot()
+    {
+        if (!_valueCompletion.TryReportInvalidCondition(_operation.RootSelectionSet, path: null))
+        {
+            return false;
+        }
+
+        Result.Data.SetNullValue();
+        return true;
+    }
+
     public void Initialize(
         IMemoryArena arena,
         FusionSchemaDefinition schema,
