@@ -427,6 +427,9 @@ public sealed class PostgresMessagingTransport : MessagingTransport
             return ConsumerManager;
         }
 
+        // Provisioning an auto-delete queue with an owner replaces its current owner, and the queue is
+        // deleted with its messages when the owner unregisters. A dispatch-only host does not consume the
+        // application queues, so it must not take them from the hosts that do. It owns only its reply queues.
         foreach (var endpoint in ReceiveEndpoints)
         {
             if (endpoint is PostgresReceiveEndpoint { Kind: ReceiveEndpointKind.Reply } replyEndpoint
