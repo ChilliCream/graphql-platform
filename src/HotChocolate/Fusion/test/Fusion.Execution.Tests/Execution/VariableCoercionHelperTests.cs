@@ -631,6 +631,11 @@ public class VariableCoercionHelperTests : FusionTestBase
     [InlineData("1.0", "1")]
     [InlineData("1e0", "1")]
     [InlineData("-0.0", "0")]
+    [InlineData("100e-2", "1")]
+    [InlineData("1.50e1", "15")]
+    [InlineData("0e5", "0")]
+    [InlineData("-0.0e3", "0")]
+    [InlineData("12300e-2", "123")]
     public void TryCoerceVariableValues_Should_CoerceToInt_When_IntValueHasIntegralFraction(
         string json,
         string expected)
@@ -711,6 +716,45 @@ public class VariableCoercionHelperTests : FusionTestBase
                   }
                 ]
                 """);
+    }
+
+    [Theory]
+    [InlineData("1e-30")]
+    [InlineData("1.00000000000000000000000000001")]
+    [InlineData("0.1e-28")]
+    public void TryCoerceVariableValues_Should_Fail_When_IntValueIsNonIntegralBeyondDecimalPrecision(
+        string json)
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query {
+              field(value: Int): String
+            }
+            """);
+        var variableDefinitions = new List<VariableDefinitionNode>
+        {
+            CreateVariableDefinition("value", new NamedTypeNode("Int"))
+        };
+        using var variableValues = JsonDocument.Parse("{\"value\": " + json + "}");
+
+        // act
+        var success = VariableCoercionHelper.TryCoerceVariableValues(
+            new MockFeatureProvider(),
+            schema,
+            variableDefinitions,
+            variableValues.RootElement,
+            ignoreAdditionalInputFields: false,
+            out var coercedVariableValues,
+            out var error);
+
+        // assert
+        Assert.False(success);
+        Assert.Null(coercedVariableValues);
+        Assert.NotNull(error);
+        Assert.Equal(
+            $"The value `{json}` is not a valid value for the scalar type `Int`.",
+            error.Message);
     }
 
     [Fact]
