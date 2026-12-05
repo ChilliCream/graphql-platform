@@ -7,11 +7,11 @@ import {
   type Strategy,
 } from "@/src/components/mocha/ackOrderScript";
 import { SequenceBoard } from "@/src/components/mocha/SequenceBoard";
-import { useStepPlayer } from "@/src/components/mocha/useStepPlayer";
-import { ChoiceGroup } from "@/src/components/mocha/ChoiceGroup";
+import { useStepPlayer } from "@/src/components/step-player/useStepPlayer";
+import { ChoiceGroup } from "@/src/components/ChoiceGroup";
 import { InteractiveCard } from "@/src/components/mocha/InteractiveCard";
-import { ToggleChip } from "@/src/components/mocha/ToggleChip";
-import { TransportBar } from "@/src/components/mocha/TransportBar";
+import { ToggleChip } from "@/src/components/ToggleChip";
+import { StepPlayerPanel } from "@/src/components/step-player/StepPlayerPanel";
 import { type Status, StatusRow } from "@/src/components/mocha/StatusRow";
 
 const PARTICIPANTS = ["RabbitMQ", "Inventory service", "PostgreSQL"];
@@ -80,13 +80,7 @@ export function AckOrderVisual() {
           </>
         }
         status={<StatusRow items={status} />}
-        footer={
-          <TransportBar
-            player={player}
-            steps={frames}
-            outcome={player.atEnd ? f.outcome : null}
-          />
-        }
+        footer={<StepPlayerPanel player={player} steps={frames} />}
       >
         <SequenceBoard
           id="ack-order"

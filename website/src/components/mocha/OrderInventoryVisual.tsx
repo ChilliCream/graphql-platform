@@ -34,11 +34,11 @@ import {
 } from "@/src/components/mocha/orderInventoryScript";
 import { FollowScroller } from "@/src/components/mocha/FollowScroller";
 import { TravelToken } from "@/src/components/mocha/TravelToken";
-import { useStepPlayer } from "@/src/components/mocha/useStepPlayer";
-import { ChoiceGroup } from "@/src/components/mocha/ChoiceGroup";
+import { useStepPlayer } from "@/src/components/step-player/useStepPlayer";
+import { ChoiceGroup } from "@/src/components/ChoiceGroup";
 import { InteractiveCard } from "@/src/components/mocha/InteractiveCard";
-import { ToggleChip } from "@/src/components/mocha/ToggleChip";
-import { TransportBar } from "@/src/components/mocha/TransportBar";
+import { ToggleChip } from "@/src/components/ToggleChip";
+import { StepPlayerPanel } from "@/src/components/step-player/StepPlayerPanel";
 import { type Status, StatusRow } from "@/src/components/mocha/StatusRow";
 
 // ── Drawing ────────────────────────────────────────────────────────────────
@@ -331,13 +331,7 @@ export function OrderInventoryVisual({
           </>
         }
         status={<StatusRow items={status} />}
-        footer={
-          <TransportBar
-            player={player}
-            steps={frames}
-            outcome={player.atEnd ? f.outcome : null}
-          />
-        }
+        footer={<StepPlayerPanel player={player} steps={frames} />}
       >
         <FollowScroller focus={focus}>
           <div ref={wrapRef} className="w-full">

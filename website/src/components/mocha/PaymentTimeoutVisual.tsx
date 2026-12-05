@@ -8,12 +8,11 @@ import {
   type Recovery,
 } from "@/src/components/mocha/paymentScript";
 import { SequenceBoard } from "@/src/components/mocha/SequenceBoard";
-import { useStepPlayer } from "@/src/components/mocha/useStepPlayer";
-import { ChoiceButton } from "@/src/components/mocha/ChoiceButton";
-import { ChoiceGroup } from "@/src/components/mocha/ChoiceGroup";
+import { useStepPlayer } from "@/src/components/step-player/useStepPlayer";
+import { ChoiceGroup } from "@/src/components/ChoiceGroup";
 import { InteractiveCard } from "@/src/components/mocha/InteractiveCard";
-import { ToggleChip } from "@/src/components/mocha/ToggleChip";
-import { TransportBar } from "@/src/components/mocha/TransportBar";
+import { ToggleChip } from "@/src/components/ToggleChip";
+import { StepPlayerPanel } from "@/src/components/step-player/StepPlayerPanel";
 import { type Status, StatusRow } from "@/src/components/mocha/StatusRow";
 
 const PARTICIPANTS = [
@@ -115,28 +114,27 @@ export function PaymentTimeoutVisual() {
         }
         status={<StatusRow items={status} />}
         footer={
-          <TransportBar
+          <StepPlayerPanel
             player={player}
             onRestart={reset}
             steps={frames}
-            outcome={player.atEnd ? f.outcome : null}
             choices={
-              deciding ? (
-                <>
-                  <ChoiceButton
-                    label="Retry with the same key"
-                    onClick={() => choose("retry")}
-                  />
-                  <ChoiceButton
-                    label="Reconcile with the provider"
-                    onClick={() => choose("reconcile")}
-                  />
-                  <ChoiceButton
-                    label="Treat as failed, release stock"
-                    onClick={() => choose("release")}
-                  />
-                </>
-              ) : null
+              deciding
+                ? [
+                    {
+                      label: "Retry with the same key",
+                      onSelect: () => choose("retry"),
+                    },
+                    {
+                      label: "Reconcile with the provider",
+                      onSelect: () => choose("reconcile"),
+                    },
+                    {
+                      label: "Treat as failed, release stock",
+                      onSelect: () => choose("release"),
+                    },
+                  ]
+                : null
             }
           />
         }
