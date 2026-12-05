@@ -19,6 +19,12 @@ public sealed record LogEntry
     public string Message { get; set; } = null!;
 
     /// <summary>
+    /// Gets the proposal for how to resolve the issue that this log entry describes,
+    /// or <c>null</c> if the entry has none.
+    /// </summary>
+    public string? Resolution { get; set; }
+
+    /// <summary>
     /// Gets the code associated with this log entry.
     /// </summary>
     public string Code { get; set; } = null!;

@@ -41,6 +41,31 @@ public sealed class LogEntryBuilder
     }
 
     /// <summary>
+    /// Sets the proposal for how to resolve the issue that the log entry describes.
+    /// </summary>
+    /// <param name="resolution">The resolution.</param>
+    /// <returns>The log entry builder.</returns>
+    public LogEntryBuilder SetResolution(string resolution)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(resolution);
+        _logEntry.Resolution = resolution;
+        return this;
+    }
+
+    /// <summary>
+    /// Sets the proposal for how to resolve the issue that the log entry describes.
+    /// </summary>
+    /// <param name="format">The resolution format.</param>
+    /// <param name="args">The resolution arguments.</param>
+    /// <returns>The log entry builder.</returns>
+    public LogEntryBuilder SetResolution(string format, params object[] args)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(format);
+        _logEntry.Resolution = string.Format(format, args);
+        return this;
+    }
+
+    /// <summary>
     /// Sets the code of the log entry.
     /// </summary>
     /// <param name="code">The code of the log entry.</param>

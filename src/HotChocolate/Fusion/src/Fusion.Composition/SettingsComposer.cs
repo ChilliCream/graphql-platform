@@ -338,6 +338,10 @@ internal sealed partial class SettingsComposer
                     + "The composed configuration uses its 'url', which might not be reachable "
                     + "from the local development environment.",
                     context.SchemaName)
+                .SetResolution(
+                    "Add a 'devUrl' to the HTTP transport settings of the source schema '{0}' if its "
+                    + "'url' is not reachable from the local development environment.",
+                    context.SchemaName)
                 .SetCode(LogEntryCodes.SourceSchemaDevUrlMissing)
                 .SetSeverity(LogSeverity.Warning)
                 .Build());
@@ -360,6 +364,11 @@ internal sealed partial class SettingsComposer
                     context.SchemaName,
                     context.Environment,
                     fallback)
+                .SetResolution(
+                    "Define the missing variables for the environment '{0}' in the 'environments' "
+                    + "section of the settings of the source schema '{1}'.",
+                    context.Environment,
+                    context.SchemaName)
                 .SetCode(LogEntryCodes.SourceSchemaUrlVariableUnresolved)
                 .SetSeverity(LogSeverity.Warning)
                 .Build());
