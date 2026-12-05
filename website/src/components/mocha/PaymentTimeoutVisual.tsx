@@ -118,8 +118,7 @@ export function PaymentTimeoutVisual() {
           <TransportBar
             player={player}
             onRestart={reset}
-            total={frames.length - 1}
-            narration={f.narration}
+            steps={frames}
             outcome={player.atEnd ? f.outcome : null}
             choices={
               deciding ? (

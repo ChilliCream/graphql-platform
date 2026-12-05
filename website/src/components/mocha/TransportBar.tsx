@@ -7,17 +7,21 @@ import {
   TONE_TEXT,
   type Tone,
 } from "@/src/components/mocha/controlStyles";
-import type { StepPlayer } from "@/src/components/mocha/useStepPlayer";
+import { StepTrack } from "@/src/components/mocha/StepTrack";
+import type {
+  NarratedStep,
+  StepPlayer,
+} from "@/src/components/mocha/useStepPlayer";
 import { PauseGlyph } from "@/src/icons/PauseGlyph";
 import { PlayGlyph } from "@/src/icons/PlayGlyph";
 import { ReplayGlyph } from "@/src/icons/ReplayGlyph";
+import { StepBackGlyph } from "@/src/icons/StepBackGlyph";
 import { StepForwardGlyph } from "@/src/icons/StepForwardGlyph";
 
 interface TransportBarProps {
   readonly player: StepPlayer;
-  readonly total: number;
-  /** What the current step shows, read out when it changes. */
-  readonly narration: ReactNode;
+  /** The script; the current step's narration is read out when it changes. */
+  readonly steps: readonly NarratedStep[];
   /** Set on the last step: how the scenario ended. */
   readonly outcome?: { readonly text: string; readonly tone: Tone } | null;
   /** Buttons that replace stepping at a decision, such as recovery choices. */
@@ -27,37 +31,32 @@ interface TransportBarProps {
 }
 
 /**
- * Play, step and start-over buttons with the narration of the current step.
- * At a gated step the gate's button takes the place of stepping.
+ * A track of every step, previous, play, next and start-over buttons, and the
+ * narration of the current step. At a gated step the gate's button plays on;
+ * stepping or the track pass the gate and pause.
  */
 export function TransportBar({
   player,
-  total,
-  narration,
+  steps,
   outcome,
   choices,
   onRestart,
 }: TransportBarProps) {
   const { index, running, atEnd, gate } = player;
   const waiting = gate !== null || choices != null;
+  const total = steps.length - 1;
 
   return (
-    <div className="flex flex-col gap-3">
-      <div
-        aria-live="polite"
-        className="border-cc-card-border bg-cc-surface/70 min-h-[3.25rem] rounded-lg border px-3 py-2 text-sm leading-6 text-pretty"
-      >
-        <span className="text-cc-ink-dim mr-2 font-mono text-xs">
-          {index}/{total}
-        </span>
-        <span className="text-cc-ink">{narration}</span>
-        {outcome ? (
-          <span className={`mt-1 block font-medium ${TONE_TEXT[outcome.tone]}`}>
-            {outcome.text}
-          </span>
-        ) : null}
-      </div>
+    <div className="flex flex-col gap-2">
+      <StepTrack steps={steps} index={index} onSeek={player.seek} />
       <div className="flex flex-wrap items-center gap-2">
+        <IconControl
+          label="Previous step"
+          onClick={() => player.seek(index - 1)}
+          disabled={index === 0}
+        >
+          <StepBackGlyph className="size-3.5" />
+        </IconControl>
         <IconControl
           label={running ? "Pause" : atEnd ? "Play again" : "Play"}
           onClick={running ? player.pause : player.play}
@@ -71,8 +70,8 @@ export function TransportBar({
         </IconControl>
         <IconControl
           label="Next step"
-          onClick={player.next}
-          disabled={atEnd || waiting}
+          onClick={() => player.seek(index + 1)}
+          disabled={atEnd}
         >
           <StepForwardGlyph className="size-3.5" />
         </IconControl>
@@ -97,6 +96,20 @@ export function TransportBar({
           </button>
         ) : null}
         {choices}
+      </div>
+      <div
+        aria-live="polite"
+        className="border-cc-card-border bg-cc-surface/70 mt-1 min-h-[3.25rem] rounded-lg border px-3 py-2 text-sm leading-6 text-pretty"
+      >
+        <span className="text-cc-ink-dim mr-2 font-mono text-xs">
+          {index}/{total}
+        </span>
+        <span className="text-cc-ink">{steps[index].narration}</span>
+        {outcome ? (
+          <span className={`mt-1 block font-medium ${TONE_TEXT[outcome.tone]}`}>
+            {outcome.text}
+          </span>
+        ) : null}
       </div>
     </div>
   );

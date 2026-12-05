@@ -17,6 +17,7 @@ import {
   MONO_FONT,
 } from "@/src/components/mocha/palette";
 import {
+  type Board,
   buildWorkflowScript,
   type FailurePoint,
   INV_DB,
@@ -29,12 +30,14 @@ import {
   type RecState,
   type Service,
   type TxState,
+  type WorkflowOptions,
 } from "@/src/components/mocha/orderInventoryScript";
 import { FollowScroller } from "@/src/components/mocha/FollowScroller";
 import { TravelToken } from "@/src/components/mocha/TravelToken";
 import { useStepPlayer } from "@/src/components/mocha/useStepPlayer";
 import { ChoiceGroup } from "@/src/components/mocha/ChoiceGroup";
 import { InteractiveCard } from "@/src/components/mocha/InteractiveCard";
+import { ToggleChip } from "@/src/components/mocha/ToggleChip";
 import { TransportBar } from "@/src/components/mocha/TransportBar";
 import { type Status, StatusRow } from "@/src/components/mocha/StatusRow";
 
@@ -86,18 +89,110 @@ function sectionH(rows: number): number {
   return SECTION_LABEL_H + Math.max(rows, 1) * (REC_H + REC_GAP);
 }
 
-const BODY_H = PAD * 2 + sectionH(1) * 4 + 6 * 3; // Inventory PostgreSQL's four tables
+const QUEUE_SLOTS = 3;
+const QUEUE_H = PAD * 2 + SECTION_LABEL_H + QUEUE_SLOTS * (REC_H + REC_GAP);
+
+interface Section {
+  readonly name: string;
+  readonly rows: readonly Rec[];
+}
+
+function orderSections(b: Board, options: WorkflowOptions): Section[] {
+  return [
+    { name: "Orders", rows: b.orders },
+    ...(options.outbox ? [{ name: "Outbox", rows: b.orderOutbox }] : []),
+  ];
+}
+
+function inventorySections(b: Board, options: WorkflowOptions): Section[] {
+  return [
+    ...(options.inbox ? [{ name: "Inbox", rows: b.inbox }] : []),
+    { name: "Reservations", rows: b.reservations },
+    {
+      name: "Stock",
+      rows: [
+        {
+          key: `stock-${b.stock}-${b.stockPending}`,
+          text:
+            b.stockPending !== null
+              ? `lamp ${b.stock} → ${b.stockPending}`
+              : `lamp ${b.stock}`,
+          state: b.stockPending !== null ? "pending" : "durable",
+        },
+      ],
+    },
+    ...(options.stockReserved ? [{ name: "Outbox", rows: b.invOutbox }] : []),
+  ];
+}
+
+function panelH(sections: readonly Section[]): number {
+  return (
+    PAD * 2 +
+    sections.reduce((n, s) => n + sectionH(s.rows.length), 0) +
+    6 * (sections.length - 1)
+  );
+}
 
 /**
- * The order-to-inventory workflow from the article: the order service and its
+ * The tallest panel across every run the reader can pick, so the card keeps
+ * its height when the failure point or a switch changes.
+ */
+function bodyHeight(toggles: boolean, stockReserved: boolean): number {
+  const flags = toggles ? [true, false] : [true];
+  let h = QUEUE_H;
+  for (const outbox of flags) {
+    for (const inbox of flags) {
+      const options = { outbox, inbox, stockReserved };
+      for (const failure of [0, 1, 2, 3, 4] as const) {
+        if (failure === 2 && !outbox) {
+          continue;
+        }
+        for (const { board } of buildWorkflowScript(failure, options)) {
+          h = Math.max(
+            h,
+            panelH(orderSections(board, options)),
+            panelH(inventorySections(board, options)),
+          );
+        }
+      }
+    }
+  }
+  return h;
+}
+
+interface OrderInventoryVisualProps {
+  /** Shows switches that turn the order service's outbox and inventory's inbox off. */
+  readonly toggles?: boolean;
+  /** Inventory records StockReserved in its outbox and publishes it last. */
+  readonly stockReserved?: boolean;
+}
+
+/**
+ * The order-to-inventory workflow: the order service and its
  * outbox, RabbitMQ, and the inventory service with its inbox. The reader picks
  * a failure point, restarts the affected worker and sees which rows survive.
  */
-export function OrderInventoryVisual() {
+export function OrderInventoryVisual({
+  toggles = false,
+  stockReserved = true,
+}: OrderInventoryVisualProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const [failure, setFailure] = useState<FailurePoint>(4);
-  const frames = useMemo(() => buildWorkflowScript(failure), [failure]);
+  const [outbox, setOutbox] = useState(true);
+  const [inbox, setInbox] = useState(true);
+  const options = useMemo(
+    () => ({ outbox, inbox, stockReserved }),
+    [outbox, inbox, stockReserved],
+  );
+  const frames = useMemo(
+    () => buildWorkflowScript(failure, options),
+    [failure, options],
+  );
+  const bodyH = useMemo(
+    () => bodyHeight(toggles, stockReserved),
+    [toggles, stockReserved],
+  );
   const player = useStepPlayer(rootRef, frames);
   const f = frames[player.index];
   const b = f.board;
@@ -119,7 +214,7 @@ export function OrderInventoryVisual() {
   }, []);
 
   const w = Math.max(cw, MIN_W);
-  const h = BODY_Y + BODY_H + 4;
+  const h = BODY_Y + bodyH + 4;
   const cols = columns(w);
   const id = "order-inventory";
   const glow = `${id}-glow`;
@@ -146,9 +241,12 @@ export function OrderInventoryVisual() {
           ? `${durable} (${pending} uncommitted)`
           : String(durable);
       })(),
-      tone: b.reservations.some((r) => r.state === "pending")
-        ? "info"
-        : "neutral",
+      tone:
+        b.reservations.filter((r) => r.state === "durable").length > 1
+          ? "bad"
+          : b.reservations.some((r) => r.state === "pending")
+            ? "info"
+            : "neutral",
     },
     {
       label: "msg-101 in queue",
@@ -186,28 +284,57 @@ export function OrderInventoryVisual() {
     <div ref={rootRef}>
       <InteractiveCard
         controls={
-          <ChoiceGroup
-            label="Failure point"
-            value={String(failure) as `${FailurePoint}`}
-            onChange={(v) => {
-              setFailure(Number(v) as FailurePoint);
-              player.restart();
-            }}
-            options={[
-              { value: "0", label: "No failure" },
-              { value: "1", label: "1 · Before dispatch" },
-              { value: "2", label: "2 · Before outbox delete" },
-              { value: "3", label: "3 · Before inventory commit" },
-              { value: "4", label: "4 · Before ack" },
-            ]}
-          />
+          <>
+            <ChoiceGroup
+              label="Failure point"
+              value={String(failure) as `${FailurePoint}`}
+              onChange={(v) => {
+                setFailure(Number(v) as FailurePoint);
+                player.restart();
+              }}
+              options={[
+                { value: "0", label: "No failure" },
+                { value: "1", label: "1 · Before dispatch" },
+                {
+                  value: "2",
+                  label: "2 · Before outbox delete",
+                  disabled: !outbox,
+                },
+                { value: "3", label: "3 · Before inventory commit" },
+                { value: "4", label: "4 · Before ack" },
+              ]}
+            />
+            {toggles ? (
+              <div className="flex gap-2">
+                <ToggleChip
+                  label="Outbox"
+                  pressed={outbox}
+                  onToggle={() => {
+                    // Failure point 2 needs an outbox row to leave behind.
+                    if (outbox && failure === 2) {
+                      setFailure(1);
+                    }
+                    setOutbox(!outbox);
+                    player.restart();
+                  }}
+                />
+                <ToggleChip
+                  label="Inbox"
+                  pressed={inbox}
+                  onToggle={() => {
+                    setInbox(!inbox);
+                    player.restart();
+                  }}
+                />
+              </div>
+            ) : null}
+          </>
         }
         status={<StatusRow items={status} />}
         footer={
           <TransportBar
             player={player}
-            total={frames.length - 1}
-            narration={f.narration}
+            steps={frames}
             outcome={player.atEnd ? f.outcome : null}
           />
         }
@@ -319,10 +446,7 @@ export function OrderInventoryVisual() {
                 id={id}
                 col={cols[ORDER_DB]}
                 tx={b.orderTx}
-                sections={[
-                  { name: "Orders", rows: b.orders },
-                  { name: "Outbox", rows: b.orderOutbox },
-                ]}
+                sections={orderSections(b, options)}
               />
               <QueuePanel id={id} col={cols[RABBIT]} queue={b.queue} />
               <ServicePanel col={cols[INV_SVC]} svc={b.invSvc} />
@@ -330,24 +454,7 @@ export function OrderInventoryVisual() {
                 id={id}
                 col={cols[INV_DB]}
                 tx={b.invTx}
-                sections={[
-                  { name: "Inbox", rows: b.inbox },
-                  { name: "Reservations", rows: b.reservations },
-                  {
-                    name: "Stock",
-                    rows: [
-                      {
-                        key: `stock-${b.stock}-${b.stockPending}`,
-                        text:
-                          b.stockPending !== null
-                            ? `lamp ${b.stock} → ${b.stockPending}`
-                            : `lamp ${b.stock}`,
-                        state: b.stockPending !== null ? "pending" : "durable",
-                      },
-                    ],
-                  },
-                  { name: "Outbox", rows: b.invOutbox },
-                ]}
+                sections={inventorySections(b, options)}
               />
 
               {move !== null && movePts !== null ? (
@@ -461,11 +568,6 @@ function ServicePanel({ col, svc }: ServicePanelProps) {
   );
 }
 
-interface Section {
-  readonly name: string;
-  readonly rows: readonly Rec[];
-}
-
 const TX_TAG: Record<
   Exclude<TxState, "none">,
   { text: string; color: string }
@@ -485,10 +587,7 @@ interface DatabasePanelProps {
 function DatabasePanel({ id, col, tx, sections }: DatabasePanelProps) {
   const x = col.x + 1;
   const pw = col.w - 2;
-  const height =
-    PAD * 2 +
-    sections.reduce((n, s) => n + sectionH(s.rows.length), 0) +
-    6 * (sections.length - 1);
+  const height = panelH(sections);
   const tag = tx === "none" ? null : TX_TAG[tx];
   // Top of each section, stacked from the panel's top edge.
   const tops = sections.map(
@@ -664,15 +763,13 @@ interface QueuePanelProps {
 function QueuePanel({ id, col, queue }: QueuePanelProps) {
   const x = col.x + 1;
   const pw = col.w - 2;
-  const slots = 3;
-  const height = PAD * 2 + SECTION_LABEL_H + slots * (REC_H + REC_GAP);
   return (
     <g>
       <rect
         x={x}
         y={BODY_Y}
         width={pw}
-        height={height}
+        height={QUEUE_H}
         rx={4}
         fill={SURFACE}
         stroke={PANEL_STROKE}
@@ -687,7 +784,7 @@ function QueuePanel({ id, col, queue }: QueuePanelProps) {
       >
         QUEUE
       </text>
-      {Array.from({ length: slots }, (_, i) => {
+      {Array.from({ length: QUEUE_SLOTS }, (_, i) => {
         const m = queue[i];
         const y = BODY_Y + PAD + SECTION_LABEL_H + i * (REC_H + REC_GAP);
         if (!m) {

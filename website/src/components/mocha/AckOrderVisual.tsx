@@ -83,8 +83,7 @@ export function AckOrderVisual() {
         footer={
           <TransportBar
             player={player}
-            total={frames.length - 1}
-            narration={f.narration}
+            steps={frames}
             outcome={player.atEnd ? f.outcome : null}
           />
         }

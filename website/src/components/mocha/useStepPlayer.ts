@@ -14,6 +14,11 @@ export interface PlayerStep {
   readonly gate?: string;
 }
 
+/** A step with the sentence shown while it is on screen. */
+export interface NarratedStep extends PlayerStep {
+  readonly narration: string;
+}
+
 export interface StepPlayer {
   /** The step on screen; 0 is the starting state, before anything happens. */
   readonly index: number;
@@ -27,6 +32,8 @@ export interface StepPlayer {
   readonly pause: () => void;
   /** Shows the next step, or the gated step when called from its button. */
   readonly next: () => void;
+  /** Shows the given step, clamped to the script, and pauses. */
+  readonly seek: (index: number) => void;
   /** Returns to the starting state and plays again where motion is allowed. */
   readonly restart: () => void;
   /** Plays on from the current step, e.g. after the script grew. */
@@ -112,6 +119,14 @@ export function useStepPlayer(
     setPlaying(gate !== null && !reducedMotion);
   }, [at, atEnd, gate, reducedMotion]);
 
+  const seek = useCallback(
+    (to: number) => {
+      setIndex(Math.max(0, Math.min(to, last)));
+      setPlaying(false);
+    },
+    [last],
+  );
+
   const restart = useCallback(() => {
     setIndex(0);
     setPlaying(!reducedMotion);
@@ -129,6 +144,7 @@ export function useStepPlayer(
     play,
     pause,
     next,
+    seek,
     restart,
     resume,
   };
