@@ -11,6 +11,12 @@ public sealed class TestBus(ServiceProvider provider, MessagingRuntime runtime) 
     /// </summary>
     public RabbitMQMessagingTransport Transport => runtime.Transports.OfType<RabbitMQMessagingTransport>().Single();
 
+    /// <summary>
+    /// Gets the kinds of the receive endpoints of the transport that are started.
+    /// </summary>
+    public ReceiveEndpointKind[] GetStartedEndpointKinds()
+        => Transport.ReceiveEndpoints.Where(endpoint => endpoint.IsStarted).Select(endpoint => endpoint.Kind).ToArray();
+
     public async ValueTask DisposeAsync()
     {
         // A host stops with a shutdown timeout, after which handlers that still run are cancelled.
@@ -30,13 +36,16 @@ public sealed class TestBus(ServiceProvider provider, MessagingRuntime runtime) 
 
 internal static class MessageBusHostBuilderTestExtensions
 {
-    public static async Task<TestBus> BuildTestBusAsync(this IMessageBusHostBuilder builder)
+    public static Task<TestBus> BuildTestBusAsync(this IMessageBusHostBuilder builder)
+        => builder.BuildTestBusAsync(MessagingRuntimeMode.SendAndReceive);
+
+    public static async Task<TestBus> BuildTestBusAsync(this IMessageBusHostBuilder builder, MessagingRuntimeMode mode)
     {
         var provider = builder.Services.BuildServiceProvider();
         var runtime = (MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>();
         try
         {
-            await runtime.StartAsync(TestContext.Current.CancellationToken);
+            await runtime.StartAsync(mode, TestContext.Current.CancellationToken);
             return new TestBus(provider, runtime);
         }
         catch

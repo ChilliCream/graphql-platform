@@ -199,9 +199,16 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
     public abstract bool TryGetDispatchEndpoint(Uri address, [NotNullWhen(true)] out DispatchEndpoint? endpoint);
 
     /// <summary>
-    /// Indicates whether this transport has been started and its receive endpoints are actively consuming messages.
+    /// Indicates whether this transport has been started and runs the receive endpoints that its
+    /// <see cref="RuntimeMode"/> requires.
     /// </summary>
     public bool IsStarted { get; private set; }
+
+    /// <summary>
+    /// Gets the mode the transport is started or starting in. The default is
+    /// <see cref="MessagingRuntimeMode.SendAndReceive"/>, and a failed start restores the previous value.
+    /// </summary>
+    public MessagingRuntimeMode RuntimeMode { get; private set; }
 
     /// <summary>
     /// Starts the transport by invoking pre-start hooks and starting the reply endpoints, then all other
@@ -211,13 +218,30 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
     /// <param name="context">The runtime context providing access to services and configuration.</param>
     /// <param name="cancellationToken">A token to cancel the startup sequence.</param>
     /// <exception cref="InvalidOperationException">Thrown if the transport is already started or not initialized.</exception>
-    public async ValueTask StartAsync(IMessagingRuntimeContext context, CancellationToken cancellationToken)
+    public ValueTask StartAsync(IMessagingRuntimeContext context, CancellationToken cancellationToken)
+        => StartAsync(context, MessagingRuntimeMode.SendAndReceive, cancellationToken);
+
+    /// <summary>
+    /// Starts the transport in the given mode, which determines the receive endpoints that are started.
+    /// When a pre-start hook or an endpoint fails, the transport is stopped again and the failure is rethrown.
+    /// </summary>
+    /// <param name="context">The runtime context providing access to services and configuration.</param>
+    /// <param name="mode">The mode to start the transport with.</param>
+    /// <param name="cancellationToken">A token to cancel the startup sequence.</param>
+    /// <exception cref="InvalidOperationException">Thrown if the transport is already started or not initialized.</exception>
+    public async ValueTask StartAsync(
+        IMessagingRuntimeContext context,
+        MessagingRuntimeMode mode,
+        CancellationToken cancellationToken)
     {
         AssertInitialized();
         if (IsStarted)
         {
             throw ThrowHelper.TransportAlreadyStarted();
         }
+
+        var previousMode = RuntimeMode;
+        RuntimeMode = mode;
 
         try
         {
@@ -231,11 +255,14 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
                 }
             }
 
-            foreach (var endpoint in ReceiveEndpoints)
+            if (mode == MessagingRuntimeMode.SendAndReceive)
             {
-                if (endpoint.Kind != ReceiveEndpointKind.Reply)
+                foreach (var endpoint in ReceiveEndpoints)
                 {
-                    await endpoint.StartAsync(context, cancellationToken);
+                    if (endpoint.Kind != ReceiveEndpointKind.Reply)
+                    {
+                        await endpoint.StartAsync(context, cancellationToken);
+                    }
                 }
             }
         }
@@ -243,6 +270,7 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
         {
             // A failure while stopping is dropped, so that the caller sees why the start failed.
             await StopCoreAsync(context, new CancellationToken(canceled: true));
+            RuntimeMode = previousMode;
             throw;
         }
 

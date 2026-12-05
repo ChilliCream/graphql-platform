@@ -115,6 +115,15 @@ internal static class ThrowHelper
     public static Exception RuntimeStopped()
         => new InvalidOperationException("Messaging runtime is stopped and cannot be started again");
 
+    public static Exception RuntimeAlreadyStartedInDifferentMode(
+        MessagingRuntimeMode currentMode,
+        MessagingRuntimeMode requestedMode)
+        => new InvalidOperationException(
+            $"Messaging runtime is already started in mode '{currentMode}' and cannot be started in mode '{requestedMode}'");
+
+    public static Exception RuntimeModeCannotBeChangedAfterStart()
+        => new InvalidOperationException("The messaging runtime mode cannot be changed after the message bus has started");
+
     public static Exception EndpointConfigurationFailed()
         => new InvalidOperationException("Failed to create endpoint configuration");
 
