@@ -306,6 +306,20 @@ public static class MessageBusHostBuilderExtensions
     }
 
     /// <summary>
+    /// Sets the runtime mode of the message bus through the host builder.
+    /// </summary>
+    /// <param name="builder">The host builder.</param>
+    /// <param name="mode">The runtime mode of the message bus.</param>
+    /// <returns>The builder for method chaining.</returns>
+    public static IMessageBusHostBuilder RuntimeMode(
+        this IMessageBusHostBuilder builder,
+        MessagingRuntimeMode mode)
+    {
+        builder.ConfigureMessageBus(h => h.ModifyOptions(o => o.RuntimeMode = mode));
+        return builder;
+    }
+
+    /// <summary>
     /// Adds a dispatch middleware to the bus through the host builder.
     /// </summary>
     /// <param name="builder">The host builder.</param>

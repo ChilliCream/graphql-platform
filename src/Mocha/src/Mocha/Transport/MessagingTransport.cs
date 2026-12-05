@@ -199,13 +199,20 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
     public abstract bool TryGetDispatchEndpoint(Uri address, [NotNullWhen(true)] out DispatchEndpoint? endpoint);
 
     /// <summary>
-    /// Indicates whether this transport has been started and its receive endpoints are actively consuming messages.
+    /// Indicates whether this transport has been started and runs the receive endpoints that its
+    /// <see cref="RuntimeMode"/> requires.
     /// </summary>
     public bool IsStarted { get; private set; }
 
     /// <summary>
+    /// Gets the runtime mode of the message bus that this transport belongs to.
+    /// </summary>
+    public MessagingRuntimeMode RuntimeMode { get; private set; }
+
+    /// <summary>
     /// Starts the transport by invoking pre-start hooks and starting the reply endpoints, then all other
-    /// receive endpoints. When a pre-start hook or an endpoint fails, the transport is stopped again without
+    /// receive endpoints unless <see cref="RuntimeMode"/> is <see cref="MessagingRuntimeMode.DispatchOnly"/>.
+    /// When a pre-start hook or an endpoint fails, the transport is stopped again without
     /// waiting for running handlers, and the failure is rethrown.
     /// </summary>
     /// <param name="context">The runtime context providing access to services and configuration.</param>
@@ -231,11 +238,14 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
                 }
             }
 
-            foreach (var endpoint in ReceiveEndpoints)
+            if (RuntimeMode == MessagingRuntimeMode.DispatchAndReceive)
             {
-                if (endpoint.Kind != ReceiveEndpointKind.Reply)
+                foreach (var endpoint in ReceiveEndpoints)
                 {
-                    await endpoint.StartAsync(context, cancellationToken);
+                    if (endpoint.Kind != ReceiveEndpointKind.Reply)
+                    {
+                        await endpoint.StartAsync(context, cancellationToken);
+                    }
                 }
             }
         }
