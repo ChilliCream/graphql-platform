@@ -8,7 +8,7 @@ namespace Mocha.Tests;
 public sealed class MessagingRuntimeModeTests
 {
     [Fact]
-    public async Task Options_Should_ExposeSendAndReceive_When_ModeIsNotConfigured()
+    public async Task Options_Should_ExposeDispatchAndReceive_When_ModeIsNotConfigured()
     {
         // arrange
         await using var provider = CreateProvider(new MessageRecorder());
@@ -17,22 +17,22 @@ public sealed class MessagingRuntimeModeTests
         var runtime = provider.GetMessagingRuntime();
 
         // assert
-        Assert.Equal(MessagingRuntimeMode.SendAndReceive, runtime.Options.RuntimeMode);
-        Assert.Equal(MessagingRuntimeMode.SendAndReceive, runtime.Transports.Single().RuntimeMode);
+        Assert.Equal(MessagingRuntimeMode.DispatchAndReceive, runtime.Options.RuntimeMode);
+        Assert.Equal(MessagingRuntimeMode.DispatchAndReceive, runtime.Transports.Single().RuntimeMode);
     }
 
     [Fact]
     public async Task RuntimeMode_Should_SetRuntimeOptions_When_ConfiguredOnHostBuilder()
     {
         // arrange
-        await using var provider = CreateProvider(new MessageRecorder(), MessagingRuntimeMode.SendOnly);
+        await using var provider = CreateProvider(new MessageRecorder(), MessagingRuntimeMode.DispatchOnly);
 
         // act
         var runtime = provider.GetMessagingRuntime();
 
         // assert
-        Assert.Equal(MessagingRuntimeMode.SendOnly, runtime.Options.RuntimeMode);
-        Assert.Equal(MessagingRuntimeMode.SendOnly, runtime.Transports.Single().RuntimeMode);
+        Assert.Equal(MessagingRuntimeMode.DispatchOnly, runtime.Options.RuntimeMode);
+        Assert.Equal(MessagingRuntimeMode.DispatchOnly, runtime.Transports.Single().RuntimeMode);
     }
 
     [Fact]
@@ -40,21 +40,21 @@ public sealed class MessagingRuntimeModeTests
     {
         // arrange
         var services = new ServiceCollection();
-        services.AddMessageBus().AddInMemory().ModifyOptions(o => o.RuntimeMode = MessagingRuntimeMode.SendOnly);
+        services.AddMessageBus().AddInMemory().ModifyOptions(o => o.RuntimeMode = MessagingRuntimeMode.DispatchOnly);
         await using var provider = services.BuildServiceProvider();
 
         // act
         var runtime = provider.GetMessagingRuntime();
 
         // assert
-        Assert.Equal(MessagingRuntimeMode.SendOnly, runtime.Options.RuntimeMode);
+        Assert.Equal(MessagingRuntimeMode.DispatchOnly, runtime.Options.RuntimeMode);
     }
 
     [Fact]
-    public async Task StartAsync_Should_StartOnlyReplyEndpoints_When_ModeIsSendOnly()
+    public async Task StartAsync_Should_StartOnlyReplyEndpoints_When_ModeIsDispatchOnly()
     {
         // arrange
-        await using var provider = CreateProvider(new MessageRecorder(), MessagingRuntimeMode.SendOnly);
+        await using var provider = CreateProvider(new MessageRecorder(), MessagingRuntimeMode.DispatchOnly);
         var runtime = provider.GetMessagingRuntime();
 
         // act
@@ -68,10 +68,10 @@ public sealed class MessagingRuntimeModeTests
     }
 
     [Fact]
-    public async Task StartAsync_Should_StartAllEndpoints_When_ModeIsSendAndReceive()
+    public async Task StartAsync_Should_StartAllEndpoints_When_ModeIsDispatchAndReceive()
     {
         // arrange
-        await using var provider = CreateProvider(new MessageRecorder(), MessagingRuntimeMode.SendAndReceive);
+        await using var provider = CreateProvider(new MessageRecorder(), MessagingRuntimeMode.DispatchAndReceive);
         var runtime = provider.GetMessagingRuntime();
 
         // act
@@ -100,10 +100,10 @@ public sealed class MessagingRuntimeModeTests
     }
 
     [Fact]
-    public async Task StartAsync_Should_StartOnlyReplyEndpoints_When_TransportIsStartedSendOnly()
+    public async Task StartAsync_Should_StartOnlyReplyEndpoints_When_TransportIsStartedDispatchOnly()
     {
         // arrange
-        await using var provider = CreateProvider(new MessageRecorder(), MessagingRuntimeMode.SendOnly);
+        await using var provider = CreateProvider(new MessageRecorder(), MessagingRuntimeMode.DispatchOnly);
         var runtime = provider.GetMessagingRuntime();
         var transport = runtime.Transports.Single();
 
@@ -118,10 +118,10 @@ public sealed class MessagingRuntimeModeTests
     }
 
     [Fact]
-    public async Task SendAsync_Should_LeaveMessageInHandlerQueue_When_ModeIsSendOnly()
+    public async Task SendAsync_Should_LeaveMessageInHandlerQueue_When_ModeIsDispatchOnly()
     {
         // arrange
-        await using var provider = CreateProvider(new MessageRecorder(), MessagingRuntimeMode.SendOnly);
+        await using var provider = CreateProvider(new MessageRecorder(), MessagingRuntimeMode.DispatchOnly);
         var runtime = provider.GetMessagingRuntime();
         await runtime.StartAsync(TestContext.Current.CancellationToken);
         var handlerEndpoint = runtime.Transports.Single().ReceiveEndpoints.Single(e => e.Kind == ReceiveEndpointKind.Default);
@@ -132,7 +132,7 @@ public sealed class MessagingRuntimeModeTests
         timeout.CancelAfter(TimeSpan.FromSeconds(10));
 
         // act
-        await bus.SendAsync(new ProcessPayment { OrderId = "SEND-ONLY-1", Amount = 1m }, CancellationToken.None);
+        await bus.SendAsync(new ProcessPayment { OrderId = "DISPATCH-ONLY-1", Amount = 1m }, CancellationToken.None);
         await using var queued = queue.ConsumeAsync(timeout.Token).GetAsyncEnumerator(timeout.Token);
         await queued.MoveNextAsync();
 
@@ -142,11 +142,11 @@ public sealed class MessagingRuntimeModeTests
     }
 
     [Fact]
-    public async Task SendAsync_Should_InvokeHandler_When_ModeIsSendAndReceive()
+    public async Task SendAsync_Should_InvokeHandler_When_ModeIsDispatchAndReceive()
     {
         // arrange
         var recorder = new MessageRecorder();
-        await using var provider = CreateProvider(recorder, MessagingRuntimeMode.SendAndReceive);
+        await using var provider = CreateProvider(recorder, MessagingRuntimeMode.DispatchAndReceive);
         var runtime = provider.GetMessagingRuntime();
         await runtime.StartAsync(TestContext.Current.CancellationToken);
         using var scope = provider.CreateScope();
@@ -163,10 +163,10 @@ public sealed class MessagingRuntimeModeTests
     }
 
     [Fact]
-    public async Task StopAsync_Should_StopReplyEndpoints_When_ModeIsSendOnly()
+    public async Task StopAsync_Should_StopReplyEndpoints_When_ModeIsDispatchOnly()
     {
         // arrange
-        await using var provider = CreateProvider(new MessageRecorder(), MessagingRuntimeMode.SendOnly);
+        await using var provider = CreateProvider(new MessageRecorder(), MessagingRuntimeMode.DispatchOnly);
         var runtime = provider.GetMessagingRuntime();
         await runtime.StartAsync(TestContext.Current.CancellationToken);
 

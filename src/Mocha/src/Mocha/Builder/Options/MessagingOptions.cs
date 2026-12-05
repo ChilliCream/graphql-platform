@@ -20,7 +20,7 @@ public class MessagingOptions : IReadOnlyMessagingOptions
 
     /// <summary>
     /// Gets or sets the mode the message bus runs in. Defaults to
-    /// <see cref="MessagingRuntimeMode.SendAndReceive"/>.
+    /// <see cref="MessagingRuntimeMode.DispatchAndReceive"/>.
     /// </summary>
-    public MessagingRuntimeMode RuntimeMode { get; set; } = MessagingRuntimeMode.SendAndReceive;
+    public MessagingRuntimeMode RuntimeMode { get; set; } = MessagingRuntimeMode.DispatchAndReceive;
 }

@@ -211,7 +211,7 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
 
     /// <summary>
     /// Starts the transport by invoking pre-start hooks and starting the reply endpoints, then all other
-    /// receive endpoints unless <see cref="RuntimeMode"/> is <see cref="MessagingRuntimeMode.SendOnly"/>.
+    /// receive endpoints unless <see cref="RuntimeMode"/> is <see cref="MessagingRuntimeMode.DispatchOnly"/>.
     /// When a pre-start hook or an endpoint fails, the transport is stopped again without
     /// waiting for running handlers, and the failure is rethrown.
     /// </summary>
@@ -238,7 +238,7 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
                 }
             }
 
-            if (RuntimeMode == MessagingRuntimeMode.SendAndReceive)
+            if (RuntimeMode == MessagingRuntimeMode.DispatchAndReceive)
             {
                 foreach (var endpoint in ReceiveEndpoints)
                 {

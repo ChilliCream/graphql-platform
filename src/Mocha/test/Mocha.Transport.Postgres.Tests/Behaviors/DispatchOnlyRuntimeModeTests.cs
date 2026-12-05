@@ -4,27 +4,27 @@ using Mocha.Transport.Postgres.Tests.Helpers;
 namespace Mocha.Transport.Postgres.Tests.Behaviors;
 
 [Collection("Postgres")]
-public class SendOnlyRuntimeModeTests
+public class DispatchOnlyRuntimeModeTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(30);
     private readonly PostgresFixture _fixture;
 
-    public SendOnlyRuntimeModeTests(PostgresFixture fixture)
+    public DispatchOnlyRuntimeModeTests(PostgresFixture fixture)
     {
         _fixture = fixture;
     }
 
     [Fact]
-    public async Task RequestAsync_Should_ReturnResponse_When_RequesterIsSendOnly()
+    public async Task RequestAsync_Should_ReturnResponse_When_RequesterIsDispatchOnly()
     {
         // arrange
-        var sendOnlyRecorder = new MessageRecorder();
+        var dispatchOnlyRecorder = new MessageRecorder();
         var serviceRecorder = new MessageRecorder();
         await using var db = await _fixture.CreateDatabaseAsync();
-        await using var service = await CreateBusAsync(db, serviceRecorder, MessagingRuntimeMode.SendAndReceive);
-        await using var sendOnly = await CreateBusAsync(db, sendOnlyRecorder, MessagingRuntimeMode.SendOnly);
+        await using var service = await CreateBusAsync(db, serviceRecorder, MessagingRuntimeMode.DispatchAndReceive);
+        await using var dispatchOnly = await CreateBusAsync(db, dispatchOnlyRecorder, MessagingRuntimeMode.DispatchOnly);
 
-        using var scope = sendOnly.Provider.CreateScope();
+        using var scope = dispatchOnly.Provider.CreateScope();
         var messageBus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
         // act
@@ -34,44 +34,44 @@ public class SendOnlyRuntimeModeTests
         Assert.Equal("ORD-1", response.OrderId);
         Assert.Equal("Shipped", response.Status);
         Assert.IsType<GetOrderStatus>(Assert.Single(serviceRecorder.Messages));
-        Assert.Equal([ReceiveEndpointKind.Reply], sendOnly.GetStartedEndpointKinds());
+        Assert.Equal([ReceiveEndpointKind.Reply], dispatchOnly.GetStartedEndpointKinds());
     }
 
     [Fact]
-    public async Task SendAsync_Should_LeaveMessageInQueue_When_OnlySendOnlyHostDeclaresQueue()
+    public async Task SendAsync_Should_LeaveMessageInQueue_When_OnlyDispatchOnlyHostDeclaresQueue()
     {
         // arrange
-        var sendOnlyRecorder = new MessageRecorder();
+        var dispatchOnlyRecorder = new MessageRecorder();
         var serviceRecorder = new MessageRecorder();
         await using var db = await _fixture.CreateDatabaseAsync();
-        await using var sendOnly = await CreateBusAsync(db, sendOnlyRecorder, MessagingRuntimeMode.SendOnly);
+        await using var dispatchOnly = await CreateBusAsync(db, dispatchOnlyRecorder, MessagingRuntimeMode.DispatchOnly);
 
-        using var scope = sendOnly.Provider.CreateScope();
+        using var scope = dispatchOnly.Provider.CreateScope();
         var messageBus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
         // act
         await messageBus.SendAsync(new ProcessPayment { OrderId = "ORD-1", Amount = 99.99m }, CancellationToken.None);
-        await using var service = await CreateBusAsync(db, serviceRecorder, MessagingRuntimeMode.SendAndReceive);
+        await using var service = await CreateBusAsync(db, serviceRecorder, MessagingRuntimeMode.DispatchAndReceive);
         var handledByService = await serviceRecorder.WaitAsync(s_timeout);
 
         // assert
         Assert.True(handledByService);
         var payment = Assert.IsType<ProcessPayment>(Assert.Single(serviceRecorder.Messages));
         Assert.Equal("ORD-1", payment.OrderId);
-        Assert.Equal([ReceiveEndpointKind.Reply], sendOnly.GetStartedEndpointKinds());
+        Assert.Equal([ReceiveEndpointKind.Reply], dispatchOnly.GetStartedEndpointKinds());
     }
 
     [Fact]
-    public async Task PublishAsync_Should_DeliverToOtherService_When_PublisherIsSendOnly()
+    public async Task PublishAsync_Should_DeliverToOtherService_When_PublisherIsDispatchOnly()
     {
         // arrange
-        var sendOnlyRecorder = new MessageRecorder();
+        var dispatchOnlyRecorder = new MessageRecorder();
         var serviceRecorder = new MessageRecorder();
         await using var db = await _fixture.CreateDatabaseAsync();
-        await using var service = await CreateBusAsync(db, serviceRecorder, MessagingRuntimeMode.SendAndReceive);
-        await using var sendOnly = await CreateBusAsync(db, sendOnlyRecorder, MessagingRuntimeMode.SendOnly);
+        await using var service = await CreateBusAsync(db, serviceRecorder, MessagingRuntimeMode.DispatchAndReceive);
+        await using var dispatchOnly = await CreateBusAsync(db, dispatchOnlyRecorder, MessagingRuntimeMode.DispatchOnly);
 
-        using var scope = sendOnly.Provider.CreateScope();
+        using var scope = dispatchOnly.Provider.CreateScope();
         var messageBus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
         // act
@@ -82,11 +82,11 @@ public class SendOnlyRuntimeModeTests
         Assert.True(handledByService);
         var order = Assert.IsType<OrderCreated>(Assert.Single(serviceRecorder.Messages));
         Assert.Equal("ORD-1", order.OrderId);
-        Assert.Equal([ReceiveEndpointKind.Reply], sendOnly.GetStartedEndpointKinds());
+        Assert.Equal([ReceiveEndpointKind.Reply], dispatchOnly.GetStartedEndpointKinds());
     }
 
     [Fact]
-    public async Task StopAsync_Should_KeepSharedAutoDeleteQueue_When_SendOnlyHostStops()
+    public async Task StopAsync_Should_KeepSharedAutoDeleteQueue_When_DispatchOnlyHostStops()
     {
         // arrange
         var serviceRecorder = new MessageRecorder();
@@ -94,9 +94,9 @@ public class SendOnlyRuntimeModeTests
         await using var service = await CreateSharedQueueBusAsync(
             db,
             serviceRecorder,
-            MessagingRuntimeMode.SendAndReceive);
-        var sendOnly = await CreateSharedQueueBusAsync(db, new MessageRecorder(), MessagingRuntimeMode.SendOnly);
-        await sendOnly.DisposeAsync();
+            MessagingRuntimeMode.DispatchAndReceive);
+        var dispatchOnly = await CreateSharedQueueBusAsync(db, new MessageRecorder(), MessagingRuntimeMode.DispatchOnly);
+        await dispatchOnly.DisposeAsync();
 
         using var scope = service.Provider.CreateScope();
         var messageBus = scope.ServiceProvider.GetRequiredService<IMessageBus>();

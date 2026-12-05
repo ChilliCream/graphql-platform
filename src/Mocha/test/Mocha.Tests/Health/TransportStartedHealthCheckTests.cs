@@ -65,10 +65,10 @@ public sealed class TransportStartedHealthCheckTests
     }
 
     [Fact]
-    public async Task CheckAsync_Should_ReportNothing_When_SendOnlyTransportRunsOnlyReplyEndpoints()
+    public async Task CheckAsync_Should_ReportNothing_When_DispatchOnlyTransportRunsOnlyReplyEndpoints()
     {
         // arrange
-        await using var provider = CreateBusWithHandler(MessagingRuntimeMode.SendOnly);
+        await using var provider = CreateBusWithHandler(MessagingRuntimeMode.DispatchOnly);
         var runtime = provider.GetMessagingRuntime();
         await runtime.StartAsync(TestContext.Current.CancellationToken);
         var check = Assert.Single(runtime.Services.GetServices<IMessageBusHealthCheck>());
@@ -83,10 +83,10 @@ public sealed class TransportStartedHealthCheckTests
     }
 
     [Fact]
-    public async Task CheckAsync_Should_ReportEndpoint_When_SendOnlyReplyEndpointIsStopped()
+    public async Task CheckAsync_Should_ReportEndpoint_When_DispatchOnlyReplyEndpointIsStopped()
     {
         // arrange
-        await using var provider = CreateBusWithHandler(MessagingRuntimeMode.SendOnly);
+        await using var provider = CreateBusWithHandler(MessagingRuntimeMode.DispatchOnly);
         var runtime = provider.GetMessagingRuntime();
         await runtime.StartAsync(TestContext.Current.CancellationToken);
         var endpoint = runtime.Transports.Single().ReplyReceiveEndpoint!;
@@ -108,10 +108,10 @@ public sealed class TransportStartedHealthCheckTests
     }
 
     [Fact]
-    public async Task CheckAsync_Should_ReportEndpoint_When_SendAndReceiveEndpointIsStopped()
+    public async Task CheckAsync_Should_ReportEndpoint_When_DispatchAndReceiveEndpointIsStopped()
     {
         // arrange
-        await using var provider = CreateBusWithHandler(MessagingRuntimeMode.SendAndReceive);
+        await using var provider = CreateBusWithHandler(MessagingRuntimeMode.DispatchAndReceive);
         var runtime = provider.GetMessagingRuntime();
         await runtime.StartAsync(TestContext.Current.CancellationToken);
         var endpoint = runtime.Transports.Single().ReceiveEndpoints.Single(e => e.Kind == ReceiveEndpointKind.Default);

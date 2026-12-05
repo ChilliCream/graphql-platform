@@ -60,10 +60,10 @@ public sealed class MessagingRuntimeHostedServiceTests
     }
 
     [Fact]
-    public async Task StartAsync_Should_StartOnlyReplyEndpoints_When_ModeIsSendOnly()
+    public async Task StartAsync_Should_StartOnlyReplyEndpoints_When_ModeIsDispatchOnly()
     {
         // arrange
-        await using var provider = CreateProvider(MessagingRuntimeMode.SendOnly);
+        await using var provider = CreateProvider(MessagingRuntimeMode.DispatchOnly);
         var runtime = provider.GetMessagingRuntime();
 
         // act
@@ -82,10 +82,10 @@ public sealed class MessagingRuntimeHostedServiceTests
     }
 
     [Fact]
-    public async Task StopAsync_Should_StopAllEndpoints_When_ModeIsSendOnly()
+    public async Task StopAsync_Should_StopAllEndpoints_When_ModeIsDispatchOnly()
     {
         // arrange
-        await using var provider = CreateProvider(MessagingRuntimeMode.SendOnly);
+        await using var provider = CreateProvider(MessagingRuntimeMode.DispatchOnly);
         var runtime = provider.GetMessagingRuntime();
         var hostedService = GetHostedService(provider);
         await hostedService.StartAsync(TestContext.Current.CancellationToken);
@@ -101,7 +101,7 @@ public sealed class MessagingRuntimeHostedServiceTests
             endpoint => Assert.False(endpoint.IsStarted));
     }
 
-    private static ServiceProvider CreateProvider(MessagingRuntimeMode mode = MessagingRuntimeMode.SendAndReceive)
+    private static ServiceProvider CreateProvider(MessagingRuntimeMode mode = MessagingRuntimeMode.DispatchAndReceive)
         => new ServiceCollection()
             .AddMessageBus()
             .RuntimeMode(mode)

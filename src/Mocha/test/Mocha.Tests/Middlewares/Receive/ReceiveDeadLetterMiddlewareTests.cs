@@ -748,7 +748,7 @@ public sealed class ReceiveDeadLetterMiddlewareTests : ReceiveMiddlewareTestBase
     private sealed class StubMessagingOptions : IReadOnlyMessagingOptions
     {
         public MessageContentType DefaultContentType => new("application/json");
-        public MessagingRuntimeMode RuntimeMode => MessagingRuntimeMode.SendAndReceive;
+        public MessagingRuntimeMode RuntimeMode => MessagingRuntimeMode.DispatchAndReceive;
         public bool IsAotCompatible => false;
     }
 

@@ -422,7 +422,7 @@ public sealed class PostgresMessagingTransport : MessagingTransport
 
     private PostgresConsumerManager? GetQueueOwner(PostgresQueue queue)
     {
-        if (RuntimeMode != MessagingRuntimeMode.SendOnly)
+        if (RuntimeMode != MessagingRuntimeMode.DispatchOnly)
         {
             return ConsumerManager;
         }
