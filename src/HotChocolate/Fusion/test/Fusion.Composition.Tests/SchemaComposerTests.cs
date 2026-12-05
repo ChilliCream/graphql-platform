@@ -289,6 +289,113 @@ public sealed class SchemaComposerTests
     }
 
     [Fact]
+    public void Compose_Should_Succeed_When_FlatRequireReadsAnExternalFieldAndUnreferencedDefinitionsAreKept()
+    {
+        // arrange
+        var log = new CompositionLog();
+        var options = new SchemaComposerOptions
+        {
+            Merger = { RemoveUnreferencedDefinitions = false }
+        };
+        var composer = new SchemaComposer(
+            [
+                new SourceSchemaText(
+                    "Products",
+                    """
+                    type Query {
+                      productById(id: ID!): Product @lookup
+                    }
+
+                    type Product @key(fields: "id") {
+                      id: ID!
+                      name: String
+                      weight: Int
+                    }
+                    """),
+                new SourceSchemaText(
+                    "Shipping",
+                    """
+                    type Query {
+                      productById(id: ID!): Product @lookup @internal
+                    }
+
+                    type Product @key(fields: "id") {
+                      id: ID!
+                      weight: Int @external
+                      shippingCost(weight: Int @require(field: "weight")): Float
+                    }
+                    """)
+            ],
+            options,
+            log);
+
+        // act
+        var result = composer.Compose();
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Assert.Empty(log.Select(e => $"{e.Code}: {e.Message}"));
+    }
+
+    [Fact]
+    public void Compose_Should_ReportExternalUnused_When_NothingReferencesTheExternalFieldAndUnreferencedDefinitionsAreKept()
+    {
+        // arrange
+        var log = new CompositionLog();
+        var options = new SchemaComposerOptions
+        {
+            Merger = { RemoveUnreferencedDefinitions = false }
+        };
+        var composer = new SchemaComposer(
+            [
+                new SourceSchemaText(
+                    "Products",
+                    """
+                    type Query {
+                      productById(id: ID!): Product @lookup
+                    }
+
+                    type Product @key(fields: "id") {
+                      id: ID!
+                      name: String
+                      weight: Int
+                    }
+                    """),
+                new SourceSchemaText(
+                    "Reviews",
+                    """
+                    type Query {
+                      reviewById(id: ID!): Review @lookup
+                      productById(id: ID!): Product @lookup @internal
+                    }
+
+                    type Review @key(fields: "id") {
+                      id: ID!
+                      product: Product
+                    }
+
+                    type Product @key(fields: "id") {
+                      id: ID!
+                      name: String @external
+                    }
+                    """)
+            ],
+            options,
+            log);
+
+        // act
+        var result = composer.Compose();
+
+        // assert
+        Assert.True(result.IsFailure);
+        Assert.Equal(
+            [
+                "EXTERNAL_UNUSED: The external field 'Product.name' in schema 'Reviews' is not referenced by a @provides directive in the schema."
+            ],
+            log.Select(e => $"{e.Code}: {e.Message}"));
+    }
+
+    [Fact]
     public void Compose_Should_Fail_When_GlobalObjectIdentificationIsDisabledForSourceSchemaNodeResolution()
     {
         // arrange
