@@ -11,8 +11,22 @@ namespace Mocha.EntityFrameworkCore;
 /// </summary>
 internal sealed class DbContextOutboxState : IResettableService, IDisposable
 {
+    /// <summary>
+    /// The <see cref="Transaction"/> that <see cref="_systemTransactionId"/> was computed for. <c>null</c> means
+    /// no identifier is cached.
+    /// </summary>
     private Transaction? _systemTransaction;
+
+    /// <summary>
+    /// The cached identifier of <see cref="_systemTransaction"/>, so that it is computed once for all messages
+    /// the context writes in that transaction.
+    /// </summary>
     private Guid _systemTransactionId;
+
+    /// <summary>
+    /// The identifier shared by the outbox messages of the save in progress. <c>null</c> means no save is in
+    /// progress or the save has not written an outbox message yet.
+    /// </summary>
     private Guid? _saveTransactionId;
 
     /// <summary>
