@@ -627,6 +627,92 @@ public class VariableCoercionHelperTests : FusionTestBase
         Assert.Equal("123456789012345678901234567890", large.Value);
     }
 
+    [Theory]
+    [InlineData("1.0", "1")]
+    [InlineData("1e0", "1")]
+    [InlineData("-0.0", "0")]
+    public void TryCoerceVariableValues_Should_CoerceToInt_When_IntValueHasIntegralFraction(
+        string json,
+        string expected)
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query {
+              field(value: Int): String
+            }
+            """);
+        var variableDefinitions = new List<VariableDefinitionNode>
+        {
+            CreateVariableDefinition("value", new NamedTypeNode("Int"))
+        };
+        using var variableValues = JsonDocument.Parse("{\"value\": " + json + "}");
+
+        // act
+        var success = VariableCoercionHelper.TryCoerceVariableValues(
+            new MockFeatureProvider(),
+            schema,
+            variableDefinitions,
+            variableValues.RootElement,
+            ignoreAdditionalInputFields: false,
+            out var coercedVariableValues,
+            out var error);
+
+        // assert
+        Assert.True(success, error?.Message);
+        Assert.Null(error);
+        Assert.NotNull(coercedVariableValues);
+
+        var value = Assert.IsType<IntValueNode>(coercedVariableValues["value"].Value);
+        Assert.Equal(expected, value.Value);
+    }
+
+    [Fact]
+    public void TryCoerceVariableValues_Should_Fail_When_IntValueHasNonIntegralFraction()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query {
+              field(value: Int): String
+            }
+            """);
+        var variableDefinitions = new List<VariableDefinitionNode>
+        {
+            CreateVariableDefinition("value", new NamedTypeNode("Int"))
+        };
+        using var variableValues = JsonDocument.Parse("""{"value": 1.5}""");
+
+        // act
+        var success = VariableCoercionHelper.TryCoerceVariableValues(
+            new MockFeatureProvider(),
+            schema,
+            variableDefinitions,
+            variableValues.RootElement,
+            ignoreAdditionalInputFields: false,
+            out var coercedVariableValues,
+            out var error);
+
+        // assert
+        Assert.False(success);
+        Assert.Null(coercedVariableValues);
+        Assert.NotNull(error);
+
+        new[] { error.WithException(null) }
+            .ToList()
+            .MatchInlineSnapshot(
+                """
+                "errors": [
+                  {
+                    "message": "The value `1.5` is not a valid value for the scalar type `Int`.",
+                    "extensions": {
+                      "variable": "value"
+                    }
+                  }
+                ]
+                """);
+    }
+
     [Fact]
     public void TryCoerceVariableValues_Should_SkipUndefinedFields_When_AdditionalInputFieldsAreIgnored()
     {
