@@ -68,9 +68,9 @@ public sealed class TransportStartedHealthCheckTests
     public async Task CheckAsync_Should_ReportNothing_When_SendOnlyTransportRunsOnlyReplyEndpoints()
     {
         // arrange
-        await using var provider = CreateBusWithHandler();
-        var runtime = (MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>();
-        await runtime.StartAsync(MessagingRuntimeMode.SendOnly, TestContext.Current.CancellationToken);
+        await using var provider = CreateBusWithHandler(MessagingRuntimeMode.SendOnly);
+        var runtime = provider.GetMessagingRuntime();
+        await runtime.StartAsync(TestContext.Current.CancellationToken);
         var check = Assert.Single(runtime.Services.GetServices<IMessageBusHealthCheck>());
         var context = new MessageBusHealthContext();
 
@@ -86,9 +86,9 @@ public sealed class TransportStartedHealthCheckTests
     public async Task CheckAsync_Should_ReportEndpoint_When_SendOnlyReplyEndpointIsStopped()
     {
         // arrange
-        await using var provider = CreateBusWithHandler();
-        var runtime = (MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>();
-        await runtime.StartAsync(MessagingRuntimeMode.SendOnly, TestContext.Current.CancellationToken);
+        await using var provider = CreateBusWithHandler(MessagingRuntimeMode.SendOnly);
+        var runtime = provider.GetMessagingRuntime();
+        await runtime.StartAsync(TestContext.Current.CancellationToken);
         var endpoint = runtime.Transports.Single().ReplyReceiveEndpoint!;
         await endpoint.StopAsync(runtime, TestContext.Current.CancellationToken);
         var check = Assert.Single(runtime.Services.GetServices<IMessageBusHealthCheck>());
@@ -111,9 +111,9 @@ public sealed class TransportStartedHealthCheckTests
     public async Task CheckAsync_Should_ReportEndpoint_When_SendAndReceiveEndpointIsStopped()
     {
         // arrange
-        await using var provider = CreateBusWithHandler();
-        var runtime = (MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>();
-        await runtime.StartAsync(MessagingRuntimeMode.SendAndReceive, TestContext.Current.CancellationToken);
+        await using var provider = CreateBusWithHandler(MessagingRuntimeMode.SendAndReceive);
+        var runtime = provider.GetMessagingRuntime();
+        await runtime.StartAsync(TestContext.Current.CancellationToken);
         var endpoint = runtime.Transports.Single().ReceiveEndpoints.Single(e => e.Kind == ReceiveEndpointKind.Default);
         await endpoint.StopAsync(runtime, TestContext.Current.CancellationToken);
         var check = Assert.Single(runtime.Services.GetServices<IMessageBusHealthCheck>());
@@ -132,11 +132,15 @@ public sealed class TransportStartedHealthCheckTests
             context.Failures);
     }
 
-    private static ServiceProvider CreateBusWithHandler()
+    private static ServiceProvider CreateBusWithHandler(MessagingRuntimeMode mode)
     {
         var services = new ServiceCollection();
         services.AddSingleton(new MessageRecorder());
-        services.AddMessageBus().AddRequestHandler<ProcessPaymentHandler>().AddInMemory(t => t.Name("orders"));
+        services
+            .AddMessageBus()
+            .RuntimeMode(mode)
+            .AddRequestHandler<ProcessPaymentHandler>()
+            .AddInMemory(t => t.Name("orders"));
         return services.BuildServiceProvider();
     }
 

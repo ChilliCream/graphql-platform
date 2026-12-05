@@ -52,7 +52,6 @@ public static class MessageBusServiceCollectionExtensions
             return builder.Build(x);
         });
 
-        services.AddOptions<MessageBusHostOptions>();
         services.AddSingleton<IHostedService, MessagingRuntimeHostedService>();
 
         return new MessageBusHostBuilder(services, string.Empty);

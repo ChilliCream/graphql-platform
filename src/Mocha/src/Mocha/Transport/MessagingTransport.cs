@@ -205,43 +205,26 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
     public bool IsStarted { get; private set; }
 
     /// <summary>
-    /// Gets the mode the transport is started or starting in. The default is
-    /// <see cref="MessagingRuntimeMode.SendAndReceive"/>, and a failed start restores the previous value.
+    /// Gets the runtime mode of the message bus that this transport belongs to.
     /// </summary>
     public MessagingRuntimeMode RuntimeMode { get; private set; }
 
     /// <summary>
     /// Starts the transport by invoking pre-start hooks and starting the reply endpoints, then all other
-    /// receive endpoints. When a pre-start hook or an endpoint fails, the transport is stopped again without
+    /// receive endpoints unless <see cref="RuntimeMode"/> is <see cref="MessagingRuntimeMode.SendOnly"/>.
+    /// When a pre-start hook or an endpoint fails, the transport is stopped again without
     /// waiting for running handlers, and the failure is rethrown.
     /// </summary>
     /// <param name="context">The runtime context providing access to services and configuration.</param>
     /// <param name="cancellationToken">A token to cancel the startup sequence.</param>
     /// <exception cref="InvalidOperationException">Thrown if the transport is already started or not initialized.</exception>
-    public ValueTask StartAsync(IMessagingRuntimeContext context, CancellationToken cancellationToken)
-        => StartAsync(context, MessagingRuntimeMode.SendAndReceive, cancellationToken);
-
-    /// <summary>
-    /// Starts the transport in the given mode, which determines the receive endpoints that are started.
-    /// When a pre-start hook or an endpoint fails, the transport is stopped again and the failure is rethrown.
-    /// </summary>
-    /// <param name="context">The runtime context providing access to services and configuration.</param>
-    /// <param name="mode">The mode to start the transport with.</param>
-    /// <param name="cancellationToken">A token to cancel the startup sequence.</param>
-    /// <exception cref="InvalidOperationException">Thrown if the transport is already started or not initialized.</exception>
-    public async ValueTask StartAsync(
-        IMessagingRuntimeContext context,
-        MessagingRuntimeMode mode,
-        CancellationToken cancellationToken)
+    public async ValueTask StartAsync(IMessagingRuntimeContext context, CancellationToken cancellationToken)
     {
         AssertInitialized();
         if (IsStarted)
         {
             throw ThrowHelper.TransportAlreadyStarted();
         }
-
-        var previousMode = RuntimeMode;
-        RuntimeMode = mode;
 
         try
         {
@@ -255,7 +238,7 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
                 }
             }
 
-            if (mode == MessagingRuntimeMode.SendAndReceive)
+            if (RuntimeMode == MessagingRuntimeMode.SendAndReceive)
             {
                 foreach (var endpoint in ReceiveEndpoints)
                 {
@@ -270,7 +253,6 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
         {
             // A failure while stopping is dropped, so that the caller sees why the start failed.
             await StopCoreAsync(context, new CancellationToken(canceled: true));
-            RuntimeMode = previousMode;
             throw;
         }
 

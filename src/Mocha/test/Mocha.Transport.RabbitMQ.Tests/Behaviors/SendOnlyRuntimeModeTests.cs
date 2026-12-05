@@ -112,7 +112,8 @@ public class SendOnlyRuntimeModeTests
             .AddRequestHandler<ProcessPaymentHandler>()
             .AddEventHandler<OrderCreatedHandler>()
             .AddRabbitMQ()
-            .BuildTestBusAsync(mode);
+            .RuntimeMode(mode)
+            .BuildTestBusAsync();
 
     public sealed class GetOrderStatusHandler(MessageRecorder recorder)
         : IEventRequestHandler<GetOrderStatus, OrderStatusResponse>

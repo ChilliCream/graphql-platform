@@ -12,7 +12,7 @@ namespace Mocha;
 /// <remarks>
 /// Created once during host startup and shared across all bus operations for the lifetime of the host.
 /// Starting the runtime starts all registered transports in sequence, and each transport starts the
-/// receive endpoints that its <see cref="MessagingRuntimeMode"/> requires.
+/// receive endpoints that <see cref="IReadOnlyMessagingOptions.RuntimeMode"/> requires.
 /// </remarks>
 /// <param name="services">The root service provider for the messaging host.</param>
 /// <param name="options">Read-only messaging configuration options.</param>
@@ -124,31 +124,12 @@ public sealed class MessagingRuntime(
     public bool IsStarted { get; private set; }
 
     /// <summary>
-    /// Gets the mode the runtime was started with. The default is <see cref="MessagingRuntimeMode.SendAndReceive"/>.
-    /// </summary>
-    public MessagingRuntimeMode Mode { get; private set; }
-
-    /// <summary>
-    /// Starts all registered transports in <see cref="MessagingRuntimeMode.SendAndReceive"/> mode, enabling
-    /// message consumption.
+    /// Starts all registered transports and the receive endpoints that <see cref="IReadOnlyMessagingOptions.RuntimeMode"/>
+    /// requires, enabling message consumption.
     /// </summary>
     /// <param name="cancellationToken">A token to cancel the startup sequence.</param>
-    /// <exception cref="InvalidOperationException">
-    /// Thrown if the runtime has been stopped, or is already started in a different mode.
-    /// </exception>
-    public ValueTask StartAsync(CancellationToken cancellationToken)
-        => StartAsync(MessagingRuntimeMode.SendAndReceive, cancellationToken);
-
-    /// <summary>
-    /// Starts all registered transports in the given mode. Starting a runtime that is already started in the
-    /// same mode has no effect.
-    /// </summary>
-    /// <param name="mode">The mode to start the transports with.</param>
-    /// <param name="cancellationToken">A token to cancel the startup sequence.</param>
-    /// <exception cref="InvalidOperationException">
-    /// Thrown if the runtime has been stopped, or is already started in a different mode.
-    /// </exception>
-    public async ValueTask StartAsync(MessagingRuntimeMode mode, CancellationToken cancellationToken)
+    /// <exception cref="InvalidOperationException">Thrown if the runtime has been stopped.</exception>
+    public async ValueTask StartAsync(CancellationToken cancellationToken)
     {
         if (_stopped)
         {
@@ -157,20 +138,14 @@ public sealed class MessagingRuntime(
 
         if (IsStarted)
         {
-            if (mode != Mode)
-            {
-                throw ThrowHelper.RuntimeAlreadyStartedInDifferentMode(Mode, mode);
-            }
-
             return;
         }
 
         foreach (var transport in transports)
         {
-            await transport.StartAsync(this, mode, cancellationToken);
+            await transport.StartAsync(this, cancellationToken);
         }
 
-        Mode = mode;
         IsStarted = true;
     }
 

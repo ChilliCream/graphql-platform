@@ -36,16 +36,13 @@ public sealed class TestBus(ServiceProvider provider, MessagingRuntime runtime) 
 
 internal static class MessageBusHostBuilderTestExtensions
 {
-    public static Task<TestBus> BuildTestBusAsync(this IMessageBusHostBuilder builder)
-        => builder.BuildTestBusAsync(MessagingRuntimeMode.SendAndReceive);
-
-    public static async Task<TestBus> BuildTestBusAsync(this IMessageBusHostBuilder builder, MessagingRuntimeMode mode)
+    public static async Task<TestBus> BuildTestBusAsync(this IMessageBusHostBuilder builder)
     {
         var provider = builder.Services.BuildServiceProvider();
         var runtime = (MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>();
         try
         {
-            await runtime.StartAsync(mode, TestContext.Current.CancellationToken);
+            await runtime.StartAsync(TestContext.Current.CancellationToken);
             return new TestBus(provider, runtime);
         }
         catch

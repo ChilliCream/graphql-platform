@@ -124,7 +124,8 @@ public class SendOnlyRuntimeModeTests
                 t.ConnectionString(db.ConnectionString);
                 t.Endpoint("shared-orders").Handler<OrderCreatedHandler>().Temporary();
             })
-            .BuildTestBusAsync(mode);
+            .RuntimeMode(mode)
+            .BuildTestBusAsync();
 
     private static Task<TestBus> CreateBusAsync(
         DatabaseContext db,
@@ -137,7 +138,8 @@ public class SendOnlyRuntimeModeTests
             .AddRequestHandler<ProcessPaymentHandler>()
             .AddEventHandler<OrderCreatedHandler>()
             .AddPostgres(t => t.ConnectionString(db.ConnectionString))
-            .BuildTestBusAsync(mode);
+            .RuntimeMode(mode)
+            .BuildTestBusAsync();
 
     public sealed class GetOrderStatusHandler(MessageRecorder recorder)
         : IEventRequestHandler<GetOrderStatus, OrderStatusResponse>

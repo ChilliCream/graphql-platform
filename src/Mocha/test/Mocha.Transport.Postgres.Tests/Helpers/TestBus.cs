@@ -33,14 +33,11 @@ public sealed class TestBus(ServiceProvider provider, MessagingRuntime runtime) 
 
 internal static class PostgresTestBusExtensions
 {
-    public static Task<TestBus> BuildTestBusAsync(this IMessageBusHostBuilder builder)
-        => builder.BuildTestBusAsync(MessagingRuntimeMode.SendAndReceive);
-
-    public static async Task<TestBus> BuildTestBusAsync(this IMessageBusHostBuilder builder, MessagingRuntimeMode mode)
+    public static async Task<TestBus> BuildTestBusAsync(this IMessageBusHostBuilder builder)
     {
         var provider = builder.Services.BuildServiceProvider();
         var runtime = (MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>();
-        await runtime.StartAsync(mode, CancellationToken.None);
+        await runtime.StartAsync(CancellationToken.None);
         return new TestBus(provider, runtime);
     }
 }

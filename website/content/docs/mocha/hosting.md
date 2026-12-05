@@ -112,26 +112,26 @@ The liveness endpoint runs only checks registered with the `"live"` tag. With no
 
 A send-only host can send and publish messages and receive the replies to its own requests. It does not consume from the queues it declares, so it does not compete with other instances of the service for their messages. This suits a command-line tool built on a service's host configuration.
 
-Set the mode on the built host before it starts:
+Set the mode while configuring the message bus:
 
 ```csharp
 using Mocha;
 
-var host = CreateHostBuilder(args).Build();
-
-if (args.Contains("--run-command"))
-{
-    host.SetMessagingRuntimeMode(MessagingRuntimeMode.SendOnly);
-}
-
-await host.RunAsync();
+builder.Services
+    .AddMessageBus()
+    .RuntimeMode(MessagingRuntimeMode.SendOnly);
 ```
 
-Alternatively, set `MessageBusHostOptions.RuntimeMode` while configuring services:
+To choose the mode from a condition, evaluate it while configuring services:
 
 ```csharp
-builder.Services.Configure<MessageBusHostOptions>(options =>
-    options.RuntimeMode = MessagingRuntimeMode.SendOnly);
+var mode = args.Contains("--run-command")
+    ? MessagingRuntimeMode.SendOnly
+    : MessagingRuntimeMode.SendAndReceive;
+
+builder.Services
+    .AddMessageBus()
+    .RuntimeMode(mode);
 ```
 
 In `SendOnly` mode:
@@ -143,7 +143,7 @@ In `SendOnly` mode:
 - The transport health check does not report the stopped receive endpoints as unhealthy.
 - The bus health check from `Mocha.Hosting` sends a `HealthRequest` that a consuming instance must answer. On a send-only host the response comes from another instance, or the check times out when no instance consumes the request. Do not map it on send-only hosts.
 
-The runtime reads the mode when the host starts. `SetMessagingRuntimeMode` throws an `InvalidOperationException` once the message bus has started, and changing `MessageBusHostOptions.RuntimeMode` after that has no effect.
+The mode is fixed when the message bus is built. The default is `SendAndReceive`.
 
 # Next steps
 

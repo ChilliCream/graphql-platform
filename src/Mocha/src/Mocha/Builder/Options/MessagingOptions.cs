@@ -17,4 +17,10 @@ public class MessagingOptions : IReadOnlyMessagingOptions
     /// falling back to reflection-based serialization. Defaults to <c>false</c>.
     /// </summary>
     public bool IsAotCompatible { get; set; }
+
+    /// <summary>
+    /// Gets or sets the mode the message bus runs in. Defaults to
+    /// <see cref="MessagingRuntimeMode.SendAndReceive"/>.
+    /// </summary>
+    public MessagingRuntimeMode RuntimeMode { get; set; } = MessagingRuntimeMode.SendAndReceive;
 }
