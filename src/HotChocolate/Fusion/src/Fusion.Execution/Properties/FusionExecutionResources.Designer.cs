@@ -153,6 +153,42 @@ namespace HotChocolate.Fusion.Properties {
             }
         }
 
+        internal static string HttpSourceSchemaClient_RepeatedVariableIndex {
+            get {
+                return ResourceManager.GetString("HttpSourceSchemaClient_RepeatedVariableIndex", resourceCulture);
+            }
+        }
+
+        internal static string HttpSourceSchemaClient_RepeatedRequestIndex {
+            get {
+                return ResourceManager.GetString("HttpSourceSchemaClient_RepeatedRequestIndex", resourceCulture);
+            }
+        }
+
+        internal static string HttpSourceSchemaClient_UnansweredVariableIndex {
+            get {
+                return ResourceManager.GetString("HttpSourceSchemaClient_UnansweredVariableIndex", resourceCulture);
+            }
+        }
+
+        internal static string HttpSourceSchemaClient_UnansweredRequestIndex {
+            get {
+                return ResourceManager.GetString("HttpSourceSchemaClient_UnansweredRequestIndex", resourceCulture);
+            }
+        }
+
+        internal static string HttpSourceSchemaClient_MissingVariableIndex {
+            get {
+                return ResourceManager.GetString("HttpSourceSchemaClient_MissingVariableIndex", resourceCulture);
+            }
+        }
+
+        internal static string HttpSourceSchemaClient_MissingRequestIndex {
+            get {
+                return ResourceManager.GetString("HttpSourceSchemaClient_MissingRequestIndex", resourceCulture);
+            }
+        }
+
         internal static string HttpSourceSchemaClient_NoResultForNode {
             get {
                 return ResourceManager.GetString("HttpSourceSchemaClient_NoResultForNode", resourceCulture);
