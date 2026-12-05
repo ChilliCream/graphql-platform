@@ -742,6 +742,7 @@ public sealed class ReceiveDeadLetterMiddlewareTests : ReceiveMiddlewareTestBase
     private sealed class StubTransportOptions : IReadOnlyTransportOptions
     {
         public MessageContentType? DefaultContentType => null;
+        public MessagingRuntimeMode? RuntimeMode => null;
         public IReadOnlyTransportCircuitBreakerOptions CircuitBreaker => null!;
     }
 

@@ -29,7 +29,8 @@ public abstract partial class MessagingTransport
         Conventions = new ConventionRegistry(context.Conventions.Concat(Configuration.Conventions));
         Options = Configuration.Options;
         BindMode = Configuration.BindMode;
-        RuntimeMode = context.Services.GetRequiredService<IReadOnlyMessagingOptions>().RuntimeMode;
+        RuntimeMode = Options.RuntimeMode
+            ?? context.Services.GetRequiredService<IReadOnlyMessagingOptions>().RuntimeMode;
         IsDefaultTransport = Configuration.IsDefaultTransport;
         Routing = Configuration.RoutingStrategyFactory?.Invoke(context.Services)
             ?? throw ThrowHelper.TransportRoutingStrategyRequired();

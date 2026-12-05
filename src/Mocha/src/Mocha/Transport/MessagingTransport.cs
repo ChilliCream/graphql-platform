@@ -205,7 +205,8 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
     public bool IsStarted { get; private set; }
 
     /// <summary>
-    /// Gets the runtime mode of the message bus that this transport belongs to.
+    /// Gets the runtime mode of this transport: the mode of its <see cref="Options"/>, or the mode of the
+    /// message bus when the transport sets none.
     /// </summary>
     public MessagingRuntimeMode RuntimeMode { get; private set; }
 

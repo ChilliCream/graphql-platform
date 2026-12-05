@@ -145,6 +145,15 @@ In `DispatchOnly` mode:
 
 The mode is fixed when the message bus is built. The default is `DispatchAndReceive`.
 
+The mode set on the message bus applies to every transport. A transport can set its own mode, which takes precedence:
+
+```csharp
+builder.Services
+    .AddMessageBus()
+    .RuntimeMode(MessagingRuntimeMode.DispatchOnly)
+    .AddRabbitMQ(t => t.ModifyOptions(o => o.RuntimeMode = MessagingRuntimeMode.DispatchAndReceive));
+```
+
 # Next steps
 
 - [Observability](./observability.md) - Add OpenTelemetry tracing and metrics to the bus.

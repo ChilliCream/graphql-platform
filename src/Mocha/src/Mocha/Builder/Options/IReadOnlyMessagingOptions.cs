@@ -18,8 +18,8 @@ public interface IReadOnlyMessagingOptions
     bool IsAotCompatible { get; }
 
     /// <summary>
-    /// Gets the mode the message bus runs in. With <see cref="MessagingRuntimeMode.DispatchOnly"/>, only
-    /// reply receive endpoints are started.
+    /// Gets the runtime mode of every transport that sets none in its own options. With
+    /// <see cref="MessagingRuntimeMode.DispatchOnly"/>, only reply receive endpoints are started.
     /// </summary>
     MessagingRuntimeMode RuntimeMode { get; }
 }

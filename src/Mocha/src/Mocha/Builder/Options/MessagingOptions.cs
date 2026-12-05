@@ -19,7 +19,7 @@ public class MessagingOptions : IReadOnlyMessagingOptions
     public bool IsAotCompatible { get; set; }
 
     /// <summary>
-    /// Gets or sets the mode the message bus runs in. Defaults to
+    /// Gets or sets the runtime mode of every transport that sets none in its own options. Defaults to
     /// <see cref="MessagingRuntimeMode.DispatchAndReceive"/>.
     /// </summary>
     public MessagingRuntimeMode RuntimeMode { get; set; } = MessagingRuntimeMode.DispatchAndReceive;

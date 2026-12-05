@@ -306,10 +306,10 @@ public static class MessageBusHostBuilderExtensions
     }
 
     /// <summary>
-    /// Sets the runtime mode of the message bus through the host builder.
+    /// Sets the runtime mode of every transport that sets none in its own options.
     /// </summary>
     /// <param name="builder">The host builder.</param>
-    /// <param name="mode">The runtime mode of the message bus.</param>
+    /// <param name="mode">The runtime mode of the transports.</param>
     /// <returns>The builder for method chaining.</returns>
     public static IMessageBusHostBuilder RuntimeMode(
         this IMessageBusHostBuilder builder,

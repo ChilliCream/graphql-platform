@@ -36,6 +36,30 @@ public sealed class MessagingRuntimeModeTests
     }
 
     [Fact]
+    public async Task RuntimeMode_Should_UseTransportOption_When_TransportSetsMode()
+    {
+        // arrange
+        var services = new ServiceCollection();
+        services.AddSingleton(new MessageRecorder());
+        services
+            .AddMessageBus()
+            .AddRequestHandler<ProcessPaymentHandler>()
+            .RuntimeMode(MessagingRuntimeMode.DispatchOnly)
+            .AddInMemory(t => t.ModifyOptions(o => o.RuntimeMode = MessagingRuntimeMode.DispatchAndReceive));
+        await using var provider = services.BuildServiceProvider();
+        var runtime = provider.GetMessagingRuntime();
+
+        // act
+        await runtime.StartAsync(TestContext.Current.CancellationToken);
+
+        // assert
+        var transport = runtime.Transports.Single();
+        Assert.Equal(MessagingRuntimeMode.DispatchOnly, runtime.Options.RuntimeMode);
+        Assert.Equal(MessagingRuntimeMode.DispatchAndReceive, transport.RuntimeMode);
+        Assert.All(transport.ReceiveEndpoints, endpoint => Assert.True(endpoint.IsStarted));
+    }
+
+    [Fact]
     public async Task ModifyOptions_Should_SetRuntimeOptions_When_RuntimeModeIsAssigned()
     {
         // arrange
