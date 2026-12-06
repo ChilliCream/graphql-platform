@@ -21,6 +21,7 @@ const {
   historySeries,
   historyTimeScale,
   historyDateIntervals,
+  historyScale,
   latestCompletedPoint,
   seriesChange,
   subgraphChanges,
@@ -94,6 +95,23 @@ test("sorts and deduplicates dates across series without adding missing dates", 
   const scale = historyTimeScale([end, start, start + day, end, start]);
   assert.deepEqual(scale.ticks, [start, start + day, end]);
   assert.deepEqual(scale.ticks.map(scale.x), [0, 50, 100]);
+});
+test("fits the value axis to the values with a margin and rounded ticks inside", () => {
+  const { domain, ticks } = historyScale([200, 6200]);
+  assert.deepEqual(domain, [0, 6500]);
+  assert.deepEqual(ticks, [0, 2000, 4000, 6000]);
+});
+test("starts the value axis at 0 only when the values come close to 0", () => {
+  const near = historyScale([1000, 5000]);
+  const far = historyScale([3000, 5000]);
+  assert.deepEqual(near.domain, [0, 5200]);
+  assert.deepEqual(far.domain, [2900, 5100]);
+  assert.deepEqual(far.ticks, [3000, 3500, 4000, 4500, 5000]);
+});
+test("centers values that barely vary in a domain a tenth of their highest value", () => {
+  const { ticks, y } = historyScale([5000, 5100]);
+  assert.equal(Math.round(y(5050)), 50);
+  assert.deepEqual(ticks, [4800, 4900, 5000, 5100, 5200, 5300]);
 });
 test("positions a time between two charted runs in proportion to the time", () => {
   // arrange

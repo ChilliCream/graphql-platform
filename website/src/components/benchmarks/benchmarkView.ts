@@ -426,27 +426,37 @@ export function historyDateIntervals(values: readonly number[]) {
   };
 }
 
-const niceStep = (range: number) => {
-  const magnitude = 10 ** Math.floor(Math.log10(range));
-  const fraction = range / magnitude;
-  const nice = [1, 2, 2.5, 5, 10].find((step) => fraction <= step) ?? 10;
-  return nice * magnitude;
+const MAX_TICKS = 6;
+
+const tickCount = (min: number, max: number, step: number) =>
+  Math.floor(max / step) - Math.ceil(min / step) + 1;
+
+const tickStep = (min: number, max: number) => {
+  const magnitude = 10 ** Math.floor(Math.log10((max - min) / MAX_TICKS));
+  return [1, 2, 2.5, 5, 10, 20]
+    .map((nice) => nice * magnitude)
+    .find((step) => tickCount(min, max, step) <= MAX_TICKS)!;
 };
 
-/** Returns rounded axis ticks covering the values and a function mapping a value to its position, 0 at the top and 100 at the bottom. */
+/** Returns the domain of an axis that fits the values with a small margin, the at most six rounded ticks within it, and a function mapping a value to its position, 0 at the top and 100 at the bottom. The domain starts at 0 when the values come within a quarter of its height of 0, and values that vary by less than a tenth of the highest are centered in a domain of that height. */
 export const historyScale = (values: readonly number[]) => {
   const low = Math.min(...values);
   const high = Math.max(...values);
-  const step = niceStep(Math.max(high - low, high * 0.1, 1) / 4);
-  const min = Math.max(0, Math.floor(low / step) * step);
-  const max = Math.ceil(high / step) * step;
+  const span = Math.max(high - low, high * 0.1, 1);
+  const margin = (span - (high - low)) / 2 + span * 0.05;
+  const max = high + margin;
+  const lowest = low - margin;
+  const min = lowest < (max - lowest) / 4 ? 0 : lowest;
+  const step = tickStep(min, max);
+  const first = Math.ceil(min / step);
   const ticks = Array.from(
-    { length: Math.round((max - min) / step) + 1 },
-    (_, index) => min + index * step,
+    { length: tickCount(min, max, step) },
+    (_, index) => (first + index) * step,
   );
   return {
+    domain: [min, max] as const,
     ticks,
-    y: (value: number) => (1 - (value - min) / (max - min || 1)) * 100,
+    y: (value: number) => (1 - (value - min) / (max - min)) * 100,
   };
 };
 
