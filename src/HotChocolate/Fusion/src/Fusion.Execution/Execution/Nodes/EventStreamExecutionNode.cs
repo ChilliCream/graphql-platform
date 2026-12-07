@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Reactive.Disposables;
+using System.Runtime.ExceptionServices;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -337,11 +338,19 @@ public sealed class EventStreamExecutionNode : ExecutionNode
             }
 
             _disposed = true;
+            List<Exception>? exceptions = null;
 
             try
             {
                 await _disposeCts.CancelAsync().ConfigureAwait(false);
+            }
+            catch (Exception exception)
+            {
+                (exceptions ??= []).Add(exception);
+            }
 
+            try
+            {
                 if (_subscription is not null)
                 {
                     await _subscription.DisposeAsync().ConfigureAwait(false);
@@ -351,11 +360,33 @@ public sealed class EventStreamExecutionNode : ExecutionNode
                     await _broker.DisposeAsync().ConfigureAwait(false);
                 }
             }
-            finally
+            catch (Exception exception)
+            {
+                (exceptions ??= []).Add(exception);
+            }
+
+            try
             {
                 _subscriptionScope?.Dispose();
-                _disposeCts.Dispose();
             }
+            catch (Exception exception)
+            {
+                (exceptions ??= []).Add(exception);
+            }
+
+            _disposeCts.Dispose();
+
+            if (exceptions is null)
+            {
+                return;
+            }
+
+            if (exceptions.Count == 1)
+            {
+                ExceptionDispatchInfo.Throw(exceptions[0]);
+            }
+
+            throw ThrowHelper.EventStreamSubscriptionDisposalFailed(exceptions);
         }
 
         /// <summary>

@@ -46,6 +46,37 @@ public sealed class EventStreamCursorTests
     }
 
     [Fact]
+    public async Task Subscribe_Should_DisposeBroker_When_CancellationCallbackFails()
+    {
+        // arrange
+        var hub = new RecordingEventStreamBrokerHub { FailCancellationCallback = true };
+        var services = CreateRecordingServices(
+            CreateRequiresCursorExecutionSchemaDocument(includeCursor: false),
+            hub);
+        var executor = await services.BuildGatewayAsync(TestContext.Current.CancellationToken);
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+        // act
+        var exception = await Assert.ThrowsAsync<AggregateException>(
+            () => CollectEventsAsync(
+                executor,
+                """
+                subscription {
+                  onBookChanged {
+                    id
+                  }
+                }
+                """,
+                count: 1,
+                cts.Token));
+
+        // assert
+        var innerException = Assert.Single(exception.InnerExceptions);
+        Assert.Equal("The cancellation callback failed.", innerException.Message);
+        Assert.Equal(1, hub.DisposedBrokers);
+    }
+
+    [Fact]
     public async Task Subscribe_Should_DisposeBroker_When_EventStreamDisposalFails()
     {
         // arrange
@@ -336,6 +367,42 @@ public sealed class EventStreamCursorTests
 
         // assert
         Assert.False(hub.RequiresCursor);
+    }
+
+    [Fact]
+    public async Task Subscribe_Should_ThrowAggregateException_When_SeveralDisposalsFail()
+    {
+        // arrange
+        var hub = new RecordingEventStreamBrokerHub
+        {
+            FailBrokerDisposal = true,
+            FailSubscriptionScopeDisposal = true
+        };
+        var services = CreateRecordingServices(
+            CreateRequiresCursorExecutionSchemaDocument(includeCursor: true),
+            hub);
+        var executor = await services.BuildGatewayAsync(TestContext.Current.CancellationToken);
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+        // act
+        var exception = await Assert.ThrowsAsync<AggregateException>(
+            () => CollectEventsAsync(
+                executor,
+                """
+                subscription {
+                  onBookChanged(after: "rejected") {
+                    id
+                  }
+                }
+                """,
+                count: 1,
+                cts.Token));
+
+        // assert
+        Assert.Equal(
+            "One or more resources of the event stream subscription could not be disposed. "
+            + "(The broker could not be disposed.) (The subscription scope could not be ended.)",
+            exception.Message);
     }
 
     private static ServiceCollection CreateServices(
@@ -662,7 +729,16 @@ public sealed class EventStreamCursorTests
 
         private sealed class SubscriptionScope(RecordingEventStreamBrokerHub hub) : IDisposable
         {
-            public void Dispose() => hub.OnSubscriptionScopeEnded();
+            public void Dispose()
+            {
+                hub.OnSubscriptionScopeEnded();
+
+                if (hub.FailSubscriptionScopeDisposal)
+                {
+                    throw new InvalidOperationException(
+                        "The subscription scope could not be ended.");
+                }
+            }
         }
     }
 
@@ -676,7 +752,11 @@ public sealed class EventStreamCursorTests
 
         public bool FailBrokerDisposal { get; init; }
 
+        public bool FailCancellationCallback { get; init; }
+
         public bool FailEventStreamDisposal { get; init; }
+
+        public bool FailSubscriptionScopeDisposal { get; init; }
 
         public bool RequiresCursor { get; private set; }
 
@@ -707,6 +787,13 @@ public sealed class EventStreamCursorTests
             if (!string.IsNullOrEmpty(cursor))
             {
                 throw new InvalidEventMessageCursorException();
+            }
+
+            if (hub.FailCancellationCallback)
+            {
+                cancellationToken.Register(
+                    static () => throw new InvalidOperationException(
+                        "The cancellation callback failed."));
             }
 
             return hub.FailEventStreamDisposal

@@ -458,5 +458,11 @@ namespace HotChocolate.Fusion.Properties {
                 return ResourceManager.GetString("FetchResultStore_DeferredRequirementNotImported", resourceCulture);
             }
         }
+
+        internal static string EventStreamExecutionNode_SubscriptionDisposalFailed {
+            get {
+                return ResourceManager.GetString("EventStreamExecutionNode_SubscriptionDisposalFailed", resourceCulture);
+            }
+        }
     }
 }
