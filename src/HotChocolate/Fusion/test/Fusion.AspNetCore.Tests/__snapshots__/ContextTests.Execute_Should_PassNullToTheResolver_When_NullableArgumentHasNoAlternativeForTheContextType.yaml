@@ -1,0 +1,201 @@
+title: Execute_Should_PassNullToTheResolver_When_NullableArgumentHasNoAlternativeForTheContextType
+request:
+  document: |
+    {
+      organization {
+        orders {
+          greeting
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "organization": {
+          "orders": [
+            {
+              "greeting": "locale: none"
+            },
+            {
+              "greeting": "locale: none"
+            }
+          ]
+        }
+      }
+    }
+sourceSchemas:
+  - name: A
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        user: User!
+        organization: Organization!
+        accounts: [Account!]!
+        orderById(id: ID!): Order @lookup @internal
+      }
+
+      type Order @key(fields: "id") {
+        greeting(locale: String @require(field: "$account<User>.locale")): String!
+        id: ID!
+      }
+
+      type Organization implements Account @context(name: "account") {
+        orders: [Order!]!
+        id: ID!
+        defaultLocale: String!
+      }
+
+      type User implements Account @context(name: "account") {
+        orders: [Order!]!
+        id: ID!
+        locale: String!
+      }
+
+      interface Account {
+        orders: [Order!]!
+        id: ID!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_f0181cf3_1 {
+              organization {
+                orders {
+                  id
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "organization": {
+                    "orders": [
+                      {
+                        "id": "3"
+                      },
+                      {
+                        "id": "4"
+                      }
+                    ]
+                  }
+                }
+              }
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_f0181cf3_2($__fusion_1_locale: String, $__fusion_2_id: ID!) {
+              orderById(id: $__fusion_2_id) {
+                greeting(locale: $__fusion_1_locale)
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_locale": null,
+                "__fusion_2_id": "3"
+              },
+              {
+                "__fusion_1_locale": null,
+                "__fusion_2_id": "4"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "orderById": {
+                    "greeting": "locale: none"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "orderById": {
+                    "greeting": "locale: none"
+                  }
+                }
+              }
+operationPlan:
+  id: 829b278996cd1ad41380e788828b4bb26f4434ae346546d3129fa6cd303c1e77
+  operation:
+    - document: |
+        {
+          organization {
+            orders {
+              greeting
+              id @fusion__requirement
+            }
+          }
+        }
+      kind: Query
+      id: e9aef768d3aa86c3fd3c326355027480
+      hash: f0181cf34fccd304fa1cb1f57c3cce46
+      shortHash: f0181cf3
+  searchSpace: 1
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: A
+      operation:
+        name: Op_f0181cf3_1
+        kind: Query
+        document: |
+          query Op_f0181cf3_1 {
+            organization {
+              orders {
+                id
+              }
+            }
+          }
+        hash: 8cfb4a4fc21188aefb5a445e25fbe7b7b9602606cd37f153ecf3dc691222270b
+        shortHash: 8cfb4a4f
+        xxHash: 3269200388028058732
+      resultSelectionSet: >-
+        { organization }
+    - id: 2
+      type: Operation
+      schema: A
+      operation:
+        name: Op_f0181cf3_2
+        kind: Query
+        document: |
+          query Op_f0181cf3_2($__fusion_1_locale: String, $__fusion_2_id: ID!) {
+            orderById(id: $__fusion_2_id) {
+              greeting(locale: $__fusion_1_locale)
+            }
+          }
+        hash: cdecba0925efc28f3498d421dd161a5c94107f82710275f31a8aa77087b8f399
+        shortHash: cdecba09
+        xxHash: 8320163222928484262
+      lookupTypeName: Order
+      resultSelectionSet: >-
+        { greeting }
+      source: $.orderById
+      target: $.organization.orders
+      requirements:
+        - name: __fusion_1_locale
+          type: String
+          path: $.organization.orders
+          selectionMap: >-
+            $account<User>.locale
+          contextRoots:
+            - name: account
+              path: $.organization
+        - name: __fusion_2_id
+          type: ID!
+          path: $.organization.orders
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1

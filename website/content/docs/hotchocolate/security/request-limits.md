@@ -64,7 +64,7 @@ Hot Chocolate limits how deeply the selection sets of an operation can be nested
 ```csharp
 builder
     .AddGraphQL()
-    .ConfigureValidation((_, b) => b.ModifyOptions(o => o.MaxAllowedSelectionSetDepth = 100));
+    .ModifyValidationOptions(o => o.MaxAllowedSelectionSetDepth = 100);
 ```
 
 If you raise the parser option [`MaxAllowedRecursionDepth`](#parser-limits), raise this limit as well.
@@ -76,7 +76,7 @@ Hot Chocolate limits how many selections an operation has once its fragment spre
 ```csharp
 builder
     .AddGraphQL()
-    .ConfigureValidation((_, b) => b.ModifyOptions(o => o.MaxAllowedSelections = 50_000));
+    .ModifyValidationOptions(o => o.MaxAllowedSelections = 50_000);
 ```
 
 ## Fragment Visits
@@ -89,6 +89,19 @@ builder
     .ModifyValidationOptions(o =>
     {
         o.MaxAllowedFragmentVisits = 1_000;
+    });
+```
+
+## Repeated Fragment Nodes
+
+Each validation rule walks a fragment once for every operation of the document that spreads it. Hot Chocolate caps the fragment nodes a rule walks again for further operations at **100,000** by default. A document that exceeds the limit is rejected with the error code `HC0143`:
+
+```csharp
+builder
+    .AddGraphQL()
+    .ModifyValidationOptions(o =>
+    {
+        o.MaxAllowedRepeatedFragmentNodes = 100_000;
     });
 ```
 
@@ -204,6 +217,26 @@ builder
     .AddGlobalObjectIdentification(o => o.MaxAllowedNodeBatchSize = 25);
 ```
 
+## Node ID Length
+
+Node IDs longer than **1,024** characters are rejected without being decoded. The limit is set on the node ID serializer and must be at least 128:
+
+```csharp
+builder
+    .AddGraphQL()
+    .AddDefaultNodeIdSerializer(maxIdLength: 2_048)
+    .AddGlobalObjectIdentification();
+```
+
+The legacy node ID serializer has the same default:
+
+```csharp
+builder
+    .AddGraphQL()
+    .AddLegacyNodeIdSerializer(maxIdLength: 2_048)
+    .AddGlobalObjectIdentification();
+```
+
 ## Entity Representations
 
 The Apollo Federation `#!sdl _entities(representations: [_Any!]!)` field resolves one entity per representation. A request resolves at most **10,000** representations, counted across all of its `_entities` selections and variable sets. A selection that would exceed the limit is rejected with the error code `HC0140`:
@@ -212,6 +245,18 @@ The Apollo Federation `#!sdl _entities(representations: [_Any!]!)` field resolve
 builder
     .AddGraphQL()
     .AddApolloFederation(o => o.MaxAllowedRepresentations = 20_000);
+```
+
+## Repeated Variable References
+
+An argument can reference the same variable more than once, for example `#!graphql products: [$product $product $product]`. Every reference inserts the whole value of the variable into the argument. The first reference to each variable is free. Each further reference to a variable whose value is a list or an object, whatever the variable's type, is counted by the value nodes of that value, where every value in it, lists and objects included, is one node. References to a variable whose value is a scalar or `null`, or that has no value, are not counted.
+
+A field whose argument adds more than **100,000** value nodes this way returns an error with the error code `HC0144`:
+
+```csharp
+builder
+    .AddGraphQL()
+    .ModifyRequestOptions(o => o.MaxAllowedRepeatedVariableNodes = 200_000);
 ```
 
 # Next Steps

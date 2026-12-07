@@ -34,6 +34,7 @@ bfnrt
 birthdates
 blazor
 blazorwasm
+Bogard
 Brontie
 Browsable
 BSON
@@ -47,6 +48,7 @@ chillicream
 codearts
 codeartsdoer
 codebuddy
+codegen
 codemaker
 CODESIGN
 Codespaces
@@ -97,6 +99,7 @@ finalizer
 finalizers
 FIPS
 firebender
+Firestore
 foos
 forgecode
 fricking
@@ -119,12 +122,14 @@ GraphQLResponse
 graphqls
 graphyne
 greendonut
+Gregor
 Hasura
 HCXXXX
 healthcheck
 hhmm
 HHmmssfffffff
 Hmac
+Hohpe
 hotchocolate
 iflow
 Includable
@@ -154,6 +159,8 @@ lscache
 mapfile
 Marek
 marocchino
+Massient
+masstransit
 matchesBrics
 maxage
 maxAllowedResponseSize
@@ -172,6 +179,7 @@ mktemp
 modelcontextprotocol
 msbuild
 msdata
+MSMQ
 namespacing
 Nats
 ncontains
@@ -193,6 +201,7 @@ Normen
 notarytool
 noverlaps
 Npgsql
+nservicebus
 nstartsWith
 NSwag
 ntouches
@@ -208,10 +217,12 @@ OpenIddict
 opensgid
 operationCost
 OPTOUT
+Othamar
 overfetching
 OWIN
 pageable
 parameterless
+Paramore
 Partitioner
 pasteable
 pipefail
@@ -219,10 +230,12 @@ PKCE
 Pkcs
 pkey
 pochi
+pooler
 Postgraphile
 preconfigured
 preparables
 PRIMEM
+Proactor
 PROJCS
 projectable
 protobuf
@@ -312,13 +325,16 @@ traceparent
 tracestate
 trae
 transactionality
+transactionally
 Trimmable
 Tzdb
+Unindexed
 unittests
 unlisten
 unparseable
 unpublish
 unserialized
+Unstored
 Unsubscriber
 unsupplied
 uppercased
@@ -332,6 +348,7 @@ venti
 vnext
 vsix
 VXNlcjox
+Wayback
 webp
 websockets
 Wilhuff

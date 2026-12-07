@@ -120,6 +120,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
+  id: 0cb9e341d84985cd9f0a4615ba2492cfdf89086c6929ac6c538f0c240f6477ce
   operation:
     - document: |
         {
@@ -130,35 +131,57 @@ operationPlan:
             price
           }
         }
-      hash: a78fa0f70e9d36a3c478792aa33e552f
-      searchSpace: 1
-      expandedNodes: 2
+      kind: Query
+      id: a78fa0f70e9d36a3c478792aa33e552f
+      hash: 5755773fbe26af8f2d64392b917ca3f3
+      shortHash: 5755773f
+  searchSpace: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation
       schema: catalog
-      operation: |
-        query Op_5755773f_1 {
-          item: product {
-            id
+      operation:
+        name: Op_5755773f_1
+        kind: Query
+        document: |
+          query Op_5755773f_1 {
+            item: product {
+              id
+            }
           }
-        }
+        hash: 9cd6ffa9237d4018255e1fabd8d421407eb408f5ffbd8d205d715ff5df509fb0
+        shortHash: 9cd6ffa9
+        xxHash: 7462454391520912289
+      resultSelectionSet: >-
+        { item }
     - id: 2
       type: Operation
       schema: details
-      operation: |
-        query Op_5755773f_2($__fusion_1_id: Int!) {
-          lookups {
-            byId(id: $__fusion_1_id) {
-              name
-              price
+      operation:
+        name: Op_5755773f_2
+        kind: Query
+        document: |
+          query Op_5755773f_2($__fusion_1_id: Int!) {
+            lookups {
+              byId(id: $__fusion_1_id) {
+                name
+                price
+              }
             }
           }
-        }
+        hash: 12880d336e16dd48fe33dde9d30fa9e4fd871321518f947646f38f404c4320d2
+        shortHash: 12880d33
+        xxHash: 10097183722040073586
+      lookupTypeName: Product
+      resultSelectionSet: >-
+        { name price }
       source: $.lookups.byId
       target: $.item
       requirements:
         - name: __fusion_1_id
+          type: Int!
+          path: $.item
           selectionMap: >-
             id
       dependencies:

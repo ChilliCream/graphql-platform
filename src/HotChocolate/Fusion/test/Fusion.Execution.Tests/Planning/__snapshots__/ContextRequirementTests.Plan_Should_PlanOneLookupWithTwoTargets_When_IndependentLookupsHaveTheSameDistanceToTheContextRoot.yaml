@@ -1,0 +1,119 @@
+id: 56cd1809d0488378c6fd4cf62173e24f9ba2419efd8cc206579338f4b98f5e67
+operation:
+  - document: |
+      {
+        users {
+          transactions {
+            amount
+            id @fusion__requirement
+          }
+          pending {
+            amount
+            id @fusion__requirement
+          }
+          userCurrency @fusion__requirement {
+            isoCode @fusion__requirement
+          }
+          id @fusion__requirement
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 5
+nodes:
+  - id: 1
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          users {
+            transactions {
+              id
+            }
+            userCurrency {
+              isoCode
+            }
+            id
+          }
+        }
+      hash: a237bf6b231d9f9454294351fe41b23a6be981131adbdb8853a550e5096f8b1c
+      shortHash: a237bf6b
+      xxHash: 5371343939230412425
+    resultSelectionSet: >-
+      { users }
+  - id: 3
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3($__fusion_3_id: ID!) {
+          userById(id: $__fusion_3_id) {
+            pending {
+              id
+            }
+          }
+        }
+      hash: 2c1bad3b02cf010fd1a5d317dd6c11cb8d9794c9d7ac4edda5f9671c8b1797ba
+      shortHash: 2c1bad3b
+      xxHash: 14217252366282164516
+    lookupTypeName: User
+    resultSelectionSet: >-
+      { pending }
+    source: $.userById
+    target: $.users
+    requirements:
+      - name: __fusion_3_id
+        type: ID!
+        path: $.users
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+  - id: 2
+    type: OperationBatch
+    schema: a
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_currency: String!, $__fusion_2_id: ID!) {
+          transactionById(id: $__fusion_2_id) {
+            amount(currency: $__fusion_1_currency)
+          }
+        }
+      hash: e19554eec8cd30be428164f2ae091f897e0ac3cef1b8a62536a9a48d1e39848f
+      shortHash: e19554ee
+      xxHash: 11728288064891379093
+    lookupTypeName: Transaction
+    resultSelectionSet: >-
+      { amount }
+    source: $.transactionById
+    targets:
+      - $.users.transactions
+      - $.users.pending
+    batchingGroupId: 6
+    requirements:
+      - name: __fusion_1_currency
+        type: String!
+        path: $.users.transactions
+        selectionMap: >-
+          $userContext.userCurrency.isoCode
+        contextRoots:
+          - name: userContext
+            path: $.users
+      - name: __fusion_2_id
+        type: ID!
+        path: $.users.transactions
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+      - id: 3

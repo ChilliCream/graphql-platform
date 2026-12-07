@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using HotChocolate.Execution;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -106,6 +107,18 @@ public sealed class DirectiveDefinitionIntrospectionTests : FusionTestBase
                       ]
                     },
                     {
+                      "name": "deprecated",
+                      "isDeprecated": false,
+                      "deprecationReason": null,
+                      "locations": [
+                        "FIELD_DEFINITION",
+                        "ARGUMENT_DEFINITION",
+                        "ENUM_VALUE",
+                        "INPUT_FIELD_DEFINITION",
+                        "DIRECTIVE_DEFINITION"
+                      ]
+                    },
+                    {
                       "name": "specifiedBy",
                       "isDeprecated": false,
                       "deprecationReason": null,
@@ -126,5 +139,130 @@ public sealed class DirectiveDefinitionIntrospectionTests : FusionTestBase
               }
             }
             """);
+    }
+
+    [Fact]
+    public async Task Introspect_Should_RespectIncludeDeprecated_When_DirectiveIsDeprecated()
+    {
+        // arrange
+        var executor = await CreateExecutorAsync(
+            """
+            type Query {
+                field: String
+            }
+
+            directive @marker @deprecated(reason: "Use @label.") on FIELD
+
+            directive @label on FIELD
+            """);
+
+        // act
+        var result = await executor.ExecuteAsync(
+            """
+            {
+                __schema {
+                    included: directives(includeDeprecated: true) {
+                        name
+                        isDeprecated
+                        deprecationReason
+                    }
+                    excluded: directives {
+                        name
+                    }
+                }
+            }
+            """,
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "__schema": {
+                  "included": [
+                    {
+                      "name": "label",
+                      "isDeprecated": false,
+                      "deprecationReason": null
+                    },
+                    {
+                      "name": "marker",
+                      "isDeprecated": true,
+                      "deprecationReason": "Use @label."
+                    },
+                    {
+                      "name": "defer",
+                      "isDeprecated": false,
+                      "deprecationReason": null
+                    },
+                    {
+                      "name": "skip",
+                      "isDeprecated": false,
+                      "deprecationReason": null
+                    },
+                    {
+                      "name": "include",
+                      "isDeprecated": false,
+                      "deprecationReason": null
+                    },
+                    {
+                      "name": "deprecated",
+                      "isDeprecated": false,
+                      "deprecationReason": null
+                    },
+                    {
+                      "name": "specifiedBy",
+                      "isDeprecated": false,
+                      "deprecationReason": null
+                    },
+                    {
+                      "name": "oneOf",
+                      "isDeprecated": false,
+                      "deprecationReason": null
+                    }
+                  ],
+                  "excluded": [
+                    {
+                      "name": "label"
+                    },
+                    {
+                      "name": "defer"
+                    },
+                    {
+                      "name": "skip"
+                    },
+                    {
+                      "name": "include"
+                    },
+                    {
+                      "name": "deprecated"
+                    },
+                    {
+                      "name": "specifiedBy"
+                    },
+                    {
+                      "name": "oneOf"
+                    }
+                  ]
+                }
+              }
+            }
+            """);
+    }
+
+    private static async Task<IRequestExecutor> CreateExecutorAsync(
+        [StringSyntax("graphql")] string sdl)
+    {
+        var services = new ServiceCollection();
+        services.AddHttpClient();
+        services
+            .AddGraphQLGateway()
+            .AddInMemoryConfiguration(ComposeSchemaDocument(defaultListSize: 1, sdl))
+            .UseDefaultPipeline();
+
+        return await services
+            .BuildServiceProvider()
+            .GetRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
     }
 }

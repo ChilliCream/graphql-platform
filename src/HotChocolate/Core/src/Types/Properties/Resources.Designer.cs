@@ -369,6 +369,12 @@ namespace HotChocolate.Properties {
             }
         }
         
+        internal static string ThrowHelper_MaxRepeatedVariableNodesOverflow {
+            get {
+                return ResourceManager.GetString("ThrowHelper_MaxRepeatedVariableNodesOverflow", resourceCulture);
+            }
+        }
+        
         internal static string ThrowHelper_Operation_NoSelectionSet {
             get {
                 return ResourceManager.GetString("ThrowHelper_Operation_NoSelectionSet", resourceCulture);

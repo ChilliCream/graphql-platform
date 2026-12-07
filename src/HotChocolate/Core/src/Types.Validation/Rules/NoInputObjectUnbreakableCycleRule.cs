@@ -18,6 +18,25 @@ namespace HotChocolate.Rules;
 public sealed class NoInputObjectUnbreakableCycleRule
     : IValidationEventHandler<InputObjectTypesEvent>
 {
+    private readonly Func<IInputValueDefinition, bool> _includeField;
+
+    /// <summary>
+    /// Initializes a new instance of the rule that checks every Input Object field.
+    /// </summary>
+    public NoInputObjectUnbreakableCycleRule()
+        : this(static _ => true)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the rule that checks only the Input Object fields for which
+    /// <paramref name="includeField"/> returns <c>true</c>.
+    /// </summary>
+    internal NoInputObjectUnbreakableCycleRule(Func<IInputValueDefinition, bool> includeField)
+    {
+        _includeField = includeField;
+    }
+
     /// <summary>
     /// Checks that every Input Object can be provided a finite value.
     /// </summary>
@@ -35,15 +54,24 @@ public sealed class NoInputObjectUnbreakableCycleRule
     /// Records the fields through which each Input Object requires another Input Object and
     /// returns the states that are finite without depending on any other Input Object.
     /// </summary>
-    private static Stack<InputObjectState> CollectEdges(List<InputObjectState> states)
+    private Stack<InputObjectState> CollectEdges(List<InputObjectState> states)
     {
         var statesByType = states.ToDictionary(s => s.Type);
         var finiteStates = new Stack<InputObjectState>();
 
         foreach (var state in states)
         {
+            var fieldCount = 0;
+
             foreach (var field in state.Type.Fields)
             {
+                if (!_includeField(field))
+                {
+                    continue;
+                }
+
+                fieldCount++;
+
                 // Only a field that requires another Input Object of this schema forms an edge.
                 if (GetCycleTarget(state.Type.IsOneOf, field.Type) is not { } targetType
                     || !statesByType.TryGetValue(targetType, out var target))
@@ -55,11 +83,9 @@ public sealed class NoInputObjectUnbreakableCycleRule
                 target.Dependents.Add(state);
             }
 
-            var fieldCount = state.Type.Fields.Count;
-
-            // A OneOf Input Object is finite on its own when it has no fields or when any field
-            // forms no edge. A non-OneOf Input Object is finite on its own when no field forms an
-            // edge.
+            // A OneOf Input Object is finite on its own when it has no included fields or when any
+            // included field forms no edge. A non-OneOf Input Object is finite on its own when no
+            // field forms an edge.
             if (state.Type.IsOneOf
                 ? fieldCount == 0 || state.Edges.Count < fieldCount
                 : state.Edges.Count == 0)

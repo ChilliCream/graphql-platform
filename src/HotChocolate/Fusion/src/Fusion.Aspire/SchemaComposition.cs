@@ -949,8 +949,16 @@ internal class SchemaComposition(
 
             try
             {
-                var gatewayDirectory = GetProjectPath(compositionResource)!;
-                var archivePath = IOPath.Combine(IOPath.GetDirectoryName(gatewayDirectory)!, settings.OutputFileName);
+                var gatewayDirectory = GetProjectDirectory(compositionResource);
+                if (string.IsNullOrEmpty(gatewayDirectory))
+                {
+                    compositionLogger.LogError(
+                        "Could not determine the project directory for gateway {ResourceName}.",
+                        compositionResource.Name);
+                    return SchemaCompositionOutcome.Failed;
+                }
+
+                var archivePath = IOPath.Combine(gatewayDirectory, settings.OutputFileName);
                 return await ComposeSchemaAsync(
                     compositionResource.Name,
                     archivePath,
@@ -1541,48 +1549,13 @@ internal class SchemaComposition(
             return directoryAnnotation.Directory;
         }
 
-        return GetProjectPath(resource) is { } projectPath
+        return GetProjectDirectory(resource);
+    }
+
+    private static string? GetProjectDirectory(IResource resource)
+        => resource.Annotations.OfType<IProjectMetadata>().FirstOrDefault()?.ProjectPath is { } projectPath
             ? IOPath.GetDirectoryName(projectPath)
             : null;
-    }
-
-    [SuppressMessage(
-        "Trimming",
-        "IL2075:\'this\' argument does not satisfy \'DynamicallyAccessedMembersAttribute\' "
-        + "in call to target method. The return value of the source method does not have matching annotations.")]
-    private string? GetProjectPath(IResourceWithEndpoints resource)
-    {
-        // Check if this is a ProjectResource
-        if (resource is not ProjectResource projectResource)
-        {
-            return null;
-        }
-
-        // Get the project metadata from the ProjectResource
-        // The metadata is typically stored as an annotation or property
-        var metadataAnnotation = projectResource.Annotations
-            .FirstOrDefault(a => a.GetType().GetInterfaces().Contains(typeof(IProjectMetadata)));
-
-        if (metadataAnnotation is IProjectMetadata projectMetadata)
-        {
-            return projectMetadata.ProjectPath;
-        }
-
-        // Alternative approach: look for the metadata in the resource's type or properties
-        // Sometimes the metadata might be accessible through reflection on the resource itself
-        var metadataProperty = projectResource.GetType()
-            .GetProperties()
-            .FirstOrDefault(p => p.PropertyType.GetInterfaces().Contains(typeof(IProjectMetadata)));
-
-        if (metadataProperty != null)
-        {
-            var metadata = metadataProperty.GetValue(projectResource) as IProjectMetadata;
-            return metadata?.ProjectPath;
-        }
-
-        logger.LogWarning("Could not find project metadata for resource {ResourceName}", resource.Name);
-        return null;
-    }
 
     private async Task<SchemaCompositionOutcome> ComposeSchemaAsync(
         string gatewayName,

@@ -1,6 +1,6 @@
 title: Execute_Should_ReportEachUnresolvedField_When_LookupBubblesToNull
 request:
-  onError: Null
+  onError: "Null"
   document: |
     {
       item: product {
@@ -133,6 +133,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
+  id: 3803c37e91b1041347054d9725b0615c00718727ec44d7c2a10407bcb4f3f16c
   operation:
     - document: |
         {
@@ -143,35 +144,57 @@ operationPlan:
             label: name
           }
         }
-      hash: 7aa57575593526dd805d2e2ea28e252a
-      searchSpace: 1
-      expandedNodes: 2
+      kind: Query
+      id: 7aa57575593526dd805d2e2ea28e252a
+      hash: 8940a22fbff053e34a4fed8b45f6bb3f
+      shortHash: 8940a22f
+  searchSpace: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation
       schema: catalog
-      operation: |
-        query Op_8940a22f_1 {
-          item: product {
-            id
+      operation:
+        name: Op_8940a22f_1
+        kind: Query
+        document: |
+          query Op_8940a22f_1 {
+            item: product {
+              id
+            }
           }
-        }
+        hash: fccaee106c518c877922441c99d206ae09445917a0c83c20ca986a663298d265
+        shortHash: fccaee10
+        xxHash: 15699889637423527644
+      resultSelectionSet: >-
+        { item }
     - id: 2
       type: Operation
       schema: details
-      operation: |
-        query Op_8940a22f_2($__fusion_1_id: Int!) {
-          lookups {
-            byId(id: $__fusion_1_id) {
-              price
-              label: name
+      operation:
+        name: Op_8940a22f_2
+        kind: Query
+        document: |
+          query Op_8940a22f_2($__fusion_1_id: Int!) {
+            lookups {
+              byId(id: $__fusion_1_id) {
+                price
+                label: name
+              }
             }
           }
-        }
+        hash: bf760a1cfdfdf5aa0ac6ed1a5d625fcd3ecb2242bb1ef0af06e88031d342bbb7
+        shortHash: bf760a1c
+        xxHash: 512505355855564197
+      lookupTypeName: Product
+      resultSelectionSet: >-
+        { price label }
       source: $.lookups.byId
       target: $.item
       requirements:
         - name: __fusion_1_id
+          type: Int!
+          path: $.item
           selectionMap: >-
             id
       dependencies:

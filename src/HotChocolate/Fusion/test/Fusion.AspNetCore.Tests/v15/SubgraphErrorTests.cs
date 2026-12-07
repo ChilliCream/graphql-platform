@@ -9,6 +9,150 @@ namespace HotChocolate.Fusion;
 
 public partial class SubgraphErrorTests : FusionTestBase
 {
+    #region Required list items
+
+    [Theory]
+    [InlineData(ErrorHandlingMode.Propagate)]
+    [InlineData(ErrorHandlingMode.Null)]
+    public async Task Execute_Should_ReportItemIndex_When_SubgraphReturnsNullForRequiredScalarItem(
+        ErrorHandlingMode onError)
+    {
+        // arrange
+        using var catalog = CreateSubgraph(
+            "catalog",
+            """
+            type Query {
+              ratings: [Int!]
+              reviewCount: Int!
+            }
+            """,
+            """
+            {
+              "data": { "scores": [5, null, 3], "reviewCount": 3 }
+            }
+            """);
+        using var gateway = await CreateCompositeSchemaAsync([("catalog", catalog)]);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            {
+              scores: ratings
+              reviewCount
+            }
+            """,
+            onError: onError);
+
+        // act
+        using var response = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, response, postFix: "OnError_" + onError);
+    }
+
+    [Theory]
+    [InlineData(ErrorHandlingMode.Propagate)]
+    [InlineData(ErrorHandlingMode.Null)]
+    public async Task Execute_Should_KeepIndexedSubgraphError_When_RequiredEnumItemIsNull(
+        ErrorHandlingMode onError)
+    {
+        // arrange
+        using var catalog = CreateSubgraph(
+            "catalog",
+            """
+            type Query {
+              weeklyAvailability: [[Availability!]]
+              weekCount: Int!
+            }
+
+            enum Availability { IN_STOCK }
+            """,
+            """
+            {
+              "data": { "weeks": [["IN_STOCK", null], ["IN_STOCK"]], "weekCount": 2 },
+              "errors": [{ "message": "Availability unavailable.", "path": ["weeks", 0, 1] }]
+            }
+            """);
+        using var gateway = await CreateCompositeSchemaAsync([("catalog", catalog)]);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            {
+              weeks: weeklyAvailability
+              weekCount
+            }
+            """,
+            onError: onError);
+
+        // act
+        using var response = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, response, postFix: "OnError_" + onError);
+    }
+
+    [Theory]
+    [InlineData(ErrorHandlingMode.Propagate)]
+    [InlineData(ErrorHandlingMode.Null)]
+    public async Task Execute_Should_ReportEachItemPath_When_RequiredListContainsMultipleNulls(
+        ErrorHandlingMode onError)
+    {
+        // arrange
+        using var catalog = CreateSubgraph(
+            "catalog",
+            """
+            type Query {
+              product: Product
+              productCount: Int!
+            }
+
+            type Product {
+              ratings: [Int!]!
+            }
+            """,
+            """
+            {
+              "data": { "product": { "scores": [null, 5, null] }, "productCount": 1 }
+            }
+            """);
+        using var gateway = await CreateCompositeSchemaAsync([("catalog", catalog)]);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            {
+              product { scores: ratings }
+              productCount
+            }
+            """,
+            onError: onError);
+
+        // act
+        using var response = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, response, postFix: "OnError_" + onError);
+    }
+
+    private TestServer CreateSubgraph(string name, string schema, string responseBody)
+        => CreateSourceSchema(
+            name,
+            schema,
+            mockHttpResponse: _ => Task.FromResult(
+                new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(responseBody, Encoding.UTF8, "application/json")
+                }));
+
+    #endregion
+
     #region Lookup errors
 
     [Fact]
@@ -298,16 +442,6 @@ public partial class SubgraphErrorTests : FusionTestBase
         // assert
         await MatchSnapshotAsync(gateway, request, response);
     }
-
-    private TestServer CreateSubgraph(string name, string schema, string responseBody)
-        => CreateSourceSchema(
-            name,
-            schema,
-            mockHttpResponse: _ => Task.FromResult(
-                new HttpResponseMessage(HttpStatusCode.OK)
-                {
-                    Content = new StringContent(responseBody, Encoding.UTF8, "application/json")
-                }));
 
     private TestServer CreateProductCatalog()
         => CreateSubgraph(

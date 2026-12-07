@@ -56,7 +56,7 @@ The gateway limits how deeply the selection sets of an operation can be nested w
 ```csharp
 builder
     .AddGraphQLGateway()
-    .ConfigureValidation((_, b) => b.ModifyOptions(o => o.MaxAllowedSelectionSetDepth = 100));
+    .ModifyValidationOptions(o => o.MaxAllowedSelectionSetDepth = 100);
 ```
 
 If you raise the parser option [`MaxAllowedRecursionDepth`](#parser-limits), raise this limit as well.
@@ -68,12 +68,16 @@ The gateway limits how many selections an operation has once its fragment spread
 ```csharp
 builder
     .AddGraphQLGateway()
-    .ConfigureValidation((_, b) => b.ModifyOptions(o => o.MaxAllowedSelections = 50_000));
+    .ModifyValidationOptions(o => o.MaxAllowedSelections = 50_000);
 ```
 
 ## Fragment Visits
 
 Each time a visitor enters a fragment spread counts as one visit. Queries with deeply nested or repeated fragment spreads can cause exponential visitor work. An operation that exceeds the limit is rejected with the error code `HC0137`. The total number of fragment visits per operation is capped at **1,000** by default.
+
+## Repeated Fragment Nodes
+
+Each validation rule walks a fragment once for every operation of the document that spreads it. The fragment nodes a rule walks again for further operations are capped at **100,000** by default. A document that exceeds the limit is rejected with the error code `HC0143`.
 
 ## Field Merge Comparisons
 
@@ -204,7 +208,7 @@ The maximum HTTP request body size defaults to approximately 20 MB:
 builder.AddGraphQLGateway(maxAllowedRequestSize: 5 * 1000 * 1024); // 5 MB
 ```
 
-A JSON request body, or the `operations` field of a multipart request, over the limit is rejected before parsing with the error code `HC0010`. Under the `Draft20260903` [transport version](../hotchocolate/server/http-transport.md#transport-versions), the response has a `413` status code.
+A JSON request body, or the `operations` field of a multipart request, over the limit is rejected before parsing with the error code `HC0010`. Under the `September2026` [transport version](../hotchocolate/server/http-transport.md#transport-versions), the response has a `413` status code.
 
 ## Server Options
 

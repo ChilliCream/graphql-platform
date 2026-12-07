@@ -10,13 +10,19 @@ export interface CopyLink {
   readonly href: string;
 }
 
+/** An arrow link with a separate accessible name. */
+export interface CopyCta extends CopyLink {
+  readonly ariaLabel: string;
+}
+
 /**
  * A titled block of the page copy, where a paragraph's linked phrase appears
  * in `links` with its href and verbatim in one of the paragraphs.
  * `inPractice` holds the links of the trailing "In practice: ..." line,
  * rendered as the labels joined by " and " and closed with a period. A
  * section with `bullets` renders them with the shared `CheckList` instead of
- * a description paragraph; `paragraphs` is empty for those sections.
+ * a description paragraph; `paragraphs` is empty for those sections. `cta`
+ * is an optional arrow link rendered below the section copy.
  */
 export interface CopySection {
   readonly id: string;
@@ -25,6 +31,7 @@ export interface CopySection {
   readonly bullets?: readonly string[];
   readonly links: readonly CopyLink[];
   readonly inPractice: readonly CopyLink[];
+  readonly cta?: CopyCta;
 }
 
 export const HERO = {
@@ -49,7 +56,7 @@ export const SECTIONS: readonly CopySection[] = [
     id: "what-is-fusion",
     title: "What is Fusion?",
     paragraphs: [
-      "Fusion is a GraphQL gateway that sits between your clients and the APIs owned by your teams. Each team can independently develop and deploy its services using the languages, frameworks, and API technologies that best fit its needs.",
+      "Fusion is a GraphQL Federation router that sits between your clients and the APIs owned by your teams. Each team can independently develop and deploy its services using the languages, frameworks, and API technologies that best fit its needs.",
       "When a client sends a query, Fusion determines which services are needed, coordinates requests across them, and combines the results into a single response. These services can expose GraphQL, REST, or gRPC APIs, all participating in the same unified graph.",
       "Fusion composes your graph at build time, detecting schema conflicts before deployment. It supports both the GraphQL Federation specification and Apollo Federation, allowing you to connect existing subgraphs without rewriting them. If federation is new to you, start with the GraphQL Federation page.",
     ],
@@ -74,13 +81,18 @@ export const SECTIONS: readonly CopySection[] = [
     ],
     links: [],
     inPractice: [],
+    cta: {
+      label: "See the benchmarks",
+      href: "/benchmarks/graphql-federation",
+      ariaLabel: "See the benchmarks for GraphQL Federation",
+    },
   },
   {
     id: "security",
     title: "Centralized API security",
     paragraphs: [],
     bullets: [
-      "Enforce policies centrally at the gateway before requests reach your services.",
+      "Enforce policies centrally at the router before requests reach your services.",
       "Safelist trusted GraphQL operations to reduce unexpected workloads and make API behavior more predictable.",
       "Integrate directly with Open Policy Agent (OPA) for centralized, policy-based authorization.",
       "Plug in custom policy providers when your organization needs its own authorization or governance logic.",
@@ -126,7 +138,7 @@ export const FEATURED_CONTENT: readonly BlogTeaserData[] = [
   },
   {
     href: "/docs/fusion/connectors/apollofederation",
-    title: "Switch your gateway, keep your graph",
+    title: "Switch your router, keep your graph",
     description:
       "Move from Apollo Router, Hive Gateway, or Cosmo to Fusion while keeping the subgraphs and schemas you already have.",
     category: "Guide",
@@ -136,7 +148,7 @@ export const FEATURED_CONTENT: readonly BlogTeaserData[] = [
     href: "/blog/2026-07-12-fusion-16-5",
     title: "The Gateway for Everyone",
     description:
-      "Learn why Fusion supports both GraphQL Federation and Apollo Federation, and how it brings GraphQL, REST, and gRPC into one gateway.",
+      "Learn why Fusion supports both GraphQL Federation and Apollo Federation, and how it brings GraphQL, REST, and gRPC into one router.",
     category: "Blog",
     featuredImage: null,
   },
@@ -146,7 +158,7 @@ export const CLOSING_BAND = {
   id: "get-started",
   title: "Bring your APIs together with Fusion",
   description:
-    "Connect GraphQL, REST, and gRPC APIs behind one high-performance gateway and evolve your graph without locking your teams into a single federation ecosystem.",
+    "Connect GraphQL, REST, and gRPC APIs behind one high-performance router and evolve your graph without locking your teams into a single federation ecosystem.",
   buttons: HERO.buttons,
 } as const satisfies {
   readonly id: string;
@@ -184,7 +196,7 @@ export const FEATURES: readonly Feature[] = [
   {
     title: "Centralize API security",
     description:
-      "Enforce policies at the gateway, integrate with Open Policy Agent or custom policy providers, and keep unauthorized traffic away from your services.",
+      "Enforce policies at the router, integrate with Open Policy Agent or custom policy providers, and keep unauthorized traffic away from your services.",
   },
   {
     title: "See what happens in production",

@@ -1,5 +1,7 @@
 using System.Buffers;
 using System.Collections.Immutable;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
 using HotChocolate.Execution;
 using HotChocolate.Fusion.Execution.ApolloFederation;
 using HotChocolate.Fusion.Execution.Clients;
@@ -27,7 +29,9 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
 
     private readonly OperationDefinition[] _operations;
     private readonly ApolloEntityLookup[] _lookups;
+    private readonly OperationResultShape?[] _resultShapes;
     private readonly string _schemaName;
+    private readonly bool _hasContextRequirements;
 
     private ApolloOperationBatchExecutionNode(
         int id,
@@ -39,6 +43,7 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
         Id = id;
         _operations = operations;
         _lookups = new ApolloEntityLookup[lookups.Length];
+        _resultShapes = new OperationResultShape?[lookups.Length];
         _schemaName = schemaName;
 
         for (var i = 0; i < lookups.Length; i++)
@@ -61,6 +66,7 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
                 schema);
 
             _lookups[i] = lookup with { RepresentationShape = representationShape };
+            _hasContextRequirements |= HasContextRequirements(operations[i]);
         }
     }
 
@@ -139,7 +145,9 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
         OperationPlanContext context,
         CancellationToken cancellationToken = default)
     {
-        if (_operations.Length == 1)
+        // An operation that reads from contexts sends one request per group of entities that
+        // share their context values, so it takes the batch path even when it is alone.
+        if (_operations.Length == 1 && !_hasContextRequirements)
         {
             return ExecuteSingleAsync(context, cancellationToken);
         }
@@ -176,11 +184,9 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
             return ExecutionStatus.Skipped;
         }
 
-        var variables = representation.ToVariableValues();
-
         // The combined representations object must be the request's single
         // variable set so the request is routed as a single operation. The
-        // per-entity variable value sets are only used for error attribution.
+        // per-entity variable value sets are only created for error attribution.
         var requestVariables = ImmutableArray.Create(
             new VariableValues(CompactPath.Root, representation.Value));
         context.TrackVariableValueSets(this, requestVariables);
@@ -194,52 +200,66 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
             OperationDocument = lookup.OperationDocument,
             LookupTypeName = lookup.EntityTypeName,
             Variables = requestVariables,
-            RequiresFileUpload = false
+            RequiresFileUpload = false,
+            ResultShape = GetResultShape(0)
         };
 
-        SourceSchemaResult? result = null;
-        var hasSomeErrors = false;
+        var results = new SourceSchemaResultCollector(initialCapacity: 2);
 
         try
         {
             var client = context.GetClient(schemaName, lookup.Operation.Type);
             using var clientScope = diagnosticEvents.ExecuteSourceSchemaRequest(context, this, schemaName);
 
-            await foreach (var current in client.ExecuteAsync(context, request, cancellationToken)
-                .ConfigureAwait(false))
+            if (client is HttpSourceSchemaClient httpClient
+                && HttpSourceSchemaClient.CanExecuteBuffered(lookup.Operation.Type, requiresFileUpload: false))
             {
-                if (result is not null)
+                await httpClient
+                    .ExecuteBufferedAsync(context, request, results, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            else
+            {
+                await foreach (var current in client.ExecuteAsync(context, request, cancellationToken)
+                    .ConfigureAwait(false))
                 {
-                    current.Dispose();
-                    throw ThrowHelper.ApolloEntityFetchProducedMultipleResults();
-                }
+                    // A second result ends the read, so a source that keeps its stream open is not awaited.
+                    if (results.Count > 0)
+                    {
+                        current.Dispose();
+                        throw ThrowHelper.ApolloEntityFetchProducedMultipleResults();
+                    }
 
-                result = current;
-
-                if (current.Errors is not null)
-                {
-                    hasSomeErrors = true;
+                    results.OnResult(0, current);
                 }
+            }
+
+            if (results.Count > 1)
+            {
+                throw ThrowHelper.ApolloEntityFetchProducedMultipleResults();
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            result?.Dispose();
+            results.DisposeResults();
             return ExecutionStatus.Failed;
         }
         catch (Exception exception)
         {
             diagnosticEvents.SourceSchemaTransportError(context, this, schemaName, exception);
-            result?.Dispose();
-            context.AddErrors(exception, variables, operation.ResultSelectionSet);
+            results.DisposeResults();
+            context.AddErrors(exception, representation.ToVariableValues(), operation.ResultSelectionSet);
             return ExecutionStatus.Failed;
         }
+
+        var result = results.Single;
+        var hasSomeErrors = results.HasErrors;
 
         if (result is null)
         {
             context.AddErrors(
                 ThrowHelper.MissingBatchResult(operation.Id),
-                variables,
+                representation.ToVariableValues(),
                 operation.ResultSelectionSet);
             return ExecutionStatus.Failed;
         }
@@ -254,12 +274,14 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
                 schemaName,
                 s_entitiesSource,
                 operation.ResultSelectionSet,
-                variables,
                 representation,
                 result,
                 hasSomeErrors);
             hasPendingMerge = true;
-            context.EnqueuePendingMerge(pendingMerge);
+
+            // ExecuteAsync reports the completion of this node right after we return,
+            // and that signal wakes the executor for the merge as well.
+            context.EnqueuePendingMergeBeforeCompletion(pendingMerge);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -282,7 +304,7 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
             }
 
             diagnosticEvents.SourceSchemaStoreError(context, this, schemaName, exception);
-            context.AddErrors(exception, variables, operation.ResultSelectionSet);
+            context.AddErrors(exception, representation.ToVariableValues(), operation.ResultSelectionSet);
             return ExecutionStatus.Failed;
         }
 
@@ -299,8 +321,7 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
         var requestBuilder = ImmutableArray.CreateBuilder<SourceSchemaClientRequest>(_operations.Length);
         var operationByIndex = ArrayPool<OperationDefinition>.Shared.Rent(_operations.Length);
         var representationByIndex = ArrayPool<RepresentationValue>.Shared.Rent(_operations.Length);
-        var variablesByIndex = ArrayPool<ImmutableArray<VariableValues>>.Shared.Rent(_operations.Length);
-        var receivedResults = ArrayPool<bool>.Shared.Rent(_operations.Length);
+        bool[]? receivedResults = null;
         var operationCount = 0;
         var reusedOperationCount = 0;
 
@@ -310,9 +331,8 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
                 context,
                 schemaName,
                 requestBuilder,
-                operationByIndex,
-                representationByIndex,
-                variablesByIndex,
+                ref operationByIndex,
+                ref representationByIndex,
                 out reusedOperationCount);
 
             if (operationCount == 0)
@@ -323,73 +343,60 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
 
             var requests = requestBuilder.DrainToImmutable();
 
+            if (_hasContextRequirements && context.CollectTelemetry)
+            {
+                var variableValueSets = new VariableValues[requests.Length];
+
+                for (var i = 0; i < variableValueSets.Length; i++)
+                {
+                    variableValueSets[i] = requests[i].Variables[0];
+                }
+
+                context.TrackVariableValueSets(this, ImmutableCollectionsMarshal.AsImmutableArray(variableValueSets));
+            }
+
             // Obtain a transport client for the source schema and stream the batch
             // response. As each individual result arrives, we queue its merge for
             // the executor loop so downstream nodes can consume the data after completion.
             var client = context.GetClient(schemaName, requests[0].OperationType);
+            receivedResults = ArrayPool<bool>.Shared.Rent(operationCount);
             receivedResults.AsSpan(0, operationCount).Clear();
-            var overallStatus = ExecutionStatus.Success;
+
+            var sink = new EntityBatchResultSink(
+                this,
+                context,
+                schemaName,
+                operationByIndex,
+                representationByIndex,
+                receivedResults,
+                cancellationToken);
 
             using var clientScope = diagnosticEvents.ExecuteSourceSchemaRequest(context, this, schemaName);
 
-            await foreach (var batchResult in client.ExecuteBatchAsync(context, requests, cancellationToken)
-                .ConfigureAwait(false))
+            if (client is HttpSourceSchemaClient httpClient && httpClient.CanExecuteBatchBuffered(requests))
             {
-                var requestIndex = batchResult.RequestIndex;
-                var op = operationByIndex[requestIndex];
-                var result = batchResult.Result;
-                var hasErrors = result.Errors is not null;
-
-                receivedResults[requestIndex] = true;
-
-                var pendingMerge = default(PendingMerge);
-                var hasPendingMerge = false;
-
-                try
+                await httpClient
+                    .ExecuteBatchBufferedAsync(context, requests, sink, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            else
+            {
+                await foreach (var batchResult in client.ExecuteBatchAsync(context, requests, cancellationToken)
+                    .ConfigureAwait(false))
                 {
-                    pendingMerge = PendingMerge.RepresentationSingle(
-                        this,
-                        schemaName,
-                        s_entitiesSource,
-                        op.ResultSelectionSet,
-                        variablesByIndex[requestIndex],
-                        representationByIndex[requestIndex],
-                        result,
-                        hasErrors);
-                    hasPendingMerge = true;
-                    context.EnqueuePendingMerge(pendingMerge);
-                }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                {
-                    if (hasPendingMerge)
+                    if (!sink.OnResult(batchResult.RequestIndex, batchResult.Result))
                     {
-                        pendingMerge.DisposeUnmerged();
+                        break;
                     }
-
-                    return ExecutionStatus.Failed;
-                }
-                catch (Exception exception)
-                {
-                    if (hasPendingMerge)
-                    {
-                        pendingMerge.DisposeUnmerged();
-                    }
-                    else
-                    {
-                        result.Dispose();
-                    }
-
-                    diagnosticEvents.SourceSchemaStoreError(context, this, schemaName, exception);
-                    context.AddErrors(exception, variablesByIndex[requestIndex], op.ResultSelectionSet);
-                    overallStatus = ExecutionStatus.Failed;
-                    continue;
-                }
-
-                if (hasErrors && overallStatus == ExecutionStatus.Success)
-                {
-                    overallStatus = ExecutionStatus.PartialSuccess;
                 }
             }
+
+            if (sink.IsCanceled)
+            {
+                return ExecutionStatus.Failed;
+            }
+
+            var overallStatus = sink.Status;
 
             // Verify that the downstream service returned a result for every
             // operation in the batch. A missing result means the service did
@@ -412,13 +419,16 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
                     if (context.TryGetBatchRequestError(this, i, out var requestError))
                     {
                         diagnosticEvents.SourceSchemaTransportError(context, this, schemaName, requestError);
-                        context.AddErrors(requestError, variablesByIndex[i], operation.ResultSelectionSet);
+                        context.AddErrors(
+                            requestError,
+                            representationByIndex[i].ToVariableValues(),
+                            operation.ResultSelectionSet);
                     }
                     else
                     {
                         context.AddErrors(
                             ThrowHelper.MissingBatchResult(operation.Id),
-                            variablesByIndex[i],
+                            representationByIndex[i].ToVariableValues(),
                             operation.ResultSelectionSet);
                     }
                 }
@@ -446,7 +456,10 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
             // We attach the error to each operation's result selection set.
             for (var i = 0; i < operationCount; i++)
             {
-                context.AddErrors(exception, variablesByIndex[i], operationByIndex[i].ResultSelectionSet);
+                context.AddErrors(
+                    exception,
+                    representationByIndex[i].ToVariableValues(),
+                    operationByIndex[i].ResultSelectionSet);
             }
 
             return reusedOperationCount > 0 ? ExecutionStatus.PartialSuccess : ExecutionStatus.Failed;
@@ -455,11 +468,13 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
         {
             operationByIndex.AsSpan(0, operationCount).Clear();
             representationByIndex.AsSpan(0, operationCount).Clear();
-            variablesByIndex.AsSpan(0, operationCount).Clear();
             ArrayPool<OperationDefinition>.Shared.Return(operationByIndex);
             ArrayPool<RepresentationValue>.Shared.Return(representationByIndex);
-            ArrayPool<ImmutableArray<VariableValues>>.Shared.Return(variablesByIndex);
-            ArrayPool<bool>.Shared.Return(receivedResults);
+
+            if (receivedResults is not null)
+            {
+                ArrayPool<bool>.Shared.Return(receivedResults);
+            }
         }
     }
 
@@ -467,9 +482,8 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
         OperationPlanContext context,
         string schemaName,
         ImmutableArray<SourceSchemaClientRequest>.Builder requestBuilder,
-        OperationDefinition[] operationByIndex,
-        RepresentationValue[] representationByIndex,
-        ImmutableArray<VariableValues>[] variablesByIndex,
+        ref OperationDefinition[] operationByIndex,
+        ref RepresentationValue[] representationByIndex,
         out int reusedOperationCount)
     {
         var operationCount = 0;
@@ -489,6 +503,35 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
             if (HasSkippedDependencies(context, operation))
             {
                 context.TrackSkippedDefinition(this, operation);
+                continue;
+            }
+
+            if (_hasContextRequirements && HasContextRequirements(operation))
+            {
+                // A lookup that reads a context is never reused, so the planner assigns it no candidates.
+                Debug.Assert(
+                    context.GetEntityReuseCandidates(operation.Id) is null,
+                    "A lookup that reads a context must not have entity reuse candidates.");
+
+                var groups = CreateContextRepresentationVariableValues(context, operation, lookup);
+
+                if (groups.IsEmpty)
+                {
+                    context.TrackSkippedDefinition(this, operation);
+                    continue;
+                }
+
+                // Every group of entities that share their context values is its own request.
+                foreach (var group in groups)
+                {
+                    requestBuilder.Add(CreateContextGroupRequest(schemaName, lookup, i, group));
+                    EnsureCapacity(ref operationByIndex, operationCount + 1, operationCount);
+                    EnsureCapacity(ref representationByIndex, operationCount + 1, operationCount);
+                    operationByIndex[operationCount] = operation;
+                    representationByIndex[operationCount] = group;
+                    operationCount++;
+                }
+
                 continue;
             }
 
@@ -525,16 +568,64 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
                 OperationDocument = lookup.OperationDocument,
                 LookupTypeName = lookup.EntityTypeName,
                 Variables = requestVariables,
-                RequiresFileUpload = false
+                RequiresFileUpload = false,
+                ResultShape = GetResultShape(i)
             });
 
+            // The groups of an operation that reads from contexts can exceed the rented length.
+            EnsureCapacity(ref operationByIndex, operationCount + 1, operationCount);
+            EnsureCapacity(ref representationByIndex, operationCount + 1, operationCount);
             operationByIndex[operationCount] = operation;
             representationByIndex[operationCount] = representation;
-            variablesByIndex[operationCount] = representation.ToVariableValues();
             operationCount++;
         }
 
         return operationCount;
+    }
+
+    private SourceSchemaClientRequest CreateContextGroupRequest(
+        string schemaName,
+        ApolloEntityLookup lookup,
+        int lookupIndex,
+        RepresentationValue representation)
+        => new()
+        {
+            Node = this,
+            SchemaName = schemaName,
+            OperationType = lookup.Operation.Type,
+            OperationSourceText = lookup.Operation,
+            OperationDocument = lookup.OperationDocument,
+            LookupTypeName = lookup.EntityTypeName,
+
+            // The combined representations object must be the request's single
+            // variable set so the request is routed as a single operation.
+            Variables = [new VariableValues(CompactPath.Root, representation.Value)],
+            RequiresFileUpload = false,
+            ResultShape = GetResultShape(lookupIndex)
+        };
+
+    private static void EnsureCapacity<T>(ref T[] array, int capacity, int count)
+    {
+        if (array.Length >= capacity)
+        {
+            return;
+        }
+
+        var larger = ArrayPool<T>.Shared.Rent(capacity);
+        array.AsSpan(0, count).CopyTo(larger);
+        ArrayPool<T>.Shared.Return(array, clearArray: true);
+        array = larger;
+    }
+
+    private OperationResultShape GetResultShape(int lookupIndex)
+    {
+        if (_resultShapes[lookupIndex] is { } resultShape)
+        {
+            return resultShape;
+        }
+
+        var created = OperationResultShape.Create(_lookups[lookupIndex].OperationDocument);
+        return Interlocked.CompareExchange(ref _resultShapes[lookupIndex], created, null) ?? created;
     }
 
     protected override bool IsSkipped(OperationPlanContext context)
@@ -572,27 +663,7 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
     }
 
     private static bool IsSkipped(OperationPlanContext context, OperationDefinition operation)
-    {
-        if (operation.Conditions.Length == 0)
-        {
-            return false;
-        }
-
-        foreach (var condition in operation.Conditions)
-        {
-            if (!context.Variables.TryGetValue<BooleanValueNode>(condition.VariableName, out var booleanValueNode))
-            {
-                throw ThrowHelper.MissingBooleanVariable(condition.VariableName);
-            }
-
-            if (booleanValueNode.Value != condition.PassingValue)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+        => IsSkipped(context.Variables, operation.Conditions, operation.ConditionAlternatives);
 
     private static bool HasSkippedDependencies(OperationPlanContext context, OperationDefinition operation)
     {
@@ -693,6 +764,47 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
         }
     }
 
+    private static ImmutableArray<RepresentationValue> CreateContextRepresentationVariableValues(
+        OperationPlanContext context,
+        OperationDefinition operation,
+        ApolloEntityLookup lookup)
+    {
+        switch (operation)
+        {
+            case SingleOperationDefinition single:
+                return context.CreateRepresentationVariableValues(
+                    [single.Target],
+                    single.ForwardedVariables,
+                    single.Requirements,
+                    lookup.RepresentationShape,
+                    lookup.EntityTypeName);
+
+            case BatchOperationDefinition batch:
+                return context.CreateRepresentationVariableValues(
+                    batch.Targets,
+                    batch.ForwardedVariables,
+                    batch.Requirements,
+                    lookup.RepresentationShape,
+                    lookup.EntityTypeName);
+
+            default:
+                throw ThrowHelper.UnknownOperationDefinition(operation.GetType());
+        }
+    }
+
+    private static bool HasContextRequirements(OperationDefinition operation)
+    {
+        foreach (var requirement in operation.Requirements)
+        {
+            if (!requirement.ContextRoots.IsDefaultOrEmpty)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static SelectionPath GetPrimaryTarget(OperationDefinition operation)
         => operation switch
         {
@@ -700,6 +812,92 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
             BatchOperationDefinition batch => batch.Targets[0],
             _ => throw ThrowHelper.UnknownOperationDefinition(operation.GetType())
         };
+
+    /// <summary>
+    /// Queues the merge of each result of a batch as it arrives and records which operations
+    /// received a result. A result that cannot be queued fails its operation but not the batch.
+    /// </summary>
+    private sealed class EntityBatchResultSink(
+        ApolloOperationBatchExecutionNode node,
+        OperationPlanContext context,
+        string schemaName,
+        OperationDefinition[] operationByIndex,
+        RepresentationValue[] representationByIndex,
+        bool[] receivedResults,
+        CancellationToken cancellationToken)
+        : ISourceSchemaResultSink
+    {
+        /// <summary>
+        /// Gets the status of the batch from the results received so far.
+        /// </summary>
+        public ExecutionStatus Status { get; private set; } = ExecutionStatus.Success;
+
+        /// <summary>
+        /// Gets whether queueing a result was canceled, which stops reading the batch.
+        /// </summary>
+        public bool IsCanceled { get; private set; }
+
+        public bool OnResult(int requestIndex, SourceSchemaResult result)
+        {
+            var op = operationByIndex[requestIndex];
+            var hasErrors = result.Errors is not null;
+
+            receivedResults[requestIndex] = true;
+
+            var pendingMerge = default(PendingMerge);
+            var hasPendingMerge = false;
+
+            try
+            {
+                pendingMerge = PendingMerge.RepresentationSingle(
+                    node,
+                    schemaName,
+                    s_entitiesSource,
+                    op.ResultSelectionSet,
+                    representationByIndex[requestIndex],
+                    result,
+                    hasErrors);
+                hasPendingMerge = true;
+                context.EnqueuePendingMerge(pendingMerge);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                if (hasPendingMerge)
+                {
+                    pendingMerge.DisposeUnmerged();
+                }
+
+                IsCanceled = true;
+                return false;
+            }
+            catch (Exception exception)
+            {
+                if (hasPendingMerge)
+                {
+                    pendingMerge.DisposeUnmerged();
+                }
+                else
+                {
+                    result.Dispose();
+                }
+
+                context.DiagnosticEvents.SourceSchemaStoreError(context, node, schemaName, exception);
+                context.AddErrors(
+                    exception,
+                    representationByIndex[requestIndex].ToVariableValues(),
+                    op.ResultSelectionSet);
+                Status = ExecutionStatus.Failed;
+                return true;
+            }
+
+            if (hasErrors && Status == ExecutionStatus.Success)
+            {
+                Status = ExecutionStatus.PartialSuccess;
+            }
+
+            return true;
+        }
+    }
 
     private static string ValidateOperations(OperationDefinition[] operations)
     {

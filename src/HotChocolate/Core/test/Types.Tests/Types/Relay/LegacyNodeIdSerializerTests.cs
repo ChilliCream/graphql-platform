@@ -1,3 +1,4 @@
+using System.Buffers;
 using Moq;
 
 namespace HotChocolate.Types.Relay;
@@ -168,5 +169,66 @@ public class LegacyNodeIdSerializerTests
         Assert.Equal("Rm9vCmcwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMA==", id);
     }
 
-    private static LegacyNodeIdSerializer CreateSerializer() => new();
+    [Fact]
+    public void Parse_Should_ReportFirst128Characters_When_InvalidIdIsLonger()
+    {
+        // arrange
+        var serializer = CreateSerializer();
+
+        // act
+        var exception = Assert.Throws<IdSerializationException>(
+            () => serializer.Parse(new string('!', 200), typeof(string)));
+
+        // assert
+        var error = Assert.Single(exception.Errors);
+        Assert.Equal(new string('!', 128) + "...", error.Extensions!["originalValue"]);
+    }
+
+    [Fact]
+    public void Parse_Should_ReturnId_When_IdHasMaxIdLength()
+    {
+        // arrange
+        var serializer = new LegacyNodeIdSerializer(maxIdLength: 128);
+        var id = serializer.Format("Foo", new string('a', 91));
+        Assert.Equal(128, id.Length);
+
+        // act
+        var nodeId = serializer.Parse(id, typeof(string));
+
+        // assert
+        Assert.Equal(new string('a', 91), nodeId.InternalId);
+    }
+
+    [Fact]
+    public void Parse_Should_ThrowIdSerializationException_When_IdIsLongerThanMaxIdLength()
+    {
+        // arrange
+        var serializer = CreateSerializer();
+
+        // act
+        var exception = Assert.Throws<IdSerializationException>(
+            () => serializer.Parse(new string('A', 1_028), typeof(string)));
+
+        // assert
+        var error = Assert.Single(exception.Errors);
+        Assert.Equal("Unable to decode the id string.", error.Message);
+        Assert.Equal(OperationStatus.InvalidData, error.Extensions!["operationStatus"]);
+        Assert.Equal(new string('A', 128) + "...", error.Extensions["originalValue"]);
+    }
+
+    [Fact]
+    public void Parse_Should_ReturnId_When_IdIsWithinRaisedMaxIdLength()
+    {
+        // arrange
+        var serializer = new LegacyNodeIdSerializer(maxIdLength: 4_096);
+        var id = serializer.Format("Foo", new string('a', 1_500));
+
+        // act
+        var nodeId = serializer.Parse(id, typeof(string));
+
+        // assert
+        Assert.Equal(new string('a', 1_500), nodeId.InternalId);
+    }
+
+    private static LegacyNodeIdSerializer CreateSerializer() => new(maxIdLength: 1_024);
 }
