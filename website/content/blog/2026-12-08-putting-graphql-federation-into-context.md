@@ -1,5 +1,5 @@
 ---
-date: "2026-12-07"
+date: "2026-12-08"
 title: "Putting GraphQL Federation into Context"
 description: "Fusion 16.8 introduces contextual field dependencies with @context and @require across both the open GraphQL Federation specification and Apollo Federation."
 tags: ["fusion", "graphql", "federation", "apollo-federation", "dotnet"]
