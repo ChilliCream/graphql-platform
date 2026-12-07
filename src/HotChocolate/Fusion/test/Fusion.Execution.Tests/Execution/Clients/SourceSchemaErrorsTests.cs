@@ -1,3 +1,4 @@
+using System.Text;
 using HotChocolate.Buffers;
 using HotChocolate.Fusion.Text.Json;
 
@@ -5,6 +6,73 @@ namespace HotChocolate.Fusion.Execution.Clients;
 
 public sealed class SourceSchemaErrorsTests
 {
+    [Fact]
+    public void CreateRequestErrors_Should_KeepMessageAndExtensions_When_ErrorHasPathAndLocations()
+    {
+        // arrange
+        using var arena = new MemoryArena();
+        using var document = Parse(
+            arena,
+            """
+            [
+              {
+                "message": "Subscribe rejected",
+                "path": ["onFail"],
+                "locations": [{ "line": 1, "column": 16 }],
+                "extensions": { "code": "REJECTED", "retryable": true }
+              }
+            ]
+            """);
+
+        // act
+        var errors = SourceSchemaErrors.CreateRequestErrors(document.Root);
+
+        // assert
+        errors.MatchInlineSnapshot(
+            """
+            "errors": [
+              {
+                "message": "Subscribe rejected",
+                "extensions": {
+                  "code": "REJECTED",
+                  "retryable": true
+                }
+              }
+            ]
+            """);
+    }
+
+    [Fact]
+    public void CreateRequestErrors_Should_SkipEntries_When_EntryHasNoMessage()
+    {
+        // arrange
+        using var arena = new MemoryArena();
+        using var document = Parse(
+            arena,
+            """[{ "extensions": { "code": "NO_MESSAGE" } }, "text", { "message": "Kept" }]""");
+
+        // act
+        var errors = SourceSchemaErrors.CreateRequestErrors(document.Root);
+
+        // assert
+        var error = Assert.Single(errors);
+        Assert.Equal("Kept", error.Message);
+    }
+
+    [Fact]
+    public void CreateRequestErrors_Should_ReturnEmpty_When_ErrorsIsNotAnArray()
+    {
+        // arrange
+        using var arena = new MemoryArena();
+        using var document = Parse(arena, """{ "message": "Not an array" }""");
+
+        // act
+        var errors = SourceSchemaErrors.CreateRequestErrors(document.Root);
+
+        // assert
+        Assert.Empty(errors);
+    }
+
     [Fact]
     public void FindFirstReportedError_Should_PreferEarlierChild_When_ParentHasALaterError()
     {
@@ -52,5 +120,12 @@ public sealed class SourceSchemaErrorsTests
 
         // assert
         Assert.Equal("first", error?.Message);
+    }
+
+    private static SourceResultDocument Parse(IMemoryArena arena, string json)
+    {
+        var bytes = Encoding.UTF8.GetBytes(json);
+
+        return SourceResultDocument.Parse(arena, bytes, bytes.Length);
     }
 }

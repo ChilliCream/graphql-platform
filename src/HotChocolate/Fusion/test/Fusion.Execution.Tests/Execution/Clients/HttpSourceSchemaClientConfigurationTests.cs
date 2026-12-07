@@ -1,3 +1,5 @@
+using System.Net.Http.Headers;
+
 namespace HotChocolate.Fusion.Execution.Clients;
 
 public sealed class HttpSourceSchemaClientConfigurationTests
@@ -25,6 +27,57 @@ public sealed class HttpSourceSchemaClientConfigurationTests
 
         // assert
         Assert.Equal(Timeout.InfiniteTimeSpan, configuration.SubscriptionReadTimeout);
+    }
+
+    [Fact]
+    public void SubscriptionAcceptHeaderValue_Should_EndWithGraphQLResponseJson_When_Default()
+    {
+        // act
+        var configuration = new HttpSourceSchemaClientConfiguration("A", s_baseAddress);
+
+        // assert
+        Assert.Equal(
+            "application/jsonl; charset=utf-8, "
+            + "text/event-stream; charset=utf-8, "
+            + "application/graphql-response+json; charset=utf-8",
+            configuration.SubscriptionAcceptHeaderValue);
+    }
+
+    [Fact]
+    public void SubscriptionAcceptHeaderValue_Should_EndWithGraphQLResponseJson_When_ValuesAreConfigured()
+    {
+        // act
+        var configuration = new HttpSourceSchemaClientConfiguration(
+            "A",
+            s_baseAddress,
+            subscriptionAcceptHeaderValues:
+            [
+                new MediaTypeWithQualityHeaderValue("text/event-stream")
+            ]);
+
+        // assert
+        Assert.Equal(
+            "text/event-stream, application/graphql-response+json; charset=utf-8",
+            configuration.SubscriptionAcceptHeaderValue);
+    }
+
+    [Fact]
+    public void SubscriptionAcceptHeaderValue_Should_NotDuplicate_When_ConfiguredValuesNameIt()
+    {
+        // act
+        var configuration = new HttpSourceSchemaClientConfiguration(
+            "A",
+            s_baseAddress,
+            subscriptionAcceptHeaderValues:
+            [
+                new MediaTypeWithQualityHeaderValue("application/graphql-response+json"),
+                new MediaTypeWithQualityHeaderValue("text/event-stream")
+            ]);
+
+        // assert
+        Assert.Equal(
+            "application/graphql-response+json, text/event-stream",
+            configuration.SubscriptionAcceptHeaderValue);
     }
 
     [Theory]

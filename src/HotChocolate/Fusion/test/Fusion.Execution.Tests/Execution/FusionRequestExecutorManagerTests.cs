@@ -22,7 +22,8 @@ public sealed class FusionRequestExecutorManagerTests : FusionTestBase
         + "application/graphql-response+json; charset=utf-8, application/json; charset=utf-8";
 
     private const string SubscriptionAcceptHeader =
-        "application/jsonl; charset=utf-8, text/event-stream; charset=utf-8";
+        "application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, "
+        + "application/graphql-response+json; charset=utf-8";
 
     [Fact]
     public async Task GetExecutorAsync_Throws_If_Schema_Does_Not_Exist()
@@ -661,7 +662,9 @@ public sealed class FusionRequestExecutorManagerTests : FusionTestBase
         Assert.Equal(SupportedOperationType.All, httpConfig.SupportedOperations);
         Assert.Equal("application/json, text/plain", httpConfig.DefaultAcceptHeaderValue);
         Assert.Equal("application/jsonl", httpConfig.BatchingAcceptHeaderValue);
-        Assert.Equal("text/event-stream", httpConfig.SubscriptionAcceptHeaderValue);
+        Assert.Equal(
+            "text/event-stream, application/graphql-response+json; charset=utf-8",
+            httpConfig.SubscriptionAcceptHeaderValue);
     }
 
 #pragma warning disable CS9113 // Parameter is unread.
