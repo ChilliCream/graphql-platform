@@ -130,14 +130,17 @@ public sealed class EventStreamExecutionNode : ExecutionNode
         public IAsyncEnumerator<EventMessageResult> GetAsyncEnumerator(
             CancellationToken cancellationToken = default)
         {
+            var enumerator = new EventStreamSubscriptionEnumerator(
+                _context,
+                _node,
+                _subscriptionId,
+                _diagnosticEvents,
+                cancellationToken);
+
             try
             {
-                return new EventStreamSubscriptionEnumerator(
-                    _context,
-                    _node,
-                    _subscriptionId,
-                    _diagnosticEvents,
-                    cancellationToken);
+                enumerator.Subscribe();
+                return enumerator;
             }
             catch (InvalidEventMessageCursorException exception)
             {
@@ -146,7 +149,7 @@ public sealed class EventStreamExecutionNode : ExecutionNode
                     _node._resultSelectionSet,
                     Path.Root);
                 _diagnosticEvents.ExecutionNodeError(_context, _node, exception);
-                return new FailedEventStreamSubscriptionEnumerator(_node.Id, exception);
+                return new FailedEventStreamSubscriptionEnumerator(_node.Id, exception, enumerator);
             }
             catch (Exception exception)
             {
@@ -156,12 +159,15 @@ public sealed class EventStreamExecutionNode : ExecutionNode
                     Path.Root);
                 _diagnosticEvents.ExecutionNodeError(_context, _node, exception);
 
-                return new FailedEventStreamSubscriptionEnumerator(_node.Id, exception);
+                return new FailedEventStreamSubscriptionEnumerator(_node.Id, exception, enumerator);
             }
         }
     }
 
-    private sealed class FailedEventStreamSubscriptionEnumerator(int nodeId, Exception exception)
+    private sealed class FailedEventStreamSubscriptionEnumerator(
+        int nodeId,
+        Exception exception,
+        IAsyncDisposable enumerator)
         : IAsyncEnumerator<EventMessageResult>
     {
         private bool _yielded;
@@ -192,7 +198,7 @@ public sealed class EventStreamExecutionNode : ExecutionNode
             return new ValueTask<bool>(true);
         }
 
-        public ValueTask DisposeAsync() => default;
+        public ValueTask DisposeAsync() => enumerator.DisposeAsync();
     }
 
     private sealed class EventStreamSubscriptionEnumerator : IAsyncEnumerator<EventMessageResult>
@@ -203,11 +209,12 @@ public sealed class EventStreamExecutionNode : ExecutionNode
         private readonly IFusionExecutionDiagnosticEvents _diagnosticEvents;
         private readonly CancellationToken _cancellationToken;
         private readonly CancellationTokenSource _disposeCts;
-        private readonly IDisposable _subscriptionScope;
-        private readonly BrokerSubscription _subscription;
         private readonly SourceSchemaResult[] _resultBuffer = new SourceSchemaResult[1];
+        private IEventStreamBroker? _broker;
         private bool _completed;
         private bool _disposed;
+        private BrokerSubscription? _subscription;
+        private IDisposable? _subscriptionScope;
 
         public EventStreamSubscriptionEnumerator(
             OperationPlanContext context,
@@ -222,26 +229,32 @@ public sealed class EventStreamExecutionNode : ExecutionNode
             _diagnosticEvents = diagnosticEvents;
             _cancellationToken = cancellationToken;
             _disposeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            _subscriptionScope = diagnosticEvents.ExecuteSubscription(context.RequestContext, _subscriptionId);
-
-            var source = node._eventStreamSource;
-            var subscriptionContext = new SubscriptionFieldContext(
-                context,
-                node.FieldName,
-                requiresCursor: !string.IsNullOrEmpty(source.CursorField));
-            var cursor = ResolveCursor(source.CursorArgument, subscriptionContext);
-            var broker = context.RequestContext.RequestServices
-                .GetRequiredService<IEventStreamBrokerFactory>()
-                .Create(source.Broker);
-            var topics = ResolveTopics(source.Topics, context, node);
-            var enumerator = broker
-                .SubscribeAsync(subscriptionContext, topics, cursor, _disposeCts.Token)
-                .GetAsyncEnumerator(_disposeCts.Token);
-
-            _subscription = new BrokerSubscription(source, broker, enumerator);
         }
 
         public EventMessageResult Current { get; private set; } = null!;
+
+        public void Subscribe()
+        {
+            _subscriptionScope = _diagnosticEvents.ExecuteSubscription(
+                _context.RequestContext,
+                _subscriptionId);
+
+            var source = _node._eventStreamSource;
+            var subscriptionContext = new SubscriptionFieldContext(
+                _context,
+                _node.FieldName,
+                requiresCursor: !string.IsNullOrEmpty(source.CursorField));
+            var cursor = ResolveCursor(source.CursorArgument, subscriptionContext);
+            var topics = ResolveTopics(source.Topics, _context, _node);
+            _broker = _context.RequestContext.RequestServices
+                .GetRequiredService<IEventStreamBrokerFactory>()
+                .Create(source.Broker);
+            var enumerator = _broker
+                .SubscribeAsync(subscriptionContext, topics, cursor, _disposeCts.Token)
+                .GetAsyncEnumerator(_disposeCts.Token);
+
+            _subscription = new BrokerSubscription(source, _broker, enumerator);
+        }
 
         public async ValueTask<bool> MoveNextAsync()
         {
@@ -251,11 +264,12 @@ public sealed class EventStreamExecutionNode : ExecutionNode
                 return false;
             }
 
+            var subscription = _subscription!;
             bool hasResult;
 
             try
             {
-                hasResult = await _subscription.Enumerator.MoveNextAsync().ConfigureAwait(false);
+                hasResult = await subscription.Enumerator.MoveNextAsync().ConfigureAwait(false);
             }
             catch (Exception exception)
             {
@@ -276,7 +290,7 @@ public sealed class EventStreamExecutionNode : ExecutionNode
                 _diagnosticEvents.SubscriptionEventError(
                     _context,
                     _node,
-                    _subscription.Source.SchemaName,
+                    subscription.Source.SchemaName,
                     _subscriptionId,
                     exception);
 
@@ -285,7 +299,7 @@ public sealed class EventStreamExecutionNode : ExecutionNode
                 // transport read. The error result is built on its own event arena, like
                 // every delivered event, so the arena travels with that result. No per-event
                 // scope is open at read stage.
-                _context.SetActiveEventArena(_subscription.ArenaSource.GetNextArena());
+                _context.SetActiveEventArena(subscription.ArenaSource.GetNextArena());
                 _context.AddErrors(
                     ErrorBuilder.FromException(exception).Build(),
                     _node._resultSelectionSet,
@@ -311,7 +325,7 @@ public sealed class EventStreamExecutionNode : ExecutionNode
                 return false;
             }
 
-            Current = ProcessEvent(_subscription, _subscription.Enumerator.Current);
+            Current = ProcessEvent(subscription, subscription.Enumerator.Current);
             return true;
         }
 
@@ -324,8 +338,17 @@ public sealed class EventStreamExecutionNode : ExecutionNode
 
             _disposed = true;
             await _disposeCts.CancelAsync().ConfigureAwait(false);
-            await _subscription.DisposeAsync().ConfigureAwait(false);
-            _subscriptionScope.Dispose();
+
+            if (_subscription is not null)
+            {
+                await _subscription.DisposeAsync().ConfigureAwait(false);
+            }
+            else if (_broker is not null)
+            {
+                await _broker.DisposeAsync().ConfigureAwait(false);
+            }
+
+            _subscriptionScope?.Dispose();
             _disposeCts.Dispose();
         }
 
