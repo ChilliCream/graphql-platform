@@ -1,7 +1,7 @@
 ---
 date: "2026-09-08"
 title: "Opt-In Features: The Other Half of @deprecated"
-description: "The @requiresOptIn directive gives GraphQL a standard way to ship a field before it is stable. Here is where it came from, how it pairs with @deprecated, and how to use it in Hot Chocolate and Fusion."
+description: "@requiresOptIn lets a GraphQL schema ship a field before it is stable. Learn its origins, how it pairs with @deprecated, and how to use it in Hot Chocolate and Fusion."
 tags:
   [
     "hotchocolate",
