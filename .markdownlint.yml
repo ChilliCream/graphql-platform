@@ -19,7 +19,9 @@ MD033:
     - em
     - ExampleTabs
     - FeatureStatus
+    - FusionMemoryPressureChart
     - FusionSubscriptionsDiagram
+    - FusionThroughputChart
     - img
     - Implementation
     - InputChoiceTabs
