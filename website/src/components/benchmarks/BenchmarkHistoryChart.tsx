@@ -55,10 +55,10 @@ export function BenchmarkHistoryChart({
         return [];
       }
       const releasedValues = values(released, metric);
-      const { ticks } = historyScale(
+      const { domain } = historyScale(
         releasedValues.length > 0 ? releasedValues : recorded,
       );
-      return [[metric, [ticks[0], ticks.at(-1)!] as const]];
+      return [[metric, domain]];
     }),
   );
   const time = historyTimeScale(

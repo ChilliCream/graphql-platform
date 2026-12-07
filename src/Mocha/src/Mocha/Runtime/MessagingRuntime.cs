@@ -11,7 +11,8 @@ namespace Mocha;
 /// </summary>
 /// <remarks>
 /// Created once during host startup and shared across all bus operations for the lifetime of the host.
-/// Starting the runtime starts all registered transports and their receive endpoints in sequence.
+/// Starting the runtime starts all registered transports in sequence, and each transport starts the
+/// receive endpoints that <see cref="IReadOnlyMessagingOptions.RuntimeMode"/> requires.
 /// </remarks>
 /// <param name="services">The root service provider for the messaging host.</param>
 /// <param name="options">Read-only messaging configuration options.</param>
@@ -123,7 +124,8 @@ public sealed class MessagingRuntime(
     public bool IsStarted { get; private set; }
 
     /// <summary>
-    /// Starts all registered transports and their receive endpoints, enabling message consumption.
+    /// Starts all registered transports and the receive endpoints that <see cref="IReadOnlyMessagingOptions.RuntimeMode"/>
+    /// requires, enabling message consumption.
     /// </summary>
     /// <param name="cancellationToken">A token to cancel the startup sequence.</param>
     /// <exception cref="InvalidOperationException">Thrown if the runtime has been stopped.</exception>
