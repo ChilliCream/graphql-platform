@@ -1,0 +1,326 @@
+title: Execute_Lookup_Should_CompleteEveryTarget_When_EntityHasNestedObject
+request:
+  document: |
+    {
+      listings {
+        id
+        product {
+          upc
+          dimensions {
+            width
+            height
+          }
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "listings": [
+          {
+            "id": "1",
+            "product": {
+              "upc": "1",
+              "dimensions": {
+                "width": 120,
+                "height": 75
+              }
+            }
+          },
+          {
+            "id": "2",
+            "product": {
+              "upc": "1",
+              "dimensions": {
+                "width": 120,
+                "height": 75
+              }
+            }
+          },
+          {
+            "id": "3",
+            "product": {
+              "upc": "2",
+              "dimensions": {
+                "width": 210,
+                "height": 90
+              }
+            }
+          },
+          {
+            "id": "4",
+            "product": {
+              "upc": "3",
+              "dimensions": {
+                "width": 8,
+                "height": 12
+              }
+            }
+          },
+          {
+            "id": "5",
+            "product": {
+              "upc": "1",
+              "dimensions": {
+                "width": 120,
+                "height": 75
+              }
+            }
+          },
+          {
+            "id": "6",
+            "product": {
+              "upc": "3",
+              "dimensions": {
+                "width": 8,
+                "height": 12
+              }
+            }
+          }
+        ]
+      }
+    }
+sourceSchemas:
+  - name: listings-api
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        listings: [Listing!]!
+        featured: [Listing!]!
+        productByUpc(upc: ID!): Product @lookup @internal
+      }
+
+      type Listing {
+        product: Product!
+        id: String!
+        productUpc: String!
+      }
+
+      type Product @key(fields: "upc") {
+        upc: ID!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_cfa23c89_1 {
+              listings {
+                id
+                product {
+                  upc
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "listings": [
+                    {
+                      "id": "1",
+                      "product": {
+                        "upc": "1"
+                      }
+                    },
+                    {
+                      "id": "2",
+                      "product": {
+                        "upc": "1"
+                      }
+                    },
+                    {
+                      "id": "3",
+                      "product": {
+                        "upc": "2"
+                      }
+                    },
+                    {
+                      "id": "4",
+                      "product": {
+                        "upc": "3"
+                      }
+                    },
+                    {
+                      "id": "5",
+                      "product": {
+                        "upc": "1"
+                      }
+                    },
+                    {
+                      "id": "6",
+                      "product": {
+                        "upc": "3"
+                      }
+                    }
+                  ]
+                }
+              }
+  - name: catalog-api
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        productByUpc(upc: ID!): Product @lookup
+      }
+
+      type Dimensions {
+        width: Int!
+        height: Int!
+      }
+
+      type Product @key(fields: "upc") {
+        warranty: String
+        upc: ID!
+        name: String!
+        price: Int!
+        status: ProductStatus
+        dimensions: Dimensions!
+      }
+
+      enum ProductStatus {
+        AVAILABLE
+        DISCONTINUED
+        HIDDEN @inaccessible
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_cfa23c89_2($__fusion_1_upc: ID!) {
+              productByUpc(upc: $__fusion_1_upc) {
+                dimensions {
+                  width
+                  height
+                }
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_upc": "1"
+              },
+              {
+                "__fusion_1_upc": "2"
+              },
+              {
+                "__fusion_1_upc": "3"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "productByUpc": {
+                    "dimensions": {
+                      "width": 120,
+                      "height": 75
+                    }
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "productByUpc": {
+                    "dimensions": {
+                      "width": 210,
+                      "height": 90
+                    }
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "productByUpc": {
+                    "dimensions": {
+                      "width": 8,
+                      "height": 12
+                    }
+                  }
+                }
+              }
+operationPlan:
+  id: 11f7165028d9913bb62c7a2a798cf5c0a3f0651cc2baac8f95f54f907f299bc9
+  operation:
+    - document: |
+        {
+          listings {
+            id
+            product {
+              upc
+              upc @fusion__requirement
+              dimensions {
+                width
+                height
+              }
+            }
+          }
+        }
+      kind: Query
+      id: 680de8b17a00d7d3ef7b883394a5ccd5
+      hash: cfa23c89d55317e81d6d54f364d8f147
+      shortHash: cfa23c89
+  searchSpace: 1
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: listings-api
+      operation:
+        name: Op_cfa23c89_1
+        kind: Query
+        document: |
+          query Op_cfa23c89_1 {
+            listings {
+              id
+              product {
+                upc
+              }
+            }
+          }
+        hash: b5c829ba4cfef23889591a283e8d83c59b44993c5f36df6df476aa0332b2bcac
+        shortHash: b5c829ba
+        xxHash: 14011738310941464429
+      resultSelectionSet: >-
+        { listings }
+    - id: 2
+      type: Operation
+      schema: catalog-api
+      operation:
+        name: Op_cfa23c89_2
+        kind: Query
+        document: |
+          query Op_cfa23c89_2($__fusion_1_upc: ID!) {
+            productByUpc(upc: $__fusion_1_upc) {
+              dimensions {
+                width
+                height
+              }
+            }
+          }
+        hash: 56f27bd1f85ad498cb0e5049ec204221dc2528486bfaa67e64d9435833795ae0
+        shortHash: 56f27bd1
+        xxHash: 14098184045505007505
+      lookupTypeName: Product
+      resultSelectionSet: >-
+        { dimensions }
+      source: $.productByUpc
+      target: $.listings.product
+      requirements:
+        - name: __fusion_1_upc
+          type: ID!
+          path: $.listings.product
+          selectionMap: >-
+            upc
+      dependencies:
+        - id: 1

@@ -57,11 +57,11 @@ public class OutboxIntegrationTests
     }
 
     // ──────────────────────────────────────────────────────────────────────
-    // Test 3: Outbox skipped when SkipOutbox feature is set
+    // Test 3: Outbox yields when a dispatch target is already set
     // ──────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public async Task Outbox_Should_SkipCapture_When_SkipOutboxFeatureSet()
+    public async Task Outbox_Should_YieldToExistingTarget_When_TargetSetBeforeOutbox()
     {
         // arrange
         var outbox = new InMemoryMessageOutbox();
@@ -77,20 +77,18 @@ public class OutboxIntegrationTests
         using var scope = provider.CreateScope();
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
-        // act - publish with SkipOutbox header set via PublishOptions
-        // The SkipOutbox is set via dispatch middleware feature, which we configure
-        // by prepending a middleware that sets it before the outbox middleware runs
+        // act - publish with a header that makes a middleware before the outbox send directly to the transport
         await bus.PublishAsync(
             new OutboxTestEvent { Payload = "skip-me" },
-            new PublishOptions { Headers = new Dictionary<string, object?> { ["x-skip-outbox"] = "true" } },
+            new PublishOptions { Headers = new Dictionary<string, object?> { ["x-send-direct"] = "true" } },
             CancellationToken.None);
 
         // Also publish a normal one that should go to outbox
         await bus.PublishAsync(new OutboxTestEvent { Payload = "capture-me" }, CancellationToken.None);
 
-        // assert - only one message captured (the one without skip), the skipped one
+        // assert - only one message captured (the one without the header), the other one
         // was delivered to handler
-        Assert.True(await recorder.WaitAsync(s_timeout), "Skipped message should have been delivered to handler");
+        Assert.True(await recorder.WaitAsync(s_timeout), "Directly sent message should have been delivered to handler");
         await WaitUntilAsync(() => !outbox.Envelopes.IsEmpty, s_timeout);
 
         Assert.Single(outbox.Envelopes);
@@ -149,7 +147,7 @@ public class OutboxIntegrationTests
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
         var inputOptions = new PublishOptions
         {
-            Headers = new Dictionary<string, object?> { ["x-skip-outbox"] = "true" }
+            Headers = new Dictionary<string, object?> { ["x-send-direct"] = "true" }
         };
 
         // act
@@ -179,6 +177,54 @@ public class OutboxIntegrationTests
         }
     }
 
+    [Fact]
+    public async Task PublishAsync_Should_PersistToCarriedOutbox_When_DispatchCarriesOutbox()
+    {
+        // arrange
+        var registered = new InMemoryMessageOutbox();
+        var carried = new InMemoryMessageOutbox();
+        await using var provider = await CreateBusWithOutboxAsync(registered, _ => { });
+        using var scope = provider.CreateScope();
+        var bus = (DefaultMessageBus)scope.ServiceProvider.GetRequiredService<IMessageBus>();
+
+        // act
+        await bus.PublishAsync(
+            new OutboxTestEvent { Payload = "carried" },
+            carried,
+            static (context, outbox) => context.Features.Set<IMessageOutbox>(outbox),
+            CancellationToken.None);
+
+        // assert
+        Assert.Single(carried.Envelopes);
+        Assert.Empty(registered.Envelopes);
+    }
+
+    [Fact]
+    public async Task PublishAsync_Should_PersistToRegisteredOutbox_When_PreviousDispatchCarriedOutbox()
+    {
+        // arrange
+        var registered = new InMemoryMessageOutbox();
+        var carried = new InMemoryMessageOutbox();
+        await using var provider = await CreateBusWithOutboxAsync(registered, _ => { });
+        using var scope = provider.CreateScope();
+        var bus = (DefaultMessageBus)scope.ServiceProvider.GetRequiredService<IMessageBus>();
+        await bus.PublishAsync(
+            new OutboxTestEvent { Payload = "carried" },
+            carried,
+            static (context, outbox) => context.Features.Set<IMessageOutbox>(outbox),
+            CancellationToken.None);
+
+        // act
+        await bus.PublishAsync(new OutboxTestEvent { Payload = "ordinary" }, CancellationToken.None);
+
+        // assert
+        Assert.Single(carried.Envelopes);
+        Assert.Single(registered.Envelopes);
+    }
+
+    private static ValueTask SendToTransportAsync(IDispatchContext context)
+        => context.Endpoint.DispatchInternalAsync(context);
+
     private static async Task<ServiceProvider> CreateBusWithOutboxAsync(
         InMemoryMessageOutbox outbox,
         Action<IMessageBusHostBuilder> configure)
@@ -195,20 +241,20 @@ public class OutboxIntegrationTests
         var builder = services.AddMessageBus();
         builder.UseOutboxCore();
 
-        // Add a middleware before outbox that checks for the skip header
+        // Add a middleware before outbox that sends directly to the transport when the header is set
         builder.ConfigureMessageBus(h =>
             h.UseDispatch(
                 new DispatchMiddlewareConfiguration(
                     static (_, next) =>
                         ctx =>
                         {
-                            if (ctx.Headers.TryGetValue("x-skip-outbox", out var val) && val is "true")
+                            if (ctx.Headers.TryGetValue("x-send-direct", out var val) && val is "true")
                             {
-                                ctx.SkipOutbox();
+                                ctx.Features.GetOrSet<DispatchTargetFeature>().Target = SendToTransportAsync;
                             }
                             return next(ctx);
                         },
-                    "SkipOutboxCheck"),
+                    "SendDirectCheck"),
                 before: "Outbox")
         );
 

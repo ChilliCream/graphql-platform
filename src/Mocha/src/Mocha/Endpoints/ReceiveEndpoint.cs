@@ -90,7 +90,7 @@ public abstract class ReceiveEndpoint(MessagingTransport transport) : IReceiveEn
     /// Allocates a scoped <see cref="IServiceProvider"/>, retrieves a pooled
     /// <see cref="ReceiveContext"/>, configures it via <paramref name="configure"/>, and
     /// executes the compiled middleware pipeline. Exceptions that escape the pipeline are
-    /// caught and logged at the Critical level to prevent transport-level crashes.
+    /// logged at the Critical level unless message processing was cancelled.
     /// </remarks>
     /// <typeparam name="TState">The type of caller-provided state passed to the configure action.</typeparam>
     /// <param name="configure">
@@ -104,6 +104,8 @@ public abstract class ReceiveEndpoint(MessagingTransport transport) : IReceiveEn
         TState state,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         var logger = _runtimeState!.Logger;
         var services = _runtimeState!.ServiceProvider;
         var pools = _runtimeState.Pools;
@@ -123,9 +125,10 @@ public abstract class ReceiveEndpoint(MessagingTransport transport) : IReceiveEn
 
             await _pipeline(context);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
             // exceptions should technically never bubble up here.
+            using var _ = logger.BeginMessageScope(LogLevel.Critical, context);
             logger.LogCritical(ex, "Error processing message");
         }
         finally
@@ -288,9 +291,8 @@ public abstract class ReceiveEndpoint(MessagingTransport transport) : IReceiveEn
     /// Stops this endpoint, ceasing message consumption and releasing runtime resources.
     /// </summary>
     /// <remarks>
-    /// Delegates to <see cref="OnStopAsync"/> for transport-specific shutdown and clears
-    /// the runtime state. This method is idempotent; calling it on an already-stopped
-    /// endpoint is a no-op.
+    /// Delegates to <see cref="OnStopAsync"/> for transport-specific shutdown. This method is
+    /// idempotent; calling it on an already-stopped endpoint is a no-op.
     /// </remarks>
     /// <param name="context">The messaging runtime context.</param>
     /// <param name="cancellationToken">Token to signal cancellation of the stop operation.</param>
@@ -303,7 +305,6 @@ public abstract class ReceiveEndpoint(MessagingTransport transport) : IReceiveEn
 
         await OnStopAsync(context, cancellationToken);
 
-        _runtimeState = null;
         IsStarted = false;
     }
 
@@ -317,10 +318,13 @@ public abstract class ReceiveEndpoint(MessagingTransport transport) : IReceiveEn
 
     /// <summary>
     /// When overridden in a derived class, performs transport-specific shutdown logic
-    /// such as closing connections or unsubscribing from queues.
+    /// such as closing connections or unsubscribing from queues. Releasing the resources of the endpoint,
+    /// including temporary broker resources, must not depend on <paramref name="cancellationToken"/>.
     /// </summary>
     /// <param name="context">The messaging runtime context.</param>
-    /// <param name="cancellationToken">Token to signal cancellation of the stop operation.</param>
+    /// <param name="cancellationToken">
+    /// A token that bounds the wait for running handlers. It can already be canceled.
+    /// </param>
     protected abstract ValueTask OnStopAsync(IMessagingRuntimeContext context, CancellationToken cancellationToken);
 
     private void AssertUninitialized()

@@ -170,6 +170,7 @@ type Mutation {
   saveShapes(shapes: [ShapeInput!]!): Boolean!
   setOptionalValue(value: String): String!
   createExport(currentUser: CurrentUserInput!, name: String!): String!
+  renameShape(name: String!): RenameShapePayload!
 }
 
 type Subscription {
@@ -302,6 +303,11 @@ type Issue8057Entity implements Node {
   id: ID!
 }
 
+type NodeResolverAttributeProbe implements Node {
+  id: ID!
+  resolvedBy: String
+}
+
 "Information about pagination in a connection."
 type PageInfo {
   "Indicates whether more edges exist following the set defined by the clients arguments."
@@ -383,6 +389,10 @@ type renamed_DescriptorAttributeProbe {
   name: String!
 }
 
+type RenameShapePayload {
+  result: String!
+}
+
 type Shape {
   key: String!
   name: String!
@@ -406,6 +416,12 @@ type SomeBooksEdge {
   node: Book!
 }
 
+type TaggedProbe implements ITaggedProbe
+  @tag(name: "generated")
+  @tag(name: "runtime") {
+  name: String!
+}
+
 type Television implements Product {
   argumentWithExplicitType(arg: Version!): String!
   nullableArgumentWithExplicitType(arg: Version): String!
@@ -426,6 +442,10 @@ type Zoo {
   batchAnimals: AnimalKind! @cost(weight: "10")
   fauxFlags: FauxFlagsKind!
   id: String!
+}
+
+interface ITaggedProbe @tag(name: "generated") @tag(name: "runtime") {
+  name: String!
 }
 
 "The node interface is implemented by entities that have a global unique identifier."
@@ -490,3 +510,29 @@ directive @listSize(
   "The `requireOneSlicingArgument` argument can be used to inform the static analysis that it should expect that exactly one of the defined slicing arguments is present in a query. If that is not the case (i.e., if none or multiple slicing arguments are present), the static analysis may throw an error."
   requireOneSlicingArgument: Boolean = true
 ) on FIELD_DEFINITION
+
+"""
+The @tag directive is used to apply arbitrary string
+metadata to a schema location. Custom tooling can use
+this metadata during any step of the schema delivery flow,
+including composition, static analysis, and documentation.
+
+interface Book {
+  id: ID! @tag(name: "your-value")
+  title: String!
+  author: String!
+}
+"""
+directive @tag("The name of the tag." name: String!) repeatable on
+  | SCHEMA
+  | SCALAR
+  | OBJECT
+  | FIELD_DEFINITION
+  | ARGUMENT_DEFINITION
+  | INTERFACE
+  | UNION
+  | ENUM
+  | ENUM_VALUE
+  | INPUT_OBJECT
+  | INPUT_FIELD_DEFINITION
+  | DIRECTIVE_DEFINITION

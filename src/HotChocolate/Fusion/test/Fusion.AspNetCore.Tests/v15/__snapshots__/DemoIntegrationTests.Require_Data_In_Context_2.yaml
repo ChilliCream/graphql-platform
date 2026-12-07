@@ -22,10 +22,10 @@ response:
       "data": {
         "reviews": [
           {
-            "body": "Review: UmV2aWV3OjE=",
+            "body": "Review: UmV2aWV3OjEyNjkxOTY4ODU=",
             "author": {
-              "name": "User: VXNlcjo0",
-              "birthdate": "User: VXNlcjo0"
+              "name": "User: VXNlcjoxMzg1ODgwMDMz",
+              "birthdate": "User: VXNlcjoxMzg1ODgwMDMz"
             },
             "product": {
               "deliveryEstimate": {
@@ -35,10 +35,10 @@ response:
             }
           },
           {
-            "body": "Review: UmV2aWV3OjI=",
+            "body": "Review: UmV2aWV3OjExNzAzNzU4NDg=",
             "author": {
-              "name": "User: VXNlcjo2",
-              "birthdate": "User: VXNlcjo2"
+              "name": "User: VXNlcjo1Mjk1MTI4MDU=",
+              "birthdate": "User: VXNlcjo1Mjk1MTI4MDU="
             },
             "product": {
               "deliveryEstimate": {
@@ -48,10 +48,10 @@ response:
             }
           },
           {
-            "body": "Review: UmV2aWV3OjM=",
+            "body": "Review: UmV2aWV3OjY3NjIyMTU5MQ==",
             "author": {
-              "name": "User: VXNlcjo4",
-              "birthdate": "User: VXNlcjo4"
+              "name": "User: VXNlcjo0MTQzMzgyNTQy",
+              "birthdate": "User: VXNlcjo0MTQzMzgyNTQy"
             },
             "product": {
               "deliveryEstimate": {
@@ -104,13 +104,13 @@ sourceSchemas:
           variables: |
             [
               {
-                "__fusion_2_id": "VXNlcjo0"
+                "__fusion_2_id": "VXNlcjoxMzg1ODgwMDMz"
               },
               {
-                "__fusion_2_id": "VXNlcjo2"
+                "__fusion_2_id": "VXNlcjo1Mjk1MTI4MDU="
               },
               {
-                "__fusion_2_id": "VXNlcjo4"
+                "__fusion_2_id": "VXNlcjo0MTQzMzgyNTQy"
               }
             ]
         response:
@@ -121,8 +121,8 @@ sourceSchemas:
                 "data": {
                   "node": {
                     "__typename": "User",
-                    "name": "User: VXNlcjo0",
-                    "birthdate": "User: VXNlcjo0"
+                    "name": "User: VXNlcjoxMzg1ODgwMDMz",
+                    "birthdate": "User: VXNlcjoxMzg1ODgwMDMz"
                   }
                 }
               }
@@ -131,8 +131,8 @@ sourceSchemas:
                 "data": {
                   "node": {
                     "__typename": "User",
-                    "name": "User: VXNlcjo2",
-                    "birthdate": "User: VXNlcjo2"
+                    "name": "User: VXNlcjo1Mjk1MTI4MDU=",
+                    "birthdate": "User: VXNlcjo1Mjk1MTI4MDU="
                   }
                 }
               }
@@ -141,8 +141,8 @@ sourceSchemas:
                 "data": {
                   "node": {
                     "__typename": "User",
-                    "name": "User: VXNlcjo4",
-                    "birthdate": "User: VXNlcjo4"
+                    "name": "User: VXNlcjo0MTQzMzgyNTQy",
+                    "birthdate": "User: VXNlcjo0MTQzMzgyNTQy"
                   }
                 }
               }
@@ -202,30 +202,30 @@ sourceSchemas:
                 "data": {
                   "reviews": [
                     {
-                      "body": "Review: UmV2aWV3OjE=",
+                      "body": "Review: UmV2aWV3OjEyNjkxOTY4ODU=",
                       "author": {
-                        "id": "VXNlcjo0"
+                        "id": "VXNlcjoxMzg1ODgwMDMz"
                       },
                       "product": {
-                        "id": "UHJvZHVjdDo1"
+                        "id": "UHJvZHVjdDo4NjY3OTExODI="
                       }
                     },
                     {
-                      "body": "Review: UmV2aWV3OjI=",
+                      "body": "Review: UmV2aWV3OjExNzAzNzU4NDg=",
                       "author": {
-                        "id": "VXNlcjo2"
+                        "id": "VXNlcjo1Mjk1MTI4MDU="
                       },
                       "product": {
-                        "id": "UHJvZHVjdDo3"
+                        "id": "UHJvZHVjdDoyMjEyMTgxMzU3"
                       }
                     },
                     {
-                      "body": "Review: UmV2aWV3OjM=",
+                      "body": "Review: UmV2aWV3OjY3NjIyMTU5MQ==",
                       "author": {
-                        "id": "VXNlcjo4"
+                        "id": "VXNlcjo0MTQzMzgyNTQy"
                       },
                       "product": {
-                        "id": "UHJvZHVjdDo5"
+                        "id": "UHJvZHVjdDo2MDYyNDk4NDI="
                       }
                     }
                   ]
@@ -316,13 +316,13 @@ sourceSchemas:
           variables: |
             [
               {
-                "__fusion_1_id": "UHJvZHVjdDo1"
+                "__fusion_1_id": "UHJvZHVjdDo4NjY3OTExODI="
               },
               {
-                "__fusion_1_id": "UHJvZHVjdDo3"
+                "__fusion_1_id": "UHJvZHVjdDoyMjEyMTgxMzU3"
               },
               {
-                "__fusion_1_id": "UHJvZHVjdDo5"
+                "__fusion_1_id": "UHJvZHVjdDo2MDYyNDk4NDI="
               }
             ]
         response:
@@ -365,6 +365,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
+  id: ad83e5cc19c45ff3b6905a07bcf0a3d6d2ab830a917bbd79bef85422d372e664
   operation:
     - document: |
         query Requires {
@@ -385,44 +386,66 @@ operationPlan:
           }
         }
       name: Requires
+      kind: Query
+      id: d717ec74012d1a9955cd360179f4c1d4
       hash: b3dd796a6f5e3167e400890922f9923e
-      searchSpace: 1
-      expandedNodes: 2
+      shortHash: b3dd796a
+  searchSpace: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation
       schema: B
-      operation: |
-        query Requires_b3dd796a_1 {
-          reviews {
-            body
-            author {
-              id
-            }
-            product {
-              id
-            }
-          }
-        }
-    - id: 2
-      type: Operation
-      schema: D
-      operation: |
-        query Requires_b3dd796a_2($__fusion_1_id: ID!) {
-          node(id: $__fusion_1_id) {
-            __typename
-            ... on Product {
-              deliveryEstimate(zip: "12345") {
-                min
-                max
+      operation:
+        name: Requires_b3dd796a_1
+        kind: Query
+        document: |
+          query Requires_b3dd796a_1 {
+            reviews {
+              body
+              author {
+                id
+              }
+              product {
+                id
               }
             }
           }
-        }
+        hash: 0a01995e9966b5c1065f627cedbe04d5a62aec8f599452985c35b62001702075
+        shortHash: 0a01995e
+        xxHash: 6355109712671792565
+      resultSelectionSet: >-
+        { reviews { body author { id } product } }
+    - id: 2
+      type: Operation
+      schema: D
+      operation:
+        name: Requires_b3dd796a_2
+        kind: Query
+        document: |
+          query Requires_b3dd796a_2($__fusion_1_id: ID!) {
+            node(id: $__fusion_1_id) {
+              __typename
+              ... on Product {
+                deliveryEstimate(zip: "12345") {
+                  min
+                  max
+                }
+              }
+            }
+          }
+        hash: 20aba04f22a2cd501f1bc1e8583f6a669ccc18d1e9ff79e1142bf0f7d201d884
+        shortHash: 20aba04f
+        xxHash: 10701822783942030047
+      lookupTypeName: Product
+      resultSelectionSet: >-
+        { deliveryEstimate }
       source: $.node<Product>
       target: $.reviews.product
       requirements:
         - name: __fusion_1_id
+          type: ID!
+          path: $.reviews.product
           selectionMap: >-
             id
       dependencies:
@@ -430,20 +453,31 @@ operationPlan:
     - id: 3
       type: Operation
       schema: A
-      operation: |
-        query Requires_b3dd796a_3($__fusion_2_id: ID!) {
-          node(id: $__fusion_2_id) {
-            __typename
-            ... on User {
-              name
-              birthdate
+      operation:
+        name: Requires_b3dd796a_3
+        kind: Query
+        document: |
+          query Requires_b3dd796a_3($__fusion_2_id: ID!) {
+            node(id: $__fusion_2_id) {
+              __typename
+              ... on User {
+                name
+                birthdate
+              }
             }
           }
-        }
+        hash: 7ea724d4bbc034a57d0d59e8ffe5ccfdbfdb46176f9085b80ab7c709aa1e1b98
+        shortHash: 7ea724d4
+        xxHash: 3175075786802670051
+      lookupTypeName: User
+      resultSelectionSet: >-
+        { name birthdate }
       source: $.node<User>
       target: $.reviews.author
       requirements:
         - name: __fusion_2_id
+          type: ID!
+          path: $.reviews.author
           selectionMap: >-
             id
       dependencies:

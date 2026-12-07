@@ -56,6 +56,38 @@ public class ValueParserTests
         Assert.True(stringValue.Block);
     }
 
+    [Theory]
+    [InlineData("\"\"\"\ns\n\"\"\"", "s")]
+    [InlineData("\"\"\"\r\ns\r\n\"\"\"", "s")]
+    [InlineData("\"\"\"s\n\"\"\"", "s")]
+    public void ParseBlockString_Should_RemoveTrailingLineBreak_When_LastLineHasOneCharacter(
+        string blockString,
+        string expected)
+    {
+        // arrange
+        // act
+        var valueNode = ParseValue(blockString);
+
+        // assert
+        Assert.Equal(expected, Assert.IsType<StringValueNode>(valueNode).Value);
+    }
+
+    [Theory]
+    [InlineData("\"\"\"  \n  a\n  \"\"\"", "a")]
+    [InlineData("\"\"\"\n    a\n  \n    b\n\"\"\"", "a\n\nb")]
+    [InlineData("\"\"\"\n\n      a\n\n  \"\"\"", "a")]
+    public void ParseBlockString_Should_TreatLinesAsBlank_When_TheyContainOnlyWhitespace(
+        string blockString,
+        string expected)
+    {
+        // arrange
+        // act
+        var valueNode = ParseValue(blockString);
+
+        // assert
+        Assert.Equal(expected, Assert.IsType<StringValueNode>(valueNode).Value);
+    }
+
     private static IValueNode ParseValue(string value)
         => Utf8GraphQLParser.Syntax.ParseValueLiteral(value, true);
 

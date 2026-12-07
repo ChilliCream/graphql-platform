@@ -1,4 +1,3 @@
-using Mocha.Middlewares;
 using static System.StringSplitOptions;
 
 namespace Mocha.Transport.InMemory;
@@ -144,7 +143,7 @@ public sealed class InMemoryRoutingStrategy : RoutingStrategy<InMemoryMessagingT
         IMessagingConfigurationContext context,
         InboundRoute route)
     {
-        if (route.Kind == InboundRouteKind.Reply)
+        if (route is { Kind: InboundRouteKind.Reply, Consumer: ReplyConsumer })
         {
             var instanceEndpointName = context.Naming.GetInstanceEndpoint(context.Host.InstanceId);
             return new InMemoryReceiveEndpointConfiguration

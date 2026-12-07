@@ -3,7 +3,7 @@ title: "Directive Reference"
 description: "Reference for Fusion composition directives like @key, @lookup, @require, and @shareable, with SDL definitions, arguments, and composed output examples."
 ---
 
-Fusion implements the [GraphQL Composite Schemas Specification](https://graphql.github.io/composite-schemas-spec/draft/). The directives defined in this specification are applied to source schemas (subgraph schemas) to control how they compose into a unified composite schema. Each directive entry below shows its SDL definition, what it does, and a practical example with the resulting composed output.
+Fusion implements the [GraphQL Federation specification](https://graphql.github.io/graphql-federation-spec/draft/) (formerly the GraphQL Composite Schemas specification). The directives defined in this specification are applied to source schemas (subgraph schemas) to control how they compose into a unified composite schema. Each directive entry below shows its SDL definition, what it does, and a practical example with the resulting composed output.
 
 In Hot Chocolate, many of these directives are expressed using C# attributes. See the individual guide pages for supported C# usage and tutorials.
 
@@ -17,6 +17,7 @@ In Hot Chocolate, many of these directives are expressed using C# attributes. Se
 | [`@interfaceObject`](#interfaceobject) | `OBJECT`                                  |     No     | Contribute fields to an interface                 |
 | [`@implement`](#implement)             | `FIELD_DEFINITION`                        |     No     | Replace a projected interface-object default      |
 | [`@require`](#require)                 | `ARGUMENT_DEFINITION`                     |     No     | Declare cross-subgraph data dependencies          |
+| [`@context`](#context)                 | `OBJECT`, `INTERFACE`, `UNION`            |    Yes     | Provide a named value to `@require` context paths |
 | [`@shareable`](#shareable)             | `OBJECT`, `FIELD_DEFINITION`              |    Yes     | Allow multiple subgraphs to define the same field |
 | [`@provides`](#provides)               | `FIELD_DEFINITION`                        |     No     | Declare locally-resolvable subfields              |
 | [`@external`](#external)               | `FIELD_DEFINITION`                        |     No     | Mark field as owned by another subgraph           |
@@ -44,7 +45,7 @@ directive @key(fields: FieldSelectionSet!) repeatable on OBJECT | INTERFACE
 
 Each `@key` directive on a type specifies one distinct unique key for that entity. Apply multiple `@key` directives to define alternative keys that the gateway can use to resolve the entity. Fields referenced in a key are implicitly shareable across subgraphs -- you do not need to add `@shareable` to key fields.
 
-Key fields may supply constant arguments to select a specific variant of a field (for example, `@key(fields: "id(scope: LOCAL)")`). Argument values must be constant literals (no variables), must match the field's declared argument definitions, and all required arguments must be supplied. Composition reports unknown, incompatible, or missing-required arguments as `KEY_INVALID_ARGUMENTS`.
+Key fields may supply constant arguments to select a specific variant of a field (for example, `#!sdl @key(fields: "id(scope: LOCAL)")`). Argument values must be constant literals (no variables), must match the field's declared argument definitions, and all required arguments must be supplied. Composition reports unknown, incompatible, or missing-required arguments as `KEY_INVALID_ARGUMENTS`.
 
 **Example -- single key:**
 
@@ -88,7 +89,7 @@ type Product @key(fields: "id sku") {
 }
 ```
 
-> **In C#:** `[EntityKey("id")]` attribute. See [Entities and Lookups](./entities-and-lookups.md).
+> **In C#:** `#!csharp [EntityKey("id")]` attribute. See [Entities and Lookups](./entities-and-lookups.md).
 
 ---
 
@@ -146,7 +147,7 @@ directive @is(field: FieldSelectionMap!) on ARGUMENT_DEFINITION
 | -------- | -------------------- | ----------------------------------------------------------------------------- |
 | `field`  | `FieldSelectionMap!` | A selection map that describes the mapping from entity fields to the argument |
 
-When a lookup argument name matches the corresponding field on the return type, you can omit `@is`. Use `@is` when the names differ or when the mapping involves nested fields. Fields in the selection map may carry constant arguments (for example, `@is(field: "id(scope: LOCAL)")`); argument values must be constant literals (no variables), must match the field's argument definitions, and all required arguments must be supplied. Argument errors surface as `IS_INVALID_FIELDS`.
+When a lookup argument name matches the corresponding field on the return type, you can omit `@is`. Use `@is` when the names differ or when the mapping involves nested fields. Fields in the selection map may carry constant arguments (for example, `#!sdl @is(field: "id(scope: LOCAL)")`); argument values must be constant literals (no variables), must match the field's argument definitions, and all required arguments must be supplied. Argument errors surface as `IS_INVALID_FIELDS`.
 
 **Example -- argument name differs from field name:**
 
@@ -294,7 +295,7 @@ directive @require(field: FieldSelectionMap!) on ARGUMENT_DEFINITION
 | -------- | -------------------- | ----------------------------------------------------------------------- |
 | `field`  | `FieldSelectionMap!` | A selection map describing which fields from the entity type are needed |
 
-Use `@require` when a resolver in one subgraph needs data that another subgraph owns. The gateway handles the data fetching automatically. This shifts cross-service data dependencies from hidden runtime failures to validated build-time contracts. Fields in the selection map may carry constant arguments to select a specific variant (for example, `@require(field: "dimension(unit: METRIC)")`); argument values must be constant literals (no variables), must match the field's argument definitions, and all required arguments must be supplied. Argument errors surface as `REQUIRE_INVALID_FIELDS`.
+Use `@require` when a resolver in one subgraph needs data that another subgraph owns. The gateway handles the data fetching automatically. This shifts cross-service data dependencies from hidden runtime failures to validated build-time contracts. Fields in the selection map may carry constant arguments to select a specific variant (for example, `#!sdl @require(field: "dimension(unit: METRIC)")`); argument values must be constant literals (no variables), must match the field's argument definitions, and all required arguments must be supplied. Argument errors surface as `REQUIRE_INVALID_FIELDS`.
 
 **Example -- scalar requirement:**
 
@@ -326,6 +327,96 @@ type Product {
 ```
 
 > **In C#:** `[Require]` attribute on method parameters. See [Data Requirements](./data-requirements-and-mapping.md).
+
+## `@context`
+
+Declares that every value of the annotated type provides a named context. A `@require` field selection map in the same source schema reads from the context with a context path such as `$userContext.userCurrency.isoCode`. Arguments that read from a context are removed from the composed client-facing schema like any other `@require` argument.
+
+```graphql
+directive @context(name: String!) repeatable on OBJECT | INTERFACE | UNION
+```
+
+| Argument | Type      | Description                                                                                        |
+| -------- | --------- | -------------------------------------------------------------------------------------------------- |
+| `name`   | `String!` | The name of the context. It starts with an ASCII letter and contains only ASCII letters and digits |
+
+**Example -- currency of the current user:**
+
+```graphql
+# Source schema
+type Query {
+  me: User
+  transactionById(id: ID!): Transaction @lookup @internal
+}
+
+type User @key(fields: "id") @context(name: "userContext") {
+  id: ID!
+  userCurrency: Currency!
+  transactions: [Transaction!]!
+}
+
+type Currency {
+  isoCode: String!
+}
+
+type Transaction @key(fields: "id") {
+  id: ID!
+  amount(
+    currency: String! @require(field: "$userContext.userCurrency.isoCode")
+  ): Int!
+}
+```
+
+When a query selects `Transaction.amount` below a `User`, the gateway passes the `isoCode` of that user's `userCurrency` as the `currency` argument. Clients do not see the `currency` argument.
+
+```csharp
+[Context("userContext")]
+public sealed class User
+{
+    public required string Id { get; init; }
+
+    public required Currency UserCurrency { get; init; }
+
+    public required List<Transaction> Transactions { get; init; }
+}
+
+[QueryType]
+public static partial class TransactionQueries
+{
+    [Lookup, Internal]
+    public static async Task<Transaction?> GetTransactionByIdAsync(
+        [ID<Transaction>] int id,
+        ITransactionByIdDataLoader transactionById,
+        CancellationToken cancellationToken)
+        => await transactionById.LoadAsync(id, cancellationToken);
+}
+
+[ObjectType<Transaction>]
+public static partial class TransactionNode
+{
+    public static int GetAmount(
+        [Parent] Transaction transaction,
+        [Require("$userContext.userCurrency.isoCode")] string currency)
+        => CurrencyConverter.Convert(transaction.Amount, currency);
+}
+```
+
+**Rules:**
+
+- The gateway uses the nearest value above the field that provides the context. If several types on the path provide the same context, the one closest to the field wins.
+- The value the field is selected on does not provide the context for that field. A field reads only from values above it.
+- Every query path that reaches the field must pass through a value that provides the context, unless another source schema can resolve the field without it. Otherwise composition raises `UNSATISFIABLE_QUERY_PATH`.
+- A context name starts with an ASCII letter and contains only ASCII letters and digits. Violations raise `CONTEXT_NAME_INVALID`.
+- The context must be provided by a type in the same source schema as the field that reads it. Otherwise composition raises `REQUIRE_CONTEXT_NOT_SET`. The fields that the path selects can be served by any source schema.
+- The source schema that declares the field needs a lookup for the field's parent type. Without one, composition raises `UNSATISFIABLE_QUERY_PATH`.
+- That lookup must be `@internal`. A public lookup lets a client reach the field without a value that provides the context, and composition raises `UNSATISFIABLE_QUERY_PATH`.
+- A context path can appear inside the object or list selection of another path, for example `items[{ weight: weight, currency: $tenant.currency }]`.
+- A context path is not allowed on interface fields or on fields that implement an interface field (`REQUIRE_CONTEXT_ON_INTERFACE`).
+- An argument that reads from a context cannot have a default value (`REQUIRE_CONTEXT_DEFAULT_VALUE`).
+- `@context` is not allowed on types that are annotated with `@interfaceObject` (`CONTEXT_ON_INTERFACE_OBJECT`).
+- A context path is only allowed in `@require`. In `@is` it raises `IS_FIELDS_HAS_CONTEXT_PATH`.
+
+> **In C#:** `[Context]` attribute on classes, structs and interfaces. See [Data Requirements](./data-requirements-and-mapping.md) for the syntax of context paths.
 
 ---
 
@@ -419,7 +510,7 @@ type User {
 }
 ```
 
-> **In C#:** `[Provides("email")]` attribute. See [Field Ownership](./field-ownership-and-sharing.md).
+> **In C#:** `#!csharp [Provides("email")]` attribute. See [Field Ownership](./field-ownership-and-sharing.md).
 
 ---
 
@@ -510,7 +601,7 @@ type Product {
 }
 ```
 
-> **In C#:** `[Override("Catalog")]` attribute (from `HotChocolate.ApolloFederation.Types`). See [Schema Exposure and Evolution](./schema-exposure-and-evolution.md).
+> **In C#:** `#!csharp [Override("Catalog")]` attribute (from `HotChocolate.ApolloFederation.Types`). See [Schema Exposure and Evolution](./schema-exposure-and-evolution.md).
 
 ---
 
@@ -705,7 +796,8 @@ During composition the two `@eventCursor` markers are recorded on the gateway's 
 
 # See Also
 
-- [GraphQL Composite Schemas Specification](https://graphql.github.io/composite-schemas-spec/draft/) -- The specification that defines these directives
+- [Cost Analysis](./cost-analysis.md) -- How source `@cost` and `@listSize` metadata is derived and enforced
+- [GraphQL Federation specification](https://graphql.github.io/graphql-federation-spec/draft/) -- The specification that defines these directives
 - [Getting Started](./getting-started.md) -- Introduction to Fusion in practice
 - [Entities and Lookups](./entities-and-lookups.md) -- Entity resolution patterns with `@key`, `@lookup`, and `@is`
 - [Field Ownership](./field-ownership-and-sharing.md) -- Ownership model with `@shareable`, `@external`, and `@provides`

@@ -6,6 +6,7 @@ namespace HotChocolate.Configuration;
 
 internal sealed partial class TypeRegistrar : ITypeRegistrar
 {
+    private readonly HashSet<string> _typeDefinitionNames = [];
     private readonly HashSet<TypeReference> _unresolved = [];
     private readonly HashSet<RegisteredType> _handled = [];
     private readonly TypeRegistry _typeRegistry;
@@ -34,6 +35,8 @@ internal sealed partial class TypeRegistrar : ITypeRegistrar
 
     public ISet<string> Scalars { get; } = new HashSet<string>();
 
+    public IReadOnlySet<string> TypeDefinitionNames => _typeDefinitionNames;
+
     public void Register(
         TypeSystemObject obj,
         string? scope,
@@ -48,6 +51,12 @@ internal sealed partial class TypeRegistrar : ITypeRegistrar
         }
 
         var registeredType = InitializeType(obj, scope, inferred);
+
+        if (registeredType is { IsNamedType: true, IsExtension: false }
+            && !string.IsNullOrEmpty(obj.Name))
+        {
+            _typeDefinitionNames.Add(obj.Name);
+        }
 
         configure?.Invoke(registeredType);
 
@@ -80,8 +89,7 @@ internal sealed partial class TypeRegistrar : ITypeRegistrar
         MarkResolved(runtimeTypeRef);
         _typeRegistry.TryRegister(
             runtimeTypeRef,
-            registeredType.References[0],
-            explicitBinding: RuntimeTypeBindingHelper.RequiresExactBinding(runtimeTypeRef.Type));
+            registeredType.References[0]);
     }
 
     private void RegisterTypeAndResolveReferences(RegisteredType registeredType)

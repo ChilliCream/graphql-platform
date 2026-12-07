@@ -26,6 +26,7 @@ public sealed class FusionInputFieldDefinition : IInputValueDefinition, IInacces
 
         Index = index;
         Name = name;
+        NameNode = new NameNode(name);
         Description = description;
         DefaultValue = defaultValue;
         DeprecationReason = string.IsNullOrWhiteSpace(deprecationReason) ? null : deprecationReason;
@@ -42,6 +43,8 @@ public sealed class FusionInputFieldDefinition : IInputValueDefinition, IInacces
     public int Index { get; }
 
     public string Name { get; }
+
+    internal NameNode NameNode { get; }
 
     public string? Description { get; }
 
@@ -65,7 +68,10 @@ public sealed class FusionInputFieldDefinition : IInputValueDefinition, IInacces
                     return new SchemaCoordinate(typeDef.Name, Name, ofDirective: false);
 
                 case IDirectiveDefinition directiveDef:
-                    return new SchemaCoordinate(directiveDef.Name, Name, ofDirective: true);
+                    return new SchemaCoordinate(
+                        directiveDef.Name,
+                        argumentName: Name,
+                        ofDirective: true);
 
                 case IOutputFieldDefinition fieldDef:
                     return new SchemaCoordinate(

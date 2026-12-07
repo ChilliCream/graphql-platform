@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Json;
 using HotChocolate.Buffers;
 using HotChocolate.Execution;
@@ -20,6 +21,8 @@ internal sealed partial class FetchResultStore
 {
     private const string RepresentationsVariableName = "representations";
     private const string TypeNameFieldName = "__typename";
+    private const int MaxRowShapeLength = 16;
+    private const int MaxRowShapePrefixLength = 128;
     private static ReadOnlySpan<byte> TypeNameFieldNameUtf8 => "__typename"u8;
 
     private static readonly ArrayPool<EntityResultPath> s_entityResultPathPool =
@@ -55,7 +58,7 @@ internal sealed partial class FetchResultStore
                 {
                     if (hasSourceErrors)
                     {
-                        return SaveRepresentationSourceErrors(
+                        return SaveRepresentationSourceErrorsUnsafe(
                             _result.Data,
                             errors!,
                             errorTrie,
@@ -63,7 +66,7 @@ internal sealed partial class FetchResultStore
                             resultSelectionSet);
                     }
 
-                    return SaveRepresentationProtocolError(
+                    return SaveRepresentationProtocolErrorUnsafe(
                         _result.Data,
                         ThrowHelper.InvalidRepresentationResultKind(sourcePath, dataElement.ValueKind),
                         resultPaths,
@@ -74,7 +77,7 @@ internal sealed partial class FetchResultStore
                 if (resultPaths.IsEmpty || resultCount != resultPaths.Length)
                 {
                     if (hasSourceErrors
-                        && !SaveRepresentationSourceErrors(
+                        && !SaveRepresentationSourceErrorsUnsafe(
                             _result.Data,
                             errors!,
                             errorTrie,
@@ -84,7 +87,7 @@ internal sealed partial class FetchResultStore
                         return false;
                     }
 
-                    return SaveRepresentationProtocolError(
+                    return SaveRepresentationProtocolErrorUnsafe(
                         _result.Data,
                         ThrowHelper.RepresentationResultCountMismatch(
                             sourcePath,
@@ -104,7 +107,7 @@ internal sealed partial class FetchResultStore
                     }
                 }
 
-                return SaveRepresentationResult(
+                return SaveRepresentationResultUnsafe(
                     _result.Data,
                     dataElement,
                     errorTrie,
@@ -113,8 +116,8 @@ internal sealed partial class FetchResultStore
             }
             finally
             {
-                ReturnRepresentationPathSegments(representation);
-                ReturnPathSegments(result);
+                ReturnRepresentationPathSegmentsUnsafe(representation);
+                ReturnPathSegmentsUnsafe(result);
             }
         }
     }
@@ -137,18 +140,128 @@ internal sealed partial class FetchResultStore
 
         lock (_lock)
         {
-            var elements = CollectTargetElements(selectionSet);
+            var elements = CollectTargetElementsUnsafe(selectionSet);
 
             if (elements.IsEmpty)
             {
                 return RepresentationValue.Empty;
             }
 
-            return BuildRepresentationValue(
+            return BuildRepresentationValueUnsafe(
                 elements,
                 requestVariables,
                 requiredShape,
-                entityTypeName);
+                entityTypeName,
+                contextValues: []);
+        }
+    }
+
+    /// <summary>
+    /// Creates one representations variable for the entities at all <paramref name="selectionSets"/>.
+    /// Entities that produce identical representations share a single representation entry.
+    /// </summary>
+    public RepresentationValue CreateRepresentationVariableValue(
+        ReadOnlySpan<SelectionPath> selectionSets,
+        IReadOnlyList<ObjectFieldNode> requestVariables,
+        ReadOnlySpan<OperationRequirement> requiredData,
+        ImmutableArray<RepresentationShapeNode> requiredShape,
+        string entityTypeName)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(requestVariables);
+
+        if (requiredData.Length == 0)
+        {
+            return RepresentationValue.Empty;
+        }
+
+        lock (_lock)
+        {
+            var combinedCount = CollectCombinedElementsUnsafe(selectionSets, ref _collectTargetCombined);
+
+            if (combinedCount == 0)
+            {
+                return RepresentationValue.Empty;
+            }
+
+            return BuildRepresentationValueUnsafe(
+                _collectTargetCombined.AsSpan(0, combinedCount),
+                requestVariables,
+                requiredShape,
+                entityTypeName,
+                contextValues: []);
+        }
+    }
+
+    /// <summary>
+    /// Creates the representations variable of an entity lookup and fills the targets whose entity
+    /// the result already holds at the paths of <paramref name="candidates"/>.
+    /// </summary>
+    /// <returns>
+    /// The representations of the entities that still have to be fetched.
+    /// </returns>
+    internal RepresentationValue CreateRepresentationVariableValue(
+        ReadOnlySpan<SelectionPath> selectionSets,
+        IReadOnlyList<ObjectFieldNode> requestVariables,
+        ReadOnlySpan<OperationRequirement> requiredData,
+        ImmutableArray<RepresentationShapeNode> requiredShape,
+        string entityTypeName,
+        EntityReuseCandidateList candidates,
+        out int reusedCount)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(requestVariables);
+        ArgumentNullException.ThrowIfNull(candidates);
+
+        reusedCount = 0;
+
+        if (requiredData.Length == 0)
+        {
+            return RepresentationValue.Empty;
+        }
+
+        lock (_lock)
+        {
+            var targetCount = CollectCombinedCursorsUnsafe(selectionSets, ref _reuseTargetCursors);
+
+            if (targetCount == 0)
+            {
+                return RepresentationValue.Empty;
+            }
+
+            // Entities are only reused while the result has no errors.
+            var candidateCount = _errors is { Count: > 0 } || _pocketedErrors is { Count: > 0 }
+                ? 0
+                : CollectCombinedCursorsUnsafe(candidates.Paths, ref _reuseProducerCursors);
+
+            if (requestVariables.Count == 0
+                && TryReuseAllEntitiesUnsafe(
+                    _reuseTargetCursors.AsSpan(0, targetCount),
+                    _reuseProducerCursors.AsSpan(0, candidateCount),
+                    requiredData,
+                    candidates,
+                    out reusedCount))
+            {
+                return RepresentationValue.Empty;
+            }
+
+            var targets = CreateElementsUnsafe(
+                _reuseTargetCursors.AsSpan(0, targetCount),
+                ref _collectTargetCombined);
+            var producers = CreateElementsUnsafe(
+                _reuseProducerCursors.AsSpan(0, candidateCount),
+                ref _collectProducerCombined);
+            var producerCount = FilterEntityReuseProducersUnsafe(producers, candidates);
+
+            return BuildRepresentationValueUnsafe(
+                targets,
+                requestVariables,
+                requiredShape,
+                entityTypeName,
+                contextValues: [],
+                producers[..producerCount],
+                candidates.ResponseNames,
+                out reusedCount);
         }
     }
 
@@ -173,41 +286,40 @@ internal sealed partial class FetchResultStore
         {
             if (!importedKeys.Contains(requirement.Key))
             {
-                throw new InvalidOperationException(
-                    "A deferred incremental plan fetch references a requirement that was not imported.");
+                throw ThrowHelper.DeferredRequirementNotImported();
             }
         }
 
         lock (_lock)
         {
-            return BuildRepresentationValueFromSnapshot(
-                importedEntries,
+            return BuildRepresentationValueFromSnapshotUnsafe(
+                importedEntries.AsSpan(),
                 requestVariables,
                 requiredData,
                 requiredShape,
-                entityTypeName);
+                entityTypeName,
+                contextValues: []);
         }
     }
 
-    private RepresentationValue BuildRepresentationValueFromSnapshot(
-        ImmutableArray<VariableValues> importedEntries,
+    private RepresentationValue BuildRepresentationValueFromSnapshotUnsafe(
+        ReadOnlySpan<VariableValues> importedEntries,
         IReadOnlyList<ObjectFieldNode> requestVariables,
         ReadOnlySpan<OperationRequirement> requiredData,
         ImmutableArray<RepresentationShapeNode> requiredShape,
-        string entityTypeName)
+        string entityTypeName,
+        ReadOnlySpan<ContextVariableValue> contextValues)
     {
         Span<(long Start, long Length)> requirementSlices = requiredData.Length <= 32
             ? stackalloc (long, long)[requiredData.Length]
             : new (long, long)[requiredData.Length];
         using var representationWriter = new ChunkedArrayWriter();
-        using var dedupTable = new VariableDedupTable(representationWriter);
-        var representationJsonWriter = new JsonWriter(
-            representationWriter,
-            new JsonWriterOptions { Indented = false });
+        var dedupTable = _variableDedupTable;
+        var representationJsonWriter = GetRepresentationJsonWriterUnsafe(representationWriter);
         var resultPaths = s_entityResultPathPool.Rent(importedEntries.Length);
-        var additionalPaths = new RepresentationPathAccumulator(importedEntries.Length);
+        var additionalPaths = new AdditionalPathAccumulator(importedEntries.Length);
         var completed = false;
-        var variableStartPosition = StartRepresentationVariableValue();
+        var variableStartPosition = StartRepresentationVariableValueUnsafe();
         var nextIndex = 0;
 
         dedupTable.Initialize(importedEntries.Length);
@@ -221,7 +333,7 @@ internal sealed partial class FetchResultStore
                     continue;
                 }
 
-                var writeResult = TryWriteRepresentation(
+                var writeResult = TryWriteRepresentationUnsafe(
                     importedEntry.Values,
                     requiredData,
                     requiredShape,
@@ -251,9 +363,10 @@ internal sealed partial class FetchResultStore
                 }
             }
 
-            var value = CompleteRepresentationVariableValue(
+            var value = CompleteRepresentationVariableValueUnsafe(
                 variableStartPosition,
                 requestVariables,
+                contextValues,
                 resultPaths,
                 ref additionalPaths,
                 nextIndex);
@@ -276,63 +389,159 @@ internal sealed partial class FetchResultStore
         }
     }
 
-    private RepresentationValue BuildRepresentationValue(
+    private RepresentationValue BuildRepresentationValueUnsafe(
         ReadOnlySpan<CompositeResultElement> elements,
         IReadOnlyList<ObjectFieldNode> requestVariables,
         ImmutableArray<RepresentationShapeNode> requiredShape,
-        string entityTypeName)
+        string entityTypeName,
+        ReadOnlySpan<ContextVariableValue> contextValues)
+        => BuildRepresentationValueUnsafe(
+            elements,
+            requestVariables,
+            requiredShape,
+            entityTypeName,
+            contextValues,
+            producers: [],
+            reusedResponseNames: [],
+            out _);
+
+    // An element whose representation equals the representation of a producer takes the reused
+    // fields from that producer and is not written.
+    private RepresentationValue BuildRepresentationValueUnsafe(
+        ReadOnlySpan<CompositeResultElement> elements,
+        IReadOnlyList<ObjectFieldNode> requestVariables,
+        ImmutableArray<RepresentationShapeNode> requiredShape,
+        string entityTypeName,
+        ReadOnlySpan<ContextVariableValue> contextValues,
+        ReadOnlySpan<CompositeResultElement> producers,
+        ReadOnlySpan<string> reusedResponseNames,
+        out int reusedCount)
     {
         using var representationWriter = new ChunkedArrayWriter();
-        using var dedupTable = new VariableDedupTable(representationWriter);
-        var representationJsonWriter = new JsonWriter(
-            representationWriter,
-            new JsonWriterOptions { Indented = false });
+        var dedupTable = _variableDedupTable;
+        var producerTable = producers.IsEmpty ? null : _producerDedupTable ??= new VariableDedupTable();
+        var representationJsonWriter = GetRepresentationJsonWriterUnsafe(representationWriter);
         var resultPaths = s_entityResultPathPool.Rent(elements.Length);
-        var additionalPaths = new RepresentationPathAccumulator(elements.Length);
+        var additionalPaths = new AdditionalPathAccumulator(elements.Length);
         var completed = false;
-        var variableStartPosition = StartRepresentationVariableValue();
+        var variableStartPosition = StartRepresentationVariableValueUnsafe();
         var nextIndex = 0;
+        var hasLeafShape = IsLeafShape(requiredShape);
+        TargetCursorPathSource? targetPathSource = null;
+        var rowShape = new RowShape(
+            stackalloc byte[MaxRowShapePrefixLength],
+            stackalloc int[MaxRowShapeLength]);
 
+        reusedCount = 0;
         dedupTable.Initialize(elements.Length);
+
+        if (hasLeafShape)
+        {
+            ResetLeafKeysUnsafe(elements.Length);
+            rowShape.Initialize(requiredShape, entityTypeName);
+        }
 
         try
         {
+            if (producerTable is not null)
+            {
+                BufferProducerRepresentationsUnsafe(
+                    producers,
+                    requiredShape,
+                    entityTypeName,
+                    representationWriter,
+                    representationJsonWriter,
+                    producerTable);
+            }
+
             foreach (var result in elements)
             {
-                var writeResult = TryWriteRepresentation(
+                var leafKey = hasLeafShape ? StartLeafKeyUnsafe() : default;
+                var startCursor = default(CompositeResultDocument.Cursor);
+                var hasRows = rowShape.IsSupported
+                    && TryGetShapeRowsUnsafe(ref rowShape, result, requiredShape, out startCursor);
+                int startPosition;
+
+                if (hasLeafShape
+                    && (hasRows
+                        ? TryAppendRowLeafKeyUnsafe(ref leafKey, startCursor, rowShape.RowOffsets)
+                        : TryAppendShapeLeafKeyUnsafe(ref leafKey, result, requiredShape))
+                    && TryGetLeafKeyDuplicateUnsafe(ref leafKey, out var duplicateIndex))
+                {
+                    additionalPaths.Add(duplicateIndex, result);
+                    continue;
+                }
+
+                // An entity whose leaf key was built from its rows is written from the raw bytes of
+                // its values.
+                if (hasRows && leafKey.IsValid)
+                {
+                    startPosition = BufferRowRepresentationUnsafe(
+                        ref rowShape,
+                        startCursor,
+                        requiredShape,
+                        leafKey.Length,
+                        representationWriter);
+                }
+                else if (!TryBufferRepresentationUnsafe(
                     result,
                     requiredShape,
                     entityTypeName,
                     representationWriter,
                     representationJsonWriter,
+                    out startPosition))
+                {
+                    continue;
+                }
+
+                if (producerTable is not null
+                    && TryReuseEntityUnsafe(
+                        result,
+                        producers,
+                        reusedResponseNames,
+                        representationWriter,
+                        startPosition,
+                        producerTable))
+                {
+                    reusedCount++;
+                    continue;
+                }
+
+                var writeResult = TryAppendRepresentationUnsafe(
+                    representationWriter,
+                    startPosition,
                     dedupTable,
                     nextIndex,
                     out var index);
 
                 switch (writeResult)
                 {
-                    case RepresentationWriteResult.Skipped:
-                        break;
-
                     case RepresentationWriteResult.Duplicate:
-                        additionalPaths.Add(index, result.CompactPath);
+                        AddLeafKeyUnsafe(ref leafKey, index);
+                        additionalPaths.Add(index, result);
                         break;
 
                     case RepresentationWriteResult.Written:
-                        resultPaths[nextIndex] = new EntityResultPath(result.CompactPath, default);
+                        AddLeafKeyUnsafe(ref leafKey, index);
+                        resultPaths[nextIndex] = new EntityResultPath(default, default)
+                        {
+                            PathSource = targetPathSource ??= GetTargetPathSourceUnsafe(),
+                            PathCursor = result.Cursor.Value
+                        };
                         nextIndex++;
                         break;
                 }
             }
 
-            var value = CompleteRepresentationVariableValue(
+            var value = CompleteRepresentationVariableValueUnsafe(
                 variableStartPosition,
                 requestVariables,
+                contextValues,
                 resultPaths,
                 ref additionalPaths,
                 nextIndex);
             completed = true;
-            resultPaths = null!;
+            resultPaths = null;
             return value;
         }
         finally
@@ -350,7 +559,182 @@ internal sealed partial class FetchResultStore
         }
     }
 
-    private void WriteRequestVariableProperties(IReadOnlyList<ObjectFieldNode> requestVariables)
+    // The writer that buffers one representation at a time. It is bound to the buffer of the
+    // current build and must not be used after that buffer is disposed.
+    private JsonWriter GetRepresentationJsonWriterUnsafe(ChunkedArrayWriter representationWriter)
+    {
+        if (_representationJsonWriter is { } writer)
+        {
+            writer.Reset(representationWriter);
+            return writer;
+        }
+
+        return _representationJsonWriter = new JsonWriter(
+            representationWriter,
+            new JsonWriterOptions { Indented = false });
+    }
+
+    /// <summary>
+    /// Returns <c>true</c> when every node of the shape is a leaf field without type conditions.
+    /// </summary>
+    private static bool IsLeafShape(ImmutableArray<RepresentationShapeNode> shape)
+    {
+        foreach (var node in shape)
+        {
+            if (node.ParentTypeCondition is not null
+                || node.TypeCondition is not null
+                || !node.Nodes.IsDefault)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool TryAppendShapeLeafKeyUnsafe(
+        ref LeafKey key,
+        CompositeResultElement element,
+        ImmutableArray<RepresentationShapeNode> shape)
+    {
+        foreach (var node in shape)
+        {
+            if (!element.TryGetProperty(node.ResponseNameUtf8, out var value))
+            {
+                DiscardLeafKeyUnsafe(ref key);
+                return false;
+            }
+
+            if (!TryAppendLeafKeyUnsafe(ref key, value))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Resolves the entity to the first row of its object and makes the row offsets of
+    /// <paramref name="rowShape"/> those of its selection set.
+    /// </summary>
+    /// <returns>
+    /// <c>true</c> if the entity is an object whose selection set selects every shape node;
+    /// otherwise, <c>false</c>.
+    /// </returns>
+    private bool TryGetShapeRowsUnsafe(
+        ref RowShape rowShape,
+        CompositeResultElement element,
+        ImmutableArray<RepresentationShapeNode> shape,
+        out CompositeResultDocument.Cursor startCursor)
+    {
+        if (!_result.TryGetSelectionSetObject(
+            element.Cursor,
+            out startCursor,
+            out var selectionSetId,
+            out var numberOfRows))
+        {
+            return false;
+        }
+
+        if (selectionSetId != rowShape.SelectionSetId)
+        {
+            var selectionSet = _operation.GetSelectionSetById(selectionSetId);
+            var rowOffsets = rowShape.RowOffsets;
+            var maxRowOffset = 0;
+
+            for (var i = 0; i < shape.Length; i++)
+            {
+                if (!selectionSet.TryGetSelection(shape[i].ResponseNameUtf8, out var selection))
+                {
+                    maxRowOffset = -1;
+                    break;
+                }
+
+                rowOffsets[i] = CompositeResultDocument.GetValueRowOffset(selectionSet, selection);
+                maxRowOffset = Math.Max(maxRowOffset, rowOffsets[i]);
+            }
+
+            rowShape.SelectionSetId = selectionSetId;
+            rowShape.MaxRowOffset = maxRowOffset;
+        }
+
+        return (uint)rowShape.MaxRowOffset < (uint)numberOfRows;
+    }
+
+    /// <summary>
+    /// Appends the leaf values in the rows at <paramref name="rowOffsets"/> of the object that
+    /// starts at <paramref name="startCursor"/> to the key. Discards the key and returns
+    /// <c>false</c> when a value is not a non-null leaf.
+    /// </summary>
+    private bool TryAppendRowLeafKeyUnsafe(
+        ref LeafKey key,
+        CompositeResultDocument.Cursor startCursor,
+        ReadOnlySpan<int> rowOffsets)
+    {
+        var result = _result;
+
+        foreach (var rowOffset in rowOffsets)
+        {
+            if (!result.TryGetLeafValueKey(startCursor + rowOffset, out var kind, out var raw))
+            {
+                DiscardLeafKeyUnsafe(ref key);
+                return false;
+            }
+
+            AppendLeafKeyUnsafe(ref key, kind, raw);
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Buffers the representation of an entity whose shape values are the non-null leaf values
+    /// in the rows of the object that starts at <paramref name="startCursor"/>, and returns
+    /// the position of the representation. <paramref name="leafKeyLength"/> is the length of
+    /// the leaf key of the entity.
+    /// </summary>
+    private int BufferRowRepresentationUnsafe(
+        ref RowShape rowShape,
+        CompositeResultDocument.Cursor startCursor,
+        ImmutableArray<RepresentationShapeNode> shape,
+        int leafKeyLength,
+        ChunkedArrayWriter representationWriter)
+    {
+        var result = _result;
+        var prefix = rowShape.Prefix;
+        var rowOffsets = rowShape.RowOffsets;
+
+        // The leaf key holds every value behind a marker of LeafKeyMarkerLength bytes.
+        var length = prefix.Length
+            + rowShape.PropertyPrefixesLength
+            + leafKeyLength - (shape.Length * LeafKeyMarkerLength)
+            + 1;
+        var startPosition = representationWriter.Position;
+        var span = representationWriter.GetSpan(length);
+
+        prefix.CopyTo(span);
+        var written = prefix.Length;
+
+        for (var i = 0; i < shape.Length; i++)
+        {
+            var propertyPrefix = shape[i].PropertyPrefixUtf8;
+            propertyPrefix.CopyTo(span[written..]);
+            written += propertyPrefix.Length;
+
+            var isLeaf = result.TryGetLeafValueKey(startCursor + rowOffsets[i], out _, out var raw);
+            Debug.Assert(isLeaf);
+            raw.CopyTo(span[written..]);
+            written += raw.Length;
+        }
+
+        span[written++] = (byte)'}';
+        Debug.Assert(written == length);
+        representationWriter.Advance(written);
+        return startPosition;
+    }
+
+    private void WriteRequestVariablePropertiesUnsafe(IReadOnlyList<ObjectFieldNode> requestVariables)
     {
         for (var i = 0; i < requestVariables.Count; i++)
         {
@@ -360,9 +744,9 @@ internal sealed partial class FetchResultStore
         }
     }
 
-    private int StartRepresentationVariableValue()
+    private int StartRepresentationVariableValueUnsafe()
     {
-        _jsonWriter.Reset(_variableWriter);
+        _jsonWriter.Reset(GetVariableWriter());
         var startPosition = _variableWriter.Position;
         _jsonWriter.WriteStartObject();
         _jsonWriter.WritePropertyName(RepresentationsVariableName);
@@ -370,11 +754,12 @@ internal sealed partial class FetchResultStore
         return startPosition;
     }
 
-    private RepresentationValue CompleteRepresentationVariableValue(
+    private RepresentationValue CompleteRepresentationVariableValueUnsafe(
         int startPosition,
         IReadOnlyList<ObjectFieldNode> requestVariables,
+        ReadOnlySpan<ContextVariableValue> contextValues,
         EntityResultPath[] resultPaths,
-        ref RepresentationPathAccumulator additionalPaths,
+        ref AdditionalPathAccumulator additionalPaths,
         int count)
     {
         if (count == 0)
@@ -386,14 +771,15 @@ internal sealed partial class FetchResultStore
         }
 
         _jsonWriter.WriteEndArray();
-        WriteRequestVariableProperties(requestVariables);
+        WriteRequestVariablePropertiesUnsafe(requestVariables);
+        WriteContextVariablePropertiesUnsafe(contextValues);
         _jsonWriter.WriteEndObject();
 
-        additionalPaths.ApplyTo(resultPaths, count);
+        additionalPaths.ApplyTo(resultPaths, count, this, _result);
         additionalPaths.Dispose();
 
         var length = _variableWriter.Position - startPosition;
-        var value = JsonSegment.Create(_variableWriter, startPosition, length);
+        var value = JsonSegment.Create(_variableWriter.GetSequence(startPosition, length));
         var resultPathSpan = resultPaths.AsSpan(0, count);
         var resultPathArray = resultPathSpan.ToArray();
 
@@ -405,37 +791,57 @@ internal sealed partial class FetchResultStore
             ImmutableCollectionsMarshal.AsImmutableArray(resultPathArray));
     }
 
-    private RepresentationWriteResult TryWriteRepresentation(
-        CompositeResultElement result,
+    // Buffers the representation of every producer. A producer whose representation equals the
+    // representation of an earlier producer is dropped.
+    private void BufferProducerRepresentationsUnsafe(
+        ReadOnlySpan<CompositeResultElement> producers,
         ImmutableArray<RepresentationShapeNode> requiredShape,
         string entityTypeName,
         ChunkedArrayWriter representationWriter,
         JsonWriter representationJsonWriter,
-        VariableDedupTable dedupTable,
-        int nextIndex,
-        out int index)
+        VariableDedupTable producerTable)
     {
-        if (!TryBufferRepresentation(
-            result,
-            requiredShape,
-            entityTypeName,
-            representationWriter,
-            representationJsonWriter,
-            out var startPosition))
-        {
-            index = -1;
-            return RepresentationWriteResult.Skipped;
-        }
+        producerTable.Initialize(producers.Length);
 
-        return TryAppendRepresentation(
-            representationWriter,
-            startPosition,
-            dedupTable,
-            nextIndex,
-            out index);
+        for (var i = 0; i < producers.Length; i++)
+        {
+            if (TryBufferRepresentationUnsafe(
+                producers[i],
+                requiredShape,
+                entityTypeName,
+                representationWriter,
+                representationJsonWriter,
+                out var startPosition))
+            {
+                TryDeduplicateRepresentation(representationWriter, startPosition, producerTable, i, out _);
+            }
+        }
     }
 
-    private bool TryBufferRepresentation(
+    // Fills the target from the producer whose representation equals the representation buffered
+    // at startPosition and drops the buffered representation.
+    private static bool TryReuseEntityUnsafe(
+        CompositeResultElement target,
+        ReadOnlySpan<CompositeResultElement> producers,
+        ReadOnlySpan<string> reusedResponseNames,
+        ChunkedArrayWriter representationWriter,
+        int startPosition,
+        VariableDedupTable producerTable)
+    {
+        var length = representationWriter.Position - startPosition;
+        var hash = representationWriter.GetHashCode(startPosition, length);
+
+        if (!producerTable.TryGet(representationWriter, hash, startPosition, length, out var producerIndex)
+            || !TryFillTargetUnsafe(target, producers[producerIndex], reusedResponseNames))
+        {
+            return false;
+        }
+
+        representationWriter.ResetTo(startPosition);
+        return true;
+    }
+
+    private bool TryBufferRepresentationUnsafe(
         CompositeResultElement result,
         ImmutableArray<RepresentationShapeNode> requiredShape,
         string entityTypeName,
@@ -459,7 +865,7 @@ internal sealed partial class FetchResultStore
         return true;
     }
 
-    private RepresentationWriteResult TryWriteRepresentation(
+    private RepresentationWriteResult TryWriteRepresentationUnsafe(
         JsonSegment values,
         ReadOnlySpan<OperationRequirement> requiredData,
         ImmutableArray<RepresentationShapeNode> requiredShape,
@@ -471,7 +877,7 @@ internal sealed partial class FetchResultStore
         int nextIndex,
         out int index)
     {
-        if (!TryBufferRepresentationFromSnapshot(
+        if (!TryBufferRepresentationFromSnapshotUnsafe(
             values,
             requiredData,
             requiredShape,
@@ -485,7 +891,7 @@ internal sealed partial class FetchResultStore
             return RepresentationWriteResult.Skipped;
         }
 
-        return TryAppendRepresentation(
+        return TryAppendRepresentationUnsafe(
             representationWriter,
             startPosition,
             dedupTable,
@@ -493,7 +899,7 @@ internal sealed partial class FetchResultStore
             out index);
     }
 
-    private bool TryBufferRepresentationFromSnapshot(
+    private bool TryBufferRepresentationFromSnapshotUnsafe(
         JsonSegment values,
         ReadOnlySpan<OperationRequirement> requiredData,
         ImmutableArray<RepresentationShapeNode> requiredShape,
@@ -532,7 +938,7 @@ internal sealed partial class FetchResultStore
         return true;
     }
 
-    private RepresentationWriteResult TryAppendRepresentation(
+    private RepresentationWriteResult TryAppendRepresentationUnsafe(
         ChunkedArrayWriter representationWriter,
         int startPosition,
         VariableDedupTable dedupTable,
@@ -549,7 +955,7 @@ internal sealed partial class FetchResultStore
         if (writeResult is RepresentationWriteResult.Written)
         {
             var length = representationWriter.Position - startPosition;
-            JsonSegment.Create(representationWriter, startPosition, length).WriteTo(_jsonWriter);
+            JsonSegment.Create(representationWriter.GetSequence(startPosition, length)).WriteTo(_jsonWriter);
         }
 
         return writeResult;
@@ -565,7 +971,7 @@ internal sealed partial class FetchResultStore
         var length = representationWriter.Position - startPosition;
         var hash = representationWriter.GetHashCode(startPosition, length);
 
-        if (dedupTable.TryGet(hash, startPosition, length, out var existingIndex))
+        if (dedupTable.TryGet(representationWriter, hash, startPosition, length, out var existingIndex))
         {
             representationWriter.ResetTo(startPosition);
             index = existingIndex;
@@ -894,8 +1300,20 @@ internal sealed partial class FetchResultStore
         runtimeType = null!;
 
         if (!element.TryGetProperty(TypeNameFieldNameUtf8, out var typeNameElement)
-            || typeNameElement.ValueKind is not JsonValueKind.String
-            || typeNameElement.GetString() is not { } typeName)
+            || typeNameElement.ValueKind is not JsonValueKind.String)
+        {
+            return false;
+        }
+
+        if (element.SelectionSet?.Type is IObjectTypeDefinition objectType
+            && typeNameElement.ValueEquals(objectType.Name))
+        {
+            runtimeTypeName = objectType.Name;
+            runtimeType = objectType;
+            return true;
+        }
+
+        if (typeNameElement.GetString() is not { } typeName)
         {
             return false;
         }
@@ -1430,7 +1848,7 @@ internal sealed partial class FetchResultStore
         writer.WriteRawValue(value.ToArray());
     }
 
-    private bool SaveRepresentationResult(
+    private bool SaveRepresentationResultUnsafe(
         CompositeResultElement resultData,
         SourceResultElement dataElement,
         ErrorTrie? errorTrie,
@@ -1447,8 +1865,7 @@ internal sealed partial class FetchResultStore
 
                 if (!SaveSafeResult(
                         resultData,
-                        resultPath.Path,
-                        resultPath.AdditionalPaths.AsSpan(),
+                        in resultPath,
                         entity,
                         errorTrie: null,
                         resultSelectionSet))
@@ -1469,8 +1886,7 @@ internal sealed partial class FetchResultStore
 
             if (!SaveSafeResult(
                     resultData,
-                    resultPath.Path,
-                    resultPath.AdditionalPaths.AsSpan(),
+                    in resultPath,
                     entity,
                     entityErrorTrie,
                     resultSelectionSet))
@@ -1484,7 +1900,7 @@ internal sealed partial class FetchResultStore
         return true;
     }
 
-    private bool SaveRepresentationSourceErrors(
+    private bool SaveRepresentationSourceErrorsUnsafe(
         CompositeResultElement resultData,
         SourceSchemaErrors errors,
         ErrorTrie? errorTrie,
@@ -1500,7 +1916,7 @@ internal sealed partial class FetchResultStore
                 _errors.Add(_errorHandler.Handle(rootError));
             }
 
-            if (!CompleteRepresentationErrorTargets(
+            if (!CompleteRepresentationErrorTargetsUnsafe(
                     resultData,
                     resultPaths,
                     resultSelectionSet))
@@ -1510,10 +1926,10 @@ internal sealed partial class FetchResultStore
         }
 
         return errorTrie is null
-            || AddRepresentationErrors(resultData, errorTrie, resultPaths);
+            || AddRepresentationErrorsUnsafe(resultData, errorTrie, resultPaths, resultSelectionSet);
     }
 
-    private bool CompleteRepresentationErrorTargets(
+    private bool CompleteRepresentationErrorTargetsUnsafe(
         CompositeResultElement resultData,
         ReadOnlySpan<EntityResultPath> resultPaths,
         ResultSelectionSet resultSelectionSet)
@@ -1545,20 +1961,21 @@ internal sealed partial class FetchResultStore
                 return false;
             }
 
-            var target = targetPath.IsRoot ? resultData : GetStartObjectResult(targetPath);
+            var target = targetPath.IsRoot ? resultData : GetStartObjectResultUnsafe(targetPath);
             return target.IsNullOrInvalidated
                 || _valueCompletion.CompleteErrorResult(target, resultSelectionSet);
         }
     }
 
-    private bool AddRepresentationErrors(
+    private bool AddRepresentationErrorsUnsafe(
         CompositeResultElement resultData,
         ErrorTrie errorTrie,
-        ReadOnlySpan<EntityResultPath> resultPaths)
+        ReadOnlySpan<EntityResultPath> resultPaths,
+        ResultSelectionSet resultSelectionSet)
     {
         if (resultPaths.IsEmpty)
         {
-            AddOriginalRepresentationErrors(errorTrie);
+            AddOriginalRepresentationErrorsUnsafe(errorTrie);
             return true;
         }
 
@@ -1566,18 +1983,29 @@ internal sealed partial class FetchResultStore
         {
             for (var i = 0; i < resultPaths.Length; i++)
             {
-                if (!AddRepresentationError(resultData, rootError, resultPaths[i], null, null))
+                if (!SaveRepresentationErrorUnsafe(
+                        resultData,
+                        resultPaths[i].Path,
+                        resultPaths[i].AdditionalPaths.AsSpan(),
+                        rootError,
+                        resultSelectionSet))
                 {
                     return false;
                 }
             }
+
+            return true;
         }
 
         foreach (var (segment, childTrie) in errorTrie)
         {
             if (segment is int index && (uint)index < (uint)resultPaths.Length)
             {
-                if (!AddRepresentationError(resultData, null, resultPaths[index], null, childTrie))
+                if (!AddRepresentationEntryErrorsUnsafe(
+                        resultData,
+                        resultPaths[index],
+                        childTrie,
+                        resultSelectionSet))
                 {
                     return false;
                 }
@@ -1586,13 +2014,13 @@ internal sealed partial class FetchResultStore
 
             if (segment is int)
             {
-                AddOriginalRepresentationErrors(childTrie);
+                AddOriginalRepresentationErrorsUnsafe(childTrie);
                 continue;
             }
 
             for (var i = 0; i < resultPaths.Length; i++)
             {
-                if (!AddRepresentationError(resultData, null, resultPaths[i], segment, childTrie))
+                if (!AddRepresentationErrorUnsafe(resultData, resultPaths[i], segment, childTrie))
                 {
                     return false;
                 }
@@ -1602,7 +2030,7 @@ internal sealed partial class FetchResultStore
         return true;
     }
 
-    private void AddOriginalRepresentationErrors(ErrorTrie errorTrie)
+    private void AddOriginalRepresentationErrorsUnsafe(ErrorTrie errorTrie)
     {
         if (errorTrie.Error is { } error)
         {
@@ -1612,37 +2040,29 @@ internal sealed partial class FetchResultStore
 
         foreach (var childTrie in errorTrie.Values)
         {
-            AddOriginalRepresentationErrors(childTrie);
+            AddOriginalRepresentationErrorsUnsafe(childTrie);
         }
     }
 
-    private bool AddRepresentationError(
+    private bool AddRepresentationEntryErrorsUnsafe(
         CompositeResultElement resultData,
-        IError? error,
         EntityResultPath resultPath,
-        object? segment,
-        ErrorTrie? suffixTrie)
+        ErrorTrie entryTrie,
+        ResultSelectionSet resultSelectionSet)
     {
-        var path = resultPath.Path.ToPath(resultData.Operation);
-        if (segment is not null)
+        if (entryTrie.Error is { } entryError)
         {
-            path = AppendPathSegment(path, segment);
+            return SaveRepresentationErrorUnsafe(
+                resultData,
+                resultPath.Path,
+                resultPath.AdditionalPaths.AsSpan(),
+                entryError,
+                resultSelectionSet);
         }
 
-        if (!AddRepresentationError(error, suffixTrie, path))
+        foreach (var (segment, childTrie) in entryTrie)
         {
-            return false;
-        }
-
-        foreach (var additionalPath in resultPath.AdditionalPaths)
-        {
-            path = additionalPath.ToPath(resultData.Operation);
-            if (segment is not null)
-            {
-                path = AppendPathSegment(path, segment);
-            }
-
-            if (!AddRepresentationError(error, suffixTrie, path))
+            if (!AddRepresentationErrorUnsafe(resultData, resultPath, segment, childTrie))
             {
                 return false;
             }
@@ -1651,18 +2071,34 @@ internal sealed partial class FetchResultStore
         return true;
     }
 
-    private bool AddRepresentationError(IError? error, ErrorTrie? errorTrie, Path path)
+    private bool AddRepresentationErrorUnsafe(
+        CompositeResultElement resultData,
+        EntityResultPath resultPath,
+        object segment,
+        ErrorTrie suffixTrie)
     {
-        if (error is not null && !_valueCompletion.BuildErrorResult(path, error))
+        var path = AppendPathSegment(resultPath.Path.ToPath(resultData.Operation), segment);
+
+        if (!AddRepresentationErrorUnsafe(suffixTrie, path))
         {
             return false;
         }
 
-        if (errorTrie is null)
+        foreach (var additionalPath in resultPath.AdditionalPaths)
         {
-            return true;
+            path = AppendPathSegment(additionalPath.ToPath(resultData.Operation), segment);
+
+            if (!AddRepresentationErrorUnsafe(suffixTrie, path))
+            {
+                return false;
+            }
         }
 
+        return true;
+    }
+
+    private bool AddRepresentationErrorUnsafe(ErrorTrie errorTrie, Path path)
+    {
         if (errorTrie.Error is { } trieError
             && !_valueCompletion.BuildErrorResult(path, trieError))
         {
@@ -1671,7 +2107,7 @@ internal sealed partial class FetchResultStore
 
         foreach (var (segment, childTrie) in errorTrie)
         {
-            if (!AddRepresentationError(null, childTrie, AppendPathSegment(path, segment)))
+            if (!AddRepresentationErrorUnsafe(childTrie, AppendPathSegment(path, segment)))
             {
                 return false;
             }
@@ -1680,7 +2116,7 @@ internal sealed partial class FetchResultStore
         return true;
     }
 
-    private bool SaveRepresentationError(
+    private bool SaveRepresentationErrorUnsafe(
         CompositeResultElement resultData,
         IError error,
         ReadOnlySpan<EntityResultPath> resultPaths,
@@ -1697,7 +2133,7 @@ internal sealed partial class FetchResultStore
         {
             ref readonly var resultPath = ref resultPaths[i];
 
-            if (!SaveRepresentationError(
+            if (!SaveRepresentationErrorUnsafe(
                     resultData,
                     resultPath.Path,
                     resultPath.AdditionalPaths.AsSpan(),
@@ -1711,7 +2147,7 @@ internal sealed partial class FetchResultStore
         return true;
     }
 
-    private bool SaveRepresentationProtocolError(
+    private bool SaveRepresentationProtocolErrorUnsafe(
         CompositeResultElement resultData,
         Exception exception,
         ReadOnlySpan<EntityResultPath> resultPaths,
@@ -1733,7 +2169,7 @@ internal sealed partial class FetchResultStore
         {
             ref readonly var resultPath = ref resultPaths[i];
 
-            if (!SaveRepresentationError(
+            if (!SaveRepresentationErrorUnsafe(
                     resultData,
                     resultPath.Path,
                     resultPath.AdditionalPaths.AsSpan(),
@@ -1747,7 +2183,7 @@ internal sealed partial class FetchResultStore
         return true;
     }
 
-    private bool SaveRepresentationError(
+    private bool SaveRepresentationErrorUnsafe(
         CompositeResultElement resultData,
         CompactPath path,
         ReadOnlySpan<CompactPath> additionalPaths,
@@ -1776,7 +2212,7 @@ internal sealed partial class FetchResultStore
                 return false;
             }
 
-            var target = targetPath.IsRoot ? resultData : GetStartObjectResult(targetPath);
+            var target = targetPath.IsRoot ? resultData : GetStartObjectResultUnsafe(targetPath);
             if (target.IsNullOrInvalidated)
             {
                 return true;
@@ -1804,7 +2240,7 @@ internal sealed partial class FetchResultStore
             _ => throw new UnreachableException()
         };
 
-    private void ReturnRepresentationPathSegments(RepresentationValue representation)
+    private void ReturnRepresentationPathSegmentsUnsafe(RepresentationValue representation)
     {
         if (representation.ResultPaths.IsDefaultOrEmpty)
         {
@@ -1813,15 +2249,109 @@ internal sealed partial class FetchResultStore
 
         foreach (var resultPath in representation.ResultPaths)
         {
-            ReturnPathSegments(resultPath.Path, _seenPaths);
+            // A path that is created from a cursor when it is read is not rented from the path pool.
+            if (resultPath.PathSource is null)
+            {
+                ReturnPathSegmentsUnsafe(resultPath.Path, _seenPaths);
+            }
+
+            if (resultPath.AdditionalPaths.Source is not null)
+            {
+                continue;
+            }
 
             foreach (var additionalPath in resultPath.AdditionalPaths)
             {
-                ReturnPathSegments(additionalPath, _seenPaths);
+                ReturnPathSegmentsUnsafe(additionalPath, _seenPaths);
             }
         }
 
         _seenPaths.Clear();
+    }
+
+    /// <summary>
+    /// The parts of the representations of a lookup with a leaf shape that do not depend on the
+    /// entity, and the value rows of the shape nodes in the objects of one selection set.
+    /// </summary>
+    private ref struct RowShape(Span<byte> prefixBuffer, Span<int> rowOffsetBuffer)
+    {
+        private readonly Span<byte> _prefixBuffer = prefixBuffer;
+        private readonly Span<int> _rowOffsetBuffer = rowOffsetBuffer;
+        private int _prefixLength;
+        private int _length;
+
+        /// <summary>
+        /// Gets whether representations can be written from rows. This is <c>false</c> until
+        /// <see cref="Initialize"/> accepts the shape.
+        /// </summary>
+        public bool IsSupported { get; private set; }
+
+        /// <summary>
+        /// Gets the start of every representation: the opening brace and the type name property.
+        /// </summary>
+        public readonly ReadOnlySpan<byte> Prefix => _prefixBuffer[.._prefixLength];
+
+        /// <summary>
+        /// Gets the total length of the property prefixes of the shape nodes.
+        /// </summary>
+        public int PropertyPrefixesLength { get; private set; }
+
+        /// <summary>
+        /// Gets the row offset of the value of every shape node, from the first row of an object
+        /// of the selection set with <see cref="SelectionSetId"/>.
+        /// </summary>
+        public readonly Span<int> RowOffsets => _rowOffsetBuffer[.._length];
+
+        /// <summary>
+        /// The id of the selection set that <see cref="RowOffsets"/> describes, or -1.
+        /// </summary>
+        public int SelectionSetId = -1;
+
+        /// <summary>
+        /// The largest of <see cref="RowOffsets"/>, or -1 if the selection set does not select
+        /// every shape node.
+        /// </summary>
+        public int MaxRowOffset = -1;
+
+        /// <summary>
+        /// Prepares the parts for a leaf shape. Leaves <see cref="IsSupported"/> <c>false</c>
+        /// when the shape is too large or a name needs JSON escaping.
+        /// </summary>
+        public void Initialize(ImmutableArray<RepresentationShapeNode> shape, string entityTypeName)
+        {
+            var start = "{\"__typename\":\""u8;
+            var prefixLength = start.Length + entityTypeName.Length + 1;
+
+            if (shape.Length > _rowOffsetBuffer.Length
+                || prefixLength > _prefixBuffer.Length
+                || !RepresentationShapeNode.IsUnescapedJsonName(entityTypeName))
+            {
+                return;
+            }
+
+            var propertyPrefixesLength = 0;
+
+            foreach (var node in shape)
+            {
+                var propertyPrefix = node.PropertyPrefixUtf8;
+
+                if (propertyPrefix.IsEmpty)
+                {
+                    return;
+                }
+
+                propertyPrefixesLength += propertyPrefix.Length;
+            }
+
+            start.CopyTo(_prefixBuffer);
+            Encoding.ASCII.GetBytes(entityTypeName, _prefixBuffer[start.Length..]);
+            _prefixBuffer[prefixLength - 1] = (byte)'"';
+
+            _prefixLength = prefixLength;
+            _length = shape.Length;
+            PropertyPrefixesLength = propertyPrefixesLength;
+            IsSupported = true;
+        }
     }
 
     private enum RepresentationWriteResult
@@ -1829,134 +2359,5 @@ internal sealed partial class FetchResultStore
         Skipped,
         Duplicate,
         Written
-    }
-
-    private ref struct RepresentationPathAccumulator
-    {
-        private readonly int _capacityHint;
-        private CompactPath[]? _paths;
-        private int[]? _slotIndices;
-        private int _count;
-
-        public RepresentationPathAccumulator(int capacityHint)
-        {
-            _capacityHint = capacityHint;
-            _paths = null;
-            _slotIndices = null;
-            _count = 0;
-        }
-
-        public void Add(int slotIndex, CompactPath path)
-        {
-            if (_paths is null)
-            {
-                var capacity = Math.Max(16, _capacityHint);
-                _paths = ArrayPool<CompactPath>.Shared.Rent(capacity);
-                _slotIndices = ArrayPool<int>.Shared.Rent(capacity);
-            }
-            else if (_count == _paths.Length)
-            {
-                Grow();
-            }
-
-            _paths[_count] = path;
-            _slotIndices![_count] = slotIndex;
-            _count++;
-        }
-
-        public void AddRange(int slotIndex, ReadOnlySpan<CompactPath> paths)
-        {
-            foreach (var path in paths)
-            {
-                Add(slotIndex, path);
-            }
-        }
-
-        public void ApplyTo(EntityResultPath[] resultPaths, int slotCount)
-        {
-            if (_count == 0)
-            {
-                return;
-            }
-
-            var counts = slotCount <= 256
-                ? stackalloc int[slotCount]
-                : new int[slotCount];
-
-            for (var i = 0; i < _count; i++)
-            {
-                counts[_slotIndices![i]]++;
-            }
-
-            var offsets = slotCount <= 256
-                ? stackalloc int[slotCount]
-                : new int[slotCount];
-
-            offsets[0] = 0;
-            for (var i = 1; i < slotCount; i++)
-            {
-                offsets[i] = offsets[i - 1] + counts[i - 1];
-            }
-
-            var writePos = slotCount <= 256
-                ? stackalloc int[slotCount]
-                : new int[slotCount];
-            offsets.CopyTo(writePos);
-
-            var shared = new CompactPath[_count];
-
-            for (var i = 0; i < _count; i++)
-            {
-                var idx = _slotIndices![i];
-                shared[writePos[idx]++] = _paths![i];
-            }
-
-            for (var slot = 0; slot < slotCount; slot++)
-            {
-                if (counts[slot] == 0)
-                {
-                    continue;
-                }
-
-                resultPaths[slot] = resultPaths[slot] with
-                {
-                    AdditionalPaths = new CompactPathSegment(shared, offsets[slot], counts[slot])
-                };
-            }
-        }
-
-        private void Grow()
-        {
-            var newSize = _paths!.Length * 2;
-
-            var newPaths = ArrayPool<CompactPath>.Shared.Rent(newSize);
-            _paths.AsSpan(0, _count).CopyTo(newPaths);
-            _paths.AsSpan(0, _count).Clear();
-            ArrayPool<CompactPath>.Shared.Return(_paths);
-            _paths = newPaths;
-
-            var newIndices = ArrayPool<int>.Shared.Rent(newSize);
-            _slotIndices.AsSpan(0, _count).CopyTo(newIndices);
-            ArrayPool<int>.Shared.Return(_slotIndices!);
-            _slotIndices = newIndices;
-        }
-
-        public void Dispose()
-        {
-            if (_paths is not null)
-            {
-                _paths.AsSpan(0, _count).Clear();
-                ArrayPool<CompactPath>.Shared.Return(_paths);
-                _paths = null;
-            }
-
-            if (_slotIndices is not null)
-            {
-                ArrayPool<int>.Shared.Return(_slotIndices);
-                _slotIndices = null;
-            }
-
-            _count = 0;
-        }
     }
 }

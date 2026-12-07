@@ -9,7 +9,7 @@ Fusion makes these dependencies **declarative and validated at build time**. Whe
 
 This shifts cross-service data dependencies from hidden runtime failures to visible, validated build-time contracts.
 
-This chapter covers the directives and attributes that make this work: `@require` for declaring data requirements and `@provides` for declaring fields that a subgraph can resolve locally alongside an entity reference. You will learn the full range of patterns and the syntax behind each directive.
+This chapter covers the directives and attributes that make this work: `@require` for declaring data requirements, `@context` for providing values to the fields below a type, and `@provides` for declaring fields that a subgraph can resolve locally alongside an entity reference. You will learn the full range of patterns and the syntax behind each directive.
 
 # Declaring Data Dependencies
 
@@ -31,7 +31,7 @@ type Query {
 }
 ```
 
-The `@require(field: "weight")` directive on the `weight` argument tells the gateway: "Before calling this resolver, fetch `weight` from whichever subgraph can provide it and pass it in as the `weight` argument."
+The `#!sdl @require(field: "weight")` directive on the `weight` argument tells the gateway: "Before calling this resolver, fetch `weight` from whichever subgraph can provide it and pass it in as the `weight` argument."
 
 **C# resolver**
 
@@ -47,7 +47,7 @@ public static partial class ProductNode
 }
 ```
 
-The `[Require]` attribute maps to `@require(field: "weight")` in the exported schema. Because the C# argument name `weight` matches the entity field name, the field path is inferred automatically.
+The `[Require]` attribute maps to `#!sdl @require(field: "weight")` in the exported schema. Because the C# argument name `weight` matches the entity field name, the field path is inferred automatically.
 
 When the names differ, provide the field path explicitly:
 
@@ -121,6 +121,8 @@ The FieldSelectionMap inside `@require` tells the gateway how to populate the `P
 - `length: dimensions.length` maps the input field `length` from the nested entity path `dimensions.length`. The same applies to `width` and `height`.
 
 The fields referenced in the map do not all have to come from the same subgraph. The gateway resolves each field from whichever subgraph owns it. Your resolver declares what data it needs, not which services to call.
+
+Every field at the first level of the map must come from a subgraph other than the requiring one. A field that the requiring subgraph declares `@external` does not count as coming from it. Nested fields may come from the requiring subgraph. In `length: dimensions.length`, `dimensions` is at the first level and `length` is nested.
 
 **C# resolver**
 
@@ -252,7 +254,113 @@ type Product {
 }
 ```
 
-The path `seller.addresses[countryCode]` means: navigate to `seller.addresses` (a list), then select `countryCode` from each element. If the seller has three addresses with country codes `"US"`, `"DE"`, and `"US"`, the resolver receives `["US", "DE", "US"]` as the `countryCodes` argument.
+The path `seller.addresses[countryCode]` means: navigate to `seller.addresses` (a list), then select `countryCode` from each element. If the seller has three addresses with country codes `"US"`, `"DE"`, and `"US"`, the resolver receives `#!json ["US", "DE", "US"]` as the `countryCodes` argument.
+
+# Reading Values from a Context
+
+Use a context when a resolver needs a value from a type above it in the query, and not from the entity that the field belongs to. For example, the amount of a transaction is converted to the currency of the user whose transactions are queried.
+
+A context has two parts:
+
+1. **Create the context.** Annotate the type that has the value with `@context` and give the context a name.
+2. **Read from the context.** Use a path that starts with `$` and the context name in `@require`.
+
+## Creating a Context
+
+**GraphQL schema**
+
+```graphql
+type User @key(fields: "id") @context(name: "userContext") {
+  id: ID!
+  userCurrency: Currency!
+  transactions: [Transaction!]!
+}
+
+type Currency {
+  isoCode: String!
+}
+```
+
+Every `User` in a query now provides `userContext` to the fields below it. The name starts with an ASCII letter and contains only ASCII letters and digits.
+
+**C# type**
+
+```csharp
+[Context("userContext")]
+public sealed class User
+{
+    public required string Id { get; init; }
+
+    public required Currency UserCurrency { get; init; }
+
+    public required List<Transaction> Transactions { get; init; }
+}
+```
+
+With a type descriptor, call `Context`:
+
+```csharp
+public sealed class UserType : ObjectType<User>
+{
+    protected override void Configure(IObjectTypeDescriptor<User> descriptor)
+    {
+        descriptor.Context("userContext");
+    }
+}
+```
+
+You can also put `@context` on an interface or a union. Every object type that implements the interface or belongs to the union then provides the context. A type can provide more than one context.
+
+## Reading from the Context
+
+**GraphQL schema**
+
+```graphql
+type Transaction @key(fields: "id") {
+  id: ID!
+  amount(
+    currency: String! @require(field: "$userContext.userCurrency.isoCode")
+  ): Int!
+}
+
+type Query {
+  me: User
+  transactionById(id: ID!): Transaction @lookup @internal
+}
+```
+
+**C# resolver**
+
+```csharp
+[ObjectType<Transaction>]
+public static partial class TransactionNode
+{
+    public static int GetAmount(
+        [Parent] Transaction transaction,
+        [Require("$userContext.userCurrency.isoCode")] string currency)
+        => CurrencyConverter.Convert(transaction.Amount, currency);
+}
+```
+
+**Client query**
+
+```graphql
+query {
+  me {
+    transactions {
+      amount
+    }
+  }
+}
+```
+
+The gateway reads `userCurrency.isoCode` from the `User` that `me` returns and passes it as the `currency` argument. Clients do not see the argument.
+
+- The type that provides the context and the field that reads it must be declared in the same source schema. The fields on the path can be served by any source schema.
+- If several values above the field provide the same context, the nearest one is used.
+- Every query path to the field must pass through a value that provides the context, unless another source schema can resolve the field without it. Otherwise composition fails with `UNSATISFIABLE_QUERY_PATH`. This is why the `transactionById` lookup is `@internal`.
+
+For typed paths, alternatives and paths inside selections, see [When to Use Which Syntax](#when-to-use-which-syntax). For all rules, see [`@context`](./directives-reference.md#context).
 
 # Declaring Contextually Available Fields
 
@@ -260,7 +368,7 @@ Use `@provides` on a field that returns an entity to tell the gateway that certa
 
 ## When Contextual Availability Helps
 
-Consider a Reviews subgraph where the `author` field returns a `User` entity. The `User` type and its `username` field are owned by the Accounts subgraph. Normally the gateway would need to call the Accounts subgraph to fetch `username`. But the Reviews subgraph already has the author's username available when resolving `Review.author`. By annotating the `author` field with `@provides(fields: "username")`, the subgraph tells the gateway: "When you resolve `author` through the `Review` entity on my subgraph, I can also give you `username`."
+Consider a Reviews subgraph where the `author` field returns a `User` entity. The `User` type and its `username` field are owned by the Accounts subgraph. Normally the gateway would need to call the Accounts subgraph to fetch `username`. But the Reviews subgraph already has the author's username available when resolving `Review.author`. By annotating the `author` field with `#!sdl @provides(fields: "username")`, the subgraph tells the gateway: "When you resolve `author` through the `Review` entity on my subgraph, I can also give you `username`."
 
 This is different from `@shareable`, which declares that a subgraph can always resolve a field. `@provides` is conditional: the data is only available when coming through a specific field path.
 
@@ -284,7 +392,7 @@ type Query {
 }
 ```
 
-The `@provides(fields: "username")` on `author` tells the gateway that when it resolves `author` from the Reviews subgraph, it can also get `username` without a separate call to the Accounts subgraph.
+The `#!sdl @provides(fields: "username")` on `author` tells the gateway that when it resolves `author` from the Reviews subgraph, it can also get `username` without a separate call to the Accounts subgraph.
 
 The `@external` on `username` declares that this field is owned by another subgraph (Accounts), but the Reviews subgraph can provide it in the context of `Review.author`.
 
@@ -329,7 +437,7 @@ Do not use `@provides` as a substitute for proper entity ownership. If your subg
 
 # FieldSelectionMap Syntax Reference
 
-`@require` uses the FieldSelectionMap scalar for its `field` argument. This is a mini-language for describing how to map entity fields to argument shapes.
+`@require` uses the FieldSelectionMap scalar for its `field` argument. This is a mini-language for describing how to map entity fields, or the fields of a type that provides a context, to argument shapes.
 
 | Syntax           | Example                                | Meaning                                                          |
 | ---------------- | -------------------------------------- | ---------------------------------------------------------------- |
@@ -340,6 +448,8 @@ Do not use `@provides` as a substitute for proper entity ownership. If your subg
 | Mixed selection  | `"{ weight, len: dimensions.length }"` | Combines direct and renamed mappings                             |
 | List aggregation | `"addresses[countryCode]"`             | Selects `countryCode` from each element in the `addresses` list  |
 | List projection  | `"dimensions[{ weight, height }]"`     | Selects multiple fields from each list element into an object    |
+| Context path     | `"$userContext.userCurrency.isoCode"`  | Reads a path from the nearest value that provides the context    |
+| Typed context    | `"$account<User>.locale"`              | Reads a path from the context value when it is a `User`          |
 
 ## When to Use Which Syntax
 
@@ -373,7 +483,56 @@ countryCodes: [String!]! @require(field: "seller.addresses[countryCode]")
 dims: [ProductDimensionInput!]! @require(field: "dimensions[{ weight, height }]")
 ```
 
-> For the full FieldSelectionMap grammar, see the [Composite Schemas specification](https://graphql.github.io/composite-schemas-spec/draft/#sec-Appendix-A-Specification-of-FieldSelectionMap-Scalar).
+**Context path.** Use when the value comes from a type above the field that declares it with [`@context`](#reading-values-from-a-context). A context path starts with `$` and the context name, followed by a path of fields on the type that provides the context.
+
+```graphql
+currency: String! @require(field: "$userContext.userCurrency.isoCode")
+```
+
+If several types provide the same context, a path without a type condition must be valid on every one of them. Add a type condition in angle brackets to read the path from one type only: `$name<Type>.path`. The type must be an object type that provides the context, directly or through an interface or union that declares it.
+
+**Choice of typed alternatives.** Use when different types provide the same context and expose the value under different fields. Separate the alternatives with `|`.
+
+```graphql
+locale: String!
+  @require(field: "$account<User>.locale | $account<Organization>.defaultLocale")
+```
+
+**No alternative for a type.** The alternatives do not have to cover every type that provides the context. What happens on a query path where no alternative matches depends on the argument:
+
+- A nullable argument receives `null`, and the field is resolved. Use this when the resolver has a default.
+- A non-null argument makes composition fail with `UNSATISFIABLE_QUERY_PATH` for that query path.
+
+```graphql
+# Below an Organization the resolver receives locale: null.
+greeting(locale: String @require(field: "$account<User>.locale")): String!
+```
+
+**Mixed selection with a context path.** Use when one input object combines a value from the context with a value from the entity. Context paths and normal paths can appear side by side in an object selection.
+
+```graphql
+conversion: ConversionInput!
+  @require(field: "{ currency: $userContext.userCurrency.isoCode, rate: exchange.rate }")
+```
+
+A normal path in the same map starts at the entity that the field is selected on, while a context path starts at the value that provides the context.
+
+**Context path inside a selection.** Use when each entry of a list, or a nested input object, needs a value from the context. A context path can appear inside the object or list selection of another path. It still starts at the value that provides the context.
+
+```graphql
+lines: [LineInput!]!
+  @require(field: "items[{ weight: weight, currency: $tenant.currency }]")
+```
+
+The gateway builds one `LineInput` for each item. `weight` is read from the item and `currency` from the tenant.
+
+A selection can read from contexts only. The path in front of it still decides the shape of the value: a `null` value gives `null`, and a list gives one entry for each element.
+
+```graphql
+lines: [CurrencyInput!]! @require(field: "items[{ currency: $tenant.currency }]")
+```
+
+> For the full FieldSelectionMap grammar, see the [GraphQL Federation specification](https://graphql.github.io/graphql-federation-spec/draft/#sec-Appendix-A-Specification-of-FieldSelectionMap-Scalar).
 
 # Troubleshooting
 
@@ -385,6 +544,28 @@ which does not exist on type "Product".
 ```
 
 The field path in `@require(field: "...")` points to a field that does not exist on the entity type after composition. Check that the field name matches exactly (GraphQL field names, not C# property names) and that the owning subgraph is included in composition.
+
+## `REQUIRE_INVALID_FIELDS`: Required field served by the requiring schema
+
+```text
+The @require directive on argument 'Product.shippingEstimate(weight:)' in schema 'Shipping' specifies an invalid field selection against the composed schema.
+- The required field 'Product.weight' must not be served by the requiring source schema 'Shipping'.
+```
+
+The requiring subgraph serves a field at the first level of the `@require` map. Declare the field `@external` in the requiring subgraph and let another subgraph serve it, or move the requiring field to a subgraph that does not serve the first-level field.
+
+```graphql
+# Shipping subgraph
+type Product {
+  id: ID!
+  weight: Float! @external
+  shippingEstimate(zip: String!, weight: Float! @require(field: "weight")): Int!
+}
+```
+
+## `UNSATISFIABLE_QUERY_PATH`: No alternative for the context type
+
+Composition reports this when a non-null argument reads from a context with typed alternatives, and a query path reaches the field below a type that none of them matches. Add an alternative for that type, or make the argument nullable so that the resolver receives `null` there.
 
 ## `PROVIDES_INVALID_FIELDS`: Invalid field selection in `@provides`
 

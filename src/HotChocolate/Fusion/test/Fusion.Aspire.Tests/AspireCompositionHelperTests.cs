@@ -1,6 +1,8 @@
+using Microsoft.Extensions.Logging.Testing;
 using System.Text.Json;
 using HotChocolate.Fusion.Options;
 using HotChocolate.Fusion.Packaging;
+using HotChocolate.Language;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -27,6 +29,102 @@ public sealed class AspireCompositionHelperTests
 
         Assert.True(compositionSettings.Merger.EnableGlobalObjectIdentification);
         Assert.Equal(nodeResolution, compositionSettings.Merger.NodeResolution);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0)]
+    [InlineData(7)]
+    public void CreateCompositionSettings_Should_MapDefaultListSize(int? defaultListSize)
+    {
+        var settings = new GraphQLCompositionSettings
+        {
+            DefaultListSize = defaultListSize
+        };
+
+        var compositionSettings = AspireCompositionHelper.CreateCompositionSettings(settings);
+
+        Assert.Equal(defaultListSize, compositionSettings.Merger.DefaultListSize);
+    }
+
+    [Fact]
+    public async Task TryComposeAsync_Should_EmitCostOptions_When_AllCostSettingsAreSet()
+    {
+        // arrange
+        var archivePath = System.IO.Path.Combine(
+            System.IO.Path.GetTempPath(),
+            System.IO.Path.GetRandomFileName());
+        using var settings = JsonDocument.Parse("""{ "name": "Products" }""");
+        var products = CreateSourceSchema(
+            "Products",
+            allocatedHttpEndpointUrl: null,
+            settings,
+            ProductsSchemaText);
+        var compositionSettings = new GraphQLCompositionSettings
+        {
+            DefaultListSize = 7,
+            MaxFieldCost = 100.5,
+            MaxTypeCost = 200.5,
+            EnforceCostLimits = false,
+            SkipCostAnalyzer = true,
+            MaxResponseSize = 300.5,
+            CostPlanCacheSize = 400,
+            CaseBudget = 500,
+            CaseBudgetExceededBehavior = CaseBudgetExceededBehavior.Overestimate
+        };
+
+        try
+        {
+            // act
+            var success = await AspireCompositionHelper.TryComposeAsync(
+                archivePath,
+                seedArchivePath: null,
+                [products],
+                compositionSettings,
+                environment: null,
+                NullLogger<SchemaComposition>.Instance,
+                TestContext.Current.CancellationToken);
+
+            // assert
+            Assert.True(success);
+            using var archive = FusionArchive.Open(archivePath);
+            using var gatewayConfiguration = await archive.TryGetGatewayConfigurationAsync(
+                WellKnownVersions.LatestGatewayFormatVersion,
+                TestContext.Current.CancellationToken);
+            Assert.NotNull(gatewayConfiguration);
+            using var streamReader = new StreamReader(
+                await gatewayConfiguration.OpenReadSchemaAsync(TestContext.Current.CancellationToken));
+            var schemaText = await streamReader.ReadToEndAsync(TestContext.Current.CancellationToken);
+            var schemaDefinition = Utf8GraphQLParser.Parse(schemaText)
+                .Definitions
+                .OfType<SchemaDefinitionNode>()
+                .Single();
+            var costOptionsApplication = Assert.Single(
+                schemaDefinition.Directives,
+                directive => directive.Name.Value == "fusion__cost_options");
+
+            costOptionsApplication.ToString().MatchInlineSnapshot(
+                """
+                @fusion__cost_options(
+                  defaultListSize: 7
+                  maxFieldCost: 100.5
+                  maxTypeCost: 200.5
+                  enforceCostLimits: false
+                  skipAnalyzer: true
+                  maxResponseSize: 300.5
+                  costPlanCacheSize: 400
+                  caseBudget: 500
+                  caseBudgetExceededBehavior: OVERESTIMATE
+                )
+                """);
+        }
+        finally
+        {
+            if (File.Exists(archivePath))
+            {
+                File.Delete(archivePath);
+            }
+        }
     }
 
     [Theory]
@@ -74,6 +172,15 @@ public sealed class AspireCompositionHelperTests
         {
             AllowNonResolvableInterfaceObjects = true,
             CacheControlMergeBehavior = DirectiveMergeBehavior.IncludePrivate,
+            DefaultListSize = 7,
+            MaxFieldCost = 100.5,
+            MaxTypeCost = 200.5,
+            EnforceCostLimits = false,
+            SkipCostAnalyzer = true,
+            MaxResponseSize = 300.5,
+            CostPlanCacheSize = 400,
+            CaseBudget = 500,
+            CaseBudgetExceededBehavior = CaseBudgetExceededBehavior.Overestimate,
             EnableGlobalObjectIdentification = true,
             EnumValuesMergeBehavior = EnumValuesMergeBehavior.Union,
             ExcludeByTag = new HashSet<string> { "internal" },
@@ -101,6 +208,15 @@ public sealed class AspireCompositionHelperTests
               "merger": {
                 "addFusionDefinitions": null,
                 "cacheControlMergeBehavior": "IncludePrivate",
+                "defaultListSize": 7,
+                "maxFieldCost": 100.5,
+                "maxTypeCost": 200.5,
+                "enforceCostLimits": false,
+                "skipCostAnalyzer": true,
+                "maxResponseSize": 300.5,
+                "costPlanCacheSize": 400,
+                "caseBudget": 500,
+                "caseBudgetExceededBehavior": "Overestimate",
                 "enableGlobalObjectIdentification": true,
                 "enumValuesMergeBehavior": "Union",
                 "nodeResolution": "SourceSchema",
@@ -127,7 +243,10 @@ public sealed class AspireCompositionHelperTests
             "Products",
             "http://localhost:5001/",
             settings,
-            ProductsSchemaText) with { GraphQLPath = "/api/graphql" };
+            ProductsSchemaText) with
+        {
+            GraphQLPath = "/api/graphql"
+        };
 
         // act
         var success = AspireCompositionHelper.TryBuildLocalSourceSchemas(
@@ -162,7 +281,10 @@ public sealed class AspireCompositionHelperTests
             "Products",
             "http://localhost:5001",
             settings,
-            ProductsSchemaText) with { GraphQLPath = "/declared/graphql" };
+            ProductsSchemaText) with
+        {
+            GraphQLPath = "/declared/graphql"
+        };
 
         // act
         var success = AspireCompositionHelper.TryBuildLocalSourceSchemas(
@@ -249,8 +371,12 @@ public sealed class AspireCompositionHelperTests
             "Products",
             "http://localhost:5001",
             settings,
-            ProductsSchemaText) with { ResourceName = "products", GraphQLPath = null };
-        var logger = new RecordingLogger<SchemaComposition>();
+            ProductsSchemaText) with
+        {
+            ResourceName = "products",
+            GraphQLPath = null
+        };
+        var logger = new FakeLogger<SchemaComposition>();
 
         // act
         var success = AspireCompositionHelper.TryBuildLocalSourceSchemas(
@@ -263,7 +389,7 @@ public sealed class AspireCompositionHelperTests
         Assert.Equal(
             "The source schema Products of the resource products does not declare the path of "
             + "its GraphQL endpoint. Call WithGraphQLHttpEndpoint on the resource.",
-            Assert.Single(logger.Entries, entry => entry.Level is LogLevel.Error).Message);
+            Assert.Single(logger.Collector.GetSnapshot(), entry => entry.Level is LogLevel.Error).Message);
     }
 
     [Fact]
@@ -275,18 +401,28 @@ public sealed class AspireCompositionHelperTests
             "Products",
             "http://localhost:5001",
             settings,
-            ProductsSchemaText) with { ResourceName = "products" };
+            ProductsSchemaText) with
+        {
+            ResourceName = "products"
+        };
         var legacy = CreateSourceSchema(
             "Reviews",
             "http://localhost:5002",
             settings,
-            "type Query { review: String }") with { ResourceName = "reviews", GraphQLPath = null };
+            "type Query { review: String }") with
+        {
+            ResourceName = "reviews",
+            GraphQLPath = null
+        };
         var alsoLegacy = CreateSourceSchema(
             "Orders",
             allocatedHttpEndpointUrl: null,
             settings,
-            "type Query { order: String }") with { GraphQLPath = null };
-        var logger = new RecordingLogger<SchemaComposition>();
+            "type Query { order: String }") with
+        {
+            GraphQLPath = null
+        };
+        var logger = new FakeLogger<SchemaComposition>();
 
         // act
         var success = AspireCompositionHelper.TryBuildLocalSourceSchemas(
@@ -298,7 +434,7 @@ public sealed class AspireCompositionHelperTests
         Assert.False(success);
         string.Join(
             Environment.NewLine,
-            logger.Entries
+            logger.Collector.GetSnapshot()
                 .Where(entry => entry.Level is LogLevel.Error)
                 .Select(entry => entry.Message)).MatchInlineSnapshot(
             """
@@ -319,8 +455,12 @@ public sealed class AspireCompositionHelperTests
             "Products",
             "http://localhost:5001",
             settings,
-            ProductsSchemaText) with { ResourceName = "products", GraphQLPath = null };
-        var logger = new RecordingLogger<SchemaComposition>();
+            ProductsSchemaText) with
+        {
+            ResourceName = "products",
+            GraphQLPath = null
+        };
+        var logger = new FakeLogger<SchemaComposition>();
 
         try
         {
@@ -341,7 +481,7 @@ public sealed class AspireCompositionHelperTests
             Errors:
             {string.Join(
                 Environment.NewLine,
-                logger.Entries
+                logger.Collector.GetSnapshot()
                     .Where(entry => entry.Level is LogLevel.Error)
                     .Select(entry => entry.Message))}
             """.MatchInlineSnapshot(

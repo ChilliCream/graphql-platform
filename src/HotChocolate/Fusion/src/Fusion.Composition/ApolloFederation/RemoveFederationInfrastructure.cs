@@ -23,9 +23,8 @@ internal static class RemoveFederationInfrastructure
         FederationDirectiveNames.Override,
         FederationDirectiveNames.Tag,
         FederationDirectiveNames.ComposeDirective,
-        FederationDirectiveNames.Authenticated,
-        FederationDirectiveNames.RequiresScopes,
-        FederationDirectiveNames.Policy
+        FederationDirectiveNames.Context,
+        FederationDirectiveNames.FromContext
     ];
 
     private static readonly HashSet<string> s_federationScalarNames =
@@ -33,7 +32,9 @@ internal static class RemoveFederationInfrastructure
         with(StringComparer.Ordinal),
         FederationTypeNames.Any,
         FederationTypeNames.FieldSet,
-        FederationTypeNames.LegacyFieldSet
+        FederationTypeNames.LegacyFieldSet,
+        FederationTypeNames.ContextFieldValue,
+        FederationTypeNames.NamespacedContextFieldValue
     ];
 
     /// <summary>
@@ -102,7 +103,7 @@ internal static class RemoveFederationInfrastructure
         }
     }
 
-    private static HashSet<string> CollectReferencedTypeNames(MutableSchemaDefinition schema)
+    internal static HashSet<string> CollectReferencedTypeNames(MutableSchemaDefinition schema)
     {
         var referencedTypeNames = new HashSet<string>(StringComparer.Ordinal);
 

@@ -23,13 +23,13 @@ stableResponseStream: |
       "data": {
         "users": [
           {
-            "id": "VXNlcjox"
+            "id": "VXNlcjoyNjE2NDgyNzU="
           },
           {
-            "id": "VXNlcjoy"
+            "id": "VXNlcjoxNTU5MzY4MDMx"
           },
           {
-            "id": "VXNlcjoz"
+            "id": "VXNlcjozNDQ5MTc0MTI0"
           }
         ]
       }
@@ -55,13 +55,13 @@ stableResponseStream: |
         "data": {
           "posts": [
             {
-              "id": "UG9zdDox"
+              "id": "UG9zdDoyODMxMjU3NjAx"
             },
             {
-              "id": "UG9zdDoy"
+              "id": "UG9zdDozNzk2OTM2MDE3"
             },
             {
-              "id": "UG9zdDoz"
+              "id": "UG9zdDoyNTQ3Nzg0NTY0"
             }
           ]
         }
@@ -77,13 +77,13 @@ stableResponseStream: |
         "data": {
           "posts": [
             {
-              "id": "UG9zdDo0"
+              "id": "UG9zdDoyOTg3MjUxODg5"
             },
             {
-              "id": "UG9zdDo1"
+              "id": "UG9zdDoxMTk2NzEzMjI="
             },
             {
-              "id": "UG9zdDo2"
+              "id": "UG9zdDo1NjEyMTQzNDI="
             }
           ]
         }
@@ -99,13 +99,13 @@ stableResponseStream: |
         "data": {
           "posts": [
             {
-              "id": "UG9zdDo3"
+              "id": "UG9zdDoyMTMxMTI5Nzk="
             },
             {
-              "id": "UG9zdDo4"
+              "id": "UG9zdDoxOTkwMDAyOTk3"
             },
             {
-              "id": "UG9zdDo5"
+              "id": "UG9zdDozNzAyMTk3NDI0"
             }
           ]
         }
@@ -120,44 +120,44 @@ stableResponseStream: |
       "data": {
         "users": [
           {
-            "id": "VXNlcjox",
+            "id": "VXNlcjoyNjE2NDgyNzU=",
             "posts": [
               {
-                "id": "UG9zdDox"
+                "id": "UG9zdDoyODMxMjU3NjAx"
               },
               {
-                "id": "UG9zdDoy"
+                "id": "UG9zdDozNzk2OTM2MDE3"
               },
               {
-                "id": "UG9zdDoz"
+                "id": "UG9zdDoyNTQ3Nzg0NTY0"
               }
             ]
           },
           {
-            "id": "VXNlcjoy",
+            "id": "VXNlcjoxNTU5MzY4MDMx",
             "posts": [
               {
-                "id": "UG9zdDo0"
+                "id": "UG9zdDoyOTg3MjUxODg5"
               },
               {
-                "id": "UG9zdDo1"
+                "id": "UG9zdDoxMTk2NzEzMjI="
               },
               {
-                "id": "UG9zdDo2"
+                "id": "UG9zdDo1NjEyMTQzNDI="
               }
             ]
           },
           {
-            "id": "VXNlcjoz",
+            "id": "VXNlcjozNDQ5MTc0MTI0",
             "posts": [
               {
-                "id": "UG9zdDo3"
+                "id": "UG9zdDoyMTMxMTI5Nzk="
               },
               {
-                "id": "UG9zdDo4"
+                "id": "UG9zdDoxOTkwMDAyOTk3"
               },
               {
-                "id": "UG9zdDo5"
+                "id": "UG9zdDozNzAyMTk3NDI0"
               }
             ]
           }
@@ -195,13 +195,13 @@ sourceSchemas:
                 "data": {
                   "users": [
                     {
-                      "id": "VXNlcjox"
+                      "id": "VXNlcjoyNjE2NDgyNzU="
                     },
                     {
-                      "id": "VXNlcjoy"
+                      "id": "VXNlcjoxNTU5MzY4MDMx"
                     },
                     {
-                      "id": "VXNlcjoz"
+                      "id": "VXNlcjozNDQ5MTc0MTI0"
                     }
                   ]
                 }
@@ -239,15 +239,15 @@ sourceSchemas:
             [
               {
                 "limit": 5,
-                "__fusion_1_id": "VXNlcjox"
+                "__fusion_1_id": "VXNlcjoyNjE2NDgyNzU="
               },
               {
                 "limit": 5,
-                "__fusion_1_id": "VXNlcjoy"
+                "__fusion_1_id": "VXNlcjoxNTU5MzY4MDMx"
               },
               {
                 "limit": 5,
-                "__fusion_1_id": "VXNlcjoz"
+                "__fusion_1_id": "VXNlcjozNDQ5MTc0MTI0"
               }
             ]
         response:
@@ -259,13 +259,13 @@ sourceSchemas:
                   "userById": {
                     "posts": [
                       {
-                        "id": "UG9zdDox"
+                        "id": "UG9zdDoyODMxMjU3NjAx"
                       },
                       {
-                        "id": "UG9zdDoy"
+                        "id": "UG9zdDozNzk2OTM2MDE3"
                       },
                       {
-                        "id": "UG9zdDoz"
+                        "id": "UG9zdDoyNTQ3Nzg0NTY0"
                       }
                     ]
                   }
@@ -277,13 +277,13 @@ sourceSchemas:
                   "userById": {
                     "posts": [
                       {
-                        "id": "UG9zdDo0"
+                        "id": "UG9zdDoyOTg3MjUxODg5"
                       },
                       {
-                        "id": "UG9zdDo1"
+                        "id": "UG9zdDoxMTk2NzEzMjI="
                       },
                       {
-                        "id": "UG9zdDo2"
+                        "id": "UG9zdDo1NjEyMTQzNDI="
                       }
                     ]
                   }
@@ -295,19 +295,20 @@ sourceSchemas:
                   "userById": {
                     "posts": [
                       {
-                        "id": "UG9zdDo3"
+                        "id": "UG9zdDoyMTMxMTI5Nzk="
                       },
                       {
-                        "id": "UG9zdDo4"
+                        "id": "UG9zdDoxOTkwMDAyOTk3"
                       },
                       {
-                        "id": "UG9zdDo5"
+                        "id": "UG9zdDozNzAyMTk3NDI0"
                       }
                     ]
                   }
                 }
               }
 operationPlan:
+  id: cc9258316957abf5c1a0563a9e7e83417024214d013a7491044339fb839ee6f1
   operation:
     - document: |
         query GetUsersPosts($limit: Int!) {
@@ -317,19 +318,30 @@ operationPlan:
           }
         }
       name: GetUsersPosts
+      kind: Query
+      id: 239f029fe008f6e4929f35b9f8e5f9ce
       hash: 711d06f0c0ec248b4b3b51d0eac9311e
-      searchSpace: 1
-      expandedNodes: 1
+      shortHash: 711d06f0
+  searchSpace: 1
+  expandedNodes: 1
   nodes:
     - id: 1
       type: Operation
       schema: A
-      operation: |
-        query GetUsersPosts_711d06f0_1 {
-          users {
-            id
+      operation:
+        name: GetUsersPosts_711d06f0_1
+        kind: Query
+        document: |
+          query GetUsersPosts_711d06f0_1 {
+            users {
+              id
+            }
           }
-        }
+        hash: 4d990eb63e6f0531ef2bdb45e576c6cd4d9554f5e2e890887acaa533ea2b801d
+        shortHash: 4d990eb6
+        xxHash: 9118313939756031093
+      resultSelectionSet: >-
+        { users }
   deliveryGroups:
     - id: 0
       path: $.users
@@ -340,24 +352,52 @@ operationPlan:
       parentNodeId: 1
       requirements:
         - name: __fusion_1_id
+          type: ID!
+          path: $.users
           selectionMap: >-
             id
+      operation:
+        - document: |
+            query GetUsersPosts($limit: Int!) {
+              users {
+                posts(first: $limit) {
+                  id
+                }
+                id @fusion__requirement
+              }
+            }
+          name: GetUsersPosts
+          kind: Query
+          id: 239f029fe008f6e4929f35b9f8e5f9ce#defer_0
+          hash: 711d06f0c0ec248b4b3b51d0eac9311e#defer_0
+          shortHash: 711d06f0
       nodes:
         - id: 1
           type: Operation
           schema: B
-          operation: |
-            query GetUsersPosts_defer_1($limit: Int!, $__fusion_1_id: ID!) {
-              userById(id: $__fusion_1_id) {
-                posts(first: $limit) {
-                  id
+          operation:
+            name: GetUsersPosts_defer_1
+            kind: Query
+            document: |
+              query GetUsersPosts_defer_1($limit: Int!, $__fusion_1_id: ID!) {
+                userById(id: $__fusion_1_id) {
+                  posts(first: $limit) {
+                    id
+                  }
                 }
               }
-            }
+            hash: 393fba3fb6e6e18543dfd6c83590142756a33c069eb35a4ca69b709ef9d0d0e3
+            shortHash: 393fba3f
+            xxHash: 9270229277605346181
+          lookupTypeName: User
+          resultSelectionSet: >-
+            { posts }
           source: $.userById
           target: $.users
           requirements:
             - name: __fusion_1_id
+              type: ID!
+              path: $.users
               selectionMap: >-
                 id
           forwardedVariables:

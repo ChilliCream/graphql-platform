@@ -12,6 +12,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="HotChocolate.AspNetCore.Authorization" />
     <InternalsVisibleTo Include="HotChocolate.AspNetCore.Authorization.Tests" />
+    <InternalsVisibleTo Include="HotChocolate.Authorization.Tests" />
   </ItemGroup>
 
   <ItemGroup>

@@ -3,6 +3,8 @@ using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using HotChocolate.AspNetCore.Formatters;
+using HotChocolate.AspNetCore.Instrumentation;
+using HotChocolate.AspNetCore.Utilities;
 using HotChocolate.Buffers;
 using HotChocolate.Language;
 using HotChocolate.Text.Json;
@@ -18,13 +20,16 @@ internal sealed class ApolloSubscriptionProtocolHandler : IProtocolHandler
 {
     private readonly ISocketSessionInterceptor _interceptor;
     private readonly IWebSocketPayloadFormatter _formatter;
+    private readonly IServerDiagnosticEvents _diagnosticEvents;
 
     public ApolloSubscriptionProtocolHandler(
         ISocketSessionInterceptor interceptor,
-        IWebSocketPayloadFormatter formatter)
+        IWebSocketPayloadFormatter formatter,
+        IServerDiagnosticEvents diagnosticEvents)
     {
         _interceptor = interceptor;
         _formatter = formatter;
+        _diagnosticEvents = diagnosticEvents;
     }
 
     public string Name => GraphQL_WS;
@@ -113,6 +118,7 @@ internal sealed class ApolloSubscriptionProtocolHandler : IProtocolHandler
             if (connectionStatus.Accepted)
             {
                 ((WebSocketConnection)connection).IsConnected = true;
+                _diagnosticEvents.WebSocketConnectionInitialized(session, operationMessageObj);
                 await SendConnectionAcceptMessage(
                     session,
                     connectionStatus.Extensions,
@@ -136,6 +142,8 @@ internal sealed class ApolloSubscriptionProtocolHandler : IProtocolHandler
 
         if (connected && type.ValueEquals(Utf8Messages.Start))
         {
+            GraphQLRequest? request = null;
+
             try
             {
                 if (!TryParseSubscribeMessage(root, out var dataStartMessage))
@@ -147,7 +155,20 @@ internal sealed class ApolloSubscriptionProtocolHandler : IProtocolHandler
                     return;
                 }
 
-                if (!session.Operations.Enqueue(dataStartMessage.Id, dataStartMessage.Payload))
+                request = dataStartMessage.Payload;
+
+                if (request.Variables?.RootElement.ValueKind is JsonValueKind.Array)
+                {
+                    throw new GraphQLRequestException(
+                        ErrorHelper.VariableBatchingNotSupportedForWebSocket());
+                }
+
+                if (session.Operations.Enqueue(dataStartMessage.Id, request))
+                {
+                    // the operation session now owns the request and disposes it.
+                    request = null;
+                }
+                else
                 {
                     await connection.CloseAsync(
                         Apollo_OnReceive_SubscriptionIdNotUnique,
@@ -198,6 +219,10 @@ internal sealed class ApolloSubscriptionProtocolHandler : IProtocolHandler
                     idProp.GetString()!,
                     [syntaxError],
                     cancellationToken);
+            }
+            finally
+            {
+                request?.Dispose();
             }
 
             // the operation is registered and we are done.

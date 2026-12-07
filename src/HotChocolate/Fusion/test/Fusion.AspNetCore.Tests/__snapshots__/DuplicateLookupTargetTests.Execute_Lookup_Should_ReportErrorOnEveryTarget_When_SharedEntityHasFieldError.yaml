@@ -1,0 +1,316 @@
+title: Execute_Lookup_Should_ReportErrorOnEveryTarget_When_SharedEntityHasFieldError
+request:
+  document: |
+    {
+      listings {
+        id
+        product {
+          upc
+          warranty
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "listings": [
+          {
+            "id": "1",
+            "product": {
+              "upc": "1",
+              "warranty": "2 years"
+            }
+          },
+          {
+            "id": "2",
+            "product": {
+              "upc": "1",
+              "warranty": "2 years"
+            }
+          },
+          {
+            "id": "3",
+            "product": {
+              "upc": "2",
+              "warranty": "2 years"
+            }
+          },
+          {
+            "id": "4",
+            "product": {
+              "upc": "3",
+              "warranty": null
+            }
+          },
+          {
+            "id": "5",
+            "product": {
+              "upc": "1",
+              "warranty": "2 years"
+            }
+          },
+          {
+            "id": "6",
+            "product": {
+              "upc": "3",
+              "warranty": null
+            }
+          }
+        ]
+      },
+      "errors": [
+        {
+          "message": "WARRANTY_UNAVAILABLE",
+          "path": [
+            "listings",
+            3,
+            "product",
+            "warranty"
+          ]
+        },
+        {
+          "message": "WARRANTY_UNAVAILABLE",
+          "path": [
+            "listings",
+            5,
+            "product",
+            "warranty"
+          ]
+        }
+      ]
+    }
+sourceSchemas:
+  - name: listings-api
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        listings: [Listing!]!
+        featured: [Listing!]!
+        productByUpc(upc: ID!): Product @lookup @internal
+      }
+
+      type Listing {
+        product: Product!
+        id: String!
+        productUpc: String!
+      }
+
+      type Product @key(fields: "upc") {
+        upc: ID!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_9ac68903_1 {
+              listings {
+                id
+                product {
+                  upc
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "listings": [
+                    {
+                      "id": "1",
+                      "product": {
+                        "upc": "1"
+                      }
+                    },
+                    {
+                      "id": "2",
+                      "product": {
+                        "upc": "1"
+                      }
+                    },
+                    {
+                      "id": "3",
+                      "product": {
+                        "upc": "2"
+                      }
+                    },
+                    {
+                      "id": "4",
+                      "product": {
+                        "upc": "3"
+                      }
+                    },
+                    {
+                      "id": "5",
+                      "product": {
+                        "upc": "1"
+                      }
+                    },
+                    {
+                      "id": "6",
+                      "product": {
+                        "upc": "3"
+                      }
+                    }
+                  ]
+                }
+              }
+  - name: catalog-api
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        productByUpc(upc: ID!): Product @lookup
+      }
+
+      type Dimensions {
+        width: Int!
+        height: Int!
+      }
+
+      type Product @key(fields: "upc") {
+        warranty: String
+        upc: ID!
+        name: String!
+        price: Int!
+        status: ProductStatus
+        dimensions: Dimensions!
+      }
+
+      enum ProductStatus {
+        AVAILABLE
+        DISCONTINUED
+        HIDDEN @inaccessible
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_9ac68903_2($__fusion_1_upc: ID!) {
+              productByUpc(upc: $__fusion_1_upc) {
+                warranty
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_upc": "1"
+              },
+              {
+                "__fusion_1_upc": "2"
+              },
+              {
+                "__fusion_1_upc": "3"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "productByUpc": {
+                    "warranty": "2 years"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "productByUpc": {
+                    "warranty": "2 years"
+                  }
+                }
+              }
+            - |
+              {
+                "errors": [
+                  {
+                    "message": "WARRANTY_UNAVAILABLE",
+                    "path": [
+                      "productByUpc",
+                      "warranty"
+                    ]
+                  }
+                ],
+                "data": {
+                  "productByUpc": {
+                    "warranty": null
+                  }
+                }
+              }
+operationPlan:
+  id: 6a546a022269aac6b3de235ed923171fe97f0a6fbb97a474d5d90e906b5fb5df
+  operation:
+    - document: |
+        {
+          listings {
+            id
+            product {
+              upc
+              upc @fusion__requirement
+              warranty
+            }
+          }
+        }
+      kind: Query
+      id: c8d7ca1cf4986d43c4ae2cc599fe0243
+      hash: 9ac68903a738a3e1bc071ea54b0f9c5e
+      shortHash: 9ac68903
+  searchSpace: 1
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: listings-api
+      operation:
+        name: Op_9ac68903_1
+        kind: Query
+        document: |
+          query Op_9ac68903_1 {
+            listings {
+              id
+              product {
+                upc
+              }
+            }
+          }
+        hash: 70a081c16afc3689bf0054b4a8a6981dd39d4ad1de15ad81fef3642adaff0e45
+        shortHash: 70a081c1
+        xxHash: 3151052931083200115
+      resultSelectionSet: >-
+        { listings }
+    - id: 2
+      type: Operation
+      schema: catalog-api
+      operation:
+        name: Op_9ac68903_2
+        kind: Query
+        document: |
+          query Op_9ac68903_2($__fusion_1_upc: ID!) {
+            productByUpc(upc: $__fusion_1_upc) {
+              warranty
+            }
+          }
+        hash: 74f4ed59962e99dee2c3e9155f7b3f63ca720b8c8e2b01ae7237842a1a8fca27
+        shortHash: 74f4ed59
+        xxHash: 10348713494363763638
+      lookupTypeName: Product
+      resultSelectionSet: >-
+        { warranty }
+      source: $.productByUpc
+      target: $.listings.product
+      requirements:
+        - name: __fusion_1_upc
+          type: ID!
+          path: $.listings.product
+          selectionMap: >-
+            upc
+      dependencies:
+        - id: 1

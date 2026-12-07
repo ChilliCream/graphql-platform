@@ -1,3 +1,4 @@
+using System.Text;
 using HotChocolate.Execution;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -36,6 +37,7 @@ public class NodeFieldSupportTests
         var executor =
             await new ServiceCollection()
                 .AddGraphQLServer()
+                .ModifyCostOptions(o => o.DefaultListSize = 1)
                 .AddGlobalObjectIdentification()
                 .AddQueryType<Foo>()
                 .AddObjectType<Bar>(d => d
@@ -60,6 +62,7 @@ public class NodeFieldSupportTests
         var executor =
             await new ServiceCollection()
                 .AddGraphQLServer()
+                .ModifyCostOptions(o => o.DefaultListSize = 1)
                 .AddGlobalObjectIdentification(o => o.MaxAllowedNodeBatchSize = 1)
                 .AddQueryType<Foo>()
                 .AddObjectType<Bar>(d => d
@@ -78,12 +81,45 @@ public class NodeFieldSupportTests
     }
 
     [Fact]
+    public async Task Nodes_Should_AwaitStartedNodeResolvers_When_LaterIdIsInvalid()
+    {
+        // arrange
+        var completed = false;
+
+        var executor =
+            await new ServiceCollection()
+                .AddGraphQLServer()
+                .ModifyCostOptions(o => o.DefaultListSize = 1)
+                .AddGlobalObjectIdentification()
+                .AddQueryType<Foo>()
+                .AddObjectType<Bar>(d => d
+                    .ImplementsNode()
+                    .IdField(t => t.Id)
+                    .ResolveNode(async (_, id) =>
+                    {
+                        await Task.Delay(250);
+                        completed = true;
+                        return new Bar { Id = id };
+                    }))
+                .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        // act
+        await executor.ExecuteAsync(
+            "{ nodes(ids: [\"QmFyOjEyMw==\", \"%%%\"]) { id } }",
+            TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.True(completed);
+    }
+
+    [Fact]
     public async Task Nodes_Get_Many()
     {
         // arrange
         var executor =
             await new ServiceCollection()
                 .AddGraphQLServer()
+                .ModifyCostOptions(o => o.DefaultListSize = 1)
                 .AddGlobalObjectIdentification()
                 .AddQueryType<Foo>()
                 .AddObjectType<Bar>(d => d
@@ -330,6 +366,38 @@ public class NodeFieldSupportTests
 
         // assert
         result.MatchSnapshot();
+    }
+
+    [Fact]
+    public async Task Node_Should_ReportFirst128TypeNameCharacters_When_TypeHasNoNodeResolver()
+    {
+        // arrange
+        var executor =
+            await new ServiceCollection()
+                .AddGraphQLServer()
+                .AddGlobalObjectIdentification()
+                .AddQueryType<Foo>()
+                .AddObjectType<Bar>(d => d
+                    .ImplementsNode()
+                    .IdField(t => t.Id)
+                    .ResolveNodeWith<BarResolver>(t => t.GetBarAsync(null!)))
+                .BuildRequestExecutorAsync(
+                    cancellationToken: TestContext.Current.CancellationToken);
+        var id = Convert.ToBase64String(Encoding.UTF8.GetBytes(new string('A', 200) + ":123"));
+
+        // act
+        var result = await executor.ExecuteAsync(
+            OperationRequestBuilder.New()
+                .SetDocument("query($id: ID!) { node(id: $id) { id } }")
+                .SetVariableValues(new Dictionary<string, object?> { ["id"] = id })
+                .Build(),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        var error = Assert.Single(result.ExpectOperationResult().Errors);
+        Assert.Equal(
+            "There is no node resolver registered for type `" + new string('A', 128) + "...`.",
+            error.Message);
     }
 
     public class Foo

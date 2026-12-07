@@ -1,5 +1,6 @@
-using Mocha.Features;
 using Mocha.Transport.RabbitMQ.Features;
+using RabbitMQ.Client;
+using RabbitMQ.Client.Events;
 
 namespace Mocha.Transport.RabbitMQ;
 
@@ -44,7 +45,7 @@ public sealed class RabbitMQReceiveEndpoint(RabbitMQMessagingTransport transport
             throw new InvalidOperationException("Queue name is required");
         }
 
-        var topology = (RabbitMQMessagingTopology)Transport.Topology;
+        var topology = transport.Topology;
 
         Queue =
             topology.Queues.FirstOrDefault(q => q.Name == configuration.QueueName)
@@ -53,32 +54,54 @@ public sealed class RabbitMQReceiveEndpoint(RabbitMQMessagingTransport transport
         Source = Queue;
     }
 
-    private IAsyncDisposable? _consumer;
+    private RabbitMQConsumer? _consumer;
+
+    /// <summary>
+    /// Waits until the consumer of the endpoint is attached. Fails with
+    /// <see cref="InvalidOperationException"/> when the endpoint is not started or its consumer is stopped.
+    /// </summary>
+    internal ValueTask WaitUntilAttachedAsync(CancellationToken cancellationToken)
+        => _consumer is { } consumer
+            ? consumer.WaitUntilAttachedAsync(cancellationToken)
+            : throw ThrowHelper.ReplyEndpointNotStarted();
 
     protected override async ValueTask OnStartAsync(
         IMessagingRuntimeContext context,
         CancellationToken cancellationToken)
     {
-        if (Transport is not RabbitMQMessagingTransport rabbitMQMessagingTransport)
-        {
-            throw new InvalidOperationException("Transport is not a RabbitMQMessagingTransport");
-        }
-
-        _consumer = await rabbitMQMessagingTransport.ConsumerManager.RegisterConsumerAsync(
+        _consumer = await transport.ConsumerManager.RegisterConsumerAsync(
             Queue.Name,
-            (channel, eventArgs, ct) =>
-                ExecuteAsync(
-                    static (context, state) =>
-                    {
-                        var feature = context.Features.GetOrSet<RabbitMQReceiveFeature>();
-                        feature.Channel = state.channel;
-                        feature.EventArgs = state.eventArgs;
-                    },
-                    (channel, eventArgs),
-                    ct),
+            PrepareChannelAsync,
+            ProcessMessageAsync,
             _maxPrefetch,
             _consumerDispatchConcurrency,
             cancellationToken);
+
+        Task PrepareChannelAsync(IConnection connection, IChannel channel, CancellationToken ct)
+            => new RabbitMQTopologyProvisioner(transport.Topology, connection).ProvisionQueueAsync(Queue, channel, ct);
+    }
+
+    private async ValueTask ProcessMessageAsync(
+        IChannel channel,
+        BasicDeliverEventArgs eventArgs,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await ExecuteAsync(
+                static (context, state) =>
+                {
+                    var feature = context.Features.GetOrSet<RabbitMQReceiveFeature>();
+                    feature.Channel = state.channel;
+                    feature.EventArgs = state.eventArgs;
+                },
+                (channel, eventArgs),
+                cancellationToken);
+        }
+        catch (Exception) when (cancellationToken.IsCancellationRequested)
+        {
+            // Message processing was cancelled during shutdown.
+        }
     }
 
     protected override async ValueTask OnStopAsync(
@@ -87,9 +110,19 @@ public sealed class RabbitMQReceiveEndpoint(RabbitMQMessagingTransport transport
     {
         if (_consumer is not null)
         {
-            await _consumer.DisposeAsync();
+            await _consumer.StopAsync(cancellationToken);
         }
 
         _consumer = null;
+
+        // A generated temporary reply queue is deleted when auto-provisioning is enabled, also when the token
+        // is cancelled.
+        if (Kind == ReceiveEndpointKind.Reply
+            && Configuration.IsTemporary
+            && Queue.Origin is not TopologyOrigin.Declared
+            && transport.Topology.ShouldProvision(Queue))
+        {
+            await transport.ConsumerManager.DeleteQueueAsync(Queue.Name);
+        }
     }
 }

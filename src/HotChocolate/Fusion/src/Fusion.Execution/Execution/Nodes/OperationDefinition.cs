@@ -10,12 +10,16 @@ internal abstract class OperationDefinition : IOperationPlanNode
     private readonly OperationRequirement[] _requirements;
     private readonly string[] _forwardedVariables;
     private readonly ExecutionNodeCondition[] _conditions;
+    private readonly ExecutionNodeCondition[][] _conditionAlternatives;
+    private OperationResultShape? _resultShape;
     private int[] _parentDependencies = [];
     private IOperationPlanNode[] _dependents = [];
     private IOperationPlanNode[] _dependencies = [];
+    private IOperationPlanNode[] _optionalDependencies = [];
     private int _parentDependencyCount;
     private int _dependentCount;
     private int _dependencyCount;
+    private int _optionalDependencyCount;
 
     protected OperationDefinition(
         int id,
@@ -27,6 +31,7 @@ internal abstract class OperationDefinition : IOperationPlanNode
         string[] forwardedVariables,
         ResultSelectionSet resultSelectionSet,
         ExecutionNodeCondition[] conditions,
+        ExecutionNodeCondition[][] conditionAlternatives,
         bool requiresFileUpload)
     {
         Id = id;
@@ -39,6 +44,7 @@ internal abstract class OperationDefinition : IOperationPlanNode
         _forwardedVariables = forwardedVariables;
         ResultSelectionSet = resultSelectionSet;
         _conditions = conditions;
+        _conditionAlternatives = conditionAlternatives;
         RequiresFileUpload = requiresFileUpload;
     }
 
@@ -101,9 +107,21 @@ internal abstract class OperationDefinition : IOperationPlanNode
     public ResultSelectionSet ResultSelectionSet { get; }
 
     /// <summary>
+    /// Gets the shapes that the results of this operation are expected to have.
+    /// </summary>
+    public OperationResultShape ResultShape => _resultShape ?? InitializeResultShape();
+
+    /// <summary>
     /// Gets the conditions that control whether this operation is skipped.
     /// </summary>
     public ReadOnlySpan<ExecutionNodeCondition> Conditions => _conditions;
+
+    /// <summary>
+    /// Gets the alternative condition sets of this operation. The operation runs only when
+    /// every entry of <see cref="Conditions"/> passes and, if this list is not empty, at least
+    /// one alternative has all of its conditions passing.
+    /// </summary>
+    public ReadOnlySpan<ExecutionNodeCondition[]> ConditionAlternatives => _conditionAlternatives;
 
     /// <summary>
     /// Gets whether this operation contains one or more variables that reference
@@ -131,10 +149,10 @@ internal abstract class OperationDefinition : IOperationPlanNode
     public ReadOnlySpan<IOperationPlanNode> Dependencies => _dependencies.AsSpan(0, _dependencyCount);
 
     /// <summary>
-    /// Operation definitions never have optional dependencies, so this always
-    /// returns an empty span.
+    /// Gets the nodes this operation definition runs after without requiring them to succeed.
     /// </summary>
-    public ReadOnlySpan<IOperationPlanNode> OptionalDependencies => [];
+    public ReadOnlySpan<IOperationPlanNode> OptionalDependencies
+        => _optionalDependencies.AsSpan(0, _optionalDependencyCount);
 
     internal void AddDependency(IOperationPlanNode node)
     {
@@ -149,6 +167,21 @@ internal abstract class OperationDefinition : IOperationPlanNode
         }
 
         _dependencies[_dependencyCount++] = node;
+    }
+
+    internal void AddOptionalDependency(IOperationPlanNode node)
+    {
+        if (_optionalDependencies.Length == 0)
+        {
+            _optionalDependencies = new IOperationPlanNode[4];
+        }
+
+        if (_optionalDependencyCount == _optionalDependencies.Length)
+        {
+            Array.Resize(ref _optionalDependencies, _optionalDependencyCount * 2);
+        }
+
+        _optionalDependencies[_optionalDependencyCount++] = node;
     }
 
     internal void AddParentDependency(int parentNodeId)
@@ -193,6 +226,11 @@ internal abstract class OperationDefinition : IOperationPlanNode
             Array.Resize(ref _dependents, _dependentCount);
         }
 
+        if (_optionalDependencies.Length > _optionalDependencyCount)
+        {
+            Array.Resize(ref _optionalDependencies, _optionalDependencyCount);
+        }
+
         if (_parentDependencies.Length > _parentDependencyCount)
         {
             Array.Resize(ref _parentDependencies, _parentDependencyCount);
@@ -200,6 +238,13 @@ internal abstract class OperationDefinition : IOperationPlanNode
 
         Array.Sort(_dependencies, static (a, b) => a.Id.CompareTo(b.Id));
         Array.Sort(_dependents, static (a, b) => a.Id.CompareTo(b.Id));
+        Array.Sort(_optionalDependencies, static (a, b) => a.Id.CompareTo(b.Id));
         Array.Sort(_parentDependencies, static (a, b) => a.CompareTo(b));
+    }
+
+    private OperationResultShape InitializeResultShape()
+    {
+        var created = OperationResultShape.Create(Document);
+        return Interlocked.CompareExchange(ref _resultShape, created, null) ?? created;
     }
 }

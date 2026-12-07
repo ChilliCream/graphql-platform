@@ -1,9 +1,9 @@
+using System.Buffers;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using HotChocolate.Features;
 using HotChocolate.Language;
 using HotChocolate.Types;
-using HotChocolate.Utilities;
 using static HotChocolate.Properties.Resources;
 
 namespace HotChocolate.Execution.Processing;
@@ -19,14 +19,12 @@ internal sealed class VariableCoercionHelper
     }
 
     public void CoerceVariableValues(
-        ISchemaDefinition schema,
-        IReadOnlyList<VariableDefinitionNode> variableDefinitions,
+        VariableCoercionPlan plan,
         JsonElement variableValues,
         Dictionary<string, VariableValue> coercedValues,
         IFeatureProvider context)
     {
-        ArgumentNullException.ThrowIfNull(schema);
-        ArgumentNullException.ThrowIfNull(variableDefinitions);
+        ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(coercedValues);
 
         if (variableValues.ValueKind is not (JsonValueKind.Object or JsonValueKind.Null or JsonValueKind.Undefined))
@@ -38,7 +36,7 @@ internal sealed class VariableCoercionHelper
 
         try
         {
-            CoerceVariableValuesInternal(schema, variableDefinitions, variableValues, coercedValues, context);
+            CoerceVariableValuesInternal(plan, variableValues, coercedValues, context);
         }
         finally
         {
@@ -52,59 +50,79 @@ internal sealed class VariableCoercionHelper
     }
 
     private void CoerceVariableValuesInternal(
-        ISchemaDefinition schema,
-        IReadOnlyList<VariableDefinitionNode> variableDefinitions,
+        VariableCoercionPlan plan,
         JsonElement variableValues,
         Dictionary<string, VariableValue> coercedValues,
         IFeatureProvider context)
     {
         var hasVariables = variableValues.ValueKind is JsonValueKind.Object;
+        JsonElement[]? values = null;
 
-        for (var i = 0; i < variableDefinitions.Count; i++)
+        try
         {
-            var variableDefinition = variableDefinitions[i];
-            var variableName = variableDefinition.Variable.Name.Value;
-            var variableType = AssertInputType(schema, variableDefinition);
-            JsonElement propertyValue = default;
-
-            var hasValue = hasVariables && variableValues.TryGetProperty(variableName, out propertyValue);
-
-            if (!hasValue && variableDefinition.DefaultValue is { Kind: not SyntaxKind.NullValue } defaultValue)
+            if (hasVariables && plan.HasSlots)
             {
-                var runtimeValue = _inputParser.ParseLiteral(defaultValue, variableType);
-                coercedValues[variableName] = new VariableValue(variableName, variableType, runtimeValue, defaultValue);
-                continue;
+                values = ArrayPool<JsonElement>.Shared.Rent(plan.Count);
+                values.AsSpan(0, plan.Count).Clear();
+                plan.ReadValues(variableValues, values);
             }
 
-            if (!hasValue)
+            for (var i = 0; i < plan.Count; i++)
             {
-                if (variableType.IsNonNullType())
+                var variableDefinition = plan.GetDefinition(i);
+                var variableName = variableDefinition.Variable.Name.Value;
+                var variableType = plan.GetInputType(i)
+                    ?? throw ThrowHelper.VariableIsNotAnInputType(variableDefinition);
+                JsonElement propertyValue = default;
+                bool hasValue;
+
+                if (values is null)
                 {
-                    throw ThrowHelper.NonNullVariableIsNull(variableDefinition);
+                    hasValue = hasVariables && variableValues.TryGetProperty(variableName, out propertyValue);
+                }
+                else
+                {
+                    propertyValue = values[plan.GetSlot(i)];
+                    hasValue = propertyValue.ValueKind is not JsonValueKind.Undefined;
                 }
 
-                // if we do not have any value we will not create an entry to the
-                // coerced variables.
+                if (!hasValue && variableDefinition.DefaultValue is { } defaultValue)
+                {
+                    var runtimeValue = _inputParser.ParseLiteral(
+                        defaultValue,
+                        variableType,
+                        path: plan.GetPath(i));
+                    coercedValues[variableName] =
+                        new VariableValue(variableName, variableType, runtimeValue, defaultValue);
+                    continue;
+                }
+
                 if (!hasValue)
                 {
+                    if (variableType.IsNonNullType())
+                    {
+                        throw ThrowHelper.NonNullVariableIsNull(variableDefinition);
+                    }
+
+                    // if we do not have any value we will not create an entry to the
+                    // coerced variables.
                     continue;
                 }
 
                 coercedValues[variableName] =
-                    new VariableValue(
-                        variableName,
-                        variableType,
-                        null,
-                        NullValueNode.Default);
-            }
-            else
-            {
-                coercedValues[variableName] =
                     CoerceVariableValue(
                         variableDefinition,
                         variableType,
+                        plan.GetPath(i),
                         propertyValue,
                         context);
+            }
+        }
+        finally
+        {
+            if (values is not null)
+            {
+                ArrayPool<JsonElement>.Shared.Return(values, clearArray: true);
             }
         }
     }
@@ -112,11 +130,10 @@ internal sealed class VariableCoercionHelper
     private VariableValue CoerceVariableValue(
         VariableDefinitionNode variableDefinition,
         IInputType variableType,
+        Path root,
         JsonElement inputValue,
         IFeatureProvider context)
     {
-        var root = Path.Root.Append(variableDefinition.Variable.Name.Value);
-
         try
         {
             var runtimeValue = _inputParser.ParseInputValue(inputValue, variableType, context, path: root);
@@ -136,18 +153,6 @@ internal sealed class VariableCoercionHelper
         {
             throw ThrowHelper.VariableValueInvalidType(variableDefinition, ex);
         }
-    }
-
-    private static IInputType AssertInputType(
-        ISchemaDefinition schema,
-        VariableDefinitionNode variableDefinition)
-    {
-        if (schema.Types.TryGetType(variableDefinition.Type, out IInputType? type))
-        {
-            return type;
-        }
-
-        throw ThrowHelper.VariableIsNotAnInputType(variableDefinition);
     }
 
     private static IValueNode CoerceInputLiteral(
@@ -172,12 +177,13 @@ internal sealed class VariableCoercionHelper
                 return Unsafe.As<ScalarType>(type).InputValueToLiteral(inputValue, context);
 
             case TypeKind.Enum:
-                if (inputValue.ValueKind is not JsonValueKind.String)
+                if (inputValue.ValueKind is not JsonValueKind.String
+                    || !((EnumType)type).TryGetValue(inputValue, out var enumValue))
                 {
                     throw new InvalidOperationException();
                 }
 
-                return new EnumValueNode(inputValue.GetString()!);
+                return enumValue.Literal;
 
             case TypeKind.InputObject:
                 if (inputValue.ValueKind is not JsonValueKind.Object)
@@ -185,37 +191,46 @@ internal sealed class VariableCoercionHelper
                     throw new InvalidOperationException();
                 }
 
-                var inputObjectType = (InputObjectType)type;
+                var inputFields = ((InputObjectType)type).Fields;
                 var fields = new List<ObjectFieldNode>();
-                var processedFields = StringSetPool.Shared.Rent();
+                var processed = ArrayPool<bool>.Shared.Rent(inputFields.Count);
+                processed.AsSpan(0, inputFields.Count).Clear();
 
                 try
                 {
                     foreach (var property in inputValue.EnumerateObject())
                     {
-                        if (!inputObjectType.Fields.TryGetField(property.Name, out var field))
+                        if (!InputParser.TryGetField(inputFields, property, out var field))
                         {
                             continue;
                         }
 
-                        processedFields.Add(property.Name);
+                        // like the input parser, we keep the first occurrence of a repeated property.
+                        if (processed[field.Index])
+                        {
+                            continue;
+                        }
+
+                        processed[field.Index] = true;
 
                         if (property.Value.ValueKind is JsonValueKind.Null)
                         {
-                            fields.Add(new ObjectFieldNode(field.Name, NullValueNode.Default));
+                            fields.Add(new ObjectFieldNode(null, field.NameNode, NullValueNode.Default));
                         }
                         else
                         {
                             var value = CoerceInputLiteral(property.Value, field.Type, context, depth + 1);
-                            fields.Add(new ObjectFieldNode(field.Name, value));
+                            fields.Add(new ObjectFieldNode(null, field.NameNode, value));
                         }
                     }
 
-                    foreach (var field in inputObjectType.Fields)
+                    for (var i = 0; i < inputFields.Count; i++)
                     {
-                        if (field is { IsOptional: false, DefaultValue: not (null or NullValueNode) } && !processedFields.Contains(field.Name))
+                        var field = inputFields[i];
+
+                        if (!processed[i] && field is { IsOptional: false, DefaultValue: not (null or NullValueNode) })
                         {
-                            fields.Add(new ObjectFieldNode(field.Name, field.DefaultValue));
+                            fields.Add(new ObjectFieldNode(null, field.NameNode, field.DefaultValue));
                         }
                     }
 
@@ -223,7 +238,7 @@ internal sealed class VariableCoercionHelper
                 }
                 finally
                 {
-                    StringSetPool.Shared.Return(processedFields);
+                    ArrayPool<bool>.Shared.Return(processed);
                 }
 
             case TypeKind.List:

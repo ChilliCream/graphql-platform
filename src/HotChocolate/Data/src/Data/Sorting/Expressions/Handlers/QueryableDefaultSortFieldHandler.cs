@@ -25,7 +25,7 @@ public class QueryableDefaultSortFieldHandler
         if (node.Value.IsNull())
         {
             context.ReportError(
-                ErrorHelper.CreateNonNullError(field, node.Value, context));
+                ErrorHelper.CreateNonNullError(field, context));
 
             action = SyntaxVisitor.Skip;
             return true;
@@ -43,6 +43,11 @@ public class QueryableDefaultSortFieldHandler
         }
 
         var lastSelector = lastFieldSelector.Selector;
+        var parentVariable = context.InMemory && lastSelector is not ParameterExpression
+            ? Expression.Variable(lastSelector.Type)
+            : null;
+        var instance = parentVariable ?? lastSelector;
+
         Expression nextSelector;
         if (field.Metadata is ExpressionSortMetadata { Expression: LambdaExpression expression })
         {
@@ -55,14 +60,14 @@ public class QueryableDefaultSortFieldHandler
             }
 
             nextSelector = ReplaceVariableExpressionVisitor
-                .ReplaceParameter(expression.Body, expression.Parameters[0], lastSelector);
+                .ReplaceParameter(expression.Body, expression.Parameters[0], instance);
         }
         else
         {
             nextSelector = field.Member switch
             {
-                PropertyInfo i => Expression.Property(lastSelector, i),
-                MethodInfo i => Expression.Call(lastSelector, i),
+                PropertyInfo i => Expression.Property(instance, i),
+                MethodInfo i => Expression.Call(instance, i),
                 { } i => throw ThrowHelper.QueryableSorting_MemberInvalid(i, field),
                 null => throw ThrowHelper.QueryableSorting_NoMemberDeclared(field)
             };
@@ -71,9 +76,17 @@ public class QueryableDefaultSortFieldHandler
         if (context.InMemory)
         {
             nextSelector = SortExpressionBuilder.IfNullThenDefault(
-                lastSelector,
+                instance,
                 nextSelector,
                 Expression.Default(field.RuntimeType.Source));
+
+            if (parentVariable is not null)
+            {
+                nextSelector = Expression.Block(
+                    [parentVariable],
+                    Expression.Assign(parentVariable, lastSelector),
+                    nextSelector);
+            }
         }
 
         context.PushInstance(lastFieldSelector.WithSelector(nextSelector));
@@ -104,7 +117,7 @@ public class QueryableDefaultSortFieldHandler
 
     public static QueryableDefaultSortFieldHandler Create(SortProviderContext _) => new();
 
-    private sealed class ReplaceVariableExpressionVisitor : ExpressionVisitor
+    internal sealed class ReplaceVariableExpressionVisitor : ExpressionVisitor
     {
         private readonly Expression _replacement;
         private readonly ParameterExpression _parameter;

@@ -1,0 +1,11 @@
+<Project>
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)..\'))" />
+
+  <PropertyGroup>
+    <TargetFramework>$(BenchmarkTargetFramework)</TargetFramework>
+    <!-- Clears the inherited TargetFrameworks list so the project is single-target. -->
+    <TargetFrameworks />
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+</Project>

@@ -6,18 +6,31 @@ This file provides guidance to coding agents when working with this repository.
 
 - Do not add `Co-authored-by` trailers or other co-author attribution for agents.
 
+## Commit Messages
+
+- Wrap every `@`-prefixed token in backticks, so GitHub does not turn it into a mention. This covers directive names, package scopes, and user handles: ``Fix pruning of list-wrapped `@require` input types``.
+
+## Pull Requests
+
+- Start a bug fix PR title with `Fix`: `Fix the gateway ignoring subgraph timeouts`. The title becomes the squash commit subject and the release note entry.
+- Area prefixes are optional. Write them in title case (`[Fusion]`, not `[fusion]`), and put `Fix` after one: `[Fusion] Fix the gateway ignoring subgraph timeouts`.
+
 ## Build
 
 ### Website
 
-Use `yarn` instead of `npm`.
+Use `npm`.
 
 ```bash
 cd website
-yarn
+npm ci
 ```
 
+npm 11 before 11.21.1 and npm 12 before 12.2.1 write `allowScripts` entries from `npm install-scripts approve` that npm cannot match under the linked install strategy ([npm/cli#9939](https://github.com/npm/cli/issues/9939)), so on those versions add approvals by hand as `"<package>@<version>": true`.
+
 ### C# Source Code
+
+Builds report IDE code-style violations (`IDE*`) as build errors, the same as CI does. Fix every reported style error.
 
 Build the full solution:
 
@@ -30,6 +43,10 @@ Each area has its own solution file, so you can build or test a subset directly:
 ```bash
 dotnet test src/HotChocolate/Fusion
 ```
+
+## Updating .NET
+
+When a change edits `TargetFrameworks` in `src/Directory.Build.props` or the SDK version in `global.json`, work through [docs/updating-dotnet.md](docs/updating-dotnet.md) before handoff.
 
 ## Code Quality
 
@@ -47,12 +64,14 @@ dotnet test src/HotChocolate/Fusion
 
 ### Testing
 
-- Prefer snapshot tests over manual `Assert` calls, use **CookieCrumble** for snapshots.
+- Use regular `Assert` APIs for simple checks, with at most 5 `Assert.*` calls per test method.
+- Use **CookieCrumble** snapshots for structured or formatted output, such as JSON responses, GraphQL results, generated code, and Markdown documents.
+- Do not create an anonymous object with scalar properties just to snapshot it. Assert those values directly.
 - CookieCrumble has native snapshot support for `IExecutionResult`, `GraphQLHttpResponse`, and other core types.
 - For smaller snapshots, prefer **inline snapshots** (`MatchInlineSnapshot`) over snapshot files.
 - For a collection of results (for example a stream of subscription events), snapshot the list with `MatchInlineSnapshots` (a parallel list of per-element inline snapshots). Do NOT concatenate with `string.Join("---", values).MatchInlineSnapshot(...)`: a manual separator hides element boundaries and reinvents what the collection overload does natively.
-- For tests with multiple assertions, use **Markdown snapshots** (`MatchMarkdownSnapshot`).
-- Hard limit: a single test method must contain at most 5 `Assert.*` calls. Anything beyond that is too hard to reason about in review, switch to a snapshot (Markdown for multi-shape state, inline or file for a single output).
+- Use **Markdown snapshots** (`MatchMarkdownSnapshot`) when a snapshot combines multiple structured or formatted outputs.
+- If a test needs more than 5 `Assert.*` calls, split it into focused tests or use a snapshot when the output meets the criteria above.
 - Use the AAA section marker style. Each section starts with a single-line comment, the test name documents intent, no paragraph-style block comments above sections:
 
   ```csharp
@@ -68,6 +87,7 @@ dotnet test src/HotChocolate/Fusion
   ```
 
 - Avoid `Assert.DoesNotContain` as it is a weak assertion that easily goes out of date, it only proves something is absent without verifying what *is* present. Prefer `Assert.Equal` to check the entire string value, or `Assert.Collection` to verify the complete contents of a collection.
+- Do not assert on a substring of a message with `Assert.Contains`. Assert the whole message with `Assert.Equal`, so a wording change is caught and the expected text is documented in the test.
 - Snapshot tests: update from `__mismatch__/` directory, understand ordering issues before updating.
 - Filter tests during iteration, never run the full suite unnecessarily.
 - Use real databases in integration tests, not mocks (unless explicitly instructed otherwise).
@@ -85,6 +105,25 @@ This is framework code, performance matters. Aim for zero allocations on hot pat
 ### C# / .NET
 
 If you need to search for packages on nuget.org, use the `dotnet` CLI, e.g. `dotnet package search HotChocolate`.
+
+### Profiling
+
+The dev container has `dotnet-trace`, `dotnet-counters`, `dotnet-gcdump`, `dotnet-dump`, `dotnet-symbol`, `dottrace` and `dotmemory` installed. Versions are pinned in `.devcontainer/dockerfile`, and `docs/profiling.md` has the full commands and caveats. The tools attach to a running process in the same container. Write outputs to `perf/<label>-<git-short-sha>/`, which is gitignored.
+
+```bash
+OUT=perf/<label>-$(git rev-parse --short HEAD); mkdir -p "$OUT"
+dotnet-trace ps
+dotnet-trace collect -p <pid> --duration 00:00:00:30 --format speedscope -o "$OUT/cpu.nettrace"
+dotnet-trace report "$OUT/cpu.nettrace" topN -n 25 --inclusive
+dotnet-trace collect -p <pid> --profile gc-verbose --duration 00:00:00:15 -o "$OUT/alloc.nettrace"
+dotnet-gcdump collect -p <pid> -o "$OUT/heap.gcdump" && dotnet-gcdump report "$OUT/heap.gcdump" > "$OUT/heap-report.txt"
+dotnet-counters collect -p <pid> --format json -o "$OUT/counters.json" --duration 00:00:00:20 --counters System.Runtime,Microsoft.AspNetCore.Hosting,System.Net.Http
+```
+
+- Profile Release builds. Debug builds distort time and allocations.
+- Sampling gives time, not call counts. Call counts need dotTrace Tracing mode, which only `dottrace start` offers; `dottrace attach` is limited to Sampling and Timeline.
+- On Linux, EventPipe samples measure thread time. Ignore idle thread pool frames such as `LowLevelLifoSemaphore.WaitForSignal` and `WaitHandle.WaitOneNoCheck`.
+- `.dtp` (dotTrace) and `.dmw` (dotMemory) snapshots are for Rider on the host. Use the `dotnet-trace` and `dotnet-gcdump` outputs for analysis inside the container.
 
 ### Nitro persisted operations (Fusion Aspire)
 
@@ -124,3 +163,18 @@ When you add a value to `ExecutionNodeType`, map it in two places:
 - `GraphQL.Operation.Step.KindValues` in `src/HotChocolate/Diagnostics/src/Diagnostics.Core/SemanticConventions.cs`, if the kind needs a new constant. Tag values are snake_case.
 
 `KindValues` supplies the `graphql.operation.step.kind` tag on the step span. An unmapped type does not fail execution. `ExecutePlanNodeSpan.Start` falls back to an untagged span, so the node silently loses its kind in traces. The guard test `StepSpan_Should_MapEveryExecutionNodeTypeToAKindValue` in `src/HotChocolate/Fusion/test/Fusion.Diagnostics.Tests/FusionActivityExecutionDiagnosticListenerTests.cs` fails until the mapping exists.
+
+#### Operation planner version
+
+`OperationPlanner.Version` identifies planning behavior and is independent of the package version. Bump the minor version when an existing operation can plan differently, the major version when consumers must react to a new plan structure. Refactors, performance work and fixes that cannot change a plan do not bump it.
+
+#### Operation plan JSON format
+
+`JsonOperationPlanFormatter` in `src/HotChocolate/Fusion/src/Fusion.Execution/Execution/Nodes/Serialization/JsonOperationPlanFormatter.cs` writes the plan document that tooling consumes. Its shape is published as a JSON schema, so any change to the emitted JSON is a two part change:
+
+1. Bump `JsonOperationPlanFormatter.FormatVersion`. It is written as the root `version` property and is the discriminator consumers pin against. Additive optional properties bump the minor version, anything that changes or removes an existing property bumps the major version.
+2. Add the matching variant to `website/public/schemas/fusion/operation-plan.json`, published at `https://chillicream.com/schemas/fusion/operation-plan.json`. Add a `#/$defs/<version>_plan` entry and the `allOf` branch that selects it for that root `version`, and list the new version in the root `version` enum. Every other definition is unprefixed and shared across versions. When a version changes one of them, fork only that definition to `<version>_<name>` and point the new plan at the fork, so a released version keeps validating exactly what it validated before.
+
+The root `version` enum and the `allOf` branch that selects `v1_0_0_plan` are the pattern to copy: a new version adds one enum entry, one branch and one plan definition.
+
+The internal `Format(IBufferWriter<byte>, Operation, ImmutableArray<ExecutionNode>)` overload feeds the SHA-256 that becomes `OperationPlan.Id`. It deliberately omits the `version` property, so leave it alone unless you intend to change every plan id.

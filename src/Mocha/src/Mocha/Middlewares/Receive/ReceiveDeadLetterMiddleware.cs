@@ -27,7 +27,7 @@ internal sealed class ReceiveDeadLetterMiddleware(
         {
             await next(context);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!context.CancellationToken.IsCancellationRequested)
         {
             logger.ExceptionOccurred(ex);
         }
@@ -48,6 +48,7 @@ internal sealed class ReceiveDeadLetterMiddleware(
                 dispatchContext.Envelope = context.Envelope;
 
                 await deadLetterEndpoint.ExecuteAsync(dispatchContext);
+                logger.MessageSkipped(context.MessageId, deadLetterEndpoint.Destination?.Address ?? deadLetterEndpoint.Address);
             }
             finally
             {

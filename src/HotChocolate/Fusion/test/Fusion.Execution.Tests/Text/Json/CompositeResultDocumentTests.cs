@@ -687,6 +687,201 @@ public class CompositeResultDocumentTests : FusionTestBase
         json.MatchSnapshot();
     }
 
+    [Fact]
+    public void WriteTo_Should_WriteEverySourceValue_When_SourceDocumentsExceedInitialCapacity()
+    {
+        // arrange
+        const int count = 40;
+        var schema = ComposeShoppingSchema();
+
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+                users {
+                    nodes {
+                        name
+                    }
+                }
+            }
+            """);
+
+        using var compositeResult = new CompositeResultDocument(CommonTestExtensions.CreateArena(), plan.Operation, 0);
+        var operation = compositeResult.Data.Operation;
+
+        var users = compositeResult.Data.GetProperty("users");
+        users.SetObjectValue(operation.GetSelectionSet(users.AssertSelection()));
+
+        var nodes = users.GetProperty("nodes");
+        var nodesSelectionSet = operation.GetSelectionSet(nodes.AssertSelection());
+        nodes.SetArrayValue(count);
+
+        // every name comes from its own source document
+        var index = 0;
+
+        foreach (var element in nodes.EnumerateArray())
+        {
+            var payload = Encoding.UTF8.GetBytes($$"""{"name":"name-{{index++}}"}""");
+            var source = SourceResultDocument.Parse(CommonTestExtensions.CreateArena(), payload, payload.Length);
+            element.SetObjectValue(nodesSelectionSet);
+            element.GetProperty("name").SetLeafValue(source.Root.GetProperty("name"));
+        }
+
+        using var buffer = new PooledArrayWriter();
+
+        // act
+        compositeResult.Data.WriteTo(buffer);
+
+        // assert
+        var names = Enumerable.Range(0, count).Select(static i => $$"""{"name":"name-{{i}}"}""");
+        Assert.Equal(
+            $$$"""{"users":{"nodes":[{{{string.Join(",", names)}}}]}}""",
+            Encoding.UTF8.GetString(buffer.WrittenSpan));
+    }
+
+    [Fact]
+    public void GetString_Should_ReturnValueOfOwnSourceDocument_When_SourceDocumentCountExceeds32768()
+    {
+        // arrange
+        const int count = 32_769;
+        using var document = CreateUsersResultWithSourceDocumentPerNode(count, static i => $"item-{i:D5}");
+        var nodes = document.Data.GetProperty("users").GetProperty("nodes");
+
+        // act
+        var lastWithinLimit = nodes[count - 2].GetProperty("name").GetString();
+        var firstBeyondLimit = nodes[count - 1].GetProperty("name").GetString();
+
+        // assert
+        Assert.Equal("item-32767", lastWithinLimit);
+        Assert.Equal("item-32768", firstBeyondLimit);
+    }
+
+    [Fact]
+    public void WriteDataTo_Should_WriteValueOfOwnSourceDocument_When_SourceDocumentCountExceeds32768()
+    {
+        // arrange
+        const int count = 32_769;
+        using var document = CreateUsersResultWithSourceDocumentPerNode(count, static i => $"item-{i:D5}");
+        using var buffer = new PooledArrayWriter();
+        var writer = new JsonWriter(buffer, new JsonWriterOptions { SkipValidation = true });
+
+        // act
+        document.WriteDataTo(writer);
+
+        // assert
+        SampleUsersNodes(buffer).MatchInlineSnapshots(
+        [
+            "32769",
+            """{"name":"item-00000"}""",
+            """{"name":"item-32767"}""",
+            """{"name":"item-32768"}"""
+        ]);
+    }
+
+    [Fact]
+    public void WriteDataTo_Should_WriteValueLongerThanFirstSourceDocument_When_SourceDocumentCountExceeds32768()
+    {
+        // arrange
+        const int count = 32_769;
+        const string longName = "a value that is longer than the first source document";
+        using var document = CreateUsersResultWithSourceDocumentPerNode(
+            count,
+            static i => i < count - 1 ? "a" : longName);
+        using var buffer = new PooledArrayWriter();
+        var writer = new JsonWriter(buffer, new JsonWriterOptions { SkipValidation = true });
+
+        // act
+        document.WriteDataTo(writer);
+
+        // assert
+        SampleUsersNodes(buffer).MatchInlineSnapshots(
+        [
+            "32769",
+            """{"name":"a"}""",
+            """{"name":"a"}""",
+            """{"name":"a value that is longer than the first source document"}"""
+        ]);
+    }
+
+    [Fact]
+    public void WriteDataTo_Should_WriteSourceObjectOfLastSourceDocument_When_SourceDocumentCountExceeds32768()
+    {
+        // arrange
+        const int count = 32_769;
+        using var document = CreateUsersResultWithSourcePayloadPerNode(
+            count,
+            static i => i < count - 1 ? """{"name":"a"}""" : """{"name":{"first":"b"}}""");
+        using var buffer = new PooledArrayWriter();
+        var writer = new JsonWriter(buffer, new JsonWriterOptions { SkipValidation = true });
+
+        // act
+        document.WriteDataTo(writer);
+
+        // assert
+        SampleUsersNodes(buffer).MatchInlineSnapshots(
+        [
+            "32769",
+            """{"name":"a"}""",
+            """{"name":"a"}""",
+            """{"name":{"first":"b"}}"""
+        ]);
+    }
+
+    [Fact]
+    public void WriteDataTo_Should_WriteMinimizedJson_When_NamesAndValuesHaveMixedLengths()
+    {
+        // arrange
+        var schema = ComposeShoppingSchema();
+
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+                users {
+                    nodes {
+                        short: name
+                        aliasThatIsLongerThanThirtyTwoBytes: name
+                        name
+                    }
+                }
+            }
+            """);
+
+        using var document = new CompositeResultDocument(CommonTestExtensions.CreateArena(), plan.Operation, 0);
+        var operation = document.Data.Operation;
+
+        var users = document.Data.GetProperty("users");
+        users.SetObjectValue(operation.GetSelectionSet(users.AssertSelection()));
+
+        var nodes = users.GetProperty("nodes");
+        var nodesSelectionSet = operation.GetSelectionSet(nodes.AssertSelection());
+        nodes.SetArrayValue(2);
+
+        // the value of c ends where the source data ends
+        var payload = """{"a":"short","b":"a value that is longer than thirty-two bytes","c":"end"}"""u8.ToArray();
+        var source = SourceResultDocument.Parse(CommonTestExtensions.CreateArena(), payload, payload.Length);
+
+        foreach (var element in nodes.EnumerateArray())
+        {
+            element.SetObjectValue(nodesSelectionSet);
+            element.GetProperty("short").SetLeafValue(source.Root.GetProperty("a"));
+            element.GetProperty("aliasThatIsLongerThanThirtyTwoBytes").SetLeafValue(source.Root.GetProperty("b"));
+            element.GetProperty("name").SetLeafValue(source.Root.GetProperty("c"));
+        }
+
+        using var buffer = new PooledArrayWriter();
+        var writer = new JsonWriter(buffer, new JsonWriterOptions { SkipValidation = true });
+
+        // act
+        document.WriteDataTo(writer);
+
+        // assert
+        Encoding.UTF8.GetString(buffer.WrittenSpan).MatchInlineSnapshot(
+            """
+            {"users":{"nodes":[{"short":"short","aliasThatIsLongerThanThirtyTwoBytes":"a value that is longer than thirty-two bytes","name":"end"},{"short":"short","aliasThatIsLongerThanThirtyTwoBytes":"a value that is longer than thirty-two bytes","name":"end"}]}}
+            """);
+    }
+
     [Theory]
     [InlineData(false, "{\"productBySlug\":{\"id\":[null,true,false]}}")]
     [InlineData(
@@ -1381,6 +1576,68 @@ public class CompositeResultDocumentTests : FusionTestBase
         return Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
 
+    // The node count, then the first, the second to last and the last node of the written result.
+    private static string[] SampleUsersNodes(PooledArrayWriter buffer)
+    {
+        using var json = JsonDocument.Parse(buffer.WrittenSpan.ToArray());
+        var nodes = json.RootElement.GetProperty("users").GetProperty("nodes");
+        var length = nodes.GetArrayLength();
+
+        return
+        [
+            length.ToString(),
+            nodes[0].GetRawText(),
+            nodes[length - 2].GetRawText(),
+            nodes[length - 1].GetRawText()
+        ];
+    }
+
+    private static CompositeResultDocument CreateUsersResultWithSourceDocumentPerNode(
+        int count,
+        Func<int, string> createName)
+        => CreateUsersResultWithSourcePayloadPerNode(count, i => $$"""{"name":"{{createName(i)}}"}""");
+
+    private static CompositeResultDocument CreateUsersResultWithSourcePayloadPerNode(
+        int count,
+        Func<int, string> createPayload)
+    {
+        var plan = PlanOperation(
+            ComposeShoppingSchema(),
+            """
+            {
+                users {
+                    nodes {
+                        name
+                    }
+                }
+            }
+            """);
+
+        // one arena backs every document, the same as within a single request
+        var arena = CommonTestExtensions.CreateArena();
+        var document = new CompositeResultDocument(arena, plan.Operation, 0);
+        var operation = document.Data.Operation;
+
+        var users = document.Data.GetProperty("users");
+        users.SetObjectValue(operation.GetSelectionSet(users.AssertSelection()));
+
+        var nodes = users.GetProperty("nodes");
+        var nodesSelectionSet = operation.GetSelectionSet(nodes.AssertSelection());
+        nodes.SetArrayValue(count);
+
+        var index = 0;
+
+        foreach (var element in nodes.EnumerateArray())
+        {
+            var payload = Encoding.UTF8.GetBytes(createPayload(index++));
+            var source = SourceResultDocument.Parse(arena, payload, payload.Length);
+            element.SetObjectValue(nodesSelectionSet);
+            element.GetProperty("name").SetLeafValue(source.Root.GetProperty("name"));
+        }
+
+        return document;
+    }
+
     [Fact]
     public async Task Write_Document_To_PipeWriter()
     {
@@ -1450,5 +1707,40 @@ public class CompositeResultDocumentTests : FusionTestBase
         // assert
         var json = Encoding.UTF8.GetString(memoryStream.ToArray());
         json.MatchSnapshot();
+    }
+
+    [Fact]
+    public void CreateCompactPath_Should_AllocatePath_When_PathPoolWasDetached()
+    {
+        // arrange
+        var schema = CreateCompositeSchema();
+
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+                productBySlug(slug: "1") {
+                    id
+                }
+            }
+            """);
+
+        using var pool = new PathSegmentLocalPool(capacity: 64);
+        var compositeResult = new CompositeResultDocument(CommonTestExtensions.CreateArena(), plan.Operation, 0, pathPool: pool);
+        var productBySlug = compositeResult.Data.GetProperty("productBySlug");
+        var pooledPath = productBySlug.CompactPath;
+        var freeBeforeDetach = pool.FreeCount;
+        compositeResult.DetachPathPool();
+
+        // act
+        var allocatedPath = productBySlug.CompactPath;
+
+        // assert
+        Assert.Equal(31, freeBeforeDetach);
+        Assert.Equal(31, pool.FreeCount);
+        // an allocated path is exact sized, a pooled one has the segment array size
+        Assert.Equal(2, allocatedPath.UnsafeGetBackingArray()!.Length);
+        Assert.NotSame(pooledPath.UnsafeGetBackingArray(), allocatedPath.UnsafeGetBackingArray());
+        Assert.Equal(pooledPath, allocatedPath);
     }
 }

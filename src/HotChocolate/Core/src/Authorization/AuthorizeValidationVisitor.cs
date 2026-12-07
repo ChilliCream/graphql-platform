@@ -3,6 +3,7 @@ using HotChocolate.Features;
 using HotChocolate.Language;
 using HotChocolate.Language.Visitors;
 using HotChocolate.Types;
+using HotChocolate.Types.Relay;
 using HotChocolate.Utilities;
 using HotChocolate.Validation;
 
@@ -46,6 +47,30 @@ internal sealed class AuthorizeValidationVisitor : TypeDocumentValidatorVisitor
             CollectAuthorizeDirective(of.Directives, context.GetDirectives());
             CollectAuthorizeDirective(context.Schema, of.Type.NamedType(), context.GetDirectives());
 
+            if (IsNodeField(of))
+            {
+                CollectNodeResolverDirectives(context.Schema, of.Type, context.GetDirectives());
+            }
+
+            if (ct is IInterfaceTypeDefinition interfaceType)
+            {
+                foreach (var objectType in context.Schema.GetPossibleTypes(interfaceType))
+                {
+                    if (objectType.Fields.TryGetField(node.Name.Value, out var objectField))
+                    {
+                        CollectAuthorizeDirective(objectField.Directives, context.GetDirectives());
+
+                        if (IsNodeField(objectField))
+                        {
+                            CollectNodeResolverDirectives(
+                                context.Schema,
+                                objectField.Type,
+                                context.GetDirectives());
+                        }
+                    }
+                }
+            }
+
             context.OutputFields.Push(of);
             context.Types.Push(of.Type);
             return Continue;
@@ -53,6 +78,26 @@ internal sealed class AuthorizeValidationVisitor : TypeDocumentValidatorVisitor
 
         context.UnexpectedErrorsDetected = true;
         return Skip;
+    }
+
+    private static bool IsNodeField(IOutputFieldDefinition field)
+        => (field.Flags & (FieldFlags.GlobalIdNodeField | FieldFlags.GlobalIdNodesField)) != 0;
+
+    private static void CollectNodeResolverDirectives(
+        ISchemaDefinition schema,
+        IType nodeFieldType,
+        HashSet<AuthorizeDirective> authDirectives)
+    {
+        foreach (var objectType in schema.GetPossibleTypes(nodeFieldType.NamedType()))
+        {
+            if (objectType is ObjectType nodeType
+                && nodeType.TryGetNodeResolver(out var nodeResolver))
+            {
+                CollectAuthorizeDirective(
+                    nodeResolver.Directives.AsReadOnlyDirectiveCollection(),
+                    authDirectives);
+            }
+        }
     }
 
     private static void CollectAuthorizeDirective(
@@ -128,23 +173,6 @@ internal sealed class AuthorizeValidationVisitor : TypeDocumentValidatorVisitor
         }
 
         return Continue;
-    }
-
-    protected override ISyntaxVisitorAction VisitChildren(
-        FragmentSpreadNode node,
-        DocumentValidatorContext context)
-    {
-        if (context.Fragments.TryEnter(node, out var fragment))
-        {
-            var result = Visit(fragment, node, context);
-
-            if (result.IsBreak())
-            {
-                return Break;
-            }
-        }
-
-        return DefaultAction;
     }
 
     private static bool HasFields(SelectionSetNode selectionSet)

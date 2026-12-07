@@ -7,7 +7,8 @@ namespace Mocha.Outbox;
 /// </summary>
 /// <param name="id">The unique identifier for this outbox message.</param>
 /// <param name="envelope">The serialized message envelope containing headers, body, and routing information.</param>
-public sealed class OutboxMessage(Guid id, JsonDocument envelope)
+/// <param name="createdAt">The UTC timestamp when this outbox message was created.</param>
+public sealed class OutboxMessage(Guid id, JsonDocument envelope, DateTime createdAt)
 {
     /// <summary>
     /// Gets the unique identifier for this outbox message.
@@ -27,5 +28,11 @@ public sealed class OutboxMessage(Guid id, JsonDocument envelope)
     /// <summary>
     /// Gets the UTC timestamp when this outbox message was created.
     /// </summary>
-    public DateTime CreatedAt { get; private set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; private set; } = createdAt;
+
+    /// <summary>
+    /// Gets the identifier of the transaction that wrote the message. Messages with the same identifier are
+    /// dispatched in the order they were written. <c>null</c> means the message is dispatched on its own.
+    /// </summary>
+    public Guid? TransactionId { get; internal set; }
 }

@@ -117,11 +117,10 @@ internal static class ThrowHelper
                     type.Name)
                 .Build());
 
-    public static GraphQLException FilterConvention_CouldNotConvertValue(IValueNode node) =>
+    public static GraphQLException FilterConvention_CouldNotConvertValue() =>
         new GraphQLException(
             ErrorBuilder.New()
                 .SetMessage(DataResources.FilterConvention_CouldNotConvertValue)
-                .AddLocation(node)
                 .Build());
 
     public static SchemaException FilterObjectFieldDescriptorExtensions_CannotInfer() =>
@@ -559,14 +558,6 @@ internal static class ThrowHelper
         => new(ErrorBuilder
             .New()
             .SetMessage(DataResources.GlobalIdInputValueFormatter_SpecifiedValueIsNotAValidId)
-            .Build());
-
-    public static GraphQLException GlobalIdInputValueFormatter_IdsHaveInvalidFormat(
-        IEnumerable<string?> ids)
-        => new(ErrorBuilder.New()
-            .SetMessage(
-                "The IDs `{0}` have an invalid format.",
-                string.Join(", ", ids))
             .Build());
 
     public static InvalidOperationException SelectionContext_NoTypeForAbstractFieldProvided(

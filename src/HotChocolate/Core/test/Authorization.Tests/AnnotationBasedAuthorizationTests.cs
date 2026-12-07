@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text;
 using HotChocolate.Execution;
 using HotChocolate.Resolvers;
 using HotChocolate.Types;
@@ -7,6 +8,8 @@ using HotChocolate.Types.Relay;
 using HotChocolate.Utilities;
 using Microsoft.Extensions.DependencyInjection;
 using static HotChocolate.ExecutionContextData;
+using NamedTypeNode = HotChocolate.Language.NamedTypeNode;
+using NonNullTypeNode = HotChocolate.Language.NonNullTypeNode;
 
 namespace HotChocolate.Authorization;
 
@@ -774,7 +777,9 @@ public class AnnotationBasedAuthorizationTests
     {
         // arrange
         var handler = new AuthHandler(
-            resolver: (_, _) => AuthorizeResult.NotAllowed,
+            resolver: (_, d) => d.Policy.EqualsOrdinal("QUERY2")
+                ? AuthorizeResult.Allowed
+                : AuthorizeResult.NotAllowed,
             validation: (_, _) => AuthorizeResult.Allowed);
         var services = CreateServices(handler);
         var executor = await services.GetRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
@@ -837,6 +842,81 @@ public class AnnotationBasedAuthorizationTests
                   }
                 }
                 """);
+    }
+
+    [Theory]
+    [InlineData("query($id: ID!) { node(id: $id) { __typename } }", false, "node")]
+    [InlineData("query($id: [ID!]!) { nodes(ids: $id) { __typename } }", true, "nodes[0]")]
+    public async Task Node_Should_ApplyQueryTypePolicy_When_NodeTypeHasNoPolicy(
+        string document,
+        bool isList,
+        string expectedPath)
+    {
+        // arrange
+        var handler = new AuthHandler(
+            resolver: (_, d) => d.Policy.EqualsOrdinal("QUERY2")
+                ? AuthorizeResult.NotAllowed
+                : AuthorizeResult.Allowed,
+            validation: (_, _) => AuthorizeResult.Allowed);
+        var services = CreateServices(handler);
+        var executor = await services.GetRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var id = Convert.ToBase64String("BlogPage:1"u8);
+
+        // act
+        var result = await executor.ExecuteAsync(
+            builder =>
+                builder
+                    .SetDocument(document)
+                    .SetVariableValues(new Dictionary<string, object?>
+                    {
+                        { "id", isList ? new List<string> { id } : id }
+                    }),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        var error = Assert.Single(result.ExpectOperationResult().Errors);
+        Assert.Equal(ErrorCodes.Authentication.NotAuthorized, error.Code);
+        Assert.Equal(expectedPath, error.Path?.ToString());
+    }
+
+    [Theory]
+    [InlineData("query($id: ID!) { person(id: $id) { __typename } }", "Person:abc")]
+    [InlineData("query($id: ID!) { node(id: $id) { __typename } }", "Person:abc")]
+    [InlineData("query($id: ID!) { node(id: $id) { __typename } }", "BlogPage:1")]
+    public async Task Node_Should_ApplyQueryTypePolicyOnce_When_NodeIsResolved(
+        string document,
+        string id)
+    {
+        // arrange
+        var count = 0;
+        var handler = new AuthHandler(
+            resolver: (_, d) =>
+            {
+                if (d.Policy.EqualsOrdinal("QUERY2"))
+                {
+                    Interlocked.Increment(ref count);
+                }
+
+                return AuthorizeResult.Allowed;
+            },
+            validation: (_, _) => AuthorizeResult.Allowed);
+        var services = CreateServices(handler);
+        var executor = await services.GetRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        // act
+        var result = await executor.ExecuteAsync(
+            builder =>
+                builder
+                    .SetDocument(document)
+                    .SetVariableValues(new Dictionary<string, object?>
+                    {
+                        { "id", Convert.ToBase64String(Encoding.UTF8.GetBytes(id)) }
+                    }),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Empty(result.ExpectOperationResult().Errors);
+        Assert.Equal(1, count);
     }
 
     [Fact]
@@ -1012,6 +1092,7 @@ public class AnnotationBasedAuthorizationTests
             .AddGlobalObjectIdentification()
             .AddAuthorizationHandler(_ => handler)
             .ModifyAuthorizationOptions(configure ?? (_ => { }))
+            .ModifyCostOptions(o => o.DefaultListSize = 1)
             .Services
             .BuildServiceProvider();
 
@@ -1195,6 +1276,383 @@ public class AnnotationBasedAuthorizationTests
             """);
     }
 
+    [Theory]
+    [InlineData(
+        "query($id: ID!) { node(id: $id) { ... on Account { name } } }",
+        "Account:1")]
+    [InlineData(
+        "query($id: ID!) { nodes(ids: [$id]) { ... on Account { name } } }",
+        "Account:1")]
+    [InlineData(
+        "query($id: ID!) { node(id: $id) { ... on Contract { title } } }",
+        "Contract:1")]
+    [InlineData(
+        "query($id: ID!) { nodes(ids: [$id]) { ... on Contract { title } } }",
+        "Contract:1")]
+    [InlineData(
+        "query($id: ID!) { account(id: $id) { name } }",
+        "Account:1")]
+    [InlineData(
+        "query($id: ID!) { node(id: $id) { ... on Branch { city } } }",
+        "Branch:1")]
+    public async Task Node_Should_RefuseRequest_When_NodeResolverHasValidationPolicy(
+        string document,
+        string id)
+    {
+        // arrange
+        var executor = await new ServiceCollection()
+            .AddGraphQLServer()
+            .AddQueryType<AccountQuery>()
+            .AddType<Contract>()
+            .AddType<Branch>()
+            .AddGlobalObjectIdentification()
+            .AddAuthorizationHandler<MockAuth>()
+            .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        // act
+        var result = await executor.ExecuteAsync(
+            OperationRequestBuilder.New()
+                .SetDocument(document)
+                .SetVariableValues(
+                    new Dictionary<string, object?>
+                    {
+                        { "id", Convert.ToBase64String(Encoding.UTF8.GetBytes(id)) }
+                    })
+                .Build(),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "The current user is not authorized to access this resource.",
+                  "extensions": {
+                    "code": "AUTH_NOT_AUTHORIZED"
+                  }
+                }
+              ]
+            }
+            """);
+        Assert.NotNull(result.ContextData);
+        Assert.True(result.ContextData.TryGetValue(HttpStatusCode, out var value));
+        Assert.Equal(401, value);
+    }
+
+    [Fact]
+    public async Task Node_Should_RefuseRequest_When_PoliciesAreReadFromCache()
+    {
+        // arrange
+        var executor = await new ServiceCollection()
+            .AddGraphQLServer()
+            .AddQueryType<AccountQuery>()
+            .AddType<Contract>()
+            .AddGlobalObjectIdentification()
+            .AddAuthorizationHandler<MockAuth>()
+            .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var request = OperationRequestBuilder.New()
+            .SetDocument("query($id: ID!) { node(id: $id) { ... on Account { name } } }")
+            .SetVariableValues(
+                new Dictionary<string, object?>
+                {
+                    { "id", Convert.ToBase64String("Account:1"u8) }
+                })
+            .Build();
+
+        // act
+        var first = await executor.ExecuteAsync(
+            request,
+            TestContext.Current.CancellationToken);
+        var second = await executor.ExecuteAsync(
+            request,
+            TestContext.Current.CancellationToken);
+
+        // assert
+        new object?[] { first, second }.MatchInlineSnapshots(
+        [
+            """
+            {
+              "errors": [
+                {
+                  "message": "The current user is not authorized to access this resource.",
+                  "extensions": {
+                    "code": "AUTH_NOT_AUTHORIZED"
+                  }
+                }
+              ]
+            }
+            """,
+            """
+            {
+              "errors": [
+                {
+                  "message": "The current user is not authorized to access this resource.",
+                  "extensions": {
+                    "code": "AUTH_NOT_AUTHORIZED"
+                  }
+                }
+              ]
+            }
+            """
+        ]);
+    }
+
+    [Fact]
+    public async Task Node_Should_RefuseRequest_When_SelectedOnInterfaceOfQueryType()
+    {
+        // arrange
+        var executor = await new ServiceCollection()
+            .AddGraphQLServer()
+            .AddQueryType<AccountQuery>(d => d.Implements(new NamedTypeNode("Root")))
+            .AddInterfaceType(
+                d => d
+                    .Name("Root")
+                    .Field("node")
+                    .Type(new NamedTypeNode("Node"))
+                    .Argument("id", a => a.Type(new NonNullTypeNode(new NamedTypeNode("ID")))))
+            .AddType<Contract>()
+            .AddGlobalObjectIdentification()
+            .AddAuthorizationHandler<MockAuth>()
+            .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        // act
+        var result = await executor.ExecuteAsync(
+            OperationRequestBuilder.New()
+                .SetDocument(
+                    "query($id: ID!) { ... on Root { node(id: $id) { ... on Account { name } } } }")
+                .SetVariableValues(
+                    new Dictionary<string, object?>
+                    {
+                        { "id", Convert.ToBase64String("Account:1"u8) }
+                    })
+                .Build(),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "The current user is not authorized to access this resource.",
+                  "extensions": {
+                    "code": "AUTH_NOT_AUTHORIZED"
+                  }
+                }
+              ]
+            }
+            """);
+        Assert.NotNull(result.ContextData);
+        Assert.True(result.ContextData.TryGetValue(HttpStatusCode, out var value));
+        Assert.Equal(401, value);
+    }
+
+    [Fact]
+    public async Task Node_Should_ReturnNodes_When_ValidationPoliciesAreSatisfied()
+    {
+        // arrange
+        var policies = new List<string?>();
+        var handler = new AuthHandler(
+            resolver: (_, _) => AuthorizeResult.Allowed,
+            validation: (_, directive) =>
+            {
+                policies.Add(directive.Policy);
+                return AuthorizeResult.Allowed;
+            });
+        var executor = await new ServiceCollection()
+            .AddGraphQLServer()
+            .AddQueryType<AccountQuery>()
+            .AddType<Contract>()
+            .AddGlobalObjectIdentification()
+            .AddAuthorizationHandler(_ => handler)
+            .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        // act
+        var result = await executor.ExecuteAsync(
+            OperationRequestBuilder.New()
+                .SetDocument(
+                    """
+                    query($a: ID!, $c: ID!) {
+                      account: node(id: $a) { ... on Account { name } }
+                      contract: node(id: $c) { ... on Contract { title } }
+                    }
+                    """)
+                .SetVariableValues(
+                    new Dictionary<string, object?>
+                    {
+                        { "a", Convert.ToBase64String("Account:1"u8) },
+                        { "c", Convert.ToBase64String("Contract:1"u8) }
+                    })
+                .Build(),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "account": {
+                  "name": "Main account"
+                },
+                "contract": {
+                  "title": "Service contract"
+                }
+              }
+            }
+            """);
+        Assert.Collection(
+            policies.Order(),
+            p => Assert.Equal("READ_ACCOUNT", p),
+            p => Assert.Equal("READ_CONTRACT", p));
+    }
+
+    [Theory]
+    [InlineData("{ employee { salary } }")]
+    [InlineData("{ employee { ... on Employee { salary } } }")]
+    [InlineData("{ employee { ... on IEmployee { salary } } }")]
+    [InlineData("{ employee { ...f } } fragment f on IEmployee { salary }")]
+    [InlineData("{ manager { ... on IEmployee { salary } } }")]
+    [InlineData("{ staff { name salary } }")]
+    public async Task InterfaceField_Should_RefuseRequest_When_ImplementationHasValidationPolicy(
+        string document)
+    {
+        // arrange
+        var executor = await new ServiceCollection()
+            .AddGraphQLServer()
+            .AddQueryType<EmployeeQuery>()
+            .AddType<Employee>()
+            .AddType<Contractor>()
+            .AddAuthorizationHandler<MockAuth>()
+            .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        // act
+        var result = await executor.ExecuteAsync(
+            document,
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "The current user is not authorized to access this resource.",
+                  "extensions": {
+                    "code": "AUTH_NOT_AUTHORIZED"
+                  }
+                }
+              ]
+            }
+            """);
+        Assert.NotNull(result.ContextData);
+        Assert.True(result.ContextData.TryGetValue(HttpStatusCode, out var value));
+        Assert.Equal(401, value);
+    }
+
+    [Fact]
+    public async Task InterfaceField_Should_ReturnData_When_FieldHasNoValidationPolicy()
+    {
+        // arrange
+        var executor = await new ServiceCollection()
+            .AddGraphQLServer()
+            .AddQueryType<EmployeeQuery>()
+            .AddType<Employee>()
+            .AddType<Contractor>()
+            .AddAuthorizationHandler<MockAuth>()
+            .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        // act
+        var result = await executor.ExecuteAsync(
+            "{ employee { name } }",
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "employee": {
+                  "name": "Ada"
+                }
+              }
+            }
+            """);
+    }
+
+    [Fact]
+    public async Task InterfaceField_Should_ReturnData_When_SelectedOnImplementationWithoutPolicy()
+    {
+        // arrange
+        var executor = await new ServiceCollection()
+            .AddGraphQLServer()
+            .AddQueryType<EmployeeQuery>()
+            .AddType<Employee>()
+            .AddType<Contractor>()
+            .AddAuthorizationHandler<MockAuth>()
+            .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        // act
+        var result = await executor.ExecuteAsync(
+            "{ staff { name ... on Contractor { salary } } }",
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "staff": [
+                  {
+                    "name": "Ada"
+                  },
+                  {
+                    "name": "Linus",
+                    "salary": "500"
+                  }
+                ]
+              }
+            }
+            """);
+    }
+
+    [Fact]
+    public async Task InterfaceField_Should_ReturnData_When_ValidationPolicyIsSatisfied()
+    {
+        // arrange
+        var executor = await new ServiceCollection()
+            .AddGraphQLServer()
+            .AddQueryType<EmployeeQuery>()
+            .AddType<Employee>()
+            .AddType<Contractor>()
+            .AddAuthorizationHandler(_ => new AuthHandler(AuthorizeResult.Allowed))
+            .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        // act
+        var result = await executor.ExecuteAsync(
+            "{ staff { name salary } }",
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "staff": [
+                  {
+                    "name": "Ada",
+                    "salary": "1000"
+                  },
+                  {
+                    "name": "Linus",
+                    "salary": "500"
+                  }
+                ]
+              }
+            }
+            """);
+    }
+
     public class Subscription
     {
         [Authorize(Apply = ApplyPolicy.Validation)]
@@ -1216,5 +1674,61 @@ public class AnnotationBasedAuthorizationTests
             IReadOnlyList<AuthorizeDirective> directives,
             CancellationToken cancellationToken = default)
             => new(AuthorizeResult.NotAllowed);
+    }
+
+    public sealed class AccountQuery
+    {
+        [NodeResolver]
+        [Authorize("READ_ACCOUNT", ApplyPolicy.Validation)]
+        public Account GetAccount(string id) => new(id, "Main account");
+    }
+
+    public sealed record Account(string Id, string Name);
+
+    [Node]
+    public sealed record Contract(string Id, string Title)
+    {
+        [NodeResolver]
+        [Authorize("READ_CONTRACT", ApplyPolicy.Validation)]
+        public static Contract GetContractById(string id) => new(id, "Service contract");
+    }
+
+    [Node]
+    public sealed record Branch(string Id, string City)
+    {
+        [NodeResolver]
+        public static Branch GetBranchById(string id) => new(id, "Zurich");
+    }
+
+    public sealed class EmployeeQuery
+    {
+        public IEmployee GetEmployee() => new Employee("Ada", "1000");
+
+        public Employee GetManager() => new("Grace", "2000");
+
+        public IEmployee[] GetStaff()
+            => [new Employee("Ada", "1000"), new Contractor("Linus", "500")];
+    }
+
+    public interface IEmployee
+    {
+        string Name { get; }
+
+        string Salary { get; }
+    }
+
+    public sealed class Employee(string name, string salary) : IEmployee
+    {
+        public string Name => name;
+
+        [Authorize(Apply = ApplyPolicy.Validation)]
+        public string Salary => salary;
+    }
+
+    public sealed class Contractor(string name, string salary) : IEmployee
+    {
+        public string Name => name;
+
+        public string Salary => salary;
     }
 }

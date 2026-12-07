@@ -1869,6 +1869,33 @@ response:
           ],
           "directives": [
             {
+              "name": "test",
+              "description": "Directive description",
+              "isRepeatable": true,
+              "args": [
+                {
+                  "name": "arg",
+                  "description": "Directive argument description",
+                  "type": {
+                    "kind": "NON_NULL",
+                    "name": null,
+                    "ofType": {
+                      "kind": "SCALAR",
+                      "name": "String",
+                      "ofType": null
+                    }
+                  },
+                  "defaultValue": "\u0022default\u0022",
+                  "isDeprecated": false,
+                  "deprecationReason": null
+                }
+              ],
+              "locations": [
+                "FIELD",
+                "VARIABLE_DEFINITION"
+              ]
+            },
+            {
               "name": "defer",
               "description": null,
               "isRepeatable": false,
@@ -1957,6 +1984,36 @@ response:
                 "FIELD",
                 "FRAGMENT_SPREAD",
                 "INLINE_FRAGMENT"
+              ]
+            },
+            {
+              "name": "deprecated",
+              "description": "The \u0060@deprecated\u0060 directive is used within the type system definition language to indicate deprecated portions of a GraphQL service\u0027s schema, such as deprecated fields on a type or deprecated enum values.",
+              "isRepeatable": false,
+              "args": [
+                {
+                  "name": "reason",
+                  "description": "Deprecations include a reason for why it is deprecated, which is formatted using Markdown syntax (as specified by CommonMark).",
+                  "type": {
+                    "kind": "NON_NULL",
+                    "name": null,
+                    "ofType": {
+                      "kind": "SCALAR",
+                      "name": "String",
+                      "ofType": null
+                    }
+                  },
+                  "defaultValue": "\u0022No longer supported\u0022",
+                  "isDeprecated": false,
+                  "deprecationReason": null
+                }
+              ],
+              "locations": [
+                "FIELD_DEFINITION",
+                "ARGUMENT_DEFINITION",
+                "ENUM_VALUE",
+                "INPUT_FIELD_DEFINITION",
+                "DIRECTIVE_DEFINITION"
               ]
             },
             {
@@ -2098,6 +2155,7 @@ sourceSchemas:
         | INPUT_OBJECT
         | INPUT_FIELD_DEFINITION
 operationPlan:
+  id: 0b933045eec2465610a237f7dcf8d1362fced073b315269e440b08db438ce9d1
   operation:
     - document: |
         query IntrospectionQuery {
@@ -2305,9 +2363,12 @@ operationPlan:
           }
         }
       name: IntrospectionQuery
+      kind: Query
+      id: afbf4977b3891649597f56d811a50c30
       hash: df63680b2f2c0fb31760baf2f4f0b505
-      searchSpace: 1
-      expandedNodes: 1
+      shortHash: df63680b
+  searchSpace: 1
+  expandedNodes: 1
   nodes:
     - id: 1
       type: Introspection

@@ -1,4 +1,6 @@
+using System.Transactions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Mocha.EntityFrameworkCore.Postgres.Tests.Helpers;
 using Mocha.Middlewares;
 using Mocha.Outbox;
@@ -13,6 +15,32 @@ public sealed class PostgresMessageOutboxTests : IClassFixture<PostgresFixture>
     public PostgresMessageOutboxTests(PostgresFixture fixture)
     {
         _fixture = fixture;
+    }
+
+    [Fact]
+    public async Task PersistAsync_Should_UseNamedOptions_When_TransactionRequirementIsConfigured()
+    {
+        // arrange
+        var connectionString = await _fixture.CreateDatabaseAsync();
+        var services = new ServiceCollection();
+        services.AddDbContext<TestDbContext>(options => options.UseTestNpgsql(connectionString));
+        services.AddMessageBus().AddEntityFramework<TestDbContext>(ef => ef.UsePostgresOutbox());
+        services.PostConfigure<PostgresOutboxOptions>(
+            typeof(TestDbContext).FullName,
+            options => options.RequireTransaction = false);
+        await using var provider = services.BuildServiceProvider();
+        await using var scope = provider.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<TestDbContext>();
+        await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
+        var outbox = scope.ServiceProvider.GetRequiredService<IMessageOutbox>();
+        var envelope = CreateTestEnvelope();
+        envelope.Headers!.Set(MessageHeaders.MessageKind, MessageKind.Publish);
+
+        // act
+        await outbox.PersistAsync(envelope, TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal(1, await context.Set<OutboxMessage>().CountAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -110,6 +138,92 @@ public sealed class PostgresMessageOutboxTests : IClassFixture<PostgresFixture>
     }
 
     [Fact]
+    public async Task PersistAsync_Should_UseDatabaseTransactionId_When_DatabaseTransactionIsActive()
+    {
+        // arrange
+        var (context, outbox, _) = await CreateOutboxAsync();
+        await using var _ = context;
+        using var __ = outbox;
+        Guid expected;
+
+        // act
+        await using (var transaction = await context.Database.BeginTransactionAsync(TestContext.Current.CancellationToken))
+        {
+            expected = transaction.TransactionId;
+            await outbox.PersistAsync(CreateTestEnvelope(), TestContext.Current.CancellationToken);
+            await outbox.PersistAsync(CreateTestEnvelope(), TestContext.Current.CancellationToken);
+            await transaction.CommitAsync(TestContext.Current.CancellationToken);
+        }
+
+        // assert
+        var rows = await ReadRowsAsync(context);
+        Assert.Equal([expected, expected], rows.Select(r => r.TransactionId));
+    }
+
+    [Fact]
+    public async Task PersistAsync_Should_ShareTransactionId_When_AmbientTransactionIsActive()
+    {
+        // arrange
+        var (context, outbox, _) = await CreateOutboxAsync();
+        await using var _ = context;
+        using var __ = outbox;
+
+        // act
+        using (var scope = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
+        {
+            await outbox.PersistAsync(CreateTestEnvelope(), TestContext.Current.CancellationToken);
+            await outbox.PersistAsync(CreateTestEnvelope(), TestContext.Current.CancellationToken);
+            scope.Complete();
+        }
+
+        // assert
+        var rows = await ReadRowsAsync(context);
+        Assert.NotNull(rows[0].TransactionId);
+        Assert.Equal([rows[0].TransactionId, rows[0].TransactionId], rows.Select(r => r.TransactionId));
+    }
+
+    [Fact]
+    public async Task PersistAsync_Should_UseNewTransactionId_When_AmbientTransactionChanges()
+    {
+        // arrange
+        var (context, outbox, _) = await CreateOutboxAsync();
+        await using var _ = context;
+        using var __ = outbox;
+
+        // act
+        for (var i = 0; i < 2; i++)
+        {
+            using var scope = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled);
+            await outbox.PersistAsync(CreateTestEnvelope(), TestContext.Current.CancellationToken);
+            scope.Complete();
+        }
+
+        // assert
+        var rows = await ReadRowsAsync(context);
+        Assert.NotNull(rows[0].TransactionId);
+        Assert.NotNull(rows[1].TransactionId);
+        Assert.NotEqual(rows[0].TransactionId, rows[1].TransactionId);
+    }
+
+    [Fact]
+    public async Task PersistAsync_Should_UseMessageIdAsTransactionId_When_NoTransactionIsActive()
+    {
+        // arrange
+        var (context, outbox, _) = await CreateOutboxAsync();
+        await using var _ = context;
+        using var __ = outbox;
+
+        // act
+        await outbox.PersistAsync(CreateTestEnvelope(), TestContext.Current.CancellationToken);
+        await outbox.PersistAsync(CreateTestEnvelope(), TestContext.Current.CancellationToken);
+
+        // assert
+        var rows = await ReadRowsAsync(context);
+        Assert.Equal(2, rows.Count);
+        Assert.All(rows, r => Assert.Equal(r.Id, r.TransactionId));
+    }
+
+    [Fact]
     public void Dispose_Should_NotThrow_When_Called()
     {
         // Arrange
@@ -117,7 +231,7 @@ public sealed class PostgresMessageOutboxTests : IClassFixture<PostgresFixture>
         using var context = new TestDbContext(options);
         var queries = PostgresMessageOutboxQueries.From(new OutboxTableInfo());
         var signal = new StubOutboxSignal();
-        var outbox = new PostgresMessageOutbox(context, signal, queries.InsertEnvelope);
+        var outbox = new PostgresMessageOutbox(context, signal, queries.InsertEnvelope, requireTransaction: false);
 
         // Act & Assert
         var ex = Record.Exception(outbox.Dispose);
@@ -135,8 +249,19 @@ public sealed class PostgresMessageOutboxTests : IClassFixture<PostgresFixture>
         await context.Database.EnsureCreatedAsync();
         var queries = PostgresMessageOutboxQueries.From(new OutboxTableInfo());
         var signal = new StubOutboxSignal();
-        var outbox = new PostgresMessageOutbox(context, signal, queries.InsertEnvelope);
+        var outbox = new PostgresMessageOutbox(context, signal, queries.InsertEnvelope, requireTransaction: false);
         return (context, outbox, signal);
+    }
+
+    private static async Task<List<(Guid Id, Guid? TransactionId)>> ReadRowsAsync(TestDbContext context)
+    {
+        var rows = await context.Set<OutboxMessage>()
+            .AsNoTracking()
+            .OrderBy(m => m.Id)
+            .Select(m => new { m.Id, m.TransactionId })
+            .ToListAsync(TestContext.Current.CancellationToken);
+
+        return rows.Select(r => (r.Id, r.TransactionId)).ToList();
     }
 
     private static MessageEnvelope CreateTestEnvelope()
@@ -147,6 +272,7 @@ public sealed class PostgresMessageOutboxTests : IClassFixture<PostgresFixture>
             MessageType = "urn:message:test-event",
             DestinationAddress = "memory://test/queue",
             SentAt = DateTimeOffset.UtcNow,
+            Headers = new Headers(),
             Body = "{\"value\":42}"u8.ToArray()
         };
     }

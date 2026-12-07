@@ -1,12 +1,12 @@
 using System.Collections.Immutable;
 using HotChocolate.Execution;
 using HotChocolate.Fusion.Execution.Nodes;
-using HotChocolate.Fusion.Language;
 using HotChocolate.Fusion.Planning.Partitioners;
 using HotChocolate.Fusion.Types;
 using HotChocolate.Fusion.Types.Rewriters;
 using HotChocolate.Language;
 using HotChocolate.Types;
+using ThrowHelper = HotChocolate.Fusion.Execution.ThrowHelper;
 
 namespace HotChocolate.Fusion.Planning;
 
@@ -20,7 +20,7 @@ public sealed partial class OperationPlanner
         string id,
         DeferSplitResult splitResult,
         PlanContextGraph contextGraph,
-        bool emitPlannerEvents,
+        PlanningBudget budget,
         CancellationToken cancellationToken)
     {
         if (splitResult.IncrementalPlanDescriptors.IsEmpty)
@@ -54,7 +54,7 @@ public sealed partial class OperationPlanner
                 id,
                 descriptor,
                 i,
-                emitPlannerEvents,
+                budget,
                 cancellationToken);
 
             var rewrittenIncrementalPlan = ApplyDeferRequirementsToParent(
@@ -123,6 +123,7 @@ public sealed partial class OperationPlanner
         string shortHash,
         ImmutableArray<DeferRoutingState> routingStates,
         PlanContextGraph contextGraph,
+        PolicyPlanContext? policyContext,
         CancellationToken cancellationToken)
     {
         if (routingStates.IsDefaultOrEmpty)
@@ -143,11 +144,6 @@ public sealed partial class OperationPlanner
             var finalSteps = contextGraph.GetRegisteredSteps(descriptor);
             var registeredInternalOp = contextGraph.GetRegisteredInternalOperation(descriptor);
 
-            var (rootNodes, allNodes) = BuildDeferredExecutionNodes(
-                registeredInternalOp,
-                finalSteps,
-                finalSteps.NextId());
-
             var compiledOp = AddTypeNameToAbstractSelections(
                 registeredInternalOp,
                 _schema.GetOperationType(registeredInternalOp.Operation));
@@ -156,6 +152,22 @@ public sealed partial class OperationPlanner
                 hash + "#defer_" + routingState.Index,
                 shortHash,
                 compiledOp);
+
+            var marker = policyContext is null
+                ? null
+                : PolicyMarker.TryCreate(_schema, policyContext, deferredOperation);
+
+            var (rootNodes, allNodes) = BuildDeferredExecutionNodes(
+                registeredInternalOp,
+                finalSteps,
+                finalSteps.NextId(),
+                marker,
+                cancellationToken);
+
+            if (policyContext is not null && marker is not null)
+            {
+                policyContext.AddIncremental(marker);
+            }
 
             var planScopeRequirements = descriptor.Requirements.Count == 0
                 ? ImmutableArray<OperationRequirement>.Empty
@@ -188,7 +200,7 @@ public sealed partial class OperationPlanner
         string operationId,
         IncrementalPlanDescriptor descriptor,
         int incrementalPlanId,
-        bool emitPlannerEvents,
+        PlanningBudget budget,
         CancellationToken cancellationToken)
     {
         var deferredOperation = descriptor.Operation;
@@ -220,6 +232,7 @@ public sealed partial class OperationPlanner
             SelectionSet selectionSet;
             (node, selectionSet) = CreateQueryPlanBase(deferredOperation, "defer", index);
 
+            // Nothing to fetch: the deferred operation selects no field that needs a source.
             if (node.Backlog.IsEmpty)
             {
                 return new DeferIncrementalPlanResult([], null);
@@ -248,7 +261,7 @@ public sealed partial class OperationPlanner
             var backlog = Backlog.Empty.Push(
                 new NodeFieldWorkItem(new NodeField { Field = nodeFieldNode, ParentFragments = null }));
 
-            node = CreateIncrementalPlanNode(deferredOperation, index, backlog);
+            node = CreateIncrementalPlanNode(deferredOperation, descriptor.Path, index, backlog);
             possiblePlans.EnqueueBranches(node);
         }
         else
@@ -275,6 +288,7 @@ public sealed partial class OperationPlanner
                 SelectionSet mutationSelectionSet;
                 (node, mutationSelectionSet) = CreateMutationPlanBase(deferredOperation, "defer", index);
 
+                // Nothing to fetch: the deferred operation selects no field that needs a source.
                 if (node.Backlog.IsEmpty)
                 {
                     return new DeferIncrementalPlanResult([], null);
@@ -308,7 +322,7 @@ public sealed partial class OperationPlanner
 
                 var backlog = Backlog.Empty.Push(new OperationWorkItem(OperationWorkItemKind.Lookup, anchorSet));
 
-                node = CreateIncrementalPlanNode(deferredOperation, index, backlog);
+                node = CreateIncrementalPlanNode(deferredOperation, descriptor.Path, index, backlog);
                 possiblePlans.EnqueueBranches(node);
             }
         }
@@ -318,7 +332,7 @@ public sealed partial class OperationPlanner
             possiblePlans.Enqueue(node);
         }
 
-        var plan = Plan(operationId + "#defer_" + incrementalPlanId, possiblePlans, emitPlannerEvents, cancellationToken);
+        var plan = Plan(operationId + "#defer_" + incrementalPlanId, possiblePlans, budget, cancellationToken);
 
         if (!plan.HasValue)
         {
@@ -331,7 +345,7 @@ public sealed partial class OperationPlanner
                 throw new DeferredMutationLookupRequiredException(descriptor.Path, mutationAnchorType.Name);
             }
 
-            return new DeferIncrementalPlanResult([], null);
+            throw ThrowHelper.DeferredPlanNotFound(descriptor.Path);
         }
 
         return new DeferIncrementalPlanResult(
@@ -345,13 +359,18 @@ public sealed partial class OperationPlanner
     /// </summary>
     private PlanNode CreateIncrementalPlanNode(
         OperationDefinitionNode deferredOperation,
+        SelectionPath anchorPath,
         ISelectionSetIndex index,
         Backlog backlog)
     {
         var remainingCost = PlannerCostEstimator.EstimateRemainingCost(
             _options,
             currentMaxDepth: 0,
+#if NET10_0_OR_GREATER
+            [],
+#else
             ImmutableDictionary<int, int>.Empty,
+#endif
             backlog.Cost);
 
         return new PlanNode
@@ -364,7 +383,8 @@ public sealed partial class OperationPlanner
             SelectionSetIndex = index,
             Backlog = backlog,
             RemainingCost = remainingCost,
-            OperationStepCount = 0
+            OperationStepCount = 0,
+            DeferAnchorPath = anchorPath
         };
     }
 
@@ -399,24 +419,31 @@ public sealed partial class OperationPlanner
     {
         nodeField = null!;
 
-        if (path.Length != 1
-            || path[0].Kind != SelectionPathSegmentKind.Field
-            || !_schema.QueryType.Fields.TryGetField(
-                path[0].Name,
-                allowInaccessibleFields: true,
-                out var field)
-            || field is not { Name: "node", Type: IInterfaceTypeDefinition { Name: "Node" } })
+        if (path.Length != 1 || path[0].Kind != SelectionPathSegmentKind.Field)
         {
             return false;
         }
 
+        // A path segment carries the response name, so the AST field is resolved by
+        // alias (or name when there is no alias) before its schema field is checked.
+        var responseName = path[0].Name;
+
         foreach (var selection in operation.SelectionSet.Selections)
         {
             if (selection is FieldNode candidate
-                && (candidate.Alias?.Value == path[0].Name || candidate.Name.Value == path[0].Name))
+                && (candidate.Alias?.Value ?? candidate.Name.Value) == responseName)
             {
-                nodeField = candidate;
-                return true;
+                if (_schema.QueryType.Fields.TryGetField(
+                    candidate.Name.Value,
+                    allowInaccessibleFields: true,
+                    out var field)
+                    && field is { Name: "node", Type: IInterfaceTypeDefinition { Name: "Node" } })
+                {
+                    nodeField = candidate;
+                    return true;
+                }
+
+                return false;
             }
         }
 
@@ -437,54 +464,6 @@ public sealed partial class OperationPlanner
         ParentPlanContext parentContext,
         PlanContextGraph contextGraph)
     {
-        if (incrementalPlanSteps.Count < 2)
-        {
-            return incrementalPlanSteps;
-        }
-
-        // A producer step exists purely to supply another incremental-plan step's
-        // requirement: it targets the defer's own anchor (the same entity the
-        // enclosing scope already fetches down to) and every field it selects is
-        // consumed as a requirement by its dependents, so it never carries
-        // client-visible deferred output of its own. Such a step's data can always
-        // be routed to the enclosing scope instead of being fetched a second time
-        // inside this incremental plan. Earlier seeding always produced exactly one
-        // such step at index 0; a lookup-anchored seed may produce it anywhere in
-        // the list (or several, chained through each other), so every step is
-        // considered.
-        var producers = FindDeferRequirementProducers(incrementalPlanSteps, descriptor.Path);
-
-        if (producers.IsEmpty)
-        {
-            return incrementalPlanSteps;
-        }
-
-        var producerIds = new HashSet<int>();
-        foreach (var producer in producers)
-        {
-            producerIds.Add(producer.Id);
-        }
-
-        // Collect every step that depends directly on a producer; that is exactly
-        // the set of steps whose requirements need to be routed to the enclosing
-        // scope.
-        var downstreamByStepId = new Dictionary<int, OperationPlanStep>();
-        foreach (var producer in producers)
-        {
-            foreach (var dependentStepId in producer.Dependents)
-            {
-                if (incrementalPlanSteps.ById(dependentStepId) is OperationPlanStep dependentStep)
-                {
-                    downstreamByStepId[dependentStepId] = dependentStep;
-                }
-            }
-        }
-
-        if (downstreamByStepId.Count == 0)
-        {
-            return incrementalPlanSteps;
-        }
-
         // Route each requirement through a scope-walker: at each scope, try
         // same-subgraph inline first, then cross-subgraph promote; on both
         // failing, escalate to the next enclosing scope. The walker exits on
@@ -514,10 +493,75 @@ public sealed partial class OperationPlanner
             return rootScopeState;
         }
 
+        // A requirement that reads a context set above the anchor of this defer is served by
+        // the enclosing scope.
+        var hasParentContext = LiftParentContextRoots(
+            descriptor,
+            incrementalPlanSteps,
+            parentContext,
+            contextGraph,
+            ScopeStateFor,
+            lifted);
+
+        if (incrementalPlanSteps.Count < 2 && !hasParentContext)
+        {
+            return incrementalPlanSteps;
+        }
+
+        // A producer step exists purely to supply another incremental-plan step's
+        // requirement: it targets the defer's own anchor (the same entity the
+        // enclosing scope already fetches down to) and every field it selects is
+        // consumed as a requirement by its dependents, so it never carries
+        // client-visible deferred output of its own. Such a step's data can always
+        // be routed to the enclosing scope instead of being fetched a second time
+        // inside this incremental plan. Earlier seeding always produced exactly one
+        // such step at index 0; a lookup-anchored seed may produce it anywhere in
+        // the list (or several, chained through each other), so every step is
+        // considered.
+        var producers = FindDeferRequirementProducers(incrementalPlanSteps, descriptor.Path);
+
+        if (producers.IsEmpty && !hasParentContext)
+        {
+            return incrementalPlanSteps;
+        }
+
+        var producerIds = new HashSet<int>();
+        foreach (var producer in producers)
+        {
+            producerIds.Add(producer.Id);
+        }
+
+        // Collect every step that depends directly on a producer; that is exactly
+        // the set of steps whose requirements need to be routed to the enclosing
+        // scope.
+        var downstreamByStepId = new Dictionary<int, OperationPlanStep>();
+        foreach (var producer in producers)
+        {
+            foreach (var dependentStepId in producer.Dependents)
+            {
+                if (incrementalPlanSteps.ById(dependentStepId) is OperationPlanStep dependentStep)
+                {
+                    downstreamByStepId[dependentStepId] = dependentStep;
+                }
+            }
+        }
+
+        if (downstreamByStepId.Count == 0 && !hasParentContext)
+        {
+            return incrementalPlanSteps;
+        }
+
         foreach (var (downstreamStepId, downstreamStep) in downstreamByStepId)
         {
             foreach (var (_, requirement) in downstreamStep.Requirements)
             {
+                // The enclosing scope already serves a requirement that only reads imported contexts.
+                if (GetImportedContextRoots(descriptor, requirement).Count > 0
+                    && !ReadsEntityData(requirement.Map))
+                {
+                    continue;
+                }
+
                 // A requirement must sit at or above the defer's own anchor: at the
                 // anchor itself (the common case), or at an ancestor of it (a nested
                 // defer bootstrapping a key at the enclosing defer's own anchor, several
@@ -562,15 +606,31 @@ public sealed partial class OperationPlanner
                     // selection into an existing parent-scope step that
                     // already targets the path on the same source schema.
                     if (TryInlineDeferRequirementInScope(
-                        sourceRequirement,
+                        sourceRequirement.Path,
+                        targetType => resolver.Rewrite(sourceRequirement.Map, targetType),
                         schemaHint,
-                        resolver,
                         scopeState,
-                        out var parentStepId))
+                        out var parentStepId,
+                        out var isPartiallyResolvable))
                     {
                         lifted.Add(new LiftedDeferRequirement(requirement, downstreamStepId, parentStepId));
                         resolved = true;
                         break;
+                    }
+
+                    // A partially hostable requirement lifts nothing, so the incremental plan
+                    // stays self-contained, unless it already relies on a context of the enclosing scope.
+                    if (isPartiallyResolvable)
+                    {
+                        if (hasParentContext)
+                        {
+                            throw CreateUnsatisfiableDeferRequirementException(
+                                producers[0],
+                                requirement,
+                                "the enclosing scope can host only part of the requirement");
+                        }
+
+                        return incrementalPlanSteps;
                     }
 
                     // When no existing parent-scope step can supply the
@@ -604,6 +664,14 @@ public sealed partial class OperationPlanner
 
                 if (!resolved)
                 {
+                    // A requirement whose map names no single root field has no provider the
+                    // scope walker can lift, so the incremental plan stays self-contained.
+                    if ((requirement.InternalAlias ?? ExtractRootFieldName(requirement.Map.ToString())) is null
+                        && !hasParentContext)
+                    {
+                        return incrementalPlanSteps;
+                    }
+
                     throw CreateUnsatisfiableDeferRequirementException(
                         producers[0],
                         requirement,
@@ -659,11 +727,12 @@ public sealed partial class OperationPlanner
                     .Distinct(StringComparer.Ordinal))
                 {
                     if (TryInlineDeferRequirementInScope(
-                        requirement,
+                        requirement.Path,
+                        targetType => resolver.Rewrite(requirement.Map, targetType),
                         candidateSchema!,
-                        resolver,
                         scopeState,
-                        out var parentStepId))
+                        out var parentStepId,
+                        out _))
                     {
                         resolvedParentStepId = parentStepId;
                         break;
@@ -711,10 +780,11 @@ public sealed partial class OperationPlanner
             lifted,
             droppedStepIds);
 
-        // Record the parent-scope requirements on the descriptor.
+        // Record the parent-scope requirements on the descriptor. A step without a
+        // parent dependency is served entirely by other steps in this incremental plan.
         foreach (var step in rewrittenIncrementalPlan)
         {
-            if (step is not OperationPlanStep operationStep)
+            if (step is not OperationPlanStep operationStep || operationStep.ParentDependencies.IsEmpty)
             {
                 continue;
             }
@@ -1179,24 +1249,26 @@ public sealed partial class OperationPlanner
     }
 
     /// <summary>
-    /// Tries to inline the field selection implied by a defer's
-    /// <paramref name="requirement"/> into a parent-scope step that already
-    /// targets the requirement's path on the same source schema. Uses the
+    /// Tries to inline the selections created for the type at <paramref name="path"/> into a
+    /// parent-scope step that already targets that path on the same source schema. Uses the
     /// planner's same helper as intra-plan field-requirement inlining so the
     /// operation document rewrite and selection-set index bookkeeping match.
     /// Mirrors the inline onto the parent's internal operation so the
     /// compiled parent Operation carries the field (the runtime composite
     /// result document relies on that field being preserved during result
-    /// merging).
+    /// merging). Nothing is injected and <paramref name="isPartiallyResolvable"/> is set
+    /// when the step can host only part of the selections.
     /// </summary>
     private bool TryInlineDeferRequirementInScope(
-        OperationRequirement requirement,
+        SelectionPath path,
+        Func<ITypeDefinition, SelectionSetNode> createSelections,
         string schemaName,
-        ValueSelectionToSelectionSetRewriter resolver,
         ScopeState scopeState,
-        out int parentStepId)
+        out int parentStepId,
+        out bool isPartiallyResolvable)
     {
         parentStepId = 0;
+        isPartiallyResolvable = false;
 
         for (var i = 0; i < scopeState.Steps.Count; i++)
         {
@@ -1210,14 +1282,14 @@ public sealed partial class OperationPlanner
                 continue;
             }
 
-            if (!parentStep.Target.IsParentOfOrSame(requirement.Path))
+            if (!parentStep.Target.IsParentOfOrSame(path))
             {
                 continue;
             }
 
             if (!TryLocateDeferRequirementTarget(
                 parentStep,
-                requirement.Path,
+                path,
                 out _,
                 out var targetType))
             {
@@ -1227,7 +1299,7 @@ public sealed partial class OperationPlanner
             SelectionSetNode injectionSelections;
             try
             {
-                injectionSelections = resolver.Rewrite(requirement.Map, targetType);
+                injectionSelections = createSelections(targetType);
             }
             catch
             {
@@ -1238,24 +1310,36 @@ public sealed partial class OperationPlanner
             var targetId = stepIndex.GetId(
                 LocateSelectionSetAtPath(
                     GetStepEntitySelectionSet(parentStep),
-                    requirement.Path,
+                    path,
                     parentStep.Target.Length));
 
             var dependentsBeforeInline = parentStep.Dependents;
+
+            RegisterRequirementSelectionSets(injectionSelections, stepIndex);
 
             if (!TryInlineSelectionSetIntoStep(
                 parentStep,
                 targetId,
                 targetType,
-                requirement.Path,
+                path,
                 injectionSelections,
                 dependentStepId: 0,
                 stepIndex,
-                new RequirementAliasContext([], RequirementAliasRegistry.Empty),
+                new RequirementAliasContext(
+                    [],
+                    RequirementAliasRegistry.Empty,
+                    aliasTypeConditions: false),
                 out var updatedParentStep,
-                out _))
+                out var unresolvable,
+                out var fieldsWithRequirements))
             {
                 continue;
+            }
+
+            if (!unresolvable.IsEmpty || !fieldsWithRequirements.IsEmpty)
+            {
+                isPartiallyResolvable = true;
+                return false;
             }
 
             updatedParentStep = updatedParentStep with
@@ -1271,7 +1355,7 @@ public sealed partial class OperationPlanner
             // document bound to it) also carries the selection.
             if (TryLocateInternalSelectionSetAtPath(
                 scopeState.InternalOperation.SelectionSet,
-                requirement.Path,
+                path,
                 out var internalTargetSelectionSet))
             {
                 var overallIndex = SelectionSetIndexer.Create(scopeState.InternalOperation).ToBuilder();
@@ -1499,7 +1583,8 @@ public sealed partial class OperationPlanner
     /// <summary>
     /// Finds every step in <paramref name="incrementalPlanSteps"/> that targets either
     /// <paramref name="anchorPath"/> or the operation root and whose every selected field
-    /// is consumed as a requirement by one of its dependents.
+    /// is consumed as a requirement at or above <paramref name="anchorPath"/> by one of
+    /// its dependents.
     /// </summary>
     private static ImmutableArray<OperationPlanStep> FindDeferRequirementProducers(
         ImmutableList<PlanStep> incrementalPlanSteps,
@@ -1513,7 +1598,7 @@ public sealed partial class OperationPlanner
                 && operationStep.SchemaName is not null
                 && !operationStep.Dependents.IsEmpty
                 && (operationStep.Target.Equals(anchorPath) || operationStep.Target.IsRoot)
-                && IsPureRequirementProducer(operationStep, incrementalPlanSteps))
+                && IsPureRequirementProducer(operationStep, incrementalPlanSteps, anchorPath))
             {
                 producers.Add(operationStep);
             }
@@ -1524,12 +1609,13 @@ public sealed partial class OperationPlanner
 
     /// <summary>
     /// Determines whether every field <paramref name="step"/> selects is consumed as a
-    /// requirement by one of its dependents, meaning the step carries no output of its
-    /// own beyond what those dependents need from it.
+    /// requirement at or above <paramref name="anchorPath"/> by one of its dependents,
+    /// meaning the step carries no output of its own beyond what the enclosing scope can supply.
     /// </summary>
     private static bool IsPureRequirementProducer(
         OperationPlanStep step,
-        ImmutableList<PlanStep> incrementalPlanSteps)
+        ImmutableList<PlanStep> incrementalPlanSteps,
+        SelectionPath anchorPath)
     {
         var ownFields = new HashSet<string>(StringComparer.Ordinal);
         CollectLeafFieldNames(step.Definition.SelectionSet, ownFields);
@@ -1549,6 +1635,20 @@ public sealed partial class OperationPlanner
 
             foreach (var (_, requirement) in dependentStep.Requirements)
             {
+                // A requirement below the anchor reads a value this step fetches as
+                // deferred output, which the enclosing scope does not reach.
+                if (!requirement.Path.IsParentOfOrSame(anchorPath))
+                {
+                    if (anchorPath.IsParentOfOrSame(requirement.Path)
+                        && TryFindDeferRequirementProvider(incrementalPlanSteps, dependentStep, requirement)
+                            ?.Id == step.Id)
+                    {
+                        return false;
+                    }
+
+                    continue;
+                }
+
                 var fieldName = requirement.InternalAlias ?? ExtractRootFieldName(requirement.Map.ToString());
 
                 if (fieldName is not null)
@@ -2132,7 +2232,9 @@ public sealed partial class OperationPlanner
     private (ImmutableArray<ExecutionNode> RootNodes, ImmutableArray<ExecutionNode> AllNodes) BuildDeferredExecutionNodes(
         OperationDefinitionNode deferredOperation,
         ImmutableList<PlanStep> planSteps,
-        int nextNodeId)
+        int nextNodeId,
+        PolicyMarker? marker,
+        CancellationToken cancellationToken)
     {
         if (planSteps.Count == 0)
         {
@@ -2140,12 +2242,21 @@ public sealed partial class OperationPlanner
         }
 
         var ctx = new ExecutionPlanBuildContext(nextNodeId);
-        var hasVariables = deferredOperation.VariableDefinitions.Count > 0;
 
-        planSteps = TransformPlanSteps(planSteps, deferredOperation);
+        planSteps = TransformPlanSteps(planSteps, deferredOperation, marker);
+
+        var hasVariables = deferredOperation.VariableDefinitions.Count > 0
+            || marker is { HasVariables: true };
+
         IndexDependencies(planSteps, ctx);
-        BuildExecutionNodes(planSteps, ctx, _schema, hasVariables, CancellationToken.None);
-        MergeAndBatchOperations(ctx, _options.EnableRequestGrouping, _options.MergePolicy, _schema);
+        BuildExecutionNodes(planSteps, ctx, _schema, hasVariables, cancellationToken);
+        MergeAndBatchOperations(
+            ctx,
+            _options.EnableRequestGrouping,
+            _options.MergePolicy,
+            splitForEntityReuse: false,
+            serialScopes: null,
+            _schema);
         WireExecutionDependencies(ctx);
 
         var rootNodes = planSteps

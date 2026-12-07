@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 using Microsoft.Extensions.DependencyInjection;
-using Mocha.Features;
+using Microsoft.Extensions.Logging;
 using Mocha.Middlewares;
 using Mocha.Scheduling;
 
@@ -19,7 +19,8 @@ namespace Mocha;
 internal sealed class ReceiveRedeliveryMiddleware(
     ImmutableArray<ExceptionPolicyRule> exceptionPolicyRules,
     TimeProvider timeProvider,
-    IMessagingPools pools)
+    IMessagingPools pools,
+    ILogger<ReceiveRedeliveryMiddleware> logger)
 {
     public async ValueTask InvokeAsync(IReceiveContext context, ReceiveDelegate next)
     {
@@ -35,7 +36,7 @@ internal sealed class ReceiveRedeliveryMiddleware(
         {
             await next(context);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!context.CancellationToken.IsCancellationRequested)
         {
             // Request/reply messages must not be redelivered - the caller is waiting.
             if (context.Envelope?.ResponseAddress is not null)
@@ -48,12 +49,19 @@ internal sealed class ReceiveRedeliveryMiddleware(
             switch (decision.Action)
             {
                 case RedeliveryAction.Discard:
+                    logger.MessageDiscarded(ex, context.MessageId);
                     context.Features.GetOrSet<ReceiveConsumerFeature>().MessageConsumed = true;
                     return;
 
                 case RedeliveryAction.Redeliver:
                     var scheduledTime = timeProvider.GetUtcNow().Add(decision.Delay);
-                    await DispatchRedeliveryAsync(context, delayedRetryCount, scheduledTime);
+                    logger.RedeliveringMessage(ex, context.MessageId, delayedRetryCount + 1, decision.Delay);
+                    var isScheduled = await DispatchRedeliveryAsync(context, delayedRetryCount, scheduledTime);
+                    logger.MessageRedelivered(
+                        context.MessageId,
+                        delayedRetryCount + 1,
+                        isScheduled ? scheduledTime : null);
+
                     context.Features.GetOrSet<ReceiveConsumerFeature>().MessageConsumed = true;
                     return;
 
@@ -63,7 +71,7 @@ internal sealed class ReceiveRedeliveryMiddleware(
         }
     }
 
-    private async ValueTask DispatchRedeliveryAsync(
+    private async ValueTask<bool> DispatchRedeliveryAsync(
         IReceiveContext context,
         int delayedRetryCount,
         DateTimeOffset scheduledTime)
@@ -99,17 +107,14 @@ internal sealed class ReceiveRedeliveryMiddleware(
 
             var resolver = context.Services.GetRequiredService<ScheduledMessageStoreResolver>();
 
-            if (resolver.CanSchedule(dispatchContext))
+            var isScheduled = resolver.CanSchedule(dispatchContext);
+            if (isScheduled)
             {
                 dispatchContext.ScheduledTime = scheduledTime;
             }
-            else
-            {
-                // No scheduling store available for this transport, fall back to immediate redelivery.
-                dispatchContext.Features.Configure<SchedulingMiddlewareFeature>(f => f.SkipScheduler = true);
-            }
 
             await dispatchEndpoint.ExecuteAsync(dispatchContext);
+            return isScheduled;
         }
         finally
         {
@@ -133,7 +138,11 @@ internal sealed class ReceiveRedeliveryMiddleware(
                 var timeProvider = context.Services.GetRequiredService<TimeProvider>();
                 var pools = context.Services.GetRequiredService<IMessagingPools>();
 
-                var middleware = new ReceiveRedeliveryMiddleware(feature.Rules.ToImmutableArray(), timeProvider, pools);
+                var middleware = new ReceiveRedeliveryMiddleware(
+                    feature.Rules.ToImmutableArray(),
+                    timeProvider,
+                    pools,
+                    context.Services.GetRequiredService<ILogger<ReceiveRedeliveryMiddleware>>());
 
                 return ctx => middleware.InvokeAsync(ctx, next);
             },
@@ -153,25 +162,5 @@ file static class Extensions
     /// Endpoint -> Transport -> Bus.
     /// </summary>
     public static ExceptionPolicyFeature? GetExceptionPolicyFeature(this ReceiveMiddlewareFactoryContext context)
-    {
-        var busFeatures = context.Services.GetRequiredService<IFeatureCollection>();
-
-        // Endpoint -> Transport -> Bus (most specific first).
-        if (context.Endpoint.Features.TryGet(out ExceptionPolicyFeature? endpointFeature))
-        {
-            return endpointFeature;
-        }
-
-        if (context.Transport.Features.TryGet(out ExceptionPolicyFeature? transportFeature))
-        {
-            return transportFeature;
-        }
-
-        if (busFeatures.TryGet(out ExceptionPolicyFeature? busFeature))
-        {
-            return busFeature;
-        }
-
-        return null;
-    }
+        => ExceptionPolicyResolver.Resolve(context.Services, context.Endpoint);
 }

@@ -58,7 +58,7 @@ internal sealed class SourceSchemaEnricher(
     {
         var sourceMetadata = objectType.Features.GetOrSet<SourceObjectTypeMetadata>();
         sourceMetadata.HasInterfaceObjectDirective =
-            objectType.Directives.ContainsName(WellKnownDirectiveNames.InterfaceObject);
+            objectType.Directives.ContainsName(InterfaceObject);
         sourceMetadata.HasShareableDirective = objectType.Directives.ContainsName(Shareable);
         sourceMetadata.IsInternal = objectType.Directives.ContainsName(WellKnownDirectiveNames.Internal);
     }
@@ -88,7 +88,7 @@ internal sealed class SourceSchemaEnricher(
         sourceMetadata.IsLookup = outputField.Directives.ContainsName(Lookup);
         sourceMetadata.HasExternalDirective = outputField.Directives.ContainsName(External);
         sourceMetadata.HasEventCursorDirective = outputField.Directives.ContainsName(EventCursor);
-        sourceMetadata.HasImplementDirective = outputField.Directives.ContainsName(WellKnownDirectiveNames.Implement);
+        sourceMetadata.HasImplementDirective = outputField.Directives.ContainsName(Implement);
         sourceMetadata.HasInternalDirective = outputField.Directives.ContainsName(WellKnownDirectiveNames.Internal);
         sourceMetadata.HasOverrideDirective = outputField.Directives.ContainsName(Override);
         sourceMetadata.HasProvidesDirective = outputField.Directives.ContainsName(Provides);
@@ -253,7 +253,9 @@ internal sealed class SourceSchemaEnricher(
         {
             try
             {
-                new FieldSelectionMapParser(fieldArgument.Value).Parse();
+                var selectedValue = new FieldSelectionMapParser(fieldArgument.Value).Parse();
+                isInfo.ContextNames =
+                    FieldSelectionMapContextNamesExtractor.Instance.Extract(selectedValue);
             }
             catch (FieldSelectionMapSyntaxException)
             {
@@ -285,7 +287,9 @@ internal sealed class SourceSchemaEnricher(
         {
             try
             {
-                new FieldSelectionMapParser(fieldArgument.Value).Parse();
+                var selectedValue = new FieldSelectionMapParser(fieldArgument.Value).Parse();
+                requireInfo.ContextNames =
+                    FieldSelectionMapContextNamesExtractor.Instance.Extract(selectedValue);
             }
             catch (FieldSelectionMapSyntaxException)
             {

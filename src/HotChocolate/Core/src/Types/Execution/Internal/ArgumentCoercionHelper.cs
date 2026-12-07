@@ -85,7 +85,10 @@ public static class ArgumentCoercionHelper
                     argument.ValueLiteral!,
                     argument.Type,
                     argument.DefaultValue,
-                    variableValues);
+                    variableValues,
+                    arguments.MaxAllowedRepeatedVariableNodes);
+                var isDefaultValue = argument.IsDefaultValue
+                    || VariableRewriter.IsUnsetVariable(argument.ValueLiteral!, variableValues);
 
                 coercedArgs.Add(
                     argument.Name,
@@ -93,7 +96,7 @@ public static class ArgumentCoercionHelper
                         argument,
                         literal.TryGetValueKind(out var kind) ? kind : ValueKind.Unknown,
                         argument.IsFullyCoerced,
-                        argument.IsDefaultValue,
+                        isDefaultValue,
                         null,
                         literal));
             }

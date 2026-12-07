@@ -1,4 +1,6 @@
 using System.Collections.Immutable;
+using HotChocolate.Execution;
+using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Fusion.Types.Directives;
 using HotChocolate.Language;
 
@@ -90,13 +92,22 @@ internal sealed record PlanNode
     /// <summary>
     /// Number of operation steps per depth level.
     /// </summary>
-    public ImmutableDictionary<int, int> OpsPerLevel { get; init; } = ImmutableDictionary<int, int>.Empty;
+    public ImmutableDictionary<int, int> OpsPerLevel { get; init; }
+#if NET10_0_OR_GREATER
+        = [];
+#else
+        = ImmutableDictionary<int, int>.Empty;
+#endif
 
     /// <summary>
     /// Depth lookup for operation step ids.
     /// </summary>
     public ImmutableDictionary<int, int> OperationStepDepths { get; init; }
+#if NET10_0_OR_GREATER
+        = [];
+#else
         = ImmutableDictionary<int, int>.Empty;
+#endif
 
     public uint LastRequirementId { get; init; }
 
@@ -109,6 +120,12 @@ internal sealed record PlanNode
         = OperationPlanner.RequirementAliasRegistry.Empty;
 
     public EventStreamDirective? EventStreamDirective { get; init; }
+
+    /// <summary>
+    /// The path of the <c>@defer</c> anchor this node plans an incremental plan for, or null
+    /// if the node plans a main operation.
+    /// </summary>
+    public SelectionPath? DeferAnchorPath { get; init; }
 
     public double PathCost
         => (MaxDepth * Options.DepthWeight)
@@ -129,11 +146,46 @@ internal sealed record PlanNode
 
     public string CreateOperationName(int stepId)
     {
+        var shortHash = OperationShortHash.ToNameSafe(ShortHash);
+
         if (OperationDefinition.Name is null)
         {
-            return $"Op_{ShortHash}_{stepId}";
+            return $"Op_{shortHash}_{stepId}";
         }
 
-        return $"{OperationDefinition.Name.Value}_{ShortHash}_{stepId}";
+        return $"{OperationDefinition.Name.Value}_{shortHash}_{stepId}";
+    }
+
+    /// <summary>
+    /// Gets the operation steps that cover the selection set and have a source schema,
+    /// together with their index in <see cref="Steps"/> and their schema name.
+    /// </summary>
+    public IEnumerable<(OperationPlanStep Step, int Index, string SchemaName)> GetCandidateSteps(
+        uint selectionSetId)
+    {
+        for (var i = 0; i < Steps.Count; i++)
+        {
+            if (Steps[i] is OperationPlanStep step
+                && step.SelectionSets.Contains(selectionSetId)
+                && !string.IsNullOrEmpty(step.SchemaName))
+            {
+                yield return (step, i, step.SchemaName);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets the names of the source schemas of the candidate steps for the selection set.
+    /// </summary>
+    internal ImmutableHashSet<string> GetCandidateSchemas(uint selectionSetId)
+    {
+        var schemaNames = ImmutableHashSet.CreateBuilder<string>();
+
+        foreach (var (_, _, schema) in GetCandidateSteps(selectionSetId))
+        {
+            schemaNames.Add(schema);
+        }
+
+        return schemaNames.ToImmutable();
     }
 }

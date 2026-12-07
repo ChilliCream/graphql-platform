@@ -1,9 +1,11 @@
+using System.Buffers;
 using System.Runtime.CompilerServices;
 using HotChocolate.Properties;
 using HotChocolate.Features;
 using HotChocolate.Language;
 using HotChocolate.Resolvers;
 using HotChocolate.Types;
+using ElementFlags = HotChocolate.Text.Json.ResultDocument.ElementFlags;
 
 namespace HotChocolate.Execution.Processing;
 
@@ -13,6 +15,8 @@ namespace HotChocolate.Execution.Processing;
 public sealed class Selection : ISelection, IFeatureProvider
 {
     private static readonly ArgumentMap s_emptyArguments = ArgumentMap.Empty;
+    private static readonly SearchValues<byte> s_plainNameBytes =
+        SearchValues.Create("_0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"u8);
     private readonly FieldSelectionNode[] _syntaxNodes;
     private readonly ulong[] _includeFlags;
     private readonly ulong[]? _wideIncludeFlags;
@@ -21,8 +25,10 @@ public sealed class Selection : ISelection, IFeatureProvider
     private readonly DeferUsage[] _deferUsage;
     private readonly ulong _deferMask;
     private readonly ulong[]? _wideDeferMask;
+    private readonly ElementFlags _resultFlags;
     private Flags _flags;
     private SelectionSet? _declaringSelectionSet;
+    private SelectionSet? _firstSelectionSet;
 
     internal Selection(
         int id,
@@ -89,7 +95,13 @@ public sealed class Selection : ISelection, IFeatureProvider
             _flags |= Flags.List;
         }
 
+        _resultFlags = CreateResultFlags(field.Type, isInternal);
         _utf8ResponseName = Utf8StringCache.GetUtf8String(responseName);
+
+        if (!_utf8ResponseName.AsSpan().ContainsAnyExcept(s_plainNameBytes))
+        {
+            _flags |= Flags.PlainResponseName;
+        }
     }
 
     private Selection(
@@ -131,6 +143,7 @@ public sealed class Selection : ISelection, IFeatureProvider
         _deferMask = deferMask;
         _wideDeferMask = wideDeferMask;
         _flags = flags;
+        _resultFlags = CreateResultFlags(type, (flags & Flags.Internal) == Flags.Internal);
         _utf8ResponseName = utf8ResponseName;
     }
 
@@ -142,13 +155,49 @@ public sealed class Selection : ISelection, IFeatureProvider
 
     internal ReadOnlySpan<byte> Utf8ResponseName => _utf8ResponseName;
 
+    /// <summary>
+    /// Gets a value indicating whether the response name consists of ASCII letters,
+    /// digits and underscores only.
+    /// </summary>
+    internal bool HasPlainResponseName
+        => (_flags & Flags.PlainResponseName) == Flags.PlainResponseName;
+
     public SelectionPath FieldSelectionPath { get; }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Gets a value indicating whether this selection is for internal use.
+    /// An internal selection is neither resolved nor written to the result.
+    /// </summary>
     public bool IsInternal => (_flags & Flags.Internal) == Flags.Internal;
 
     internal bool IsProjectionRequirement
         => (_flags & Flags.ProjectionRequirement) == Flags.ProjectionRequirement;
+
+    /// <summary>
+    /// Gets the result document flags that depend only on this selection:
+    /// internal and excluded, nullable, list, and composite named type.
+    /// </summary>
+    internal ElementFlags ResultFlags => _resultFlags;
+
+    /// <summary>
+    /// Gets a value indicating whether the result value of this selection may be <c>null</c>
+    /// according to its type.
+    /// </summary>
+    internal bool IsResultNullable
+        => (_resultFlags & ElementFlags.IsNullable) == ElementFlags.IsNullable;
+
+    /// <summary>
+    /// Gets the first selection set that was resolved for this selection,
+    /// or <c>null</c> if none was resolved yet.
+    /// </summary>
+    internal SelectionSet? FirstSelectionSet => Volatile.Read(ref _firstSelectionSet);
+
+    /// <summary>
+    /// Keeps <paramref name="selectionSet"/> as the first selection set of this selection,
+    /// unless another one was kept before.
+    /// </summary>
+    internal void TrySetFirstSelectionSet(SelectionSet selectionSet)
+        => Interlocked.CompareExchange(ref _firstSelectionSet, selectionSet, null);
 
     /// <inheritdoc />
     public bool IsConditional => _includeFlags.Length > 0;
@@ -1088,6 +1137,34 @@ nextItem:
         _flags |= Flags.Sealed;
     }
 
+    /// <summary>
+    /// Creates the result document flags of a selection with the specified type:
+    /// internal and excluded, nullable, list, and composite named type.
+    /// </summary>
+    private static ElementFlags CreateResultFlags(IType type, bool isInternal)
+    {
+        var flags = isInternal
+            ? ElementFlags.IsInternal | ElementFlags.IsExcluded
+            : ElementFlags.None;
+
+        if (type.Kind is not TypeKind.NonNull)
+        {
+            flags |= ElementFlags.IsNullable;
+        }
+
+        if (type.IsListType())
+        {
+            flags |= ElementFlags.IsList;
+        }
+
+        if (type.NamedType().IsCompositeType())
+        {
+            flags |= ElementFlags.IsObject;
+        }
+
+        return flags;
+    }
+
     private SelectionExecutionStrategy InferStrategy(
         bool isSerial = false,
         bool hasPureResolver = false,
@@ -1124,6 +1201,7 @@ nextItem:
         Leaf = 16,
         ProjectionRequirement = 32,
         RequiresWideIncludeFlags = 64,
-        RequiresWideDeferFlags = 128
+        RequiresWideDeferFlags = 128,
+        PlainResponseName = 256
     }
 }

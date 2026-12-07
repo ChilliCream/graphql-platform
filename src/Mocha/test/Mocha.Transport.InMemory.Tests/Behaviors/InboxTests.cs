@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
-using Mocha.Features;
 using Mocha.Inbox;
 using Mocha.Middlewares;
 using Mocha.Transport.InMemory.Tests.Helpers;
@@ -143,7 +142,7 @@ public class InboxTests
                                     return next(ctx);
                                 },
                             "SkipInboxCheck"),
-                        before: "Inbox"));
+                        before: InboxConsumerMiddlewares.Inbox.Key));
             });
 
         using var scope = provider.CreateScope();
@@ -375,7 +374,7 @@ public class InboxTests
                             }
                         },
                     "InboxTransactionRollback"),
-                before: "Inbox"));
+                before: InboxConsumerMiddlewares.Inbox.Key));
 
         configure(builder);
         builder.AddInMemory();

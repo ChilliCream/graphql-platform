@@ -6,6 +6,7 @@ using HotChocolate.Features;
 using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Fusion.Execution.Rewriters;
 using HotChocolate.Fusion.Planning;
+using HotChocolate.Fusion.Policies;
 using HotChocolate.Fusion.Types;
 using HotChocolate.Language;
 using HotChocolate.PersistedOperations;
@@ -123,6 +124,80 @@ public class FusionActivityExecutionDiagnosticListenerTests : FusionTestBase
 
             // assert
             activities.MatchSnapshot();
+        }
+    }
+
+    [Fact]
+    public async Task AnalyzeComplexity_Should_RecordCostTags_When_ScopeIsEnabled()
+    {
+        using (CaptureActivities(out var activities))
+        {
+            // arrange
+            using var server1 = CreateSourceSchema(
+                "a",
+                b => b.AddQueryType<Query>());
+
+            using var gateway = await CreateCompositeSchemaAsync(
+            [
+                ("a", server1)
+            ],
+            configureGatewayBuilder: b => b.AddInstrumentation(
+                o => o.Scopes = FusionActivityScopes.AnalyzeComplexity));
+
+            var executor = await gateway.Services.GetRequestExecutorAsync(
+                cancellationToken: TestContext.Current.CancellationToken);
+
+            var request = OperationRequestBuilder.New()
+                .SetDocument("{ sayHello }")
+                .Build();
+
+            // act
+            await executor.ExecuteAsync(request, TestContext.Current.CancellationToken);
+
+            // assert
+            activities.MatchSnapshot(Postfix([NET11_0]));
+        }
+    }
+
+    [Fact]
+    public async Task AnalyzeComplexity_Should_NotRecordSpan_When_ScopeIsDisabled()
+    {
+        using (CaptureActivities(out var activities))
+        {
+            // arrange
+            using var server1 = CreateSourceSchema(
+                "a",
+                b => b.AddQueryType<Query>());
+
+            using var gateway = await CreateCompositeSchemaAsync(
+            [
+                ("a", server1)
+            ],
+            configureGatewayBuilder: b => b.AddInstrumentation(
+                o => o.Scopes = FusionActivityScopes.ExecuteRequest));
+
+            var executor = await gateway.Services.GetRequestExecutorAsync(
+                cancellationToken: TestContext.Current.CancellationToken);
+
+            var request = OperationRequestBuilder.New()
+                .SetDocument("{ sayHello }")
+                .Build();
+
+            // act
+            await executor.ExecuteAsync(request, TestContext.Current.CancellationToken);
+
+            // assert
+            activities.Exported
+                .Select(a => a.OperationName)
+                .OrderBy(n => n, StringComparer.Ordinal)
+                .MatchInlineSnapshot(
+                    """
+                    [
+                      "GraphQL Operation",
+                      "Microsoft.AspNetCore.Hosting.HttpRequestIn",
+                      "System.Net.Http.HttpRequestOut"
+                    ]
+                    """);
         }
     }
 
@@ -314,6 +389,7 @@ public class FusionActivityExecutionDiagnosticListenerTests : FusionTestBase
             [],
             [],
             operationNode.ResultSelectionSet,
+            [],
             [],
             requiresFileUpload: false,
             schema);
@@ -554,6 +630,11 @@ public class FusionActivityExecutionDiagnosticListenerTests : FusionTestBase
         }
     }
 
+    // The source schema rejects the value, so the coercion error is a source schema request
+    // error: it carries no path, and its input position travels in the extensions. The gateway
+    // relays it verbatim as a root error and then fills the still unresolved greetMood field
+    // with its standard "Unexpected Execution Error" fallback, which is the second recorded
+    // error.
     [Fact]
     public async Task VariableCoercion_FailingScalar_RecordsErrorOnCoercionSpan()
     {
@@ -1260,7 +1341,10 @@ public class FusionActivityExecutionDiagnosticListenerTests : FusionTestBase
         var rewritten = rewriter.RewriteDocument(operationDocument, operationName: null);
         var operation = rewritten.Definitions.OfType<OperationDefinitionNode>().First();
         var compiler = new OperationCompiler(schema, pool);
-        var planner = new OperationPlanner(schema, compiler);
+        var planner = new OperationPlanner(
+            schema,
+            compiler,
+            new PolicyResolver(new BuiltInPolicyProvider(), []));
 
         return planner.CreatePlan("123456789101112", "123456789101112", "123456789101112", operation);
     }

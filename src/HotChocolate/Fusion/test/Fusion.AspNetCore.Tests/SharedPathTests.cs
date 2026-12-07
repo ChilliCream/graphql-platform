@@ -395,7 +395,6 @@ public class SharedPathTests : FusionTestBase
     }
 
     [Fact]
-    // TODO: This should've used the product lookup
     public async Task Shared_Parent_Field_Below_Type_With_Lookup_With_Type_Refinement()
     {
         // arrange
@@ -589,7 +588,7 @@ public class SharedPathTests : FusionTestBase
             [Shareable]
             public IInterface Interface => new Review(1);
 
-            public IInterface UnsharedInterface => new Product(2);
+            public IUnsharedInterface UnsharedInterface => new Product(2);
 
             [Shareable]
             public IUnion Union => new Review(2);
@@ -614,7 +613,7 @@ public class SharedPathTests : FusionTestBase
             public string Schema1 => "schema1";
         }
 
-        public record Product(int Id) : IInterface, IUnion
+        public record Product(int Id) : IInterface, IUnion, IUnsharedInterface
         {
             public string Schema1 => "schema1";
 
@@ -642,6 +641,11 @@ public class SharedPathTests : FusionTestBase
 
         [EntityKey("id")]
         public interface IInterface
+        {
+            int Id { get; }
+        }
+
+        public interface IUnsharedInterface
         {
             int Id { get; }
         }

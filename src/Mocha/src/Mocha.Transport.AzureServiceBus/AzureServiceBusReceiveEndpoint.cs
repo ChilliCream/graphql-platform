@@ -1,7 +1,6 @@
 using Azure.Messaging.ServiceBus;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Mocha.Features;
 using Mocha.Transport.AzureServiceBus.Features;
 
 namespace Mocha.Transport.AzureServiceBus;
@@ -16,6 +15,8 @@ namespace Mocha.Transport.AzureServiceBus;
 public sealed class AzureServiceBusReceiveEndpoint(AzureServiceBusMessagingTransport transport)
     : ReceiveEndpoint<AzureServiceBusReceiveEndpointConfiguration>(transport)
 {
+    private static readonly TimeSpan s_temporaryResourceCleanupTimeout = TimeSpan.FromSeconds(30);
+
     private MessageProcessor? _processor;
     private QueueHeartbeat? _heartbeat;
     private ILogger<AzureServiceBusReceiveEndpoint> _logger = null!;
@@ -198,12 +199,20 @@ public sealed class AzureServiceBusReceiveEndpoint(AzureServiceBusMessagingTrans
     }
 
     /// <summary>
-    /// Handles an error reported by either Azure Service Bus processor. Transient errors are logged
-    /// as warnings and other errors as failures. Processor retry and connection recovery remain the
+    /// Handles an error reported by either Azure Service Bus processor. A handler cancelled because
+    /// the processor is stopping is expected and not logged. Transient errors are logged as warnings
+    /// and other errors as failures. Processor retry and connection recovery remain the
     /// responsibility of the Azure Service Bus SDK.
     /// </summary>
     private Task OnProcessorError(ProcessErrorEventArgs args)
     {
+        // The SDK reports a handler that threw because the processor is stopping. The pipeline has
+        // already abandoned the message, or the SDK abandons it after this handler returns.
+        if (args.Exception is OperationCanceledException && args.CancellationToken.IsCancellationRequested)
+        {
+            return Task.CompletedTask;
+        }
+
         // Transient/recoverable conditions are surfaced as warnings; only unknown faults escalate to error.
         if (IsTransientProcessorError(args.Exception))
         {
@@ -221,7 +230,10 @@ public sealed class AzureServiceBusReceiveEndpoint(AzureServiceBusMessagingTrans
     /// Stops when the messaging runtime deactivates this endpoint, then disposes the heartbeat and
     /// processor resources. Disposal is best-effort: a failure while releasing either resource is
     /// logged as a warning and does not fail the stop. For a temporary endpoint, also removes the
-    /// Mocha-owned, auto-provisioned forwarding subscriptions that route to this endpoint's queue.
+    /// Mocha-owned, auto-provisioned forwarding subscriptions that route to this endpoint's queue,
+    /// whether or not <paramref name="cancellationToken"/> is canceled and whether or not stopping the
+    /// processor fails. Disposing the processor waits for running handlers, also for a handler that
+    /// ignores cancellation.
     /// </summary>
     protected override async ValueTask OnStopAsync(
         IMessagingRuntimeContext context,
@@ -233,11 +245,10 @@ public sealed class AzureServiceBusReceiveEndpoint(AzureServiceBusMessagingTrans
             {
                 await _processor.StopProcessingAsync(cancellationToken);
             }
-
-            if (Configuration.IsTemporary)
-            {
-                await CleanupTemporaryResourcesAsync(cancellationToken);
-            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // The stop no longer waits for the processor. Disposing the processor below ends the processing.
         }
         finally
         {
@@ -268,6 +279,29 @@ public sealed class AzureServiceBusReceiveEndpoint(AzureServiceBusMessagingTrans
 
                 _processor = null;
             }
+
+            if (Configuration.IsTemporary)
+            {
+                await CleanupTemporaryResourcesAsync();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Removes the temporary resources of this endpoint within a fixed time. A cleanup that
+    /// does not complete in time is logged as a warning and does not fail the stop.
+    /// </summary>
+    private async Task CleanupTemporaryResourcesAsync()
+    {
+        using var timeout = new CancellationTokenSource(s_temporaryResourceCleanupTimeout);
+
+        try
+        {
+            await CleanupTemporaryResourcesAsync(timeout.Token);
+        }
+        catch (OperationCanceledException ex) when (timeout.IsCancellationRequested)
+        {
+            _logger.TemporaryResourceCleanupTimedOut(ex, Queue.Name, s_temporaryResourceCleanupTimeout);
         }
     }
 
@@ -394,6 +428,15 @@ internal static partial class Logs
         this ILogger logger,
         Exception exception,
         string queueName);
+
+    [LoggerMessage(
+        LogLevel.Warning,
+        "Deleting the temporary resources of Azure Service Bus queue '{QueueName}' did not complete within {Timeout}")]
+    public static partial void TemporaryResourceCleanupTimedOut(
+        this ILogger logger,
+        Exception exception,
+        string queueName,
+        TimeSpan timeout);
 
     [LoggerMessage(
         LogLevel.Warning,

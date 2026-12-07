@@ -172,9 +172,20 @@ public interface IReadOnlySchemaOptions
     bool EnableStream { get; }
 
     /// <summary>
-    /// Enables empty selection sets according to GraphQL specification PR 1227; defaults to <c>false</c>.
-    /// When disabled, an empty selection set is a validation error, and an empty subscription root is invalid in either state.
+    /// Enables merging of fields whose return types differ only in nullability,
+    /// as proposed in GraphQL specification PR 883; defaults to <c>false</c>.
+    /// When disabled, such fields are a field selection merging validation error.
     /// </summary>
+    bool EnableCovariantFieldMerging { get; }
+
+    /// <summary>
+    /// Enables empty selection sets (<c>{ }</c>) on composite fields, on fragments, and in query
+    /// and mutation operations, as the GraphQL September 2026 specification allows; defaults to
+    /// <c>true</c>. When disabled, an empty selection set is a validation error.
+    /// </summary>
+    [Obsolete(
+        "Empty selection sets are valid as of the GraphQL September 2026 specification "
+        + "and are enabled by default. This option will be removed in version 17.")]
     bool EnableEmptySelectionSets { get; }
 
     /// <summary>
@@ -260,6 +271,12 @@ public interface IReadOnlySchemaOptions
     /// field when Global Object Identification is turned on.
     /// </summary>
     bool ApplyShareableToNodeFields { get; }
+
+    /// <summary>
+    /// Applies the @inaccessible directive to the `node(id)` and `nodes(ids)`
+    /// field when Global Object Identification is turned on.
+    /// </summary>
+    bool ApplyInaccessibleToNodeFields { get; }
 
     /// <summary>
     /// Applies the @serializeAs directive to scalar types that specify a serialization format.

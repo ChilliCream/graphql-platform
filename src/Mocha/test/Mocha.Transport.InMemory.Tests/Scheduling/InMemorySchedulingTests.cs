@@ -1,0 +1,456 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Time.Testing;
+using Mocha.Middlewares;
+
+namespace Mocha.Transport.InMemory.Tests.Scheduling;
+
+public class InMemorySchedulingTests
+{
+    private static readonly TimeSpan s_deliveryTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan s_notDeliveredWindow = TimeSpan.FromMilliseconds(500);
+    private static readonly DateTimeOffset s_start = new(2026, 6, 1, 12, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public async Task ScheduledMessage_Should_NotBeDelivered_When_BeforeDueTime()
+    {
+        // arrange
+        var recorder = new MessageRecorder();
+        var time = new FakeTimeProvider(s_start);
+        await using var env = await CreateBusAsync(recorder, time);
+
+        // act
+        await PublishScheduledAsync(env.Provider, s_start.AddMinutes(10));
+
+        // assert
+        Assert.False(
+            await recorder.WaitAsync(s_notDeliveredWindow),
+            "Message must not be delivered before its due time");
+    }
+
+    [Fact]
+    public async Task ScheduledMessage_Should_BeDelivered_When_DueTimeReached()
+    {
+        // arrange
+        var recorder = new MessageRecorder();
+        var time = new FakeTimeProvider(s_start);
+        await using var env = await CreateBusAsync(recorder, time);
+        await PublishScheduledAsync(env.Provider, s_start.AddMinutes(10));
+
+        // act
+        time.Advance(TimeSpan.FromMinutes(11));
+
+        // assert
+        Assert.True(
+            await recorder.WaitAsync(s_deliveryTimeout),
+            "Message must be delivered once its due time is reached");
+        var received = Assert.Single(recorder.Messages.OfType<ScheduledPing>());
+        Assert.Equal("ping", received.Text);
+    }
+
+    [Fact]
+    public async Task CancelScheduledMessage_Should_PreventDelivery_When_BeforeDueTime()
+    {
+        // arrange
+        var recorder = new MessageRecorder();
+        var time = new FakeTimeProvider(s_start);
+        await using var env = await CreateBusAsync(recorder, time);
+        var token = await ScheduleCancellableAsync(env.Provider, s_start.AddMinutes(10));
+
+        // act
+        using (var scope = env.Provider.CreateScope())
+        {
+            var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+            var cancelled = await bus.CancelScheduledMessageAsync(
+                token,
+                TestContext.Current.CancellationToken);
+            Assert.True(cancelled);
+        }
+
+        time.Advance(TimeSpan.FromMinutes(11));
+
+        // assert
+        Assert.False(
+            await recorder.WaitAsync(s_notDeliveredWindow),
+            "Cancelled message must never be delivered");
+    }
+
+    [Fact]
+    public async Task ScheduledMessage_Should_PreserveBody_When_PooledContextReusedBeforeDue()
+    {
+        // arrange
+        // schedule one message, then dispatch another immediately so the pooled dispatch context is
+        // reused; the scheduled body must survive because the store deep-copied it.
+        var recorder = new MessageRecorder();
+        var time = new FakeTimeProvider(s_start);
+        await using var env = await CreateBusAsync(recorder, time);
+
+        using (var scope = env.Provider.CreateScope())
+        {
+            var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+            await bus.PublishAsync(
+                new ScheduledPing { Text = "scheduled" },
+                new PublishOptions { ScheduledTime = s_start.AddMinutes(10) },
+                TestContext.Current.CancellationToken);
+            await bus.PublishAsync(
+                new ScheduledPing { Text = "immediate" },
+                TestContext.Current.CancellationToken);
+        }
+
+        Assert.True(
+            await recorder.WaitAsync(s_deliveryTimeout),
+            "The immediate message should be delivered");
+
+        // act
+        time.Advance(TimeSpan.FromMinutes(11));
+
+        // assert
+        Assert.True(
+            await recorder.WaitAsync(s_deliveryTimeout),
+            "The scheduled message should be delivered after its due time");
+        var texts = recorder.Messages
+            .OfType<ScheduledPing>()
+            .Select(p => p.Text)
+            .Order()
+            .ToList();
+        Assert.Equal(["immediate", "scheduled"], texts);
+    }
+
+    [Fact]
+    public async Task ScheduledMessage_Should_RunDispatchMiddlewareOnce_When_DeliveredAfterScheduling()
+    {
+        // arrange
+        var recorder = new MessageRecorder();
+        var time = new FakeTimeProvider(s_start);
+        var calls = new ConcurrentQueue<string>();
+        await using var env = await CreateBusAsync(
+            recorder,
+            time,
+            b =>
+            {
+                b.AddRequestHandler<ScheduledCommandHandler>();
+                b.ConfigureMessageBus(bus =>
+                {
+                    bus.UseDispatch(CreateCallRecorder("bus-before", calls), before: "Scheduling");
+                    bus.UseDispatch(CreateCallRecorder("bus-after", calls), after: "Scheduling");
+                    bus.UseDispatch(CreateCallRecorder("bus-unanchored", calls));
+                });
+            },
+            t =>
+            {
+                t.UseDispatch(CreateCallRecorder("transport", calls));
+                t.Endpoint("scheduled-command").Handler<ScheduledCommandHandler>();
+                t.DispatchEndpoint("scheduled-command-dispatch")
+                    .ToQueue("scheduled-command")
+                    .Send<ScheduledCommand>()
+                    .UseDispatch(CreateCallRecorder("endpoint", calls));
+            });
+        using var scope = env.Provider.CreateScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+
+        // act
+        await bus.ScheduleSendAsync(
+            new ScheduledCommand { Text = "command" },
+            s_start.AddMinutes(10),
+            TestContext.Current.CancellationToken);
+        var callsAtScheduling = calls.ToArray();
+        time.Advance(TimeSpan.FromMinutes(11));
+        var delivered = await recorder.WaitAsync(s_deliveryTimeout);
+
+        // assert
+        Assert.True(delivered, "The scheduled message should be delivered");
+        Assert.Equal(["bus-before", "bus-after", "bus-unanchored", "transport", "endpoint"], callsAtScheduling);
+        Assert.Equal(callsAtScheduling, calls.ToArray());
+    }
+
+    [Fact]
+    public async Task ScheduledMessage_Should_ReachTransport_When_ImmediateMessageFollowsOnReusedContext()
+    {
+        // arrange
+        var recorder = new MessageRecorder();
+        var time = new FakeTimeProvider(s_start);
+        var contexts = new ConcurrentQueue<IDispatchContext>();
+        await using var env = await CreateBusAsync(
+            recorder,
+            time,
+            b => b.ConfigureMessageBus(bus =>
+                bus.UseDispatch(
+                    new DispatchMiddlewareConfiguration(
+                        (_, next) => context =>
+                        {
+                            contexts.Enqueue(context);
+                            return next(context);
+                        },
+                        "RecordContext"),
+                    before: "Scheduling")));
+
+        // act
+        using (var scope = env.Provider.CreateScope())
+        {
+            var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+            await bus.PublishAsync(
+                new ScheduledPing { Text = "scheduled" },
+                new PublishOptions { ScheduledTime = s_start.AddMinutes(10) },
+                TestContext.Current.CancellationToken);
+            await bus.PublishAsync(
+                new ScheduledPing { Text = "immediate" },
+                TestContext.Current.CancellationToken);
+        }
+
+        // assert
+        Assert.True(await recorder.WaitAsync(s_deliveryTimeout), "The immediate message should reach the transport");
+        var recorded = contexts.ToArray();
+        Assert.Same(recorded[0], recorded[1]);
+        var received = Assert.Single(recorder.Messages.OfType<ScheduledPing>());
+        Assert.Equal("immediate", received.Text);
+    }
+
+    [Fact]
+    public async Task ScheduledMessage_Should_BeDelivered_When_MessageTypeIsNotRegistered()
+    {
+        // arrange
+        // the stored envelope names a type this host has not registered and encloses the handled type.
+        var recorder = new MessageRecorder();
+        var time = new FakeTimeProvider(s_start);
+        await using var env = await CreateBusAsync(
+            recorder,
+            time,
+            b => b.ConfigureMessageBus(bus =>
+                bus.UseDispatch(
+                    new DispatchMiddlewareConfiguration(
+                        (_, next) => context =>
+                        {
+                            context.Envelope = new MessageEnvelope(context.Envelope!)
+                            {
+                                MessageType = "urn:message:Mocha.Tests:UnregisteredPing",
+                                EnclosedMessageTypes = [context.MessageType!.Identity]
+                            };
+
+                            return next(context);
+                        },
+                        "UnregisteredMessageType"))));
+        await PublishScheduledAsync(env.Provider, s_start.AddMinutes(10), "unregistered");
+
+        // act
+        time.Advance(TimeSpan.FromMinutes(11));
+
+        // assert
+        Assert.True(
+            await recorder.WaitAsync(s_deliveryTimeout),
+            "Message must be delivered although its message type is not registered");
+        var received = Assert.Single(recorder.Messages.OfType<ScheduledPing>());
+        Assert.Equal("unregistered", received.Text);
+    }
+
+    [Fact]
+    public async Task ScheduledMessage_Should_BeDroppedAndWorkerContinue_When_DispatchThrows()
+    {
+        // arrange
+        // the first message is stored with a reply destination the transport cannot resolve, so the worker
+        // drops it and keeps delivering later scheduled messages.
+        var recorder = new MessageRecorder();
+        var time = new FakeTimeProvider(s_start);
+        await using var env = await CreateBusAsync(recorder, time, AddInvalidReplyDestination);
+
+        await PublishScheduledAsync(env.Provider, s_start.AddMinutes(5), "dropped");
+        time.Advance(TimeSpan.FromMinutes(6));
+
+        await PublishScheduledAsync(env.Provider, s_start.AddMinutes(10), "delivered");
+
+        // act
+        time.Advance(TimeSpan.FromMinutes(6));
+
+        // assert
+        Assert.True(
+            await recorder.WaitAsync(s_deliveryTimeout),
+            "The worker should survive a dispatch failure and deliver later messages");
+        var received = Assert.Single(recorder.Messages.OfType<ScheduledPing>());
+        Assert.Equal("delivered", received.Text);
+    }
+
+    [Fact]
+    public async Task ScheduledMessage_Should_MarkSendSpanAsError_When_DispatchThrows()
+    {
+        // arrange
+        var traceId = ActivityTraceId.CreateRandom().ToHexString();
+        var failedSpan = new TaskCompletionSource<Activity>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == "Mocha",
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = activity =>
+            {
+                if (activity.OperationName == "scheduler send" && activity.TraceId.ToHexString() == traceId)
+                {
+                    failedSpan.TrySetResult(activity);
+                }
+            }
+        };
+        ActivitySource.AddActivityListener(listener);
+        var recorder = new MessageRecorder();
+        var time = new FakeTimeProvider(s_start);
+        await using var env = await CreateBusAsync(
+            recorder,
+            time,
+            b =>
+            {
+                AddInvalidReplyDestination(b);
+                b.ConfigureMessageBus(bus =>
+                    bus.UseDispatch(
+                        new DispatchMiddlewareConfiguration(
+                            (_, next) => context =>
+                            {
+                                context.Headers.Set(
+                                    MessageHeaders.Traceparent.Key,
+                                    $"00-{traceId}-b7ad6b7169203331-01");
+
+                                return next(context);
+                            },
+                            "SetTraceparent"),
+                        before: "InvalidReplyDestination"));
+            });
+        await PublishScheduledAsync(env.Provider, s_start.AddMinutes(5), "dropped");
+
+        // act
+        time.Advance(TimeSpan.FromMinutes(6));
+        var span = await failedSpan.Task.WaitAsync(s_deliveryTimeout, TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal(ActivityStatusCode.Error, span.Status);
+        Assert.Equal("exception", Assert.Single(span.Events).Name);
+    }
+
+    private static async Task PublishScheduledAsync(
+        IServiceProvider provider,
+        DateTimeOffset when,
+        string text = "ping")
+    {
+        using var scope = provider.CreateScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+        await bus.PublishAsync(
+            new ScheduledPing { Text = text },
+            new PublishOptions { ScheduledTime = when },
+            TestContext.Current.CancellationToken);
+    }
+
+    private static async Task<string> ScheduleCancellableAsync(IServiceProvider provider, DateTimeOffset when)
+    {
+        using var scope = provider.CreateScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+        var result = await bus.SchedulePublishAsync(
+            new ScheduledPing { Text = "ping" },
+            when,
+            TestContext.Current.CancellationToken);
+
+        return result.Token!;
+    }
+
+    private static async Task<TestEnvironment> CreateBusAsync(
+        MessageRecorder recorder,
+        FakeTimeProvider time,
+        Action<IMessageBusHostBuilder>? configure = null,
+        Action<IInMemoryMessagingTransportDescriptor>? configureTransport = null)
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton(recorder);
+        services.AddLogging();
+        services.AddSingleton<TimeProvider>(time);
+
+        var builder = services.AddMessageBus();
+        builder.AddEventHandler<ScheduledPingHandler>();
+        builder.AddInMemory(t => configureTransport?.Invoke(t));
+        configure?.Invoke(builder);
+
+        var provider = services.BuildServiceProvider();
+        var runtime = (MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>();
+        await runtime.StartAsync(TestContext.Current.CancellationToken);
+
+        var hostedServices = provider.GetServices<IHostedService>().ToList();
+        foreach (var svc in hostedServices)
+        {
+            await svc.StartAsync(TestContext.Current.CancellationToken);
+        }
+
+        return new TestEnvironment(provider, hostedServices);
+    }
+
+    private static void AddInvalidReplyDestination(IMessageBusHostBuilder builder)
+    {
+        builder.ConfigureMessageBus(bus =>
+            bus.UseDispatch(
+                new DispatchMiddlewareConfiguration(
+                    (_, next) => context =>
+                    {
+                        if (context.Message is ScheduledPing { Text: "dropped" })
+                        {
+                            context.Headers.Set(MessageHeaders.MessageKind.Key, MessageKind.Reply);
+                            context.Envelope = new MessageEnvelope(context.Envelope!)
+                            {
+                                DestinationAddress = "memory://localhost/q/missing"
+                            };
+                        }
+
+                        return next(context);
+                    },
+                    "InvalidReplyDestination")));
+    }
+
+    private static DispatchMiddlewareConfiguration CreateCallRecorder(string name, ConcurrentQueue<string> calls)
+        => new(
+            (_, next) => context =>
+            {
+                calls.Enqueue(name);
+                return next(context);
+            },
+            name);
+
+    public sealed class ScheduledPing
+    {
+        public required string Text { get; init; }
+    }
+
+    public sealed class ScheduledCommand
+    {
+        public required string Text { get; init; }
+    }
+
+    public sealed class ScheduledCommandHandler(MessageRecorder recorder) : IEventRequestHandler<ScheduledCommand>
+    {
+        public ValueTask HandleAsync(ScheduledCommand message, CancellationToken cancellationToken)
+        {
+            recorder.Record(message);
+
+            return default;
+        }
+    }
+
+    public sealed class ScheduledPingHandler(MessageRecorder recorder) : IEventHandler<ScheduledPing>
+    {
+        public ValueTask HandleAsync(ScheduledPing message, CancellationToken cancellationToken)
+        {
+            recorder.Record(message);
+
+            return default;
+        }
+    }
+
+    private sealed class TestEnvironment(ServiceProvider provider, List<IHostedService> hostedServices)
+        : IAsyncDisposable
+    {
+        public ServiceProvider Provider => provider;
+
+        public async ValueTask DisposeAsync()
+        {
+            // Stop hosted services in reverse registration order, matching IHost shutdown, so the
+            // scheduled message worker stops before the messaging runtime it dispatches through.
+            for (var i = hostedServices.Count - 1; i >= 0; i--)
+            {
+                await hostedServices[i].StopAsync(default);
+            }
+
+            await provider.DisposeAsync();
+        }
+    }
+}

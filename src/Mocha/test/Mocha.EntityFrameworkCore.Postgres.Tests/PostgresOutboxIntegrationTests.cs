@@ -32,6 +32,56 @@ public sealed class PostgresOutboxIntegrationTests(PostgresFixture fixture) : IC
     }
 
     [Fact]
+    public async Task Outbox_Should_RunDispatchMiddlewareOnce_When_MessageIsStoredAndDelivered()
+    {
+        // Arrange
+        var recorder = new MessageRecorder();
+        var callsBeforeOutbox = 0;
+        var callsAfterOutbox = 0;
+        await using var env = await CreateBusWithOutboxAsync(
+            recorder,
+            b =>
+            {
+                b.AddEventHandler<TestEventHandler>();
+                b.ConfigureMessageBus(bus =>
+                {
+                    bus.UseDispatch(
+                        new DispatchMiddlewareConfiguration(
+                            (_, next) => context =>
+                            {
+                                Interlocked.Increment(ref callsBeforeOutbox);
+
+                                return next(context);
+                            },
+                            "CountBeforeOutbox"),
+                        before: "Outbox");
+                    bus.UseDispatch(
+                        new DispatchMiddlewareConfiguration(
+                            (_, next) => context =>
+                            {
+                                Interlocked.Increment(ref callsAfterOutbox);
+
+                                return next(context);
+                            },
+                            "CountAfterOutbox"),
+                        after: "Outbox");
+                });
+            },
+            static _ => { });
+
+        using var scope = env.Provider.CreateScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+
+        // Act
+        await bus.PublishAsync(new TestEvent { Payload = "once" }, TestContext.Current.CancellationToken);
+        var delivered = await recorder.WaitAsync(s_timeout);
+
+        // Assert
+        Assert.True(delivered, "Handler should have received the message");
+        Assert.Equal((1, 1), (Volatile.Read(ref callsBeforeOutbox), Volatile.Read(ref callsAfterOutbox)));
+    }
+
+    [Fact]
     public async Task Outbox_Should_DeliverAllMessages_When_MultipleEventsPublished()
     {
         // Arrange
@@ -103,10 +153,9 @@ public sealed class PostgresOutboxIntegrationTests(PostgresFixture fixture) : IC
         services.AddSingleton(recorder);
         services.AddLogging();
         services.AddDbContext<TestDbContext>(o => o.UseTestNpgsql(connectionString));
-        services.AddSingleton<IOutboxSignal, ResilientOutboxSignal>();
 
         var builder = services.AddMessageBus();
-        builder.AddEntityFramework<TestDbContext>(ef => ef.UsePostgresOutbox());
+        builder.AddEntityFramework<TestDbContext>(ef => ef.UsePostgresOutbox(o => o.RequireTransaction = false));
         builder.AddEventHandler<TestEventHandler>();
         builder.AddInMemory();
 
@@ -179,10 +228,9 @@ public sealed class PostgresOutboxIntegrationTests(PostgresFixture fixture) : IC
         services.AddSingleton(recorder);
         services.AddLogging();
         services.AddDbContext<TestDbContext>(o => o.UseTestNpgsql(connectionString));
-        services.AddSingleton<IOutboxSignal, ResilientOutboxSignal>();
 
         var builder = services.AddMessageBus();
-        builder.AddEntityFramework<TestDbContext>(ef => ef.UsePostgresOutbox());
+        builder.AddEntityFramework<TestDbContext>(ef => ef.UsePostgresOutbox(o => o.RequireTransaction = false));
         builder.AddEventHandler<TestEventHandler>();
         builder.AddInMemory();
 
@@ -196,7 +244,10 @@ public sealed class PostgresOutboxIntegrationTests(PostgresFixture fixture) : IC
             await db.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
         }
 
-        var hostedServices = provider.GetServices<IHostedService>().ToList();
+        // the runtime is started above and stays running, only the outbox worker is restarted
+        var hostedServices = provider.GetServices<IHostedService>()
+            .Where(s => s is not MessagingRuntimeHostedService)
+            .ToList();
         foreach (var svc in hostedServices)
         {
             await svc.StartAsync(TestContext.Current.CancellationToken);
@@ -326,7 +377,78 @@ public sealed class PostgresOutboxIntegrationTests(PostgresFixture fixture) : IC
         Assert.Equal(totalMessages, payloads.Count);
     }
 
-    private async Task<TestEnvironment> CreateBusWithOutboxAsync(MessageRecorder recorder)
+    [Fact]
+    public async Task Outbox_Should_DeliverMessagesInPublishOrder_When_PublishedInOneTransaction()
+    {
+        // arrange
+        const int count = 50;
+        var recorder = new MessageRecorder();
+        await using var env = await CreateBusWithOrderedEndpointAsync(recorder);
+        await using var scope = env.Provider.CreateAsyncScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+        var db = scope.ServiceProvider.GetRequiredService<TestDbContext>();
+
+        // act
+        await using (var transaction = await db.Database.BeginTransactionAsync(TestContext.Current.CancellationToken))
+        {
+            for (var i = 0; i < count; i++)
+            {
+                await bus.PublishAsync(new SequencedEvent { Index = i }, TestContext.Current.CancellationToken);
+            }
+
+            await transaction.CommitAsync(TestContext.Current.CancellationToken);
+        }
+
+        // assert
+        Assert.True(await recorder.WaitAsync(s_timeout, count), $"Handler should have received all {count} messages");
+        Assert.Equal(
+            Enumerable.Range(0, count),
+            recorder.Messages.OfType<SequencedEvent>().Select(e => e.Index));
+    }
+
+    [Fact]
+    public async Task Outbox_Should_DeliverMessagesInPublishOrder_When_EachPublishedInOwnTransaction()
+    {
+        // arrange
+        const int count = 50;
+        var recorder = new MessageRecorder();
+        await using var env = await CreateBusWithOrderedEndpointAsync(recorder);
+        await using var scope = env.Provider.CreateAsyncScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+        var db = scope.ServiceProvider.GetRequiredService<TestDbContext>();
+
+        // act
+        for (var i = 0; i < count; i++)
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
+            await bus.PublishAsync(new SequencedEvent { Index = i }, TestContext.Current.CancellationToken);
+            await transaction.CommitAsync(TestContext.Current.CancellationToken);
+        }
+
+        // assert
+        Assert.True(await recorder.WaitAsync(s_timeout, count), $"Handler should have received all {count} messages");
+        Assert.Equal(
+            Enumerable.Range(0, count),
+            recorder.Messages.OfType<SequencedEvent>().Select(e => e.Index));
+    }
+
+    private Task<TestEnvironment> CreateBusWithOutboxAsync(MessageRecorder recorder)
+        => CreateBusWithOutboxAsync(
+            recorder,
+            static b => b.AddEventHandler<TestEventHandler>(),
+            static _ => { });
+
+    // a single consumer keeps the received order equal to the order the outbox dispatches in
+    private Task<TestEnvironment> CreateBusWithOrderedEndpointAsync(MessageRecorder recorder)
+        => CreateBusWithOutboxAsync(
+            recorder,
+            static b => b.AddEventHandler<SequencedEventHandler>(),
+            static t => t.Endpoint("sequenced").Handler<SequencedEventHandler>().MaxConcurrency(1));
+
+    private async Task<TestEnvironment> CreateBusWithOutboxAsync(
+        MessageRecorder recorder,
+        Action<IMessageBusHostBuilder> configureBus,
+        Action<IInMemoryMessagingTransportDescriptor> configureTransport)
     {
         var connectionString = await fixture.CreateDatabaseAsync();
 
@@ -335,16 +457,10 @@ public sealed class PostgresOutboxIntegrationTests(PostgresFixture fixture) : IC
         services.AddLogging();
         services.AddDbContext<TestDbContext>(o => o.UseTestNpgsql(connectionString));
 
-        // Register the resilient signal BEFORE UsePostgresOutbox() so that
-        // TryAddSingleton<IOutboxSignal> in AddOutboxCore() is a no-op.
-        // This prevents ObjectDisposedException during teardown when the
-        // outbox processor's own transaction commits fire the interceptor.
-        services.AddSingleton<IOutboxSignal, ResilientOutboxSignal>();
-
         var builder = services.AddMessageBus();
-        builder.AddEntityFramework<TestDbContext>(ef => ef.UsePostgresOutbox());
-        builder.AddEventHandler<TestEventHandler>();
-        builder.AddInMemory();
+        builder.AddEntityFramework<TestDbContext>(ef => ef.UsePostgresOutbox(o => o.RequireTransaction = false));
+        configureBus(builder);
+        builder.AddInMemory(configureTransport);
 
         var provider = services.BuildServiceProvider();
         var runtime = (MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>();
@@ -385,15 +501,29 @@ public sealed class PostgresOutboxIntegrationTests(PostgresFixture fixture) : IC
         }
     }
 
+    public sealed class SequencedEvent
+    {
+        public required int Index { get; init; }
+    }
+
+    public sealed class SequencedEventHandler(MessageRecorder recorder) : IEventHandler<SequencedEvent>
+    {
+        public ValueTask HandleAsync(SequencedEvent message, CancellationToken cancellationToken)
+        {
+            recorder.Record(message);
+            return default;
+        }
+    }
+
     public sealed class MessageRecorder
     {
         private readonly SemaphoreSlim _semaphore = new(0);
 
-        public ConcurrentBag<object> Messages { get; } = [];
+        public ConcurrentQueue<object> Messages { get; } = [];
 
         public void Record(object message)
         {
-            Messages.Add(message);
+            Messages.Enqueue(message);
             _semaphore.Release();
         }
 

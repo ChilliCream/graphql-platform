@@ -24,79 +24,79 @@ response:
       "data": {
         "users": [
           {
-            "name": "User: VXNlcjox",
+            "name": "User: VXNlcjoyNjE2NDgyNzU=",
             "reviews": [
               {
-                "body": "Review: UmV2aWV3OjE=",
+                "body": "Review: UmV2aWV3OjM2OTA5MTgwNzE=",
                 "author": {
-                  "name": "User: VXNlcjoxNg==",
-                  "birthdate": "User: VXNlcjoxNg=="
+                  "name": "User: VXNlcjoxMjMyMTA1NzE3",
+                  "birthdate": "User: VXNlcjoxMjMyMTA1NzE3"
                 }
               },
               {
-                "body": "Review: UmV2aWV3OjI=",
+                "body": "Review: UmV2aWV3OjMzMDIwMDUyNTA=",
                 "author": {
-                  "name": "User: VXNlcjoxNw==",
-                  "birthdate": "User: VXNlcjoxNw=="
+                  "name": "User: VXNlcjoyOTAzNjIzMDA3",
+                  "birthdate": "User: VXNlcjoyOTAzNjIzMDA3"
                 }
               },
               {
-                "body": "Review: UmV2aWV3OjM=",
+                "body": "Review: UmV2aWV3OjE1NzQxMDk3MDc=",
                 "author": {
-                  "name": "User: VXNlcjoxOA==",
-                  "birthdate": "User: VXNlcjoxOA=="
+                  "name": "User: VXNlcjo0MDg3Mzk3Njkz",
+                  "birthdate": "User: VXNlcjo0MDg3Mzk3Njkz"
                 }
               }
             ]
           },
           {
-            "name": "User: VXNlcjoy",
+            "name": "User: VXNlcjoxNTU5MzY4MDMx",
             "reviews": [
               {
-                "body": "Review: UmV2aWV3OjQ=",
+                "body": "Review: UmV2aWV3OjE3MTQ0MjkzNzk=",
                 "author": {
-                  "name": "User: VXNlcjoxMw==",
-                  "birthdate": "User: VXNlcjoxMw=="
+                  "name": "User: VXNlcjozMTk3MDYyNDQz",
+                  "birthdate": "User: VXNlcjozMTk3MDYyNDQz"
                 }
               },
               {
-                "body": "Review: UmV2aWV3OjU=",
+                "body": "Review: UmV2aWV3OjUxNDA3NDYxMw==",
                 "author": {
-                  "name": "User: VXNlcjoxNA==",
-                  "birthdate": "User: VXNlcjoxNA=="
+                  "name": "User: VXNlcjoyNjQ0NzQ2NTgx",
+                  "birthdate": "User: VXNlcjoyNjQ0NzQ2NTgx"
                 }
               },
               {
-                "body": "Review: UmV2aWV3OjY=",
+                "body": "Review: UmV2aWV3OjM0OTQyNjQ0NDc=",
                 "author": {
-                  "name": "User: VXNlcjoxNQ==",
-                  "birthdate": "User: VXNlcjoxNQ=="
+                  "name": "User: VXNlcjozMjYxMzA0NTU5",
+                  "birthdate": "User: VXNlcjozMjYxMzA0NTU5"
                 }
               }
             ]
           },
           {
-            "name": "User: VXNlcjoz",
+            "name": "User: VXNlcjozNDQ5MTc0MTI0",
             "reviews": [
               {
-                "body": "Review: UmV2aWV3Ojc=",
+                "body": "Review: UmV2aWV3OjI3NDAzMzIzMDk=",
                 "author": {
-                  "name": "User: VXNlcjoxMA==",
-                  "birthdate": "User: VXNlcjoxMA=="
+                  "name": "User: VXNlcjoyNTc3MDMyNDY1",
+                  "birthdate": "User: VXNlcjoyNTc3MDMyNDY1"
                 }
               },
               {
-                "body": "Review: UmV2aWV3Ojg=",
+                "body": "Review: UmV2aWV3Ojg2NjE5MjI0NQ==",
                 "author": {
-                  "name": "User: VXNlcjoxMQ==",
-                  "birthdate": "User: VXNlcjoxMQ=="
+                  "name": "User: VXNlcjoyNzM0NjUwNjg=",
+                  "birthdate": "User: VXNlcjoyNzM0NjUwNjg="
                 }
               },
               {
-                "body": "Review: UmV2aWV3Ojk=",
+                "body": "Review: UmV2aWV3OjM4NDM5NzI2NTA=",
                 "author": {
-                  "name": "User: VXNlcjoxMg==",
-                  "birthdate": "User: VXNlcjoxMg=="
+                  "name": "User: VXNlcjoyOTA5Mjc0ODg0",
+                  "birthdate": "User: VXNlcjoyOTA5Mjc0ODg0"
                 }
               }
             ]
@@ -146,16 +146,16 @@ sourceSchemas:
                 "data": {
                   "users": [
                     {
-                      "name": "User: VXNlcjox",
-                      "id": "VXNlcjox"
+                      "name": "User: VXNlcjoyNjE2NDgyNzU=",
+                      "id": "VXNlcjoyNjE2NDgyNzU="
                     },
                     {
-                      "name": "User: VXNlcjoy",
-                      "id": "VXNlcjoy"
+                      "name": "User: VXNlcjoxNTU5MzY4MDMx",
+                      "id": "VXNlcjoxNTU5MzY4MDMx"
                     },
                     {
-                      "name": "User: VXNlcjoz",
-                      "id": "VXNlcjoz"
+                      "name": "User: VXNlcjozNDQ5MTc0MTI0",
+                      "id": "VXNlcjozNDQ5MTc0MTI0"
                     }
                   ]
                 }
@@ -175,31 +175,31 @@ sourceSchemas:
           variables: |
             [
               {
-                "__fusion_2_id": "VXNlcjoxNg=="
+                "__fusion_2_id": "VXNlcjoxMjMyMTA1NzE3"
               },
               {
-                "__fusion_2_id": "VXNlcjoxNw=="
+                "__fusion_2_id": "VXNlcjoyOTAzNjIzMDA3"
               },
               {
-                "__fusion_2_id": "VXNlcjoxOA=="
+                "__fusion_2_id": "VXNlcjo0MDg3Mzk3Njkz"
               },
               {
-                "__fusion_2_id": "VXNlcjoxMw=="
+                "__fusion_2_id": "VXNlcjozMTk3MDYyNDQz"
               },
               {
-                "__fusion_2_id": "VXNlcjoxNA=="
+                "__fusion_2_id": "VXNlcjoyNjQ0NzQ2NTgx"
               },
               {
-                "__fusion_2_id": "VXNlcjoxNQ=="
+                "__fusion_2_id": "VXNlcjozMjYxMzA0NTU5"
               },
               {
-                "__fusion_2_id": "VXNlcjoxMA=="
+                "__fusion_2_id": "VXNlcjoyNTc3MDMyNDY1"
               },
               {
-                "__fusion_2_id": "VXNlcjoxMQ=="
+                "__fusion_2_id": "VXNlcjoyNzM0NjUwNjg="
               },
               {
-                "__fusion_2_id": "VXNlcjoxMg=="
+                "__fusion_2_id": "VXNlcjoyOTA5Mjc0ODg0"
               }
             ]
         response:
@@ -210,8 +210,8 @@ sourceSchemas:
                 "data": {
                   "node": {
                     "__typename": "User",
-                    "name": "User: VXNlcjoxNg==",
-                    "birthdate": "User: VXNlcjoxNg=="
+                    "name": "User: VXNlcjoxMjMyMTA1NzE3",
+                    "birthdate": "User: VXNlcjoxMjMyMTA1NzE3"
                   }
                 }
               }
@@ -220,8 +220,8 @@ sourceSchemas:
                 "data": {
                   "node": {
                     "__typename": "User",
-                    "name": "User: VXNlcjoxNw==",
-                    "birthdate": "User: VXNlcjoxNw=="
+                    "name": "User: VXNlcjoyOTAzNjIzMDA3",
+                    "birthdate": "User: VXNlcjoyOTAzNjIzMDA3"
                   }
                 }
               }
@@ -230,8 +230,8 @@ sourceSchemas:
                 "data": {
                   "node": {
                     "__typename": "User",
-                    "name": "User: VXNlcjoxOA==",
-                    "birthdate": "User: VXNlcjoxOA=="
+                    "name": "User: VXNlcjo0MDg3Mzk3Njkz",
+                    "birthdate": "User: VXNlcjo0MDg3Mzk3Njkz"
                   }
                 }
               }
@@ -240,8 +240,8 @@ sourceSchemas:
                 "data": {
                   "node": {
                     "__typename": "User",
-                    "name": "User: VXNlcjoxMw==",
-                    "birthdate": "User: VXNlcjoxMw=="
+                    "name": "User: VXNlcjozMTk3MDYyNDQz",
+                    "birthdate": "User: VXNlcjozMTk3MDYyNDQz"
                   }
                 }
               }
@@ -250,8 +250,8 @@ sourceSchemas:
                 "data": {
                   "node": {
                     "__typename": "User",
-                    "name": "User: VXNlcjoxNA==",
-                    "birthdate": "User: VXNlcjoxNA=="
+                    "name": "User: VXNlcjoyNjQ0NzQ2NTgx",
+                    "birthdate": "User: VXNlcjoyNjQ0NzQ2NTgx"
                   }
                 }
               }
@@ -260,8 +260,8 @@ sourceSchemas:
                 "data": {
                   "node": {
                     "__typename": "User",
-                    "name": "User: VXNlcjoxNQ==",
-                    "birthdate": "User: VXNlcjoxNQ=="
+                    "name": "User: VXNlcjozMjYxMzA0NTU5",
+                    "birthdate": "User: VXNlcjozMjYxMzA0NTU5"
                   }
                 }
               }
@@ -270,8 +270,8 @@ sourceSchemas:
                 "data": {
                   "node": {
                     "__typename": "User",
-                    "name": "User: VXNlcjoxMA==",
-                    "birthdate": "User: VXNlcjoxMA=="
+                    "name": "User: VXNlcjoyNTc3MDMyNDY1",
+                    "birthdate": "User: VXNlcjoyNTc3MDMyNDY1"
                   }
                 }
               }
@@ -280,8 +280,8 @@ sourceSchemas:
                 "data": {
                   "node": {
                     "__typename": "User",
-                    "name": "User: VXNlcjoxMQ==",
-                    "birthdate": "User: VXNlcjoxMQ=="
+                    "name": "User: VXNlcjoyNzM0NjUwNjg=",
+                    "birthdate": "User: VXNlcjoyNzM0NjUwNjg="
                   }
                 }
               }
@@ -290,8 +290,8 @@ sourceSchemas:
                 "data": {
                   "node": {
                     "__typename": "User",
-                    "name": "User: VXNlcjoxMg==",
-                    "birthdate": "User: VXNlcjoxMg=="
+                    "name": "User: VXNlcjoyOTA5Mjc0ODg0",
+                    "birthdate": "User: VXNlcjoyOTA5Mjc0ODg0"
                   }
                 }
               }
@@ -351,15 +351,15 @@ sourceSchemas:
             [
               {
                 "skip": true,
-                "__fusion_1_id": "VXNlcjox"
+                "__fusion_1_id": "VXNlcjoyNjE2NDgyNzU="
               },
               {
                 "skip": true,
-                "__fusion_1_id": "VXNlcjoy"
+                "__fusion_1_id": "VXNlcjoxNTU5MzY4MDMx"
               },
               {
                 "skip": true,
-                "__fusion_1_id": "VXNlcjoz"
+                "__fusion_1_id": "VXNlcjozNDQ5MTc0MTI0"
               }
             ]
         response:
@@ -372,21 +372,21 @@ sourceSchemas:
                     "__typename": "User",
                     "reviews": [
                       {
-                        "body": "Review: UmV2aWV3OjE=",
+                        "body": "Review: UmV2aWV3OjM2OTA5MTgwNzE=",
                         "author": {
-                          "id": "VXNlcjoxNg=="
+                          "id": "VXNlcjoxMjMyMTA1NzE3"
                         }
                       },
                       {
-                        "body": "Review: UmV2aWV3OjI=",
+                        "body": "Review: UmV2aWV3OjMzMDIwMDUyNTA=",
                         "author": {
-                          "id": "VXNlcjoxNw=="
+                          "id": "VXNlcjoyOTAzNjIzMDA3"
                         }
                       },
                       {
-                        "body": "Review: UmV2aWV3OjM=",
+                        "body": "Review: UmV2aWV3OjE1NzQxMDk3MDc=",
                         "author": {
-                          "id": "VXNlcjoxOA=="
+                          "id": "VXNlcjo0MDg3Mzk3Njkz"
                         }
                       }
                     ]
@@ -400,21 +400,21 @@ sourceSchemas:
                     "__typename": "User",
                     "reviews": [
                       {
-                        "body": "Review: UmV2aWV3OjQ=",
+                        "body": "Review: UmV2aWV3OjE3MTQ0MjkzNzk=",
                         "author": {
-                          "id": "VXNlcjoxMw=="
+                          "id": "VXNlcjozMTk3MDYyNDQz"
                         }
                       },
                       {
-                        "body": "Review: UmV2aWV3OjU=",
+                        "body": "Review: UmV2aWV3OjUxNDA3NDYxMw==",
                         "author": {
-                          "id": "VXNlcjoxNA=="
+                          "id": "VXNlcjoyNjQ0NzQ2NTgx"
                         }
                       },
                       {
-                        "body": "Review: UmV2aWV3OjY=",
+                        "body": "Review: UmV2aWV3OjM0OTQyNjQ0NDc=",
                         "author": {
-                          "id": "VXNlcjoxNQ=="
+                          "id": "VXNlcjozMjYxMzA0NTU5"
                         }
                       }
                     ]
@@ -428,21 +428,21 @@ sourceSchemas:
                     "__typename": "User",
                     "reviews": [
                       {
-                        "body": "Review: UmV2aWV3Ojc=",
+                        "body": "Review: UmV2aWV3OjI3NDAzMzIzMDk=",
                         "author": {
-                          "id": "VXNlcjoxMA=="
+                          "id": "VXNlcjoyNTc3MDMyNDY1"
                         }
                       },
                       {
-                        "body": "Review: UmV2aWV3Ojg=",
+                        "body": "Review: UmV2aWV3Ojg2NjE5MjI0NQ==",
                         "author": {
-                          "id": "VXNlcjoxMQ=="
+                          "id": "VXNlcjoyNzM0NjUwNjg="
                         }
                       },
                       {
-                        "body": "Review: UmV2aWV3Ojk=",
+                        "body": "Review: UmV2aWV3OjM4NDM5NzI2NTA=",
                         "author": {
-                          "id": "VXNlcjoxMg=="
+                          "id": "VXNlcjoyOTA5Mjc0ODg0"
                         }
                       }
                     ]
@@ -450,6 +450,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
+  id: 949862d1d3d04af6eb4cf4b1a197b8c6cf9eeece6331d89eacc6b79ca5e6f353
   operation:
     - document: |
         query GetUser($skip: Boolean!) {
@@ -468,42 +469,64 @@ operationPlan:
           }
         }
       name: GetUser
+      kind: Query
+      id: 917e3a18397a58d1362ed37b70df231b
       hash: c6f5d2d41d8fb329e843e3fb4d13a435
-      searchSpace: 1
-      expandedNodes: 3
+      shortHash: c6f5d2d4
+  searchSpace: 1
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation
       schema: A
-      operation: |
-        query GetUser_c6f5d2d4_1 {
-          users {
-            name
-            id
+      operation:
+        name: GetUser_c6f5d2d4_1
+        kind: Query
+        document: |
+          query GetUser_c6f5d2d4_1 {
+            users {
+              name
+              id
+            }
           }
-        }
+        hash: 91cf71bccf2ec774d5dee2cb956820bad8f1a16fe0ecf29f8dbafb02ebae441f
+        shortHash: 91cf71bc
+        xxHash: 6799812689298870781
+      resultSelectionSet: >-
+        { users { name id } }
     - id: 2
       type: Operation
       schema: B
-      operation: |
-        query GetUser_c6f5d2d4_2($skip: Boolean!, $__fusion_1_id: ID!) {
-          node(id: $__fusion_1_id) {
-            __typename
-            ... on User {
-              reviews {
-                body
-                author {
-                  errorField @skip(if: $skip)
-                  id
+      operation:
+        name: GetUser_c6f5d2d4_2
+        kind: Query
+        document: |
+          query GetUser_c6f5d2d4_2($skip: Boolean!, $__fusion_1_id: ID!) {
+            node(id: $__fusion_1_id) {
+              __typename
+              ... on User {
+                reviews {
+                  body
+                  author {
+                    errorField @skip(if: $skip)
+                    id
+                  }
                 }
               }
             }
           }
-        }
+        hash: 26d39d903e97b708f09fd842d3ec3a91396219f0f1a572f14ea1f689868ddf36
+        shortHash: 26d39d90
+        xxHash: 12390452335447417889
+      lookupTypeName: User
+      resultSelectionSet: >-
+        { reviews { body author { errorField id } } }
       source: $.node<User>
       target: $.users
       requirements:
         - name: __fusion_1_id
+          type: ID!
+          path: $.users
           selectionMap: >-
             id
       forwardedVariables:
@@ -513,20 +536,31 @@ operationPlan:
     - id: 3
       type: Operation
       schema: A
-      operation: |
-        query GetUser_c6f5d2d4_3($__fusion_2_id: ID!) {
-          node(id: $__fusion_2_id) {
-            __typename
-            ... on User {
-              name
-              birthdate
+      operation:
+        name: GetUser_c6f5d2d4_3
+        kind: Query
+        document: |
+          query GetUser_c6f5d2d4_3($__fusion_2_id: ID!) {
+            node(id: $__fusion_2_id) {
+              __typename
+              ... on User {
+                name
+                birthdate
+              }
             }
           }
-        }
+        hash: 369690e7160833076f2db24933ac4b8b433bb48217d21398b9caac5f47d2e7d6
+        shortHash: "369690e7"
+        xxHash: 4636066990149983130
+      lookupTypeName: User
+      resultSelectionSet: >-
+        { name birthdate }
       source: $.node<User>
       target: $.users.reviews.author
       requirements:
         - name: __fusion_2_id
+          type: ID!
+          path: $.users.reviews.author
           selectionMap: >-
             id
       dependencies:

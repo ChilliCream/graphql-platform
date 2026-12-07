@@ -1,13 +1,13 @@
 using Microsoft.EntityFrameworkCore.Diagnostics;
-using Mocha.Outbox;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 
 namespace Mocha.EntityFrameworkCore;
 
 /// <summary>
-/// Intercepts Entity Framework Core save changes events to signal the outbox processor
-/// that messages are ready for dispatch.
+/// Signals the outbox processor of a context after a save that wrote outbox messages outside a database
+/// transaction.
 /// </summary>
-internal sealed class OutboxSaveChangesInterceptor(IOutboxSignal signal) : SaveChangesInterceptor, ISingletonInterceptor
+internal sealed class OutboxSaveChangesInterceptor : SaveChangesInterceptor
 {
     /// <inheritdoc />
     public override ValueTask<int> SavedChangesAsync(
@@ -21,14 +21,17 @@ internal sealed class OutboxSaveChangesInterceptor(IOutboxSignal signal) : SaveC
     /// <inheritdoc />
     public override int SavedChanges(SaveChangesCompletedEventData eventData, int result)
     {
-        if (eventData.Context is not { } context)
+        if (eventData.Context is not { } context || context.Database.CurrentTransaction is not null)
         {
             return result;
         }
 
-        if (context.Database.CurrentTransaction is null)
+        var state = context.GetService<DbContextOutboxState>();
+
+        if (state.HasUncommittedMessages)
         {
-            signal.Set();
+            state.HasUncommittedMessages = false;
+            context.GetMessagingServices().OutboxSignal?.SetAfterAmbientTransaction();
         }
 
         return result;

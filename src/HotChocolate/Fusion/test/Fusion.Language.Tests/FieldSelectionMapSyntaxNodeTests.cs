@@ -1,5 +1,3 @@
-using System.Collections.Immutable;
-
 namespace HotChocolate.Fusion.Language;
 
 public sealed class FieldSelectionMapSyntaxNodeTests
@@ -54,6 +52,44 @@ public sealed class FieldSelectionMapSyntaxNodeTests
 
         // assert
         Assert.Equal("<Type1>.field1", result);
+    }
+
+    [Fact]
+    public void ToString_PathNodeWithContextName_ReturnsExpectedString()
+    {
+        // arrange
+        var node = new PathNode(
+            contextName: new NameNode("ctx"),
+            pathSegment: new PathSegmentNode(fieldName: new NameNode("field1")),
+            typeName: new NameNode("Type1"));
+
+        // act
+        var result = node.ToString();
+
+        // assert
+        Assert.Equal("$ctx<Type1>.field1", result);
+    }
+
+    [Fact]
+    public void GetNodes_PathNodeWithContextName_YieldsContextNameFirst()
+    {
+        // arrange
+        var node = new PathNode(
+            contextName: new NameNode("ctx"),
+            pathSegment: new PathSegmentNode(fieldName: new NameNode("field1")),
+            typeName: new NameNode("Type1"));
+
+        // act
+        var kinds = node.GetNodes().Select(n => n.Kind).ToArray();
+
+        // assert
+        Assert.Equal(
+            [
+                FieldSelectionMapSyntaxKind.Name,
+                FieldSelectionMapSyntaxKind.PathSegment,
+                FieldSelectionMapSyntaxKind.Name
+            ],
+            kinds);
     }
 
     [Fact]
@@ -281,10 +317,7 @@ public sealed class FieldSelectionMapSyntaxNodeTests
     {
         // arrange
         var node = new ListValueNode(
-            ImmutableArray.Create<IValueNode>(
-                new IntValueNode("1"),
-                new IntValueNode("2"),
-                new IntValueNode("3")));
+            [new IntValueNode("1"), new IntValueNode("2"), new IntValueNode("3")]);
 
         // act
         var result = node.ToString();
@@ -298,9 +331,10 @@ public sealed class FieldSelectionMapSyntaxNodeTests
     {
         // arrange
         var node = new ObjectValueNode(
-            ImmutableArray.Create(
+            [
                 new ObjectFieldNode(new NameNode("a"), new IntValueNode("1")),
-                new ObjectFieldNode(new NameNode("b"), new EnumValueNode("B"))));
+                new ObjectFieldNode(new NameNode("b"), new EnumValueNode("B"))
+            ]);
 
         // act
         var result = node.ToString();

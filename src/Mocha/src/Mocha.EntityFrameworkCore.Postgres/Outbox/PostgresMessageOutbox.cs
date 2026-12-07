@@ -1,8 +1,11 @@
 using System.Text.Json;
+using System.Transactions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Mocha.EntityFrameworkCore;
 using Mocha.Middlewares;
 using Mocha.Utils;
 using Npgsql;
@@ -15,17 +18,19 @@ namespace Mocha.Outbox;
 /// into the outbox table using raw SQL through the DbContext Npgsql connection.
 /// </summary>
 /// <remarks>
-/// When a database transaction is active on the DbContext, the insert participates in that transaction
-/// and the outbox signal is deferred until commit. Without an active transaction, the signal fires
-/// immediately after insert to wake the outbox processor.
+/// An active database or ambient transaction defers the outbox signal until commit.
+/// A publish or send without a transaction throws when a transaction is required,
+/// and otherwise signals immediately after insert.
 /// </remarks>
 internal sealed class PostgresMessageOutbox : IMessageOutbox, IDisposable
 {
     private readonly DbContext _originalDbContext;
     private readonly IOutboxSignal _signal;
+    private readonly bool _requireTransaction;
     private readonly SemaphoreSlim _semaphore = new(1, 1);
     private PooledArrayWriter? _arrayWriter;
     private readonly string? _insertSql;
+    private DbContextOutboxState? _detachedState;
 
     /// <summary>
     /// Creates a new <see cref="PostgresMessageOutbox"/> using the provided DbContext connection,
@@ -34,11 +39,17 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, IDisposable
     /// <param name="originalDbContext">The DbContext whose underlying Npgsql connection is used for outbox inserts.</param>
     /// <param name="signal">The signal used to wake the outbox processor after a message is persisted.</param>
     /// <param name="insertSql">The parameterized SQL insert statement for the outbox table.</param>
-    public PostgresMessageOutbox(DbContext originalDbContext, IOutboxSignal signal, string insertSql)
+    /// <param name="requireTransaction">Whether a publish or send without an active transaction throws.</param>
+    public PostgresMessageOutbox(
+        DbContext originalDbContext,
+        IOutboxSignal signal,
+        string insertSql,
+        bool requireTransaction)
     {
         _originalDbContext = originalDbContext;
         _signal = signal;
         _insertSql = insertSql;
+        _requireTransaction = requireTransaction;
     }
 
     /// <summary>
@@ -51,26 +62,36 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, IDisposable
     /// <returns>A new <see cref="PostgresMessageOutbox"/> configured for the specified DbContext.</returns>
     public static PostgresMessageOutbox Create(Type contextType, string optionsName, IServiceProvider services)
     {
-        var dbContext = (DbContext)services.GetRequiredService(contextType);
-        var signal = services.GetRequiredService<IOutboxSignal>();
+        var dbContext = services.GetRequiredDbContext(contextType);
+        var signal = services.GetRequiredKeyedService<IOutboxSignal>(contextType);
         var outboxOptionsMonitor = services.GetRequiredService<IOptionsMonitor<PostgresMessageOutboxOptions>>();
         var outboxOptions = outboxOptionsMonitor.Get(optionsName);
         var insertSql = outboxOptions.Queries.InsertEnvelope;
+        var options = services.GetRequiredService<IOptionsMonitor<PostgresOutboxOptions>>().Get(optionsName);
 
-        return new PostgresMessageOutbox(dbContext, signal, insertSql);
+        return new PostgresMessageOutbox(dbContext, signal, insertSql, options.RequireTransaction);
     }
 
     /// <summary>
     /// Serializes the message envelope and inserts it into the Postgres outbox table.
     /// </summary>
     /// <remarks>
-    /// If no database transaction is active, the outbox signal is raised immediately to wake the
-    /// processor. Otherwise, the signal is deferred to the transaction commit interceptor.
+    /// With an active database transaction, the signal is deferred to the transaction commit interceptor.
+    /// With an ambient <see cref="Transaction"/>, it is raised when that transaction completes.
+    /// Otherwise, it is raised immediately.
     /// </remarks>
     /// <param name="envelope">The message envelope to persist in the outbox.</param>
     /// <param name="cancellationToken">A token to observe for cancellation.</param>
+    /// <exception cref="InvalidOperationException">
+    /// A transaction is required and a publish or send is persisted without one.
+    /// </exception>
     public async ValueTask PersistAsync(MessageEnvelope envelope, CancellationToken cancellationToken)
     {
+        if (_requireTransaction && RequiresTransaction(envelope) && !HasTransaction())
+        {
+            throw ThrowHelper.OutboxRequiresTransaction(_originalDbContext.GetType());
+        }
+
         await _semaphore.WaitAsync(cancellationToken);
         try
         {
@@ -78,28 +99,43 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, IDisposable
 
             var connection = (NpgsqlConnection)_originalDbContext.Database.GetDbConnection();
 
-            if (connection.State != System.Data.ConnectionState.Open)
+            try
             {
-                await connection.OpenAsync(cancellationToken);
+                await _originalDbContext.Database.OpenConnectionAsync(cancellationToken);
+
+                await using var writer = new Utf8JsonWriter(_arrayWriter);
+                writer.WriteEnvelope(envelope);
+                writer.Flush(); // we know it's not async
+
+                // A context without the messaging extension has no outbox state and no commit interceptor.
+                var state = _originalDbContext.GetInfrastructure().GetService<DbContextOutboxState>();
+                var id = OutboxMessageIdGenerator.Next();
+                var transactionId = (state ?? (_detachedState ??= new DbContextOutboxState()))
+                    .GetTransactionId(_originalDbContext, id);
+
+                // Execute the INSERT command
+                await using var command = connection.CreateCommand();
+                command.CommandText = _insertSql;
+                command.Parameters.AddWithValue("@id", id);
+                command.Parameters.Add(
+                    new NpgsqlParameter("@envelope", NpgsqlDbType.Json) { Value = _arrayWriter.WrittenMemory });
+                command.Parameters.AddWithValue("@transactionId", transactionId);
+                await command.PrepareAsync(cancellationToken);
+
+                await command.ExecuteNonQueryAsync(cancellationToken);
+
+                if (_originalDbContext.Database.CurrentTransaction?.GetDbTransaction() is NpgsqlTransaction)
+                {
+                    state?.HasUncommittedMessages = true;
+                }
+                else
+                {
+                    _signal.SetAfterAmbientTransaction();
+                }
             }
-
-            await using var writer = new Utf8JsonWriter(_arrayWriter);
-            writer.WriteEnvelope(envelope);
-            writer.Flush(); // we know it's not async
-
-            // Execute the INSERT command
-            await using var command = connection.CreateCommand();
-            command.CommandText = _insertSql;
-            command.Parameters.AddWithValue("@id", NewVersion());
-            command.Parameters.Add(
-                new NpgsqlParameter("@envelope", NpgsqlDbType.Json) { Value = _arrayWriter.WrittenMemory });
-            await command.PrepareAsync(cancellationToken);
-
-            await command.ExecuteNonQueryAsync(cancellationToken);
-
-            if (_originalDbContext.Database.CurrentTransaction?.GetDbTransaction() is not NpgsqlTransaction)
+            finally
             {
-                _signal.Set();
+                await _originalDbContext.Database.CloseConnectionAsync();
             }
         }
         finally
@@ -109,14 +145,13 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, IDisposable
         }
     }
 
-    private static Guid NewVersion()
-    {
-#if NET9_0_OR_GREATER
-        return Guid.CreateVersion7();
-#else
-        return Guid.NewGuid();
-#endif
-    }
+    private bool HasTransaction()
+        => _originalDbContext.Database.CurrentTransaction is not null
+            || _originalDbContext.HasSystemTransaction();
+
+    // Replies and faults can be dispatched after the handler transaction rolls back.
+    private static bool RequiresTransaction(MessageEnvelope envelope)
+        => envelope.Headers?.Get(MessageHeaders.MessageKind) is MessageKind.Publish or MessageKind.Send;
 
     /// <summary>
     /// Releases the semaphore and pooled array writer used for outbox message serialization.

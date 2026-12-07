@@ -8,7 +8,6 @@ namespace Mocha.Features;
 /// </summary>
 public sealed class PooledFeatureCollection : IFeatureCollection
 {
-    private static readonly KeyComparer s_featureKeyComparer = new();
     private readonly Dictionary<Type, object> _activeFeatures = [];
     private readonly Dictionary<Type, object> _cachedFeatures = [];
     private readonly object _state;
@@ -129,11 +128,11 @@ public sealed class PooledFeatureCollection : IFeatureCollection
         }
 
         var key = typeof(TFeature);
-        if (_cachedFeatures.TryGetValue(key, out var cached) && cached is TFeature)
+        if (_cachedFeatures.TryGetValue(key, out var cached) && cached is TFeature feature1)
         {
             _cachedFeatures.Remove(key);
             this[key] = cached;
-            return (TFeature)cached;
+            return feature1;
         }
 
         feature = factory(state);
@@ -188,19 +187,15 @@ public sealed class PooledFeatureCollection : IFeatureCollection
         if (_inheritedFeatures != null)
         {
             // Don't return features masked by the wrapper.
-            foreach (var pair in _inheritedFeatures.Except(_activeFeatures, s_featureKeyComparer))
+            foreach (var pair in _inheritedFeatures)
             {
-                yield return pair;
+                if (!_activeFeatures.ContainsKey(pair.Key))
+                {
+                    yield return pair;
+                }
             }
         }
     }
 
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
-
-    private sealed class KeyComparer : IEqualityComparer<KeyValuePair<Type, object>>
-    {
-        public bool Equals(KeyValuePair<Type, object> x, KeyValuePair<Type, object> y) => x.Key.Equals(y.Key);
-
-        public int GetHashCode(KeyValuePair<Type, object> obj) => obj.Key.GetHashCode();
-    }
 }

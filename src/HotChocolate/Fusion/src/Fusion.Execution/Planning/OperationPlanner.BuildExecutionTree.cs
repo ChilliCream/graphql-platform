@@ -1,8 +1,11 @@
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Text;
+using HotChocolate.Buffers;
 using HotChocolate.Execution;
 using HotChocolate.Fusion.Execution.Nodes;
+using HotChocolate.Fusion.Execution.Results;
+using HotChocolate.Fusion.Policies;
 using HotChocolate.Fusion.Types;
 using HotChocolate.Fusion.Types.Metadata;
 using HotChocolate.Language;
@@ -30,6 +33,7 @@ public sealed partial class OperationPlanner
         int searchSpace,
         int expandedNodes,
         int nextNodeId,
+        PolicyPlanContext? policyContext,
         CancellationToken cancellationToken)
     {
         if (operation.IsIntrospectionOnly())
@@ -42,16 +46,52 @@ public sealed partial class OperationPlanner
 
             var nodes = ImmutableArray.Create<ExecutionNode>(introspectionNode);
 
-            return OperationPlan.Create(operation, nodes, nodes, [], [], searchSpace, expandedNodes);
+            var introspectionPlan = OperationPlan.Create(
+                operation,
+                nodes,
+                nodes,
+                deliveryGroups,
+                incrementalPlans,
+                PolicyPlan.Empty,
+                searchSpace,
+                expandedNodes);
+
+            AssignIncrementalPlanAnchors(introspectionPlan, nodes, incrementalPlans);
+
+            return introspectionPlan;
         }
 
         var ctx = new ExecutionPlanBuildContext(nextNodeId);
-        var hasVariables = operationDefinition.VariableDefinitions.Count > 0;
+        var marker = policyContext is null
+            ? null
+            : PolicyMarker.TryCreate(_schema, policyContext, operation);
 
-        planSteps = TransformPlanSteps(planSteps, operationDefinition);
+        planSteps = TransformPlanSteps(planSteps, operationDefinition, marker);
+
+        var hasVariables = operationDefinition.VariableDefinitions.Count > 0
+            || marker is { HasVariables: true };
+
+        if (policyContext is not null && marker is not null)
+        {
+            policyContext.AddRoot(marker);
+        }
+
         IndexDependencies(planSteps, ctx);
         BuildExecutionNodes(planSteps, ctx, _schema, hasVariables, cancellationToken);
-        MergeAndBatchOperations(ctx, _options.EnableRequestGrouping, _options.MergePolicy, _schema);
+        var splitForEntityReuse = _options.EnableEntityReuseSplitting
+            && operationDefinition.Operation is OperationType.Query
+            && deliveryGroups.IsDefaultOrEmpty
+            && incrementalPlans.IsDefaultOrEmpty;
+        var serialScopes = operationDefinition.Operation is OperationType.Mutation
+            ? CreateSerialScopes(planSteps, ctx)
+            : null;
+        MergeAndBatchOperations(
+            ctx,
+            _options.EnableRequestGrouping,
+            _options.MergePolicy,
+            splitForEntityReuse,
+            serialScopes,
+            _schema);
         WireExecutionDependencies(ctx);
 
         var rootNodes = planSteps
@@ -87,31 +127,57 @@ public sealed partial class OperationPlanner
             allNodes,
             deliveryGroups,
             incrementalPlans,
+            policyContext?.CreatePlan() ?? PolicyPlan.Empty,
             searchSpace,
             expandedNodes);
 
-        // Assign parent node ids and stable ids after the root plan and
-        // incremental plan nodes have been built. Nested incremental plans are
-        // associated with the plan that owns their parent delivery group.
-        if (!incrementalPlans.IsDefaultOrEmpty)
-        {
-            // Plan-time id: the parent id is known here because the root plan
-            // was just created above, and OperationPlan.Create's content hash
-            // does not include incremental plan ids.
-            for (var i = 0; i < incrementalPlans.Length; i++)
-            {
-                var incrementalPlan = incrementalPlans[i];
-                incrementalPlan.Id = $"{operationPlan.Id}#{i}";
-
-                var path = ResolveIncrementalPlanPath(incrementalPlan);
-                var parent = ResolveIncrementalPlanParent(incrementalPlan, incrementalPlans);
-                var owningNodes = parent is null ? allNodes : parent.AllNodes;
-                incrementalPlan.ParentNodeId = ResolveDeferParentNodeId(owningNodes, path)
-                    ?? throw ThrowHelper.IncrementalPlanParentNotFound(path);
-            }
-        }
+        AssignIncrementalPlanAnchors(operationPlan, allNodes, incrementalPlans);
 
         return operationPlan;
+    }
+
+    /// <summary>
+    /// Assigns the stable id and the parent node id of every incremental plan after the
+    /// root plan has been created. Nested incremental plans are associated with the plan
+    /// that owns their parent delivery group.
+    /// </summary>
+    private static void AssignIncrementalPlanAnchors(
+        OperationPlan operationPlan,
+        ImmutableArray<ExecutionNode> allNodes,
+        ImmutableArray<IncrementalPlan> incrementalPlans)
+    {
+        if (incrementalPlans.IsDefaultOrEmpty)
+        {
+            return;
+        }
+
+        // Plan-time id: the parent id is known here because the root plan
+        // was just created, and OperationPlan.Create's content hash
+        // does not include incremental plan ids.
+        for (var i = 0; i < incrementalPlans.Length; i++)
+        {
+            var incrementalPlan = incrementalPlans[i];
+            incrementalPlan.Id = $"{operationPlan.Id}#{i}";
+
+            var path = ResolveIncrementalPlanPath(incrementalPlan);
+            var parent = ResolveIncrementalPlanParent(incrementalPlan, incrementalPlans);
+            var owningNodes = parent is null ? allNodes : parent.AllNodes;
+
+            if (ResolveDeferParentNodeId(owningNodes, path) is { } parentNodeId)
+            {
+                incrementalPlan.ParentNodeId = parentNodeId;
+            }
+            else if (path.IsRoot && owningNodes.IsDefaultOrEmpty)
+            {
+                // The owning plan has no execution node, so the plan is anchored
+                // directly at the operation root and no node id applies.
+                incrementalPlan.ParentNodeId = IncrementalPlan.NoParentNodeId;
+            }
+            else
+            {
+                throw ThrowHelper.IncrementalPlanParentNotFound(path);
+            }
+        }
     }
 
     /// <summary>
@@ -188,6 +254,7 @@ public sealed partial class OperationPlanner
         var bestDepth = -1;
         int? fallbackMatch = null;
         var fallbackDepth = -1;
+        int? introspectionMatch = null;
 
         for (var i = 0; i < owningNodes.Length; i++)
         {
@@ -196,6 +263,12 @@ public sealed partial class OperationPlanner
 
             switch (owningNodes[i])
             {
+                case IntrospectionExecutionNode when deferPath.IsRoot:
+                    // Introspection results live in the root result object, so a root
+                    // defer can anchor there when no fetch node produces it.
+                    introspectionMatch ??= owningNodes[i].Id;
+                    continue;
+
                 case OperationExecutionNode op:
                     target = op.Target;
                     resultSelectionSet = op.ResultSelectionSet;
@@ -241,7 +314,7 @@ public sealed partial class OperationPlanner
             }
         }
 
-        return match ?? fallbackMatch;
+        return match ?? fallbackMatch ?? introspectionMatch;
     }
 
     /// <summary>
@@ -280,17 +353,204 @@ public sealed partial class OperationPlanner
         return true;
     }
 
+    /// <summary>
+    /// Counts the operation steps that remain after <see cref="TransformPlanSteps"/>, using
+    /// <see cref="TryTransformOperationStep"/> and <see cref="RemoveKeyOnlyLookupSteps"/>.
+    /// </summary>
+    private static int CountSurvivingOperationSteps(ImmutableList<PlanStep> planSteps)
+    {
+        var remaining = ImmutableList.CreateBuilder<PlanStep>();
+
+        foreach (var step in planSteps)
+        {
+            if (step is OperationPlanStep operationPlanStep)
+            {
+                if (TryTransformOperationStep(operationPlanStep, out var transformed))
+                {
+                    remaining.Add(transformed);
+                }
+            }
+            else
+            {
+                remaining.Add(step);
+            }
+        }
+
+        var count = 0;
+
+        foreach (var step in RemoveKeyOnlyLookupSteps(remaining.ToImmutable()))
+        {
+            if (step is OperationPlanStep)
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    private static bool IsEmptyOperation(OperationPlanStep step)
+    {
+        if (step.Definition.SelectionSet.Selections.Count == 0)
+        {
+            return true;
+        }
+
+        return step.Definition.SelectionSet.Selections is
+        [
+#pragma warning disable format
+            FieldNode
+            {
+                Alias: null,
+                Name.Value: IntrospectionFieldNames.TypeName,
+                Directives: [{ Name.Value: "fusion__empty" }]
+            }
+#pragma warning restore format
+        ];
+    }
+
+    private static OperationPlanStep RemoveEmptySelectionSets(OperationPlanStep step)
+    {
+        var updatedDefinition = RemoveEmptySelections(step.Definition);
+        return ReferenceEquals(updatedDefinition, step.Definition)
+            ? step
+            : step with { Definition = updatedDefinition };
+    }
+
+    /// <summary>
+    /// Applies the step-level transforms shared by <see cref="TransformPlanSteps"/> and
+    /// <see cref="CountSurvivingOperationSteps"/>. Returns <c>false</c> when the step has no
+    /// meaningful selections left and must be discarded.
+    /// </summary>
+    private static bool TryTransformOperationStep(
+        OperationPlanStep step,
+        out OperationPlanStep transformed)
+    {
+        // Requirement rewriting can leave behind empty child selection sets.
+        // We remove them here so later stages do not treat them as real selections.
+        step = RemoveEmptySelectionSets(step);
+
+        // Discard steps that have no meaningful selections left.
+        if (IsEmptyOperation(step))
+        {
+            transformed = step;
+            return false;
+        }
+
+        // When a @skip or @include directive gates every selection of the
+        // operation, we promote it to a node-level condition. This lets the
+        // executor skip the entire network call when the condition is not
+        // met, rather than sending a request that returns nothing.
+        // Directives that gate only some selections stay in the document and
+        // are evaluated by the source schema.
+        if (TryExtractCommonConditionsAndRewrite(step, out var updated))
+        {
+            step = updated;
+        }
+
+        // Strip @defer directives from subgraph operations. The gateway
+        // manages deferral itself and subgraphs should not see @defer.
+        transformed = StripDeferDirectivesFromStep(step);
+        return true;
+    }
+
+    private static OperationPlanStep StripDeferDirectivesFromStep(OperationPlanStep step)
+    {
+        var updated = StripDeferFromSelectionSet(step.Definition.SelectionSet);
+
+        if (ReferenceEquals(updated, step.Definition.SelectionSet))
+        {
+            return step;
+        }
+
+        return step with { Definition = step.Definition.WithSelectionSet(updated) };
+    }
+
+    private static SelectionSetNode StripDeferFromSelectionSet(SelectionSetNode selectionSet)
+    {
+        List<ISelectionNode>? rewritten = null;
+
+        for (var i = 0; i < selectionSet.Selections.Count; i++)
+        {
+            var selection = selectionSet.Selections[i];
+
+            if (selection is InlineFragmentNode inlineFragment)
+            {
+                var strippedDirectives = StripDeferDirective(inlineFragment.Directives);
+                var strippedInner = StripDeferFromSelectionSet(inlineFragment.SelectionSet);
+
+                if (!ReferenceEquals(strippedDirectives, inlineFragment.Directives)
+                    || !ReferenceEquals(strippedInner, inlineFragment.SelectionSet))
+                {
+                    rewritten ??= [.. selectionSet.Selections];
+                    rewritten[i] = inlineFragment
+                        .WithDirectives(strippedDirectives)
+                        .WithSelectionSet(strippedInner);
+                }
+            }
+            else if (selection is FieldNode { SelectionSet: not null } field)
+            {
+                var strippedInner = StripDeferFromSelectionSet(field.SelectionSet);
+
+                if (!ReferenceEquals(strippedInner, field.SelectionSet))
+                {
+                    rewritten ??= [.. selectionSet.Selections];
+                    rewritten[i] = field.WithSelectionSet(strippedInner);
+                }
+            }
+        }
+
+        return rewritten is null ? selectionSet : new SelectionSetNode(rewritten);
+    }
+
+    private static IReadOnlyList<DirectiveNode> StripDeferDirective(IReadOnlyList<DirectiveNode> directives)
+    {
+        for (var i = 0; i < directives.Count; i++)
+        {
+            if (directives[i].Name.Value.Equals(
+                DirectiveNames.Defer.Name,
+                StringComparison.Ordinal))
+            {
+                var result = new List<DirectiveNode>(directives.Count - 1);
+
+                for (var j = 0; j < directives.Count; j++)
+                {
+                    if (j != i)
+                    {
+                        result.Add(directives[j]);
+                    }
+                }
+
+                return result;
+            }
+        }
+
+        return directives;
+    }
+
     private static ImmutableList<PlanStep> TransformPlanSteps(
         ImmutableList<PlanStep> planSteps,
-        OperationDefinitionNode originalOperation)
+        OperationDefinitionNode originalOperation,
+        PolicyMarker? marker)
     {
-        var updatedPlanSteps = planSteps;
         var forwardVariableContext = new ForwardVariableRewriter.Context();
 
         foreach (var variableDef in originalOperation.VariableDefinitions)
         {
             forwardVariableContext.Variables[variableDef.Variable.Name.Value] = variableDef;
         }
+
+        if (marker is not null)
+        {
+            planSteps = marker.Mark(planSteps);
+
+            foreach (var variableDef in marker.GetVariableDefinitions())
+            {
+                forwardVariableContext.Variables[variableDef.Variable.Name.Value] = variableDef;
+            }
+        }
+
+        var updatedPlanSteps = planSteps;
 
         foreach (var step in planSteps)
         {
@@ -299,148 +559,20 @@ public sealed partial class OperationPlanner
                 continue;
             }
 
-            // Requirement rewriting can leave behind empty child selection sets.
-            // We remove them here so later stages do not treat them as real selections.
-            operationPlanStep = RemoveEmptySelectionSets(operationPlanStep);
-
-            if (!ReferenceEquals(step, operationPlanStep))
+            if (!TryTransformOperationStep(operationPlanStep, out var transformed))
             {
-                updatedPlanSteps = updatedPlanSteps.Replace(step, operationPlanStep);
-            }
-
-            // Discard steps that have no meaningful selections left.
-            if (IsEmptyOperation(operationPlanStep))
-            {
-                updatedPlanSteps = updatedPlanSteps.Remove(operationPlanStep);
+                updatedPlanSteps = updatedPlanSteps.Remove(step);
                 continue;
             }
-
-            // When a @skip or @include directive gates every selection of the
-            // operation, we promote it to a node-level condition. This lets the
-            // executor skip the entire network call when the condition is not
-            // met, rather than sending a request that returns nothing.
-            // Directives that gate only some selections stay in the document and
-            // are evaluated by the source schema.
-            if (TryExtractCommonConditionsAndRewrite(operationPlanStep, out var updated))
-            {
-                updatedPlanSteps = updatedPlanSteps.Replace(operationPlanStep, updated);
-                operationPlanStep = updated;
-            }
-
-            // Strip @defer directives from subgraph operations. The gateway
-            // manages deferral itself and subgraphs should not see @defer.
-            operationPlanStep = StripDeferDirectivesFromStep(operationPlanStep);
 
             // Attach variable definitions so the operation is syntactically valid
             // when sent to the downstream service.
             updatedPlanSteps = updatedPlanSteps.Replace(
-                operationPlanStep,
-                AddVariableDefinitions(operationPlanStep, forwardVariableContext));
+                step,
+                AddVariableDefinitions(transformed, forwardVariableContext));
         }
 
-        return updatedPlanSteps;
-
-        static bool IsEmptyOperation(OperationPlanStep step)
-        {
-            if (step.Definition.SelectionSet.Selections.Count == 0)
-            {
-                return true;
-            }
-
-            return step.Definition.SelectionSet.Selections is
-            [
-#pragma warning disable format
-                FieldNode
-                {
-                    Alias: null,
-                    Name.Value: IntrospectionFieldNames.TypeName,
-                    Directives: [{ Name.Value: "fusion__empty" }]
-                }
-#pragma warning restore format
-            ];
-        }
-
-        static OperationPlanStep RemoveEmptySelectionSets(OperationPlanStep step)
-        {
-            var updatedDefinition = RemoveEmptySelections(step.Definition);
-            return ReferenceEquals(updatedDefinition, step.Definition)
-                ? step
-                : step with { Definition = updatedDefinition };
-        }
-
-        static OperationPlanStep StripDeferDirectivesFromStep(OperationPlanStep step)
-        {
-            var updated = StripDeferFromSelectionSet(step.Definition.SelectionSet);
-
-            if (ReferenceEquals(updated, step.Definition.SelectionSet))
-            {
-                return step;
-            }
-
-            return step with { Definition = step.Definition.WithSelectionSet(updated) };
-        }
-
-        static SelectionSetNode StripDeferFromSelectionSet(SelectionSetNode selectionSet)
-        {
-            List<ISelectionNode>? rewritten = null;
-
-            for (var i = 0; i < selectionSet.Selections.Count; i++)
-            {
-                var selection = selectionSet.Selections[i];
-
-                if (selection is InlineFragmentNode inlineFragment)
-                {
-                    var strippedDirectives = StripDeferDirective(inlineFragment.Directives);
-                    var strippedInner = StripDeferFromSelectionSet(inlineFragment.SelectionSet);
-
-                    if (!ReferenceEquals(strippedDirectives, inlineFragment.Directives)
-                        || !ReferenceEquals(strippedInner, inlineFragment.SelectionSet))
-                    {
-                        rewritten ??= [.. selectionSet.Selections];
-                        rewritten[i] = inlineFragment
-                            .WithDirectives(strippedDirectives)
-                            .WithSelectionSet(strippedInner);
-                    }
-                }
-                else if (selection is FieldNode { SelectionSet: not null } field)
-                {
-                    var strippedInner = StripDeferFromSelectionSet(field.SelectionSet);
-
-                    if (!ReferenceEquals(strippedInner, field.SelectionSet))
-                    {
-                        rewritten ??= [.. selectionSet.Selections];
-                        rewritten[i] = field.WithSelectionSet(strippedInner);
-                    }
-                }
-            }
-
-            return rewritten is null ? selectionSet : new SelectionSetNode(rewritten);
-        }
-
-        static IReadOnlyList<DirectiveNode> StripDeferDirective(IReadOnlyList<DirectiveNode> directives)
-        {
-            for (var i = 0; i < directives.Count; i++)
-            {
-                if (directives[i].Name.Value.Equals(
-                    DirectiveNames.Defer.Name,
-                    StringComparison.Ordinal))
-                {
-                    var result = new List<DirectiveNode>(directives.Count - 1);
-
-                    for (var j = 0; j < directives.Count; j++)
-                    {
-                        if (j != i)
-                        {
-                            result.Add(directives[j]);
-                        }
-                    }
-
-                    return result;
-                }
-            }
-
-            return directives;
-        }
+        return RemoveKeyOnlyLookupSteps(updatedPlanSteps);
 
         static OperationPlanStep AddVariableDefinitions(
             OperationPlanStep step,
@@ -469,6 +601,121 @@ public sealed partial class OperationPlanner
             }
 
             return step;
+        }
+    }
+
+    /// <summary>
+    /// Removes lookup steps that select nothing but the entry key a step they depend on already
+    /// selects, and makes their dependents depend on the steps the removed step depended on.
+    /// </summary>
+    private static ImmutableList<PlanStep> RemoveKeyOnlyLookupSteps(ImmutableList<PlanStep> planSteps)
+    {
+        var removed = true;
+
+        while (removed)
+        {
+            removed = false;
+
+            for (var i = 0; i < planSteps.Count; i++)
+            {
+                if (planSteps[i] is not OperationPlanStep { Lookup: not null } candidate
+                    || !IsKeyOnlyLookup(candidate)
+                    || IsReferencedByNodeStep(planSteps, candidate.Id)
+                    || !TryGetKeyProducers(planSteps, candidate, out var producerIndexes))
+                {
+                    continue;
+                }
+
+                foreach (var producerIndex in producerIndexes)
+                {
+                    var producer = (OperationPlanStep)planSteps[producerIndex];
+
+                    planSteps = planSteps.SetItem(
+                        producerIndex,
+                        producer with
+                        {
+                            Dependents = producer.Dependents.Remove(candidate.Id).Union(candidate.Dependents)
+                        });
+                }
+
+                planSteps = planSteps.RemoveAt(i);
+                removed = true;
+                break;
+            }
+        }
+
+        return planSteps;
+
+        static bool IsKeyOnlyLookup(OperationPlanStep step)
+        {
+            return step.Definition.SelectionSet.Selections is
+                [FieldNode { Alias: null, SelectionSet: { } entrySelectionSet }]
+                && SyntaxComparer.BySyntax.Equals(entrySelectionSet, step.Lookup!.Requirements);
+        }
+
+        static bool IsReferencedByNodeStep(ImmutableList<PlanStep> planSteps, int stepId)
+        {
+            foreach (var step in planSteps)
+            {
+                if (step is not NodeFieldPlanStep nodeStep)
+                {
+                    continue;
+                }
+
+                if (nodeStep.FallbackQuery.Id == stepId)
+                {
+                    return true;
+                }
+
+                foreach (var branch in nodeStep.Branches.Values)
+                {
+                    if (branch.Id == stepId)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        static bool TryGetKeyProducers(
+            ImmutableList<PlanStep> planSteps,
+            OperationPlanStep candidate,
+            out List<int> producerIndexes)
+        {
+            producerIndexes = [];
+            var providesKey = false;
+
+            for (var i = 0; i < planSteps.Count; i++)
+            {
+                if (planSteps[i] is not OperationPlanStep producer
+                    || !producer.Dependents.Contains(candidate.Id))
+                {
+                    continue;
+                }
+
+                producerIndexes.Add(i);
+
+                if (producer.Target.IsParentOfOrSame(candidate.Target)
+                    && ContainsSelectionsAtPath(
+                        GetEntrySelectionSet(producer),
+                        candidate.Target.RelativeTo(producer.Target),
+                        candidate.Lookup!.Requirements))
+                {
+                    providesKey = true;
+                }
+            }
+
+            return providesKey;
+        }
+
+        static SelectionSetNode GetEntrySelectionSet(OperationPlanStep step)
+        {
+            return step.Lookup is not null
+                && step.Definition.SelectionSet.Selections is [FieldNode { SelectionSet: { } entrySelectionSet }]
+                    ? entrySelectionSet
+                    : step.Definition.SelectionSet;
         }
     }
 
@@ -707,6 +954,7 @@ public sealed partial class OperationPlanner
                 forwardedVariables,
                 resultSelectionSet,
                 operationStep.Conditions,
+                operationStep.ConditionAlternatives,
                 requiresFileUpload,
                 schema);
 
@@ -730,6 +978,7 @@ public sealed partial class OperationPlanner
             forwardedVariables,
             resultSelectionSet,
             operationStep.Conditions,
+            operationStep.ConditionAlternatives,
             requiresFileUpload);
 
         foreach (var parentDependency in operationStep.ParentDependencies)
@@ -779,14 +1028,87 @@ public sealed partial class OperationPlanner
         return node;
     }
 
+    /// <summary>
+    /// Maps every execution node of a mutation plan to the serial phase it runs in, which is the
+    /// position of the last root node it transitively depends on.
+    /// </summary>
+    private static Dictionary<int, int> CreateSerialScopes(
+        ImmutableList<PlanStep> planSteps,
+        ExecutionPlanBuildContext ctx)
+    {
+        var scopes = new Dictionary<int, int>(ctx.ExecutionNodes.Count);
+        var rootPosition = 0;
+
+        foreach (var step in planSteps)
+        {
+            if (ctx.ExecutionNodes.ContainsKey(step.Id) && !ctx.DependenciesByStepId.ContainsKey(step.Id))
+            {
+                scopes[step.Id] = rootPosition++;
+            }
+        }
+
+        // A node runs after all of its dependencies, so visiting nodes by dependency depth
+        // resolves the scope of every dependency before the scope of its dependents.
+        var depthLookup = new Dictionary<int, int>();
+        var recursionStack = new HashSet<int>();
+
+        foreach (var nodeId in ctx.ExecutionNodes.Keys)
+        {
+            GetDependencyDepth(nodeId, ctx.DependenciesByStepId, depthLookup, recursionStack);
+        }
+
+        foreach (var (nodeId, _) in depthLookup.OrderBy(t => t.Value))
+        {
+            if (scopes.ContainsKey(nodeId))
+            {
+                continue;
+            }
+
+            var scope = 0;
+
+            if (ctx.DependenciesByStepId.TryGetValue(nodeId, out var dependencies))
+            {
+                foreach (var dependency in dependencies)
+                {
+                    if (scopes.TryGetValue(dependency, out var dependencyScope))
+                    {
+                        scope = Math.Max(scope, dependencyScope);
+                    }
+                }
+            }
+
+            scopes[nodeId] = scope;
+        }
+
+        return scopes;
+    }
+
+    private static int GetSerialScope(Dictionary<int, int>? serialScopes, int nodeId)
+        => serialScopes is not null && serialScopes.TryGetValue(nodeId, out var scope) ? scope : 0;
+
     private static void MergeAndBatchOperations(
         ExecutionPlanBuildContext ctx,
         bool enableRequestGrouping,
         OperationMergePolicy mergePolicy,
+        bool splitForEntityReuse,
+        Dictionary<int, int>? serialScopes,
         FusionSchemaDefinition schema)
     {
         var nodeFieldBoundCache = new Dictionary<int, bool>();
-        var mergeResults = MergeStructurallyIdenticalOperations(ctx, nodeFieldBoundCache, mergePolicy);
+        var mergeResults = MergeStructurallyIdenticalOperations(
+            ctx,
+            nodeFieldBoundCache,
+            mergePolicy,
+            splitForEntityReuse,
+            serialScopes,
+            schema);
+        var apolloMergeResults = MergeStructurallyIdenticalApolloLookups(
+            ctx,
+            nodeFieldBoundCache,
+            mergePolicy,
+            splitForEntityReuse,
+            serialScopes,
+            schema);
 
         // Capture each node's dependency identifiers now, because the batching
         // step below will rewrite the dependency lookup as it merges nodes.
@@ -798,10 +1120,16 @@ public sealed partial class OperationPlanner
         }
 
         var perOperationDependencies = GroupBySchemaAndDepthIntoBatches(
-            ctx, nodeFieldBoundCache, mergeResults, originalDependencies, enableRequestGrouping);
+            ctx, nodeFieldBoundCache, mergeResults, originalDependencies, enableRequestGrouping, serialScopes);
 
         foreach (var (batchNode, memberDependencies) in GroupApolloLookupsIntoBatches(
-            ctx, nodeFieldBoundCache, originalDependencies, enableRequestGrouping, schema))
+            ctx,
+            nodeFieldBoundCache,
+            apolloMergeResults,
+            originalDependencies,
+            enableRequestGrouping,
+            serialScopes,
+            schema))
         {
             perOperationDependencies.Add(batchNode, memberDependencies);
         }
@@ -814,12 +1142,24 @@ public sealed partial class OperationPlanner
     /// Finds query operations that are structurally identical and merges
     /// them into a single <see cref="BatchOperationDefinition"/>. This
     /// reduces the number of network requests the executor has to send.
+    /// When <paramref name="splitForEntityReuse"/> is set, identical lookups at
+    /// different dependency depths stay apart and each deeper lookup depends on
+    /// the next shallower one, so that entity reuse can serve it.
+    /// Operations in different <paramref name="serialScopes"/> are never merged.
     /// </summary>
     private static Dictionary<int, MergeResult> MergeStructurallyIdenticalOperations(
         ExecutionPlanBuildContext ctx,
         Dictionary<int, bool> nodeFieldBoundCache,
-        OperationMergePolicy mergePolicy)
+        OperationMergePolicy mergePolicy,
+        bool splitForEntityReuse,
+        Dictionary<int, int>? serialScopes,
+        FusionSchemaDefinition schema)
     {
+        if (mergePolicy is OperationMergePolicy.None)
+        {
+            return [];
+        }
+
         var candidates = new Dictionary<string, List<OperationExecutionNode>>(StringComparer.Ordinal);
 
         foreach (var node in ctx.ExecutionNodes.Values.OfType<OperationExecutionNode>())
@@ -834,7 +1174,9 @@ public sealed partial class OperationPlanner
                 continue;
             }
 
-            var signature = ComputeCanonicalSignature(node);
+            var signature = serialScopes is null
+                ? ComputeCanonicalSignature(node)
+                : $"{GetSerialScope(serialScopes, node.Id)}|{ComputeCanonicalSignature(node)}";
 
             if (!candidates.TryGetValue(signature, out var list))
             {
@@ -854,33 +1196,394 @@ public sealed partial class OperationPlanner
                 continue;
             }
 
+            if (splitForEntityReuse && IsReusableLookup(equivalentNodes[0], schema))
+            {
+                List<int> shallowerIds = [];
+
+                foreach (var level in GroupByDependencyDepth(equivalentNodes, ctx.DependenciesByStepId))
+                {
+                    List<int> levelIds = [];
+
+                    foreach (var group in PartitionIntoMergeableGroups(
+                        level, ctx.DependenciesByStepId, mergePolicy))
+                    {
+                        levelIds.Add(MergeGroup(ctx, group, mergeResults));
+                    }
+
+                    foreach (var levelId in levelIds)
+                    {
+                        foreach (var shallowerId in shallowerIds)
+                        {
+                            AddDependency(ctx, levelId, shallowerId);
+                        }
+                    }
+
+                    shallowerIds = levelIds;
+                }
+
+                continue;
+            }
+
             foreach (var group in PartitionIntoMergeableGroups(
                 equivalentNodes, ctx.DependenciesByStepId, mergePolicy))
             {
-                if (group.Count <= 1)
-                {
-                    continue;
-                }
-
-                group.Sort((a, b) => a.Id.CompareTo(b.Id));
-
-                var primary = group[0];
-                var (canonicalOp, canonicalRequirements) = CanonicalizeOperation(primary);
-                var targets = new SelectionPath[group.Count];
-
-                for (var i = 0; i < group.Count; i++)
-                {
-                    targets[i] = group[i].Target;
-                }
-
-                mergeResults[primary.Id] = new MergeResult(
-                    targets, canonicalOp, canonicalRequirements, primary);
-
-                AbsorbMergedNodes(ctx, primary.Id, group);
+                MergeGroup(ctx, group, mergeResults);
             }
         }
 
         return mergeResults;
+    }
+
+    /// <summary>
+    /// Merges Apollo Federation entity lookups that are structurally identical and share
+    /// a source schema into one lookup with a target per merged node, subject to the merge policy.
+    /// Cross-depth merges require the shallower lookup to have no dependents and the deeper
+    /// lookup to already wait for all of its dependencies. Lookups in different
+    /// <paramref name="serialScopes"/> are never merged. When <paramref name="splitForEntityReuse"/>
+    /// is set, reusable lookups at different dependency depths stay apart and each deeper
+    /// lookup runs after the next shallower one, so that entity reuse can serve it.
+    /// </summary>
+    private static Dictionary<int, ApolloOperationExecutionNode[]> MergeStructurallyIdenticalApolloLookups(
+        ExecutionPlanBuildContext ctx,
+        Dictionary<int, bool> nodeFieldBoundCache,
+        OperationMergePolicy mergePolicy,
+        bool splitForEntityReuse,
+        Dictionary<int, int>? serialScopes,
+        FusionSchemaDefinition schema)
+    {
+        if (mergePolicy is OperationMergePolicy.None)
+        {
+            return [];
+        }
+
+        var mergeResults = new Dictionary<int, ApolloOperationExecutionNode[]>();
+
+        var lookupNodes = ctx.ExecutionNodes.Values
+            .OfType<ApolloOperationExecutionNode>()
+            .Where(n => n.Operation.Type == OperationType.Query)
+            .Where(n => !IsNodeFieldBound(n.Id, ctx, nodeFieldBoundCache))
+            .ToList();
+
+        if (lookupNodes.Count < 2)
+        {
+            return mergeResults;
+        }
+
+        var depthLookup = new Dictionary<int, int>();
+        var recursionStack = new HashSet<int>();
+
+        foreach (var node in lookupNodes)
+        {
+            GetDependencyDepth(node.Id, ctx.DependenciesByStepId, depthLookup, recursionStack);
+        }
+
+        var groupsBySignature = new Dictionary<string, List<ApolloLookupGroup>>(StringComparer.Ordinal);
+
+        foreach (var node in lookupNodes)
+        {
+            var depth = depthLookup.TryGetValue(node.Id, out var d) ? d : 0;
+            var signature = serialScopes is null
+                ? ComputeApolloCanonicalSignature(ctx, node)
+                : $"{GetSerialScope(serialScopes, node.Id)}|{ComputeApolloCanonicalSignature(ctx, node)}";
+
+            if (!groupsBySignature.TryGetValue(signature, out var groups))
+            {
+                groups = [];
+                groupsBySignature[signature] = groups;
+            }
+
+            var group = groups.Find(g => g.Depth == depth);
+
+            if (group is null)
+            {
+                group = new ApolloLookupGroup(depth);
+                groups.Add(group);
+            }
+
+            group.Nodes.Add(node);
+        }
+
+        foreach (var groups in groupsBySignature.Values)
+        {
+            foreach (var group in groups)
+            {
+                if (group.Nodes.Count > 1)
+                {
+                    group.Nodes.Sort((a, b) => a.Id.CompareTo(b.Id));
+                    AbsorbMergedNodes(ctx, group.Nodes[0].Id, group.Nodes);
+                }
+            }
+        }
+
+        // Folding runs after all same-depth merges, so the dependency graph
+        // it inspects already references the merged lookups.
+        foreach (var groups in groupsBySignature.Values)
+        {
+            if (groups.Count > 1
+                && splitForEntityReuse
+                && IsReusableApolloLookup(groups[0].Nodes[0], schema))
+            {
+                groups.Sort((a, b) => a.Depth.CompareTo(b.Depth));
+
+                for (var i = 1; i < groups.Count; i++)
+                {
+                    AddDependency(ctx, groups[i].Nodes[0].Id, groups[i - 1].Nodes[0].Id);
+                }
+            }
+            else if (groups.Count > 1 && mergePolicy is not OperationMergePolicy.Conservative)
+            {
+                FoldLeafApolloLookupGroups(ctx, groups, mergePolicy);
+            }
+
+            foreach (var group in groups)
+            {
+                if (group.Nodes.Count > 1)
+                {
+                    mergeResults[group.Nodes[0].Id] = [.. group.Nodes];
+                }
+            }
+        }
+
+        return mergeResults;
+    }
+
+    /// <summary>
+    /// Folds every group in <paramref name="groups"/> that no node depends on into the nearest
+    /// deeper group whose transitive dependencies contain all direct dependencies of the folded
+    /// group. Folded groups are removed from <paramref name="groups"/>.
+    /// </summary>
+    private static void FoldLeafApolloLookupGroups(
+        ExecutionPlanBuildContext ctx,
+        List<ApolloLookupGroup> groups,
+        OperationMergePolicy mergePolicy)
+    {
+        groups.Sort((a, b) => a.Depth.CompareTo(b.Depth));
+
+        var visited = new HashSet<int>();
+        var i = 0;
+
+        while (i < groups.Count - 1)
+        {
+            var leaf = groups[i];
+            var leafPrimary = leaf.Nodes[0];
+            ApolloLookupGroup? target = null;
+
+            if (!HasDependents(ctx.DependenciesByStepId, leafPrimary.Id))
+            {
+                for (var j = i + 1; j < groups.Count; j++)
+                {
+                    if (mergePolicy is OperationMergePolicy.Balanced
+                        && groups[j].Depth - leaf.MinDepth > 1)
+                    {
+                        break;
+                    }
+
+                    if (AreTransitiveDependencies(
+                        ctx.DependenciesByStepId,
+                        leafPrimary.Id,
+                        groups[j].Nodes[0].Id,
+                        visited))
+                    {
+                        target = groups[j];
+                        break;
+                    }
+                }
+            }
+
+            if (target is null)
+            {
+                i++;
+                continue;
+            }
+
+            var targetPrimary = target.Nodes[0];
+
+            if (leafPrimary.Id < targetPrimary.Id)
+            {
+                AbsorbMergedNodes(ctx, leafPrimary.Id, [leafPrimary, targetPrimary]);
+            }
+            else
+            {
+                AbsorbMergedNodes(ctx, targetPrimary.Id, [targetPrimary, leafPrimary]);
+            }
+
+            target.MinDepth = Math.Min(target.MinDepth, leaf.MinDepth);
+            target.Nodes.AddRange(leaf.Nodes);
+            target.Nodes.Sort((a, b) => a.Id.CompareTo(b.Id));
+            groups.RemoveAt(i);
+        }
+    }
+
+    private static bool HasDependents(Dictionary<int, HashSet<int>> dependenciesByStepId, int nodeId)
+    {
+        foreach (var dependencies in dependenciesByStepId.Values)
+        {
+            if (dependencies.Contains(nodeId))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Checks whether every direct dependency of <paramref name="nodeId"/> is also a
+    /// transitive dependency of <paramref name="otherNodeId"/>.
+    /// </summary>
+    private static bool AreTransitiveDependencies(
+        Dictionary<int, HashSet<int>> dependenciesByStepId,
+        int nodeId,
+        int otherNodeId,
+        HashSet<int> visited)
+    {
+        if (!dependenciesByStepId.TryGetValue(nodeId, out var dependencies))
+        {
+            return true;
+        }
+
+        foreach (var dependency in dependencies)
+        {
+            visited.Clear();
+
+            if (!IsTransitivelyReachable(otherNodeId, dependency, dependenciesByStepId, visited))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Merges a group of structurally identical operations into its primary node
+    /// and returns the id of the node that represents the group.
+    /// </summary>
+    private static int MergeGroup(
+        ExecutionPlanBuildContext ctx,
+        List<OperationExecutionNode> group,
+        Dictionary<int, MergeResult> mergeResults)
+    {
+        if (group.Count <= 1)
+        {
+            return group[0].Id;
+        }
+
+        group.Sort((a, b) => a.Id.CompareTo(b.Id));
+
+        var primary = group[0];
+        var (canonicalOp, canonicalRequirements) = CanonicalizeOperation(primary);
+        var targets = new SelectionPath[group.Count];
+
+        for (var i = 0; i < group.Count; i++)
+        {
+            targets[i] = group[i].Target;
+        }
+
+        mergeResults[primary.Id] = new MergeResult(
+            targets, canonicalOp, canonicalRequirements, primary);
+
+        AbsorbMergedNodes(ctx, primary.Id, group);
+
+        return primary.Id;
+    }
+
+    private static bool IsReusableLookup(OperationExecutionNode node, FusionSchemaDefinition schema)
+        => IsReusableLookup(
+            node.LookupTypeName,
+            node.ResultSelectionSet,
+            node.Requirements,
+            node.ForwardedVariables.Length,
+            node.Conditions.Length + node.ConditionAlternatives.Length,
+            schema);
+
+    private static bool IsReusableApolloLookup(ApolloOperationExecutionNode node, FusionSchemaDefinition schema)
+        => IsReusableLookup(
+                node.Lookup.EntityTypeName,
+                node.ResultSelectionSet,
+                node.Requirements,
+                node.ForwardedVariables.Length,
+                node.Conditions.Length + node.ConditionAlternatives.Length,
+                schema)
+            && EntityReuseCandidateMap.TryGetReusableFields(
+                node.ResultSelectionSet,
+                node.Requirements,
+                node.ForwardedVariables.Length,
+                node.Conditions.Length + node.ConditionAlternatives.Length,
+                out _,
+                out var requirementFields)
+            && EntityReuseCandidateMap.IsFlatRepresentationShape(node.Lookup.RepresentationShape, requirementFields);
+
+    private static bool IsReusableLookup(
+        string? lookupTypeName,
+        ResultSelectionSet resultSelectionSet,
+        ReadOnlySpan<OperationRequirement> requirements,
+        int forwardedVariableCount,
+        int conditionCount,
+        FusionSchemaDefinition schema)
+    {
+        if (lookupTypeName is null
+            || !schema.Types.TryGetType<FusionComplexTypeDefinition>(lookupTypeName, out var lookupType)
+            || !EntityReuseCandidateMap.TryGetReusableFields(
+                resultSelectionSet,
+                requirements,
+                forwardedVariableCount,
+                conditionCount,
+                out var responseNames,
+                out _))
+        {
+            return false;
+        }
+
+        // Entity reuse only takes leaf values.
+        foreach (var responseName in responseNames)
+        {
+            if (!lookupType.Fields.TryGetField(responseName, out var field)
+                || !field.Type.NamedType().IsLeafType())
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Groups nodes by their dependency depth, ordered from the shallowest to the deepest level.
+    /// </summary>
+    private static List<List<OperationExecutionNode>> GroupByDependencyDepth(
+        List<OperationExecutionNode> nodes,
+        Dictionary<int, HashSet<int>> dependenciesByStepId)
+    {
+        var depthLookup = new Dictionary<int, int>();
+        var recursionStack = new HashSet<int>();
+        var levels = new SortedDictionary<int, List<OperationExecutionNode>>();
+
+        foreach (var node in nodes)
+        {
+            var depth = GetDependencyDepth(node.Id, dependenciesByStepId, depthLookup, recursionStack);
+
+            if (!levels.TryGetValue(depth, out var level))
+            {
+                level = [];
+                levels[depth] = level;
+            }
+
+            level.Add(node);
+        }
+
+        return [.. levels.Values];
+    }
+
+    private static void AddDependency(ExecutionPlanBuildContext ctx, int nodeId, int dependencyId)
+    {
+        if (!ctx.DependenciesByStepId.TryGetValue(nodeId, out var dependencies))
+        {
+            dependencies = [];
+            ctx.DependenciesByStepId[nodeId] = dependencies;
+        }
+
+        dependencies.Add(dependencyId);
     }
 
     /// <summary>
@@ -890,7 +1593,7 @@ public sealed partial class OperationPlanner
     private static void AbsorbMergedNodes(
         ExecutionPlanBuildContext ctx,
         int primaryId,
-        List<OperationExecutionNode> group)
+        IReadOnlyList<ExecutionNode> group)
     {
         var absorbedIds = new HashSet<int>(group.Count - 1);
 
@@ -934,13 +1637,15 @@ public sealed partial class OperationPlanner
     /// batch execution nodes. Nodes at the same depth targeting the same
     /// source schema are independent of each other, so the executor can
     /// send them together in a single batched network request.
+    /// Nodes in different <paramref name="serialScopes"/> are never batched.
     /// </summary>
     private static Dictionary<ExecutionNode, Dictionary<int, int[]>> GroupBySchemaAndDepthIntoBatches(
         ExecutionPlanBuildContext ctx,
         Dictionary<int, bool> nodeFieldBoundCache,
         Dictionary<int, MergeResult> mergeResults,
         Dictionary<int, int[]> originalDependencies,
-        bool enableRequestGrouping)
+        bool enableRequestGrouping,
+        Dictionary<int, int>? serialScopes)
     {
         var consumedMergeIds = new HashSet<int>();
         var perOperationDependencies = new Dictionary<ExecutionNode, Dictionary<int, int[]>>();
@@ -964,13 +1669,13 @@ public sealed partial class OperationPlanner
             GetDependencyDepth(node.Id, ctx.DependenciesByStepId, depthLookup, recursionStack);
         }
 
-        var batchGroups = new Dictionary<(string schema, int depth), List<OperationExecutionNode>>();
+        var batchGroups = new Dictionary<(string schema, int depth, int scope), List<OperationExecutionNode>>();
 
         foreach (var node in queryNodes)
         {
             var schemaKey = node.SchemaName ?? DynamicSchemaNameMarker;
             var depth = depthLookup.TryGetValue(node.Id, out var d) ? d : 0;
-            var key = (schemaKey, depth);
+            var key = (schemaKey, depth, GetSerialScope(serialScopes, node.Id));
 
             if (!batchGroups.TryGetValue(key, out var group))
             {
@@ -1048,25 +1753,24 @@ public sealed partial class OperationPlanner
     /// dependency depth into batch execution nodes. Lookups at the same depth
     /// targeting the same source schema are independent of each other, so the
     /// executor can send them together in a single batched network request.
+    /// Lookups in different <paramref name="serialScopes"/> are never batched.
     /// </summary>
     private static Dictionary<ExecutionNode, Dictionary<int, int[]>> GroupApolloLookupsIntoBatches(
         ExecutionPlanBuildContext ctx,
         Dictionary<int, bool> nodeFieldBoundCache,
+        Dictionary<int, ApolloOperationExecutionNode[]> mergeResults,
         Dictionary<int, int[]> originalDependencies,
         bool enableRequestGrouping,
+        Dictionary<int, int>? serialScopes,
         FusionSchemaDefinition schema)
     {
         var perOperationDependencies = new Dictionary<ExecutionNode, Dictionary<int, int[]>>();
-
-        if (!enableRequestGrouping)
-        {
-            return perOperationDependencies;
-        }
 
         var lookupNodes = ctx.ExecutionNodes.Values
             .OfType<ApolloOperationExecutionNode>()
             .Where(n => n.Operation.Type == OperationType.Query)
             .Where(n => !IsNodeFieldBound(n.Id, ctx, nodeFieldBoundCache))
+            .Where(n => enableRequestGrouping || mergeResults.ContainsKey(n.Id))
             .ToList();
 
         var depthLookup = new Dictionary<int, int>();
@@ -1077,14 +1781,19 @@ public sealed partial class OperationPlanner
             GetDependencyDepth(node.Id, ctx.DependenciesByStepId, depthLookup, recursionStack);
         }
 
-        var batchGroups = new Dictionary<(string schema, int depth), List<ApolloOperationExecutionNode>>();
+        var batchGroups =
+            new Dictionary<(string schema, int depth, int scope, int operationId), List<ApolloOperationExecutionNode>>();
 
         foreach (var node in lookupNodes)
         {
             // Apollo lookup nodes always carry a concrete schema name because
             // the routing in CreateOperationExecutionNode rejects dynamic ones.
             var depth = depthLookup.TryGetValue(node.Id, out var d) ? d : 0;
-            var key = (node.SchemaName!, depth);
+            var key = (
+                node.SchemaName,
+                depth,
+                GetSerialScope(serialScopes, node.Id),
+                enableRequestGrouping ? 0 : node.Id);
 
             if (!batchGroups.TryGetValue(key, out var group))
             {
@@ -1108,16 +1817,21 @@ public sealed partial class OperationPlanner
             .OrderBy(t => t.Key.depth)
             .ThenBy(t => t.Value[0].Id))
         {
-            if (groupMembers.Count <= 1)
+            // A merged lookup runs through the batch node even when it is alone,
+            // because only the batch node executes multi-target lookups.
+            if (groupMembers.Count <= 1 && !mergeResults.ContainsKey(groupMembers[0].Id))
             {
                 continue;
             }
 
-            var operations = new SingleOperationDefinition[groupMembers.Count];
+            var operations = new OperationDefinition[groupMembers.Count];
 
             for (var i = 0; i < groupMembers.Count; i++)
             {
-                operations[i] = CreateApolloSingleOperationDefinition(ctx, groupMembers[i]);
+                var member = groupMembers[i];
+                operations[i] = mergeResults.TryGetValue(member.Id, out var mergedNodes)
+                    ? CreateApolloBatchOperationDefinition(ctx, mergedNodes)
+                    : CreateApolloSingleOperationDefinition(ctx, member);
             }
 
             var batchNodeId = ctx.NextId();
@@ -1206,7 +1920,9 @@ public sealed partial class OperationPlanner
             }
         }
 
-        foreach (var (_, memberDependencies) in perOperationDependencies)
+        var apolloDefinitions = IndexApolloDefinitions(ctx.ExecutionNodes.Values);
+
+        foreach (var (batchNode, memberDependencies) in perOperationDependencies)
         {
             foreach (var (operationId, dependencyIds) in memberDependencies)
             {
@@ -1217,7 +1933,23 @@ public sealed partial class OperationPlanner
                     {
                         if (planNodeById.TryGetValue(dependencyId, out var dependencyNode))
                         {
-                            operationDefinition.AddDependency(dependencyNode);
+                            if ((batchNode is OperationBatchExecutionNode
+                                    && IsEntityReuseOrderingDependency(operationDefinition, dependencyNode))
+                                || (batchNode is ApolloOperationBatchExecutionNode apolloBatch
+                                    && apolloDefinitions.TryGetValue(operationDefinition.Id, out var location)
+                                    && ReferenceEquals(location.Batch, apolloBatch)
+                                    && IsEntityReuseOrderingDependency(
+                                        apolloBatch,
+                                        location.Index,
+                                        dependencyNode,
+                                        apolloDefinitions)))
+                            {
+                                operationDefinition.AddOptionalDependency(dependencyNode);
+                            }
+                            else
+                            {
+                                operationDefinition.AddDependency(dependencyNode);
+                            }
                         }
                     }
                 }
@@ -1297,6 +2029,7 @@ public sealed partial class OperationPlanner
             primary.ForwardedVariables.ToArray(),
             primary.ResultSelectionSet,
             primary.Conditions.ToArray(),
+            primary.ConditionAlternatives.ToArray(),
             primary.RequiresFileUpload);
 
         foreach (var parentDependency in primary.BufferedParentDependencies)
@@ -1320,6 +2053,7 @@ public sealed partial class OperationPlanner
             member.ForwardedVariables.ToArray(),
             member.ResultSelectionSet,
             member.Conditions.ToArray(),
+            member.ConditionAlternatives.ToArray(),
             member.RequiresFileUpload);
 
         foreach (var parentDependency in member.BufferedParentDependencies)
@@ -1336,8 +2070,7 @@ public sealed partial class OperationPlanner
     {
         if (!ctx.ApolloLookupOperationsByStepId.TryGetValue(member.Id, out var lookupOperation))
         {
-            throw new InvalidOperationException(
-                $"The original Apollo lookup operation for execution step {member.Id} is missing.");
+            throw ThrowHelper.ApolloLookupOperationMissing(member.Id);
         }
 
         var definition = new SingleOperationDefinition(
@@ -1351,11 +2084,60 @@ public sealed partial class OperationPlanner
             member.ForwardedVariables.ToArray(),
             member.ResultSelectionSet,
             member.Conditions.ToArray(),
+            member.ConditionAlternatives.ToArray(),
             member.RequiresFileUpload);
 
         foreach (var parentDependency in member.BufferedParentDependencies)
         {
             definition.AddParentDependency(parentDependency);
+        }
+
+        return definition;
+    }
+
+    private static BatchOperationDefinition CreateApolloBatchOperationDefinition(
+        ExecutionPlanBuildContext ctx,
+        ApolloOperationExecutionNode[] mergedNodes)
+    {
+        var primary = mergedNodes[0];
+
+        if (!ctx.ApolloLookupOperationsByStepId.TryGetValue(primary.Id, out var lookupOperation))
+        {
+            throw ThrowHelper.ApolloLookupOperationMissing(primary.Id);
+        }
+
+        var targets = new SelectionPath[mergedNodes.Length];
+
+        for (var i = 0; i < mergedNodes.Length; i++)
+        {
+            targets[i] = mergedNodes[i].Target;
+        }
+
+        var definition = new BatchOperationDefinition(
+            primary.Id,
+            lookupOperation,
+            lookupTypeName: null,
+            primary.SchemaName,
+            targets,
+            primary.Source,
+            primary.Requirements.ToArray(),
+            primary.ForwardedVariables.ToArray(),
+            primary.ResultSelectionSet,
+            primary.Conditions.ToArray(),
+            primary.ConditionAlternatives.ToArray(),
+            primary.RequiresFileUpload);
+
+        var parentDependencies = new HashSet<int>();
+
+        foreach (var mergedNode in mergedNodes)
+        {
+            foreach (var parentDependency in mergedNode.BufferedParentDependencies)
+            {
+                if (parentDependencies.Add(parentDependency))
+                {
+                    definition.AddParentDependency(parentDependency);
+                }
+            }
         }
 
         return definition;
@@ -1491,7 +2273,8 @@ public sealed partial class OperationPlanner
             {
                 WireBatchNodeDependencies(
                     apolloBatchEntry,
-                    apolloBatchEntry.Operations.Length > 1,
+                    apolloBatchEntry.Operations.Length > 1
+                        || apolloBatchEntry.Operations[0] is BatchOperationDefinition,
                     stepDependencies,
                     executionNodeById);
                 continue;
@@ -1513,7 +2296,15 @@ public sealed partial class OperationPlanner
                 }
 
                 childEntry.AddDependent(entry);
-                entry.AddDependency(childEntry);
+
+                if (IsEntityReuseOrderingDependency(entry, childEntry))
+                {
+                    entry.AddOptionalDependency(childEntry);
+                }
+                else
+                {
+                    entry.AddDependency(childEntry);
+                }
             }
         }
     }
@@ -1725,25 +2516,426 @@ public sealed partial class OperationPlanner
     }
 
     private static string ComputeCanonicalSignature(OperationExecutionNode node)
+        => ComputeCanonicalSignature(
+            node.SchemaName,
+            node.Source,
+            node.Target,
+            node.OperationDocument,
+            node.Requirements,
+            node.Conditions,
+            node.ConditionAlternatives);
+
+    private static string ComputeCanonicalSignature(
+        string? schemaName,
+        SelectionPath source,
+        SelectionPath target,
+        Utf8OperationDocument document,
+        ReadOnlySpan<OperationRequirement> requirements,
+        ReadOnlySpan<ExecutionNodeCondition> conditions,
+        ReadOnlySpan<ExecutionNodeCondition[]> conditionAlternatives)
     {
+        var replacements = BuildPrefixReplacements(requirements);
+        var bodyText = FormatCanonicalSelectionSet(document, replacements);
+        var formattedConditions = FormatCanonicalConditions(conditions);
+        var formattedAlternatives = FormatCanonicalConditionAlternatives(conditionAlternatives);
+        var contextRoots = FormatCanonicalContextRoots(requirements, target, replacements);
+
+        return $"{schemaName}|{source}|{formattedConditions}|{formattedAlternatives}|{bodyText}{contextRoots}";
+    }
+
+    /// <summary>
+    /// Formats the context roots of the requirements together with their distance in field
+    /// segments to <paramref name="target"/>, or returns an empty string when no requirement has
+    /// context roots.
+    /// </summary>
+    private static string FormatCanonicalContextRoots(
+        ReadOnlySpan<OperationRequirement> requirements,
+        SelectionPath target,
+        ReadOnlySpan<(byte[] Original, byte[] Canonical)> replacements)
+    {
+        List<string>? entries = null;
+        var targetDepth = -1;
+
+        foreach (var requirement in requirements)
+        {
+            if (requirement.ContextRoots.IsDefaultOrEmpty)
+            {
+                continue;
+            }
+
+            if (targetDepth < 0)
+            {
+                targetDepth = CountFieldSegments(target);
+            }
+
+            var key = ApplyPrefixReplacements(requirement.Key, replacements);
+
+            foreach (var contextRoot in requirement.ContextRoots)
+            {
+                var distance = targetDepth - CountFieldSegments(contextRoot.Path);
+                var typeNames = string.Join(",", contextRoot.TypeNames.Order(StringComparer.Ordinal));
+
+                (entries ??= []).Add(
+                    $"{key}:{contextRoot.Name}:{contextRoot.Path}:{typeNames}:{distance}");
+            }
+        }
+
+        if (entries is null)
+        {
+            return string.Empty;
+        }
+
+        entries.Sort(StringComparer.Ordinal);
+        return $"|{string.Join(",", entries)}";
+    }
+
+    private static int CountFieldSegments(SelectionPath path)
+    {
+        var count = 0;
+
+        for (var i = 0; i < path.Length; i++)
+        {
+            if (path[i].Kind is SelectionPathSegmentKind.Field)
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    /// <summary>
+    /// Determines whether <paramref name="dependent"/> runs after <paramref name="dependency"/>
+    /// only so that entity reuse can serve it. That is the case when the dependency is, or
+    /// contains, the same lookup that only selects leaf fields, so it cannot supply any data
+    /// the dependent needs.
+    /// </summary>
+    internal static bool IsEntityReuseOrderingDependency(
+        IOperationPlanNode dependent,
+        IOperationPlanNode dependency)
+    {
+        if (dependency is OperationBatchExecutionNode batch)
+        {
+            foreach (var operation in batch.Operations)
+            {
+                if (IsEntityReuseOrderingDependency(dependent, operation))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        if (dependent is ApolloOperationExecutionNode apolloDependent)
+        {
+            return IsApolloEntityReuseOrderingDependency(
+                ApolloLookupSignatureSource.From(apolloDependent),
+                dependency);
+        }
+
+        if (dependency is ApolloOperationExecutionNode or ApolloOperationBatchExecutionNode)
+        {
+            return false;
+        }
+
+        return TryGetLookupKey(dependent, out var schemaName, out var lookupTypeName)
+            && TryGetLookupKey(dependency, out var dependencySchemaName, out var dependencyLookupTypeName)
+            && string.Equals(schemaName, dependencySchemaName, StringComparison.Ordinal)
+            && string.Equals(lookupTypeName, dependencyLookupTypeName, StringComparison.Ordinal)
+            && SelectsOnlyReusableFields(dependent)
+            && ComputeLookupSignature(dependent).Equals(ComputeLookupSignature(dependency), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Determines whether the operation at <paramref name="index"/> of an Apollo batch runs after
+    /// <paramref name="dependency"/> only so that entity reuse can serve it.
+    /// </summary>
+    internal static bool IsEntityReuseOrderingDependency(
+        ApolloOperationBatchExecutionNode dependentBatch,
+        int index,
+        IOperationPlanNode dependency,
+        IReadOnlyDictionary<int, (ApolloOperationBatchExecutionNode Batch, int Index)> apolloDefinitions)
+        => IsApolloEntityReuseOrderingDependency(
+            ApolloLookupSignatureSource.From(dependentBatch, index),
+            dependency,
+            apolloDefinitions);
+
+    /// <summary>
+    /// Maps the id of every operation definition in an Apollo batch to its batch and index.
+    /// </summary>
+    internal static Dictionary<int, (ApolloOperationBatchExecutionNode Batch, int Index)> IndexApolloDefinitions(
+        IEnumerable<IOperationPlanNode> nodes)
+    {
+        var map = new Dictionary<int, (ApolloOperationBatchExecutionNode, int)>();
+
+        foreach (var node in nodes)
+        {
+            if (node is ApolloOperationBatchExecutionNode batch)
+            {
+                for (var i = 0; i < batch.Operations.Length; i++)
+                {
+                    map[batch.Operations[i].Id] = (batch, i);
+                }
+            }
+        }
+
+        return map;
+    }
+
+    private static bool IsApolloEntityReuseOrderingDependency(
+        ApolloLookupSignatureSource dependent,
+        IOperationPlanNode dependency,
+        IReadOnlyDictionary<int, (ApolloOperationBatchExecutionNode Batch, int Index)>? apolloDefinitions = null)
+    {
+        if (!dependent.SelectsOnlyReusableFields())
+        {
+            return false;
+        }
+
+        var signature = dependent.ComputeSignature();
+
+        switch (dependency)
+        {
+            case ApolloOperationExecutionNode apolloOperation:
+                return signature.Equals(
+                    ApolloLookupSignatureSource.From(apolloOperation).ComputeSignature(),
+                    StringComparison.Ordinal);
+
+            case ApolloOperationBatchExecutionNode apolloBatch:
+                for (var i = 0; i < apolloBatch.Operations.Length; i++)
+                {
+                    if (signature.Equals(
+                        ApolloLookupSignatureSource.From(apolloBatch, i).ComputeSignature(),
+                        StringComparison.Ordinal))
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+
+            case OperationDefinition definition
+                when apolloDefinitions is not null
+                && apolloDefinitions.TryGetValue(definition.Id, out var location)
+                && ReferenceEquals(location.Batch.Operations[location.Index], definition):
+                return signature.Equals(
+                    ApolloLookupSignatureSource.From(location.Batch, location.Index).ComputeSignature(),
+                    StringComparison.Ordinal);
+
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>
+    /// The parts of an Apollo entity lookup that make two lookups interchangeable.
+    /// </summary>
+    private readonly record struct ApolloLookupSignatureSource(
+        string SchemaName,
+        ApolloEntityLookup Lookup,
+        SelectionPath Target,
+        OperationRequirement[] Requirements,
+        string[] ForwardedVariables,
+        ExecutionNodeCondition[] Conditions,
+        ExecutionNodeCondition[][] ConditionAlternatives,
+        ResultSelectionSet ResultSelectionSet)
+    {
+        public static ApolloLookupSignatureSource From(ApolloOperationExecutionNode node)
+            => new(
+                node.SchemaName,
+                node.Lookup,
+                node.Target,
+                node.Requirements.ToArray(),
+                node.ForwardedVariables.ToArray(),
+                node.Conditions.ToArray(),
+                node.ConditionAlternatives.ToArray(),
+                node.ResultSelectionSet);
+
+        public static ApolloLookupSignatureSource From(ApolloOperationBatchExecutionNode batch, int index)
+        {
+            var definition = batch.Operations[index];
+            var target = definition switch
+            {
+                SingleOperationDefinition single => single.Target,
+                BatchOperationDefinition merged => merged.Targets[0],
+                _ => throw new ArgumentOutOfRangeException(nameof(index))
+            };
+
+            return new(
+                batch.SchemaName,
+                batch.Lookups[index],
+                target,
+                definition.Requirements.ToArray(),
+                definition.ForwardedVariables.ToArray(),
+                definition.Conditions.ToArray(),
+                definition.ConditionAlternatives.ToArray(),
+                definition.ResultSelectionSet);
+        }
+
+        public bool SelectsOnlyReusableFields()
+            => EntityReuseCandidateMap.TryGetReusableFields(
+                ResultSelectionSet,
+                Requirements,
+                ForwardedVariables.Length,
+                Conditions.Length + ConditionAlternatives.Length,
+                out _,
+                out _);
+
+        public string ComputeSignature()
+        {
+            var target = Target;
+            var requirements = string.Join(
+                ",",
+                Requirements
+                    .Select(r => $"{r.Type}:{r.Path.RelativeTo(target)}:{r.InternalAlias}:{r.Map}")
+                    .Order(StringComparer.Ordinal));
+            var conditions = FormatCanonicalConditions(Conditions);
+            var conditionAlternatives = FormatCanonicalConditionAlternatives(ConditionAlternatives);
+            var forwardedVariables = string.Join(",", ForwardedVariables.Order(StringComparer.Ordinal));
+            var bodyText = FormatCanonicalSelectionSet(Lookup.OperationDocument, []);
+
+            return $"{SchemaName}|{Lookup.EntityTypeName}|{conditions}|{conditionAlternatives}|{forwardedVariables}"
+                + $"|{requirements}|{ResultSelectionSet.ToString(indented: false)}|{bodyText}";
+        }
+    }
+
+    private static bool TryGetLookupKey(
+        IOperationPlanNode node,
+        out string? schemaName,
+        [NotNullWhen(true)] out string? lookupTypeName)
+    {
+        (schemaName, lookupTypeName) = node switch
+        {
+            OperationExecutionNode operation => (operation.SchemaName, operation.LookupTypeName),
+            OperationDefinition operation => (operation.SchemaName, operation.LookupTypeName),
+            _ => (null, null)
+        };
+
+        return lookupTypeName is not null;
+    }
+
+    private static bool SelectsOnlyReusableFields(IOperationPlanNode node)
+        => node switch
+        {
+            OperationExecutionNode operation => EntityReuseCandidateMap.TryGetReusableFields(
+                operation.ResultSelectionSet,
+                operation.Requirements,
+                operation.ForwardedVariables.Length,
+                operation.Conditions.Length + operation.ConditionAlternatives.Length,
+                out _,
+                out _),
+            OperationDefinition operation => EntityReuseCandidateMap.TryGetReusableFields(
+                operation.ResultSelectionSet,
+                operation.Requirements,
+                operation.ForwardedVariables.Length,
+                operation.Conditions.Length + operation.ConditionAlternatives.Length,
+                out _,
+                out _),
+            _ => false
+        };
+
+    private static string ComputeLookupSignature(IOperationPlanNode node)
+        => node switch
+        {
+            OperationExecutionNode operation => ComputeCanonicalSignature(operation),
+            OperationDefinition operation => ComputeCanonicalSignature(
+                operation.SchemaName,
+                operation.Source,
+                operation switch
+                {
+                    SingleOperationDefinition single => single.Target,
+                    BatchOperationDefinition batch => batch.Targets[0],
+                    _ => throw new ArgumentOutOfRangeException(nameof(node))
+                },
+                operation.Document,
+                operation.Requirements,
+                operation.Conditions,
+                operation.ConditionAlternatives),
+            _ => throw new ArgumentOutOfRangeException(nameof(node))
+        };
+
+    /// <summary>
+    /// Computes a signature that is equal for two Apollo entity lookups exactly when
+    /// one lookup can fetch and complete the entities of the other lookup's target.
+    /// </summary>
+    private static string ComputeApolloCanonicalSignature(
+        ExecutionPlanBuildContext ctx,
+        ApolloOperationExecutionNode node)
+    {
+        if (!ctx.ApolloLookupOperationsByStepId.TryGetValue(node.Id, out var lookupOperation))
+        {
+            throw ThrowHelper.ApolloLookupOperationMissing(node.Id);
+        }
+
         var replacements = BuildPrefixReplacements(node.Requirements);
-        var normalized = ApplyPrefixReplacements(node.Operation.Value.Span, replacements);
+        var lookupDocument = Utf8GraphQLOperationParser.Parse(lookupOperation.Value, ParserOptions.Trusted);
+        var bodyText = FormatCanonicalSelectionSet(lookupDocument, replacements);
+        var conditions = FormatCanonicalConditions(node.Conditions);
+        var conditionAlternatives = FormatCanonicalConditionAlternatives(node.ConditionAlternatives);
+        var requirements = string.Join(
+            ",",
+            node.Requirements.ToArray()
+                .Select(r =>
+                    $"{ApplyPrefixReplacements(r.Key, replacements)}:{r.Type}:"
+                    + $"{r.Path.RelativeTo(node.Target)}:{r.InternalAlias}:{r.Map}")
+                .Order(StringComparer.Ordinal));
+        var contextRoots = FormatCanonicalContextRoots(node.Requirements, node.Target, replacements);
+        var forwardedVariables = string.Join(
+            ",",
+            node.ForwardedVariables.ToArray().Order(StringComparer.Ordinal));
+        var resultSelectionSet = node.ResultSelectionSet.ToString(indented: false);
 
-        // The first line contains the operation name, which embeds a
-        // step-specific identifier. We skip it so that two operations
-        // with the same structure produce the same signature. '\n' is a
-        // single ASCII byte in UTF-8, so the byte scan matches the text scan.
-        var normalizedSpan = normalized.AsSpan();
-        var firstNewline = normalizedSpan.IndexOf((byte)'\n');
-        var bodySpan = firstNewline >= 0 ? normalizedSpan[(firstNewline + 1)..] : normalizedSpan;
-        var bodyText = Encoding.UTF8.GetString(bodySpan);
+        return $"{node.SchemaName}|{node.Lookup.EntityTypeName}|{conditions}|{conditionAlternatives}|{forwardedVariables}"
+            + $"|{requirements}|{resultSelectionSet}|{bodyText}{contextRoots}";
+    }
 
-        var conditions = string.Join(",", node.Conditions.ToArray()
-            .OrderBy(c => c.VariableName)
+    private static string FormatCanonicalSelectionSet(
+        Utf8OperationDocument document,
+        ReadOnlySpan<(byte[] Original, byte[] Canonical)> replacements)
+    {
+        var operations = document.GetOperations().GetEnumerator();
+
+        if (!operations.MoveNext())
+        {
+            throw ThrowHelper.SingleOperationRequired();
+        }
+
+        using var buffer = new PooledArrayWriter();
+        operations.Current.SelectionSet.Format(buffer, indented: true);
+
+        var normalized = ApplyPrefixReplacements(buffer.WrittenSpan, replacements);
+        return Encoding.UTF8.GetString(normalized);
+    }
+
+    private static string FormatCanonicalConditions(ReadOnlySpan<ExecutionNodeCondition> conditions)
+        => string.Join(",", conditions.ToArray()
+            .OrderBy(c => c.VariableName, StringComparer.Ordinal)
             .Select(c => $"{c.VariableName}:{c.PassingValue}"));
 
-        return $"{node.SchemaName}|{node.Source}|{conditions}|{bodyText}";
+    private static string FormatCanonicalConditionAlternatives(
+        ReadOnlySpan<ExecutionNodeCondition[]> alternatives)
+    {
+        if (alternatives.IsEmpty)
+        {
+            return string.Empty;
+        }
+
+        var formatted = new string[alternatives.Length];
+
+        for (var i = 0; i < formatted.Length; i++)
+        {
+            formatted[i] = FormatCanonicalConditions(alternatives[i]);
+        }
+
+        Array.Sort(formatted, StringComparer.Ordinal);
+        return string.Join(";", formatted);
     }
+
+    private static string ApplyPrefixReplacements(
+        string text,
+        ReadOnlySpan<(byte[] Original, byte[] Canonical)> replacements)
+        => Encoding.UTF8.GetString(ApplyPrefixReplacements(Encoding.UTF8.GetBytes(text), replacements));
 
     private static (OperationSourceText operation, OperationRequirement[] requirements) CanonicalizeOperation(
         OperationExecutionNode node)
@@ -2069,11 +3261,11 @@ public sealed partial class OperationPlanner
                     {
                         var fieldNamedType = fieldDef.Type.NamedType();
 
-                        if (fieldNamedType is FusionComplexTypeDefinition { IsValueType: true } valueType)
+                        if (fieldNamedType.IsSharedValueType())
                         {
                             var pruned = PruneNonValueTypeChildren(
                                 field.SelectionSet,
-                                valueType,
+                                fieldNamedType,
                                 schema,
                                 sourceSchemaName,
                                 sourceAliases,
@@ -2100,13 +3292,17 @@ public sealed partial class OperationPlanner
                             // reaches an @interfaceObject stand-in, however, the path to that field
                             // must be kept so the result selection set can carry the opacity marker;
                             // recurse to preserve it instead of stripping the whole subtree.
+                            // The path is also kept when the subtree reaches a value-type field,
+                            // because a null with an error on such a field can only be pocketed
+                            // for the fields this node selects below it.
                             if (sourceAliasSelectionSets?.Contains(field.SelectionSet) == true
                                 || (fieldNamedType is FusionComplexTypeDefinition complexFieldType
                                     && SubtreeContainsOpaqueStandIn(
                                         field.SelectionSet,
                                         complexFieldType,
                                         schema,
-                                        sourceSchemaName)))
+                                        sourceSchemaName))
+                                || SubtreeContainsValueType(field.SelectionSet, fieldNamedType, schema))
                             {
                                 var pruned = PruneNonValueTypeChildren(
                                     field.SelectionSet,
@@ -2287,6 +3483,52 @@ public sealed partial class OperationPlanner
 
                 if (SubtreeContainsOpaqueStandIn(
                         inlineFragment.SelectionSet, fragmentType, schema, sourceSchemaName))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    // Reports whether a selection set reaches a field that returns a value type anywhere in its
+    // subtree. Used to decide whether a non-value field must keep its child selections so the
+    // result selection set still describes what this node selects below the nested value type.
+    private static bool SubtreeContainsValueType(
+        SelectionSetNode selectionSet,
+        ITypeDefinition parentType,
+        FusionSchemaDefinition schema)
+    {
+        var complexType = parentType as IComplexTypeDefinition;
+
+        foreach (var selection in selectionSet.Selections)
+        {
+            if (selection is FieldNode { SelectionSet: not null } field)
+            {
+                if (complexType is not null
+                    && complexType.Fields.TryGetField(field.Name.Value, out var fieldDef))
+                {
+                    var fieldNamedType = fieldDef.Type.NamedType();
+
+                    if (fieldNamedType.IsSharedValueType()
+                        || SubtreeContainsValueType(field.SelectionSet, fieldNamedType, schema))
+                    {
+                        return true;
+                    }
+                }
+            }
+            else if (selection is InlineFragmentNode inlineFragment)
+            {
+                var fragmentType = inlineFragment.TypeCondition is not null
+                    && schema.Types.TryGetType(
+                        inlineFragment.TypeCondition.Name.Value,
+                        allowInaccessibleFields: true,
+                        out var resolvedType)
+                        ? resolvedType
+                        : parentType;
+
+                if (SubtreeContainsValueType(inlineFragment.SelectionSet, fragmentType, schema))
                 {
                     return true;
                 }
@@ -2505,10 +3747,10 @@ public sealed partial class OperationPlanner
     }
 
     /// <summary>
-    /// Promotes the @skip and @include directives that gate every selection of the step
-    /// to node-level conditions and removes them from the operation document.
-    /// Returns <see langword="false"/> when there is no such common condition, in which
-    /// case <paramref name="updated"/> is <see langword="null"/> and the step must be used as is.
+    /// Promotes the @skip and @include conditions shared by every selection of the step to node
+    /// conditions and derives the condition alternatives from the remaining per-selection conditions.
+    /// Returns <see langword="false"/> when there are neither, in which case <paramref name="updated"/>
+    /// is <see langword="null"/> and the step must be used as is.
     /// </summary>
     private static bool TryExtractCommonConditionsAndRewrite(
         OperationPlanStep step,
@@ -2558,26 +3800,33 @@ public sealed partial class OperationPlanner
             commonConditions.IntersectWith(leafConditions[i]);
         }
 
-        if (commonConditions.Count == 0)
+        var conditionAlternatives = BuildConditionAlternatives(leafConditions, commonConditions);
+
+        if (commonConditions.Count == 0 && conditionAlternatives.Length == 0)
         {
             return false;
         }
 
-        var newSelectionSet = RewriteConditionalSelectionSet(targetSelectionSet, commonConditions);
+        var newSelectionSet = step.Definition.SelectionSet;
 
-        if (enclosingFields is not null)
+        if (commonConditions.Count > 0)
         {
-            for (var i = enclosingFields.Count - 1; i >= 0; i--)
-            {
-                var enclosingField = enclosingFields[i];
-                var parentSelectionSet = i == 0
-                    ? step.Definition.SelectionSet
-                    : enclosingFields[i - 1].SelectionSet!;
+            newSelectionSet = RewriteConditionalSelectionSet(targetSelectionSet, commonConditions);
 
-                newSelectionSet = ReplaceSelection(
-                    parentSelectionSet,
-                    enclosingField,
-                    enclosingField.WithSelectionSet(newSelectionSet));
+            if (enclosingFields is not null)
+            {
+                for (var i = enclosingFields.Count - 1; i >= 0; i--)
+                {
+                    var enclosingField = enclosingFields[i];
+                    var parentSelectionSet = i == 0
+                        ? step.Definition.SelectionSet
+                        : enclosingFields[i - 1].SelectionSet!;
+
+                    newSelectionSet = ReplaceSelection(
+                        parentSelectionSet,
+                        enclosingField,
+                        enclosingField.WithSelectionSet(newSelectionSet));
+                }
             }
         }
 
@@ -2589,14 +3838,133 @@ public sealed partial class OperationPlanner
         updated = step with
         {
             Definition = step.Definition.WithSelectionSet(newSelectionSet),
-            Conditions = commonConditions
-                .OrderBy(c => c.VariableName, StringComparer.Ordinal)
-                .ThenBy(c => c.PassingValue)
-                .ToArray()
+            Conditions = SortConditions(commonConditions),
+            ConditionAlternatives = conditionAlternatives
         };
 
         return true;
     }
+
+    /// <summary>
+    /// Builds the condition alternatives from the conditions that gate each leaf selection
+    /// without the common conditions. Returns an empty array when a leaf selection has no
+    /// remaining condition or when the alternatives contain a pair that always passes.
+    /// </summary>
+    private static ExecutionNodeCondition[][] BuildConditionAlternatives(
+        List<HashSet<ExecutionNodeCondition>> leafConditions,
+        HashSet<ExecutionNodeCondition> commonConditions)
+    {
+        // The common conditions are a subset of every leaf set, so a leaf has no remaining
+        // condition exactly when its set is as large as the common set.
+        foreach (var leaf in leafConditions)
+        {
+            if (leaf.Count == commonConditions.Count)
+            {
+                return [];
+            }
+        }
+
+        var residuals = new List<(string Key, ExecutionNodeCondition[] Conditions)>();
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var leaf in leafConditions)
+        {
+            var residual = new HashSet<ExecutionNodeCondition>(leaf);
+            residual.ExceptWith(commonConditions);
+
+            var sorted = SortConditions(residual);
+            var key = FormatCanonicalConditions(sorted);
+
+            if (keys.Add(key))
+            {
+                residuals.Add((key, sorted));
+            }
+        }
+
+        var alternatives = new List<(string Key, ExecutionNodeCondition[] Conditions)>(residuals.Count);
+
+        foreach (var candidate in residuals)
+        {
+            var isRedundant = false;
+
+            foreach (var other in residuals)
+            {
+                if (other.Conditions.Length < candidate.Conditions.Length
+                    && IsSubset(other.Conditions, candidate.Conditions))
+                {
+                    isRedundant = true;
+                    break;
+                }
+            }
+
+            if (!isRedundant)
+            {
+                alternatives.Add(candidate);
+            }
+        }
+
+        if (HasComplementaryPair(alternatives))
+        {
+            return [];
+        }
+
+        alternatives.Sort((a, b) => string.CompareOrdinal(a.Key, b.Key));
+
+        var result = new ExecutionNodeCondition[alternatives.Count][];
+
+        for (var i = 0; i < result.Length; i++)
+        {
+            result[i] = alternatives[i].Conditions;
+        }
+
+        return result;
+
+        static bool HasComplementaryPair(List<(string Key, ExecutionNodeCondition[] Conditions)> alternatives)
+        {
+            for (var i = 0; i < alternatives.Count; i++)
+            {
+                var first = alternatives[i].Conditions;
+
+                if (first.Length != 1)
+                {
+                    continue;
+                }
+
+                for (var j = i + 1; j < alternatives.Count; j++)
+                {
+                    var second = alternatives[j].Conditions;
+
+                    if (second.Length == 1
+                        && first[0].VariableName == second[0].VariableName
+                        && first[0].PassingValue != second[0].PassingValue)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        static bool IsSubset(ExecutionNodeCondition[] subset, ExecutionNodeCondition[] superset)
+        {
+            foreach (var condition in subset)
+            {
+                if (Array.IndexOf(superset, condition) < 0)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+    }
+
+    private static ExecutionNodeCondition[] SortConditions(HashSet<ExecutionNodeCondition> conditions)
+        => conditions
+            .OrderBy(c => c.VariableName, StringComparer.Ordinal)
+            .ThenBy(c => c.PassingValue)
+            .ToArray();
 
     private static bool TryFindFieldWithSelectionSet(
         SelectionSetNode selectionSetNode,
@@ -2812,12 +4180,23 @@ public sealed partial class OperationPlanner
         OperationSourceText CanonicalOp,
         OperationRequirement[] CanonicalRequirements,
         OperationExecutionNode Primary);
+
+    /// <summary>
+    /// Structurally identical Apollo lookups that merge into one lookup. The node with the
+    /// lowest identifier is the primary node that represents the group in the plan.
+    /// </summary>
+    private sealed class ApolloLookupGroup(int depth)
+    {
+        public int Depth { get; } = depth;
+
+        public int MinDepth { get; set; } = depth;
+
+        public List<ApolloOperationExecutionNode> Nodes { get; } = [];
+    }
 }
 
 file static class Extensions
 {
-    private static readonly Encoding s_encoding = Encoding.UTF8;
-
     public static bool IsIntrospectionOnly(this Operation operation)
     {
         var hasNonInternalIntrospectionSelection = false;
@@ -2870,14 +4249,5 @@ file static class Extensions
     }
 
     public static OperationSourceText ToSourceText(this OperationDefinitionNode operation)
-    {
-        var sourceText = operation.ToString(indented: true);
-        var sourceTextUtf8 = s_encoding.GetBytes(sourceText);
-
-        return new OperationSourceText(
-            operation.Name!.Value,
-            operation.Operation,
-            sourceTextUtf8,
-            OperationSourceTextHash.Compute(sourceTextUtf8));
-    }
+        => OperationSourceText.Create(operation.Name!.Value, operation.Operation, operation);
 }

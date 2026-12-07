@@ -16,7 +16,7 @@ public sealed partial class ResultDocument
 
         private IMemoryArena _arena;
         private MemorySegment[] _chunks;
-        private MemorySegment[]? _previousChunks;
+        private List<MemorySegment[]>? _previousChunks;
         private Cursor _next;
         private volatile int _nextValue;
         private bool _disposed;
@@ -94,16 +94,9 @@ public sealed partial class ResultDocument
                     newChunks[i] = default;
                 }
 
-                // Concurrent readers may still reference the current chunks array.
-                // Return the previously retained one and keep the current one
-                // alive until the next expansion or Dispose.
-                if (_previousChunks is not null)
-                {
-                    _previousChunks.AsSpan().Clear();
-                    s_arrayPool.Return(_previousChunks);
-                }
-
-                _previousChunks = _chunks;
+                // Concurrent readers may still reference the current chunks array,
+                // so it is kept alive until Dispose.
+                (_previousChunks ??= []).Add(_chunks);
 
                 // assign new chunks buffer
                 _chunks = newChunks;
@@ -137,6 +130,36 @@ public sealed partial class ResultDocument
             _next = newNext;
             _nextValue = newNext.Value;
             return next;
+        }
+
+        /// <summary>
+        /// Appends <paramref name="count"/> consecutive rows to the chunk the write head points into
+        /// and returns their memory. Returns <c>false</c> and appends nothing if the rows do not fit into that chunk.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal bool TryAppendRows(int count, out Cursor start, out Span<byte> rows)
+        {
+            var next = _next;
+            var chunkIndex = next.Chunk;
+            var row = next.Row;
+            var chunks = _chunks;
+
+            if (row + count <= Cursor.RowsPerChunkFor(chunkIndex)
+                && (uint)chunkIndex < (uint)chunks.Length
+                && chunks[chunkIndex].Buffer is { } buffer)
+            {
+                start = next;
+                rows = buffer.AsSpan(chunks[chunkIndex].Offset + (row * DbRow.Size), count * DbRow.Size);
+
+                var newNext = next + count;
+                _next = newNext;
+                _nextValue = newNext.Value;
+                return true;
+            }
+
+            start = default;
+            rows = default;
+            return false;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -393,8 +416,12 @@ public sealed partial class ResultDocument
                 // pooled outer arrays that track the segments are returned.
                 if (_previousChunks is not null)
                 {
-                    _previousChunks.AsSpan().Clear();
-                    s_arrayPool.Return(_previousChunks);
+                    foreach (var previousChunks in _previousChunks)
+                    {
+                        previousChunks.AsSpan().Clear();
+                        s_arrayPool.Return(previousChunks);
+                    }
+
                     _previousChunks = null;
                 }
 

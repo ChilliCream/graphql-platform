@@ -5,16 +5,16 @@ description: "Execute multiple GraphQL operations in a single HTTP request with 
 
 Batching lets you send and execute multiple GraphQL operations in a single HTTP request. Hot Chocolate supports two forms of batching: **variable batching** and **request batching**. Both deliver results as a stream, so the client receives each result as soon as it is ready without waiting for the entire batch to complete.
 
-Variable batching is based on an [open proposal](https://github.com/graphql/graphql-over-http/pull/307) to the [GraphQL over HTTP specification](https://github.com/graphql/graphql-over-http).
+Variable batching is based on an [open proposal](https://github.com/graphql/graphql-over-http/pull/307) to the [GraphQL over HTTP specification](https://http-spec.graphql.org/September2026/).
 
 # Enabling Batching
 
-Batching is disabled by default as a security measure. You enable the types of batching you want to allow through the `AllowedBatching` flags enum using `ModifyServerOptions`:
+Variable batching is enabled by default. Request batching is disabled by default. You configure the allowed types through the `AllowedBatching` flags enum using `ModifyServerOptions`. To disable all batching:
 
 ```csharp
 builder
     .AddGraphQL()
-    .ModifyServerOptions(o => o.Batching = AllowedBatching.VariableBatching);
+    .ModifyServerOptions(o => o.Batching = AllowedBatching.None);
 ```
 
 You can combine flags to enable multiple batching modes:
@@ -35,7 +35,7 @@ builder
 ```
 
 > [!NOTE]
-> If your GraphQL server is a Fusion subgraph, both variable batching and request batching are enabled by default. You do not need to configure this explicitly.
+> Calling `AddSourceSchemaDefaults()` on a Fusion subgraph enables both variable batching and request batching.
 
 ## Batch Size Limits
 
@@ -48,6 +48,8 @@ builder
 ```
 
 A value of `0` means unlimited.
+
+See [Cost Analysis](../security/cost-analysis.md#rejections-and-http-status) for how cost limits apply to a batch.
 
 # Variable Batching
 
@@ -83,6 +85,8 @@ The operation executes once per variable set. Each result in the response stream
 ```
 
 Results are delivered out of order. Whichever variable set finishes first is streamed to the client first. The `variableIndex` field is how the client correlates each result back to its input.
+
+The array must contain at least one variable set. The server refuses `"variables": []` before execution, and refuses a request batch that contains such an entry as a whole. The response is HTTP 400, or 422 under the `September2026` transport version; under the `Legacy` transport version, an `application/json` response stays HTTP 200.
 
 # Request Batching
 
@@ -169,6 +173,6 @@ For more details about streaming transports, see [HTTP Transport](./http-transpo
 
 - [HTTP Transport](./http-transport.md) for details on streaming transports and incremental delivery.
 - [Persisted Operations](../performance/trusted-documents.md) for reducing request payload size.
-- [Migrate from v15 to v16](../migrating/migrate-from-15-to-16.md#batching-is-now-disabled-by-default) for the batching migration details.
+- [Migrate from v15 to v16](../migrating/migrate-from-15-to-16.md#request-batching-is-now-disabled-by-default) for the batching migration details.
 
 <!-- spell-checker:ignore Cbnia, Yero -->

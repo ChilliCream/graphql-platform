@@ -39,7 +39,8 @@ internal sealed class CompositeSchemaBuilderContext : ICompositeSchemaBuilderCon
         ImmutableDictionary<string, DirectiveDefinitionNode> directiveDefinitionNodeLookup,
         ImmutableDictionary<string, SourceSchemaInfo> sourceSchemaLookup,
         IFeatureCollection features,
-        CompositeTypeInterceptor interceptor)
+        CompositeTypeInterceptor interceptor,
+        bool enableObjectDeprecation)
     {
         _document = document;
         _sourceUnions = UnionMemberDirectiveParser.Parse(document.Definitions.OfType<UnionTypeDefinitionNode>());
@@ -62,7 +63,7 @@ internal sealed class CompositeSchemaBuilderContext : ICompositeSchemaBuilderCon
         Features = features;
         Interceptor = interceptor;
 
-        AddSpecDirectives();
+        AddSpecDirectives(enableObjectDeprecation);
     }
 
     public string Name { get; }
@@ -239,13 +240,17 @@ internal sealed class CompositeSchemaBuilderContext : ICompositeSchemaBuilderCon
 #endif
     }
 
-    private void AddSpecDirectives()
+    private void AddSpecDirectives(bool enableObjectDeprecation)
     {
         var directive = CreateSkipDirective();
         _directiveDefinitionLookup.Add(directive.Name, directive);
         DirectiveDefinitions = DirectiveDefinitions.Add(directive);
 
         directive = CreateIncludeDirective();
+        _directiveDefinitionLookup.Add(directive.Name, directive);
+        DirectiveDefinitions = DirectiveDefinitions.Add(directive);
+
+        directive = CreateDeprecatedDirective(enableObjectDeprecation);
         _directiveDefinitionLookup.Add(directive.Name, directive);
         DirectiveDefinitions = DirectiveDefinitions.Add(directive);
 
@@ -344,6 +349,70 @@ internal sealed class CompositeSchemaBuilderContext : ICompositeSchemaBuilderCon
         _directiveDefinitionNodeLookup = _directiveDefinitionNodeLookup.Add(includeDirective.Name, includeDirectiveDef);
 
         return includeDirective;
+    }
+
+    private FusionDirectiveDefinition CreateDeprecatedDirective(bool enableObjectDeprecation)
+    {
+        const string description =
+            "The `@deprecated` directive is used within the type system definition language to "
+            + "indicate deprecated portions of a GraphQL service's schema, such as deprecated "
+            + "fields on a type or deprecated enum values.";
+        const string reasonDescription =
+            "Deprecations include a reason for why it is deprecated, which is formatted using "
+            + "Markdown syntax (as specified by CommonMark).";
+
+        var locations =
+            DirectiveLocation.FieldDefinition
+            | DirectiveLocation.ArgumentDefinition
+            | DirectiveLocation.InputFieldDefinition
+            | DirectiveLocation.EnumValue
+            | DirectiveLocation.DirectiveDefinition;
+
+        if (enableObjectDeprecation)
+        {
+            locations |= DirectiveLocation.Object;
+        }
+
+        var defaultReason = new StringValueNode(DirectiveNames.Deprecated.Arguments.DefaultReason);
+
+        var reasonField = new FusionInputFieldDefinition(
+            0,
+            DirectiveNames.Deprecated.Arguments.Reason,
+            reasonDescription,
+            defaultValue: defaultReason,
+            deprecationReason: null,
+            isInaccessible: false);
+
+        var deprecatedDirective = new FusionDirectiveDefinition(
+            DirectiveNames.Deprecated.Name,
+            description,
+            deprecationReason: null,
+            isRepeatable: false,
+            new FusionInputFieldDefinitionCollection([reasonField]),
+            locations);
+
+        var deprecatedDirectiveDef = new DirectiveDefinitionNode(
+            null,
+            new NameNode(DirectiveNames.Deprecated.Name),
+            new StringValueNode(description),
+            isRepeatable: false,
+            [
+                new InputValueDefinitionNode(
+                    null,
+                    new NameNode(DirectiveNames.Deprecated.Arguments.Reason),
+                    new StringValueNode(reasonDescription),
+                    new NonNullTypeNode(new NamedTypeNode(new NameNode("String"))),
+                    defaultReason,
+                    [])
+            ],
+            [],
+            locations.ToNameNodes());
+
+        _directiveDefinitionNodeLookup = _directiveDefinitionNodeLookup.Add(
+            deprecatedDirective.Name,
+            deprecatedDirectiveDef);
+
+        return deprecatedDirective;
     }
 
     private FusionDirectiveDefinition CreateSpecifiedByDirective()

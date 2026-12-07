@@ -212,6 +212,15 @@ internal static class AspireCompositionHelper
             Merger =
             {
                 CacheControlMergeBehavior = settings.CacheControlMergeBehavior,
+                DefaultListSize = settings.DefaultListSize,
+                MaxFieldCost = settings.MaxFieldCost,
+                MaxTypeCost = settings.MaxTypeCost,
+                EnforceCostLimits = settings.EnforceCostLimits,
+                SkipCostAnalyzer = settings.SkipCostAnalyzer,
+                MaxResponseSize = settings.MaxResponseSize,
+                CostPlanCacheSize = settings.CostPlanCacheSize,
+                CaseBudget = settings.CaseBudget,
+                CaseBudgetExceededBehavior = settings.CaseBudgetExceededBehavior,
                 EnableGlobalObjectIdentification = settings.EnableGlobalObjectIdentification,
                 EnumValuesMergeBehavior = settings.EnumValuesMergeBehavior,
                 NodeResolution = settings.NodeResolution,

@@ -1,11 +1,14 @@
 using System.Text.Json;
 using HotChocolate.Features;
+using HotChocolate.Fusion.Execution;
+using HotChocolate.Fusion.Types;
 using HotChocolate.Language;
 using HotChocolate.Text.Json;
 using HotChocolate.Transport;
 using HotChocolate.Transport.Http;
 using HotChocolate.Types;
 using HotChocolate.Types.Composite;
+using HotChocolate.Types.Relay;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion;
@@ -914,6 +917,474 @@ public class InaccessibleTests : FusionTestBase
         await MatchSnapshotAsync(gateway, request, result);
     }
 
+    [Fact]
+    public async Task Node_Fields_Should_BeInQueryIntrospection_When_MarkedInaccessibleAndGoiIsEnabled()
+    {
+        // arrange
+        using var gateway = await CreateInaccessibleNodeFieldGatewayAsync(
+            applyInaccessibleToNodeFields: true,
+            enableGlobalObjectIdentification: true);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+              __type(name: "Query") {
+                fields {
+                  name
+                }
+              }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Node_Fields_Should_NotBeInQueryIntrospection_When_MarkedInaccessibleAndGoiIsDisabled()
+    {
+        // arrange
+        using var gateway = await CreateInaccessibleNodeFieldGatewayAsync(
+            applyInaccessibleToNodeFields: true,
+            enableGlobalObjectIdentification: false);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+              __type(name: "Query") {
+                fields {
+                  name
+                }
+              }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Node_Field_Should_BeSelectable_When_MarkedInaccessibleAndGoiIsEnabled()
+    {
+        // arrange
+        using var gateway = await CreateInaccessibleNodeFieldGatewayAsync(
+            applyInaccessibleToNodeFields: true,
+            enableGlobalObjectIdentification: true);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+              node(id: "UmV2aWV3OjE=") {
+                __typename
+              }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await AssertAndMatchSnapshotAsync(
+            gateway,
+            request,
+            result,
+            results =>
+            {
+                var response = Assert.Single(results);
+                Assert.Equal(JsonValueKind.Undefined, response.Errors.ValueKind);
+                Assert.Equal(
+                    """
+                    {"node":{"__typename":"Review"}}
+                    """,
+                    response.Data.GetRawText());
+            });
+    }
+
+    [Fact]
+    public async Task Node_Field_Should_BeRejectedAsUnknownField_When_MarkedInaccessibleAndGoiIsDisabled()
+    {
+        // arrange
+        using var gateway = await CreateInaccessibleNodeFieldGatewayAsync(
+            applyInaccessibleToNodeFields: true,
+            enableGlobalObjectIdentification: false);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+              node(id: "UmV2aWV3OjE=") {
+                __typename
+              }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Entities_Should_StillResolveAcrossSourceSchemas_When_NodeFieldIsMarkedInaccessibleAndGoiIsEnabled()
+    {
+        // arrange
+        using var gateway = await CreateInaccessibleNodeFieldGatewayAsync(
+            applyInaccessibleToNodeFields: true,
+            enableGlobalObjectIdentification: true);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+              reviews {
+                body
+                stars
+              }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await AssertAndMatchSnapshotAsync(
+            gateway,
+            request,
+            result,
+            results =>
+            {
+                var response = Assert.Single(results);
+                Assert.Equal(JsonValueKind.Undefined, response.Errors.ValueKind);
+                Assert.Equal(
+                    """
+                    {"reviews":[{"body":"A great read","stars":5},{"body":"Could not put it down","stars":4}]}
+                    """,
+                    response.Data.GetRawText());
+            });
+    }
+
+    [Fact]
+    public async Task Entities_Should_StillResolveAcrossSourceSchemas_When_NodeFieldIsMarkedInaccessibleAndGoiIsDisabled()
+    {
+        // arrange
+        using var gateway = await CreateInaccessibleNodeFieldGatewayAsync(
+            applyInaccessibleToNodeFields: true,
+            enableGlobalObjectIdentification: false);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+              reviews {
+                body
+                stars
+              }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await AssertAndMatchSnapshotAsync(
+            gateway,
+            request,
+            result,
+            results =>
+            {
+                var response = Assert.Single(results);
+                Assert.Equal(JsonValueKind.Undefined, response.Errors.ValueKind);
+                Assert.Equal(
+                    """
+                    {"reviews":[{"body":"A great read","stars":5},{"body":"Could not put it down","stars":4}]}
+                    """,
+                    response.Data.GetRawText());
+            });
+    }
+
+    [Fact]
+    public async Task Node_Fields_Should_BeInQueryIntrospection_When_NotMarkedInaccessible()
+    {
+        // arrange
+        using var gateway = await CreateInaccessibleNodeFieldGatewayAsync(applyInaccessibleToNodeFields: false);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+              __type(name: "Query") {
+                fields {
+                  name
+                }
+              }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Published_Schema_Should_NotHaveNodeField_When_NodeFieldIsMarkedInaccessibleAndGoiIsDisabled()
+    {
+        // arrange
+        using var gateway = await CreateInaccessibleNodeFieldGatewayAsync(
+            applyInaccessibleToNodeFields: true,
+            enableGlobalObjectIdentification: false);
+
+        // act
+        using var client = gateway.CreateClient();
+
+        using var response = await client.GetAsync(
+            "http://localhost:5000/graphql/schema",
+            TestContext.Current.CancellationToken);
+        var sdl = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.False(HasQueryField(sdl, "node"));
+        Assert.False(HasQueryField(sdl, "nodes"));
+        sdl.MatchSnapshot(extension: ".graphql");
+    }
+
+    [Fact]
+    public async Task Published_Schema_Should_HaveNodeField_When_NodeFieldIsMarkedInaccessibleAndGoiIsEnabled()
+    {
+        // arrange
+        using var gateway = await CreateInaccessibleNodeFieldGatewayAsync(
+            applyInaccessibleToNodeFields: true,
+            enableGlobalObjectIdentification: true);
+
+        // act
+        using var client = gateway.CreateClient();
+
+        using var response = await client.GetAsync(
+            "http://localhost:5000/graphql/schema",
+            TestContext.Current.CancellationToken);
+        var sdl = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.True(HasQueryField(sdl, "node"));
+        Assert.False(HasQueryField(sdl, "nodes"));
+        sdl.MatchSnapshot(extension: ".graphql");
+    }
+
+    [Fact]
+    public async Task Published_Schema_Should_HaveNodeField_When_NodeFieldIsNotMarkedInaccessibleAndGoiIsEnabled()
+    {
+        // arrange
+        using var gateway = await CreateInaccessibleNodeFieldGatewayAsync(
+            applyInaccessibleToNodeFields: false,
+            enableGlobalObjectIdentification: true);
+
+        // act
+        using var client = gateway.CreateClient();
+
+        using var response = await client.GetAsync(
+            "http://localhost:5000/graphql/schema",
+            TestContext.Current.CancellationToken);
+        var sdl = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.True(HasQueryField(sdl, "node"));
+        sdl.MatchSnapshot(extension: ".graphql");
+    }
+
+    [Fact]
+    public async Task Published_Schema_Should_HaveNodeField_When_NodeFieldIsNotMarkedInaccessibleAndGoiIsDisabled()
+    {
+        // arrange
+        using var gateway = await CreateInaccessibleNodeFieldGatewayAsync(
+            applyInaccessibleToNodeFields: false,
+            enableGlobalObjectIdentification: false);
+
+        // act
+        using var client = gateway.CreateClient();
+
+        using var response = await client.GetAsync(
+            "http://localhost:5000/graphql/schema",
+            TestContext.Current.CancellationToken);
+        var sdl = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.True(HasQueryField(sdl, "node"));
+        sdl.MatchSnapshot(extension: ".graphql");
+    }
+
+    [Fact]
+    public async Task Entities_Should_Resolve_When_InaccessibleLookupHasInvalidMergedArgument()
+    {
+        // arrange
+        using var server1 = CreateSourceSchema(
+            "a",
+            b => b.AddQueryType<InaccessibleLookupArgument.SourceSchema1.Query>());
+
+        using var server2 = CreateSourceSchema(
+            "b",
+            b => b.AddQueryType<InaccessibleLookupArgument.SourceSchema2.Query>());
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("a", server1),
+            ("b", server2)
+        ]);
+
+        var manager = gateway.Services.GetRequiredService<FusionRequestExecutorManager>();
+        var executor = await manager.GetExecutorAsync(
+            cancellationToken: TestContext.Current.CancellationToken);
+        var argument = ((FusionSchemaDefinition)executor.Schema).QueryType.Fields
+            .GetField("productById", allowInaccessibleFields: true)
+            .Arguments
+            .GetField("id", allowInaccessibleFields: true);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+              products {
+                name
+                stock
+              }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal("Int!", argument.Type.Print());
+        Assert.Null(argument.DefaultValue);
+        Assert.True(argument.IsDeprecated);
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    private static bool HasQueryField(string sdl, string fieldName)
+    {
+        var queryType = Utf8GraphQLParser.Parse(sdl).Definitions
+            .OfType<ObjectTypeDefinitionNode>()
+            .Single(t => t.Name.Value == "Query");
+
+        return queryType.Fields.Any(f => f.Name.Value == fieldName);
+    }
+
+    private Task<Gateway> CreateInaccessibleNodeFieldGatewayAsync(
+        bool applyInaccessibleToNodeFields,
+        bool enableGlobalObjectIdentification = true)
+    {
+        var server1 = CreateSourceSchema(
+            "a",
+            b => b
+                .AddQueryType<InaccessibleNodeField.SourceSchema1.Query>()
+                .AddGlobalObjectIdentification(o => o.MarkNodeFieldAsLookup = true)
+                .ModifyOptions(o => o.ApplyInaccessibleToNodeFields = applyInaccessibleToNodeFields));
+
+        var server2 = CreateSourceSchema(
+            "b",
+            b => b
+                .AddQueryType<InaccessibleNodeField.SourceSchema2.Query>()
+                .AddType<InaccessibleNodeField.SourceSchema2.Review>()
+                .AddGlobalObjectIdentification(o => o.MarkNodeFieldAsLookup = true)
+                .ModifyOptions(o => o.ApplyInaccessibleToNodeFields = applyInaccessibleToNodeFields));
+
+        return CreateCompositeSchemaAsync(
+            [
+                ("a", server1),
+                ("b", server2)
+            ],
+            enableGlobalObjectIdentification: enableGlobalObjectIdentification);
+    }
+
+    public static class InaccessibleNodeField
+    {
+        public static class SourceSchema1
+        {
+            public class Query
+            {
+                public IEnumerable<Review> GetReviews()
+                    => Review.s_all;
+            }
+
+            [Node]
+            public record Review(int Id, string Body)
+            {
+                internal static readonly Review[] s_all =
+                [
+                    new Review(1, "A great read"),
+                    new Review(2, "Could not put it down")
+                ];
+
+                public static Review? GetReview(int id)
+                    => s_all.FirstOrDefault(r => r.Id == id);
+            }
+        }
+
+        public static class SourceSchema2
+        {
+            public class Query
+            {
+                public string GetPublisher()
+                    => "ChilliCream";
+            }
+
+            [Node]
+            public record Review(int Id, int Stars)
+            {
+                internal static readonly Review[] s_all =
+                [
+                    new Review(1, 5),
+                    new Review(2, 4)
+                ];
+
+                public static Review? GetReview(int id)
+                    => s_all.FirstOrDefault(r => r.Id == id);
+            }
+        }
+    }
+
     public static class InaccessibleField
     {
         public static class SourceSchema1
@@ -1086,6 +1557,52 @@ public class InaccessibleTests : FusionTestBase
             public class Query
             {
                 public string GetDummy() => "dummy";
+            }
+        }
+    }
+
+    public static class InaccessibleLookupArgument
+    {
+        public static class SourceSchema1
+        {
+            public record Product(int Id, string Name);
+
+            public class Query
+            {
+                private readonly OrderedDictionary<int, Product> _products = new()
+                {
+                    [1] = new Product(1, "Table"),
+                    [2] = new Product(2, "Chair")
+                };
+
+                public IEnumerable<Product> GetProducts()
+                    => _products.Values;
+
+                [Lookup]
+                [Inaccessible]
+                [Shareable]
+                public Product? GetProductById([GraphQLDeprecated("Use products.")] int? id)
+                    => id is null ? null : _products[id.Value];
+            }
+        }
+
+        public static class SourceSchema2
+        {
+            public record Product(int Id, int Stock);
+
+            public class Query
+            {
+                private readonly OrderedDictionary<int, Product> _products = new()
+                {
+                    [1] = new Product(1, 25),
+                    [2] = new Product(2, 0)
+                };
+
+                [Lookup]
+                [Inaccessible]
+                [Shareable]
+                public Product? GetProductById(int id)
+                    => _products[id];
             }
         }
     }

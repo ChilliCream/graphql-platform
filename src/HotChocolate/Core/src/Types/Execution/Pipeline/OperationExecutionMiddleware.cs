@@ -51,9 +51,18 @@ internal sealed class OperationExecutionMiddleware
 
         if (context.TryGetOperation(out var operation) && context.VariableValues.Length > 0)
         {
-            if (!IsOperationAllowed(operation, context.Request))
+            // The incremental delivery constraint comes from the accepted response content types
+            // alone, so no change of request method can resolve it. It is evaluated first so that
+            // its 406 wins over the 405 an operation kind refusal would otherwise produce.
+            if (!IsIncrementalDeliveryAllowed(operation, context.Request))
             {
-                context.Result = ErrorHelper.OperationKindNotAllowed();
+                context.Result = ErrorHelper.IncrementalDeliveryNotAcceptable();
+                return;
+            }
+
+            if (!IsOperationKindAllowed(operation, context.Request))
+            {
+                context.Result = ErrorHelper.OperationKindNotAllowed(GetRequiredFlag(operation));
                 return;
             }
 
@@ -89,6 +98,11 @@ internal sealed class OperationExecutionMiddleware
 
             await _next(context).ConfigureAwait(false);
         }
+        else if (context.Request is VariableBatchRequest variableBatchRequest
+            && variableBatchRequest.VariableValues.Document.RootElement.GetArrayLength() == 0)
+        {
+            context.Result = ErrorHelper.EmptyVariableBatch();
+        }
         else
         {
             context.Result = ErrorHelper.StateInvalidForOperationExecution();
@@ -108,18 +122,27 @@ internal sealed class OperationExecutionMiddleware
         var operationContextBuffer = ArrayPool<OperationContextOwner>.Shared.Rent(variableSets.Length);
         var resultBuffer = ArrayPool<IExecutionResult>.Shared.Rent(variableSets.Length);
 
-        for (var variableIndex = 0; variableIndex < variableSets.Length; variableIndex++)
+        var firstOwner = _contextFactory.Create();
+        var first = firstOwner.OperationContext;
+
+        first.Initialize(
+            context,
+            context.RequestServices,
+            batchDispatcher,
+            operation,
+            variableSets[0],
+            rootValue,
+            () => queryRoot,
+            0);
+
+        operationContextBuffer[0] = firstOwner;
+
+        // the further variable sets share the request state of the first one.
+        for (var variableIndex = 1; variableIndex < variableSets.Length; variableIndex++)
         {
-            Initialize(
-                context,
-                batchDispatcher,
-                operation,
-                rootValue,
-                queryRoot,
-                operationContextBuffer.AsSpan(0, variableSets.Length),
-                variableSets[variableIndex],
-                variableIndex,
-                _contextFactory);
+            var contextOwner = _contextFactory.Create();
+            contextOwner.OperationContext.InitializeFrom(first, variableSets[variableIndex], variableIndex);
+            operationContextBuffer[variableIndex] = contextOwner;
         }
 
         try
@@ -149,33 +172,6 @@ internal sealed class OperationExecutionMiddleware
         finally
         {
             ReleaseResources(ref operationContextBuffer, resultBuffer, variableSets.Length);
-        }
-
-        static void Initialize(
-            RequestContext context,
-            IBatchDispatcher batchDispatcher,
-            Operation operation,
-            object? rootValue,
-            object? queryRoot,
-            Span<OperationContextOwner> operationContexts,
-            IVariableValueCollection variables,
-            int variableIndex,
-            IFactory<OperationContextOwner> operationContextFactory)
-        {
-            var operationContextOwner = operationContextFactory.Create();
-            var operationContext = operationContextOwner.OperationContext;
-
-            operationContext.Initialize(
-                context,
-                context.RequestServices,
-                batchDispatcher,
-                operation,
-                variables,
-                rootValue,
-                () => queryRoot,
-                variableIndex);
-
-            operationContexts[variableIndex] = operationContextOwner;
         }
 
         static void TransferStreamedContextOwnership(
@@ -236,7 +232,7 @@ internal sealed class OperationExecutionMiddleware
         }
     }
 
-    private async Task<IExecutionResult> ExecuteQueryOrMutationAsync(
+    private async ValueTask<IExecutionResult> ExecuteQueryOrMutationAsync(
         RequestContext context,
         IBatchDispatcher batchDispatcher,
         Operation operation,
@@ -319,27 +315,42 @@ internal sealed class OperationExecutionMiddleware
             ref _cachedMutation);
     }
 
-    private static bool IsOperationAllowed(Operation operation, IOperationRequest request)
+    private static bool IsOperationKindAllowed(Operation operation, IOperationRequest request)
     {
         if (request.Flags is AllowAll)
         {
             return true;
         }
 
-        var allowed = operation.Definition.Operation switch
+        var requiredFlag = GetRequiredFlag(operation);
+
+        return requiredFlag is None || (request.Flags & requiredFlag) == requiredFlag;
+    }
+
+    /// <summary>
+    /// Translates an operation kind into the <see cref="RequestFlags"/> value that permits it.
+    /// This is the only place the two vocabularies meet, so a refusal is reported as the flag the
+    /// operation required rather than as its kind.
+    /// </summary>
+    private static RequestFlags GetRequiredFlag(Operation operation)
+        => operation.Definition.Operation switch
         {
-            OperationType.Query => (request.Flags & AllowQuery) == AllowQuery,
-            OperationType.Mutation => (request.Flags & AllowMutation) == AllowMutation,
-            OperationType.Subscription => (request.Flags & AllowSubscription) == AllowSubscription,
-            _ => true
+            OperationType.Query => AllowQuery,
+            OperationType.Mutation => AllowMutation,
+            OperationType.Subscription => AllowSubscription,
+            _ => None
         };
 
-        if (allowed && operation.HasIncrementalParts)
+    // AllowStreams is granted by the accepted response content types alone, so a refusal here
+    // is a content negotiation failure rather than one the request method can resolve.
+    private static bool IsIncrementalDeliveryAllowed(Operation operation, IOperationRequest request)
+    {
+        if (request.Flags is AllowAll || !operation.HasIncrementalParts)
         {
-            return (request.Flags & AllowStreams) == AllowStreams;
+            return true;
         }
 
-        return allowed;
+        return (request.Flags & AllowStreams) == AllowStreams;
     }
 
     private static bool IsRequestTypeAllowed(

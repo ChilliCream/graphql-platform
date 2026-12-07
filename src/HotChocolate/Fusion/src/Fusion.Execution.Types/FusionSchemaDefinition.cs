@@ -42,6 +42,7 @@ public sealed class FusionSchemaDefinition : ISchemaDefinition, IAsyncDisposable
         FusionDirectiveDefinitionCollection directiveDefinitions,
         NodeResolution nodeResolution,
         ShareableFieldRuntimeTypeRouting shareableFieldRuntimeTypeRouting,
+        int? defaultListSize,
         IFeatureCollection features,
         ImmutableDictionary<string, SourceSchemaInfo> sourceSchemaLookup)
     {
@@ -56,6 +57,7 @@ public sealed class FusionSchemaDefinition : ISchemaDefinition, IAsyncDisposable
         DirectiveDefinitions = directiveDefinitions;
         NodeResolution = nodeResolution;
         ShareableFieldRuntimeTypeRouting = shareableFieldRuntimeTypeRouting;
+        DefaultListSize = defaultListSize;
         _features = features;
         _sourceSchemaLookup = sourceSchemaLookup;
     }
@@ -148,6 +150,14 @@ public sealed class FusionSchemaDefinition : ISchemaDefinition, IAsyncDisposable
     /// Gets how runtime types are routed for shareable fields whose result type is abstract.
     /// </summary>
     public ShareableFieldRuntimeTypeRouting ShareableFieldRuntimeTypeRouting { get; }
+
+    /// <summary>
+    /// Gets the assumed size of a list field that has no applicable <c>@listSize</c>
+    /// information, as configured at composition time via
+    /// <c>@fusion__cost_options(defaultListSize:)</c>. <see langword="null"/> when the
+    /// directive is absent, meaning the assumed size is unbounded.
+    /// </summary>
+    public int? DefaultListSize { get; }
 
     IReadOnlyDirectiveDefinitionCollection ISchemaDefinition.DirectiveDefinitions
         => DirectiveDefinitions;
@@ -668,6 +678,28 @@ public sealed class FusionSchemaDefinition : ISchemaDefinition, IAsyncDisposable
         }
 
         return [];
+    }
+
+    /// <summary>
+    /// Determines whether an object type sets a context in a source schema, either through
+    /// <c>@fusion__context</c> on the type itself, on an interface it implements in that source
+    /// schema, or on a union it is a member of in that source schema.
+    /// </summary>
+    /// <param name="type">The object type.</param>
+    /// <param name="schemaName">The name of the source schema.</param>
+    /// <param name="contextName">The name of the context.</param>
+    /// <returns>
+    /// <c>true</c> if the object type sets the context in the source schema, otherwise <c>false</c>.
+    /// </returns>
+    public bool SetsContext(FusionObjectTypeDefinition type, string schemaName, string contextName)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        ArgumentException.ThrowIfNullOrEmpty(schemaName);
+        ArgumentException.ThrowIfNullOrEmpty(contextName);
+
+        EnsurePlannerTopologyCacheInitialized();
+
+        return _plannerTopologyCache.SetsContext(type.Name, schemaName, contextName);
     }
 
     /// <summary>

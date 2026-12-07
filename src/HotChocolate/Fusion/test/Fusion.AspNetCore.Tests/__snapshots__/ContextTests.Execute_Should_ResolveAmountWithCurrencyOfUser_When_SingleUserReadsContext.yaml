@@ -1,0 +1,210 @@
+title: Execute_Should_ResolveAmountWithCurrencyOfUser_When_SingleUserReadsContext
+request:
+  document: |
+    {
+      me {
+        transactions {
+          amount
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "me": {
+          "transactions": [
+            {
+              "amount": 100
+            },
+            {
+              "amount": 200
+            }
+          ]
+        }
+      }
+    }
+sourceSchemas:
+  - name: A
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        me: User
+        users: [User!]!
+        transactionById(id: ID!): Transaction @lookup @internal
+      }
+
+      type Account {
+        transactions: [Transaction!]!
+      }
+
+      type Currency {
+        isoCode: String!
+      }
+
+      type Transaction @key(fields: "id") {
+        amount(currency: String! @require(field: "$userContext.userCurrency.isoCode")): Int!
+        id: ID! @shareable
+      }
+
+      type User @key(fields: "id") @context(name: "userContext") {
+        transactions: [Transaction!]!
+        account: Account!
+        id: ID! @shareable
+        userCurrency: Currency!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_aa9eb777_1 {
+              me {
+                transactions {
+                  id
+                }
+                userCurrency {
+                  isoCode
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "me": {
+                    "transactions": [
+                      {
+                        "id": "1"
+                      },
+                      {
+                        "id": "2"
+                      }
+                    ],
+                    "userCurrency": {
+                      "isoCode": "USD"
+                    }
+                  }
+                }
+              }
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_aa9eb777_2($__fusion_1_currency: String!, $__fusion_2_id: ID!) {
+              transactionById(id: $__fusion_2_id) {
+                amount(currency: $__fusion_1_currency)
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_currency": "USD",
+                "__fusion_2_id": "1"
+              },
+              {
+                "__fusion_1_currency": "USD",
+                "__fusion_2_id": "2"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "transactionById": {
+                    "amount": 100
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "transactionById": {
+                    "amount": 200
+                  }
+                }
+              }
+operationPlan:
+  id: 093e5e9b46fea3fa603311378d3f9d48cdcdfc8a7d816200621d1cf59664851e
+  operation:
+    - document: |
+        {
+          me {
+            transactions {
+              amount
+              id @fusion__requirement
+            }
+            userCurrency @fusion__requirement {
+              isoCode @fusion__requirement
+            }
+          }
+        }
+      kind: Query
+      id: 0dd467fad303838977c207f19393256e
+      hash: aa9eb777886dd0727c053cef7488df15
+      shortHash: aa9eb777
+  searchSpace: 1
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: A
+      operation:
+        name: Op_aa9eb777_1
+        kind: Query
+        document: |
+          query Op_aa9eb777_1 {
+            me {
+              transactions {
+                id
+              }
+              userCurrency {
+                isoCode
+              }
+            }
+          }
+        hash: 9a12a4ecce54d64d0fe2eeb0e9c652761828d1363fcbf630a1c893001a2f8622
+        shortHash: 9a12a4ec
+        xxHash: 10045691576958174800
+      resultSelectionSet: >-
+        { me }
+    - id: 2
+      type: Operation
+      schema: A
+      operation:
+        name: Op_aa9eb777_2
+        kind: Query
+        document: |
+          query Op_aa9eb777_2($__fusion_1_currency: String!, $__fusion_2_id: ID!) {
+            transactionById(id: $__fusion_2_id) {
+              amount(currency: $__fusion_1_currency)
+            }
+          }
+        hash: 482b5d32caf39e84dea843702f52c4fa77bf1a623ed3680ef3ef69e1dc3c2d8e
+        shortHash: 482b5d32
+        xxHash: 3240726351307399001
+      lookupTypeName: Transaction
+      resultSelectionSet: >-
+        { amount }
+      source: $.transactionById
+      target: $.me.transactions
+      requirements:
+        - name: __fusion_1_currency
+          type: String!
+          path: $.me.transactions
+          selectionMap: >-
+            $userContext.userCurrency.isoCode
+          contextRoots:
+            - name: userContext
+              path: $.me
+        - name: __fusion_2_id
+          type: ID!
+          path: $.me.transactions
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1

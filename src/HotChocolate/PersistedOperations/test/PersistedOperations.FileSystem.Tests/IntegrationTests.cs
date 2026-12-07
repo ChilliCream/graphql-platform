@@ -201,4 +201,44 @@ public class IntegrationTests
             File.Delete(IO.Path.Combine(cacheDirectory, documentHash + ".graphql"));
         }
     }
+
+    [Fact]
+    public async Task ExecuteAutomaticPersistedOperation_Should_ReturnNewErrorResult_When_DocumentIsNotFound()
+    {
+        // arrange
+        var executor =
+            await new ServiceCollection()
+                .AddGraphQL()
+                .AddQueryType(c => c.Name("Query").Field("a").Resolve("b"))
+                .AddFileSystemOperationDocumentStorage(IO.Path.GetTempPath())
+                .UseAutomaticPersistedOperationPipeline()
+                .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        var first = await executor.ExecuteAsync(
+            OperationRequest.FromId("does_not_exist"),
+            TestContext.Current.CancellationToken);
+        await first.DisposeAsync();
+
+        // act
+        var second = await executor.ExecuteAsync(
+            OperationRequest.FromId("does_not_exist"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.NotSame(first, second);
+        Assert.Equal(400, second.ContextData[ExecutionContextData.HttpStatusCode]);
+        second.ToJson().MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "PersistedQueryNotFound",
+                  "extensions": {
+                    "code": "HC0020"
+                  }
+                }
+              ]
+            }
+            """);
+    }
 }

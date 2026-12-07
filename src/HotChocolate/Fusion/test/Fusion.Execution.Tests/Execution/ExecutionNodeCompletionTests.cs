@@ -3,6 +3,7 @@ using System.Reflection;
 using HotChocolate.Buffers;
 using HotChocolate.Execution;
 using HotChocolate.Fusion.Execution.Nodes;
+using HotChocolate.Fusion.Policies;
 using HotChocolate.Fusion.Types;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.ObjectPool;
@@ -75,10 +76,10 @@ public sealed class ExecutionNodeCompletionTests : FusionTestBase
 
         var expected = new[]
         {
-            (ExecutionStatus.Success, (Exception?)null, CancellationToken.None),
-            (ExecutionStatus.Skipped, (Exception?)null, CancellationToken.None),
+            (ExecutionStatus.Success, null, CancellationToken.None),
+            (ExecutionStatus.Skipped, null, CancellationToken.None),
             (ExecutionStatus.Failed, (Exception?)failure, CancellationToken.None),
-            (ExecutionStatus.Failed, (Exception?)null, new CancellationToken(canceled: true))
+            (ExecutionStatus.Failed, null, new CancellationToken(canceled: true))
         };
 
         for (var i = 0; i < nodes.Length; i++)
@@ -354,6 +355,7 @@ public sealed class ExecutionNodeCompletionTests : FusionTestBase
                 [.. nodes],
                 deliveryGroups: [],
                 incrementalPlans: [],
+                policies: PolicyPlan.Empty,
                 searchSpace: 0,
                 expandedNodes: 0);
             var contextPool = executor.Schema.Services.GetRequiredService<OperationPlanContextPool>();
@@ -376,6 +378,8 @@ public sealed class ExecutionNodeCompletionTests : FusionTestBase
             context.Initialize(
                 requestContext,
                 VariableValueCollection.Empty,
+                variableIndex: -1,
+                PolicyEvaluationResult.Empty,
                 plan,
                 cts,
                 new MemoryArena());

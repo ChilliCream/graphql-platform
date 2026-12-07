@@ -26,6 +26,8 @@ The generator discovers these types:
 | `IConsumer<T>`                     | Low-level consumer     |
 | `Saga<TState>`                     | Saga orchestration     |
 
+The generated method also registers the message types that the assembly publishes or sends through `IMessageBus` or `dbContext.Outbox(bus)`, when they are declared in the same assembly. The compile-time type of the message argument decides what is registered. A call that passes the message as an interface, an abstract class, or `object` registers nothing: register the concrete message types with `AddMessage<T>()` when they must be known at startup, for example in a Native AOT application.
+
 If you have used the [Mediator source generator](./mediator/index.md), this works the same way. The mediator generates `Add{ModuleName}()` on `IMediatorHostBuilder`; the message bus generates `Add{ModuleName}()` on `IMessageBusHostBuilder`.
 
 > **Recommendation:** Always use the source generator for handler registration. The generated code uses optimized, reflection-free registration paths. The source-generated output is designed for long-term stability across versions. Manual registration methods are available for edge cases but their internal behavior may change between releases.
@@ -34,7 +36,7 @@ If you have used the [Mediator source generator](./mediator/index.md), this work
 
 The source generator names the extension method based on your assembly:
 
-1. If you apply `[assembly: MessagingModule("OrderService")]`, the method is `AddOrderService()`
+1. If you apply `#!csharp [assembly: MessagingModule("OrderService")]`, the method is `AddOrderService()`
 2. Otherwise, it uses the last segment of the assembly name: `MyCompany.OrderService.Api` produces `AddApi()`
 
 To set an explicit module name, add the attribute to any file in your project:

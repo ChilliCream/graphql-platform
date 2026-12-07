@@ -27,7 +27,12 @@ public abstract class RabbitMQBinding : TopologyResource<RabbitMQBindingConfigur
     /// <summary>
     /// Gets the additional binding arguments used for advanced routing (e.g., headers exchange matching).
     /// </summary>
-    public ImmutableDictionary<string, object?> Arguments { get; private protected set; } = ImmutableDictionary<string, object?>.Empty;
+    public ImmutableDictionary<string, object?> Arguments { get; private protected set; } =
+#if NET10_0_OR_GREATER
+        [];
+#else
+        ImmutableDictionary<string, object?>.Empty;
+#endif
 
     internal void SetSource(RabbitMQExchange source)
     {
@@ -48,8 +53,9 @@ public abstract class RabbitMQBinding : TopologyResource<RabbitMQBindingConfigur
     /// Declares this binding on the broker using the specified channel.
     /// </summary>
     /// <param name="channel">The RabbitMQ channel to use for declaring the binding.</param>
+    /// <param name="connection">The connection that owns the channel.</param>
     /// <param name="cancellationToken">A token to cancel the provisioning operation.</param>
-    public abstract Task ProvisionAsync(IChannel channel, CancellationToken cancellationToken);
+    public abstract Task ProvisionAsync(IChannel channel, IConnection connection, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -65,7 +71,13 @@ public sealed class RabbitMQExchangeBinding : RabbitMQBinding
     protected override void OnInitialize(RabbitMQBindingConfiguration configuration)
     {
         RoutingKey = configuration.RoutingKey ?? string.Empty;
-        Arguments = configuration.Arguments?.ToImmutableDictionary(kv => kv.Key, kv => (object?)kv.Value) ?? ImmutableDictionary<string, object?>.Empty;
+        Arguments =
+            configuration.Arguments?.ToImmutableDictionary(kv => kv.Key, kv => (object?)kv.Value)
+#if NET10_0_OR_GREATER
+                ?? [];
+#else
+                ?? ImmutableDictionary<string, object?>.Empty;
+#endif
         AutoProvision = configuration.AutoProvision;
     }
 
@@ -83,7 +95,7 @@ public sealed class RabbitMQExchangeBinding : RabbitMQBinding
     }
 
     /// <inheritdoc />
-    public override async Task ProvisionAsync(IChannel channel, CancellationToken cancellationToken)
+    public override async Task ProvisionAsync(IChannel channel, IConnection connection, CancellationToken cancellationToken)
     {
         await channel.ExchangeBindAsync(
             Destination.Name,
@@ -107,7 +119,13 @@ public sealed class RabbitMQQueueBinding : RabbitMQBinding
     protected override void OnInitialize(RabbitMQBindingConfiguration configuration)
     {
         RoutingKey = configuration.RoutingKey ?? string.Empty;
-        Arguments = configuration.Arguments?.ToImmutableDictionary(kv => kv.Key, kv => (object?)kv.Value) ?? ImmutableDictionary<string, object?>.Empty;
+        Arguments =
+            configuration.Arguments?.ToImmutableDictionary(kv => kv.Key, kv => (object?)kv.Value)
+#if NET10_0_OR_GREATER
+                ?? [];
+#else
+                ?? ImmutableDictionary<string, object?>.Empty;
+#endif
         AutoProvision = configuration.AutoProvision;
     }
 
@@ -125,7 +143,7 @@ public sealed class RabbitMQQueueBinding : RabbitMQBinding
     }
 
     /// <inheritdoc />
-    public override async Task ProvisionAsync(IChannel channel, CancellationToken cancellationToken)
+    public override async Task ProvisionAsync(IChannel channel, IConnection connection, CancellationToken cancellationToken)
     {
         await channel.QueueBindAsync(
             Destination.Name,

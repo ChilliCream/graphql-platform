@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Runtime.InteropServices;
+using HotChocolate.Execution.Caching;
 using HotChocolate.Execution.Instrumentation;
 using HotChocolate.Execution.Processing;
 using HotChocolate.Language;
@@ -10,34 +11,15 @@ internal static class PipelineTools
 {
     private static readonly ImmutableArray<IVariableValueCollection> s_noVariables = [VariableValueCollection.Empty];
 
-    public static string CreateOperationId(string documentId, string? operationName)
-        => operationName is null
-            ? documentId
-            : $"{documentId}+{operationName}";
-
-    public static string CreateCacheId(this RequestContext context)
-    {
-        var documentId = context.GetOperationDocumentId();
-        var operationName = context.Request.OperationName;
-
-        if (documentId.IsEmpty)
-        {
-            throw new ArgumentException(
-                "The request context must have a valid document ID "
-                + "in order to create a cache ID.");
-        }
-
-        var operationId = CreateOperationId(documentId.Value, operationName);
-
-        return $"{context.Schema.Name}-{context.ExecutorVersion}-{operationId}";
-    }
-
     public static void CoerceVariables(
         RequestContext context,
         VariableCoercionHelper coercionHelper,
-        IReadOnlyList<VariableDefinitionNode> variableDefinitions,
+        VariableCoercionPlanCache coercionPlans,
+        OperationDefinitionNode operation,
         IExecutionDiagnosticEvents diagnosticEvents)
     {
+        var variableDefinitions = operation.VariableDefinitions;
+
         if (context.VariableValues.Length > 0)
         {
             return;
@@ -53,11 +35,11 @@ internal static class PipelineTools
         {
             using (diagnosticEvents.CoerceVariables(context))
             {
-                var coercedValues = new Dictionary<string, Processing.VariableValue>();
+                var plan = coercionPlans.GetOrCreate(operation, context.Schema);
+                var coercedValues = new Dictionary<string, Processing.VariableValue>(variableDefinitions.Count);
 
                 coercionHelper.CoerceVariableValues(
-                    context.Schema,
-                    variableDefinitions,
+                    plan,
                     operationRequest.VariableValues?.Document.RootElement ?? default,
                     coercedValues,
                     context);
@@ -71,18 +53,17 @@ internal static class PipelineTools
         {
             using (diagnosticEvents.CoerceVariables(context))
             {
-                var schema = context.Schema;
+                var plan = coercionPlans.GetOrCreate(operation, context.Schema);
                 var variableValueSets = variableBatchRequest.VariableValues.Document.RootElement;
                 var variableSet = new IVariableValueCollection[variableValueSets.GetArrayLength()];
                 var i = 0;
 
                 foreach (var variableValues in variableValueSets.EnumerateArray())
                 {
-                    var coercedValues = new Dictionary<string, Processing.VariableValue>();
+                    var coercedValues = new Dictionary<string, Processing.VariableValue>(variableDefinitions.Count);
 
                     coercionHelper.CoerceVariableValues(
-                        schema,
-                        variableDefinitions,
+                        plan,
                         variableValues,
                         coercedValues,
                         context);

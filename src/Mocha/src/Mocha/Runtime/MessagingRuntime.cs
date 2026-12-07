@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Runtime.ExceptionServices;
 using Microsoft.Extensions.Primitives;
 using Mocha.Middlewares;
 
@@ -10,7 +11,8 @@ namespace Mocha;
 /// </summary>
 /// <remarks>
 /// Created once during host startup and shared across all bus operations for the lifetime of the host.
-/// Starting the runtime starts all registered transports and their receive endpoints in sequence.
+/// Starting the runtime starts all registered transports in sequence, and each transport starts the
+/// receive endpoints that <see cref="IReadOnlyMessagingOptions.RuntimeMode"/> requires.
 /// </remarks>
 /// <param name="services">The root service provider for the messaging host.</param>
 /// <param name="options">Read-only messaging configuration options.</param>
@@ -36,6 +38,9 @@ public sealed class MessagingRuntime(
     IEndpointRouter endpointRouter,
     IFeatureCollection features) : IMessagingRuntime, IAsyncDisposable
 {
+    private bool _stopped;
+    private bool _disposed;
+
     /// <inheritdoc />
     public IServiceProvider Services => services;
 
@@ -119,11 +124,18 @@ public sealed class MessagingRuntime(
     public bool IsStarted { get; private set; }
 
     /// <summary>
-    /// Starts all registered transports and their receive endpoints, enabling message consumption.
+    /// Starts all registered transports and the receive endpoints that <see cref="IReadOnlyMessagingOptions.RuntimeMode"/>
+    /// requires, enabling message consumption.
     /// </summary>
     /// <param name="cancellationToken">A token to cancel the startup sequence.</param>
+    /// <exception cref="InvalidOperationException">Thrown if the runtime has been stopped.</exception>
     public async ValueTask StartAsync(CancellationToken cancellationToken)
     {
+        if (_stopped)
+        {
+            throw ThrowHelper.RuntimeStopped();
+        }
+
         if (IsStarted)
         {
             return;
@@ -137,14 +149,95 @@ public sealed class MessagingRuntime(
         IsStarted = true;
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Stops the started transports so their receive endpoints stop consuming messages. A stopped
+    /// runtime cannot be started again, and a transport that fails to stop does not prevent the
+    /// others from stopping; the first failure is rethrown.
+    /// </summary>
+    /// <param name="cancellationToken">A token to cancel the shutdown operations.</param>
+    public async ValueTask StopAsync(CancellationToken cancellationToken)
+    {
+        _stopped = true;
+        ExceptionDispatchInfo? failure = null;
+
+        foreach (var transport in transports)
+        {
+            if (!transport.IsStarted)
+            {
+                continue;
+            }
+
+            try
+            {
+                await transport.StopAsync(this, cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                failure ??= ExceptionDispatchInfo.Capture(ex);
+            }
+        }
+
+        IsStarted = false;
+        failure?.Throw();
+    }
+
+    /// <summary>
+    /// Stops the runtime with cancellation requested, then disposes the consumers and transports.
+    /// All cleanup is attempted, and the first failure other than stop cancellation or a previously reported
+    /// stop failure is rethrown.
+    /// </summary>
     public async ValueTask DisposeAsync()
     {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        var wasStopped = _stopped;
+        ExceptionDispatchInfo? failure = null;
+
+        try
+        {
+            await StopAsync(new CancellationToken(canceled: true));
+        }
+        catch (OperationCanceledException)
+        {
+            // Disposal cancels any remaining graceful shutdown work.
+        }
+        catch (Exception ex)
+        {
+            if (!wasStopped)
+            {
+                failure = ExceptionDispatchInfo.Capture(ex);
+            }
+        }
+
         foreach (var consumer in consumers)
         {
-            await consumer.DisposeAsync();
+            try
+            {
+                await consumer.DisposeAsync();
+            }
+            catch (Exception ex)
+            {
+                failure ??= ExceptionDispatchInfo.Capture(ex);
+            }
+        }
+
+        foreach (var transport in transports)
+        {
+            try
+            {
+                await transport.DisposeAsync();
+            }
+            catch (Exception ex)
+            {
+                failure ??= ExceptionDispatchInfo.Capture(ex);
+            }
         }
 
         _changeTokenSource?.Dispose();
+        failure?.Throw();
     }
 }

@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using System.IdentityModel.Tokens.Jwt;
+using System.Net;
+using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -8,8 +10,11 @@ using HotChocolate.Adapters.Mcp.Storage;
 using HotChocolate.Execution;
 using HotChocolate.Language;
 using HotChocolate.Types;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using ModelContextProtocol;
 using ModelContextProtocol.Client;
@@ -18,7 +23,7 @@ using ModelContextProtocol.Server;
 
 namespace HotChocolate.Adapters.Mcp;
 
-public abstract class IntegrationTestBase
+public abstract class IntegrationTestBase : IAsyncDisposable
 {
     [Fact]
     public async Task ListPrompts_Valid_ReturnsPrompts()
@@ -658,6 +663,89 @@ public abstract class IntegrationTestBase
                 JsonSerializerOptions)
             .ReplaceLineEndings("\n")
             .MatchSnapshot(extension: ".json");
+    }
+
+    [Fact]
+    public async Task ListTools_StatelessTransport_ReturnsTools()
+    {
+        // arrange
+        var storage = new TestMcpStorage();
+        await storage.AddOrUpdateToolAsync(
+            new OperationToolDefinition(
+                Utf8GraphQLParser.Parse(
+                    await File.ReadAllTextAsync(
+                        "__resources__/GetBooksWithTitle1.graphql",
+                        TestContext.Current.CancellationToken))),
+            TestContext.Current.CancellationToken);
+        var server =
+            await CreateTestServerAsync(
+                storage,
+                configureMcpServer: b => b.WithHttpTransport(o => o.Stateless = true));
+        var mcpClient = await CreateMcpClientAsync(server.CreateClient());
+
+        // act
+        var tools = await mcpClient.ListToolsAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal("get_books_with_title1", Assert.Single(tools).Name);
+    }
+
+    [Fact]
+    public async Task GetRequest_StatelessTransport_ReturnsMethodNotAllowed()
+    {
+        // arrange
+        var server =
+            await CreateTestServerAsync(
+                new TestMcpStorage(),
+                configureMcpServer: b => b.WithHttpTransport(o => o.Stateless = true));
+        var client = server.CreateClient();
+
+        // act
+        using var response = await client.GetAsync(
+            "/graphql/mcp",
+            TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, response.StatusCode);
+        Assert.Equal("POST", Assert.Single(response.Content.Headers.Allow));
+    }
+
+    [Fact]
+    public async Task DeleteRequest_StatelessTransport_ReturnsMethodNotAllowed()
+    {
+        // arrange
+        var server =
+            await CreateTestServerAsync(
+                new TestMcpStorage(),
+                configureMcpServer: b => b.WithHttpTransport(o => o.Stateless = true));
+        var client = server.CreateClient();
+
+        // act
+        using var response = await client.DeleteAsync(
+            "/graphql/mcp",
+            TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, response.StatusCode);
+        Assert.Equal("POST", Assert.Single(response.Content.Headers.Allow));
+    }
+
+    [Fact]
+    public async Task GetRequest_StatefulTransportWithoutSessionId_ReturnsBadRequest()
+    {
+        // arrange
+        var server = await CreateTestServerAsync(new TestMcpStorage());
+        var client = server.CreateClient();
+        client.DefaultRequestHeaders.Accept.Add(
+            new MediaTypeWithQualityHeaderValue("text/event-stream"));
+
+        // act
+        using var response = await client.GetAsync(
+            "/graphql/mcp",
+            TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     [Fact]
@@ -1368,6 +1456,33 @@ public abstract class IntegrationTestBase
     }
 
     [Fact]
+    public async Task CallTool_StatelessTransport_ReturnsExpectedResult()
+    {
+        // arrange
+        var storage = new TestMcpStorage();
+        await storage.AddOrUpdateToolAsync(
+            new OperationToolDefinition(
+                Utf8GraphQLParser.Parse(
+                    await File.ReadAllTextAsync(
+                        "__resources__/GetBooksWithTitle1.graphql",
+                        TestContext.Current.CancellationToken))),
+            TestContext.Current.CancellationToken);
+        var server =
+            await CreateTestServerAsync(
+                storage,
+                configureMcpServer: b => b.WithHttpTransport(o => o.Stateless = true));
+        var mcpClient = await CreateMcpClientAsync(server.CreateClient());
+
+        // act
+        var result = await mcpClient.CallToolAsync(
+            "get_books_with_title1",
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        // assert
+        result.StructuredContent.MatchSnapshot(extension: ".json");
+    }
+
+    [Fact]
     public async Task ReadResource_Valid_ReturnsResource()
     {
         // arrange
@@ -1439,6 +1554,38 @@ public abstract class IntegrationTestBase
     }
 
     [Fact]
+    public async Task ListTools_ServerOptionsMaterializedInScope_ReturnsTools()
+    {
+        // arrange
+        var storage = new TestMcpStorage();
+        await storage.AddOrUpdateToolAsync(
+            new OperationToolDefinition(
+                Utf8GraphQLParser.Parse(
+                    await File.ReadAllTextAsync(
+                        "__resources__/GetBooksWithTitle1.graphql",
+                        TestContext.Current.CancellationToken))),
+            TestContext.Current.CancellationToken);
+        var server = await CreateTestServerAsync(storage);
+        var mcpClient = await CreateMcpClientAsync(server.CreateClient());
+        await mcpClient.ListToolsAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var executor = await server.Services.GetRequiredService<IRequestExecutorProvider>().GetExecutorAsync(
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        // arrange: materialize the server options in a scope that is disposed again
+        using (var scope = executor.Schema.Services.CreateScope())
+        {
+            _ = scope.ServiceProvider
+                .GetRequiredService<IOptionsSnapshot<McpServerOptions>>().Value;
+        }
+
+        // act
+        var tools = await mcpClient.ListToolsAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal("get_books_with_title1", Assert.Single(tools).Name);
+    }
+
+    [Fact]
     public async Task AddMcp_WithServerOption_SetsOption()
     {
         // arrange & act
@@ -1456,12 +1603,44 @@ public abstract class IntegrationTestBase
         Assert.Equal(TimeSpan.FromSeconds(10), options.InitializationTimeout);
     }
 
+    [Fact]
+    public async Task AddMcp_Should_NotDisposeRootLoggerFactory_When_SchemaServicesAreDisposed()
+    {
+        // arrange
+        var server = await CreateTestServerAsync(new TestMcpStorage());
+        var loggerFactory = server.Services.GetRequiredService<ILoggerFactory>();
+        var executor = await server.Services.GetRequiredService<IRequestExecutorProvider>().GetExecutorAsync(
+            cancellationToken: TestContext.Current.CancellationToken);
+        var schemaLoggerFactory = executor.Schema.Services.GetRequiredService<ILoggerFactory>();
+
+        // act
+        await ((IAsyncDisposable)executor.Schema.Services).DisposeAsync();
+
+        // assert
+        Assert.Same(loggerFactory, schemaLoggerFactory);
+        Assert.Null(Record.Exception(() => loggerFactory.CreateLogger("Test")));
+    }
+
     protected abstract Task<TestServer> CreateTestServerAsync(
         IMcpStorage storage,
         ITypeDefinition[]? additionalTypes = null,
         McpDiagnosticEventListener? diagnosticEventListener = null,
         Action<McpServerOptions>? configureMcpServerOptions = null,
         Action<IMcpServerBuilder>? configureMcpServer = null);
+
+    protected void StopAndDisposeAfterTest(WebApplication app) => _ownedApps.Add(app);
+
+    public async ValueTask DisposeAsync()
+    {
+        for (var i = _ownedApps.Count - 1; i >= 0; i--)
+        {
+            await _ownedApps[i].StopAsync();
+            await _ownedApps[i].DisposeAsync();
+        }
+
+        _ownedApps.Clear();
+        GC.SuppressFinalize(this);
+    }
 
     protected static async Task<McpClient> CreateMcpClientAsync(
         HttpClient httpClient,
@@ -1491,6 +1670,8 @@ public abstract class IntegrationTestBase
     protected const string TokenIssuer = "test-issuer";
     protected const string TokenAudience = "test-audience";
     protected static readonly SymmetricSecurityKey TokenKey = new("test-secret-key-at-least-32-bytes"u8.ToArray());
+
+    private readonly List<WebApplication> _ownedApps = [];
 
     private static readonly string[] s_list = ["test"];
 

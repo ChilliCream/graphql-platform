@@ -3,6 +3,8 @@ using System.Text;
 using System.Text.Json;
 using HotChocolate.Execution;
 using HotChocolate.Fusion.Language;
+using HotChocolate.Fusion.Planning;
+using HotChocolate.Fusion.Policies;
 using HotChocolate.Fusion.Types;
 using HotChocolate.Fusion.Types.Directives;
 using HotChocolate.Language;
@@ -14,12 +16,13 @@ namespace HotChocolate.Fusion.Execution.Nodes.Serialization;
 
 /// <summary>
 /// Turns a JSON-encoded operation plan back into a living <see cref="OperationPlan"/>
-/// object, including the original GraphQL operation, every execution node, and the
-/// dependency graph that connects them.
+/// object, including the original GraphQL operation, every execution node, the
+/// dependency graph that connects them, and the policy plan.
 /// </summary>
 public sealed class JsonOperationPlanParser : OperationPlanParser
 {
     private readonly OperationCompiler _operationCompiler;
+    private readonly IPolicyResolver _policyResolver;
 
     /// <summary>
     /// Initializes a new instance of <see cref="JsonOperationPlanParser"/>.
@@ -27,11 +30,16 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
     /// <param name="operationCompiler">
     /// The compiler used to compile parsed operation definitions.
     /// </param>
-    public JsonOperationPlanParser(OperationCompiler operationCompiler)
+    /// <param name="policyResolver">
+    /// The resolver that looks up the policies of the policy plan by directive and policy name.
+    /// </param>
+    public JsonOperationPlanParser(OperationCompiler operationCompiler, IPolicyResolver policyResolver)
     {
         ArgumentNullException.ThrowIfNull(operationCompiler);
+        ArgumentNullException.ThrowIfNull(policyResolver);
 
         _operationCompiler = operationCompiler;
+        _policyResolver = policyResolver;
     }
 
     /// <inheritdoc />
@@ -71,6 +79,13 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
             incrementalPlans = ParseIncrementalPlans(incrementalPlansElement, deliveryGroupMap);
         }
 
+        var policies = PolicyPlan.Empty;
+
+        if (rootElement.TryGetProperty("policies", out var policiesElement))
+        {
+            policies = ParsePolicies(policiesElement, operation, incrementalPlans);
+        }
+
         // Root nodes are the entry points of the execution plan. A node is a
         // root when it has no dependencies at all, meaning the executor can
         // start it immediately without waiting for other nodes to finish.
@@ -81,8 +96,203 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
             nodes,
             deliveryGroups,
             incrementalPlans,
+            policies,
             searchSpace,
             expandedNodes);
+    }
+
+    private PolicyPlan ParsePolicies(
+        JsonElement policiesElement,
+        Operation operation,
+        ImmutableArray<IncrementalPlan> incrementalPlans)
+    {
+        var policiesByName = new Dictionary<(string DirectiveName, string? PolicyName), IPolicy>();
+        var descriptors = ImmutableArray.CreateBuilder<PolicyDescriptor>();
+
+        foreach (var descriptorElement in policiesElement.GetProperty("descriptors").EnumerateArray())
+        {
+            var directiveName = descriptorElement.GetProperty("directiveName").GetString()!;
+            var policyName = descriptorElement.TryGetProperty("policyName", out var policyNameElement)
+                ? policyNameElement.GetString()
+                : null;
+
+            var scopes = ImmutableArray<ImmutableArray<string>>.Empty;
+
+            if (descriptorElement.TryGetProperty("scopes", out var scopesElement))
+            {
+                var scopesBuilder = ImmutableArray.CreateBuilder<ImmutableArray<string>>();
+
+                foreach (var groupElement in scopesElement.EnumerateArray())
+                {
+                    scopesBuilder.Add([.. groupElement.EnumerateArray().Select(e => e.GetString()!)]);
+                }
+
+                scopes = scopesBuilder.ToImmutable();
+            }
+
+            // Policies are shared per directive and policy name, as at planning time.
+            if (!policiesByName.TryGetValue((directiveName, policyName), out var policy))
+            {
+                policy = _policyResolver.Resolve(policyName ?? string.Empty, directiveName)
+                    ?? new UnresolvedPolicy(directiveName, policyName);
+                policiesByName.Add((directiveName, policyName), policy);
+            }
+
+            var selection = ResolveSelection(
+                descriptorElement.GetProperty("selection"),
+                operation,
+                incrementalPlans);
+
+            descriptors.Add(new PolicyDescriptor(directiveName, policyName, scopes, selection, policy));
+        }
+
+        var variables = ImmutableArray.CreateBuilder<PolicyVariable>();
+        var variablesByName = new Dictionary<string, PolicyVariable>(StringComparer.Ordinal);
+
+        foreach (var variableElement in policiesElement.GetProperty("variables").EnumerateArray())
+        {
+            var name = variableElement.GetProperty("name").GetString()!;
+            var selections = ImmutableArray<Selection>.Empty;
+            var operands = ImmutableArray<PolicyVariable>.Empty;
+
+            if (variableElement.TryGetProperty("selections", out var selectionsElement))
+            {
+                var selectionsBuilder = ImmutableArray.CreateBuilder<Selection>();
+
+                foreach (var selectionElement in selectionsElement.EnumerateArray())
+                {
+                    selectionsBuilder.Add(ResolveSelection(selectionElement, operation, incrementalPlans));
+                }
+
+                selections = selectionsBuilder.ToImmutable();
+            }
+
+            if (variableElement.TryGetProperty("operands", out var operandsElement))
+            {
+                var operandsBuilder = ImmutableArray.CreateBuilder<PolicyVariable>();
+
+                foreach (var operandElement in operandsElement.EnumerateArray())
+                {
+                    var operandName = operandElement.GetString()!;
+
+                    if (!variablesByName.TryGetValue(operandName, out var operand))
+                    {
+                        throw ThrowHelper.PolicyPlanOperandNotFound(name, operandName);
+                    }
+
+                    operandsBuilder.Add(operand);
+                }
+
+                operands = operandsBuilder.ToImmutable();
+            }
+
+            var variable = new PolicyVariable(name, selections, operands);
+            variables.Add(variable);
+            variablesByName[name] = variable;
+        }
+
+        return new PolicyPlan(descriptors.ToImmutable(), variables.ToImmutable());
+    }
+
+    private Selection ResolveSelection(
+        JsonElement referenceElement,
+        Operation rootOperation,
+        ImmutableArray<IncrementalPlan> incrementalPlans)
+    {
+        var operation = rootOperation;
+
+        if (referenceElement.TryGetProperty("incrementalPlan", out var incrementalPlanElement))
+        {
+            var index = incrementalPlanElement.GetInt32();
+
+            if ((uint)index >= (uint)incrementalPlans.Length)
+            {
+                throw ThrowHelper.PolicyPlanIncrementalPlanNotFound(index);
+            }
+
+            operation = incrementalPlans[index].Operation;
+        }
+
+        var pathText = referenceElement.GetProperty("path").GetString()!;
+        var path = SelectionPath.Parse(pathText);
+
+        // The path is walked from the root selection set through the selection sets it names.
+        Selection? selection = null;
+        var selectionSet = (SelectionSet?)operation.RootSelectionSet;
+
+        for (var i = 0; i < path.Length; i++)
+        {
+            var segment = path[i];
+
+            if (segment.Kind is SelectionPathSegmentKind.Field)
+            {
+                if (selectionSet is null && selection is { NamedType: IObjectTypeDefinition })
+                {
+                    selectionSet = selection.GetSelectionSet();
+                }
+
+                if (selectionSet is null || !selectionSet.TryGetSelection(segment.Name, out selection))
+                {
+                    throw ThrowHelper.PolicyPlanSelectionNotFound(pathText);
+                }
+
+                selectionSet = null;
+            }
+            else
+            {
+                if (selection is null
+                    || selectionSet is not null
+                    || !_operationCompiler.Schema.Types.TryGetType(segment.Name, allowInaccessibleFields: true, out var type)
+                    || type is not IComplexTypeDefinition complexType
+                    || selection.GetSelectionSet(complexType) is not { } typeSelectionSet)
+                {
+                    throw ThrowHelper.PolicyPlanSelectionNotFound(pathText);
+                }
+
+                selectionSet = typeSelectionSet;
+            }
+        }
+
+        if (selection is null || selectionSet is not null)
+        {
+            throw ThrowHelper.PolicyPlanSelectionNotFound(pathText);
+        }
+
+        return selection;
+    }
+
+    private static ImmutableArray<RequirementContextRoot> ParseContextRoots(JsonElement requirementElement)
+    {
+        if (!requirementElement.TryGetProperty("contextRoots", out var contextRootsElement))
+        {
+            return [];
+        }
+
+        var builder = ImmutableArray.CreateBuilder<RequirementContextRoot>();
+
+        foreach (var contextRootElement in contextRootsElement.EnumerateArray())
+        {
+            var typeNames = ImmutableArray<string>.Empty;
+
+            if (contextRootElement.TryGetProperty("types", out var typesElement))
+            {
+                var typeNamesBuilder = ImmutableArray.CreateBuilder<string>();
+
+                foreach (var typeElement in typesElement.EnumerateArray())
+                {
+                    typeNamesBuilder.Add(typeElement.GetString()!);
+                }
+
+                typeNames = typeNamesBuilder.ToImmutable();
+            }
+
+            builder.Add(new RequirementContextRoot(
+                contextRootElement.GetProperty("name").GetString()!,
+                SelectionPath.Parse(contextRootElement.GetProperty("path").GetString()!),
+                typeNames));
+        }
+
+        return builder.ToImmutable();
     }
 
     private static ImmutableArray<DeliveryGroup> ParseDeliveryGroups(
@@ -198,6 +408,7 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
                         requirementTypeNode,
                         SelectionPath.Parse(requirementPath),
                         FieldSelectionMapParser.Parse(selectionMap),
+                        ParseContextRoots(requirementElement),
                         internalAlias));
                 }
 
@@ -349,7 +560,7 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
 
             if (groupMembers[0] is ParsedApolloOperationNodeInfo)
             {
-                var operationDefinitions = operations.Cast<SingleOperationDefinition>().ToArray();
+                var operationDefinitions = operations.ToArray();
                 var lookups = new ApolloEntityLookup[groupMembers.Count];
 
                 for (var i = 0; i < groupMembers.Count; i++)
@@ -434,7 +645,13 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
                         {
                             node.AddOptionalDependency(dependencyNode);
                         }
-                        else if (node is ApolloOperationBatchExecutionNode { Operations.Length: > 1 })
+                        else if (node is ApolloOperationBatchExecutionNode apolloBatchNode
+                            && (apolloBatchNode.Operations.Length > 1
+                                || apolloBatchNode.Operations[0] is BatchOperationDefinition))
+                        {
+                            node.AddOptionalDependency(dependencyNode);
+                        }
+                        else if (OperationPlanner.IsEntityReuseOrderingDependency(node, dependencyNode))
                         {
                             node.AddOptionalDependency(dependencyNode);
                         }
@@ -516,6 +733,8 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
             }
         }
 
+        var apolloDefinitions = OperationPlanner.IndexApolloDefinitions(nodeMap.Values);
+
         // Each operation definition inside a batch node tracks its own
         // dependencies so the executor can skip individual operations whose
         // prerequisites were not met. Here we resolve those per-operation
@@ -546,7 +765,21 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
                         {
                             if (planNodeMap.TryGetValue(depId, out var depNode))
                             {
-                                opDef.AddDependency(depNode);
+                                if ((groupNode is OperationBatchExecutionNode
+                                        && OperationPlanner.IsEntityReuseOrderingDependency(opDef, depNode))
+                                    || (groupNode is ApolloOperationBatchExecutionNode apolloGroup
+                                        && OperationPlanner.IsEntityReuseOrderingDependency(
+                                            apolloGroup,
+                                            memberIndex,
+                                            depNode,
+                                            apolloDefinitions)))
+                                {
+                                    opDef.AddOptionalDependency(depNode);
+                                }
+                                else
+                                {
+                                    opDef.AddDependency(depNode);
+                                }
                             }
                         }
                     }
@@ -571,7 +804,7 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
     {
         var (schemaName, opSource, lookupTypeName, source, requirements, forwardedVariables,
             resultSelectionSet, dependencies, parentDependencies, batchingGroupId,
-            conditions, requiresFileUpload) = ParseCommonOperationFields(nodeElement);
+            conditions, conditionAlternatives, requiresFileUpload) = ParseCommonOperationFields(nodeElement);
 
         SelectionPath? target = null;
 
@@ -602,6 +835,7 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
             ParentDependencies = parentDependencies,
             BatchingGroupId = batchingGroupId,
             Conditions = conditions,
+            ConditionAlternatives = conditionAlternatives,
             RequiresFileUpload = requiresFileUpload,
             Schema = schema
         };
@@ -612,7 +846,7 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
     {
         var (schemaName, opSource, _, source, requirements, forwardedVariables,
             resultSelectionSet, dependencies, parentDependencies, batchingGroupId,
-            conditions, requiresFileUpload) = ParseCommonOperationFields(nodeElement);
+            conditions, conditionAlternatives, requiresFileUpload) = ParseCommonOperationFields(nodeElement);
 
         if (string.IsNullOrEmpty(schemaName))
         {
@@ -627,6 +861,13 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
             target = SelectionPath.Parse(targetElement.GetString()!);
         }
 
+        SelectionPath[]? targets = null;
+
+        if (nodeElement.TryGetProperty("targets", out var targetsElement))
+        {
+            targets = targetsElement.EnumerateArray().Select(e => SelectionPath.Parse(e.GetString()!)).ToArray();
+        }
+
         var entityTypeName = ParseApolloEntityType(nodeElement);
         var parentType = ResolveResultSelectionSetType(schema, opSource.Type, source ?? SelectionPath.Root);
 
@@ -637,6 +878,7 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
             OperationSource = opSource,
             Source = source ?? SelectionPath.Root,
             Target = target ?? SelectionPath.Root,
+            Targets = targets,
             Requirements = requirements?.ToArray() ?? [],
             ForwardedVariables = forwardedVariables ?? [],
             ResultSelectionSet =
@@ -649,6 +891,7 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
             ParentDependencies = parentDependencies,
             BatchingGroupId = batchingGroupId,
             Conditions = conditions,
+            ConditionAlternatives = conditionAlternatives,
             RequiresFileUpload = requiresFileUpload,
             Schema = schema,
             FusionSchema = schema,
@@ -756,7 +999,7 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
     {
         var (schemaName, opSource, lookupTypeName, source, requirements, forwardedVariables,
             resultSelectionSet, dependencies, parentDependencies, batchingGroupId,
-            conditions, requiresFileUpload) = ParseCommonOperationFields(nodeElement);
+            conditions, conditionAlternatives, requiresFileUpload) = ParseCommonOperationFields(nodeElement);
 
         var targets = nodeElement.TryGetProperty("targets", out var targetsElement)
             ? targetsElement.EnumerateArray().Select(e => SelectionPath.Parse(e.GetString()!)).ToArray()
@@ -784,6 +1027,7 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
             ParentDependencies = parentDependencies,
             BatchingGroupId = batchingGroupId,
             Conditions = conditions,
+            ConditionAlternatives = conditionAlternatives,
             RequiresFileUpload = requiresFileUpload,
             Schema = schema
         };
@@ -833,7 +1077,8 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
     private static (string? schemaName, OperationSourceText opSource, string? lookupTypeName,
         SelectionPath? source, List<OperationRequirement>? requirements, string[]? forwardedVariables,
         SelectionSetNode? resultSelectionSet, int[]? dependencies, int[]? parentDependencies,
-        int? batchingGroupId, ExecutionNodeCondition[] conditions, bool requiresFileUpload)
+        int? batchingGroupId, ExecutionNodeCondition[] conditions,
+        ExecutionNodeCondition[][] conditionAlternatives, bool requiresFileUpload)
         ParseCommonOperationFields(JsonElement nodeElement)
     {
         string? schemaName = null;
@@ -863,7 +1108,6 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
         string[]? forwardedVariables = null;
         SelectionSetNode? resultSelectionSet = null;
         int[]? dependencies = null;
-        int[]? parentDependencies = null;
         int? batchingGroupId = null;
 
         if (nodeElement.TryGetProperty("source", out var sourceElement))
@@ -898,6 +1142,7 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
                     requirementTypeNode,
                     SelectionPath.Parse(requirementPath),
                     FieldSelectionMapParser.Parse(selectionMap),
+                    ParseContextRoots(requirementElement),
                     internalAlias));
             }
         }
@@ -921,7 +1166,7 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
             throw new InvalidOperationException("The resultSelectionSet is required in a valid operation plan.");
         }
 
-        dependencies = TryParseDependencies(nodeElement, out parentDependencies);
+        dependencies = TryParseDependencies(nodeElement, out var parentDependencies);
 
         if (nodeElement.TryGetProperty("batchingGroupId", out var batchingGroupIdElement))
         {
@@ -929,12 +1174,14 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
         }
 
         var conditions = TryParseConditions(nodeElement);
+        var conditionAlternatives = TryParseConditionAlternatives(nodeElement);
 
         var requiresFileUpload = nodeElement.TryGetProperty("requiresFileUpload", out var requiresFileUploadElement)
             && requiresFileUploadElement.ValueKind == JsonValueKind.True;
 
         return (schemaName, opSource, lookupTypeName, source, requirements, forwardedVariables,
-            resultSelectionSet, dependencies, parentDependencies, batchingGroupId, conditions, requiresFileUpload);
+            resultSelectionSet, dependencies, parentDependencies, batchingGroupId, conditions,
+            conditionAlternatives, requiresFileUpload);
     }
 
     private static int[]? TryParseDependencies(
@@ -1069,6 +1316,28 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
             return [];
         }
 
+        return ParseConditionArray(conditionsElement);
+    }
+
+    private static ExecutionNodeCondition[][] TryParseConditionAlternatives(JsonElement nodeElement)
+    {
+        if (!nodeElement.TryGetProperty("conditionAlternatives", out var alternativesElement))
+        {
+            return [];
+        }
+
+        var alternatives = new List<ExecutionNodeCondition[]>();
+
+        foreach (var alternativeElement in alternativesElement.EnumerateArray())
+        {
+            alternatives.Add(ParseConditionArray(alternativeElement));
+        }
+
+        return alternatives.ToArray();
+    }
+
+    private static ExecutionNodeCondition[] ParseConditionArray(JsonElement conditionsElement)
+    {
         var conditions = new List<ExecutionNodeCondition>();
 
         foreach (var conditionElement in conditionsElement.EnumerateArray())
@@ -1109,6 +1378,7 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
         public int? BatchingGroupId { get; init; }
         public int[]? ParentDependencies { get; init; }
         public ExecutionNodeCondition[] Conditions { get; init; } = [];
+        public ExecutionNodeCondition[][] ConditionAlternatives { get; init; } = [];
         public bool RequiresFileUpload { get; init; }
         public required ISchemaDefinition Schema { get; init; }
 
@@ -1132,6 +1402,7 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
                 ForwardedVariables,
                 ResultSelectionSet,
                 Conditions,
+                ConditionAlternatives,
                 RequiresFileUpload);
 
             if (ParentDependencies is not null)
@@ -1158,6 +1429,7 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
                 ForwardedVariables,
                 ResultSelectionSet,
                 Conditions,
+                ConditionAlternatives,
                 RequiresFileUpload);
 
             if (ParentDependencies is not null)
@@ -1176,6 +1448,8 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
     {
         public required SelectionPath Target { get; init; }
 
+        public SelectionPath[]? Targets { get; init; }
+
         public required FusionSchemaDefinition FusionSchema { get; init; }
 
         public required string EntityTypeName { get; init; }
@@ -1189,18 +1463,33 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
 
         public override OperationDefinition ToOperationDefinition()
         {
-            var definition = new SingleOperationDefinition(
-                Id,
-                OperationSource,
-                lookupTypeName: null,
-                SchemaName,
-                Target,
-                Source,
-                Requirements,
-                ForwardedVariables,
-                ResultSelectionSet,
-                Conditions,
-                RequiresFileUpload);
+            OperationDefinition definition = Targets is null
+                ? new SingleOperationDefinition(
+                    Id,
+                    OperationSource,
+                    lookupTypeName: null,
+                    SchemaName,
+                    Target,
+                    Source,
+                    Requirements,
+                    ForwardedVariables,
+                    ResultSelectionSet,
+                    Conditions,
+                    ConditionAlternatives,
+                    RequiresFileUpload)
+                : new BatchOperationDefinition(
+                    Id,
+                    OperationSource,
+                    lookupTypeName: null,
+                    SchemaName,
+                    Targets,
+                    Source,
+                    Requirements,
+                    ForwardedVariables,
+                    ResultSelectionSet,
+                    Conditions,
+                    ConditionAlternatives,
+                    RequiresFileUpload);
 
             if (ParentDependencies is not null)
             {
@@ -1225,6 +1514,7 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
                 ForwardedVariables,
                 ResultSelectionSet,
                 Conditions,
+                ConditionAlternatives,
                 RequiresFileUpload,
                 FusionSchema);
 
@@ -1299,6 +1589,7 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
                 ForwardedVariables,
                 ResultSelectionSet,
                 Conditions,
+                ConditionAlternatives,
                 RequiresFileUpload);
 
             if (ParentDependencies is not null)

@@ -1,6 +1,9 @@
+using System.Collections;
 using HotChocolate.Language;
+using HotChocolate.Language.Visitors;
 using HotChocolate.Types;
 using HotChocolate.Validation.Rules;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Validation;
 
@@ -9,7 +12,9 @@ public class FieldSelectionMergingRuleTests
 {
     public FieldSelectionMergingRuleTests()
         : base(builder => builder.AddRule(
-            (_, o) => new OverlappingFieldsCanBeMergedRule(o.MaxAllowedFieldMergeComparisons)))
+            (_, o) => new OverlappingFieldsCanBeMergedRule(
+                o.MaxAllowedFieldMergeComparisons,
+                o.EnableCovariantFieldMerging)))
     {
     }
 
@@ -1406,7 +1411,9 @@ public class FieldSelectionMergingRuleTests
     public void Budget_Exceeded_With_Many_Inline_Fragments()
     {
         // arrange - low budget to trigger exhaustion
-        var rule = new OverlappingFieldsCanBeMergedRule(maxAllowedFieldMergeComparisons: 50);
+        var rule = new OverlappingFieldsCanBeMergedRule(
+            maxAllowedFieldMergeComparisons: 50,
+            enableCovariantFieldMerging: false);
         var fragments = string.Concat(Enumerable.Repeat("... on Dog { name }\n", 100));
         var query = $$"""
             {
@@ -1433,7 +1440,9 @@ public class FieldSelectionMergingRuleTests
     public void Budget_Not_Exceeded_With_Higher_Limit()
     {
         // arrange - high budget, same query should pass
-        var rule = new OverlappingFieldsCanBeMergedRule(maxAllowedFieldMergeComparisons: 100_000);
+        var rule = new OverlappingFieldsCanBeMergedRule(
+            maxAllowedFieldMergeComparisons: 100_000,
+            enableCovariantFieldMerging: false);
         var fragments = string.Concat(Enumerable.Repeat("... on Dog { name }\n", 100));
         var query = $$"""
             {
@@ -1454,10 +1463,56 @@ public class FieldSelectionMergingRuleTests
     }
 
     [Fact]
+    public void Validate_Should_NotReportError_When_ManyArgumentsAreInDifferentOrder()
+    {
+        // arrange
+        var rule = new OverlappingFieldsCanBeMergedRule(
+            maxAllowedFieldMergeComparisons: 100_000,
+            enableCovariantFieldMerging: false);
+        var ascending = string.Concat(Enumerable.Range(0, 12).Select(i => $"a{i:00}: 0 "));
+        var descending = string.Concat(Enumerable.Range(0, 12).Reverse().Select(i => $"a{i:00}: 0 "));
+        var document = Utf8GraphQLParser.Parse(
+            $$"""{ x: __typename({{ascending}}) x: __typename({{descending}}) }""");
+        var context = ValidationUtils.CreateContext(document);
+
+        // act
+        rule.Validate(context, document);
+
+        // assert
+        Assert.Empty(context.Errors);
+    }
+
+    [Fact]
+    public void Validate_Should_ReportError_When_ManyArgumentsDifferInOneValue()
+    {
+        // arrange
+        var rule = new OverlappingFieldsCanBeMergedRule(
+            maxAllowedFieldMergeComparisons: 100_000,
+            enableCovariantFieldMerging: false);
+        var first = string.Concat(Enumerable.Range(0, 12).Select(i => $"a{i:00}: 0 "));
+        var second = string.Concat(Enumerable.Range(0, 12).Select(i => $"a{i:00}: {(i == 7 ? 1 : 0)} "));
+        var document = Utf8GraphQLParser.Parse(
+            $$"""{ x: __typename({{first}}) x: __typename({{second}}) }""");
+        var context = ValidationUtils.CreateContext(document);
+
+        // act
+        rule.Validate(context, document);
+
+        // assert
+        var error = Assert.Single(context.Errors);
+        Assert.Equal(
+            "Fields `x` conflict because they have differing arguments. "
+            + "Use different aliases on the fields to fetch both if this was intentional. ",
+            error.Message);
+    }
+
+    [Fact]
     public void Default_Budget_Allows_Normal_Queries()
     {
         // arrange - default constructor (100,000 budget)
-        var rule = new OverlappingFieldsCanBeMergedRule(100_000);
+        var rule = new OverlappingFieldsCanBeMergedRule(
+            maxAllowedFieldMergeComparisons: 100_000,
+            enableCovariantFieldMerging: false);
         var document = Utf8GraphQLParser.Parse(
             """
             {
@@ -1476,5 +1531,552 @@ public class FieldSelectionMergingRuleTests
         // assert
         Assert.Empty(context.Errors);
         Assert.False(context.FatalErrorDetected);
+    }
+
+    [Fact]
+    public void Validate_Should_MergeSiblingImplementationFields_When_CovariantMergingEnabled()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            {
+                someBox {
+                    ... on NonNullStringBox1 {
+                        scalar
+                    }
+                    ... on StringBox {
+                        scalar
+                    }
+                }
+            }
+            """);
+        var context = ValidationUtils.CreateContext(document, s_testSchema);
+
+        // act
+        s_covariantRule.Validate(context, document);
+
+        // assert
+        Assert.Empty(context.Errors);
+    }
+
+    [Fact]
+    public void Validate_Should_MergeInterfaceAndObjectFields_When_CovariantMergingEnabled()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            {
+                requiredItem {
+                    ... ItemLabel
+                    label
+                }
+            }
+
+            fragment ItemLabel on Item {
+                label
+            }
+            """);
+        var context = ValidationUtils.CreateContext(document, s_covariantSchema);
+
+        // act
+        s_covariantRule.Validate(context, document);
+
+        // assert
+        Assert.Empty(context.Errors);
+    }
+
+    [Fact]
+    public void Validate_Should_MergeUnionMemberFields_When_CovariantMergingEnabled()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            {
+                resource {
+                    ... on OptionalResource {
+                        link
+                    }
+                    ... on RequiredResource {
+                        link
+                    }
+                }
+            }
+            """);
+        var context = ValidationUtils.CreateContext(document, s_covariantSchema);
+
+        // act
+        s_covariantRule.Validate(context, document);
+
+        // assert
+        Assert.Empty(context.Errors);
+    }
+
+    [Fact]
+    public void Validate_Should_MergeCovariantListFields_When_CovariantMergingEnabled()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            {
+                item {
+                    ... on OptionalItem {
+                        tags
+                    }
+                    ... on RequiredItem {
+                        tags
+                    }
+                }
+            }
+            """);
+        var context = ValidationUtils.CreateContext(document, s_covariantSchema);
+
+        // act
+        s_covariantRule.Validate(context, document);
+
+        // assert
+        Assert.Empty(context.Errors);
+    }
+
+    [Fact]
+    public void Validate_Should_MergeNestedCovariantFields_When_CovariantMergingEnabled()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            {
+                item {
+                    ... on OptionalItem {
+                        child {
+                            label
+                        }
+                    }
+                    ... on RequiredItem {
+                        child {
+                            label
+                        }
+                    }
+                }
+            }
+            """);
+        var context = ValidationUtils.CreateContext(document, s_covariantSchema);
+
+        // act
+        s_covariantRule.Validate(context, document);
+
+        // assert
+        Assert.Empty(context.Errors);
+    }
+
+    [Fact]
+    public void Validate_Should_RejectListAndNonListFields_When_CovariantMergingEnabled()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            {
+                someBox {
+                    ... on IntBox {
+                        box: listStringBox {
+                            scalar
+                        }
+                    }
+                    ... on StringBox {
+                        box: stringBox {
+                            scalar
+                        }
+                    }
+                }
+            }
+            """);
+        var context = ValidationUtils.CreateContext(document, s_testSchema);
+
+        // act
+        s_covariantRule.Validate(context, document);
+
+        // assert
+        Assert.Equal(
+            "Fields `stringBox` conflict because they return conflicting types `[StringBox]` "
+            + "and `StringBox`. Use different aliases on the fields to fetch both if this was "
+            + "intentional.",
+            Assert.Single(context.Errors).Message);
+    }
+
+    [Fact]
+    public void Validate_Should_RejectDifferentNamedTypes_When_CovariantMergingEnabled()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            {
+                someBox {
+                    ... on IntBox {
+                        scalar
+                    }
+                    ... on StringBox {
+                        scalar
+                    }
+                }
+            }
+            """);
+        var context = ValidationUtils.CreateContext(document, s_testSchema);
+
+        // act
+        s_covariantRule.Validate(context, document);
+
+        // assert
+        Assert.Equal(
+            "Fields `scalar` conflict because they return conflicting types `Int` and `String`. "
+            + "Use different aliases on the fields to fetch both if this was intentional.",
+            Assert.Single(context.Errors).Message);
+    }
+
+    [Fact]
+    public void Validate_Should_RejectDocument_When_OperationsShareRootFragmentWithLargeList()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            query q0 { ...F }
+            query q1 { ...F }
+            query q2 { ...F }
+            fragment F on Query {
+                arguments {
+                    booleanListArgField(booleanListArg: [
+                        true true true true true true true true true true
+                        true true true true true true true true true true
+                    ])
+                }
+            }
+            """);
+
+        var validator = DocumentValidatorBuilder.New()
+            .AddFieldRules()
+            .ModifyOptions(o => o.MaxAllowedRepeatedFragmentNodes = 50)
+            .Build();
+
+        // act
+        var result = validator.Validate(ValidationUtils.CreateSchema(), document);
+
+        // assert
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("Maximum allowed repeated fragment nodes were exceeded.", error.Message);
+        Assert.Equal("HC0143", error.Code);
+    }
+
+    [Fact]
+    public void Validate_Should_RejectDocument_When_OperationsShareFragmentBelowField()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            query q0 { dog { ...D } }
+            query q1 { dog { ...D } }
+            query q2 { dog { ...D } }
+            fragment D on Dog { name nickname barkVolume }
+            """);
+
+        var validator = DocumentValidatorBuilder.New()
+            .AddFieldRules()
+            .ModifyOptions(o => o.MaxAllowedRepeatedFragmentNodes = 15)
+            .Build();
+
+        // act
+        var result = validator.Validate(ValidationUtils.CreateSchema(), document);
+
+        // assert
+        Assert.Single(result.Errors).MatchInlineSnapshot(
+            """
+            {
+              "message": "Maximum allowed repeated fragment nodes were exceeded.",
+              "locations": [
+                {
+                  "line": 3,
+                  "column": 18
+                }
+              ],
+              "extensions": {
+                "code": "HC0143"
+              }
+            }
+            """);
+    }
+
+    [Fact]
+    public void Validate_Should_ReportOnlyOverflow_When_OverflowingOperationHasConflict()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            query q0 { dog { ...D } }
+            query q1 { dog { ...D } }
+            query q2 { dog { x: name x: barkVolume } other: dog { ...D } }
+            fragment D on Dog { name nickname barkVolume }
+            """);
+
+        var validator = DocumentValidatorBuilder.New()
+            .AddFieldRules()
+            .ModifyOptions(o => o.MaxAllowedRepeatedFragmentNodes = 15)
+            .Build();
+
+        // act
+        var result = validator.Validate(ValidationUtils.CreateSchema(), document);
+
+        // assert
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("Maximum allowed repeated fragment nodes were exceeded.", error.Message);
+        Assert.Equal("HC0143", error.Code);
+    }
+
+    [Fact]
+    public void Validate_Should_AcceptDocument_When_OneOperationCollectsFragmentBelowSeveralFields()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            { a: dog { ...D } b: dog { ...D } c: dog { ...D } }
+            fragment D on Dog { name nickname barkVolume }
+            """);
+
+        var validator = DocumentValidatorBuilder.New()
+            .AddFieldRules()
+            .ModifyOptions(o => o.MaxAllowedRepeatedFragmentNodes = 15)
+            .Build();
+
+        // act
+        var result = validator.Validate(ValidationUtils.CreateSchema(), document);
+
+        // assert
+        Assert.Empty(result.Errors);
+    }
+
+    [Fact]
+    public void Validate_Should_NotReadListItemsPerSpread_When_FragmentIsSpreadBelowManyFields()
+    {
+        // arrange
+        static string Build(int count)
+        {
+            var fields = string.Concat(
+                Enumerable.Range(0, count).Select(i => $$"""a{{i}}: arguments { ...list } """));
+
+            return
+                $$"""
+                { {{fields}} }
+
+                fragment list on Arguments {
+                    booleanListArgField(booleanListArg: [true, false, true])
+                }
+                """;
+        }
+
+        // act
+        var (readsWithTwo, errorsWithTwo) = CountListItemReads(Build(count: 2));
+        var (readsWithTwenty, errorsWithTwenty) = CountListItemReads(Build(count: 20));
+
+        // assert
+        Assert.Empty(errorsWithTwo);
+        Assert.Empty(errorsWithTwenty);
+        Assert.Equal(readsWithTwo, readsWithTwenty);
+    }
+
+    [Fact]
+    public void Validate_Should_NotReadListItemsPerLevel_When_FieldIsNestedBelowManyFields()
+    {
+        // arrange
+        static string Build(int depth)
+        {
+            var opening = string.Concat(Enumerable.Repeat("{ relatives ", depth));
+            var closing = string.Concat(Enumerable.Repeat("} ", depth));
+
+            return
+                $$"""
+                { human {{opening}} { name(filter: [true, false, true]) } {{closing}} }
+                """;
+        }
+
+        // act
+        var (readsWithTwo, errorsWithTwo) = CountListItemReads(Build(depth: 2));
+        var (readsWithTwenty, errorsWithTwenty) = CountListItemReads(Build(depth: 20));
+
+        // assert
+        Assert.Empty(errorsWithTwo);
+        Assert.Empty(errorsWithTwenty);
+        Assert.Equal(readsWithTwo, readsWithTwenty);
+    }
+
+    [Fact]
+    public void Validate_Should_NotReadListItemsPerOperation_When_OperationsSelectTheSameField()
+    {
+        // arrange
+        static string Build(int count)
+        {
+            const string selection =
+                "{ arguments { booleanListArgField(booleanListArg: [true, false, true]) } }";
+
+            return string.Concat(
+                Enumerable.Range(0, count).Select(i => $"query q{i} {selection}\n"));
+        }
+
+        // act
+        var (readsWithTwo, errorsWithTwo) = CountListItemReads(Build(count: 2));
+        var (readsWithTwenty, errorsWithTwenty) = CountListItemReads(Build(count: 20));
+
+        // assert
+        Assert.Empty(errorsWithTwo);
+        Assert.Empty(errorsWithTwenty);
+        Assert.Equal(readsWithTwo, readsWithTwenty);
+    }
+
+    [Fact]
+    public void Validate_Should_ReportConflictOnce_When_FragmentIsSpreadBelowManyFields()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            {
+                a: dog { ...D }
+                b: dog { ...D }
+                c: dog { ...D }
+                d: dog { ...D }
+            }
+
+            fragment D on Dog {
+                name
+                name: nickname
+            }
+            """);
+        var context = ValidationUtils.CreateContext(document);
+
+        // act
+        s_rule.Validate(context, document);
+
+        // assert
+        Assert.Equal(
+            "Fields `nickname` conflict because they return conflicting types `String!` "
+            + "and `String`. Use different aliases on the fields to fetch both if this was "
+            + "intentional.",
+            Assert.Single(context.Errors).Message);
+    }
+
+    [Fact]
+    public void Validate_Should_NotReportError_When_OperationsSelectEqualFields()
+    {
+        // arrange
+        var document = Utf8GraphQLParser.Parse(
+            """
+            query q0 { arguments { booleanListArgField(booleanListArg: [true, false]) } }
+            query q1 { arguments { booleanListArgField(booleanListArg: [true, false]) } }
+            """);
+        var context = ValidationUtils.CreateContext(document);
+
+        // act
+        s_rule.Validate(context, document);
+
+        // assert
+        Assert.Empty(context.Errors);
+    }
+
+    private static readonly OverlappingFieldsCanBeMergedRule s_covariantRule =
+        new(
+            maxAllowedFieldMergeComparisons: 100_000,
+            enableCovariantFieldMerging: true);
+
+    private static readonly ISchemaDefinition s_covariantSchema =
+        SchemaBuilder.New()
+            .AddDocumentFromString(
+                """
+                interface Item {
+                    label: String
+                    tags: [String]
+                    child: Item
+                }
+
+                type OptionalItem implements Item {
+                    label: String
+                    tags: [String]
+                    child: Item
+                }
+
+                type RequiredItem implements Item {
+                    label: String!
+                    tags: [String!]!
+                    child: RequiredItem!
+                }
+
+                type OptionalResource {
+                    link: String
+                }
+
+                type RequiredResource {
+                    link: String!
+                }
+
+                union Resource = OptionalResource | RequiredResource
+
+                type Query {
+                    item: Item
+                    requiredItem: RequiredItem
+                    resource: Resource
+                }
+                """)
+            .Use(_ => _ => default)
+            .Create();
+
+    private static readonly OverlappingFieldsCanBeMergedRule s_rule =
+        new(
+            maxAllowedFieldMergeComparisons: 100_000,
+            enableCovariantFieldMerging: false);
+
+    private static (int Reads, IReadOnlyList<IError> Errors) CountListItemReads(string source)
+    {
+        var document = Utf8GraphQLParser.Parse(source);
+        var countingLists = new List<CountingList>();
+        var rewriter = SyntaxRewriter.Create(
+            node =>
+            {
+                if (node is ListValueNode list)
+                {
+                    var items = new CountingList(list.Items);
+                    countingLists.Add(items);
+
+                    return new ListValueNode(list.Location, items);
+                }
+
+                return node;
+            });
+        var rewritten = rewriter.Rewrite(document)!;
+        var context = ValidationUtils.CreateContext(rewritten);
+
+        s_rule.Validate(context, rewritten);
+
+        return (countingLists.Sum(t => t.Reads), context.Errors);
+    }
+
+    private sealed class CountingList(IReadOnlyList<IValueNode> items)
+        : IReadOnlyList<IValueNode>
+    {
+        public int Reads { get; private set; }
+
+        public int Count => items.Count;
+
+        public IValueNode this[int index]
+        {
+            get
+            {
+                Reads++;
+
+                return items[index];
+            }
+        }
+
+        public IEnumerator<IValueNode> GetEnumerator()
+        {
+            foreach (var item in items)
+            {
+                Reads++;
+                yield return item;
+            }
+        }
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
 }

@@ -1,7 +1,9 @@
 using System.Collections.Immutable;
-using System.Security.Cryptography;
 using HotChocolate.Buffers;
+using HotChocolate.Execution;
 using HotChocolate.Fusion.Execution.Nodes.Serialization;
+using HotChocolate.Fusion.Execution.Results;
+using HotChocolate.Fusion.Policies;
 using HotChocolate.Language;
 
 namespace HotChocolate.Fusion.Execution.Nodes;
@@ -10,10 +12,11 @@ namespace HotChocolate.Fusion.Execution.Nodes;
 /// Represents a GraphQL operation execution plan in Hot Chocolate Fusion, containing
 /// the structured nodes and metadata required for distributed query execution.
 /// </summary>
-public sealed record OperationPlan : IOperationPlan
+public sealed partial record OperationPlan : IOperationPlan
 {
     private static readonly JsonOperationPlanFormatter s_formatter = new();
     private readonly ExecutionNode?[] _nodesById = [];
+    private readonly Dictionary<Operation, int>? _incrementalPlanIndexes;
 
     private OperationPlan(
         string id,
@@ -22,6 +25,7 @@ public sealed record OperationPlan : IOperationPlan
         ImmutableArray<ExecutionNode> allNodes,
         ImmutableArray<DeliveryGroup> deliveryGroups,
         ImmutableArray<IncrementalPlan> incrementalPlans,
+        PolicyPlan policies,
         int searchSpace,
         int expandedNodes)
     {
@@ -33,6 +37,7 @@ public sealed record OperationPlan : IOperationPlan
         ExpandedNodes = expandedNodes;
         DeliveryGroups = deliveryGroups;
         IncrementalPlans = incrementalPlans;
+        _deliveryPaths = CreateDeliveryPaths(incrementalPlans, deliveryGroups.Length);
         _nodesById = CreateNodeLookup(
             allNodes,
             out var usesDynamicSchemaNames,
@@ -40,6 +45,13 @@ public sealed record OperationPlan : IOperationPlan
         MaxNodeId = _nodesById.Length > 0 ? _nodesById.Length - 1 : 0;
         UsesDynamicSchemaNames = usesDynamicSchemaNames;
         UsesBatchNodes = usesBatchNodes;
+        Policies = policies;
+        _incrementalPlanIndexes = CreateIncrementalPlanIndexes(incrementalPlans);
+
+        if (EntityReuseCandidateMap.Create(this) is { } entityReuseCandidateMap)
+        {
+            operation.Features.Set(entityReuseCandidateMap);
+        }
     }
 
     /// <summary>
@@ -110,6 +122,21 @@ public sealed record OperationPlan : IOperationPlan
     internal bool UsesBatchNodes { get; }
 
     /// <summary>
+    /// Gets the policy requirements of the operation and its incremental plans,
+    /// or <see cref="PolicyPlan.Empty"/> if nothing is protected.
+    /// </summary>
+    public PolicyPlan Policies { get; }
+
+    /// <summary>
+    /// Determines whether the operation belongs to an incremental plan of this plan that is not set in
+    /// <paramref name="runningIncrementalPlans"/>.
+    /// </summary>
+    internal bool DoesNotRun(ConditionFlags runningIncrementalPlans, Operation operation)
+        => _incrementalPlanIndexes is not null
+            && _incrementalPlanIndexes.TryGetValue(operation, out var index)
+            && !runningIncrementalPlans.IsSet(index);
+
+    /// <summary>
     /// Retrieves the execution node associated with a plan node identifier.
     /// </summary>
     /// <param name="id">
@@ -168,12 +195,16 @@ public sealed record OperationPlan : IOperationPlan
     /// Each plan carries its delivery group set on
     /// <see cref="IncrementalPlan.DeliveryGroups"/>.
     /// </param>
+    /// <param name="policies">
+    /// The policy requirements of the operation and its incremental plans, or <see cref="PolicyPlan.Empty"/> if nothing is protected.
+    /// </param>
     /// <param name="searchSpace">A number specifying how many possible plans were considered during planning.</param>
     /// <param name="expandedNodes">The number of expanded nodes during planner search.</param>
     /// <returns>A new <see cref="OperationPlan"/> instance.</returns>
     /// <exception cref="ArgumentException">Thrown when <paramref name="id"/> is null or empty.</exception>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="operation"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when node collections are invalid.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when a delivery path cannot be resolved.</exception>
     public static OperationPlan Create(
         string id,
         Operation operation,
@@ -181,6 +212,7 @@ public sealed record OperationPlan : IOperationPlan
         ImmutableArray<ExecutionNode> allNodes,
         ImmutableArray<DeliveryGroup> deliveryGroups,
         ImmutableArray<IncrementalPlan> incrementalPlans,
+        PolicyPlan policies,
         int searchSpace,
         int expandedNodes)
     {
@@ -190,7 +222,7 @@ public sealed record OperationPlan : IOperationPlan
         ArgumentOutOfRangeException.ThrowIfLessThan(allNodes.Length, 0);
 
         return new OperationPlan(
-            id, operation, rootNodes, allNodes, deliveryGroups, incrementalPlans, searchSpace, expandedNodes);
+            id, operation, rootNodes, allNodes, deliveryGroups, incrementalPlans, policies, searchSpace, expandedNodes);
     }
 
     /// <summary>
@@ -209,17 +241,22 @@ public sealed record OperationPlan : IOperationPlan
     /// Each plan carries its delivery group set on
     /// <see cref="IncrementalPlan.DeliveryGroups"/>.
     /// </param>
+    /// <param name="policies">
+    /// The policy requirements of the operation and its incremental plans, or <see cref="PolicyPlan.Empty"/> if nothing is protected.
+    /// </param>
     /// <param name="searchSpace">A number specifying how many possible plans were considered during planning.</param>
     /// <param name="expandedNodes">The number of expanded nodes during planner search.</param>
     /// <returns>A new <see cref="OperationPlan"/> instance with a content-based identifier.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="operation"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when node collections are invalid.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when a delivery path cannot be resolved.</exception>
     public static OperationPlan Create(
         Operation operation,
         ImmutableArray<ExecutionNode> rootNodes,
         ImmutableArray<ExecutionNode> allNodes,
         ImmutableArray<DeliveryGroup> deliveryGroups,
         ImmutableArray<IncrementalPlan> incrementalPlans,
+        PolicyPlan policies,
         int searchSpace,
         int expandedNodes)
     {
@@ -232,10 +269,10 @@ public sealed record OperationPlan : IOperationPlan
 
         // Generate a unique identifier for the operation plan by hashing its serialized form.
         // The hash is appended to the same buffer to reuse the already-allocated memory.
-        var hashDestination = buffer.GetSpan(32);
+        var hashDestination = buffer.GetSpan(Sha256Digest.SizeInBytes);
 
-        SHA256.HashData(buffer.WrittenSpan, hashDestination);
-        buffer.Advance(32);
+        Sha256Digest.Compute(buffer.WrittenSpan, hashDestination);
+        buffer.Advance(Sha256Digest.SizeInBytes);
 
 #if NET9_0_OR_GREATER
         var id = Convert.ToHexStringLower(buffer.WrittenSpan[^32..]);
@@ -250,8 +287,27 @@ public sealed record OperationPlan : IOperationPlan
             allNodes,
             deliveryGroups,
             incrementalPlans,
+            policies,
             searchSpace,
             expandedNodes);
+    }
+
+    private static Dictionary<Operation, int>? CreateIncrementalPlanIndexes(
+        ImmutableArray<IncrementalPlan> incrementalPlans)
+    {
+        if (incrementalPlans.IsDefaultOrEmpty)
+        {
+            return null;
+        }
+
+        var indexes = new Dictionary<Operation, int>(incrementalPlans.Length);
+
+        for (var i = 0; i < incrementalPlans.Length; i++)
+        {
+            indexes[incrementalPlans[i].Operation] = i;
+        }
+
+        return indexes;
     }
 
     private static ExecutionNode?[] CreateNodeLookup(

@@ -1,6 +1,7 @@
 using HotChocolate.Fusion.Logging;
 using HotChocolate.Fusion.Options;
 using HotChocolate.Language;
+using HotChocolate.Types.Mutable;
 
 namespace HotChocolate.Fusion;
 
@@ -24,10 +25,10 @@ public sealed class SchemaComposerTests
         var executionMetadataDefinitions = new DocumentNode(
             document.Definitions
                 .Where(definition => definition is EnumTypeDefinitionNode
-                    {
-                        Name.Value: "fusion__NodeResolution"
-                            or "fusion__ShareableFieldRuntimeTypeRouting"
-                    }
+                {
+                    Name.Value: "fusion__NodeResolution"
+                        or "fusion__ShareableFieldRuntimeTypeRouting"
+                }
                     or DirectiveDefinitionNode { Name.Value: "fusion__execution" })
                 .ToArray());
 
@@ -48,6 +49,41 @@ public sealed class SchemaComposerTests
               shareableFieldRuntimeTypeRouting: fusion__ShareableFieldRuntimeTypeRouting! = SOURCE_LOCAL
             ) on SCHEMA
             """);
+    }
+
+    [Fact]
+    public void Compose_Should_WarnAboutInheritedPolicy_When_ImplementationFieldIsProtected()
+    {
+        // arrange
+        var log = new CompositionLog();
+        var composer = new SchemaComposer(
+            [
+                new SourceSchemaText(
+                    "A",
+                    """
+                    type Query { search: SearchResult }
+
+                    interface SearchResult { title: String }
+
+                    type Article implements SearchResult { title: String @authenticated }
+
+                    type Video implements SearchResult { title: String }
+                    """)
+            ],
+            new SchemaComposerOptions(),
+            log);
+
+        // act
+        var result = composer.Compose();
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Assert.Equal(
+            [
+                "POLICY_INHERITED:SearchResult.title",
+                "POLICY_INHERITED:Video.title"
+            ],
+            log.Select(e => $"{e.Code}:{e.Coordinate}"));
     }
 
     [Theory]
@@ -95,6 +131,117 @@ public sealed class SchemaComposerTests
                   shareableFieldRuntimeTypeRouting: SOURCE_LOCAL
                 )
                 """);
+    }
+
+    [Fact]
+    public void Compose_Should_NotEmitCostOptions_When_DefaultListSizeIsUnset()
+    {
+        // arrange
+        var composer = new SchemaComposer(
+            [new SourceSchemaText("A", "type Query { ping: String }")],
+            new SchemaComposerOptions(),
+            new CompositionLog());
+
+        // act
+        var result = composer.Compose();
+
+        // assert
+        Assert.True(result.IsSuccess);
+        var document = result.Value.ToSyntaxNode();
+        var schemaDefinition = document.Definitions
+            .OfType<SchemaDefinitionNode>()
+            .Single();
+
+        schemaDefinition.Directives
+            .Where(directive => directive.Name.Value == "fusion__cost_options")
+            .Select(directive => directive.ToString())
+            .ToArray()
+            .MatchInlineSnapshots([]);
+    }
+
+    [Fact]
+    public void Compose_Should_EmitCostOptions_When_DefaultListSizeIsSet()
+    {
+        // arrange
+        var options = new SchemaComposerOptions
+        {
+            Merger = { DefaultListSize = 7 }
+        };
+        var composer = new SchemaComposer(
+            [new SourceSchemaText("A", "type Query { ping: String }")],
+            options,
+            new CompositionLog());
+
+        // act
+        var result = composer.Compose();
+
+        // assert
+        Assert.True(result.IsSuccess);
+        var document = result.Value.ToSyntaxNode();
+        var schemaDefinition = document.Definitions
+            .OfType<SchemaDefinitionNode>()
+            .Single();
+        var costOptionsApplications = schemaDefinition.Directives
+            .Where(directive => directive.Name.Value == "fusion__cost_options")
+            .ToArray();
+
+        var costOptionsApplication = Assert.Single(costOptionsApplications);
+        costOptionsApplication.ToString().MatchInlineSnapshot(
+            """
+            @fusion__cost_options(defaultListSize: 7)
+            """);
+    }
+
+    [Fact]
+    public void Compose_Should_EmitAllCostOptions_When_AllCostSettingsAreSet()
+    {
+        // arrange
+        var options = new SchemaComposerOptions
+        {
+            Merger =
+            {
+                DefaultListSize = 7,
+                MaxFieldCost = 100.5,
+                MaxTypeCost = 200.5,
+                EnforceCostLimits = false,
+                SkipCostAnalyzer = true,
+                MaxResponseSize = 300.5,
+                CostPlanCacheSize = 400,
+                CaseBudget = 500,
+                CaseBudgetExceededBehavior = CaseBudgetExceededBehavior.Overestimate
+            }
+        };
+        var composer = new SchemaComposer(
+            [new SourceSchemaText("A", "type Query { ping: String }")],
+            options,
+            new CompositionLog());
+
+        // act
+        var result = composer.Compose();
+
+        // assert
+        Assert.True(result.IsSuccess);
+        var document = result.Value.ToSyntaxNode();
+        var schemaDefinition = document.Definitions
+            .OfType<SchemaDefinitionNode>()
+            .Single();
+        var costOptionsApplication = schemaDefinition.Directives.Single(
+            directive => directive.Name.Value == "fusion__cost_options");
+
+        costOptionsApplication.ToString().MatchInlineSnapshot(
+            """
+            @fusion__cost_options(
+              defaultListSize: 7
+              maxFieldCost: 100.5
+              maxTypeCost: 200.5
+              enforceCostLimits: false
+              skipAnalyzer: true
+              maxResponseSize: 300.5
+              costPlanCacheSize: 400
+              caseBudget: 500
+              caseBudgetExceededBehavior: OVERESTIMATE
+            )
+            """);
     }
 
     [Theory]
@@ -167,6 +314,49 @@ public sealed class SchemaComposerTests
                 "message": "Source-schema node resolution requires global object identification to be enabled.",
                 "code": "INVALID_NODE_RESOLUTION",
                 "severity": "Error",
+                "extensions": {}
+            }
+            """
+        ]);
+    }
+
+    [Fact]
+    public void Compose_Should_Fail_When_TheIsFieldSelectionIsOnlyAContextPath()
+    {
+        // arrange
+        var log = new CompositionLog();
+        var composer = new SchemaComposer(
+            [
+                new SourceSchemaText(
+                    "A",
+                    """
+                    type Query {
+                        tenantById(tenant: ID! @is(field: "$tenantContext.id")): Tenant @lookup
+                    }
+
+                    type Tenant @context(name: "tenantContext") {
+                        id: ID!
+                    }
+                    """)
+            ],
+            new SchemaComposerOptions(),
+            log);
+
+        // act
+        var result = composer.Compose();
+
+        // assert
+        Assert.True(result.IsFailure);
+        log.Select(e => e.ToString()).MatchInlineSnapshots(
+        [
+            """
+            {
+                "message": "The @is directive on argument 'Query.tenantById(tenant:)' in schema 'A' contains a context path. A context path is only allowed in the 'field' argument of the @require directive.",
+                "code": "IS_FIELDS_HAS_CONTEXT_PATH",
+                "severity": "Error",
+                "coordinate": "Query.tenantById(tenant:)",
+                "member": "is",
+                "schema": "A",
                 "extensions": {}
             }
             """
@@ -1052,6 +1242,11 @@ public sealed class SchemaComposerTests
         // assert
         Assert.Equal(
             [
+                "PolicyDirectiveArgumentRule",
+                "PolicyOnInterfaceObjectRule",
+                "ContextNameInvalidRule",
+                "ContextOnInterfaceObjectRule",
+                "CostDirectiveDefinitionRule",
                 "DisallowedInaccessibleElementsRule",
                 "ExternalOnInterfaceRule",
                 "ExternalOverrideCollisionRule",
@@ -1061,6 +1256,7 @@ public sealed class SchemaComposerTests
                 "EventCursorMarkerRule",
                 "InterfaceObjectKeyMissingRule",
                 "InvalidShareableUsageRule",
+                "IsFieldsHasContextPathRule",
                 "IsInvalidFieldTypeRule",
                 "IsInvalidSyntaxRule",
                 "IsInvalidUsageRule",
@@ -1069,6 +1265,7 @@ public sealed class SchemaComposerTests
                 "KeyInvalidArgumentsRule",
                 "KeyInvalidFieldsTypeRule",
                 "KeyInvalidSyntaxRule",
+                "ListSizeDirectiveArgumentRule",
                 "LookupMustHaveArgumentsRule",
                 "LookupReturnsListRule",
                 "LookupReturnsNonNullableTypeRule",
@@ -1082,6 +1279,9 @@ public sealed class SchemaComposerTests
                 "ProvidesInvalidSyntaxRule",
                 "ProvidesOnNonCompositeFieldRule",
                 "QueryRootTypeInaccessibleRule",
+                "RequireContextDefaultValueRule",
+                "RequireContextNotSetRule",
+                "RequireContextOnInterfaceRule",
                 "RequireInvalidFieldTypeRule",
                 "RequireInvalidSyntaxRule",
                 "RootMutationUsedRule",
@@ -1104,15 +1304,18 @@ public sealed class SchemaComposerTests
         // assert
         Assert.Equal(
             [
+                "PolicyDirectiveRule",
                 "EnumValuesMismatchRule",
                 "ExternalArgumentDefaultMismatchRule",
                 "ExternalArgumentMissingRule",
                 "ExternalArgumentTypeMismatchRule",
                 "ExternalMissingOnBaseRule",
                 "ExternalTypeMismatchRule",
+                "FieldArgumentNotSharedRule",
                 "FieldArgumentTypesMergeableRule",
                 "FieldWithMissingRequiredArgumentRule",
                 "InputFieldDefaultMismatchRule",
+                "InputFieldNotSharedRule",
                 "InputFieldTypesMergeableRule",
                 "InputWithMissingRequiredFieldsRule",
                 "InputWithMissingOneOfRule",
@@ -1132,11 +1335,15 @@ public sealed class SchemaComposerTests
     public void PostMergeRules_Should_ContainTheRegisteredRuleSet()
     {
         // act
-        var rules = SchemaComposer.PostMergeRules.Select(r => r.GetType().Name);
+        var rules = SchemaComposer
+            .CreatePostMergeRules(new SchemaComposerOptions())
+            .Select(r => r.GetType().Name);
 
         // assert
         Assert.Equal(
             [
+                "PolicyInheritedRule",
+                "PolicyTransitiveRequirementsRule",
                 "EmptyMergedEnumTypeRule",
                 "EmptyMergedInputObjectTypeRule",
                 "EmptyMergedInterfaceTypeRule",
@@ -1148,6 +1355,7 @@ public sealed class SchemaComposerTests
                 "ImplementWithoutDefaultRule",
                 "InterfaceFieldNoImplementationRule",
                 "InterfaceObjectFieldRequiresImplementRule",
+                "InvalidMergedGraphQLRule",
                 "InvalidProjectedFieldSharingRule",
                 "IsInvalidFieldsRule",
                 "KeyInvalidFieldsRule",
@@ -1156,7 +1364,8 @@ public sealed class SchemaComposerTests
                 "ReferenceToDeprecatedTypeRule",
                 "ReferenceToInaccessibleTypeRule",
                 "ReferenceToInternalTypeRule",
-                "RequireInvalidFieldsRule"
+                "RequireInvalidFieldsRule",
+                "UnreachableSourceFieldRule"
             ],
             rules);
     }
@@ -1199,5 +1408,538 @@ public sealed class SchemaComposerTests
             "Invalid GraphQL in source schema. Exception message: "
             + "The query root type 'Query' is not defined..",
             entry.Message);
+    }
+
+    [Fact]
+    public void Compose_Should_KeepClientDirective_When_EveryApolloSubgraphDefinesIt()
+    {
+        // arrange
+        var schemaComposer = new SchemaComposer(
+            [
+                new SourceSchemaText(
+                    "catalog",
+                    """
+                    extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key"])
+
+                    directive @marker(note: String!) on FIELD
+
+                    type Product @key(fields: "id") {
+                      id: ID!
+                      name: String
+                    }
+
+                    type Query {
+                      products: [Product]
+                    }
+                    """),
+                new SourceSchemaText(
+                    "pricing",
+                    """
+                    extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key"])
+
+                    directive @marker(note: String!) on FIELD
+
+                    type Product @key(fields: "id") {
+                      id: ID!
+                      price: Int
+                    }
+                    """)
+            ],
+            new SchemaComposerOptions(),
+            new CompositionLog());
+
+        // act
+        var result = schemaComposer.Compose();
+
+        // assert
+        Assert.True(result.IsSuccess);
+        var clientDirectives = new DocumentNode(
+            result.Value.ToSyntaxNode().Definitions
+                .OfType<DirectiveDefinitionNode>()
+                .Where(definition => !definition.Name.Value.StartsWith("fusion__", StringComparison.Ordinal))
+                .ToArray());
+
+        clientDirectives.ToString().MatchInlineSnapshot(
+            """
+            directive @marker(note: String!) on FIELD
+            """);
+    }
+
+    [Fact]
+    public void Compose_Should_DeprecateClientDirective_When_ADirectiveExtensionDeprecatesIt()
+    {
+        // arrange
+        var schemaComposer = new SchemaComposer(
+            [
+                new SourceSchemaText(
+                    "A",
+                    """
+                    type Query {
+                      a: String
+                    }
+
+                    directive @marker on FIELD
+
+                    extend directive @marker @deprecated(reason: "Use @label.")
+                    """),
+                new SourceSchemaText(
+                    "B",
+                    """
+                    type Query {
+                      b: String
+                    }
+
+                    directive @marker on FIELD
+                    """)
+            ],
+            new SchemaComposerOptions(),
+            new CompositionLog());
+
+        // act
+        var result = schemaComposer.Compose();
+
+        // assert
+        Assert.True(result.IsSuccess);
+        var clientDirectives = new DocumentNode(
+            result.Value.ToSyntaxNode().Definitions
+                .OfType<DirectiveDefinitionNode>()
+                .Where(definition => !definition.Name.Value.StartsWith(
+                    "fusion__",
+                    StringComparison.Ordinal))
+                .ToArray());
+
+        clientDirectives.ToString().MatchInlineSnapshot(
+            """
+            directive @marker @deprecated(reason: "Use @label.") on FIELD
+            """);
+    }
+
+    [Fact]
+    public void Compose_Should_KeepClientDirectiveArgumentTypes_When_OnlyTheDirectiveReferencesThem()
+    {
+        // arrange
+        var schemaComposer = new SchemaComposer(
+            [
+                new SourceSchemaText(
+                    "a",
+                    """
+                    directive @marker(level: Level!, options: MarkerOptions) on FIELD | VARIABLE_DEFINITION
+
+                    enum Level {
+                      LOW
+                      HIGH
+                    }
+
+                    input MarkerOptions {
+                      note: String
+                    }
+
+                    type Query {
+                      a: String
+                    }
+                    """),
+                new SourceSchemaText(
+                    "b",
+                    """
+                    directive @marker(level: Level!, options: MarkerOptions) on FIELD | VARIABLE_DEFINITION
+
+                    enum Level {
+                      LOW
+                      HIGH
+                    }
+
+                    input MarkerOptions {
+                      note: String
+                    }
+
+                    type Query {
+                      b: String
+                    }
+                    """)
+            ],
+            new SchemaComposerOptions(),
+            new CompositionLog());
+
+        // act
+        var result = schemaComposer.Compose();
+
+        // assert
+        Assert.True(result.IsSuccess);
+        var clientDirectiveDefinitions = new DocumentNode(
+            result.Value.ToSyntaxNode().Definitions
+                .Where(definition => definition
+                    is DirectiveDefinitionNode { Name.Value: "marker" }
+                    or EnumTypeDefinitionNode { Name.Value: "Level" }
+                    or InputObjectTypeDefinitionNode { Name.Value: "MarkerOptions" })
+                .ToArray());
+
+        clientDirectiveDefinitions.ToString().MatchInlineSnapshot(
+            """
+            input MarkerOptions @fusion__type(schema: A) @fusion__type(schema: B) {
+              note: String @fusion__inputField(schema: A) @fusion__inputField(schema: B)
+            }
+
+            enum Level @fusion__type(schema: A) @fusion__type(schema: B) {
+              LOW @fusion__enumValue(schema: A) @fusion__enumValue(schema: B)
+              HIGH @fusion__enumValue(schema: A) @fusion__enumValue(schema: B)
+            }
+
+            directive @marker(level: Level!, options: MarkerOptions) on
+              | FIELD
+              | VARIABLE_DEFINITION
+            """);
+    }
+
+    [Fact]
+    public void Compose_Should_PruneClientDirectiveArgumentTypes_When_ASourceDoesNotDefineTheDirective()
+    {
+        // arrange
+        var schemaComposer = new SchemaComposer(
+            [
+                new SourceSchemaText(
+                    "a",
+                    """
+                    directive @marker(level: Level) on FIELD
+
+                    enum Level {
+                      LOW
+                      HIGH
+                    }
+
+                    type Query {
+                      a: String
+                    }
+                    """),
+                new SourceSchemaText(
+                    "b",
+                    """
+                    enum Level {
+                      LOW
+                      MEDIUM
+                    }
+
+                    type Query {
+                      b: Level
+                    }
+                    """)
+            ],
+            new SchemaComposerOptions(),
+            new CompositionLog());
+
+        // act
+        var result = schemaComposer.Compose();
+
+        // assert
+        Assert.True(result.IsSuccess);
+        var definitions = new DocumentNode(
+            result.Value.ToSyntaxNode().Definitions
+                .Where(definition => definition
+                    is DirectiveDefinitionNode { Name.Value: "marker" }
+                    or EnumTypeDefinitionNode { Name.Value: "Level" })
+                .ToArray());
+
+        definitions.ToString().MatchInlineSnapshot(
+            """
+            enum Level @fusion__type(schema: B) {
+              LOW @fusion__enumValue(schema: B)
+              MEDIUM @fusion__enumValue(schema: B)
+            }
+            """);
+    }
+
+    [Fact]
+    public void Compose_Should_Succeed_When_OneSidedClientDirectiveArgumentTypeSharesANameWithAnObjectType()
+    {
+        // arrange
+        var schemaComposer = new SchemaComposer(
+            [
+                new SourceSchemaText(
+                    "a",
+                    """
+                    directive @marker(level: Level) on FIELD
+
+                    enum Level {
+                      LOW
+                      HIGH
+                    }
+
+                    type Query {
+                      a: String
+                    }
+                    """),
+                new SourceSchemaText(
+                    "b",
+                    """
+                    type Level {
+                      name: String
+                    }
+
+                    type Query {
+                      b: Level
+                    }
+                    """)
+            ],
+            new SchemaComposerOptions(),
+            new CompositionLog());
+
+        // act
+        var result = schemaComposer.Compose();
+
+        // assert
+        Assert.True(result.IsSuccess);
+        var definitions = new DocumentNode(
+            result.Value.ToSyntaxNode().Definitions
+                .Where(definition => definition
+                    is DirectiveDefinitionNode { Name.Value: "marker" }
+                    or ObjectTypeDefinitionNode { Name.Value: "Level" }
+                    or EnumTypeDefinitionNode { Name.Value: "Level" })
+                .ToArray());
+
+        definitions.ToString().MatchInlineSnapshot(
+            """
+            type Level @fusion__type(schema: B) {
+              name: String @fusion__field(schema: B)
+            }
+            """);
+    }
+
+    [Fact]
+    public void Compose_Should_DropClientDirective_When_ArgumentEnumValuesDiffer()
+    {
+        // arrange
+        var schemaComposer = new SchemaComposer(
+            [
+                new SourceSchemaText(
+                    "a",
+                    """
+                    directive @format(style: Style) on FIELD
+
+                    directive @marker(note: String) on FIELD
+
+                    enum Style {
+                      A
+                      B
+                    }
+
+                    type Query {
+                      a: String
+                    }
+                    """),
+                new SourceSchemaText(
+                    "b",
+                    """
+                    directive @format(style: Style) on FIELD
+
+                    directive @marker(note: String) on FIELD
+
+                    enum Style {
+                      A
+                      B
+                      C
+                    }
+
+                    type Query {
+                      b: String
+                    }
+                    """)
+            ],
+            new SchemaComposerOptions(),
+            new CompositionLog());
+
+        // act
+        var result = schemaComposer.Compose();
+
+        // assert
+        Assert.True(result.IsSuccess);
+        PrintClientDirectivesAndTypes(result.Value, "Style").MatchInlineSnapshot(
+            """
+            directive @marker(note: String) on FIELD
+            """);
+    }
+
+    [Fact]
+    public void Compose_Should_DropClientDirective_When_NestedArgumentInputTypesDiffer()
+    {
+        // arrange
+        var schemaComposer = new SchemaComposer(
+            [
+                new SourceSchemaText(
+                    "a",
+                    """
+                    directive @format(options: FormatOptions) on FIELD
+
+                    directive @marker(note: String) on FIELD
+
+                    input FormatOptions {
+                      inner: InnerOptions
+                    }
+
+                    input InnerOptions {
+                      x: String!
+                    }
+
+                    type Query {
+                      a: String
+                    }
+                    """),
+                new SourceSchemaText(
+                    "b",
+                    """
+                    directive @format(options: FormatOptions) on FIELD
+
+                    directive @marker(note: String) on FIELD
+
+                    input FormatOptions {
+                      inner: InnerOptions
+                    }
+
+                    input InnerOptions {
+                      y: String
+                    }
+
+                    type Query {
+                      b: String
+                    }
+                    """)
+            ],
+            new SchemaComposerOptions(),
+            new CompositionLog());
+
+        // act
+        var result = schemaComposer.Compose();
+
+        // assert
+        Assert.True(result.IsSuccess);
+        PrintClientDirectivesAndTypes(result.Value, "FormatOptions", "InnerOptions").MatchInlineSnapshot(
+            """
+            directive @marker(note: String) on FIELD
+            """);
+    }
+
+    [Fact]
+    public void Compose_Should_DropClientDirective_When_ArgumentTypeHasInaccessibleField()
+    {
+        // arrange
+        var schemaComposer = new SchemaComposer(
+            [
+                new SourceSchemaText(
+                    "a",
+                    """
+                    directive @format(options: FormatOptions) on FIELD
+
+                    directive @marker(note: String) on FIELD
+
+                    input FormatOptions {
+                      secret: String! @inaccessible
+                      note: String
+                    }
+
+                    type Query {
+                      a: String
+                    }
+                    """),
+                new SourceSchemaText(
+                    "b",
+                    """
+                    directive @format(options: FormatOptions) on FIELD
+
+                    directive @marker(note: String) on FIELD
+
+                    input FormatOptions {
+                      secret: String! @inaccessible
+                      note: String
+                    }
+
+                    type Query {
+                      b: String
+                    }
+                    """)
+            ],
+            new SchemaComposerOptions(),
+            new CompositionLog());
+
+        // act
+        var result = schemaComposer.Compose();
+
+        // assert
+        Assert.True(result.IsSuccess);
+        PrintClientDirectivesAndTypes(result.Value, "FormatOptions").MatchInlineSnapshot(
+            """
+            directive @marker(note: String) on FIELD
+            """);
+    }
+
+    [Fact]
+    public void Compose_Should_MergeOutputEnumByUnion_When_ClientDirectiveArgumentEnumValuesDiffer()
+    {
+        // arrange
+        var schemaComposer = new SchemaComposer(
+            [
+                new SourceSchemaText(
+                    "a",
+                    """
+                    extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key"])
+
+                    directive @marker(level: Level) on FIELD
+
+                    enum Level {
+                      LOW
+                      HIGH
+                    }
+
+                    type Query {
+                      levelA: Level
+                    }
+                    """),
+                new SourceSchemaText(
+                    "b",
+                    """
+                    extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key"])
+
+                    directive @marker(level: Level) on FIELD
+
+                    enum Level {
+                      LOW
+                      MEDIUM
+                    }
+
+                    type Query {
+                      levelB: Level
+                    }
+                    """)
+            ],
+            new SchemaComposerOptions(),
+            new CompositionLog());
+
+        // act
+        var result = schemaComposer.Compose();
+
+        // assert
+        Assert.True(result.IsSuccess);
+        PrintClientDirectivesAndTypes(result.Value, "Level").MatchInlineSnapshot(
+            """
+            enum Level @fusion__type(schema: A) @fusion__type(schema: B) {
+              LOW @fusion__enumValue(schema: A) @fusion__enumValue(schema: B)
+              HIGH @fusion__enumValue(schema: A)
+              MEDIUM @fusion__enumValue(schema: B)
+            }
+            """);
+    }
+
+    private static string PrintClientDirectivesAndTypes(
+        MutableSchemaDefinition schema,
+        params string[] typeNames)
+    {
+        var definitions = schema.ToSyntaxNode().Definitions
+            .Where(definition => definition switch
+            {
+                DirectiveDefinitionNode directiveDefinition
+                    => !directiveDefinition.Name.Value.StartsWith("fusion__", StringComparison.Ordinal),
+                INamedSyntaxNode namedType => typeNames.Contains(namedType.Name.Value),
+                _ => false
+            })
+            .ToArray();
+
+        return new DocumentNode(definitions).ToString();
     }
 }

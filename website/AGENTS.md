@@ -1,8 +1,10 @@
 <!-- BEGIN:nextjs-agent-rules -->
 
-# This is NOT the Next.js you know
+## This is NOT the Next.js you know
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
 
@@ -12,6 +14,13 @@ When creating or editing content under `content/docs/` or `content/blog/`, follo
 the conventions in [README.md → Authoring Markdown Content](./README.md#authoring-markdown-content).
 It covers frontmatter, `structure.yaml` sidebars, links, images, YouTube videos,
 admonitions, Mermaid diagrams, and MDX gotchas.
+
+When creating or editing a video under `content/videos/`, also follow
+[README.md → Videos](./README.md#videos) for the file name and frontmatter.
+
+When creating or editing a comparison under `content/comparison/`, also follow
+[README.md → Comparisons](./README.md#comparisons) for the frontmatter and the
+sourcing rules.
 
 # Components
 
@@ -73,7 +82,7 @@ helper classes. Avoid ad-hoc `text-4xl`-style sizes for display headings.
 
 ## Before you finish
 
-- Verify visually against the running dev server (`yarn dev`).
+- Verify visually against the running dev server (`npm run dev`).
 - `npx eslint <changed files>` must pass.
-- `yarn format` must be run and `yarn format:check` must pass (Prettier
+- `npm run format` must be run and `npm run format:check` must pass (Prettier
   formatting, including Tailwind class sorting, is enforced in CI).

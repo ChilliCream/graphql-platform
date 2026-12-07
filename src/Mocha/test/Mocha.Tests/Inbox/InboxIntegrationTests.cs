@@ -1,5 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using Mocha.Features;
 using Mocha.Inbox;
 using Mocha.Transport.InMemory;
 
@@ -159,7 +158,7 @@ public class InboxIntegrationTests
                                     return next(ctx);
                                 },
                             "SkipInboxCheck"),
-                        before: "Inbox")
+                        before: InboxConsumerMiddlewares.Inbox.Key)
                 );
             });
 

@@ -98,6 +98,12 @@ public sealed class ListValueNode : IValueNode<IReadOnlyList<IValueNode>>
     /// </summary>
     public IReadOnlyList<IValueNode> Items { get; }
 
+    /// <summary>
+    /// Gets or sets the structural hash code computed by the syntax comparers, or zero if it
+    /// has not been computed yet.
+    /// </summary>
+    internal int SyntaxHashCode { get; set; }
+
     IReadOnlyList<IValueNode> IValueNode<IReadOnlyList<IValueNode>>.Value => Items;
 
     object IValueNode.Value => Items;

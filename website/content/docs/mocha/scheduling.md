@@ -1,6 +1,6 @@
 ---
 title: "Scheduling"
-description: "Schedule messages for future delivery in Mocha using absolute times or relative delays, with durable Postgres or in-memory persistence."
+description: "Schedule messages for future delivery in Mocha using absolute times or relative delays, with durable Postgres persistence or non-durable in-memory delivery."
 ---
 
 Sometimes a message should not be delivered right now. A welcome email goes out 30 minutes after signup. A payment retry fires 24 hours after the first failure. A saga timeout triggers if no response arrives within 5 minutes. Scheduling lets you hand a message to the bus with a future delivery time, and the infrastructure takes care of the rest. If plans change, you can cancel a scheduled message before it is dispatched.
@@ -129,7 +129,7 @@ if (result.IsCancellable)
 | `ScheduledTime` | `DateTimeOffset` | The time at which the message is scheduled for delivery.                                  |
 | `IsCancellable` | `bool`           | `true` when the scheduling infrastructure supports cancellation and a token was assigned. |
 
-The scheduling middleware is always part of the dispatch pipeline. When you set a `ScheduledTime`, it resolves a scheduled message store for the current transport, the transport's own store first (for example the PostgreSQL or Azure Service Bus native store), then the `UsePostgresScheduling()` fallback store if one is registered. `IsCancellable` is `true` whenever a store was found and persisted the message. If no store is available for the transport, scheduling does not silently fall back to native delivery, it throws `NotSupportedException`.
+The scheduling middleware is always part of the dispatch pipeline. For `IMessageBus` calls with a `ScheduledTime`, it resolves a scheduled message store for the current transport, the transport's own store first (for example the PostgreSQL, InMemory, or Azure Service Bus native store), then the `UsePostgresScheduling()` fallback store if one is registered. `IsCancellable` is `true` whenever a store was found and persisted the message. If no store is available for the transport, scheduling does not silently fall back to native delivery, it throws `NotSupportedException`.
 
 ## Real-world example: cancellable reminder
 
@@ -173,11 +173,11 @@ public class OrderService(IMessageBus bus, IOrderRepository orders)
 
 # Set up store-based scheduling for RabbitMQ
 
-The PostgreSQL and Azure Service Bus transports handle scheduling natively with no extra setup. InMemory and RabbitMQ have no scheduling store of their own, so a scheduled dispatch on either one throws `NotSupportedException` unless you configure a fallback: a Postgres-backed message store that persists scheduled messages and dispatches them through a background worker.
+The PostgreSQL, InMemory, and Azure Service Bus transports handle scheduling natively with no extra setup. RabbitMQ has no scheduling store of its own, so a scheduled dispatch on it throws `NotSupportedException` unless you configure a fallback: a Postgres-backed message store that persists scheduled messages and dispatches them through a background worker.
 
 **1. Add the NuGet packages.**
 
-```bash
+```shell
 dotnet add package Mocha.EntityFrameworkCore
 dotnet add package Mocha.EntityFrameworkCore.Postgres
 ```
@@ -203,7 +203,7 @@ builder.Services
     {
         p.UsePostgresScheduling();
     })
-    .AddPostgres(connectionString);
+    .AddRabbitMQ();
 ```
 
 | Call                             | Purpose                                                                                                                     |
@@ -211,7 +211,7 @@ builder.Services
 | `UsePostgresScheduling()`        | Registers everything needed for durable scheduling with Postgres, including the background worker and EF Core interceptors. |
 | `AddPostgresScheduledMessages()` | Adds the `ScheduledMessage` entity configuration to the EF Core model.                                                      |
 
-`UsePostgresScheduling()` sets up everything needed to persist scheduled messages in Postgres and dispatch them at the right time. Outgoing messages with a `ScheduledTime` are intercepted and written to the `scheduled_messages` table instead of being sent to the transport. A background worker continuously polls for due messages and dispatches them through the bus. EF Core interceptors signal the worker when `SaveChanges` or a transaction commit occurs, enabling low-latency wake-up.
+`UsePostgresScheduling()` sets up everything needed to persist scheduled messages in Postgres and dispatch them at the right time. Outgoing messages with a `ScheduledTime` are intercepted and written to the `scheduled_messages` table instead of being sent to the transport. A background worker continuously polls for due messages and sends them to the transport. EF Core interceptors signal the worker when `SaveChanges` or a transaction commit occurs, enabling low-latency wake-up.
 
 When `UsePostgresScheduling()` is configured, `SchedulePublishAsync` and `ScheduleSendAsync` return cancellable results with tokens you can pass to `CancelScheduledMessageAsync`.
 
@@ -219,23 +219,76 @@ When `UsePostgresScheduling()` is configured, `SchedulePublishAsync` and `Schedu
 
 After adding the model configuration, generate and apply an EF Core migration:
 
-```bash
+```shell
 dotnet ef migrations add AddScheduledMessages
 dotnet ef database update
 ```
 
+# Schedule with SaveChanges
+
+Set `ScheduledTime` on the options passed to `dbContext.Outbox(bus).PublishAsync` or `SendAsync`. The DbContext's next `SaveChanges` writes the message in the same transaction as your entity changes.
+
+With the PostgreSQL transport, the standard outbox and transport registrations support scheduling:
+
+```csharp
+builder.Services
+    .AddMessageBus()
+    .AddEntityFramework<AppDbContext>(p => p.UsePostgresOutbox())
+    .AddPostgres(connectionString);
+```
+
+The context only needs the outbox entity mapping:
+
+```csharp
+protected override void OnModelCreating(ModelBuilder modelBuilder)
+{
+    modelBuilder.AddPostgresOutbox();
+}
+```
+
+Create an outbox with the caller's bus and publish with a scheduled time before saving:
+
+```csharp
+using Mocha.EntityFrameworkCore;
+
+dbContext.Orders.Add(order);
+DbContextOutbox outbox = dbContext.Outbox(bus);
+
+await outbox.PublishAsync(
+    new PaymentReminderEvent { OrderId = order.Id },
+    new PublishOptions
+    {
+        ScheduledTime = DateTimeOffset.UtcNow.AddHours(24)
+    },
+    cancellationToken);
+
+await dbContext.SaveChangesAsync(cancellationToken);
+```
+
+Use `dbContext.Outbox(bus).SendAsync` with `SendOptions.ScheduledTime` for a directed message. These methods do not return a scheduling token and cannot be used with `CancelScheduledMessageAsync`.
+
+After the transaction commits, the outbox processor submits the stored envelope to the transport's scheduling store, or to the configured fallback if the transport has no native store. A message that is already due by then is sent directly. The outbox entry is deleted after a successful handoff; the scheduler handles delivery at the scheduled time. Application dispatch middleware does not run again during handoff or delivery.
+
+The scheduled message store of the InMemory transport is not durable: a message that was handed to it is lost when the process stops before the scheduled time.
+
+If the outbox entry is not deleted after a successful handoff, for example because the host stops in between, the outbox processor hands the message over again, and it is delivered twice with the same message ID. Make handlers safe to run more than once for the same message, or configure the [transactional inbox](./reliability.md#deduplicate-messages-with-the-transactional-inbox).
+
+`AddPostgres()` registers native scheduling. For RabbitMQ, configure the [Postgres fallback](#set-up-store-based-scheduling-for-rabbitmq). If no scheduling store is available for the destination transport, publication throws before staging the message.
+
+The same `dbContext.Outbox(bus)` call supports scoped contexts and contexts created through regular or pooled factories. See [Publish with SaveChanges](./reliability.md#publish-with-savechanges) for retry and transaction behavior.
+
 # Transport scheduling behavior
 
-The PostgreSQL and Azure Service Bus transports have scheduling stores of their own. InMemory and RabbitMQ need the `UsePostgresScheduling()` fallback; without it, a scheduled dispatch on either transport throws `NotSupportedException`.
+The PostgreSQL, InMemory, and Azure Service Bus transports each have a scheduling store of their own. RabbitMQ needs the `UsePostgresScheduling()` fallback; without it, a scheduled dispatch on RabbitMQ throws `NotSupportedException`.
 
-| Transport         | Scheduling type                          | Durability                      | Cancellation support                       | Setup required                            |
-| ----------------- | ---------------------------------------- | ------------------------------- | ------------------------------------------ | ----------------------------------------- |
-| InMemory          | None, requires `UsePostgresScheduling()` | Durable, via the fallback store | Yes, via the fallback store                | `UsePostgresScheduling()` + EF Core model |
-| PostgreSQL        | Native (transport-owned store)           | Durable, survives restarts      | Yes (token prefixed `postgres-transport:`) | None                                      |
-| RabbitMQ          | None, requires `UsePostgresScheduling()` | Durable, via the fallback store | Yes, via the fallback store                | `UsePostgresScheduling()` + EF Core model |
-| Azure Service Bus | Native (`ScheduleMessageAsync`)          | Durable, broker-managed         | Yes (native)                               | None                                      |
+| Transport         | Scheduling type                          | Durability                      | Cancellation support                        | Setup required                            |
+| ----------------- | ---------------------------------------- | ------------------------------- | ------------------------------------------- | ----------------------------------------- |
+| InMemory          | Native (transport-owned store)           | Non-durable, lost on restart    | Yes (token prefixed `in-memory-transport:`) | None                                      |
+| PostgreSQL        | Native (transport-owned store)           | Durable, survives restarts      | Yes (token prefixed `postgres-transport:`)  | None                                      |
+| RabbitMQ          | None, requires `UsePostgresScheduling()` | Durable, via the fallback store | Yes, via the fallback store                 | `UsePostgresScheduling()` + EF Core model |
+| Azure Service Bus | Native (`ScheduleMessageAsync`)          | Durable, broker-managed         | Yes (native)                                | None                                      |
 
-**InMemory:** The transport has no scheduling store of its own. Scheduling a message throws `NotSupportedException` unless `UsePostgresScheduling()` is registered as a fallback. With the fallback configured, scheduled messages are persisted to Postgres and dispatched through a background worker, the same as RabbitMQ below.
+**InMemory:** The transport handles scheduling natively through its own scheduled message store, registered automatically when you call `AddInMemory()`. When you set `ScheduledTime`, a background worker holds the message in process memory and dispatches it once the scheduled time arrives. No additional setup is required. Cancellation is supported - the returned token is prefixed `in-memory-transport:` and can be passed to `CancelScheduledMessageAsync`. The store is not durable: it lives only in process memory, so any message still pending when the process stops is lost.
 
 **PostgreSQL:** The transport handles scheduling natively through its own scheduled message store, registered automatically when you call `AddPostgres()`. When you set `ScheduledTime`, the transport writes a `scheduled_time` column alongside the message instead of sending it immediately, and only delivers it to consumers after the scheduled time has passed. No additional setup is required beyond the standard [PostgreSQL transport configuration](./transports/postgres.md). Cancellation is supported - the returned token is prefixed `postgres-transport:` and can be passed to `CancelScheduledMessageAsync`.
 
@@ -245,15 +298,21 @@ The PostgreSQL and Azure Service Bus transports have scheduling stores of their 
 
 ## Retry behavior
 
-If a scheduled message fails to dispatch, the scheduler retries with exponential backoff. Each failed attempt increases the wait time before the next retry. After 10 attempts (the default `max_attempts`), the message is no longer eligible for dispatch. You can inspect failed messages by querying the `scheduled_messages` table and checking the `last_error` column.
+This section applies to the `UsePostgresScheduling()` fallback store. If a scheduled message fails to dispatch, the scheduler dispatches it again after 10 seconds, until the transport accepts it. The `times_sent` column counts the attempts and the `last_error` column holds the last failure. After a failed dispatch the scheduler also pauses for 10 seconds, so other due messages can be up to 10 seconds late while a message fails. When the attempt count of a message is a multiple of 10, the dispatcher logs a `Critical` entry. The `max_attempts` column is not applied.
+
+The InMemory transport's store does not retry failed dispatches. If a scheduled message fails to dispatch, it is dropped and the failure is logged.
 
 ## Multiple service instances
 
-When multiple instances of your service are running, each scheduled message is processed by exactly one instance. There is no risk of duplicate delivery from the scheduler.
+The Postgres fallback uses row-level locks to prevent multiple workers from processing the same row concurrently. Delivery is at least once: a retry can deliver the same message again if sending succeeds but the transaction that removes the row does not commit.
 
 ## Outbox integration
 
-When both the transactional outbox and scheduling are configured, scheduled messages participate in the transaction correctly. Messages with a `ScheduledTime` are intercepted by the scheduler and never reach the outbox. Messages dispatched by the background worker skip both the scheduler and the outbox, going directly to the transport. See [Reliability](./reliability.md) for outbox configuration.
+When both the transactional outbox and scheduling are configured, messages with a `ScheduledTime` are stored in the scheduled message store and never reach the outbox. See [Reliability](./reliability.md) for outbox configuration.
+
+Dispatch middleware runs once per scheduled message, when the message is written to the scheduled message store. The background workers send the stored envelope directly to the transport and do not run dispatch middleware again.
+
+Messages published or sent through `dbContext.Outbox(bus)` with a `ScheduledTime` are written to the outbox table of that context by its next save and handed to the scheduler after commit. See [Schedule with SaveChanges](#schedule-with-savechanges).
 
 # Schedule messages in sagas
 
@@ -304,31 +363,33 @@ See [Sagas](./sagas.md) for the full saga configuration guide.
 # Troubleshooting
 
 **Scheduled messages are not being delivered.**
-Check that the background worker is running. Look for `Scheduler sleeping until ...` log entries at `Information` level. If there are no log entries, verify that `UsePostgresScheduling()` is registered in your service configuration. This applies to InMemory and RabbitMQ - neither has a scheduling store of its own, so both need the fallback to deliver scheduled messages at all.
+Check that the background worker is running. Look for `Scheduler sleeping until ...` log entries at `Information` level (emitted by the Postgres-backed worker; the in-memory worker does not log these). If there are no log entries for RabbitMQ, verify that `UsePostgresScheduling()` is registered in your service configuration - RabbitMQ has no scheduling store of its own, so it needs the fallback to deliver scheduled messages at all. `AddInMemory()` and `AddPostgres()` register their own stores and background workers automatically, so this step does not apply to those transports.
 
 **Messages are delivered immediately instead of at the scheduled time.**
 Messages scheduled for a time in the past are dispatched immediately. Verify that your `ScheduledTime` is in the future.
 
-**"Could not deserialize message body" errors in logs.**
-The dispatcher could not parse the stored envelope. This can happen if the message type was renamed or removed after the message was scheduled. The dispatcher drops messages it cannot deserialize and logs at `Critical` level.
+**"The message will be retried" warnings in logs.**
+The Postgres-backed dispatcher logs at `Warning` level when it cannot read or route a scheduled message, and leaves the row in place for a later attempt by this or another instance. The log message names the cause: `Could not deserialize message body` means the stored envelope could not be parsed, and `Could not resolve a dispatch endpoint for the destination` means no transport in the dispatching instance can deliver to the stored destination address. A message whose type is not registered in the dispatching instance is delivered. The message is retried every 10 seconds. On every 10th attempt the dispatcher logs `failed on attempt ... The message is retried.` at `Critical` level.
 
-**Scheduled messages fail repeatedly.**
-The dispatcher records each failure in the `last_error` column and retries with exponential backoff. After 10 attempts, the message is no longer eligible for dispatch. Query the `scheduled_messages` table and inspect the `last_error` column for diagnostics:
+**Scheduled messages fail repeatedly (Postgres-backed scheduling).**
+The Postgres-backed dispatcher records each failure in the `last_error` column and retries every 10 seconds until the transport accepts the message. Query the `scheduled_messages` table and inspect the `last_error` column for diagnostics:
 
 ```sql
 SELECT id, scheduled_time, times_sent, last_error
 FROM scheduled_messages
-WHERE times_sent >= max_attempts;
+WHERE times_sent > 0;
 ```
 
+The in-memory transport does not retry or record errors: a scheduled message whose dispatch fails is dropped, and the failure is logged.
+
 **Multiple service instances dispatch the same message.**
-This does not happen. The dispatcher uses row-level locking to ensure each message is processed by exactly one instance.
+The Postgres fallback uses row-level locks to prevent concurrent processing of the same row. A retry can still cause duplicate delivery if the previous send succeeded but removing the row failed. Use idempotent handlers or the [inbox](./reliability.md#deduplicate-messages-with-the-transactional-inbox) to handle repeated delivery. The in-memory transport is single-process.
 
 **Cancellation returns false even though I have a valid token.**
 The message was already dispatched before the cancellation request reached the store. Once the background worker picks up a message and delivers it, the row is deleted and cancellation is no longer possible. With the Azure Service Bus transport, the broker returns `MessageNotFound` once the scheduled message has been enqueued for delivery, which surfaces here as `false`. If you need a wider cancellation window, schedule messages further in the future or check `SchedulingResult.IsCancellable` to confirm the infrastructure supports cancellation.
 
 **`SchedulePublishAsync`/`ScheduleSendAsync` throws `NotSupportedException` instead of returning a result.**
-No scheduled message store is available for the current transport. `SchedulingResult.IsCancellable` is `true` whenever a call succeeds, there is no store that persists a message without returning a cancellable token. Configure `UsePostgresScheduling()` with an EF Core DbContext as a fallback, or use the PostgreSQL or [Azure Service Bus](./transports/azure-service-bus.md) transport, which registers its own store automatically.
+No scheduled message store is available for the current transport. `SchedulingResult.IsCancellable` is `true` whenever a call succeeds, there is no store that persists a message without returning a cancellable token. Configure `UsePostgresScheduling()` with an EF Core DbContext as a fallback for RabbitMQ, or use the PostgreSQL, InMemory, or [Azure Service Bus](./transports/azure-service-bus.md) transport, each of which registers its own store automatically.
 
 # Next steps
 

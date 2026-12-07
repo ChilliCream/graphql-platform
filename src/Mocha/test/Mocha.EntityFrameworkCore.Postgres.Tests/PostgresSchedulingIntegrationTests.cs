@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Mocha.EntityFrameworkCore.Postgres.Tests.Helpers;
+using Mocha.Middlewares;
 using Mocha.Scheduling;
 using Mocha.Transport.InMemory;
 
@@ -33,6 +34,40 @@ public sealed class PostgresSchedulingIntegrationTests(PostgresFixture fixture) 
         Assert.True(await recorder.WaitAsync(s_timeout), "Handler should have received the scheduled message");
         var received = Assert.Single(recorder.Messages.OfType<TestEvent>());
         Assert.Equal("hello", received.Payload);
+    }
+
+    [Fact]
+    public async Task Scheduler_Should_RunDispatchMiddlewareOnce_When_MessageIsStoredAndDelivered()
+    {
+        // Arrange
+        var recorder = new MessageRecorder();
+        var calls = 0;
+        await using var env = await CreateBusWithSchedulingAsync(
+            recorder,
+            builder => builder.ConfigureMessageBus(h =>
+                h.UseDispatch(new DispatchMiddlewareConfiguration(
+                    (_, next) => context =>
+                    {
+                        Interlocked.Increment(ref calls);
+                        context.Headers.Set("stored-header", "stored");
+
+                        return next(context);
+                    },
+                    "CountCalls"))));
+
+        using var scope = env.Provider.CreateScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+
+        // Act
+        await bus.PublishAsync(
+            new TestEvent { Payload = "once" },
+            new PublishOptions { ScheduledTime = TimeProvider.System.GetUtcNow() },
+            TestContext.Current.CancellationToken);
+        var delivered = await recorder.WaitAsync(s_timeout);
+
+        // Assert
+        Assert.True(delivered, "Handler should have received the scheduled message");
+        Assert.Equal(1, Volatile.Read(ref calls));
     }
 
     [Fact]
@@ -85,7 +120,11 @@ public sealed class PostgresSchedulingIntegrationTests(PostgresFixture fixture) 
         var builder = services.AddMessageBus();
         builder.AddEntityFramework<TestDbContext>(ef => ef.UsePostgresScheduling());
         builder.AddEventHandler<TestEventHandler>();
-        builder.AddInMemory();
+
+        // Use the in-memory transport without its native scheduling store so the EF Core
+        // Postgres fallback (UsePostgresScheduling) is the store that handles scheduled dispatch.
+        var transport = new InMemoryMessagingTransport(static _ => { });
+        builder.ConfigureMessageBus(b => b.AddTransport(transport));
 
         var provider = services.BuildServiceProvider();
         var runtime = (MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>();
@@ -128,9 +167,10 @@ public sealed class PostgresSchedulingIntegrationTests(PostgresFixture fixture) 
         }
         finally
         {
-            foreach (var svc in hostedServices)
+            // Stop hosted services in reverse registration order, matching IHost shutdown.
+            for (var i = hostedServices.Count - 1; i >= 0; i--)
             {
-                await svc.StopAsync(TestContext.Current.CancellationToken);
+                await hostedServices[i].StopAsync(TestContext.Current.CancellationToken);
             }
 
             // Allow in-flight processor transactions to drain (see TestEnvironment comment)
@@ -175,12 +215,10 @@ public sealed class PostgresSchedulingIntegrationTests(PostgresFixture fixture) 
     [Fact]
     public async Task Scheduler_Should_RecordLastError_When_DispatchFails()
     {
-        // Arrange - use a dispatch middleware that always throws AFTER the scheduling middleware.
-        // During initial publish the scheduling middleware intercepts (never calling next),
-        // so the throwing middleware is inactive. During re-dispatch from the worker the
-        // scheduling middleware is skipped, causing the throwing middleware to fire.
+        // Arrange - store the message with a reply destination the transport cannot resolve,
+        // so the worker fails to send it.
         var recorder = new MessageRecorder();
-        await using var env = await CreateBusWithSchedulingAsync(recorder, AddFailingDispatchMiddleware);
+        await using var env = await CreateBusWithSchedulingAsync(recorder, AddInvalidReplyDestination);
 
         using (var scope = env.Provider.CreateScope())
         {
@@ -209,12 +247,12 @@ public sealed class PostgresSchedulingIntegrationTests(PostgresFixture fixture) 
             {
                 // Assert - parse the JSON error
                 using var doc = JsonDocument.Parse(rows[0]!);
-                Assert.True(
-                    doc.RootElement.TryGetProperty("message", out _),
-                    "last_error should contain 'message'");
-                Assert.True(
-                    doc.RootElement.TryGetProperty("exceptionType", out _),
-                    "last_error should contain 'exceptionType'");
+                Assert.Equal(
+                    "Cannot determine topic or queue name from destination address memory://localhost/q/missing",
+                    doc.RootElement.GetProperty("message").GetString());
+                Assert.Equal(
+                    "System.InvalidOperationException",
+                    doc.RootElement.GetProperty("exceptionType").GetString());
                 return;
             }
         }
@@ -225,9 +263,9 @@ public sealed class PostgresSchedulingIntegrationTests(PostgresFixture fixture) 
     [Fact]
     public async Task Scheduler_Should_IncrementTimesSent_When_DispatchFails()
     {
-        // Arrange - same failing middleware approach as RecordLastError test
+        // Arrange - same unresolvable destination as the RecordLastError test
         var recorder = new MessageRecorder();
-        await using var env = await CreateBusWithSchedulingAsync(recorder, AddFailingDispatchMiddleware);
+        await using var env = await CreateBusWithSchedulingAsync(recorder, AddInvalidReplyDestination);
 
         using (var scope = env.Provider.CreateScope())
         {
@@ -259,6 +297,39 @@ public sealed class PostgresSchedulingIntegrationTests(PostgresFixture fixture) 
         }
 
         Assert.Fail("Timed out waiting for times_sent to reach 2");
+    }
+
+    [Fact]
+    public async Task Scheduler_Should_DeliverMessage_When_MessageTypeIsNotRegistered()
+    {
+        // arrange
+        var recorder = new MessageRecorder();
+        await using var env = await CreateBusWithSchedulingAsync(recorder);
+
+        var runtime = env.Provider.GetRequiredService<IMessagingRuntime>();
+        var testEventType = runtime.GetMessageType(typeof(TestEvent));
+
+        // The row mimics a message written before a restart, whose type this host has not registered yet.
+        await MessageRows.InsertScheduledAsync(
+            env.ConnectionString,
+            new MessageEnvelope
+            {
+                MessageId = Guid.NewGuid().ToString(),
+                MessageType = "urn:message:Mocha.Tests:UnregisteredEvent",
+                EnclosedMessageTypes = [testEventType.Identity],
+                ContentType = MessageContentType.Json.Value,
+                DestinationAddress = runtime.GetPublishEndpoint(testEventType).Address!.ToString(),
+                Body = JsonSerializer.SerializeToUtf8Bytes(new TestEvent { Payload = "unregistered" })
+            },
+            TestContext.Current.CancellationToken);
+
+        // act
+        env.Provider.GetRequiredService<ISchedulerSignal>().Notify(DateTimeOffset.UtcNow);
+
+        // assert
+        Assert.True(await recorder.WaitAsync(s_timeout), "Handler should have received the scheduled message");
+        var received = Assert.Single(recorder.Messages.OfType<TestEvent>());
+        Assert.Equal("unregistered", received.Payload);
     }
 
     [Fact]
@@ -413,13 +484,21 @@ public sealed class PostgresSchedulingIntegrationTests(PostgresFixture fixture) 
         Assert.False(cancelled);
     }
 
-    private static void AddFailingDispatchMiddleware(IMessageBusHostBuilder builder)
+    private static void AddInvalidReplyDestination(IMessageBusHostBuilder builder)
     {
         builder.ConfigureMessageBus(h =>
             h.UseDispatch(new DispatchMiddlewareConfiguration(
-                static (_, _) => static _ =>
-                    throw new InvalidOperationException("Simulated dispatch failure"),
-                "FailingTransport")));
+                (_, next) => context =>
+                {
+                    context.Headers.Set(MessageHeaders.MessageKind.Key, MessageKind.Reply);
+                    context.Envelope = new MessageEnvelope(context.Envelope!)
+                    {
+                        DestinationAddress = "memory://localhost/q/missing"
+                    };
+
+                    return next(context);
+                },
+                "InvalidReplyDestination")));
     }
 
     [Fact]
@@ -506,7 +585,11 @@ public sealed class PostgresSchedulingIntegrationTests(PostgresFixture fixture) 
         var builder = services.AddMessageBus();
         builder.AddEntityFramework<TestDbContext>(ef => ef.UsePostgresScheduling());
         builder.AddEventHandler<TestEventHandler>();
-        builder.AddInMemory();
+
+        // Use the in-memory transport without its native scheduling store so the EF Core
+        // Postgres fallback (UsePostgresScheduling) is the store that handles scheduled dispatch.
+        var transport = new InMemoryMessagingTransport(static _ => { });
+        builder.ConfigureMessageBus(b => b.AddTransport(transport));
 
         configure?.Invoke(builder);
 
@@ -528,7 +611,7 @@ public sealed class PostgresSchedulingIntegrationTests(PostgresFixture fixture) 
             await svc.StartAsync(default);
         }
 
-        return new TestEnvironment(provider, hostedServices);
+        return new TestEnvironment(provider, hostedServices, connectionString);
     }
 
     public sealed class TestEvent
@@ -674,16 +757,22 @@ public sealed class PostgresSchedulingIntegrationTests(PostgresFixture fixture) 
     /// Ensures hosted services are stopped before the provider is disposed,
     /// preventing ObjectDisposedException from background tasks.
     /// </summary>
-    private sealed class TestEnvironment(ServiceProvider provider, List<IHostedService> hostedServices)
+    private sealed class TestEnvironment(
+        ServiceProvider provider,
+        List<IHostedService> hostedServices,
+        string connectionString)
         : IAsyncDisposable
     {
         public ServiceProvider Provider => provider;
 
+        public string ConnectionString => connectionString;
+
         public async ValueTask DisposeAsync()
         {
-            foreach (var svc in hostedServices)
+            // Stop hosted services in reverse registration order, matching IHost shutdown.
+            for (var i = hostedServices.Count - 1; i >= 0; i--)
             {
-                await svc.StopAsync(default);
+                await hostedServices[i].StopAsync(default);
             }
 
             // ContinuousTask.DisposeAsync cancels but doesn't await the background

@@ -11,9 +11,12 @@ namespace Mocha.Transport.Postgres;
 /// </summary>
 public sealed class PostgresMessagingTransport : MessagingTransport
 {
+    private static readonly TimeSpan s_unregisterTimeout = TimeSpan.FromSeconds(5);
+
     private readonly Action<IPostgresMessagingTransportDescriptor> _configure;
     private readonly PostgresBackgroundTaskScheduler _backgroundTasks = new();
     private IReadOnlyPostgresSchemaOptions _schemaOptions = null!;
+    private bool _autoMigrate;
 
     /// <summary>
     /// Creates a new PostgreSQL transport with the specified configuration delegate.
@@ -64,6 +67,7 @@ public sealed class PostgresMessagingTransport : MessagingTransport
         }
 
         _schemaOptions = configuration.SchemaOptions;
+        _autoMigrate = configuration.AutoMigrate;
 
         var connectionManagerLogger = context.Services.GetRequiredService<ILogger<PostgresConnectionManager>>();
         ConnectionManager = new PostgresConnectionManager(
@@ -113,9 +117,8 @@ public sealed class PostgresMessagingTransport : MessagingTransport
     }
 
     /// <summary>
-    /// Ensures database migrations are run, registers the consumer, starts the notification listener,
-    /// provisions topology resources, and starts background tasks before the transport's endpoints
-    /// begin processing messages.
+    /// Prepares the configured schema and topology and registers the consumer before
+    /// the transport's endpoints begin processing messages.
     /// </summary>
     /// <param name="context">The configuration context for the current startup phase.</param>
     /// <param name="cancellationToken">A token to cancel the startup.</param>
@@ -123,7 +126,11 @@ public sealed class PostgresMessagingTransport : MessagingTransport
         IMessagingConfigurationContext context,
         CancellationToken cancellationToken)
     {
-        await ConnectionManager.EnsureMigratedAsync(cancellationToken);
+        if (_autoMigrate)
+        {
+            await ConnectionManager.EnsureMigratedAsync(cancellationToken);
+        }
+
         await ConsumerManager.RegisterAsync(cancellationToken);
         await NotificationListener.StartAsync(cancellationToken);
 
@@ -142,7 +149,7 @@ public sealed class PostgresMessagingTransport : MessagingTransport
         {
             if (queue.AutoProvision ?? autoProvision)
             {
-                await queue.ProvisionAsync(ConnectionManager, _schemaOptions, ConsumerManager, cancellationToken);
+                await queue.ProvisionAsync(ConnectionManager, _schemaOptions, GetQueueOwner(queue), cancellationToken);
             }
         }
 
@@ -400,7 +407,7 @@ public sealed class PostgresMessagingTransport : MessagingTransport
         {
             if (queue.AutoProvision ?? autoProvision)
             {
-                await queue.ProvisionAsync(ConnectionManager, _schemaOptions, ConsumerManager, cancellationToken);
+                await queue.ProvisionAsync(ConnectionManager, _schemaOptions, GetQueueOwner(queue), cancellationToken);
             }
         }
 
@@ -413,8 +420,30 @@ public sealed class PostgresMessagingTransport : MessagingTransport
         }
     }
 
+    private PostgresConsumerManager? GetQueueOwner(PostgresQueue queue)
+    {
+        if (RuntimeMode != MessagingRuntimeMode.DispatchOnly)
+        {
+            return ConsumerManager;
+        }
+
+        // Provisioning an auto-delete queue with an owner replaces its current owner, and the queue is
+        // deleted with its messages when the owner unregisters. A dispatch-only host does not consume the
+        // application queues, so it must not take them from the hosts that do. It owns only its reply queues.
+        foreach (var endpoint in ReceiveEndpoints)
+        {
+            if (endpoint is PostgresReceiveEndpoint { Kind: ReceiveEndpointKind.Reply } replyEndpoint
+                && replyEndpoint.Queue == queue)
+            {
+                return ConsumerManager;
+            }
+        }
+
+        return null;
+    }
+
     /// <inheritdoc />
-    protected override async ValueTask OnBeforeStopAsync(CancellationToken cancellationToken)
+    protected override async ValueTask OnAfterStopAsync(CancellationToken cancellationToken)
     {
         await _backgroundTasks.DisposeAsync();
 
@@ -423,7 +452,9 @@ public sealed class PostgresMessagingTransport : MessagingTransport
         {
             try
             {
-                await ConsumerManager.UnregisterAsync(cancellationToken);
+                // Unregistering is cleanup, so it does not observe the stop token.
+                using var timeout = new CancellationTokenSource(s_unregisterTimeout);
+                await ConsumerManager.UnregisterAsync(timeout.Token);
             }
             catch
             {

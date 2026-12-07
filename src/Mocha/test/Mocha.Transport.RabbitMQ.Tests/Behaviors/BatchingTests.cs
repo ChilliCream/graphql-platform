@@ -3,10 +3,9 @@ using Mocha.Transport.RabbitMQ.Tests.Helpers;
 
 namespace Mocha.Transport.RabbitMQ.Tests.Behaviors;
 
-[Collection("RabbitMQ")]
+[Collection(RabbitMQCollections.Messaging)]
 public class BatchingTests
 {
-    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(60);
     private readonly RabbitMQFixture _fixture;
 
     public BatchingTests(RabbitMQFixture fixture)
@@ -35,7 +34,7 @@ public class BatchingTests
         await messageBus.PublishAsync(new OrderCreated { OrderId = "1" }, CancellationToken.None);
 
         // assert
-        Assert.True(await recorder.WaitAsync(s_timeout), "Batch handler was not invoked within timeout");
+        Assert.True(await recorder.WaitAsync(TestTimeouts.Signal), "Batch handler was not invoked within timeout");
 
         var batch = Assert.IsAssignableFrom<IMessageBatch<OrderCreated>>(Assert.Single(recorder.Batches));
         Assert.Single(batch);
@@ -68,7 +67,7 @@ public class BatchingTests
         await messageBus.PublishAsync(new OrderCreated { OrderId = "timeout-1" }, CancellationToken.None);
 
         // assert - batch should arrive via timeout with 1 message
-        Assert.True(await recorder.WaitAsync(s_timeout), "Batch handler was not invoked via timeout");
+        Assert.True(await recorder.WaitAsync(TestTimeouts.Signal), "Batch handler was not invoked via timeout");
 
         var batch = Assert.IsAssignableFrom<IMessageBatch<OrderCreated>>(Assert.Single(recorder.Batches));
         Assert.Equal(BatchCompletionMode.Time, batch.CompletionMode);
@@ -78,8 +77,9 @@ public class BatchingTests
     [Fact]
     public async Task Handler_Should_ReceiveMultiMessageBatch_When_ConcurrentDelivery()
     {
-        // arrange - MaxBatchSize=5 with MaxConcurrency=5 so all 5 pipelines call Add()
-        // concurrently, filling the batch by size before any handler completes
+        // arrange - MaxBatchSize=5 with MaxConcurrency=5 on the endpoint and its concurrency
+        // limiter so all 5 pipelines call Add() concurrently, filling the batch by size before
+        // any handler completes; a long BatchTimeout so only the size triggers dispatch
         var recorder = new BatchMessageRecorder();
         const int messageCount = 5;
         await using var vhost = await _fixture.CreateVhostAsync();
@@ -87,13 +87,18 @@ public class BatchingTests
             .AddSingleton(vhost.ConnectionFactory)
             .AddSingleton(recorder)
             .AddMessageBus()
-            .AddBatchHandler<TestBatchHandler>(opts => opts.MaxBatchSize = messageCount)
+            .AddBatchHandler<TestBatchHandler>(opts =>
+            {
+                opts.MaxBatchSize = messageCount;
+                opts.BatchTimeout = TimeSpan.FromMinutes(5);
+            })
             .AddRabbitMQ(t =>
             {
                 t.Endpoint("batch-ep")
                     .Handler<TestBatchHandler>()
                     .MaxConcurrency(messageCount)
-                    .MaxPrefetch(messageCount);
+                    .MaxPrefetch(messageCount)
+                    .AddConcurrencyLimiter(o => o.MaxConcurrency = messageCount);
             })
             .BuildTestBusAsync();
 
@@ -107,7 +112,7 @@ public class BatchingTests
         }
 
         // assert - single batch containing all 5 messages
-        Assert.True(await recorder.WaitAsync(s_timeout), "Batch handler was not invoked within timeout");
+        Assert.True(await recorder.WaitAsync(TestTimeouts.Signal), "Batch handler was not invoked within timeout");
 
         var batch = Assert.IsAssignableFrom<IMessageBatch<OrderCreated>>(Assert.Single(recorder.Batches));
         Assert.Equal(messageCount, batch.Count);

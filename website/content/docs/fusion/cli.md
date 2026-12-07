@@ -50,7 +50,6 @@ nitro --version
 | `download`     | Download gateway configuration from Nitro Cloud | Yes   |
 | `migrate`      | Migrate v1 to v2 configuration files            | No    |
 | `publish`      | Publish a Fusion configuration to a stage       | Yes   |
-| `run`          | Start a local Fusion gateway                    | No    |
 | `settings set` | Configure composition settings in an archive    | No    |
 | `upload`       | Upload a source schema for later composition    | Yes   |
 | `validate`     | Validate a schema against a stage               | Yes   |
@@ -363,39 +362,6 @@ A typical advanced deployment follows this sequence:
 
 To abort at any point, run `nitro fusion publish cancel`.
 
-# nitro fusion run
-
-Starts a local Fusion gateway from an archive file.
-
-## Syntax
-
-```shell
-nitro fusion run <ARCHIVE_FILE> [options]
-```
-
-## Options
-
-| Argument/Option                 | Description                | Default            |
-| ------------------------------- | -------------------------- | ------------------ |
-| `<ARCHIVE_FILE>` (required)     | Path to the Fusion archive | --                 |
-| `--port <number>` (alias: `-p`) | Port to bind               | Random unused port |
-
-The gateway auto-opens a browser with the Nitro IDE. CORS is enabled, and `GraphQL-Preflight` and `Authorization` headers are propagated.
-
-## Examples
-
-Start a gateway on a specific port:
-
-```shell
-nitro fusion run gateway.far --port 5000
-```
-
-Start a gateway on a random port:
-
-```shell
-nitro fusion run gateway.far
-```
-
 # nitro fusion settings set
 
 Modifies composition settings in a Fusion archive.
@@ -415,17 +381,18 @@ nitro fusion settings set <SETTING_NAME> <SETTING_VALUE> [options]
 
 ## Available Settings
 
-| Setting                                  | Values                                 | Description                                                        |
-| ---------------------------------------- | -------------------------------------- | ------------------------------------------------------------------ |
-| `allow-non-resolvable-interface-objects` | `true`, `false`                        | Allow Apollo interface objects without a resolvable key            |
-| `global-object-identification`           | `true`, `false`                        | Enable Relay-style node queries                                    |
-| `include-satisfiability-paths`           | `true`, `false`                        | Include paths in satisfiability diagnostics                        |
-| `node-resolution`                        | `gateway`, `source-schema`             | Choose who resolves `Query.node` IDs                               |
-| `shareable-field-runtime-type-routing`   | `source-local`, `common-runtime-types` | Choose routing for type-conditioned selections on shareable fields |
-| `cache-control-merge-behavior`           | `ignore`, `include`, `include-private` | How to merge `@cacheControl` directives                            |
-| `enum-values-merge-behavior`             | `auto`, `strict`, `union`              | How to merge enum values across source schemas                     |
-| `tag-merge-behavior`                     | `ignore`, `include`, `include-private` | How to merge `@tag` directives                                     |
-| `exclude-by-tag`                         | Comma-separated tags                   | Exclude fields/types by tag                                        |
+| Setting                                  | Values                                   | Description                                                        |
+| ---------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------ |
+| `allow-non-resolvable-interface-objects` | `true`, `false`                          | Allow Apollo interface objects without a resolvable key            |
+| `global-object-identification`           | `true`, `false`                          | Enable Relay-style node queries                                    |
+| `include-satisfiability-paths`           | `true`, `false`                          | Include paths in satisfiability diagnostics                        |
+| `node-resolution`                        | `gateway`, `source-schema`               | Choose who resolves `Query.node` IDs                               |
+| `shareable-field-runtime-type-routing`   | `source-local`, `common-runtime-types`   | Choose routing for type-conditioned selections on shareable fields |
+| `cache-control-merge-behavior`           | `ignore`, `include`, `include-private`   | How to merge `@cacheControl` directives                            |
+| `enum-values-merge-behavior`             | `auto`, `strict`, `union`                | How to merge enum values across source schemas                     |
+| `tag-merge-behavior`                     | `ignore`, `include`, `include-private`   | How to merge `@tag` directives                                     |
+| `exclude-by-tag`                         | Comma-separated tags                     | Exclude fields/types by tag                                        |
+| `default-list-size`                      | Non-negative integer, or `null` to unset | Assumed size for lists without `@listSize` metadata                |
 
 ## Examples
 
@@ -565,7 +532,7 @@ Each source schema requires a `schema-settings.json` file alongside its `.graphq
 
 **Type:** `string` (required)
 
-The unique source schema name used in composition. Must match the name used in `builder.AddGraphQL("products-api")`.
+The unique source schema name used in composition. Must match the name used in `#!csharp builder.AddGraphQL("products-api")`.
 
 ### `transports.http.url`
 
@@ -605,7 +572,7 @@ The same as `transports.http.devUrl`, for the WebSocket URL of the source schema
 
 **Type:** `string` (optional, defaults to `"fusion"`)
 
-The named HTTP client the gateway uses to communicate with this subgraph. Must match what the gateway configures via `builder.Services.AddHttpClient("fusion")`.
+The named HTTP client the gateway uses to communicate with this subgraph. Must match what the gateway configures via `#!csharp builder.Services.AddHttpClient("fusion")`.
 
 ### `transports.subscriptions.transport`
 

@@ -46,7 +46,7 @@ public sealed class MessageBusConfigurationValidationTests
     }
 
     [Fact]
-    public async Task Build_Should_BindSagaReplyRoutesToReplyEndpoint_When_ExplicitBindMode()
+    public async Task Build_Should_BindSagaReplyRoutesToSagaEndpoint_When_ExplicitBindMode()
     {
         await InspectRuntimeAsync(
             builder =>
@@ -61,11 +61,13 @@ public sealed class MessageBusConfigurationValidationTests
             runtime =>
             {
                 var sagaConsumer = runtime.Consumers.Single(consumer => consumer.Identity == typeof(StockCheckSaga));
-                var replyRoute = runtime.Router
+                var replyEndpoints = runtime.Router
                     .GetInboundByConsumer(sagaConsumer)
-                    .Single(route => route.Kind == InboundRouteKind.Reply);
+                    .Where(route => route.Kind == InboundRouteKind.Reply)
+                    .Select(route => route.Endpoint?.Name)
+                    .Distinct();
 
-                Assert.Equal(ReceiveEndpointKind.Reply, replyRoute.Endpoint?.Kind);
+                Assert.Equal(["mocha.tests.stock-check-saga"], replyEndpoints);
 
                 Assert.All(
                     runtime.Router.InboundRoutes.Where(route => route.Kind == InboundRouteKind.Reply),
@@ -93,6 +95,24 @@ public sealed class MessageBusConfigurationValidationTests
         exception.Message.MatchSnapshot();
     }
 
+    [Fact]
+    public void Build_Should_NameBothTypes_When_TwoMessageTypesShareAnIdentity()
+    {
+        // arrange & act
+        var exception = BuildThrows(builder =>
+        {
+            builder.AddMessage<OrderCreated>(d => d.Extend().Configuration.Identity = "urn:message:shared");
+            builder.AddMessage<ItemShipped>(d => d.Extend().Configuration.Identity = "urn:message:shared");
+            builder.AddInMemory();
+        });
+
+        // assert
+        exception.Message.MatchInlineSnapshot(
+            """
+            The message type 'Mocha.Tests.MessageTypes.MessageBusConfigurationValidationTests+ItemShipped' has the identity 'urn:message:shared', which is already used by the message type 'Mocha.Tests.MessageTypes.MessageBusConfigurationValidationTests+OrderCreated'. Each message type must have a unique identity.
+            """);
+    }
+
     private static InvalidOperationException BuildThrows(
         Action<IMessageBusHostBuilder> configure,
         Action<IServiceCollection>? configureServices = null)
@@ -103,7 +123,7 @@ public sealed class MessageBusConfigurationValidationTests
         configure(builder);
 
         using var provider = services.BuildServiceProvider();
-        return Assert.Throws<InvalidOperationException>(() => provider.GetRequiredService<IMessagingRuntime>());
+        return Assert.Throws<InvalidOperationException>(provider.GetRequiredService<IMessagingRuntime>);
     }
 
     private static async Task InspectRuntimeAsync(

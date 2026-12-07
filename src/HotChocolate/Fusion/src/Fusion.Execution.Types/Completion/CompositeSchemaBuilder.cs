@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Globalization;
 using HotChocolate.Features;
 using HotChocolate.Fusion.Language;
 using HotChocolate.Fusion.Types.Collections;
@@ -16,6 +17,7 @@ using StringValueNode = HotChocolate.Language.StringValueNode;
 using BooleanValueNode = HotChocolate.Language.BooleanValueNode;
 using EnumValueNode = HotChocolate.Language.EnumValueNode;
 using ListValueNode = HotChocolate.Language.ListValueNode;
+using NullValueNode = HotChocolate.Language.NullValueNode;
 
 namespace HotChocolate.Fusion.Types.Completion;
 
@@ -31,12 +33,14 @@ internal static class CompositeSchemaBuilder
         var typeInterceptor = CreateTypeInterceptor(services);
         var options = FusionSchemaOptions.From(features?.Get<IFusionSchemaOptions>());
         var executionSettings = ParseExecutionSettings(schemaDocument);
+        var costSettings = ParseCostSettings(schemaDocument);
         var context = CreateTypes(name, schemaDocument, services, features, options, typeInterceptor);
         return CompleteTypes(
             context,
             options,
             executionSettings.NodeResolution,
-            executionSettings.ShareableFieldRuntimeTypeRouting);
+            executionSettings.ShareableFieldRuntimeTypeRouting,
+            costSettings.DefaultListSize);
     }
 
     private static CompositeSchemaBuilderContext CreateTypes(
@@ -213,7 +217,8 @@ internal static class CompositeSchemaBuilder
             directiveDefinitions.ToImmutable(),
             sourceSchemaLookup,
             features,
-            typeInterceptor);
+            typeInterceptor,
+            options.EnableObjectDeprecation);
     }
 
     private static CompositeTypeInterceptor CreateTypeInterceptor(IServiceProvider services)
@@ -245,7 +250,10 @@ internal static class CompositeSchemaBuilder
             definition.Description?.Value,
             deprecationReason,
             isInaccessible,
-            CreateOutputFields(definition.Fields, isQuery, enableSemanticIntrospection));
+            CreateOutputFields(definition.Fields, isQuery, enableSemanticIntrospection))
+        {
+            Policy = PolicyDirectiveParser.Parse(definition.Directives)
+        };
     }
 
     private static FusionInterfaceTypeDefinition CreateInterfaceType(
@@ -257,7 +265,10 @@ internal static class CompositeSchemaBuilder
             definition.Name.Value,
             definition.Description?.Value,
             isInaccessible,
-            CreateOutputFields(definition.Fields, isQuery: false, enableSemanticIntrospection: false));
+            CreateOutputFields(definition.Fields, isQuery: false, enableSemanticIntrospection: false))
+        {
+            Policy = PolicyDirectiveParser.Parse(definition.Directives)
+        };
     }
 
     private static FusionUnionTypeDefinition CreateUnionType(
@@ -292,7 +303,10 @@ internal static class CompositeSchemaBuilder
             definition.Name.Value,
             definition.Description?.Value,
             isInaccessible,
-            CreateEnumValues(definition.Values));
+            CreateEnumValues(definition.Values))
+        {
+            Policy = PolicyDirectiveParser.Parse(definition.Directives)
+        };
     }
 
     private static FusionScalarTypeDefinition CreateScalarType(
@@ -303,7 +317,10 @@ internal static class CompositeSchemaBuilder
         return new FusionScalarTypeDefinition(
             definition.Name.Value,
             definition.Description?.Value,
-            isInaccessible);
+            isInaccessible)
+        {
+            Policy = PolicyDirectiveParser.Parse(definition.Directives)
+        };
     }
 
     private static FusionDirectiveDefinition CreateDirectiveType(
@@ -454,7 +471,10 @@ internal static class CompositeSchemaBuilder
                     deprecationReason,
                     isInaccessible: isInaccessible,
                     isGatewayField: isGatewayField,
-                    CreateOutputFieldArguments(field.Arguments));
+                    CreateOutputFieldArguments(field.Arguments))
+                {
+                    Policy = PolicyDirectiveParser.Parse(field.Directives)
+                };
             }
         }
         else
@@ -472,7 +492,10 @@ internal static class CompositeSchemaBuilder
                     deprecationReason,
                     isInaccessible: isInaccessible,
                     isGatewayField: isGatewayField,
-                    CreateOutputFieldArguments(field.Arguments));
+                    CreateOutputFieldArguments(field.Arguments))
+                {
+                    Policy = PolicyDirectiveParser.Parse(field.Directives)
+                };
             }
         }
 
@@ -565,7 +588,8 @@ internal static class CompositeSchemaBuilder
         CompositeSchemaBuilderContext context,
         FusionSchemaOptions options,
         NodeResolution nodeResolution,
-        ShareableFieldRuntimeTypeRouting shareableFieldRuntimeTypeRouting)
+        ShareableFieldRuntimeTypeRouting shareableFieldRuntimeTypeRouting,
+        int? defaultListSize)
     {
         foreach (var type in context.TypeDefinitions)
         {
@@ -633,6 +657,8 @@ internal static class CompositeSchemaBuilder
             features.Set(CollectOptInFeatures(context));
         }
 
+        features.Set(CollectPolicyUsage(context));
+
         context.Interceptor.OnBeforeCompleteSchema(context, ref features);
         features.Set<ValueSelectionToSelectionSetRewriter>(null);
 
@@ -656,6 +682,7 @@ internal static class CompositeSchemaBuilder
             new FusionDirectiveDefinitionCollection(AsArray(context.DirectiveDefinitions)!),
             nodeResolution,
             shareableFieldRuntimeTypeRouting,
+            defaultListSize,
             features,
             context.SourceSchemaLookup);
 
@@ -751,6 +778,64 @@ internal static class CompositeSchemaBuilder
     private readonly record struct ExecutionSettings(
         NodeResolution NodeResolution,
         ShareableFieldRuntimeTypeRouting ShareableFieldRuntimeTypeRouting);
+
+    private static CostSettings ParseCostSettings(DocumentNode document)
+    {
+        var costOptionsDirectives = document.Definitions
+            .SelectMany(static definition => definition switch
+            {
+                SchemaDefinitionNode schemaDefinition => schemaDefinition.Directives,
+                SchemaExtensionNode schemaExtension => schemaExtension.Directives,
+                _ => []
+            })
+            .Where(static directive => directive.Name.Value.Equals(
+                FusionBuiltIns.CostOptions,
+                StringComparison.Ordinal))
+            .Take(2)
+            .ToArray();
+
+        if (costOptionsDirectives.Length == 0)
+        {
+            return new CostSettings(null);
+        }
+
+        if (costOptionsDirectives.Length > 1)
+        {
+            throw new InvalidOperationException(
+                "The fusion__cost_options directive may only be applied once per schema.");
+        }
+
+        return new CostSettings(ParseDefaultListSize(costOptionsDirectives[0]));
+    }
+
+    private static int? ParseDefaultListSize(DirectiveNode costOptionsDirective)
+    {
+        var defaultListSizeArgument = costOptionsDirective.Arguments.FirstOrDefault(
+            static argument => argument.Name.Value.Equals(
+                "defaultListSize",
+                StringComparison.Ordinal));
+
+        if (defaultListSizeArgument is null || defaultListSizeArgument.Value is NullValueNode)
+        {
+            return null;
+        }
+
+        if (defaultListSizeArgument.Value is IntValueNode intValue
+            && int.TryParse(
+                intValue.Value,
+                NumberStyles.Integer,
+                CultureInfo.InvariantCulture,
+                out var value)
+            && value >= 0)
+        {
+            return value;
+        }
+
+        throw new InvalidOperationException(
+            "The fusion__cost_options defaultListSize argument must be a non-negative integer.");
+    }
+
+    private readonly record struct CostSettings(int? DefaultListSize);
 
     private static void CompleteObjectType(
         FusionObjectTypeDefinition type,
@@ -1366,6 +1451,69 @@ internal static class CompositeSchemaBuilder
                     && argValue is StringValueNode feature)
                 {
                     features.Add(feature.Value);
+                }
+            }
+        }
+    }
+
+    private static FusionPolicyUsage CollectPolicyUsage(CompositeSchemaBuilderContext context)
+    {
+        var flags = FusionPolicyUsageFlags.None;
+        var policyNames = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var type in context.TypeDefinitions)
+        {
+            switch (type)
+            {
+                case FusionComplexTypeDefinition complexType:
+                    Add(complexType.Policy);
+
+                    foreach (var field in complexType.Fields)
+                    {
+                        Add(field.Policy);
+                    }
+
+                    break;
+
+                case FusionEnumTypeDefinition enumType:
+                    Add(enumType.Policy);
+                    break;
+
+                case FusionScalarTypeDefinition scalarType:
+                    Add(scalarType.Policy);
+                    break;
+            }
+        }
+
+        var sortedPolicyNames = new string[policyNames.Count];
+        policyNames.CopyTo(sortedPolicyNames);
+        Array.Sort(sortedPolicyNames, StringComparer.Ordinal);
+
+        return new FusionPolicyUsage(flags, AsImmutableArray(sortedPolicyNames));
+
+        void Add(PolicyDirective? policy)
+        {
+            if (policy is null)
+            {
+                return;
+            }
+
+            if (policy.Authenticated)
+            {
+                flags |= FusionPolicyUsageFlags.Authenticated;
+            }
+
+            if (policy.Scopes.Length > 0)
+            {
+                flags |= FusionPolicyUsageFlags.Scopes;
+            }
+
+            foreach (var group in policy.Policies)
+            {
+                foreach (var name in group)
+                {
+                    flags |= FusionPolicyUsageFlags.Policies;
+                    policyNames.Add(name);
                 }
             }
         }

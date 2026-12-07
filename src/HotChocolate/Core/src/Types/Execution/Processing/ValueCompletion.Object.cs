@@ -23,7 +23,8 @@ internal static partial class ValueCompletion
             var selectionSet = selection.DeclaringOperation.GetSelectionSet(selection, objectType);
             var runtimeType = objectType.RuntimeType;
 
-            if (!runtimeType.IsInstanceOfType(runtimeValue)
+            if (runtimeValue.GetType() != runtimeType
+                && !runtimeType.IsInstanceOfType(runtimeValue)
                 && operationContext.Converter.TryConvert(runtimeType, runtimeValue, out var converted))
             {
                 runtimeValue = converted;
@@ -78,7 +79,6 @@ internal static partial class ValueCompletion
 
             var error = UnableToResolveTheAbstractType(
                 fieldType.Print(),
-                selection,
                 resultValue.Path);
             context.OperationContext.ReportError(error, context.ResolverContext);
         }
@@ -87,7 +87,6 @@ internal static partial class ValueCompletion
             var error = UnexpectedErrorWhileResolvingAbstractType(
                 ex,
                 fieldType.Print(),
-                selection,
                 resultValue.Path);
             context.OperationContext.ReportError(error, context.ResolverContext);
         }

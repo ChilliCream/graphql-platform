@@ -4,7 +4,6 @@ using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using ChilliCream.Nitro.Client;
 using ChilliCream.Nitro.Client.FusionConfiguration;
-using ChilliCream.Nitro.CommandLine.Commands.Fusion.Publish;
 using ChilliCream.Nitro.CommandLine.Helpers;
 using ChilliCream.Nitro.CommandLine.Services;
 using ChilliCream.Nitro.CommandLine.Services.Sessions;
@@ -295,11 +294,8 @@ internal sealed class FusionPublishCommand : Command
             SourceSchemaVersion[]? sourceSchemaVersions,
             Func<Task<Stream>> prepareArchive)
         {
-            string? requestId = null;
-            if (legacyArchiveFile is not null)
-            {
-                requestId = await FusionConfigurationPublishingState.GetRequestId(fileSystem, cancellationToken);
-            }
+            var requestId = await FusionConfigurationPublishingState.GetRequestId(fileSystem, cancellationToken);
+            var published = false;
 
             try
             {
@@ -379,9 +375,6 @@ internal sealed class FusionPublishCommand : Command
                     }
                     else if (!force)
                     {
-                        // Write directly instead of throwing so the release-slot fallback
-                        // in the outer catch is not triggered — the publish hasn't actually
-                        // reserved any remote state that needs tearing down here.
                         console.Error.WriteErrorLine("Fusion configuration failed validation.");
                         return ExitCodes.Error;
                     }
@@ -410,15 +403,16 @@ internal sealed class FusionPublishCommand : Command
                 if (uploaded)
                 {
                     activity.Success($"Published configuration '{tag}' to '{stageName}'.");
+                    published = true;
 
                     return ExitCodes.Success;
                 }
 
                 return ExitCodes.Error;
             }
-            catch
+            finally
             {
-                if (!string.IsNullOrEmpty(requestId))
+                if (!published && !string.IsNullOrEmpty(requestId))
                 {
                     try
                     {
@@ -456,7 +450,13 @@ internal sealed class FusionPublishCommand : Command
                     }
                 }
 
-                throw;
+                if (!string.IsNullOrEmpty(requestId))
+                {
+                    await FusionConfigurationPublishingState.ClearRequestId(
+                        fileSystem,
+                        requestId,
+                        CancellationToken.None);
+                }
             }
         }
     }

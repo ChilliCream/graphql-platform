@@ -10,6 +10,7 @@ using HotChocolate.Fusion.Execution.Rewriters;
 using HotChocolate.Fusion.Logging;
 using HotChocolate.Fusion.Options;
 using HotChocolate.Fusion.Planning;
+using HotChocolate.Fusion.Policies;
 using HotChocolate.Fusion.Types;
 using HotChocolate.Language;
 using Microsoft.AspNetCore.Builder;
@@ -19,7 +20,7 @@ using Microsoft.Extensions.ObjectPool;
 
 namespace HotChocolate.Fusion;
 
-public abstract class FusionTestBase : IDisposable
+public abstract class FusionTestBase : IAsyncDisposable
 {
     private readonly TestServerSession _testServerSession = new();
     private bool _disposed;
@@ -418,17 +419,19 @@ public abstract class FusionTestBase : IDisposable
 
     protected static FusionSchemaDefinition ComposeSchema(
         [StringSyntax("graphql")] params string[] schemas)
+        => ComposeSchema(
+            options => options.Merger.EnableGlobalObjectIdentification = true,
+            schemas);
+
+    protected static FusionSchemaDefinition ComposeSchema(
+        Action<SchemaComposerOptions> configure,
+        [StringSyntax("graphql")] params string[] schemas)
     {
         var sourceSchemas = CreateSourceSchemaTexts(schemas);
 
         var compositionLog = new CompositionLog();
-        var composerOptions = new SchemaComposerOptions
-        {
-            Merger =
-            {
-                EnableGlobalObjectIdentification = true
-            }
-        };
+        var composerOptions = new SchemaComposerOptions();
+        configure(composerOptions);
         var composer = new SchemaComposer(sourceSchemas, composerOptions, compositionLog);
         var result = composer.Compose();
 
@@ -446,6 +449,16 @@ public abstract class FusionTestBase : IDisposable
 
     protected static DocumentNode ComposeSchemaDocument(
         [StringSyntax("graphql")] params string[] schemas)
+        => ComposeSchemaDocument(defaultListSize: null, schemas);
+
+    /// <summary>
+    /// Composes a schema document, setting <c>@fusion__cost_options(defaultListSize:)</c> to
+    /// <paramref name="defaultListSize"/>, or omitting the directive when it is
+    /// <see langword="null"/>.
+    /// </summary>
+    protected static DocumentNode ComposeSchemaDocument(
+        int? defaultListSize,
+        [StringSyntax("graphql")] params string[] schemas)
     {
         var sourceSchemas = CreateSourceSchemaTexts(schemas);
 
@@ -454,7 +467,8 @@ public abstract class FusionTestBase : IDisposable
         {
             Merger =
             {
-                EnableGlobalObjectIdentification = false
+                EnableGlobalObjectIdentification = false,
+                DefaultListSize = defaultListSize
             }
         };
         var composer = new SchemaComposer(sourceSchemas, composerOptions, compositionLog);
@@ -496,21 +510,36 @@ public abstract class FusionTestBase : IDisposable
     protected static OperationPlan PlanOperation(
         FusionSchemaDefinition schema,
         [StringSyntax("graphql")] string operationText,
+        IPolicyResolver policyResolver)
+        => PlanOperation(schema, operationText, OperationPlannerOptions.Default, policyResolver);
+
+    protected static OperationPlan PlanOperation(
+        FusionSchemaDefinition schema,
+        [StringSyntax("graphql")] string operationText,
         OperationPlannerOptions? options = null)
+        => PlanOperation(
+            schema,
+            operationText,
+            options ?? OperationPlannerOptions.Default,
+            TestPolicyResolver.Create());
+
+    private static OperationPlan PlanOperation(
+        FusionSchemaDefinition schema,
+        string operationText,
+        OperationPlannerOptions options,
+        IPolicyResolver policyResolver)
     {
         var pool = new DefaultObjectPool<OrderedDictionary<string, List<FieldSelectionNode>>>(
             new DefaultPooledObjectPolicy<OrderedDictionary<string, List<FieldSelectionNode>>>());
 
         var operationDoc = Utf8GraphQLParser.Parse(operationText);
 
-        var rewriter = new DocumentRewriter(schema);
+        var rewriter = new DocumentRewriter(schema, removeStaticallyExcludedSelections: true);
         var rewritten = rewriter.RewriteDocument(operationDoc, operationName: null);
         var operation = rewritten.Definitions.OfType<OperationDefinitionNode>().First();
 
         var compiler = new OperationCompiler(schema, pool);
-        var planner = options is null
-            ? new OperationPlanner(schema, compiler)
-            : new OperationPlanner(schema, compiler, options);
+        var planner = new OperationPlanner(schema, compiler, options, policyResolver);
         const string id = "123456789101112";
         return planner.CreatePlan(id, id, id, operation);
     }
@@ -532,7 +561,7 @@ public abstract class FusionTestBase : IDisposable
         actual.MatchSnapshot(extension: ".yaml");
     }
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
         if (_disposed)
         {
@@ -540,16 +569,8 @@ public abstract class FusionTestBase : IDisposable
         }
 
         _disposed = true;
-        Dispose(true);
+        await _testServerSession.DisposeAsync();
         GC.SuppressFinalize(this);
-    }
-
-    protected virtual void Dispose(bool disposing)
-    {
-        if (disposing)
-        {
-            _testServerSession.Dispose();
-        }
     }
 
     private static List<SourceSchemaText> CreateSourceSchemaTexts(IEnumerable<string> schemas)

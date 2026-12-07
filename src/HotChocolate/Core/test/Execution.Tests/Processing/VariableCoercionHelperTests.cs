@@ -1,3 +1,5 @@
+using System.Buffers;
+using System.Text;
 using System.Text.Json;
 using HotChocolate.Features;
 using HotChocolate.Language;
@@ -189,6 +191,38 @@ public class VariableCoercionHelperTests
 
         // assert
         Assert.Empty(coercedValues);
+    }
+
+    [Fact]
+    public void Coerce_Nullable_String_Variable_With_Null_Default_Where_Value_Is_Not_Provided()
+    {
+        // arrange
+        var schema = SchemaBuilder.New().AddStarWarsTypes().Create();
+
+        var variableDefinitions = new List<VariableDefinitionNode>
+        {
+            new VariableDefinitionNode(
+                null,
+                new VariableNode("abc"),
+                description: null,
+                new NamedTypeNode("String"),
+                NullValueNode.Default,
+                Array.Empty<DirectiveNode>())
+        };
+
+        var coercedValues = new Dictionary<string, VariableValue>();
+        var featureProvider = new MockFeatureProvider();
+        var helper = new VariableCoercionHelper(new());
+
+        // act
+        helper.CoerceVariableValues(
+            schema, variableDefinitions, default, coercedValues, featureProvider);
+
+        // assert
+        var entry = Assert.Single(coercedValues);
+        Assert.Equal("abc", entry.Key);
+        Assert.Null(entry.Value.RuntimeValue);
+        Assert.IsType<NullValueNode>(entry.Value.ValueLiteral);
     }
 
     [Fact]
@@ -477,9 +511,12 @@ public class VariableCoercionHelperTests
                 "errors": [
                   {
                     "message": "String cannot coerce the given value JSON element of type `Number` to a runtime value.",
-                    "path": [
-                      "abc"
-                    ]
+                    "extensions": {
+                      "inputPath": [
+                        "abc"
+                      ],
+                      "fieldType": "String"
+                    }
                   }
                 ]
                 """);
@@ -645,10 +682,13 @@ public class VariableCoercionHelperTests
                 "errors": [
                   {
                     "message": "Int cannot coerce the given value JSON element of type `String` to a runtime value.",
-                    "path": [
-                      "abc",
-                      0
-                    ]
+                    "extensions": {
+                      "inputPath": [
+                        "abc",
+                        0
+                      ],
+                      "fieldType": "Int"
+                    }
                   }
                 ]
                 """);
@@ -1101,8 +1141,463 @@ public class VariableCoercionHelperTests
         Assert.Empty(coercedValues);
     }
 
+    [Fact]
+    public void Coerce_Number_Variables_Should_RemoveSharedMemoryBuilder_When_CoercionEnds()
+    {
+        // arrange
+        var schema = SchemaBuilder.New().AddStarWarsTypes().Create();
+
+        var variableDefinitions = new List<VariableDefinitionNode>
+        {
+            new VariableDefinitionNode(
+                null,
+                new VariableNode("a"),
+                description: null,
+                new NamedTypeNode("Int"),
+                null,
+                Array.Empty<DirectiveNode>()),
+            new VariableDefinitionNode(
+                null,
+                new VariableNode("b"),
+                description: null,
+                new NamedTypeNode("Float"),
+                null,
+                Array.Empty<DirectiveNode>())
+        };
+
+        using var variableValues = JsonDocument.Parse("""{"a": 42, "b": 3.5}""");
+        var coercedValues = new Dictionary<string, VariableValue>();
+        var featureProvider = new MockFeatureProvider();
+        var helper = new VariableCoercionHelper(new());
+
+        // act
+        helper.CoerceVariableValues(
+            schema, variableDefinitions, variableValues.RootElement, coercedValues, featureProvider);
+
+        // assert
+        Assert.Empty(featureProvider.Features);
+        Assert.Collection(
+            coercedValues.Values,
+            a => Assert.Equal("42", Assert.IsType<IntValueNode>(a.ValueLiteral).ToString()),
+            b => Assert.Equal("3.5", Assert.IsType<FloatValueNode>(b.ValueLiteral).ToString()));
+    }
+
+    [Fact]
+    public void Coerce_InputObject_With_Escaped_Field_Names_And_Enum()
+    {
+        // arrange
+        var schema = SchemaBuilder.New().AddStarWarsTypes().Create();
+
+        var variableDefinitions = new List<VariableDefinitionNode>
+        {
+            new VariableDefinitionNode(
+                null,
+                new VariableNode("review"),
+                description: null,
+                new NonNullTypeNode(new NamedTypeNode("ReviewInput")),
+                null,
+                Array.Empty<DirectiveNode>()),
+            new VariableDefinitionNode(
+                null,
+                new VariableNode("episode"),
+                description: null,
+                new NonNullTypeNode(new NamedTypeNode("Episode")),
+                null,
+                Array.Empty<DirectiveNode>())
+        };
+
+        using var variableValues = JsonDocument.Parse(
+            """
+            {"review":{"st\u0061rs":5,"commentary":"escaped"},"episode":"J\u0045DI"}
+            """);
+
+        var coercedValues = new Dictionary<string, VariableValue>();
+        var featureProvider = new MockFeatureProvider();
+        var helper = new VariableCoercionHelper(new());
+
+        // act
+        helper.CoerceVariableValues(
+            schema, variableDefinitions, variableValues.RootElement, coercedValues, featureProvider);
+
+        // assert
+        var review = Assert.IsType<Review>(coercedValues["review"].RuntimeValue);
+        Assert.Equal(5, review.Stars);
+        Assert.Equal("escaped", review.Commentary);
+        Assert.Equal(Episode.Jedi, coercedValues["episode"].RuntimeValue);
+        coercedValues["review"].ValueLiteral.ToString().MatchInlineSnapshot(
+            """
+            { stars: 5, commentary: "escaped" }
+            """);
+    }
+
+    [Fact]
+    public void Coerce_Enum_With_Escaped_Name_Uses_Schema_Name_For_Literal()
+    {
+        // arrange
+        var schema = SchemaBuilder.New().AddStarWarsTypes().Create();
+
+        var variableDefinitions = new List<VariableDefinitionNode>
+        {
+            new VariableDefinitionNode(
+                null,
+                new VariableNode("episode"),
+                description: null,
+                new NonNullTypeNode(new NamedTypeNode("Episode")),
+                null,
+                Array.Empty<DirectiveNode>())
+        };
+
+        using var variableValues = JsonDocument.Parse("""{"episode":"J\u0045DI"}""");
+
+        var coercedValues = new Dictionary<string, VariableValue>();
+        var featureProvider = new MockFeatureProvider();
+        var helper = new VariableCoercionHelper(new());
+
+        // act
+        helper.CoerceVariableValues(
+            schema, variableDefinitions, variableValues.RootElement, coercedValues, featureProvider);
+
+        // assert
+        Assert.Equal(Episode.Jedi, coercedValues["episode"].RuntimeValue);
+        var literal = Assert.IsType<EnumValueNode>(coercedValues["episode"].ValueLiteral);
+        Assert.Equal("JEDI", literal.Value);
+    }
+
+    [Fact]
+    public void Coerce_Enum_Should_Reuse_Literal_Across_Coercions()
+    {
+        // arrange
+        var schema = SchemaBuilder.New().AddStarWarsTypes().Create();
+
+        var variableDefinitions = new List<VariableDefinitionNode>
+        {
+            new VariableDefinitionNode(
+                null,
+                new VariableNode("episode"),
+                description: null,
+                new NonNullTypeNode(new NamedTypeNode("Episode")),
+                null,
+                Array.Empty<DirectiveNode>())
+        };
+
+        using var variableValues = JsonDocument.Parse("""{"episode":"JEDI"}""");
+
+        var first = new Dictionary<string, VariableValue>();
+        var second = new Dictionary<string, VariableValue>();
+        var featureProvider = new MockFeatureProvider();
+        var helper = new VariableCoercionHelper(new());
+
+        // act
+        helper.CoerceVariableValues(
+            schema, variableDefinitions, variableValues.RootElement, first, featureProvider);
+        helper.CoerceVariableValues(
+            schema, variableDefinitions, variableValues.RootElement, second, featureProvider);
+
+        // assert
+        var literal = Assert.IsType<EnumValueNode>(first["episode"].ValueLiteral);
+        Assert.Equal("JEDI", literal.Value);
+        Assert.Same(literal, second["episode"].ValueLiteral);
+    }
+
+    [Fact]
+    public void CoerceVariableValues_Should_KeepFirstOccurrence_When_PropertyIsRepeated()
+    {
+        // arrange
+        var schema = SchemaBuilder.New().AddStarWarsTypes().Create();
+
+        var variableDefinitions = new List<VariableDefinitionNode>
+        {
+            new VariableDefinitionNode(
+                null,
+                new VariableNode("review"),
+                description: null,
+                new NonNullTypeNode(new NamedTypeNode("ReviewInput")),
+                null,
+                Array.Empty<DirectiveNode>())
+        };
+
+        using var variableValues = JsonDocument.Parse(
+            """{"review":{"stars":1,"stars":2,"st\u0061rs":null,"commentary":"a"}}""");
+
+        var coercedValues = new Dictionary<string, VariableValue>();
+        var featureProvider = new MockFeatureProvider();
+        var helper = new VariableCoercionHelper(new());
+
+        // act
+        helper.CoerceVariableValues(
+            schema, variableDefinitions, variableValues.RootElement, coercedValues, featureProvider);
+
+        // assert
+        Assert.Equal(1, Assert.IsType<Review>(coercedValues["review"].RuntimeValue).Stars);
+        coercedValues["review"].ValueLiteral.ToString().MatchInlineSnapshot(
+            """
+            { stars: 1, commentary: "a" }
+            """);
+    }
+
+    [Fact]
+    public void CoerceVariableValues_Should_UseLastValue_When_VariableIsSpecifiedTwice()
+    {
+        // arrange
+        var schema = SchemaBuilder.New().AddStarWarsTypes().Create();
+        var variableDefinitions = CreateIntVariableDefinitions();
+        using var variableValues = JsonDocument.Parse("""{"v1":1,"v1":2}""");
+        var coercedValues = new Dictionary<string, VariableValue>();
+        var helper = new VariableCoercionHelper(new());
+
+        // act
+        helper.CoerceVariableValues(
+            schema, variableDefinitions, variableValues.RootElement, coercedValues, new MockFeatureProvider());
+
+        // assert
+        var variable = Assert.Single(coercedValues);
+        Assert.Equal("v1", variable.Key);
+        Assert.Equal(2, variable.Value.RuntimeValue);
+    }
+
+    [Fact]
+    public void CoerceVariableValues_Should_MatchVariable_When_NameIsEscaped()
+    {
+        // arrange
+        var schema = SchemaBuilder.New().AddStarWarsTypes().Create();
+        var variableDefinitions = CreateIntVariableDefinitions();
+        using var variableValues = JsonDocument.Parse("""{"\u00761":1}""");
+        var coercedValues = new Dictionary<string, VariableValue>();
+        var helper = new VariableCoercionHelper(new());
+
+        // act
+        helper.CoerceVariableValues(
+            schema, variableDefinitions, variableValues.RootElement, coercedValues, new MockFeatureProvider());
+
+        // assert
+        var variable = Assert.Single(coercedValues);
+        Assert.Equal("v1", variable.Key);
+        Assert.Equal(1, variable.Value.RuntimeValue);
+    }
+
+    [Fact]
+    public void CoerceVariableValues_Should_IgnoreProperties_When_NotDeclared()
+    {
+        // arrange
+        var schema = SchemaBuilder.New().AddStarWarsTypes().Create();
+        var variableDefinitions = CreateIntVariableDefinitions();
+        var longName = new string('v', 200);
+        using var variableValues = JsonDocument.Parse(
+            $$"""{"u1":0,"ü":0,"{{longName}}":0,"v1":1,"v100":0}""");
+        var coercedValues = new Dictionary<string, VariableValue>();
+        var helper = new VariableCoercionHelper(new());
+
+        // act
+        helper.CoerceVariableValues(
+            schema, variableDefinitions, variableValues.RootElement, coercedValues, new MockFeatureProvider());
+
+        // assert
+        var variable = Assert.Single(coercedValues);
+        Assert.Equal("v1", variable.Key);
+        Assert.Equal(1, variable.Value.RuntimeValue);
+    }
+
+    [Fact]
+    public void CoerceVariableValues_Should_KeepNullAndDefaults_When_ManyVariablesAreDeclared()
+    {
+        // arrange
+        var schema = SchemaBuilder.New().AddStarWarsTypes().Create();
+        var variableDefinitions = CreateIntVariableDefinitions();
+        variableDefinitions[5] = variableDefinitions[5].WithDefaultValue(new IntValueNode(42));
+        variableDefinitions[6] = variableDefinitions[6].WithDefaultValue(new IntValueNode(42));
+        using var variableValues = JsonDocument.Parse("""{"v2":null,"v6":6}""");
+        var coercedValues = new Dictionary<string, VariableValue>();
+        var helper = new VariableCoercionHelper(new());
+
+        // act
+        helper.CoerceVariableValues(
+            schema, variableDefinitions, variableValues.RootElement, coercedValues, new MockFeatureProvider());
+
+        // assert
+        Assert.Equal(["v2", "v5", "v6"], coercedValues.Keys.Order());
+        Assert.Null(coercedValues["v2"].RuntimeValue);
+        Assert.Equal(42, coercedValues["v5"].RuntimeValue);
+        Assert.Equal(6, coercedValues["v6"].RuntimeValue);
+    }
+
+    [Fact]
+    public void CoerceVariableValues_Should_NotCarryValuesOver_When_PlanIsUsedAgain()
+    {
+        // arrange
+        var schema = SchemaBuilder.New().AddStarWarsTypes().Create();
+        var plan = new VariableCoercionPlan(schema, CreateIntVariableDefinitions());
+        using var firstValues = JsonDocument.Parse("""{"v1":1,"v2":2}""");
+        using var secondValues = JsonDocument.Parse("""{"v2":3}""");
+        var first = new Dictionary<string, VariableValue>();
+        var second = new Dictionary<string, VariableValue>();
+        var helper = new VariableCoercionHelper(new());
+
+        // act
+        helper.CoerceVariableValues(plan, firstValues.RootElement, first, new MockFeatureProvider());
+        helper.CoerceVariableValues(plan, secondValues.RootElement, second, new MockFeatureProvider());
+
+        // assert
+        Assert.Equal(["v1", "v2"], first.Keys.Order());
+        var variable = Assert.Single(second);
+        Assert.Equal("v2", variable.Key);
+        Assert.Equal(3, variable.Value.RuntimeValue);
+    }
+
+    [Fact]
+    public void CoerceVariableValues_Should_ReportVariableAsInputPath_When_PlanIsUsedAgain()
+    {
+        // arrange
+        var schema = SchemaBuilder.New().AddStarWarsTypes().Create();
+        var plan = new VariableCoercionPlan(
+            schema,
+            [
+                new VariableDefinitionNode(
+                    null,
+                    new VariableNode("abc"),
+                    description: null,
+                    new NonNullTypeNode(new NamedTypeNode("String")),
+                    null,
+                    Array.Empty<DirectiveNode>())
+            ]);
+        using var validValues = JsonDocument.Parse("""{"abc":"a"}""");
+        using var invalidValues = JsonDocument.Parse("""{"abc":null}""");
+        var featureProvider = new MockFeatureProvider();
+        var helper = new VariableCoercionHelper(new());
+        helper.CoerceVariableValues(plan, validValues.RootElement, [], featureProvider);
+
+        // act
+        void Action() => helper.CoerceVariableValues(plan, invalidValues.RootElement, [], featureProvider);
+
+        // assert
+        Assert.Throws<LeafCoercionException>(Action)
+            .Errors.Select(t => t.WithException(null))
+            .ToList()
+            .MatchInlineSnapshot(
+                """
+                "errors": [
+                  {
+                    "message": "Cannot accept null for non-nullable input.",
+                    "extensions": {
+                      "code": "HC0018",
+                      "inputPath": [
+                        "abc"
+                      ]
+                    }
+                  }
+                ]
+                """);
+    }
+
+    [Theory]
+    [InlineData(8)]
+    [InlineData(9)]
+    public void CoerceVariableValues_Should_CoerceDeclaredVariables_When_ValuesAreMissingUnknownAndDuplicated(
+        int variableCount)
+    {
+        // arrange
+        // v1 has no value, "unknown" is not declared and the second v0 replaces the first one.
+        var schema = SchemaBuilder.New().AddStarWarsTypes().Create();
+        var plan = new VariableCoercionPlan(schema, CreateIntVariableDefinitions(variableCount));
+        var json = new StringBuilder("{\"v0\":100,\"unknown\":1");
+        var expected = new Dictionary<string, object?> { ["v0"] = 1000 };
+
+        for (var i = 2; i < variableCount; i++)
+        {
+            json.Append(",\"v").Append(i).Append("\":").Append(i);
+            expected["v" + i] = i;
+        }
+
+        json.Append(",\"v0\":1000}");
+        using var variableValues = JsonDocument.Parse(json.ToString());
+        var coercedValues = new Dictionary<string, VariableValue>();
+        var helper = new VariableCoercionHelper(new());
+
+        // act
+        helper.CoerceVariableValues(plan, variableValues.RootElement, coercedValues, new MockFeatureProvider());
+
+        // assert
+        Assert.Equal(expected, coercedValues.ToDictionary(t => t.Key, t => t.Value.RuntimeValue));
+    }
+
+    [Fact]
+    public void CoerceVariableValues_Should_ReturnRentedSlots_When_PropertyNameCannotBeRead()
+    {
+        // arrange
+        // the property name is an escaped high surrogate without a low surrogate.
+        var schema = SchemaBuilder.New().AddStarWarsTypes().Create();
+        var plan = new VariableCoercionPlan(schema, CreateIntVariableDefinitions(9));
+        using var variableValues = JsonDocument.Parse("""{"\ud800":1}""");
+        var helper = new VariableCoercionHelper(new());
+        // the shared pool serves a rent from the array this thread returned last
+        var slots = ArrayPool<JsonElement>.Shared.Rent(plan.Count);
+        ArrayPool<JsonElement>.Shared.Return(slots);
+
+        // act
+        void Action() => helper.CoerceVariableValues(plan, variableValues.RootElement, [], new MockFeatureProvider());
+
+        // assert
+        Assert.Throws<InvalidOperationException>(Action);
+        var rented = ArrayPool<JsonElement>.Shared.Rent(plan.Count);
+        ArrayPool<JsonElement>.Shared.Return(rented);
+        Assert.Same(slots, rented);
+    }
+
+    [Fact]
+    public void CoerceVariableValues_Should_ThrowArgumentNullException_When_PlanIsNull()
+    {
+        // arrange
+        var helper = new VariableCoercionHelper(new());
+
+        // act
+        void Action() => helper.CoerceVariableValues(null!, default, [], new MockFeatureProvider());
+
+        // assert
+        Assert.Equal("plan", Assert.Throws<ArgumentNullException>(Action).ParamName);
+    }
+
+    private static List<VariableDefinitionNode> CreateIntVariableDefinitions()
+        => CreateIntVariableDefinitions(20);
+
+    private static List<VariableDefinitionNode> CreateIntVariableDefinitions(int count)
+    {
+        var variableDefinitions = new List<VariableDefinitionNode>();
+
+        for (var i = 0; i < count; i++)
+        {
+            variableDefinitions.Add(
+                new VariableDefinitionNode(
+                    null,
+                    new VariableNode("v" + i),
+                    description: null,
+                    new NamedTypeNode("Int"),
+                    null,
+                    Array.Empty<DirectiveNode>()));
+        }
+
+        return variableDefinitions;
+    }
+
     private class MockFeatureProvider : IFeatureProvider
     {
         public IFeatureCollection Features { get; } = new FeatureCollection();
     }
+}
+
+file static class VariableCoercionHelperTestExtensions
+{
+    /// <summary>
+    /// Coerces the variable values with a plan that is built for this call.
+    /// </summary>
+    public static void CoerceVariableValues(
+        this VariableCoercionHelper helper,
+        ISchemaDefinition schema,
+        IReadOnlyList<VariableDefinitionNode> variableDefinitions,
+        JsonElement variableValues,
+        Dictionary<string, VariableValue> coercedValues,
+        IFeatureProvider context)
+        => helper.CoerceVariableValues(
+            new VariableCoercionPlan(schema, variableDefinitions),
+            variableValues,
+            coercedValues,
+            context);
 }

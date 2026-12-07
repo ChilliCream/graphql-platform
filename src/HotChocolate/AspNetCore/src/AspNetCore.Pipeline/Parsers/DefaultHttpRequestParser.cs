@@ -14,8 +14,9 @@ namespace HotChocolate.AspNetCore.Parsers;
 
 internal sealed class DefaultHttpRequestParser : IHttpRequestParser
 {
-    private const int MinRequestSize = 256;
-    internal const string QueryIdKey = "id";
+    internal const int MinRequestSize = 256;
+    internal const string DocumentIdKey = "documentId";
+    internal const string IdKey = "id";
     private const string OperationNameKey = "operationName";
     private const string OnErrorKey = "onError";
     internal const string QueryKey = "query";
@@ -25,6 +26,7 @@ internal sealed class DefaultHttpRequestParser : IHttpRequestParser
     private static readonly Encoding s_utf8 = Encoding.UTF8;
     private readonly IDocumentCache _documentCache;
     private readonly IDocumentHashProvider _documentHashProvider;
+    private readonly DocumentHashCache? _documentHashCache;
     private readonly ParserOptions _parserOptions;
     private readonly int _maxRequestSize;
 
@@ -40,6 +42,7 @@ internal sealed class DefaultHttpRequestParser : IHttpRequestParser
 
         _documentCache = documentCache;
         _documentHashProvider = documentHashProvider;
+        _documentHashCache = DocumentHashCache.TryCreate(documentHashProvider);
         _maxRequestSize = maxRequestSize < MinRequestSize ? MinRequestSize : maxRequestSize;
         _parserOptions = parserOptions;
     }
@@ -68,7 +71,8 @@ internal sealed class DefaultHttpRequestParser : IHttpRequestParser
                     _parserOptions,
                     _documentCache,
                     _documentHashProvider,
-                    skipDocumentBody);
+                    skipDocumentBody,
+                    _documentHashCache);
 
                 return requestParser.Parse(result.Buffer);
             }
@@ -160,12 +164,22 @@ internal sealed class DefaultHttpRequestParser : IHttpRequestParser
     {
         while (true)
         {
-            var result = await requestBody.ReadAsync(cancellationToken);
+            ReadResult result;
+
+            try
+            {
+                result = await requestBody.ReadAsync(cancellationToken);
+            }
+            catch (BadHttpRequestException exception)
+                when (exception.StatusCode == StatusCodes.Status413PayloadTooLarge)
+            {
+                throw RequestBodyTooLarge();
+            }
 
             if (result.Buffer.Length > _maxRequestSize)
             {
                 requestBody.AdvanceTo(result.Buffer.End);
-                throw new GraphQLRequestException("Request size exceeds maximum allowed size.");
+                throw DefaultHttpRequestParser_MaxRequestSizeExceeded();
             }
 
             if (result.IsCompleted || result.IsCanceled)
@@ -196,93 +210,116 @@ internal sealed class DefaultHttpRequestParser : IHttpRequestParser
             query = parameters[QueryKey];
         }
 
-        string? queryId = parameters[QueryIdKey];
+        string? documentId = parameters[IdKey];
+
+        if (string.IsNullOrWhiteSpace(documentId))
+        {
+            documentId = parameters[DocumentIdKey];
+        }
+
         string? operationName = parameters[OperationNameKey];
         string? onError = parameters[OnErrorKey];
         JsonDocument? extensions = null;
-
-        // if we have no query or query id, we cannot execute anything.
-        if (string.IsNullOrWhiteSpace(query) && string.IsNullOrWhiteSpace(queryId))
-        {
-            // so, if we do not find a top-level query or top-level id, we will try to parse
-            // the extensions and look in the extensions for Apollo's active persisted
-            // query extensions.
-            if ((string?)parameters[ExtensionsKey] is { Length: > 0 } se)
-            {
-                extensions = JsonDocument.Parse(se);
-            }
-
-            // we will use the request parser utils to extract the hash from the extensions.
-            if (!TryExtractHash(extensions, _documentHashProvider, out var hash))
-            {
-                if (hasDocumentBody)
-                {
-                    // The request had a query parameter, but we skipped it because we are
-                    // in strict trusted documents mode. Let it through so the execution
-                    // pipeline can reject it with HC0067.
-                    hash = null;
-                }
-                else
-                {
-                    // if we cannot find any query hash in the extensions, or if the extensions are
-                    // null, we are unable to execute and will throw a request error.
-                    throw DefaultHttpRequestParser_QueryAndIdMissing();
-                }
-            }
-
-            // if we however found a query hash, we will use it as a query id and move on
-            // to execute the query.
-            queryId = hash;
-        }
-
-        if (!string.IsNullOrWhiteSpace(queryId))
-        {
-            EnsureValidDocumentId(queryId);
-        }
+        JsonDocument? variableSet = null;
 
         try
         {
-            OperationDocumentHash? documentHash = null;
-            DocumentNode? document = null;
-
-            if (query?.Length > 0)
+            // if we have no query or document ID, we cannot execute anything.
+            if (string.IsNullOrWhiteSpace(query) && string.IsNullOrWhiteSpace(documentId))
             {
-                var result = ParseQueryString(query);
-                documentHash = result.DocumentHash;
-                document = result.Document;
+                // so, if we do not find a top-level query or top-level id, we will try to parse
+                // the extensions and look in the extensions for Apollo's active persisted
+                // query extensions.
+                if ((string?)parameters[ExtensionsKey] is { Length: > 0 } se)
+                {
+                    try
+                    {
+                        extensions = JsonDocument.Parse(se);
+                    }
+                    catch (JsonException ex)
+                    {
+                        throw DefaultHttpRequestParser_UnexpectedError(ex);
+                    }
+                }
+
+                // we will use the request parser utils to extract the hash from the extensions.
+                if (!TryExtractHash(extensions, _documentHashProvider, out var hash))
+                {
+                    if (hasDocumentBody)
+                    {
+                        // The request had a query parameter, but we skipped it because we are
+                        // in strict trusted documents mode. Let it through so the execution
+                        // pipeline can reject it with HC0067.
+                        hash = null;
+                    }
+                    else
+                    {
+                        // if we cannot find any query hash in the extensions, or if the
+                        // extensions are null, we are unable to execute and will throw a
+                        // request error.
+                        throw DefaultHttpRequestParser_QueryAndIdMissing();
+                    }
+                }
+
+                // if we however found a query hash, we will use it as a document ID and move on
+                // to execute the query.
+                documentId = hash;
             }
 
-            JsonDocument? variableSet = null;
-            if ((string?)parameters[VariablesKey] is { Length: > 0 } sv)
+            if (!string.IsNullOrWhiteSpace(documentId))
             {
-                variableSet = JsonDocument.Parse(sv);
+                EnsureValidDocumentId(documentId);
             }
 
-            if (extensions is null
-                && (string?)parameters[ExtensionsKey] is { Length: > 0 } se)
+            try
             {
-                extensions = JsonDocument.Parse(se);
+                OperationDocumentHash? documentHash = null;
+                DocumentNode? document = null;
+
+                if (query?.Length > 0)
+                {
+                    var result = ParseQueryString(query);
+                    documentHash = result.DocumentHash;
+                    document = result.Document;
+                }
+
+                if ((string?)parameters[VariablesKey] is { Length: > 0 } sv)
+                {
+                    variableSet = JsonDocument.Parse(sv);
+                }
+
+                if (extensions is null
+                    && (string?)parameters[ExtensionsKey] is { Length: > 0 } se)
+                {
+                    extensions = JsonDocument.Parse(se);
+                }
+
+                var errorHandlingMode = ParseErrorHandlingMode(onError);
+
+                return new GraphQLRequest(
+                    document,
+                    documentId,
+                    documentHash,
+                    operationName,
+                    errorHandlingMode,
+                    variableSet,
+                    extensions,
+                    hasDocumentBody);
             }
-
-            var errorHandlingMode = ParseErrorHandlingMode(onError);
-
-            return new GraphQLRequest(
-                document,
-                queryId,
-                documentHash,
-                operationName,
-                errorHandlingMode,
-                variableSet,
-                extensions,
-                hasDocumentBody);
+            catch (SyntaxException ex)
+            {
+                throw DefaultHttpRequestParser_SyntaxError(ex);
+            }
+            catch (Exception ex)
+            {
+                throw DefaultHttpRequestParser_UnexpectedError(ex);
+            }
         }
-        catch (SyntaxException ex)
+        catch
         {
-            throw DefaultHttpRequestParser_SyntaxError(ex);
-        }
-        catch (Exception ex)
-        {
-            throw DefaultHttpRequestParser_UnexpectedError(ex);
+            variableSet?.Dispose();
+            extensions?.Dispose();
+            throw;
         }
     }
 
@@ -294,45 +331,55 @@ internal sealed class DefaultHttpRequestParser : IHttpRequestParser
         operationName ??= parameters[OperationNameKey];
         EnsureValidDocumentId(operationId);
 
+        JsonDocument? variableSet = null;
+        JsonDocument? extensions = null;
+
         try
         {
-            JsonDocument? variableSet = null;
-            if ((string?)parameters[VariablesKey] is { Length: > 0 } sv)
+            try
             {
-                variableSet = JsonDocument.Parse(sv);
-            }
+                if ((string?)parameters[VariablesKey] is { Length: > 0 } sv)
+                {
+                    variableSet = JsonDocument.Parse(sv);
+                }
 
-            JsonDocument? extensions = null;
-            if (extensions is null
-                && (string?)parameters[ExtensionsKey] is { Length: > 0 } se)
+                if (extensions is null
+                    && (string?)parameters[ExtensionsKey] is { Length: > 0 } se)
+                {
+                    extensions = JsonDocument.Parse(se);
+                }
+
+                string? onError = parameters[OnErrorKey];
+
+                ErrorHandlingMode? errorHandlingMode = null;
+                if (!string.IsNullOrEmpty(onError))
+                {
+                    errorHandlingMode = ParseErrorHandlingMode(onError);
+                }
+
+                return new GraphQLRequest(
+                    null,
+                    operationId,
+                    null,
+                    operationName,
+                    errorHandlingMode,
+                    variableSet,
+                    extensions);
+            }
+            catch (SyntaxException ex)
             {
-                extensions = JsonDocument.Parse(se);
+                throw DefaultHttpRequestParser_SyntaxError(ex);
             }
-
-            string? onError = parameters[OnErrorKey];
-
-            ErrorHandlingMode? errorHandlingMode = null;
-            if (!string.IsNullOrEmpty(onError))
+            catch (Exception ex)
             {
-                errorHandlingMode = ParseErrorHandlingMode(onError);
+                throw DefaultHttpRequestParser_UnexpectedError(ex);
             }
-
-            return new GraphQLRequest(
-                null,
-                operationId,
-                null,
-                operationName,
-                errorHandlingMode,
-                variableSet,
-                extensions);
         }
-        catch (SyntaxException ex)
+        catch
         {
-            throw DefaultHttpRequestParser_SyntaxError(ex);
-        }
-        catch (Exception ex)
-        {
-            throw DefaultHttpRequestParser_UnexpectedError(ex);
+            variableSet?.Dispose();
+            extensions?.Dispose();
+            throw;
         }
     }
 
@@ -389,13 +436,19 @@ internal sealed class DefaultHttpRequestParser : IHttpRequestParser
 
         try
         {
-            s_utf8.GetBytes(sourceText, span);
+            var written = s_utf8.GetBytes(sourceText, span);
+            span = span[..written];
+
             var requestParser = new Utf8GraphQLRequestParser(
                 _parserOptions,
                 _documentCache,
                 _documentHashProvider,
                 skipDocumentBody);
             return requestParser.Parse(span);
+        }
+        catch (SyntaxException ex)
+        {
+            throw DefaultHttpRequestParser_SyntaxError(ex);
         }
         catch (InvalidGraphQLRequestException ex)
         {
@@ -405,6 +458,7 @@ internal sealed class DefaultHttpRequestParser : IHttpRequestParser
         {
             if (rented is not null)
             {
+                span.Clear();
                 ArrayPool<byte>.Shared.Return(rented);
             }
         }

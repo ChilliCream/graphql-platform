@@ -4,7 +4,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.ObjectPool;
 using Mocha.Middlewares;
-using Mocha.Outbox;
 using Npgsql;
 using NpgsqlTypes;
 
@@ -21,7 +20,8 @@ public sealed class ScheduledMessageDispatcher
     private readonly IMessagingRuntime _runtime;
     private readonly ISchedulerSignal _signal;
     private readonly ObjectPool<DispatchContext> _contextPool;
-    private readonly ScheduledMessageQueries _queries;
+    private readonly PostgresScheduledMessageOptions _options;
+    private readonly TimeProvider _timeProvider;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ScheduledMessageDispatcher"/> class.
@@ -41,8 +41,8 @@ public sealed class ScheduledMessageDispatcher
     /// <param name="signal">
     /// The scheduler signal used to sleep efficiently and wake when new messages are scheduled.
     /// </param>
-    /// <param name="queries">
-    /// The SQL query definitions for Postgres scheduled messages table operations.
+    /// <param name="options">
+    /// The scheduled message options containing the SQL queries and connection factory.
     /// </param>
     internal ScheduledMessageDispatcher(
         ILogger<ScheduledMessageDispatcher> logger,
@@ -50,50 +50,45 @@ public sealed class ScheduledMessageDispatcher
         IMessagingRuntime runtime,
         IMessagingPools pools,
         ISchedulerSignal signal,
-        ScheduledMessageQueries queries)
+        PostgresScheduledMessageOptions options)
     {
         _logger = logger;
         _services = services;
         _runtime = runtime;
         _signal = signal;
         _contextPool = pools.DispatchContext;
-        _queries = queries;
+        _options = options;
+        _timeProvider = services.GetService<TimeProvider>() ?? TimeProvider.System;
     }
 
     /// <summary>
-    /// Runs the scheduled message processing loop, dispatching one message per iteration and sleeping
+    /// Runs the scheduled message processing loop, dispatching due messages and sleeping
     /// until the next message is due or a signal is received.
     /// </summary>
-    /// <remarks>
-    /// The loop continues until <paramref name="cancellationToken"/> is cancelled. Each iteration
-    /// locks a single row using <c>FOR UPDATE SKIP LOCKED</c>, dispatches the envelope,
-    /// and deletes the row on success. Messages that fail are retried with exponential backoff
-    /// up to 10 attempts before being dropped.
-    /// </remarks>
-    /// <param name="connection">An open Postgres connection to use for scheduled message queries.</param>
     /// <param name="cancellationToken">A token that signals when the dispatcher should stop.</param>
-    public async Task ProcessAsync(NpgsqlConnection connection, CancellationToken cancellationToken)
+    public async Task ProcessAsync(CancellationToken cancellationToken)
     {
         while (!cancellationToken.IsCancellationRequested)
         {
             try
             {
-                var result = await ProcessMessageAsync(connection, cancellationToken);
+                var result = await ProcessPendingAsync(cancellationToken);
 
-                if (!result)
+                if (result.Status is MessageStatus.DispatchFailed)
                 {
-                    var nextWakeTime = await GetNextWakeTimeAsync(connection, cancellationToken);
-
-                    if (nextWakeTime is not null)
-                    {
-                        _logger.SchedulerSleepingUntil(nextWakeTime.Value);
-                        await _signal.WaitUntilAsync(nextWakeTime.Value, cancellationToken);
-                    }
-                    else
-                    {
-                        // No scheduled messages - sleep until notified.
-                        await _signal.WaitUntilAsync(DateTimeOffset.MaxValue, cancellationToken);
-                    }
+                    // A signal does not end the pause, so that a transport that is down is not called
+                    // for every message that is scheduled meanwhile.
+                    await Task.Delay(_options.FailurePause, _timeProvider, cancellationToken);
+                }
+                else if (result.NextWakeTime is { } nextWakeTime)
+                {
+                    _logger.SchedulerSleepingUntil(nextWakeTime);
+                    await _signal.WaitUntilAsync(nextWakeTime, cancellationToken);
+                }
+                else
+                {
+                    // No scheduled messages - sleep until notified.
+                    await _signal.WaitUntilAsync(DateTimeOffset.MaxValue, cancellationToken);
                 }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -103,22 +98,56 @@ public sealed class ScheduledMessageDispatcher
         }
     }
 
+    private async ValueTask<MessageResult> ProcessPendingAsync(CancellationToken cancellationToken)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        await using var connection = _options.CreateConnection(scope.ServiceProvider);
+        await connection.OpenAsync(cancellationToken);
+
+        while (true)
+        {
+            var result = await ProcessMessageAsync(connection, cancellationToken);
+
+            if (result.Status is not MessageStatus.Processed)
+            {
+                return result;
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+    }
+
     private async Task<DateTimeOffset?> GetNextWakeTimeAsync(
         NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
         CancellationToken cancellationToken)
     {
         await using var command = connection.CreateCommand();
-        command.CommandText = _queries.NextWakeTime;
+        command.Transaction = transaction;
+        command.CommandText = _options.Queries.NextWakeInterval;
         await command.PrepareAsync(cancellationToken);
 
-        var result = await command.ExecuteScalarAsync(cancellationToken);
+        if (await command.ExecuteScalarAsync(cancellationToken) is not double secondsUntilDue)
+        {
+            return null;
+        }
 
-        return result is not null and not DBNull
-            ? new DateTimeOffset((DateTime)result, TimeSpan.Zero)
-            : null;
+        var now = _timeProvider.GetUtcNow();
+
+        if (secondsUntilDue <= 0)
+        {
+            // The claim did not return the message that is due, so another dispatcher holds it.
+            return now + _options.HeldMessagePollingInterval;
+        }
+
+        return secondsUntilDue < (DateTimeOffset.MaxValue - now).TotalSeconds
+            ? now.AddSeconds(secondsUntilDue)
+            : DateTimeOffset.MaxValue;
     }
 
-    private async Task<bool> ProcessMessageAsync(NpgsqlConnection connection, CancellationToken cancellationToken)
+    private async Task<MessageResult> ProcessMessageAsync(
+        NpgsqlConnection connection,
+        CancellationToken cancellationToken)
     {
         using var activity = OpenTelemetry.Source.StartActivity(
             "Process Scheduled Message Event",
@@ -131,7 +160,7 @@ public sealed class ScheduledMessageDispatcher
         {
             await using var command = connection.CreateCommand();
             command.Transaction = transaction;
-            command.CommandText = _queries.ProcessMessage;
+            command.CommandText = _options.Queries.ProcessMessage;
 
             await command.PrepareAsync(cancellationToken);
 
@@ -144,34 +173,36 @@ public sealed class ScheduledMessageDispatcher
                     var id = reader.GetGuid(0);
                     var envelope = Serializer.ReadMessageEnvelopeSafe(reader, 1, _logger);
                     var timesSent = reader.GetInt32(2);
-                    var maxAttempts = reader.GetInt32(3);
-                    var messageType = GetMessageType(envelope?.MessageType);
-                    var isReply = envelope?.Headers?.IsReply() ?? false;
-                    var endpoint = isReply
-                        ? GetReplyDispatchEndpoint(envelope?.DestinationAddress)
-                        : GetDispatchEndpoint(envelope?.DestinationAddress);
 
-                    if (envelope is null || messageType is null || endpoint is null)
+                    // A message this instance cannot read or route stays in the table and is
+                    // retried after the retry delay.
+                    if (envelope is null)
                     {
                         _logger.CouldNotDeserializeScheduledMessageBody(id);
+                        LogIfRepeatedlyFailed(id, null, timesSent);
 
-                        await reader.CloseAsync();
+                        return MessageResult.Processed;
+                    }
 
-                        await DeleteMessageAsync(connection, id, transaction, cancellationToken);
+                    var endpoint = ResolveDispatchEndpoint(envelope);
 
-                        // we skipped this message, still have to check for the next ones
-                        return true;
+                    if (endpoint is null)
+                    {
+                        _logger.CouldNotDetermineScheduledMessageDestination(id, envelope.DestinationAddress);
+                        LogIfRepeatedlyFailed(id, envelope, timesSent);
+
+                        return MessageResult.Processed;
                     }
 
                     try
                     {
-                        await SendAsync(envelope, endpoint, messageType, cancellationToken);
+                        await SendAsync(envelope, endpoint, cancellationToken);
 
                         await reader.CloseAsync();
 
                         await DeleteMessageAsync(connection, id, transaction, cancellationToken);
                     }
-                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
                     {
                         _logger.ScheduledMessageDispatchFailed(id, ex);
 
@@ -179,17 +210,21 @@ public sealed class ScheduledMessageDispatcher
 
                         await UpdateLastErrorAsync(connection, id, ex, transaction, cancellationToken);
 
-                        if (timesSent >= maxAttempts)
-                        {
-                            _logger.ScheduledMessageExhausted(id, maxAttempts);
-                        }
+                        LogIfRepeatedlyFailed(id, envelope, timesSent);
+
+                        return MessageResult.DispatchFailed;
                     }
 
-                    return true;
+                    return MessageResult.Processed;
                 }
                 else
                 {
-                    return false;
+                    // The wake time is read in the transaction of the claim, so that both see the same time.
+                    await reader.CloseAsync();
+
+                    return new MessageResult(
+                        MessageStatus.NoneDue,
+                        await GetNextWakeTimeAsync(connection, transaction, cancellationToken));
                 }
             }
             finally
@@ -222,21 +257,43 @@ public sealed class ScheduledMessageDispatcher
         }
     }
 
-    private MessageType? GetMessageType(string? messageType)
+    private void LogIfRepeatedlyFailed(Guid id, MessageEnvelope? envelope, int timesSent)
     {
-        try
+        if (timesSent % _options.CriticalAttemptInterval == 0)
         {
-            if (messageType is null)
-            {
-                return null;
-            }
+            _logger.ScheduledMessageFailedRepeatedly(
+                id,
+                envelope?.MessageId,
+                envelope?.MessageType,
+                envelope?.DestinationAddress,
+                timesSent);
+        }
+    }
 
-            return _runtime.Messages.GetMessageType(messageType);
-        }
-        catch
-        {
-            return null;
-        }
+    private readonly record struct MessageResult(MessageStatus Status, DateTimeOffset? NextWakeTime)
+    {
+        public static MessageResult Processed { get; } = new(MessageStatus.Processed, null);
+
+        public static MessageResult DispatchFailed { get; } = new(MessageStatus.DispatchFailed, null);
+    }
+
+    private enum MessageStatus
+    {
+        // A message was claimed and the dispatcher continues with the next one.
+        Processed,
+
+        // The transport did not accept a claimed message and the dispatcher pauses.
+        DispatchFailed,
+
+        // No message was due.
+        NoneDue
+    }
+
+    private DispatchEndpoint? ResolveDispatchEndpoint(MessageEnvelope envelope)
+    {
+        return envelope.Headers?.IsReplyOrFault() ?? false
+            ? GetReplyDispatchEndpoint(envelope.DestinationAddress)
+            : GetDispatchEndpoint(envelope.DestinationAddress);
     }
 
     private DispatchEndpoint? GetReplyDispatchEndpoint(string? destinationAddress)
@@ -276,7 +333,6 @@ public sealed class ScheduledMessageDispatcher
     private async ValueTask SendAsync(
         MessageEnvelope envelope,
         DispatchEndpoint endpoint,
-        MessageType messageType,
         CancellationToken cancellationToken)
     {
         Activity? activity = null;
@@ -303,14 +359,18 @@ public sealed class ScheduledMessageDispatcher
         {
             await using var scope = _services.CreateAsyncScope();
 
+            var messageType = _runtime.GetMessageType(envelope.MessageType);
             context.Initialize(scope.ServiceProvider, endpoint, _runtime, messageType, cancellationToken);
-
-            context.SkipScheduler();
-            context.SkipOutbox();
 
             context.Envelope = envelope;
 
-            await endpoint.ExecuteAsync(context);
+            await endpoint.DispatchInternalAsync(context);
+        }
+        catch (Exception ex)
+        {
+            activity?.AddException(ex);
+            activity?.SetStatus(ActivityStatusCode.Error);
+            throw;
         }
         finally
         {
@@ -326,7 +386,7 @@ public sealed class ScheduledMessageDispatcher
         CancellationToken cancellationToken)
     {
         await using var command = connection.CreateCommand();
-        command.CommandText = _queries.DeleteMessage;
+        command.CommandText = _options.Queries.DeleteMessage;
         command.Connection = connection;
         command.Transaction = transaction;
         command.Parameters.AddWithValue("@id", eventId);
@@ -351,7 +411,7 @@ public sealed class ScheduledMessageDispatcher
             });
 
         await using var command = connection.CreateCommand();
-        command.CommandText = _queries.UpdateLastError;
+        command.CommandText = _options.Queries.UpdateLastError;
         command.Connection = connection;
         command.Transaction = transaction;
         command.Parameters.AddWithValue("@id", id);
@@ -367,8 +427,8 @@ internal static partial class SchedulerLogs
 {
     [LoggerMessage(
         1,
-        LogLevel.Critical,
-        "Could not deserialize message body for scheduled message with ID {Id}. Message Dropped.")]
+        LogLevel.Warning,
+        "Could not deserialize message body for scheduled message with ID {Id}. The message will be retried.")]
     public static partial void CouldNotDeserializeScheduledMessageBody(this ILogger logger, Guid id);
 
     [LoggerMessage(2, LogLevel.Information, "Scheduler sleeping until {WakeTime}.")]
@@ -380,9 +440,26 @@ internal static partial class SchedulerLogs
     [LoggerMessage(4, LogLevel.Warning, "Failed to dispatch scheduled message {Id}. Error recorded for retry.")]
     public static partial void ScheduledMessageDispatchFailed(this ILogger logger, Guid id, Exception exception);
 
-    [LoggerMessage(5, LogLevel.Warning,
-        "Scheduled message {Id} exhausted all {MaxAttempts} retry attempts and will not be retried.")]
-    public static partial void ScheduledMessageExhausted(this ILogger logger, Guid id, int maxAttempts);
+    [LoggerMessage(
+        5,
+        LogLevel.Critical,
+        "Scheduled message {Id} (message ID {MessageId}, type {MessageType}) to {DestinationAddress} failed on attempt {Attempt}. The message is retried.")]
+    public static partial void ScheduledMessageFailedRepeatedly(
+        this ILogger logger,
+        Guid id,
+        string? messageId,
+        string? messageType,
+        string? destinationAddress,
+        int attempt);
+
+    [LoggerMessage(
+        7,
+        LogLevel.Warning,
+        "Could not resolve a dispatch endpoint for the destination {DestinationAddress} of scheduled message with ID {Id}. The message will be retried.")]
+    public static partial void CouldNotDetermineScheduledMessageDestination(
+        this ILogger logger,
+        Guid id,
+        string? destinationAddress);
 }
 
 file static class Serializer

@@ -1,13 +1,14 @@
 using System.Buffers;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using HotChocolate.AspNetCore.Instrumentation;
 using HotChocolate.AspNetCore.Parsers;
-using HotChocolate.AspNetCore.Utilities;
 using HotChocolate.Buffers;
 using HotChocolate.Language;
+using HotChocolate.AspNetCore.Utilities;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.Options;
@@ -64,8 +65,15 @@ public sealed class HttpMultipartMiddleware : HttpPostMiddlewareBase
             if (!context.Request.Headers.ContainsKey(HttpHeaderKeys.Preflight)
                 && options.EnforceMultipartRequestsPreflightHeader)
             {
+                // The preflight check is a cross-site request guard and runs before content
+                // negotiation, so the status stays 400. The client's media types still travel
+                // with it so the formatter can tell whether the error body would be readable.
                 var headerResult = HeaderUtilities.GetAcceptHeader(context.Request);
-                await session.WriteResultAsync(context, _multipartRequestError, headerResult.AcceptMediaTypes, BadRequest);
+                await session.WriteResultAsync(
+                    context,
+                    _multipartRequestError,
+                    headerResult.AcceptMediaTypes,
+                    BadRequest);
                 return;
             }
 
@@ -86,13 +94,24 @@ public sealed class HttpMultipartMiddleware : HttpPostMiddlewareBase
         HttpContext context,
         ExecutorSession session)
     {
-        IFormCollection? form;
-        var httpRequest = context.Request;
+        IFormCollection form;
 
         try
         {
-            var formFeature = new FormFeature(httpRequest, _formOptions);
-            form = await formFeature.ReadFormAsync(context.RequestAborted);
+            form = await MultipartFormReader.ReadAsync(
+                context.Request,
+                _formOptions,
+                session.MaxRequestSize,
+                context.RequestAborted);
+        }
+        catch (GraphQLRequestException)
+        {
+            throw;
+        }
+        catch (BadHttpRequestException exception)
+            when (exception.StatusCode == StatusCodes.Status413PayloadTooLarge)
+        {
+            throw ThrowHelper.RequestBodyTooLarge();
         }
         catch (Exception exception)
         {
@@ -103,7 +122,20 @@ public sealed class HttpMultipartMiddleware : HttpPostMiddlewareBase
 
         // Parse the string values of interest from the IFormCollection
         var multipartRequest = ParseMultipartRequest(form);
+        var fileMap = multipartRequest.FileMap;
         var requests = session.ParseRequest(multipartRequest.Operations);
+
+        foreach (var request in requests)
+        {
+            context.Response.RegisterForDispose(request);
+        }
+
+        if (requests.Length > 1
+            && fileMap.HasUnindexedPaths
+            && options.Batching.HasFlag(AllowedBatching.RequestBatching))
+        {
+            throw ThrowHelper.HttpMultipartMiddleware_MissingOperationIndex();
+        }
 
         // we add the file lookup as a feature on the HttpContext and can grab it from
         // there and put it on the GraphQL request.
@@ -112,20 +144,24 @@ public sealed class HttpMultipartMiddleware : HttpPostMiddlewareBase
         for (var i = 0; i < requests.Length; i++)
         {
             var current = requests[i];
+            FileMapTrieNode? operationRoot;
 
-            context.Response.RegisterForDispose(current);
-
-            if (!multipartRequest.FileMap.Root.TryGetNode(i.ToString(), out var operationRoot))
+            if (fileMap.HasIndexedPaths)
             {
-                // Legacy multipart maps do not include an operation index.
-                if (requests.Length == 1)
-                {
-                    operationRoot = multipartRequest.FileMap.Root;
-                }
-                else
+                var operationIndex = i.ToString(CultureInfo.InvariantCulture);
+
+                if (!fileMap.Root.TryGetNode(operationIndex, out operationRoot))
                 {
                     continue;
                 }
+            }
+            else if (requests.Length == 1)
+            {
+                operationRoot = fileMap.Root;
+            }
+            else
+            {
+                continue;
             }
 
             if (current.Variables is null)

@@ -1,20 +1,23 @@
-using Mocha.Features;
+using Microsoft.Extensions.DependencyInjection;
 using Mocha.Middlewares;
 
 namespace Mocha.Scheduling;
 
-/// <summary>
-/// Provides convenience methods on <see cref="IDispatchContext"/> for scheduling control.
-/// </summary>
-public static class SchedulingDispatchContextExtensions
+internal static class SchedulingDispatchContextExtensions
 {
     /// <summary>
-    /// Marks the current dispatch context to bypass the scheduler, causing the message to be sent
-    /// directly to the transport.
+    /// Gets the scheduled message store registered for the transport of the dispatch.
     /// </summary>
-    /// <param name="context">The dispatch context to modify.</param>
-    public static void SkipScheduler(this IDispatchContext context)
+    /// <exception cref="NotSupportedException">No store is registered for the transport.</exception>
+    public static IScheduledMessageStore GetScheduledMessageStore(this IDispatchContext context)
     {
-        context.Features.Configure<SchedulingMiddlewareFeature>(feature => feature.SkipScheduler = true);
+        var resolver = context.Services.GetRequiredService<ScheduledMessageStoreResolver>();
+
+        if (!resolver.TryResolve(context, out var store))
+        {
+            throw ThrowHelper.ScheduledDispatchUnsupported(context.Transport.GetType());
+        }
+
+        return store;
     }
 }

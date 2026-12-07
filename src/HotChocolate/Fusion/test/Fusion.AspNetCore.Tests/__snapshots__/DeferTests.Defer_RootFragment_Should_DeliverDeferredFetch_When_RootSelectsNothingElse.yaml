@@ -1,0 +1,168 @@
+title: Defer_RootFragment_Should_DeliverDeferredFetch_When_RootSelectsNothingElse
+request:
+  document: |
+    {
+      ... @defer {
+        users {
+          id
+          name
+        }
+      }
+    }
+stableResponseStream: |
+  {
+    "kind": "stable-stream",
+    "payloadCount": 2,
+    "initial": {
+      "data": {}
+    },
+    "pending": [
+      {
+        "id": "0",
+        "path": []
+      }
+    ],
+    "incremental": [
+      {
+        "id": "0",
+        "path": [],
+        "data": {
+          "users": [
+            {
+              "id": "VXNlcjoyNjE2NDgyNzU=",
+              "name": "User: VXNlcjoyNjE2NDgyNzU="
+            },
+            {
+              "id": "VXNlcjoxNTU5MzY4MDMx",
+              "name": "User: VXNlcjoxNTU5MzY4MDMx"
+            },
+            {
+              "id": "VXNlcjozNDQ5MTc0MTI0",
+              "name": "User: VXNlcjozNDQ5MTc0MTI0"
+            }
+          ]
+        }
+      }
+    ],
+    "completed": [
+      {
+        "id": "0"
+      }
+    ],
+    "final": {
+      "data": {
+        "users": [
+          {
+            "id": "VXNlcjoyNjE2NDgyNzU=",
+            "name": "User: VXNlcjoyNjE2NDgyNzU="
+          },
+          {
+            "id": "VXNlcjoxNTU5MzY4MDMx",
+            "name": "User: VXNlcjoxNTU5MzY4MDMx"
+          },
+          {
+            "id": "VXNlcjozNDQ5MTc0MTI0",
+            "name": "User: VXNlcjozNDQ5MTc0MTI0"
+          }
+        ]
+      }
+    }
+  }
+sourceSchemas:
+  - name: A
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        users: [User!]!
+      }
+
+      type User {
+        id: ID!
+        name: String!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_defer_1 {
+              users {
+                id
+                name
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "users": [
+                    {
+                      "id": "VXNlcjoyNjE2NDgyNzU=",
+                      "name": "User: VXNlcjoyNjE2NDgyNzU="
+                    },
+                    {
+                      "id": "VXNlcjoxNTU5MzY4MDMx",
+                      "name": "User: VXNlcjoxNTU5MzY4MDMx"
+                    },
+                    {
+                      "id": "VXNlcjozNDQ5MTc0MTI0",
+                      "name": "User: VXNlcjozNDQ5MTc0MTI0"
+                    }
+                  ]
+                }
+              }
+operationPlan:
+  id: c3124fe4ab4e54d19f6937e3d4c111565693a27a6de63c88c112cec5091cc147
+  operation:
+    - document: |
+        {
+          __typename @fusion__empty
+        }
+      kind: Query
+      id: dd1bd23fc345ecaee364e3c2d04c95ae
+      hash: 4f64f7a80692879978ed336071d227e6
+      shortHash: 4f64f7a8
+  searchSpace: 1
+  expandedNodes: 1
+  nodes: []
+  deliveryGroups:
+    - id: 0
+      path: $
+  incrementalPlans:
+    - deliveryGroupIds:
+        - 0
+      parentNodeId: 0
+      operation:
+        - document: |
+            {
+              users {
+                id
+                name
+              }
+            }
+          kind: Query
+          id: dd1bd23fc345ecaee364e3c2d04c95ae#defer_0
+          hash: 4f64f7a80692879978ed336071d227e6#defer_0
+          shortHash: 4f64f7a8
+      nodes:
+        - id: 1
+          type: Operation
+          schema: A
+          operation:
+            name: Op_defer_1
+            kind: Query
+            document: |
+              query Op_defer_1 {
+                users {
+                  id
+                  name
+                }
+              }
+            hash: 4d07ae34832e8c7737561f9a262d6dbc2b0d7af9b77aff1a5c09ee7f50895843
+            shortHash: 4d07ae34
+            xxHash: 1811098719144295985
+          resultSelectionSet: >-
+            { users }

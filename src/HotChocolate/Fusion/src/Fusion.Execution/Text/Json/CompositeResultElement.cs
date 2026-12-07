@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Text.Json;
@@ -185,6 +186,7 @@ public readonly partial struct CompositeResultElement
     /// </summary>
     public bool IsNullOrInvalidated
     {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get
         {
             if (_parent is null)
@@ -280,6 +282,20 @@ public readonly partial struct CompositeResultElement
             CheckValidInstance();
 
             return _parent.IsInternalProperty(_cursor);
+        }
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether this property value is excluded from the response.
+    /// This element must represent a property value.
+    /// </summary>
+    internal bool IsExcluded
+    {
+        get
+        {
+            CheckValidInstance();
+
+            return _parent.IsExcludedProperty(_cursor);
         }
     }
 
@@ -512,6 +528,7 @@ public readonly partial struct CompositeResultElement
     /// that still needs to be initialized, returns <c>true</c> with the object context
     /// for an object, and throws for any other value kind.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal bool TryGetObjectContext(out CompositeObjectContext objectContext)
     {
         CheckValidInstance();
@@ -896,6 +913,17 @@ public readonly partial struct CompositeResultElement
     }
 
     /// <summary>
+    /// Gets a kind marker and the raw bytes of this element when it is a non-null leaf value.
+    /// Two leaf values with equal kind markers and equal raw bytes serialize to the same JSON.
+    /// </summary>
+    internal bool TryGetLeafValueKey(out byte kind, out ReadOnlySpan<byte> value)
+    {
+        CheckValidInstance();
+
+        return _parent.TryGetLeafValueKey(_cursor, out kind, out value);
+    }
+
+    /// <summary>
     /// Compares the text of this element to the specified string.
     /// </summary>
     /// <param name="text">The text to compare against.</param>
@@ -1037,6 +1065,34 @@ public readonly partial struct CompositeResultElement
         _parent.AssignCompositeValue(this, obj);
     }
 
+    /// <summary>
+    /// Creates an object for <paramref name="selectionSet"/> in this undefined element.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal void InitializeObjectValue(
+        SelectionSet selectionSet,
+        out CompositeObjectContext objectContext)
+    {
+        CheckValidInstance();
+
+        _parent.InitializeObject(_cursor, selectionSet, out objectContext);
+    }
+
+    /// <summary>
+    /// Creates an array of <paramref name="length"/> undefined elements in this undefined element.
+    /// </summary>
+    /// <returns>
+    /// An enumerator over the elements of the new array.
+    /// </returns>
+    internal ArrayEnumerator InitializeArrayValue(int length)
+    {
+        CheckValidInstance();
+
+        ArgumentOutOfRangeException.ThrowIfNegative(length);
+
+        return _parent.InitializeArray(_cursor, length);
+    }
+
     internal void SetArrayValue(int length)
     {
         CheckValidInstance();
@@ -1054,11 +1110,32 @@ public readonly partial struct CompositeResultElement
         _parent.AssignSourceValue(this, source);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void SetLeafValue(SourceResultElementSnapshot source)
     {
         CheckValidInstance();
 
         _parent.AssignSourceValue(this, source._parent, source._cursor, source._row);
+    }
+
+    /// <summary>
+    /// Assigns the leaf value of <paramref name="source"/> to this element without copying
+    /// the value data. Both elements must belong to the same result document.
+    /// </summary>
+    /// <returns>
+    /// <c>true</c> if the source holds a non-null leaf value that was assigned;
+    /// otherwise, <c>false</c>.
+    /// </returns>
+    internal bool TrySetLeafValue(CompositeResultElement source)
+    {
+        CheckValidInstance();
+
+        if (!ReferenceEquals(_parent, source._parent))
+        {
+            return false;
+        }
+
+        return _parent.TryAssignLeafValue(this, source);
     }
 
     internal void SetNullValue()

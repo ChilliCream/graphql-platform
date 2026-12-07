@@ -26,7 +26,7 @@ public partial class MessageBusBuilder : IMessageBusBuilder
 
     private readonly List<MessagingTransport> _transports = [];
 
-    private readonly List<IConvention> _conventions = [MessageTypePostConfigureConvention.Instance];
+    private readonly List<IConvention> _conventions = [];
 
     private readonly HostInfoDescriptor _hostInfoDescriptor = new();
 
@@ -87,7 +87,7 @@ public partial class MessageBusBuilder : IMessageBusBuilder
             if (configure is not null)
             {
                 ConfigureDescriptorContext(context =>
-                    context.Configurations.Add<IConsumerDescriptor>(handlerType, configure));
+                    context.Configurations.Add(handlerType, configure));
             }
 
             return this;
@@ -134,7 +134,7 @@ public partial class MessageBusBuilder : IMessageBusBuilder
         if (configure is not null)
         {
             ConfigureDescriptorContext(context =>
-                context.Configurations.Add<IConsumerDescriptor>(handlerType, configure));
+                context.Configurations.Add(handlerType, configure));
         }
 
         return this;
@@ -203,7 +203,17 @@ public partial class MessageBusBuilder : IMessageBusBuilder
         AddMessage<TMessage>();
 
         ConfigureDescriptorContext(context =>
-            context.Configurations.Add<IMessageTypeDescriptor>(typeof(TMessage), configure));
+            context.Configurations.Add(typeof(TMessage), configure));
+
+        return this;
+    }
+
+    /// <inheritdoc />
+    public IMessageBusBuilder AddConvention(IConvention convention)
+    {
+        ArgumentNullException.ThrowIfNull(convention);
+
+        _conventions.Add(convention);
 
         return this;
     }
@@ -414,7 +424,7 @@ public partial class MessageBusBuilder : IMessageBusBuilder
             [.. _handlerModifiers]);
         features.Set(middlewareFeature);
 
-        var conventions = new ConventionRegistry([.. _conventions]);
+        var conventions = new ConventionRegistry([.. _conventions, MessageTypePostConfigureConvention.Instance]);
 
         var setupContext = new MessagingSetupContext
         {
@@ -522,6 +532,12 @@ public partial class MessageBusBuilder : IMessageBusBuilder
         }
 
         setupContext.Transport = null;
+
+        // the address of an endpoint exists once the transport has completed it
+        foreach (var saga in sagas)
+        {
+            saga.Complete(setupContext);
+        }
 
         // The configuration container is setup scratch state; remove it before the features are sealed into the runtime.
         features.Remove<MessagingConfigurationFeature>();

@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 using HotChocolate.Language;
 using HotChocolate.Types;
 
@@ -16,12 +17,16 @@ namespace HotChocolate.Validation.Rules;
 internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
 {
     private readonly int _maxAllowedFieldMergeComparisons;
+    private readonly bool _enableCovariantFieldMerging;
 
-    public OverlappingFieldsCanBeMergedRule(int maxAllowedFieldMergeComparisons)
+    public OverlappingFieldsCanBeMergedRule(
+        int maxAllowedFieldMergeComparisons,
+        bool enableCovariantFieldMerging)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(maxAllowedFieldMergeComparisons, 1);
 
         _maxAllowedFieldMergeComparisons = maxAllowedFieldMergeComparisons;
+        _enableCovariantFieldMerging = enableCovariantFieldMerging;
     }
 
     public ushort Priority => ushort.MaxValue;
@@ -33,7 +38,12 @@ internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(document);
 
-        ValidateInternal(new MergeContext(context, _maxAllowedFieldMergeComparisons), document);
+        var mergeContext = new MergeContext(
+            context,
+            _maxAllowedFieldMergeComparisons,
+            _enableCovariantFieldMerging);
+
+        ValidateInternal(mergeContext, document);
     }
 
     private static void ValidateInternal(MergeContext context, DocumentNode document)
@@ -56,33 +66,43 @@ internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
 
             var conflicts = context.RentConflictList();
             FindConflicts(context, fieldMap, conflicts);
-            List<FieldNode>? fieldNodes = null;
 
-            foreach (var conflict in conflicts)
+            if (!context.RepeatedFragmentNodesExceeded)
             {
-                if (context.ConflictsReported.Contains(conflict.Fields))
+                List<FieldNode>? fieldNodes = null;
+
+                foreach (var conflict in conflicts)
                 {
-                    continue;
+                    if (context.ConflictsReported.Contains(conflict.Fields))
+                    {
+                        continue;
+                    }
+
+                    context.ConflictsReported.Add(conflict.Fields);
+
+                    fieldNodes ??= [];
+                    fieldNodes.Clear();
+                    fieldNodes.AddRange(conflict.Fields);
+
+                    context.ReportError(
+                        ErrorBuilder.New()
+                            .SetMessage(conflict.Reason)
+                            .AddLocations(fieldNodes.Order(FieldLocationComparer.Instance))
+                            .SetPath(conflict.Path)
+                            .SpecifiedBy("sec-Field-Selection-Merging")
+                            .Build());
                 }
-
-                context.ConflictsReported.Add(conflict.Fields);
-
-                fieldNodes ??= [];
-                fieldNodes.Clear();
-                fieldNodes.AddRange(conflict.Fields);
-
-                context.ReportError(
-                    ErrorBuilder.New()
-                        .SetMessage(conflict.Reason)
-                        .AddLocations(fieldNodes.Order(FieldLocationComparer.Instance))
-                        .SetPath(conflict.Path)
-                        .SpecifiedBy("sec-Field-Selection-Merging")
-                        .Build());
             }
 
             context.ReturnConflictList(conflicts);
             context.ReturnFieldMap(fieldMap);
             context.ReturnStringSet(visitedFragmentSpreads);
+            context.Fragments.ResetForNextOperation();
+
+            if (context.RepeatedFragmentNodesExceeded)
+            {
+                return;
+            }
         }
     }
 
@@ -94,6 +114,11 @@ internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
     {
         foreach (var selection in selectionSet.Selections)
         {
+            if (context.IsStopped)
+            {
+                return;
+            }
+
             switch (selection)
             {
                 case FieldNode field:
@@ -121,6 +146,13 @@ internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
                     if (context.Fragments.TryGet(spread, out var fragment)
                         && context.Schema.Types.TryGetType(fragment.TypeCondition.Name.Value, out var fragType))
                     {
+                        if (!context.Fragments.TryPayForRepeatedWalk(fragment))
+                        {
+                            context.ReportMaxRepeatedFragmentNodesOverflow(spread);
+
+                            return;
+                        }
+
                         CollectFields(context, fieldMap, fragment.SelectionSet, fragType, visitedFragmentSpreads);
                     }
 
@@ -177,7 +209,7 @@ internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
     {
         foreach (var entry in fieldMap)
         {
-            if (context.BudgetExhausted)
+            if (context.IsStopped)
             {
                 return;
             }
@@ -218,7 +250,7 @@ internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
     {
         foreach (var entry in fieldMap)
         {
-            if (context.BudgetExhausted)
+            if (context.IsStopped)
             {
                 return;
             }
@@ -228,7 +260,7 @@ internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
 
             foreach (var group in groups)
             {
-                if (context.BudgetExhausted)
+                if (context.IsStopped)
                 {
                     return;
                 }
@@ -370,6 +402,27 @@ internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
             return true;
         }
 
+        if (a.Count > 8)
+        {
+            var lookup = new Dictionary<string, ArgumentNode>(b.Count, StringComparer.Ordinal);
+
+            for (var i = 0; i < b.Count; i++)
+            {
+                lookup.TryAdd(b[i].Name.Value, b[i]);
+            }
+
+            for (var i = 0; i < a.Count; i++)
+            {
+                if (!lookup.TryGetValue(a[i].Name.Value, out var argB)
+                    || !a[i].Value.Equals(argB.Value, SyntaxComparison.Syntax))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
         for (var i = 0; i < a.Count; i++)
         {
             var argA = a[i];
@@ -402,6 +455,11 @@ internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
 
         foreach (var item in fields)
         {
+            if (context.IsStopped)
+            {
+                break;
+            }
+
             if (item.Field.SelectionSet is null)
             {
                 continue;
@@ -449,7 +507,12 @@ internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
 
             while (true)
             {
-                if (a is NonNullType || b is NonNullType)
+                if (context.IsCovariantFieldMergingEnabled)
+                {
+                    a = a.NullableType();
+                    b = b.NullableType();
+                }
+                else if (a is NonNullType || b is NonNullType)
                 {
                     if (a is not NonNullType || b is not NonNullType)
                     {
@@ -728,10 +791,10 @@ internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
         public IType ParentType { get; } = parentType;
 
         public override bool Equals(object? obj)
-            => obj is FieldAndType other && Field.Equals(other.Field);
+            => obj is FieldAndType other && ReferenceEquals(Field, other.Field);
 
         public override int GetHashCode()
-            => SyntaxComparer.BySyntax.GetHashCode(Field);
+            => RuntimeHelpers.GetHashCode(Field);
 
         public void Deconstruct(out FieldNode field, out IType? type, out IType parentType)
         {
@@ -782,16 +845,24 @@ internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
         private readonly Stack<List<Conflict>> _conflictListPool = new();
         private int _remainingBudget;
 
-        public MergeContext(DocumentValidatorContext context, int maxAllowedFieldMergeComparisons)
+        public MergeContext(
+            DocumentValidatorContext context,
+            int maxAllowedFieldMergeComparisons,
+            bool enableCovariantFieldMerging)
         {
             _context = context;
             _maxAllowedFieldMergeComparisons = maxAllowedFieldMergeComparisons;
             _remainingBudget = maxAllowedFieldMergeComparisons;
+            IsCovariantFieldMergingEnabled = enableCovariantFieldMerging;
             TypenameFieldType = new NonNullType(context.Schema.Types["String"]);
             IsStreamEnabled = context.Schema.DirectiveDefinitions.ContainsName(DirectiveNames.Stream.Name);
         }
 
         public bool BudgetExhausted { get; private set; }
+
+        public bool RepeatedFragmentNodesExceeded { get; private set; }
+
+        public bool IsStopped => BudgetExhausted || RepeatedFragmentNodesExceeded;
 
         public bool TryConsumeBudget(int cost)
         {
@@ -820,6 +891,12 @@ internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
                     .Build());
         }
 
+        public void ReportMaxRepeatedFragmentNodesOverflow(FragmentSpreadNode spread)
+        {
+            RepeatedFragmentNodesExceeded = true;
+            _context.ReportMaxRepeatedFragmentNodesOverflow(spread);
+        }
+
         public ISchemaDefinition Schema
             => _context.Schema;
 
@@ -840,6 +917,8 @@ internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
         public DocumentValidatorContext.FragmentContext Fragments => _context.Fragments;
 
         public bool IsStreamEnabled { get; }
+
+        public bool IsCovariantFieldMergingEnabled { get; }
 
         public Dictionary<string, HashSet<FieldAndType>> RentFieldMap()
         {

@@ -1,6 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
-using Mocha.Features;
 using Mocha.Transport.InMemory;
 
 namespace Mocha.Sagas.Tests;
@@ -60,7 +59,7 @@ public sealed class SagaSchedulingTests
 
         // Act
         var context = CreateContext(saga, new StartEvent());
-        await saga.HandleEvent(context);
+        await saga.HandleEventAndDispatchAsync(context);
 
         // Assert
         var operation = Assert.Single(_outbox.Messages);
@@ -92,7 +91,7 @@ public sealed class SagaSchedulingTests
 
         // Act
         var context = CreateContext(saga, new StartEvent());
-        await saga.HandleEvent(context);
+        await saga.HandleEventAndDispatchAsync(context);
 
         // Assert
         var operation = Assert.Single(_outbox.Messages);
@@ -122,7 +121,7 @@ public sealed class SagaSchedulingTests
 
         // Act
         var context = CreateContext(saga, new StartEvent());
-        await saga.HandleEvent(context);
+        await saga.HandleEventAndDispatchAsync(context);
 
         // Assert
         var operation = Assert.Single(_outbox.Messages);
@@ -152,7 +151,7 @@ public sealed class SagaSchedulingTests
 
         // Act
         var context = CreateContext(saga, new StartEvent());
-        await saga.HandleEvent(context);
+        await saga.HandleEventAndDispatchAsync(context);
 
         // Assert
         var operation = Assert.Single(_outbox.Messages);

@@ -5,20 +5,32 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using HotChocolate.Buffers;
 using HotChocolate.Execution;
+using HotChocolate.Fusion.Policies;
 using JsonWriter = HotChocolate.Text.Json.JsonWriter;
 
 namespace HotChocolate.Fusion.Execution.Nodes.Serialization;
 
 /// <summary>
 /// Formats an <see cref="OperationPlan"/> as a JSON document,
-/// including its operation metadata, execution nodes, and optional trace information.
+/// including its operation metadata, execution nodes, policy plan, and optional trace information.
 /// </summary>
+/// <remarks>
+/// The written document declares its shape through the root <c>version</c> property.
+/// Any change to the emitted JSON requires bumping <see cref="FormatVersion"/> and
+/// adding the matching variant to the plan schema in
+/// <c>website/public/schemas/fusion/operation-plan.json</c>.
+/// </remarks>
 /// <param name="options">
 /// Optional <see cref="JsonWriterOptions"/> to control JSON formatting.
 /// Defaults to compact (non-indented) output with relaxed encoding.
 /// </param>
 public sealed class JsonOperationPlanFormatter(JsonWriterOptions? options = null) : OperationPlanFormatter
 {
+    /// <summary>
+    /// The version of the operation plan JSON format written by this formatter.
+    /// </summary>
+    private const string FormatVersion = "1.5.0";
+
     private readonly JsonWriterOptions _writerOptions = options ?? new JsonWriterOptions
     {
         Indented = false,
@@ -44,6 +56,9 @@ public sealed class JsonOperationPlanFormatter(JsonWriterOptions? options = null
     {
         var jsonWriter = new JsonWriter(writer, _writerOptions);
         jsonWriter.WriteStartObject();
+
+        jsonWriter.WritePropertyName("version");
+        jsonWriter.WriteStringValue(FormatVersion);
 
         jsonWriter.WritePropertyName("id");
         jsonWriter.WriteStringValue(plan.Id);
@@ -86,6 +101,7 @@ public sealed class JsonOperationPlanFormatter(JsonWriterOptions? options = null
 
         WriteDeliveryGroups(jsonWriter, plan.DeliveryGroups);
         WriteIncrementalPlans(jsonWriter, plan.IncrementalPlans);
+        WritePolicies(jsonWriter, plan);
 
         jsonWriter.WriteEndObject();
     }
@@ -120,7 +136,7 @@ public sealed class JsonOperationPlanFormatter(JsonWriterOptions? options = null
         jsonWriter.WriteStringValue(operation.Definition.Operation.ToString());
 
         jsonWriter.WritePropertyName("document");
-        jsonWriter.WriteStringValue(operation.Definition.ToString(indented: true));
+        jsonWriter.WriteStringValue(operation.Definition.ToString(indented: false));
 
         jsonWriter.WritePropertyName("id");
         jsonWriter.WriteStringValue(operation.Id);
@@ -235,6 +251,151 @@ public sealed class JsonOperationPlanFormatter(JsonWriterOptions? options = null
         jsonWriter.WriteEndObject();
     }
 
+    private static void WritePolicies(
+        JsonWriter jsonWriter,
+        OperationPlan plan)
+    {
+        if (plan.Policies.IsEmpty)
+        {
+            return;
+        }
+
+        var policies = plan.Policies;
+
+        jsonWriter.WritePropertyName("policies");
+        jsonWriter.WriteStartObject();
+
+        jsonWriter.WritePropertyName("descriptors");
+        jsonWriter.WriteStartArray();
+
+        foreach (var descriptor in policies.Descriptors)
+        {
+            WritePolicyDescriptor(jsonWriter, plan, descriptor);
+        }
+
+        jsonWriter.WriteEndArray();
+
+        jsonWriter.WritePropertyName("variables");
+        jsonWriter.WriteStartArray();
+
+        foreach (var variable in policies.Variables)
+        {
+            WritePolicyVariable(jsonWriter, plan, variable);
+        }
+
+        jsonWriter.WriteEndArray();
+
+        jsonWriter.WriteEndObject();
+    }
+
+    private static void WritePolicyDescriptor(
+        JsonWriter jsonWriter,
+        OperationPlan plan,
+        PolicyDescriptor descriptor)
+    {
+        jsonWriter.WriteStartObject();
+
+        jsonWriter.WritePropertyName("directiveName");
+        jsonWriter.WriteStringValue(descriptor.DirectiveName);
+
+        if (descriptor.PolicyName is not null)
+        {
+            jsonWriter.WritePropertyName("policyName");
+            jsonWriter.WriteStringValue(descriptor.PolicyName);
+        }
+
+        if (!descriptor.Scopes.IsEmpty)
+        {
+            jsonWriter.WritePropertyName("scopes");
+            jsonWriter.WriteStartArray();
+
+            foreach (var group in descriptor.Scopes)
+            {
+                jsonWriter.WriteStartArray();
+
+                foreach (var scope in group)
+                {
+                    jsonWriter.WriteStringValue(scope);
+                }
+
+                jsonWriter.WriteEndArray();
+            }
+
+            jsonWriter.WriteEndArray();
+        }
+
+        if (descriptor.Selection is not Selection selection)
+        {
+            throw ThrowHelper.PolicyPlanSelectionNotInPlan();
+        }
+
+        jsonWriter.WritePropertyName("selection");
+        WriteSelectionReference(jsonWriter, plan, selection);
+
+        jsonWriter.WriteEndObject();
+    }
+
+    private static void WritePolicyVariable(
+        JsonWriter jsonWriter,
+        OperationPlan plan,
+        PolicyVariable variable)
+    {
+        jsonWriter.WriteStartObject();
+
+        jsonWriter.WritePropertyName("name");
+        jsonWriter.WriteStringValue(variable.Name);
+
+        if (!variable.Selections.IsEmpty)
+        {
+            jsonWriter.WritePropertyName("selections");
+            jsonWriter.WriteStartArray();
+
+            foreach (var selection in variable.Selections)
+            {
+                WriteSelectionReference(jsonWriter, plan, selection);
+            }
+
+            jsonWriter.WriteEndArray();
+        }
+
+        if (!variable.Operands.IsEmpty)
+        {
+            jsonWriter.WritePropertyName("operands");
+            jsonWriter.WriteStartArray();
+
+            foreach (var operand in variable.Operands)
+            {
+                jsonWriter.WriteStringValue(operand.Name);
+            }
+
+            jsonWriter.WriteEndArray();
+        }
+
+        jsonWriter.WriteEndObject();
+    }
+
+    // A selection is referenced by the path of response names and type conditions to it within its operation.
+    private static void WriteSelectionReference(
+        JsonWriter jsonWriter,
+        OperationPlan plan,
+        Selection selection)
+    {
+        jsonWriter.WriteStartObject();
+
+        var operation = selection.DeclaringSelectionSet.DeclaringOperation;
+
+        if (!ReferenceEquals(operation, plan.Operation))
+        {
+            jsonWriter.WritePropertyName("incrementalPlan");
+            jsonWriter.WriteNumberValue(GetIncrementalPlanIndex(plan, operation));
+        }
+
+        jsonWriter.WritePropertyName("path");
+        jsonWriter.WriteStringValue(GetSelectionPath(selection).ToString());
+
+        jsonWriter.WriteEndObject();
+    }
+
     private static void WriteIncrementalPlans(
         JsonWriter jsonWriter,
         ImmutableArray<IncrementalPlan> incrementalPlans)
@@ -319,7 +480,46 @@ public sealed class JsonOperationPlanFormatter(JsonWriterOptions? options = null
         }
 
         jsonWriter.WritePropertyName("selectionMap");
-        jsonWriter.WriteStringValue(requirement.Map.ToString());
+        jsonWriter.WriteStringValue(FormatSelectionMap(requirement.Map));
+
+        if (!requirement.ContextRoots.IsDefaultOrEmpty)
+        {
+            jsonWriter.WritePropertyName("contextRoots");
+            jsonWriter.WriteStartArray();
+
+            foreach (var contextRoot in requirement.ContextRoots)
+            {
+                WriteContextRoot(jsonWriter, contextRoot);
+            }
+
+            jsonWriter.WriteEndArray();
+        }
+
+        jsonWriter.WriteEndObject();
+    }
+
+    private static void WriteContextRoot(JsonWriter jsonWriter, RequirementContextRoot contextRoot)
+    {
+        jsonWriter.WriteStartObject();
+
+        jsonWriter.WritePropertyName("name");
+        jsonWriter.WriteStringValue(contextRoot.Name);
+
+        jsonWriter.WritePropertyName("path");
+        jsonWriter.WriteStringValue(contextRoot.Path.ToString());
+
+        if (!contextRoot.TypeNames.IsDefaultOrEmpty)
+        {
+            jsonWriter.WritePropertyName("types");
+            jsonWriter.WriteStartArray();
+
+            foreach (var typeName in contextRoot.TypeNames)
+            {
+                jsonWriter.WriteStringValue(typeName);
+            }
+
+            jsonWriter.WriteEndArray();
+        }
 
         jsonWriter.WriteEndObject();
     }
@@ -411,15 +611,14 @@ public sealed class JsonOperationPlanFormatter(JsonWriterOptions? options = null
             jsonWriter.WriteBooleanValue(true);
         }
 
-        if (node.Dependencies.Length > 0 || node.ParentDependencies.Length > 0)
+        if (node.Dependencies.Length > 0
+            || node.OptionalDependencies.Length > 0
+            || node.ParentDependencies.Length > 0)
         {
             jsonWriter.WritePropertyName("dependencies");
             jsonWriter.WriteStartArray();
 
-            foreach (var dependency in node.Dependencies)
-            {
-                jsonWriter.WriteNumberValue(dependency.Id);
-            }
+            WriteDependencyIds(jsonWriter, node.Dependencies, node.OptionalDependencies);
 
             foreach (var parentStepId in node.ParentDependencies)
             {
@@ -512,15 +711,14 @@ public sealed class JsonOperationPlanFormatter(JsonWriterOptions? options = null
 
         jsonWriter.WriteEndObject();
 
-        if (node.Dependencies.Length > 0 || node.ParentDependencies.Length > 0)
+        if (node.Dependencies.Length > 0
+            || node.OptionalDependencies.Length > 0
+            || node.ParentDependencies.Length > 0)
         {
             jsonWriter.WritePropertyName("dependencies");
             jsonWriter.WriteStartArray();
 
-            foreach (var dependency in node.Dependencies)
-            {
-                jsonWriter.WriteNumberValue(dependency.Id);
-            }
+            WriteDependencyIds(jsonWriter, node.Dependencies, node.OptionalDependencies);
 
             foreach (var parentStepId in node.ParentDependencies)
             {
@@ -533,6 +731,30 @@ public sealed class JsonOperationPlanFormatter(JsonWriterOptions? options = null
         TryWriteNodeTrace(jsonWriter, operation, trace);
 
         jsonWriter.WriteEndObject();
+    }
+
+    // Optional dependencies are written with the required ones, ordered by id, because the
+    // parser infers which of them are optional.
+    private static void WriteDependencyIds(
+        JsonWriter jsonWriter,
+        ReadOnlySpan<IOperationPlanNode> dependencies,
+        ReadOnlySpan<IOperationPlanNode> optionalDependencies)
+    {
+        var i = 0;
+        var j = 0;
+
+        while (i < dependencies.Length || j < optionalDependencies.Length)
+        {
+            if (j == optionalDependencies.Length
+                || (i < dependencies.Length && dependencies[i].Id < optionalDependencies[j].Id))
+            {
+                jsonWriter.WriteNumberValue(dependencies[i++].Id);
+            }
+            else
+            {
+                jsonWriter.WriteNumberValue(optionalDependencies[j++].Id);
+            }
+        }
     }
 
     private static void WriteParentDependency(JsonWriter jsonWriter, int parentStepId)
@@ -636,7 +858,7 @@ public sealed class JsonOperationPlanFormatter(JsonWriterOptions? options = null
             jsonWriter.WriteEndArray();
         }
 
-        WriteConditions(jsonWriter, operationDef.Conditions);
+        WriteConditions(jsonWriter, operationDef.Conditions, operationDef.ConditionAlternatives);
 
         if (operationDef.ForwardedVariables.Length > 0)
         {
@@ -657,15 +879,14 @@ public sealed class JsonOperationPlanFormatter(JsonWriterOptions? options = null
             jsonWriter.WriteBooleanValue(true);
         }
 
-        if (operationDef.Dependencies.Length > 0 || operationDef.ParentDependencies.Length > 0)
+        if (operationDef.Dependencies.Length > 0
+            || operationDef.OptionalDependencies.Length > 0
+            || operationDef.ParentDependencies.Length > 0)
         {
             jsonWriter.WritePropertyName("dependencies");
             jsonWriter.WriteStartArray();
 
-            foreach (var dependency in operationDef.Dependencies)
-            {
-                jsonWriter.WriteNumberValue(dependency.Id);
-            }
+            WriteDependencyIds(jsonWriter, operationDef.Dependencies, operationDef.OptionalDependencies);
 
             foreach (var parentStepId in operationDef.ParentDependencies)
             {
@@ -754,7 +975,7 @@ public sealed class JsonOperationPlanFormatter(JsonWriterOptions? options = null
             jsonWriter.WriteEndArray();
         }
 
-        WriteConditions(jsonWriter, operationDef.Conditions);
+        WriteConditions(jsonWriter, operationDef.Conditions, operationDef.ConditionAlternatives);
 
         if (operationDef.ForwardedVariables.Length > 0)
         {
@@ -775,15 +996,14 @@ public sealed class JsonOperationPlanFormatter(JsonWriterOptions? options = null
             jsonWriter.WriteBooleanValue(true);
         }
 
-        if (operationDef.Dependencies.Length > 0 || operationDef.ParentDependencies.Length > 0)
+        if (operationDef.Dependencies.Length > 0
+            || operationDef.OptionalDependencies.Length > 0
+            || operationDef.ParentDependencies.Length > 0)
         {
             jsonWriter.WritePropertyName("dependencies");
             jsonWriter.WriteStartArray();
 
-            foreach (var dependency in operationDef.Dependencies)
-            {
-                jsonWriter.WriteNumberValue(dependency.Id);
-            }
+            WriteDependencyIds(jsonWriter, operationDef.Dependencies, operationDef.OptionalDependencies);
 
             foreach (var parentStepId in operationDef.ParentDependencies)
             {
@@ -848,7 +1068,7 @@ public sealed class JsonOperationPlanFormatter(JsonWriterOptions? options = null
             jsonWriter.WriteBooleanValue(true);
         }
 
-        WriteDependencies(jsonWriter, node.Dependencies, node.ParentDependencies);
+        WriteDependencies(jsonWriter, node.Dependencies, node.OptionalDependencies, node.ParentDependencies);
         TryWriteNodeTrace(jsonWriter, operation, trace);
 
         jsonWriter.WriteEndObject();
@@ -881,7 +1101,7 @@ public sealed class JsonOperationPlanFormatter(JsonWriterOptions? options = null
         JsonWriter jsonWriter,
         Operation operation,
         ApolloOperationBatchExecutionNode batchNode,
-        SingleOperationDefinition operationDef,
+        OperationDefinition operationDef,
         ApolloEntityLookup lookup,
         ExecutionNodeTrace? trace)
     {
@@ -913,17 +1133,31 @@ public sealed class JsonOperationPlanFormatter(JsonWriterOptions? options = null
             jsonWriter.WriteStringValue(operationDef.Source.ToString());
         }
 
-        if (!operationDef.Target.IsRoot)
+        switch (operationDef)
         {
-            jsonWriter.WritePropertyName("target");
-            jsonWriter.WriteStringValue(operationDef.Target.ToString());
+            case SingleOperationDefinition { Target.IsRoot: false } single:
+                jsonWriter.WritePropertyName("target");
+                jsonWriter.WriteStringValue(single.Target.ToString());
+                break;
+
+            case BatchOperationDefinition batch:
+                jsonWriter.WritePropertyName("targets");
+                jsonWriter.WriteStartArray();
+
+                foreach (var target in batch.Targets)
+                {
+                    jsonWriter.WriteStringValue(target.ToString());
+                }
+
+                jsonWriter.WriteEndArray();
+                break;
         }
 
         jsonWriter.WritePropertyName("batchingGroupId");
         jsonWriter.WriteNumberValue(batchNode.Id);
 
         WriteRequirements(jsonWriter, operationDef.Requirements);
-        WriteConditions(jsonWriter, operationDef.Conditions);
+        WriteConditions(jsonWriter, operationDef.Conditions, operationDef.ConditionAlternatives);
         WriteForwardedVariables(jsonWriter, operationDef.ForwardedVariables);
 
         if (operationDef.RequiresFileUpload)
@@ -932,7 +1166,11 @@ public sealed class JsonOperationPlanFormatter(JsonWriterOptions? options = null
             jsonWriter.WriteBooleanValue(true);
         }
 
-        WriteDependencies(jsonWriter, operationDef.Dependencies, operationDef.ParentDependencies);
+        WriteDependencies(
+            jsonWriter,
+            operationDef.Dependencies,
+            operationDef.OptionalDependencies,
+            operationDef.ParentDependencies);
         TryWriteNodeTrace(jsonWriter, operation, trace);
 
         jsonWriter.WriteEndObject();
@@ -1018,9 +1256,10 @@ public sealed class JsonOperationPlanFormatter(JsonWriterOptions? options = null
     private static void WriteDependencies(
         JsonWriter jsonWriter,
         ReadOnlySpan<IOperationPlanNode> dependencies,
+        ReadOnlySpan<IOperationPlanNode> optionalDependencies,
         ReadOnlySpan<int> parentDependencies)
     {
-        if (dependencies.Length == 0 && parentDependencies.Length == 0)
+        if (dependencies.Length == 0 && optionalDependencies.Length == 0 && parentDependencies.Length == 0)
         {
             return;
         }
@@ -1028,10 +1267,7 @@ public sealed class JsonOperationPlanFormatter(JsonWriterOptions? options = null
         jsonWriter.WritePropertyName("dependencies");
         jsonWriter.WriteStartArray();
 
-        foreach (var dependency in dependencies)
-        {
-            jsonWriter.WriteNumberValue(dependency.Id);
-        }
+        WriteDependencyIds(jsonWriter, dependencies, optionalDependencies);
 
         foreach (var parentStepId in parentDependencies)
         {
@@ -1041,28 +1277,51 @@ public sealed class JsonOperationPlanFormatter(JsonWriterOptions? options = null
         jsonWriter.WriteEndArray();
     }
 
-    private static void WriteConditions(JsonWriter jsonWriter, ReadOnlySpan<ExecutionNodeCondition> conditions)
+    private static void WriteConditions(
+        JsonWriter jsonWriter,
+        ReadOnlySpan<ExecutionNodeCondition> conditions,
+        ReadOnlySpan<ExecutionNodeCondition[]> conditionAlternatives)
     {
         if (conditions.Length > 0)
         {
             jsonWriter.WritePropertyName("conditions");
+            WriteConditionArray(jsonWriter, conditions);
+        }
+
+        if (conditionAlternatives.Length > 0)
+        {
+            jsonWriter.WritePropertyName("conditionAlternatives");
             jsonWriter.WriteStartArray();
 
-            foreach (var condition in conditions)
+            foreach (var alternative in conditionAlternatives)
             {
-                jsonWriter.WriteStartObject();
-
-                jsonWriter.WritePropertyName("variable");
-                jsonWriter.WriteStringValue("$" + condition.VariableName);
-
-                jsonWriter.WritePropertyName("passingValue");
-                jsonWriter.WriteBooleanValue(condition.PassingValue);
-
-                jsonWriter.WriteEndObject();
+                WriteConditionArray(jsonWriter, alternative);
             }
 
             jsonWriter.WriteEndArray();
         }
+    }
+
+    private static void WriteConditionArray(
+        JsonWriter jsonWriter,
+        ReadOnlySpan<ExecutionNodeCondition> conditions)
+    {
+        jsonWriter.WriteStartArray();
+
+        foreach (var condition in conditions)
+        {
+            jsonWriter.WriteStartObject();
+
+            jsonWriter.WritePropertyName("variable");
+            jsonWriter.WriteStringValue("$" + condition.VariableName);
+
+            jsonWriter.WritePropertyName("passingValue");
+            jsonWriter.WriteBooleanValue(condition.PassingValue);
+
+            jsonWriter.WriteEndObject();
+        }
+
+        jsonWriter.WriteEndArray();
     }
 
     private static void WriteIntrospectionNode(
@@ -1195,26 +1454,5 @@ public sealed class JsonOperationPlanFormatter(JsonWriterOptions? options = null
     }
 
     private static void TryWriteConditions(JsonWriter jsonWriter, ExecutionNode node)
-    {
-        if (node.Conditions.Length > 0)
-        {
-            jsonWriter.WritePropertyName("conditions");
-            jsonWriter.WriteStartArray();
-
-            foreach (var condition in node.Conditions)
-            {
-                jsonWriter.WriteStartObject();
-
-                jsonWriter.WritePropertyName("variable");
-                jsonWriter.WriteStringValue("$" + condition.VariableName);
-
-                jsonWriter.WritePropertyName("passingValue");
-                jsonWriter.WriteBooleanValue(condition.PassingValue);
-
-                jsonWriter.WriteEndObject();
-            }
-
-            jsonWriter.WriteEndArray();
-        }
-    }
+        => WriteConditions(jsonWriter, node.Conditions, node.ConditionAlternatives);
 }

@@ -129,7 +129,8 @@ internal static class InternalServiceCollectionExtensions
         services.RemoveAll<IDataLoaderScope>();
         services.TryAddSingleton<DataLoaderScopeHolder>();
         services.TryAddScoped<IDataLoaderScopeFactory, ExecutionDataLoaderScopeFactory>();
-        services.TryAddScoped(sp => sp.GetRequiredService<DataLoaderScopeHolder>().GetOrCreateScope(sp));
+        services.TryAddScoped<IDataLoaderScope>(
+            sp => sp.GetRequiredService<DataLoaderScopeHolder>().GetOrCreateScope(sp));
         return services;
     }
 
@@ -176,6 +177,13 @@ internal static class InternalServiceCollectionExtensions
             if (!obj.IsInitialized)
             {
                 return true;
+            }
+
+            // a context with outstanding tasks must stay untouched, because those tasks still
+            // use it. It is discarded instead of reused.
+            if (obj.HasOutstandingTasks)
+            {
+                return false;
             }
 
             if (obj.IsSharedScheduler)

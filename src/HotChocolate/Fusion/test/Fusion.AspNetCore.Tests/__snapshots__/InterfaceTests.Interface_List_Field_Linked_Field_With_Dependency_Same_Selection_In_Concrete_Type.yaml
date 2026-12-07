@@ -22,20 +22,20 @@ response:
         "authorables": [
           {
             "author": {
-              "id": "QXV0aG9yOjQ=",
-              "displayName": "Author: QXV0aG9yOjQ="
+              "id": "QXV0aG9yOjMzOTcxMTU2Nzk=",
+              "displayName": "Author: QXV0aG9yOjMzOTcxMTU2Nzk="
             }
           },
           {
             "author": {
-              "id": "QXV0aG9yOjU=",
-              "displayName": "Author: QXV0aG9yOjU="
+              "id": "QXV0aG9yOjQwNTczMTc0ODk=",
+              "displayName": "Author: QXV0aG9yOjQwNTczMTc0ODk="
             }
           },
           {
             "author": {
-              "id": "QXV0aG9yOjY=",
-              "displayName": "Author: QXV0aG9yOjY="
+              "id": "QXV0aG9yOjg2NzQ0NjAxOQ==",
+              "displayName": "Author: QXV0aG9yOjg2NzQ0NjAxOQ=="
             }
           }
         ]
@@ -93,19 +93,19 @@ sourceSchemas:
                     {
                       "__typename": "Discussion",
                       "author": {
-                        "id": "QXV0aG9yOjQ="
+                        "id": "QXV0aG9yOjMzOTcxMTU2Nzk="
                       }
                     },
                     {
                       "__typename": "Comment",
                       "author": {
-                        "id": "QXV0aG9yOjU="
+                        "id": "QXV0aG9yOjQwNTczMTc0ODk="
                       }
                     },
                     {
                       "__typename": "Discussion",
                       "author": {
-                        "id": "QXV0aG9yOjY="
+                        "id": "QXV0aG9yOjg2NzQ0NjAxOQ=="
                       }
                     }
                   ]
@@ -137,13 +137,13 @@ sourceSchemas:
           variables: |
             [
               {
-                "__fusion_1_id": "QXV0aG9yOjQ="
+                "__fusion_1_id": "QXV0aG9yOjMzOTcxMTU2Nzk="
               },
               {
-                "__fusion_1_id": "QXV0aG9yOjY="
+                "__fusion_1_id": "QXV0aG9yOjg2NzQ0NjAxOQ=="
               },
               {
-                "__fusion_1_id": "QXV0aG9yOjU="
+                "__fusion_1_id": "QXV0aG9yOjQwNTczMTc0ODk="
               }
             ]
         response:
@@ -153,7 +153,7 @@ sourceSchemas:
               {
                 "data": {
                   "authorById": {
-                    "displayName": "Author: QXV0aG9yOjQ="
+                    "displayName": "Author: QXV0aG9yOjMzOTcxMTU2Nzk="
                   }
                 }
               }
@@ -161,7 +161,7 @@ sourceSchemas:
               {
                 "data": {
                   "authorById": {
-                    "displayName": "Author: QXV0aG9yOjY="
+                    "displayName": "Author: QXV0aG9yOjg2NzQ0NjAxOQ=="
                   }
                 }
               }
@@ -169,11 +169,12 @@ sourceSchemas:
               {
                 "data": {
                   "authorById": {
-                    "displayName": "Author: QXV0aG9yOjU="
+                    "displayName": "Author: QXV0aG9yOjQwNTczMTc0ODk="
                   }
                 }
               }
 operationPlan:
+  id: a4ceeb20579cc38a9a1fcf8f331d6e8b4c9fd16616c2938493d9d5182a25ca4c
   operation:
     - document: |
         query testQuery {
@@ -194,36 +195,56 @@ operationPlan:
           }
         }
       name: testQuery
+      kind: Query
+      id: a06a8722ce4aa13cd6bfb2561bb579a0
       hash: 61febe16f0582ccc926bb3b563c81d80
-      searchSpace: 1
-      expandedNodes: 2
+      shortHash: 61febe16
+  searchSpace: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation
       schema: A
-      operation: |
-        query testQuery_61febe16_1 {
-          authorables {
-            __typename
-            author {
-              id
-            }
-            ... on Discussion {
+      operation:
+        name: testQuery_61febe16_1
+        kind: Query
+        document: |
+          query testQuery_61febe16_1 {
+            authorables {
+              __typename
               author {
                 id
               }
+              ... on Discussion {
+                author {
+                  id
+                }
+              }
             }
           }
-        }
+        hash: af3e046d1a04250decab88d0a161a3b08106e5ee311a0a207e8dc29afe137973
+        shortHash: af3e046d
+        xxHash: 17133700440462796720
+      resultSelectionSet: >-
+        { authorables }
     - id: 2
       type: OperationBatch
       schema: B
-      operation: |
-        query testQuery_61febe16_2($__fusion_1_id: ID!) {
-          authorById(id: $__fusion_1_id) {
-            displayName
+      operation:
+        name: testQuery_61febe16_2
+        kind: Query
+        document: |
+          query testQuery_61febe16_2($__fusion_1_id: ID!) {
+            authorById(id: $__fusion_1_id) {
+              displayName
+            }
           }
-        }
+        hash: 072748b160513b32f31cdfcf497d381152ffc0f408114beb1dead11894bc5ae2
+        shortHash: 072748b1
+        xxHash: 15016401230244682098
+      lookupTypeName: Author
+      resultSelectionSet: >-
+        { displayName }
       source: $.authorById
       targets:
         - $.authorables<Discussion>.author
@@ -231,6 +252,8 @@ operationPlan:
       batchingGroupId: 4
       requirements:
         - name: __fusion_1_id
+          type: ID!
+          path: $.authorables<Discussion>.author
           selectionMap: >-
             id
       dependencies:

@@ -68,6 +68,7 @@
     <Project Path="HotChocolate/Core/src/Types.Validation/HotChocolate.Types.Validation.csproj" />
     <Project Path="HotChocolate/Core/src/Types/HotChocolate.Types.csproj" />
     <Project Path="HotChocolate/Core/src/Validation/HotChocolate.Validation.csproj" />
+    <Project Path="HotChocolate/CostAnalysis/src/CostAnalysis.Core/HotChocolate.CostAnalysis.Core.csproj" />
     <Project Path="HotChocolate/CostAnalysis/src/CostAnalysis/HotChocolate.CostAnalysis.csproj" />
     <Project Path="HotChocolate/Data/src/Data/HotChocolate.Data.csproj" />
     <Project Path="HotChocolate/Data/src/EntityFramework/HotChocolate.Data.EntityFramework.csproj" />
@@ -124,7 +125,9 @@
     <Project Path="Mocha/src/Mocha.Hosting/Mocha.Hosting.csproj" />
     <Project Path="Mocha/src/Mocha.Inbox/Mocha.Inbox.csproj" />
     <Project Path="Mocha/src/Mocha.Mediator.Abstractions/Mocha.Mediator.Abstractions.csproj" />
+    <Project Path="Mocha/src/Mocha.Mediator.OpenTelemetry/Mocha.Mediator.OpenTelemetry.csproj" />
     <Project Path="Mocha/src/Mocha.Mediator/Mocha.Mediator.csproj" />
+    <Project Path="Mocha/src/Mocha.OpenTelemetry/Mocha.OpenTelemetry.csproj" />
     <Project Path="Mocha/src/Mocha.Outbox/Mocha.Outbox.csproj" />
     <Project Path="Mocha/src/Mocha.Threading/Mocha.Threading.csproj" />
     <Project Path="Mocha/src/Mocha.Transport.AzureServiceBus/Mocha.Transport.AzureServiceBus.csproj" />

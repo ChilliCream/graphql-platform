@@ -13,6 +13,31 @@ namespace HotChocolate.Fusion.Diagnostics;
 public interface IFusionExecutionDiagnosticEvents : ICoreExecutionDiagnosticEvents
 {
     /// <summary>
+    /// Called while the operation cost is analyzed.
+    /// </summary>
+    /// <param name="context">
+    /// The GraphQL request context.
+    /// </param>
+    /// <returns>
+    /// A scope that is disposed when cost analysis is complete.
+    /// </returns>
+    IDisposable AnalyzeOperationCost(RequestContext context);
+
+    /// <summary>
+    /// Reports an evaluated operation cost within the analysis scope.
+    /// </summary>
+    /// <param name="context">
+    /// The GraphQL request context.
+    /// </param>
+    /// <param name="fieldCost">
+    /// The evaluated field cost.
+    /// </param>
+    /// <param name="typeCost">
+    /// The evaluated type cost.
+    /// </param>
+    void OperationCost(RequestContext context, double fieldCost, double typeCost);
+
+    /// <summary>
     /// Called when the operation is being planned.
     /// </summary>
     /// <param name="context">
@@ -411,4 +436,16 @@ public interface IFusionExecutionDiagnosticEvents : ICoreExecutionDiagnosticEven
         ExecutionNode node,
         string schemaName,
         ulong subscriptionId);
+
+    /// <summary>
+    /// Called when the executor for a new configuration could not be activated and the previous executor stays
+    /// active.
+    /// </summary>
+    /// <param name="schemaName">
+    /// The name of the schema.
+    /// </param>
+    /// <param name="exception">
+    /// The exception that rejected the configuration.
+    /// </param>
+    void ExecutorUpdateFailed(string schemaName, Exception exception);
 }

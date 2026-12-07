@@ -49,8 +49,9 @@ public interface IDispatchEndpoint : IEndpoint
 /// </remarks>
 public abstract class DispatchEndpoint : IDispatchEndpoint
 {
-    private TaskCompletionSource<bool> _completed;
+    private TaskCompletionSource<bool>? _completed;
     private DispatchDelegate _pipeline;
+    private TimeProvider _timeProvider = null!;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DispatchEndpoint"/> class bound to
@@ -64,9 +65,10 @@ public abstract class DispatchEndpoint : IDispatchEndpoint
     protected DispatchEndpoint(MessagingTransport transport)
     {
         _completed = new TaskCompletionSource<bool>();
+        var completed = _completed.Task;
         _pipeline = async context =>
         {
-            await _completed.Task;
+            await completed.WaitAsync(context.CancellationToken);
             await Volatile.Read(ref _pipeline!)(context);
         };
         Transport = transport;
@@ -159,7 +161,8 @@ public abstract class DispatchEndpoint : IDispatchEndpoint
     /// </summary>
     /// <remarks>
     /// If <see cref="Complete"/> has not yet been called, the call will asynchronously wait
-    /// until the pipeline is compiled and then execute the dispatch.
+    /// until the pipeline is compiled and then execute the dispatch. The wait ends with an
+    /// <see cref="OperationCanceledException"/> when the context's cancellation token is cancelled.
     /// </remarks>
     /// <param name="context">The dispatch context containing the message, headers, and routing information.</param>
     /// <returns>A <see cref="ValueTask"/> that completes when the message has been dispatched.</returns>
@@ -192,6 +195,7 @@ public abstract class DispatchEndpoint : IDispatchEndpoint
     public void Complete(IMessagingConfigurationContext context)
     {
         OnComplete(context, Configuration);
+        _timeProvider = context.Services.GetTimeProvider();
 
         var pipeline = MiddlewareCompiler.CompileDispatch(
             new DispatchMiddlewareFactoryContext
@@ -200,15 +204,15 @@ public abstract class DispatchEndpoint : IDispatchEndpoint
                 Endpoint = this,
                 Transport = Transport
             },
-            DispatchAsync,
+            DispatchTerminalAsync,
             [Transport.GetDispatchMiddlewares(), Configuration.DispatchMiddlewares],
             [Transport.GetDispatchPipelineModifiers(), Configuration.DispatchPipelineModifiers]);
 
         Volatile.Write(ref _pipeline, pipeline);
 
         Configuration = null!;
-        _completed.SetResult(true);
-        _completed = null!;
+        _completed!.SetResult(true);
+        _completed = null;
         IsCompleted = true;
         Address ??= new UriBuilder { Scheme = Transport.Schema, Path = Name }.Uri;
 
@@ -242,13 +246,32 @@ public abstract class DispatchEndpoint : IDispatchEndpoint
     /// message to the destination.
     /// </summary>
     /// <remarks>
-    /// This method is called as the terminal delegate of the compiled dispatch pipeline, after
-    /// all middleware has executed. Transport implementations should serialize and transmit
-    /// the message here.
+    /// This method is called after all dispatch middleware has executed, unless a
+    /// <see cref="DispatchTargetFeature"/> target replaces the send, and when a stored message is
+    /// delivered. Transport implementations should serialize and transmit the message here.
     /// </remarks>
     /// <param name="context">The dispatch context containing the fully prepared message.</param>
     /// <returns>A <see cref="ValueTask"/> that completes when the transport-level send is finished.</returns>
     protected abstract ValueTask DispatchAsync(IDispatchContext context);
+
+    private ValueTask DispatchTerminalAsync(IDispatchContext context)
+    {
+        if (context.Features.Get<DispatchTargetFeature>()?.Target is { } target)
+        {
+            return target(context);
+        }
+
+        return DispatchInternalAsync(context);
+    }
+
+    internal ValueTask DispatchInternalAsync(IDispatchContext context)
+    {
+        var sentAt = context.SentAt ?? context.Envelope?.SentAt ?? _timeProvider.GetUtcNow();
+        context.SentAt = sentAt;
+        context.Envelope?.SetSentAt(sentAt);
+
+        return DispatchAsync(context);
+    }
 
     // TODO complete lifecyle
     private void AssertUninitialized()

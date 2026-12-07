@@ -12,10 +12,14 @@ namespace ChilliCream.Nitro.CommandLine.Services.Sessions;
 internal class SessionService : ISessionService
 {
     private readonly IConfigurationService _configurationService;
+    private readonly IBrowserLauncher _browserLauncher;
 
-    public SessionService(IConfigurationService configurationService)
+    public SessionService(
+        IConfigurationService configurationService,
+        IBrowserLauncher browserLauncher)
     {
         _configurationService = configurationService;
+        _browserLauncher = browserLauncher;
     }
 
     public Session? Session { get; private set; }
@@ -42,7 +46,7 @@ internal class SessionService : ISessionService
         }
         catch
         {
-            // even if the logout fails, we need to clear the session
+            // The stored session reset is attempted even when remote logout fails.
         }
 
         await _configurationService.ResetAsync<Session>(cancellationToken);
@@ -97,7 +101,7 @@ internal class SessionService : ISessionService
                     x.Authority = $"https://{authority}";
                 }
             })
-            .SetupBrowser(onAuthorizationUrl);
+            .SetupBrowser(_browserLauncher, onAuthorizationUrl);
 
         var result = await client.LoginAsync(new LoginRequest(), cancellationToken);
 
@@ -128,7 +132,7 @@ internal class SessionService : ISessionService
         }
         catch
         {
-            // If the refresh token fails, we need to clear the session
+            // A refresh exception leaves result null; the check below clears the session tokens.
         }
 
         if (result is not { IsError: false })
@@ -172,8 +176,7 @@ internal class SessionService : ISessionService
 }
 
 /// <summary>
-/// This client allows to challenge a different IDP when there was a redirect on the authorize
-/// endpoint
+/// Processes the authorization response using its issuer as the authority.
 /// </summary>
 file sealed class DynamicAuthorityOidcClient : OidcClient
 {
@@ -199,10 +202,11 @@ file static class LocalExtensions
 {
     public static OidcClient SetupBrowser(
         this OidcClient client,
+        IBrowserLauncher browserLauncher,
         Action<string, bool> onAuthorizationUrl)
     {
-        var browser = new SystemBrowser(onAuthorizationUrl);
-        client.Options.RedirectUri = $"{browser.Host}/signin-redirect";
+        var browser = new SystemBrowser(client.Options.Authority, browserLauncher, onAuthorizationUrl);
+        client.Options.RedirectUri = browser.RedirectUri;
         client.Options.Browser = browser;
         return client;
     }

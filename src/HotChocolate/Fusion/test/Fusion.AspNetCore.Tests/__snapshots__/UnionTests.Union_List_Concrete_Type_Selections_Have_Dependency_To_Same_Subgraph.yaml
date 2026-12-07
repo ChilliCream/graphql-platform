@@ -22,17 +22,17 @@ response:
         "posts": [
           {
             "product": {
-              "subgraph2": "Product: UHJvZHVjdDo0"
+              "subgraph2": "Product: UHJvZHVjdDoxNTQ5MzgwMzU2"
             }
           },
           {
             "author": {
-              "subgraph2": "Author: QXV0aG9yOjU="
+              "subgraph2": "Author: QXV0aG9yOjQwMjk5OTI1NTU="
             }
           },
           {
             "product": {
-              "subgraph2": "Product: UHJvZHVjdDo2"
+              "subgraph2": "Product: UHJvZHVjdDo0MDM1NDE3Mzc3"
             }
           }
         ]
@@ -96,19 +96,19 @@ sourceSchemas:
                     {
                       "__typename": "Photo",
                       "product": {
-                        "id": "UHJvZHVjdDo0"
+                        "id": "UHJvZHVjdDoxNTQ5MzgwMzU2"
                       }
                     },
                     {
                       "__typename": "Discussion",
                       "author": {
-                        "id": "QXV0aG9yOjU="
+                        "id": "QXV0aG9yOjQwMjk5OTI1NTU="
                       }
                     },
                     {
                       "__typename": "Photo",
                       "product": {
-                        "id": "UHJvZHVjdDo2"
+                        "id": "UHJvZHVjdDo0MDM1NDE3Mzc3"
                       }
                     }
                   ]
@@ -147,7 +147,7 @@ sourceSchemas:
                 }
               variables: |
                 {
-                  "__fusion_1_id": "QXV0aG9yOjU="
+                  "__fusion_1_id": "QXV0aG9yOjQwMjk5OTI1NTU="
                 }
             - document: |
                 query testQuery_5f4670e8_3($__fusion_2_id: ID!) {
@@ -158,10 +158,10 @@ sourceSchemas:
               variables: |
                 [
                   {
-                    "__fusion_2_id": "UHJvZHVjdDo0"
+                    "__fusion_2_id": "UHJvZHVjdDoxNTQ5MzgwMzU2"
                   },
                   {
-                    "__fusion_2_id": "UHJvZHVjdDo2"
+                    "__fusion_2_id": "UHJvZHVjdDo0MDM1NDE3Mzc3"
                   }
                 ]
         response:
@@ -170,28 +170,29 @@ sourceSchemas:
             - |
               {
                 "data": {
-                  "productById": {
-                    "subgraph2": "Product: UHJvZHVjdDo0"
-                  }
-                }
-              }
-            - |
-              {
-                "data": {
-                  "productById": {
-                    "subgraph2": "Product: UHJvZHVjdDo2"
-                  }
-                }
-              }
-            - |
-              {
-                "data": {
                   "authorById": {
-                    "subgraph2": "Author: QXV0aG9yOjU="
+                    "subgraph2": "Author: QXV0aG9yOjQwMjk5OTI1NTU="
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "productById": {
+                    "subgraph2": "Product: UHJvZHVjdDoxNTQ5MzgwMzU2"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "productById": {
+                    "subgraph2": "Product: UHJvZHVjdDo0MDM1NDE3Mzc3"
                   }
                 }
               }
 operationPlan:
+  id: 691ed1bb6ac81c21e4068a6d274f78af3a4eca07df6fbdc7f0b2d3298fd94f73
   operation:
     - document: |
         query testQuery {
@@ -212,43 +213,65 @@ operationPlan:
           }
         }
       name: testQuery
+      kind: Query
+      id: 1f06cc34eb5197ce45d3d5bb681a2e6b
       hash: 5f4670e8910662aebec5f35dcb7ea523
-      searchSpace: 1
-      expandedNodes: 2
+      shortHash: 5f4670e8
+  searchSpace: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation
       schema: A
-      operation: |
-        query testQuery_5f4670e8_1 {
-          posts {
-            __typename
-            ... on Photo {
-              product {
-                id
+      operation:
+        name: testQuery_5f4670e8_1
+        kind: Query
+        document: |
+          query testQuery_5f4670e8_1 {
+            posts {
+              __typename
+              ... on Photo {
+                product {
+                  id
+                }
               }
-            }
-            ... on Discussion {
-              author {
-                id
+              ... on Discussion {
+                author {
+                  id
+                }
               }
             }
           }
-        }
+        hash: 716bf23bd097cd693bd06a6b185557673eee6b5c644fa9936e36017f31698788
+        shortHash: 716bf23b
+        xxHash: 6882954108808025144
+      resultSelectionSet: >-
+        { posts }
     - id: 2
       type: Operation
       schema: B
-      operation: |
-        query testQuery_5f4670e8_2($__fusion_1_id: ID!) {
-          authorById(id: $__fusion_1_id) {
-            subgraph2
+      operation:
+        name: testQuery_5f4670e8_2
+        kind: Query
+        document: |
+          query testQuery_5f4670e8_2($__fusion_1_id: ID!) {
+            authorById(id: $__fusion_1_id) {
+              subgraph2
+            }
           }
-        }
+        hash: d09abb0e913631a34a932372c33da16285503e09b178ffcfeb6a58b1295889da
+        shortHash: d09abb0e
+        xxHash: 3824096429555024845
+      lookupTypeName: Author
+      resultSelectionSet: >-
+        { subgraph2 }
       source: $.authorById
       target: $.posts<Discussion>.author
       batchingGroupId: 4
       requirements:
         - name: __fusion_1_id
+          type: ID!
+          path: $.posts<Discussion>.author
           selectionMap: >-
             id
       dependencies:
@@ -256,17 +279,28 @@ operationPlan:
     - id: 3
       type: Operation
       schema: B
-      operation: |
-        query testQuery_5f4670e8_3($__fusion_2_id: ID!) {
-          productById(id: $__fusion_2_id) {
-            subgraph2
+      operation:
+        name: testQuery_5f4670e8_3
+        kind: Query
+        document: |
+          query testQuery_5f4670e8_3($__fusion_2_id: ID!) {
+            productById(id: $__fusion_2_id) {
+              subgraph2
+            }
           }
-        }
+        hash: 4f14c5c5b7bfc5565076a3759ca6c30de317ca04afdf9169f7db4f0a475ee8c3
+        shortHash: 4f14c5c5
+        xxHash: 8922489665263337314
+      lookupTypeName: Product
+      resultSelectionSet: >-
+        { subgraph2 }
       source: $.productById
       target: $.posts<Photo>.product
       batchingGroupId: 4
       requirements:
         - name: __fusion_2_id
+          type: ID!
+          path: $.posts<Photo>.product
           selectionMap: >-
             id
       dependencies:

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Mocha.Events;
 using Mocha.Transport.InMemory;
 
 namespace Mocha.Tests;
@@ -119,6 +120,73 @@ public class ConventionTests
         Assert.NotNull(runtime.Naming);
     }
 
+    [Fact]
+    public void AddConvention_Should_SetIdentity_When_MessageTypeIsRegistered()
+    {
+        // arrange & act
+        var runtime = CreateRuntime(b =>
+        {
+            b.AddConvention(new ClrFullNameIdentityConvention());
+            b.AddEventHandler<OrderCreatedHandler>();
+        });
+
+        // assert
+        var messageType = runtime.Messages.GetMessageType(typeof(OrderCreated));
+        Assert.NotNull(messageType);
+        Assert.Equal("Mocha.Tests.ConventionTests+OrderCreated", messageType.Identity);
+    }
+
+    [Fact]
+    public void AddConvention_Should_SetIdentity_When_MessageTypeIsAddedOnFirstUse()
+    {
+        // arrange
+        var runtime = CreateRuntime(b => b.AddConvention(new ClrFullNameIdentityConvention()));
+
+        // act
+        var messageType = runtime.Messages.GetOrAdd(runtime, typeof(PaymentRefunded));
+
+        // assert
+        Assert.Equal("Mocha.Tests.ConventionTests+PaymentRefunded", messageType.Identity);
+    }
+
+    [Fact]
+    public void AddConvention_Should_KeepPinnedIdentity_When_MessageTypeConfiguresIdentity()
+    {
+        // arrange & act
+        var runtime = CreateRuntime(b =>
+        {
+            b.AddConvention(new ClrFullNameIdentityConvention());
+            b.AddMessage<OrderCreated>(d => d.Extend().Configuration.Identity = "urn:message:pinned");
+        });
+
+        // assert
+        var messageType = runtime.Messages.GetMessageType(typeof(OrderCreated));
+        Assert.NotNull(messageType);
+        Assert.Equal("urn:message:pinned", messageType.Identity);
+    }
+
+    [Fact]
+    public void AddConvention_Should_KeepDefaultIdentity_When_ConventionLeavesIdentityUnset()
+    {
+        // arrange & act
+        var runtime = CreateRuntime(b => b.AddConvention(new ClrFullNameIdentityConvention()));
+
+        // assert
+        var messageType = runtime.Messages.GetMessageType(typeof(AcknowledgedEvent));
+        Assert.NotNull(messageType);
+        Assert.Equal("urn:message:mocha.events:acknowledged-event", messageType.Identity);
+    }
+
+    [Fact]
+    public void AddConvention_Should_Throw_When_ConventionIsNull()
+    {
+        // arrange
+        var builder = new ServiceCollection().AddMessageBus();
+
+        // act & assert
+        Assert.Throws<ArgumentNullException>(() => builder.AddConvention(null!));
+    }
+
     // =========================================================================
     // Test Types
     // =========================================================================
@@ -126,6 +194,11 @@ public class ConventionTests
     public sealed class OrderCreated
     {
         public string OrderId { get; init; } = "";
+    }
+
+    public sealed class PaymentRefunded
+    {
+        public string PaymentId { get; init; } = "";
     }
 
     public sealed class ProcessPayment
@@ -141,6 +214,18 @@ public class ConventionTests
     public sealed class ProcessPaymentHandler : IEventRequestHandler<ProcessPayment>
     {
         public ValueTask HandleAsync(ProcessPayment request, CancellationToken cancellationToken) => default;
+    }
+
+    private sealed class ClrFullNameIdentityConvention : IMessageTypeConfigurationConvention
+    {
+        public void Configure(IMessagingConfigurationContext context, MessageTypeConfiguration configuration)
+        {
+            if (configuration is { Identity: null, RuntimeType: { } type }
+                && type.Assembly != typeof(IMessageBus).Assembly)
+            {
+                configuration.Identity = type.FullName;
+            }
+        }
     }
 
     private static MessagingRuntime CreateRuntime(Action<IMessageBusHostBuilder> configure)

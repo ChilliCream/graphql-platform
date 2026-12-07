@@ -1,5 +1,6 @@
 #nullable disable
 
+using System.Buffers;
 using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
@@ -7,6 +8,7 @@ using HotChocolate.Language;
 using HotChocolate.Properties;
 using HotChocolate.Types;
 using HotChocolate.Types.Descriptors;
+using HotChocolate.Types.Relay;
 using static HotChocolate.Properties.TypeResources;
 
 namespace HotChocolate.Utilities;
@@ -28,6 +30,14 @@ internal static class ThrowHelper
         => new GraphQLException(
             ErrorBuilder.New()
                 .SetMessage(ThrowHelper_EventMessage_NotFound)
+                .Build());
+
+    public static GraphQLException SubscribeResolver_TopicOfOtherField(ObjectField field)
+        => new GraphQLException(
+            ErrorBuilder.New()
+                .SetMessage(
+                    ThrowHelper_SubscribeResolver_TopicOfOtherField,
+                    field.Coordinate.ToString())
                 .Build());
 
     public static SchemaException BatchResolver_ArgumentMustBeList(ParameterInfo parameter)
@@ -535,6 +545,9 @@ internal static class ThrowHelper
     public static InvalidOperationException FieldBase_Sealed()
         => new(ThrowHelper_FieldBase_Sealed);
 
+    public static IdSerializationException LegacyNodeIdSerializer_IdTooLong(string formattedId)
+        => new(IdSerializer_UnableToDecode, OperationStatus.InvalidData, formattedId);
+
     public static InvalidOperationException NodeResolver_ArgumentTypeMissing()
         => new(ThrowHelper_NodeResolver_ArgumentTypeMissing);
 
@@ -616,22 +629,17 @@ internal static class ThrowHelper
         ITypeSystemMember type,
         IInputValueInfo inputField,
         Path inputFieldPath,
-        Language.Location? location,
         Exception conversionException)
     {
-        var builder = ErrorBuilder.New()
+        var error = ErrorBuilder.New()
             .SetMessage(ThrowHelper_InvalidTypeConversion, inputField.Name)
             .SetCode(ErrorCodes.Scalars.InvalidRuntimeType)
-            .TryAddLocation(location)
             .SetException(conversionException)
-            .SetCoordinate(inputField.Coordinate);
+            .SetCoordinate(inputField.Coordinate)
+            .SetInputPath(inputFieldPath)
+            .Build();
 
-        if (inputFieldPath.Length > 1)
-        {
-            builder.SetInputPath(inputFieldPath);
-        }
-
-        return new(builder.Build(), type);
+        return new(error, type);
     }
 
     public static LeafCoercionException Scalar_Cannot_CoerceInputLiteral(
@@ -747,4 +755,31 @@ internal static class ThrowHelper
                 .Build(),
             type);
     }
+
+    public static ArgumentException AuthorizationDirective_GroupIsEmpty(
+        string directiveName,
+        string paramName)
+        => new(
+            $"The @{directiveName} directive requires at least one value per group.",
+            paramName);
+
+    public static ArgumentException AuthorizationDirective_ValueIsEmpty(
+        string directiveName,
+        string paramName)
+        => new(
+            $"The @{directiveName} directive does not allow null or empty values.",
+            paramName);
+
+    public static SchemaException AuthorizationDirective_UnsupportedDescriptor(
+        string directiveName,
+        ICustomAttributeProvider? attributeProvider,
+        IDescriptor descriptor)
+        => new(
+            SchemaErrorBuilder.New()
+                .SetMessage(
+                    $"The @{directiveName} directive is only supported on object types, "
+                    + "object fields, interface types, interface fields, enum types and scalar types.")
+                .SetExtension("member", attributeProvider)
+                .SetExtension("descriptor", descriptor)
+                .Build());
 }

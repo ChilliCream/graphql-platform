@@ -67,4 +67,87 @@ public class ErrorGeneratorTests
             FileResource.Open("PaymentQuery.graphql"));
     }
     */
+
+    [Fact]
+    public void Generate_Should_ReportFieldConflicts_When_CovariantMergingDisabled()
+    {
+        Assert.Collection(
+            AssertError(
+                Path.Combine("__resources__", "CovariantFieldsQuery.graphql"),
+                Path.Combine("__resources__", "CovariantFieldsSchema.graphql"),
+                Path.Combine("__resources__", "Schema.extensions.graphql")),
+            error =>
+            {
+                Assert.Equal("SS0002", error.Code);
+                Assert.Equal(
+                    "Fields `countryCode` conflict because they return conflicting types "
+                    + "`String!` and `String`. Use different aliases on the fields to fetch "
+                    + "both if this was intentional.",
+                    error.Message);
+            },
+            error =>
+            {
+                Assert.Equal("SS0002", error.Code);
+                Assert.Equal(
+                    "Fields `countryCode` conflict because they return conflicting types "
+                    + "`String` and `String!`. Use different aliases on the fields to fetch "
+                    + "both if this was intentional.",
+                    error.Message);
+            });
+    }
+
+    [Fact]
+    public void Generate_Should_AcceptCovariantFields_When_CovariantMergingEnabled()
+    {
+        // arrange
+        var settings = new CSharpGeneratorSettings { EnableCovariantFieldMerging = true };
+
+        // act
+        var result = CSharpGenerator.Generate(
+            [
+                Path.Combine("__resources__", "CovariantFieldsQuery.graphql"),
+                Path.Combine("__resources__", "CovariantFieldsSchema.graphql"),
+                Path.Combine("__resources__", "Schema.extensions.graphql")
+            ],
+            settings);
+
+        // assert
+        Assert.Empty(result.Errors);
+    }
+
+    [Fact]
+    public void Generate_Should_ReturnNoErrors_When_OperationsShareLargeFragment()
+    {
+        // arrange
+        var directory = Directory.CreateTempSubdirectory();
+
+        try
+        {
+            var schemaFile = Path.Combine(directory.FullName, "Schema.graphql");
+            var operationsFile = Path.Combine(directory.FullName, "Operations.graphql");
+            var values = string.Join(' ', Enumerable.Repeat("0", 4_000));
+            File.WriteAllText(schemaFile, "type Query { echo(values: [Int!]): Int }");
+            File.WriteAllLines(
+                operationsFile,
+                Enumerable.Range(0, 30)
+                    .Select(i => $"query Q{i} {{ ...F }}")
+                    .Append($"fragment F on Query {{ echo(values: [{values}]) }}"));
+
+            // act
+            var result = CSharpGenerator.Generate(
+                [
+                    operationsFile,
+                    schemaFile,
+                    Path.Combine("__resources__", "Schema.extensions.graphql")
+                ],
+                new CSharpGeneratorSettings());
+
+            // assert
+            Assert.Empty(result.Errors);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
 }

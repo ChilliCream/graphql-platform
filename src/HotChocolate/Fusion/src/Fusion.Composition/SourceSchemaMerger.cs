@@ -1,9 +1,11 @@
 using System.Collections.Frozen;
 using System.Collections.Immutable;
+using System.Globalization;
 using System.Text;
 using HotChocolate.Fusion.ApolloFederation;
 using HotChocolate.Fusion.Definitions;
 using HotChocolate.Fusion.DirectiveMergers;
+using HotChocolate.Fusion.Directives;
 using HotChocolate.Fusion.Extensions;
 using HotChocolate.Fusion.Info;
 using HotChocolate.Fusion.Language;
@@ -27,12 +29,22 @@ using NullValueNode = HotChocolate.Language.NullValueNode;
 using EnumValueNode = HotChocolate.Language.EnumValueNode;
 using ListValueNode = HotChocolate.Language.ListValueNode;
 using IValueNode = HotChocolate.Language.IValueNode;
+using IntValueNode = HotChocolate.Language.IntValueNode;
+using BooleanValueNode = HotChocolate.Language.BooleanValueNode;
 
 namespace HotChocolate.Fusion;
 
 internal sealed partial class SourceSchemaMerger
 {
     private static readonly FusionFieldDefinitionSyntaxRewriter s_fieldDefinitionRewriter = new();
+
+    private static readonly DirectiveDefinitionNode s_costCanonicalDefinitionNode =
+        new CostMutableDirectiveDefinition(BuiltIns.String.Create()).ToSyntaxNode();
+
+    private static readonly DirectiveDefinitionNode s_listSizeCanonicalDefinitionNode =
+        new ListSizeMutableDirectiveDefinition(
+            BuiltIns.Int.Create(), BuiltIns.String.Create(), BuiltIns.Boolean.Create()).ToSyntaxNode();
+
     private readonly ImmutableSortedSet<MutableSchemaDefinition> _schemas;
     private readonly FrozenDictionary<string, string> _schemaConstantNames;
     private readonly SourceSchemaMergerOptions _options;
@@ -42,7 +54,8 @@ internal sealed partial class SourceSchemaMerger
         _fusionDirectiveDefinitions;
     private readonly Dictionary<string, ValueSelectionToSelectionSetRewriter>
         _selectedValueToSelectionSetRewriters = [];
-    private readonly Dictionary<string, MergeSelectionSetRewriter> _mergeSelectionSetRewriters = [];
+    private readonly Dictionary<MutableSchemaDefinition, bool> _costDefinitionCompatibility = [];
+    private readonly Dictionary<MutableSchemaDefinition, bool> _listSizeDefinitionCompatibility = [];
     private readonly FrozenDictionary<string, IDirectiveMerger> _directiveMergers;
     private readonly List<Action> _applyDirectiveActions = [];
 
@@ -68,20 +81,13 @@ internal sealed partial class SourceSchemaMerger
             new Dictionary<string, IDirectiveMerger>
             {
                 {
-                    DirectiveNames.Authorize,
-                    new AuthorizeDirectiveMerger(DirectiveMergeBehavior.Include)
+                    DirectiveNames.FusionPolicy,
+                    new PolicyDirectiveMerger(
+                        _fusionDirectiveDefinitions[DirectiveNames.FusionPolicy])
                 },
                 {
                     DirectiveNames.CacheControl,
                     new CacheControlDirectiveMerger(_options.CacheControlMergeBehavior)
-                },
-                {
-                    DirectiveNames.Cost,
-                    new CostDirectiveMerger(DirectiveMergeBehavior.Include)
-                },
-                {
-                    DirectiveNames.ListSize,
-                    new ListSizeDirectiveMerger(DirectiveMergeBehavior.Include)
                 },
                 {
                     DirectiveNames.McpToolAnnotations,
@@ -127,6 +133,10 @@ internal sealed partial class SourceSchemaMerger
         SetOperationTypes(mergedSchema);
         AddFusionLookupDirectives(mergedSchema);
         AddNodeField(mergedSchema);
+        PolicyInheritance.Apply(
+            mergedSchema,
+            _fusionDirectiveDefinitions[DirectiveNames.FusionPolicy],
+            _schemas);
 
         // Merge directives.
         var memberDefinitions = _schemas.Select(s => new DirectivesProviderInfo(s, s)).ToImmutableArray();
@@ -139,6 +149,7 @@ internal sealed partial class SourceSchemaMerger
         {
             mergedSchema.RemoveUnreferencedDefinitions(
                 MutableSchemaDefinitionExtensions.GetPreservedTypeNames(_schemas),
+                MutableSchemaDefinitionExtensions.GetPreservedDirectiveNames(_schemas),
                 seedUnionsAsRoots: false);
         }
 
@@ -214,8 +225,13 @@ internal sealed partial class SourceSchemaMerger
 
         foreach (var grouping in directiveDefinitionGroupByName)
         {
-            if (!_directiveMergers.TryGetValue(grouping.Key, out var directiveMerger)
-                || directiveMerger.MergeBehavior is DirectiveMergeBehavior.Ignore)
+            if (!_directiveMergers.TryGetValue(grouping.Key, out var directiveMerger))
+            {
+                MergeExecutableDirectiveDefinition([.. grouping], mergedSchema);
+                continue;
+            }
+
+            if (directiveMerger.MergeBehavior is DirectiveMergeBehavior.Ignore)
             {
                 continue;
             }
@@ -302,6 +318,8 @@ internal sealed partial class SourceSchemaMerger
         }
     }
 
+    // The canonical node field belongs to the gateway, so @inaccessible on a source schema's node
+    // field does not hide it when global object identification is enabled.
     private void AddNodeField(MutableSchemaDefinition mergedSchema)
     {
         if (_options.EnableGlobalObjectIdentification
@@ -309,9 +327,12 @@ internal sealed partial class SourceSchemaMerger
             && mergedSchema.Types.TryGetType<IScalarTypeDefinition>(TypeNames.ID, out var idType)
             && mergedSchema.QueryType is { } queryType)
         {
+            Directive? nodeFieldPolicy = null;
+
             if (queryType.Fields.TryGetField(FieldNames.Node, out var nodeField)
                 && IsGoiNodeField(nodeField, nodeType, idType))
             {
+                nodeFieldPolicy = nodeField.Directives.FirstOrDefault(DirectiveNames.FusionPolicy);
                 queryType.Fields.Remove(nodeField);
             }
 
@@ -327,6 +348,12 @@ internal sealed partial class SourceSchemaMerger
                 var canonicalNodeField = new MutableOutputFieldDefinition(FieldNames.Node, nodeType);
                 canonicalNodeField.Arguments.Add(
                     new MutableInputFieldDefinition(ArgumentNames.Id, new NonNullType(idType)));
+
+                if (nodeFieldPolicy is not null)
+                {
+                    canonicalNodeField.Directives.Add(nodeFieldPolicy);
+                }
+
                 canonicalNodeField.Directives.Add(
                     new Directive(_fusionDirectiveDefinitions[DirectiveNames.FusionGatewayField]));
 
@@ -367,15 +394,15 @@ internal sealed partial class SourceSchemaMerger
         }
 
         return argument.Type is NonNullType
+        {
+            NullableType: ListType
             {
-                NullableType: ListType
+                ElementType: NonNullType
                 {
-                    ElementType: NonNullType
-                    {
-                        NullableType: var idElementType
-                    }
+                    NullableType: var idElementType
                 }
             }
+        }
             && idElementType.NamedType() == idType
             && idElementType.Kind == TypeKind.Scalar;
     }
@@ -441,7 +468,12 @@ internal sealed partial class SourceSchemaMerger
             {
                 var memberDefinitions =
                     argumentGroup.Select(g => new DirectivesProviderInfo(g.Argument, g.Schema)).ToImmutableArray();
-                _directiveMergers[DirectiveNames.Cost].MergeDirectives(mergedArgument, memberDefinitions, mergedSchema);
+                DeriveCostDirectives(
+                    mergedArgument,
+                    memberDefinitions,
+                    mergedSchema,
+                    CostCoordinateKind.InputValue,
+                    mergedArgument.Type);
                 _directiveMergers[DirectiveNames.RequiresOptIn]
                     .MergeDirectives(mergedArgument, memberDefinitions, mergedSchema);
                 _directiveMergers[DirectiveNames.Tag].MergeDirectives(mergedArgument, memberDefinitions, mergedSchema);
@@ -488,7 +520,9 @@ internal sealed partial class SourceSchemaMerger
             {
                 var memberDefinitions =
                     typeGroup.Select(g => new DirectivesProviderInfo(g.Type, g.Schema)).ToImmutableArray();
-                _directiveMergers[DirectiveNames.Cost].MergeDirectives(enumType, memberDefinitions, mergedSchema);
+                _directiveMergers[DirectiveNames.FusionPolicy]
+                    .MergeDirectives(enumType, memberDefinitions, mergedSchema);
+                DeriveCostDirectives(enumType, memberDefinitions, mergedSchema, CostCoordinateKind.LeafType, null);
                 _directiveMergers[DirectiveNames.Tag].MergeDirectives(enumType, memberDefinitions, mergedSchema);
 
                 AddFusionCostDirectives(enumType, memberDefinitions);
@@ -534,11 +568,7 @@ internal sealed partial class SourceSchemaMerger
         {
             var enumValueInfo = enumValueGroup[i];
             description ??= enumValueInfo.EnumValue.Description;
-
-            if (deprecationReason is null)
-            {
-                deprecationReason = enumValueInfo.EnumValue.DeprecationReason;
-            }
+            deprecationReason ??= enumValueInfo.EnumValue.DeprecationReason;
         }
 
         var enumValue = new MutableEnumValue(valueName)
@@ -626,7 +656,6 @@ internal sealed partial class SourceSchemaMerger
         foreach (var fieldGroup in fieldGroupByName)
         {
             var mergedField = MergeInputFields([.. fieldGroup], mergedSchema);
-            mergedField.DeclaringMember = inputObjectType;
             inputObjectType.Fields.Add(mergedField);
         }
 
@@ -658,11 +687,7 @@ internal sealed partial class SourceSchemaMerger
             fieldType = MostRestrictiveType(fieldType, inputFieldInfo.Field.Type).ExpectInputType();
             description ??= inputFieldInfo.Field.Description;
             defaultValue ??= inputFieldInfo.Field.DefaultValue;
-
-            if (deprecationReason is null)
-            {
-                deprecationReason = inputFieldInfo.Field.DeprecationReason;
-            }
+            deprecationReason ??= inputFieldInfo.Field.DeprecationReason;
         }
 
         var inputField = new MutableInputFieldDefinition(fieldName)
@@ -681,7 +706,8 @@ internal sealed partial class SourceSchemaMerger
             {
                 var memberDefinitions =
                     inputFieldGroup.Select(g => new DirectivesProviderInfo(g.Field, g.Schema)).ToImmutableArray();
-                _directiveMergers[DirectiveNames.Cost].MergeDirectives(inputField, memberDefinitions, mergedSchema);
+                DeriveCostDirectives(
+                    inputField, memberDefinitions, mergedSchema, CostCoordinateKind.InputValue, inputField.Type);
                 _directiveMergers[DirectiveNames.RequiresOptIn]
                     .MergeDirectives(inputField, memberDefinitions, mergedSchema);
                 _directiveMergers[DirectiveNames.Tag].MergeDirectives(inputField, memberDefinitions, mergedSchema);
@@ -745,11 +771,14 @@ internal sealed partial class SourceSchemaMerger
             {
                 var memberDefinitions =
                     typeGroup.Select(g => new DirectivesProviderInfo(g.Type, g.Schema)).ToImmutableArray();
+                _directiveMergers[DirectiveNames.FusionPolicy]
+                    .MergeDirectives(interfaceType, memberDefinitions, mergedSchema);
                 _directiveMergers[DirectiveNames.CacheControl].MergeDirectives(interfaceType, memberDefinitions, mergedSchema);
                 _directiveMergers[DirectiveNames.Tag].MergeDirectives(interfaceType, memberDefinitions, mergedSchema);
 
                 AddFusionTypeDirectives(interfaceType, typeGroup);
                 AddFusionInterfaceObjectDirectives(interfaceType, typeGroup);
+                AddFusionContextDirectives(interfaceType, typeGroup);
                 AddFusionImplementsDirectives(interfaceType, [.. interfaceGroupByName.SelectMany(g => g)]);
 
                 if (typeGroup.Any(i => i.Type.HasInaccessibleDirective()))
@@ -774,7 +803,6 @@ internal sealed partial class SourceSchemaMerger
 
             if (mergedField is not null)
             {
-                mergedField.DeclaringMember = interfaceType;
                 interfaceType.Fields.Add(mergedField);
             }
         }
@@ -812,11 +840,7 @@ internal sealed partial class SourceSchemaMerger
         {
             var currentType = (MutableObjectTypeDefinition)typeGroup[i].Type;
             description ??= currentType.Description;
-
-            if (deprecationReason is null)
-            {
-                deprecationReason = currentType.DeprecationReason;
-            }
+            deprecationReason ??= currentType.DeprecationReason;
         }
 
         objectType.Description = description;
@@ -842,17 +866,18 @@ internal sealed partial class SourceSchemaMerger
             () =>
             {
                 var memberDefinitions = typeGroup.Select(g => new DirectivesProviderInfo(g.Type, g.Schema)).ToImmutableArray();
-                _directiveMergers[DirectiveNames.Authorize]
+                _directiveMergers[DirectiveNames.FusionPolicy]
                     .MergeDirectives(objectType, memberDefinitions, mergedSchema);
                 _directiveMergers[DirectiveNames.CacheControl]
                     .MergeDirectives(objectType, memberDefinitions, mergedSchema);
-                _directiveMergers[DirectiveNames.Cost]
-                    .MergeDirectives(objectType, memberDefinitions, mergedSchema);
+                DeriveCostDirectives(
+                    objectType, memberDefinitions, mergedSchema, CostCoordinateKind.CompositeType, null);
                 _directiveMergers[DirectiveNames.Tag]
                     .MergeDirectives(objectType, memberDefinitions, mergedSchema);
 
                 AddFusionCostDirectives(objectType, memberDefinitions);
                 AddFusionTypeDirectives(objectType, typeGroup);
+                AddFusionContextDirectives(objectType, typeGroup);
                 AddFusionImplementsDirectives(objectType, [.. interfaceGroupByName.SelectMany(g => g)]);
 
                 if (typeGroup.Any(i => i.Type.HasInaccessibleDirective()))
@@ -876,7 +901,6 @@ internal sealed partial class SourceSchemaMerger
 
             if (mergedField is not null)
             {
-                mergedField.DeclaringMember = objectType;
                 objectType.Fields.Add(mergedField);
             }
         }
@@ -931,11 +955,7 @@ internal sealed partial class SourceSchemaMerger
         {
             var fieldInfo = fieldGroup[i];
             description ??= fieldInfo.Field.Description;
-
-            if (deprecationReason is null)
-            {
-                deprecationReason = fieldInfo.Field.DeprecationReason;
-            }
+            deprecationReason ??= fieldInfo.Field.DeprecationReason;
         }
 
         var outputField = new MutableOutputFieldDefinition(fieldName)
@@ -963,7 +983,6 @@ internal sealed partial class SourceSchemaMerger
 
             if (mergedArgument is not null)
             {
-                mergedArgument.DeclaringMember = outputField;
                 outputField.Arguments.Add(mergedArgument);
             }
         }
@@ -974,14 +993,13 @@ internal sealed partial class SourceSchemaMerger
             {
                 var memberDefinitions =
                     fieldGroup.Select(g => new DirectivesProviderInfo(g.Field, g.Schema)).ToImmutableArray();
-                _directiveMergers[DirectiveNames.Authorize]
+                _directiveMergers[DirectiveNames.FusionPolicy]
                     .MergeDirectives(outputField, memberDefinitions, mergedSchema);
                 _directiveMergers[DirectiveNames.CacheControl]
                     .MergeDirectives(outputField, memberDefinitions, mergedSchema);
-                _directiveMergers[DirectiveNames.Cost]
-                    .MergeDirectives(outputField, memberDefinitions, mergedSchema);
-                _directiveMergers[DirectiveNames.ListSize]
-                    .MergeDirectives(outputField, memberDefinitions, mergedSchema);
+                DeriveCostDirectives(
+                    outputField, memberDefinitions, mergedSchema, CostCoordinateKind.OutputField, outputField.Type);
+                DeriveListSizeDirectives(outputField, memberDefinitions, mergedSchema);
                 _directiveMergers[DirectiveNames.McpToolAnnotations]
                     .MergeDirectives(outputField, memberDefinitions, mergedSchema);
                 _directiveMergers[DirectiveNames.RequiresOptIn]
@@ -1042,8 +1060,9 @@ internal sealed partial class SourceSchemaMerger
             {
                 var memberDefinitions =
                     typeGroup.Select(g => new DirectivesProviderInfo(g.Type, g.Schema)).ToImmutableArray();
-                _directiveMergers[DirectiveNames.Cost]
+                _directiveMergers[DirectiveNames.FusionPolicy]
                     .MergeDirectives(scalarType, memberDefinitions, mergedSchema);
+                DeriveCostDirectives(scalarType, memberDefinitions, mergedSchema, CostCoordinateKind.LeafType, null);
                 _directiveMergers[DirectiveNames.SerializeAs]
                     .MergeDirectives(scalarType, memberDefinitions, mergedSchema);
                 _directiveMergers[DirectiveNames.SpecifiedBy]
@@ -1114,6 +1133,7 @@ internal sealed partial class SourceSchemaMerger
                     .MergeDirectives(unionType, memberDefinitions, mergedSchema);
 
                 AddFusionTypeDirectives(unionType, typeGroup);
+                AddFusionContextDirectives(unionType, typeGroup);
 
                 foreach (var (_, memberGroup) in unionMemberGroupByName)
                 {
@@ -1269,11 +1289,69 @@ internal sealed partial class SourceSchemaMerger
         };
     }
 
+    /// <summary>
+    /// Adds a public <c>@cost</c> directive with the largest effective source weight when at least
+    /// one source has a compatible annotation. Unannotated serving sources contribute their
+    /// default weights; partial sources contribute only explicit compatible weights.
+    /// </summary>
+    private void DeriveCostDirectives(
+        IDirectivesProvider member,
+        ImmutableArray<DirectivesProviderInfo> memberGroup,
+        MutableSchemaDefinition mergedSchema,
+        CostCoordinateKind kind,
+        IType? coordinateType)
+    {
+        var declaresCost = false;
+
+        foreach (var (sourceMember, sourceSchema) in memberGroup)
+        {
+            if (sourceMember.Directives.ContainsName(DirectiveNames.Cost)
+                && IsCostDefinitionCompatible(sourceSchema))
+            {
+                declaresCost = true;
+                break;
+            }
+        }
+
+        if (!declaresCost)
+        {
+            return;
+        }
+
+        var defaultWeight = GetCoordinateDefaultWeight(kind, coordinateType);
+        var effectiveWeights = new List<double>(memberGroup.Length);
+
+        foreach (var (sourceMember, sourceSchema) in memberGroup)
+        {
+            var costDirective = sourceMember.Directives.FirstOrDefault(DirectiveNames.Cost);
+
+            if (costDirective is not null && IsCostDefinitionCompatible(sourceSchema))
+            {
+                effectiveWeights.Add(CostDirective.From(costDirective).Weight);
+            }
+            else if (sourceMember is not IOutputFieldDefinition { IsExternal: true })
+            {
+                effectiveWeights.Add(defaultWeight);
+            }
+        }
+
+        var publicWeight = CostDirectiveFold.FoldWeights(effectiveWeights);
+
+        member.AddDirective(
+            new Directive(
+                GetOrAddCostDirectiveDefinition(mergedSchema),
+                new ArgumentAssignment(
+                    ArgumentNames.Weight, publicWeight.ToString(CultureInfo.InvariantCulture))));
+    }
+
+    /// <summary>
+    /// Adds each compatible source's explicit cost weight as a <c>@fusion__cost</c> directive.
+    /// Requires the public <c>@cost</c> directive to be present.
+    /// </summary>
     private void AddFusionCostDirectives(
         IDirectivesProvider member,
         ImmutableArray<DirectivesProviderInfo> memberGroup)
     {
-        // Avoid adding @fusion__cost if @cost is not present (not merged).
         if (!member.Directives.ContainsName(DirectiveNames.Cost))
         {
             return;
@@ -1283,19 +1361,60 @@ internal sealed partial class SourceSchemaMerger
         {
             var costDirective = sourceMember.Directives.FirstOrDefault(DirectiveNames.Cost);
 
-            if (costDirective is null)
+            if (costDirective is null || !IsCostDefinitionCompatible(sourceSchema))
             {
                 continue;
             }
 
-            var schema = new EnumValueNode(_schemaConstantNames[sourceSchema.Name]);
-
             member.AddDirective(
                 new Directive(
                     _fusionDirectiveDefinitions[DirectiveNames.FusionCost],
-                    new ArgumentAssignment(ArgumentNames.Schema, schema),
+                    new ArgumentAssignment(
+                        ArgumentNames.Schema, new EnumValueNode(_schemaConstantNames[sourceSchema.Name])),
                     new ArgumentAssignment(ArgumentNames.Weight, costDirective.Arguments[ArgumentNames.Weight])));
         }
+    }
+
+    private static double GetCoordinateDefaultWeight(CostCoordinateKind kind, IType? coordinateType)
+    {
+        return kind switch
+        {
+            CostCoordinateKind.CompositeType => CostDirectiveFold.CompositeTypeDefaultWeight,
+            CostCoordinateKind.LeafType => CostDirectiveFold.LeafTypeDefaultWeight,
+            CostCoordinateKind.OutputField => CostDirectiveFold.GetOutputFieldDefaultWeight(coordinateType!),
+            CostCoordinateKind.InputValue => CostDirectiveFold.GetInputValueDefaultWeight(coordinateType!),
+            _ => throw ThrowHelper.UnexpectedCostCoordinateKind(kind)
+        };
+    }
+
+    /// <summary>
+    /// Checks whether the source's <c>@cost</c> definition matches the canonical definition.
+    /// A source without its own definition is compatible.
+    /// </summary>
+    private bool IsCostDefinitionCompatible(MutableSchemaDefinition sourceSchema)
+    {
+        if (_costDefinitionCompatibility.TryGetValue(sourceSchema, out var compatible))
+        {
+            return compatible;
+        }
+
+        compatible = !sourceSchema.DirectiveDefinitions.TryGetDirective(DirectiveNames.Cost, out var sourceDefinition)
+            || DirectiveDefinitionCompatibility.IsSourceCompatibleWithCanonical(
+                sourceDefinition.ToSyntaxNode(), s_costCanonicalDefinitionNode, allowArgumentSubset: true);
+
+        _costDefinitionCompatibility.Add(sourceSchema, compatible);
+        return compatible;
+    }
+
+    private MutableDirectiveDefinition GetOrAddCostDirectiveDefinition(MutableSchemaDefinition mergedSchema)
+    {
+        if (!mergedSchema.DirectiveDefinitions.TryGetDirective(DirectiveNames.Cost, out var definition))
+        {
+            definition = CostMutableDirectiveDefinition.Create(mergedSchema);
+            mergedSchema.DirectiveDefinitions.Add(definition);
+        }
+
+        return definition;
     }
 
     private void AddFusionEnumValueDirectives(
@@ -1638,11 +1757,139 @@ internal sealed partial class SourceSchemaMerger
         return builder.ToString();
     }
 
+    /// <summary>
+    /// Adds a public <c>@listSize</c> directive when at least one source has a compatible annotation.
+    /// Partial sources contribute explicit annotations, but their missing annotations do not
+    /// contribute the default list size.
+    /// </summary>
+    private void DeriveListSizeDirectives(
+        MutableOutputFieldDefinition member,
+        ImmutableArray<DirectivesProviderInfo> memberGroup,
+        MutableSchemaDefinition mergedSchema)
+    {
+        var declaresListSize = false;
+        var assumedSizes = new List<int?>();
+        var slicingArgumentsPerSource = new List<ImmutableArray<string>>();
+        var sizedFieldsPerSource = new List<ImmutableArray<string>>();
+        var requireOneSlicingArgumentPerSource = new List<bool?>();
+        var slicingArgumentDefaultValues = new List<int?>();
+        var servingSourceCount = 0;
+        var annotatedServingSourceCount = 0;
+
+        foreach (var (sourceMember, sourceSchema) in memberGroup)
+        {
+            var isServingSource = sourceMember is not IOutputFieldDefinition { IsExternal: true };
+
+            if (isServingSource)
+            {
+                servingSourceCount++;
+            }
+
+            var listSizeDirective = sourceMember.Directives.FirstOrDefault(DirectiveNames.ListSize);
+
+            if (listSizeDirective is null || !IsListSizeDefinitionCompatible(sourceSchema))
+            {
+                continue;
+            }
+
+            declaresListSize = true;
+
+            if (isServingSource)
+            {
+                annotatedServingSourceCount++;
+            }
+
+            var parsed = ListSizeDirective.From(listSizeDirective);
+
+            assumedSizes.Add(parsed.AssumedSize);
+            slicingArgumentsPerSource.Add(parsed.SlicingArguments);
+            sizedFieldsPerSource.Add(parsed.SizedFields);
+            slicingArgumentDefaultValues.Add(
+                ListSizeDirectiveFold.CapSlicingArgumentDefaultValue(
+                    parsed.SlicingArgumentDefaultValue,
+                    parsed.AssumedSize));
+            requireOneSlicingArgumentPerSource.Add(
+                parsed.RequireOneSlicingArgument
+                    ?? GetSourceDeclaredRequireOneSlicingArgumentDefault(sourceSchema));
+        }
+
+        if (!declaresListSize)
+        {
+            return;
+        }
+
+        var argumentAssignments = new List<ArgumentAssignment>();
+
+        // Include the default list size for sources that resolve the field without a compatible annotation.
+        // Missing annotations on partial fields do not contribute a default.
+        var hasUnannotatedServingSource = annotatedServingSourceCount < servingSourceCount;
+
+        var assumedSize = ListSizeDirectiveFold.FoldAssumedSize(assumedSizes);
+
+        if (hasUnannotatedServingSource)
+        {
+            assumedSize = ListSizeDirectiveFold.ApplyDefaultListSize(assumedSize, _options.DefaultListSize);
+        }
+
+        if (assumedSize is not null)
+        {
+            argumentAssignments.Add(
+                new ArgumentAssignment(ArgumentNames.AssumedSize, new IntValueNode(assumedSize.Value)));
+        }
+
+        // Preserve all declared names, including names absent from the composite field.
+        var slicingArguments = ListSizeDirectiveFold.FoldNames(slicingArgumentsPerSource);
+
+        if (slicingArguments.Length != 0)
+        {
+            argumentAssignments.Add(
+                new ArgumentAssignment(
+                    ArgumentNames.SlicingArguments,
+                    new ListValueNode(slicingArguments.Select(a => new StringValueNode(a)).ToList())));
+        }
+
+        var sizedFields = ListSizeDirectiveFold.FoldNames(sizedFieldsPerSource);
+
+        if (sizedFields.Length != 0)
+        {
+            argumentAssignments.Add(
+                new ArgumentAssignment(
+                    ArgumentNames.SizedFields,
+                    new ListValueNode(sizedFields.Select(f => new StringValueNode(f)).ToList())));
+        }
+
+        var requireOneSlicingArgument =
+            ListSizeDirectiveFold.FoldRequireOneSlicingArgument(requireOneSlicingArgumentPerSource);
+
+        if (requireOneSlicingArgument is not null)
+        {
+            argumentAssignments.Add(
+                new ArgumentAssignment(
+                    ArgumentNames.RequireOneSlicingArgument,
+                    new BooleanValueNode(requireOneSlicingArgument.Value)));
+        }
+
+        var slicingArgumentDefaultValue =
+            ListSizeDirectiveFold.FoldSlicingArgumentDefaultValue(slicingArgumentDefaultValues);
+
+        if (slicingArgumentDefaultValue is not null)
+        {
+            argumentAssignments.Add(
+                new ArgumentAssignment(
+                    ArgumentNames.SlicingArgumentDefaultValue, new IntValueNode(slicingArgumentDefaultValue.Value)));
+        }
+
+        member.AddDirective(new Directive(GetOrAddListSizeDirectiveDefinition(mergedSchema), argumentAssignments));
+    }
+
+    /// <summary>
+    /// Adds each compatible source's list-size annotation as a <c>@fusion__listSize</c> directive.
+    /// Requires the public <c>@listSize</c> directive to be present.
+    /// </summary>
     private void AddFusionListSizeDirectives(
         MutableOutputFieldDefinition member,
         ImmutableArray<DirectivesProviderInfo> memberGroup)
     {
-        // Avoid adding @fusion__listSize if @listSize is not present (not merged).
         if (!member.Directives.ContainsName(DirectiveNames.ListSize))
         {
             return;
@@ -1652,26 +1899,89 @@ internal sealed partial class SourceSchemaMerger
         {
             var listSizeDirective = sourceMember.Directives.FirstOrDefault(DirectiveNames.ListSize);
 
-            if (listSizeDirective is null)
+            if (listSizeDirective is null || !IsListSizeDefinitionCompatible(sourceSchema))
             {
                 continue;
             }
 
-            var argumentAssignments = new List<ArgumentAssignment>
+            var fusionArguments = new List<ArgumentAssignment>
             {
                 new(ArgumentNames.Schema, new EnumValueNode(_schemaConstantNames[sourceSchema.Name]))
             };
 
             foreach (var argumentAssignment in listSizeDirective.Arguments)
             {
-                argumentAssignments.Add(new ArgumentAssignment(argumentAssignment.Name, argumentAssignment.Value));
+                fusionArguments.Add(
+                    new ArgumentAssignment(
+                        argumentAssignment.Name,
+                        NormalizeListSizeArgumentValue(argumentAssignment.Name, argumentAssignment.Value)));
             }
 
             member.AddDirective(
-                new Directive(
-                    _fusionDirectiveDefinitions[DirectiveNames.FusionListSize],
-                    argumentAssignments));
+                new Directive(_fusionDirectiveDefinitions[DirectiveNames.FusionListSize], fusionArguments));
         }
+    }
+
+    /// <summary>
+    /// Converts singleton strings for <c>slicingArguments</c> and <c>sizedFields</c> to one-element lists.
+    /// Other values are returned unchanged.
+    /// </summary>
+    private static IValueNode NormalizeListSizeArgumentValue(string argumentName, IValueNode value)
+    {
+        if (value is StringValueNode
+            && argumentName is ArgumentNames.SlicingArguments or ArgumentNames.SizedFields)
+        {
+            return new ListValueNode(value);
+        }
+
+        return value;
+    }
+
+    /// <summary>
+    /// Gets the source's declared default for <c>requireOneSlicingArgument</c>, or
+    /// <see langword="null"/> when no default is declared.
+    /// </summary>
+    private static bool? GetSourceDeclaredRequireOneSlicingArgumentDefault(MutableSchemaDefinition sourceSchema)
+    {
+        if (sourceSchema.DirectiveDefinitions.TryGetDirective(DirectiveNames.ListSize, out var definition)
+            && definition.Arguments.TryGetField(ArgumentNames.RequireOneSlicingArgument, out var argument)
+            && argument.DefaultValue is BooleanValueNode booleanValueNode)
+        {
+            return booleanValueNode.Value;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Checks whether the source's <c>@listSize</c> definition matches the canonical definition.
+    /// Sources may omit the <c>slicingArgumentDefaultValue</c> extension or the entire definition.
+    /// </summary>
+    private bool IsListSizeDefinitionCompatible(MutableSchemaDefinition sourceSchema)
+    {
+        if (_listSizeDefinitionCompatibility.TryGetValue(sourceSchema, out var compatible))
+        {
+            return compatible;
+        }
+
+        compatible =
+            !sourceSchema.DirectiveDefinitions.TryGetDirective(DirectiveNames.ListSize, out var sourceDefinition)
+            || DirectiveDefinitionCompatibility.IsSourceCompatibleWithCanonical(
+                sourceDefinition.ToSyntaxNode(), s_listSizeCanonicalDefinitionNode, allowArgumentSubset: true);
+
+        _listSizeDefinitionCompatibility.Add(sourceSchema, compatible);
+        return compatible;
+    }
+
+    private MutableDirectiveDefinition GetOrAddListSizeDirectiveDefinition(MutableSchemaDefinition mergedSchema)
+    {
+        if (!mergedSchema.DirectiveDefinitions.TryGetDirective(DirectiveNames.ListSize, out var definition))
+        {
+            definition = ListSizeMutableDirectiveDefinition.Create(mergedSchema);
+            mergedSchema.DirectiveDefinitions.Add(definition);
+        }
+
+        return definition;
     }
 
     private void AddFusionImplementsDirectives(
@@ -1772,22 +2082,12 @@ internal sealed partial class SourceSchemaMerger
             if (map.Any(v => v is not null))
             {
                 var schemaArgument = new EnumValueNode(_schemaConstantNames[sourceSchema.Name]);
-                var requiresMap = map.Where(f => f is not null);
-                var selectedValues =
-                    requiresMap.Select(a => new FieldSelectionMapParser(a).Parse());
-                var selectedValueToSelectionSetRewriter =
-                    GetSelectedValueToSelectionSetRewriter(sourceSchema);
-                var selectionSets = selectedValues
-                    .Select(
-                        s =>
-                            selectedValueToSelectionSetRewriter
-                                .Rewrite(s, complexType))
-                    .ToImmutableArray();
-                var mergedSelectionSet = selectionSets.Length == 1
-                    ? selectionSets[0]
-                    : GetMergeSelectionSetRewriter(sourceSchema).Merge(selectionSets, complexType);
-                var requirementsArgument =
-                    mergedSelectionSet.ToString(indented: false).AsSpan()[2..^2].ToString();
+                var selectedValues = map
+                    .Where(f => f is not null)
+                    .Select(a => new FieldSelectionMapParser(a).Parse());
+                var selectionSet =
+                    GetSelectedValueToSelectionSetRewriter(sourceSchema)
+                        .Rewrite(selectedValues, complexType);
 
                 var fieldArgument =
                     s_fieldDefinitionRewriter
@@ -1798,13 +2098,27 @@ internal sealed partial class SourceSchemaMerger
                     map.ConvertAll<IValueNode>(
                         v => v is null ? NullValueNode.Default : new StringValueNode(v)));
 
+                List<ArgumentAssignment> arguments =
+                [
+                    new(ArgumentNames.Schema, schemaArgument),
+                    new(ArgumentNames.Field, fieldArgument),
+                    new(ArgumentNames.Map, mapArgument)
+                ];
+
+                // The requirements argument is added only when the map selects fields.
+                if (selectionSet.Selections.Count > 0)
+                {
+                    arguments.Insert(
+                        1,
+                        new ArgumentAssignment(
+                            ArgumentNames.Requirements,
+                            selectionSet.ToString(indented: false).AsSpan()[2..^2].ToString()));
+                }
+
                 field.Directives.Add(
                     new Directive(
                         _fusionDirectiveDefinitions[DirectiveNames.FusionRequires],
-                        new ArgumentAssignment(ArgumentNames.Schema, schemaArgument),
-                        new ArgumentAssignment(ArgumentNames.Requirements, requirementsArgument),
-                        new ArgumentAssignment(ArgumentNames.Field, fieldArgument),
-                        new ArgumentAssignment(ArgumentNames.Map, mapArgument)));
+                        arguments));
             }
         }
     }
@@ -1850,6 +2164,27 @@ internal sealed partial class SourceSchemaMerger
         }
     }
 
+    private void AddFusionContextDirectives(
+        IMutableTypeDefinition type,
+        ImmutableArray<TypeInfo> typeGroup)
+    {
+        foreach (var (sourceType, sourceSchema) in typeGroup)
+        {
+            var schema = new EnumValueNode(_schemaConstantNames[sourceSchema.Name]);
+
+            foreach (var contextDirective in sourceType.Directives[DirectiveNames.Context])
+            {
+                type.Directives.Add(
+                    new Directive(
+                        _fusionDirectiveDefinitions[DirectiveNames.FusionContext],
+                        new ArgumentAssignment(ArgumentNames.Schema, schema),
+                        new ArgumentAssignment(
+                            ArgumentNames.Name,
+                            ((StringValueNode)contextDirective.Arguments[ArgumentNames.Name]).Value)));
+            }
+        }
+    }
+
     private void AddFusionUnionMemberDirectives(
         MutableUnionTypeDefinition unionType,
         ImmutableArray<UnionMemberInfo> unionMemberGroup)
@@ -1889,6 +2224,10 @@ internal sealed partial class SourceSchemaMerger
             },
             // Enum type definitions.
             {
+                TypeNames.FusionCaseBudgetExceededBehavior,
+                new FusionCaseBudgetExceededBehaviorMutableEnumTypeDefinition()
+            },
+            {
                 TypeNames.FusionNodeResolution,
                 new FusionNodeResolutionMutableEnumTypeDefinition()
             },
@@ -1905,6 +2244,8 @@ internal sealed partial class SourceSchemaMerger
 
     private FrozenDictionary<string, MutableDirectiveDefinition> CreateFusionDirectiveDefinitions()
     {
+        var caseBudgetExceededBehaviorType =
+            (MutableEnumTypeDefinition)_fusionTypeDefinitions[TypeNames.FusionCaseBudgetExceededBehavior];
         var schemaEnumType =
             (MutableEnumTypeDefinition)_fusionTypeDefinitions[TypeNames.FusionSchema];
         var nodeResolutionType =
@@ -1922,13 +2263,30 @@ internal sealed partial class SourceSchemaMerger
             (MutableScalarTypeDefinition)_fusionTypeDefinitions[TypeNames.FusionFieldSelectionSet];
         var stringType = BuiltIns.String.Create();
         var booleanType = BuiltIns.Boolean.Create();
+        var floatType = BuiltIns.Float.Create();
         var intType = BuiltIns.Int.Create();
 
         return new Dictionary<string, MutableDirectiveDefinition>
         {
             {
+                DirectiveNames.FusionPolicy,
+                new FusionPolicyMutableDirectiveDefinition(stringType, booleanType)
+            },
+            {
                 DirectiveNames.FusionCost,
                 new FusionCostMutableDirectiveDefinition(schemaEnumType, stringType)
+            },
+            {
+                DirectiveNames.FusionContext,
+                new FusionContextMutableDirectiveDefinition(schemaEnumType, stringType)
+            },
+            {
+                DirectiveNames.FusionCostOptions,
+                new FusionCostOptionsMutableDirectiveDefinition(
+                    intType,
+                    floatType,
+                    booleanType,
+                    caseBudgetExceededBehaviorType)
             },
             {
                 DirectiveNames.FusionEnumValue,
@@ -2053,6 +2411,79 @@ internal sealed partial class SourceSchemaMerger
                                 "The shareable field runtime type routing mode "
                                 + $"'{_shareableFieldRuntimeTypeRouting}' is invalid.")
                         }))));
+
+        var costOptionsArguments = new List<ArgumentAssignment>();
+
+        if (_options.DefaultListSize is { } defaultListSize)
+        {
+            costOptionsArguments.Add(
+                new ArgumentAssignment(ArgumentNames.DefaultListSize, new IntValueNode(defaultListSize)));
+        }
+
+        if (_options.MaxFieldCost is { } maxFieldCost)
+        {
+            costOptionsArguments.Add(
+                new ArgumentAssignment(ArgumentNames.MaxFieldCost, new HotChocolate.Language.FloatValueNode(maxFieldCost)));
+        }
+
+        if (_options.MaxTypeCost is { } maxTypeCost)
+        {
+            costOptionsArguments.Add(
+                new ArgumentAssignment(ArgumentNames.MaxTypeCost, new HotChocolate.Language.FloatValueNode(maxTypeCost)));
+        }
+
+        if (_options.EnforceCostLimits is { } enforceCostLimits)
+        {
+            costOptionsArguments.Add(
+                new ArgumentAssignment(ArgumentNames.EnforceCostLimits, new BooleanValueNode(enforceCostLimits)));
+        }
+
+        if (_options.SkipCostAnalyzer is { } skipCostAnalyzer)
+        {
+            costOptionsArguments.Add(
+                new ArgumentAssignment(ArgumentNames.SkipAnalyzer, new BooleanValueNode(skipCostAnalyzer)));
+        }
+
+        if (_options.MaxResponseSize is { } maxResponseSize)
+        {
+            costOptionsArguments.Add(
+                new ArgumentAssignment(ArgumentNames.MaxResponseSize, new HotChocolate.Language.FloatValueNode(maxResponseSize)));
+        }
+
+        if (_options.CostPlanCacheSize is { } costPlanCacheSize)
+        {
+            costOptionsArguments.Add(
+                new ArgumentAssignment(ArgumentNames.CostPlanCacheSize, new IntValueNode(costPlanCacheSize)));
+        }
+
+        if (_options.CaseBudget is { } caseBudget)
+        {
+            costOptionsArguments.Add(
+                new ArgumentAssignment(ArgumentNames.CaseBudget, new IntValueNode(caseBudget)));
+        }
+
+        if (_options.CaseBudgetExceededBehavior is { } caseBudgetExceededBehavior)
+        {
+            costOptionsArguments.Add(
+                new ArgumentAssignment(
+                    ArgumentNames.CaseBudgetExceededBehavior,
+                    new EnumValueNode(
+                        caseBudgetExceededBehavior switch
+                        {
+                            CaseBudgetExceededBehavior.EvaluatePerRequest => "EVALUATE_PER_REQUEST",
+                            CaseBudgetExceededBehavior.Overestimate => "OVERESTIMATE",
+                            _ => throw ThrowHelper.UnexpectedCaseBudgetExceededBehavior(
+                                caseBudgetExceededBehavior)
+                        })));
+        }
+
+        if (costOptionsArguments.Count > 0)
+        {
+            mergedSchema.Directives.Add(
+                new Directive(
+                    _fusionDirectiveDefinitions[DirectiveNames.FusionCostOptions],
+                    costOptionsArguments));
+        }
     }
 
     private void LiftConnectorKindOntoSchemaMetadata(MutableSchemaDefinition mergedSchema)
@@ -2077,7 +2508,7 @@ internal sealed partial class SourceSchemaMerger
             {
                 var currentMetadata =
                     enumValue.Directives.FirstOrDefault(DirectiveNames.FusionSchemaMetadata);
-                List<ArgumentAssignment> arguments = currentMetadata is null
+                var arguments = currentMetadata is null
                     ? [new ArgumentAssignment(ArgumentNames.Name, schema.Name)]
                     : currentMetadata.Arguments
                         .Select(static t => new ArgumentAssignment(t.Name, t.Value))
@@ -2127,22 +2558,9 @@ internal sealed partial class SourceSchemaMerger
         return rewriter;
     }
 
-    private MergeSelectionSetRewriter GetMergeSelectionSetRewriter(MutableSchemaDefinition schema)
-    {
-        if (_mergeSelectionSetRewriters.TryGetValue(schema.Name, out var rewriter))
-        {
-            return rewriter;
-        }
-
-        rewriter = new MergeSelectionSetRewriter(schema);
-        _mergeSelectionSetRewriters.Add(schema.Name, rewriter);
-
-        return rewriter;
-    }
-
     private static bool IsInterfaceObjectStandIn(ITypeDefinition type)
         => type is MutableObjectTypeDefinition objectType
-            && objectType.Directives.ContainsName(WellKnownDirectiveNames.InterfaceObject);
+            && objectType.Directives.ContainsName(DirectiveNames.InterfaceObject);
 
     private static void Assert(bool condition)
     {

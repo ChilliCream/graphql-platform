@@ -63,12 +63,28 @@ public static partial class CoreFusionGatewayBuilderExtensions
         return builder.UseRequest(FusionMiddleware.OperationPlanCache);
     }
 
+    public static IFusionGatewayBuilder UseCostAnalysis(
+        this IFusionGatewayBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        return builder.UseRequest(FusionMiddleware.CostAnalysis);
+    }
+
     public static IFusionGatewayBuilder UseOperationPlan(
         this IFusionGatewayBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
 
         return builder.UseRequest(FusionMiddleware.OperationPlan);
+    }
+
+    public static IFusionGatewayBuilder UseOperationPolicy(
+        this IFusionGatewayBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        return builder.UseRequest(FusionMiddleware.OperationPolicy);
     }
 
     public static IFusionGatewayBuilder UseConcurrencyGate(
@@ -182,10 +198,12 @@ public static partial class CoreFusionGatewayBuilderExtensions
             .UseDocumentCache()
             .UseDocumentParser()
             .UseDocumentValidation()
+            .UseOperationVariableCoercion()
+            .UseCostAnalysis()
             .UseOperationPlanCache()
             .UseOperationPlan()
             .UseSkipWarmupExecution()
-            .UseOperationVariableCoercion()
+            .UseOperationPolicy()
             .UseConcurrencyGate()
             .UseOperationExecution();
     }
@@ -207,10 +225,12 @@ public static partial class CoreFusionGatewayBuilderExtensions
             .UseOnlyPersistedOperationAllowed()
             .UseDocumentParser()
             .UseDocumentValidation()
+            .UseOperationVariableCoercion()
+            .UseCostAnalysis()
             .UseOperationPlanCache()
             .UseOperationPlan()
             .UseSkipWarmupExecution()
-            .UseOperationVariableCoercion()
+            .UseOperationPolicy()
             .UseConcurrencyGate()
             .UseOperationExecution();
     }
@@ -232,10 +252,12 @@ public static partial class CoreFusionGatewayBuilderExtensions
             .UseWritePersistedOperation()
             .UseDocumentParser()
             .UseDocumentValidation()
+            .UseOperationVariableCoercion()
+            .UseCostAnalysis()
             .UseOperationPlanCache()
             .UseOperationPlan()
             .UseSkipWarmupExecution()
-            .UseOperationVariableCoercion()
+            .UseOperationPolicy()
             .UseConcurrencyGate()
             .UseOperationExecution();
     }

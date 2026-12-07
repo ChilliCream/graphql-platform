@@ -18,13 +18,13 @@ stableResponseStream: |
       "data": {
         "users": [
           {
-            "name": "User: VXNlcjox"
+            "name": "User: VXNlcjoyNjE2NDgyNzU="
           },
           {
-            "name": "User: VXNlcjoy"
+            "name": "User: VXNlcjoxNTU5MzY4MDMx"
           },
           {
-            "name": "User: VXNlcjoz"
+            "name": "User: VXNlcjozNDQ5MTc0MTI0"
           }
         ]
       }
@@ -47,7 +47,7 @@ stableResponseStream: |
           0
         ],
         "data": {
-          "birthdate": "User: VXNlcjox",
+          "birthdate": "User: VXNlcjoyNjE2NDgyNzU=",
           "reviewCount": 123
         }
       },
@@ -60,7 +60,7 @@ stableResponseStream: |
           1
         ],
         "data": {
-          "birthdate": "User: VXNlcjoy",
+          "birthdate": "User: VXNlcjoxNTU5MzY4MDMx",
           "reviewCount": 123
         }
       },
@@ -73,7 +73,7 @@ stableResponseStream: |
           2
         ],
         "data": {
-          "birthdate": "User: VXNlcjoz",
+          "birthdate": "User: VXNlcjozNDQ5MTc0MTI0",
           "reviewCount": 123
         }
       }
@@ -87,18 +87,18 @@ stableResponseStream: |
       "data": {
         "users": [
           {
-            "birthdate": "User: VXNlcjox",
-            "name": "User: VXNlcjox",
+            "birthdate": "User: VXNlcjoyNjE2NDgyNzU=",
+            "name": "User: VXNlcjoyNjE2NDgyNzU=",
             "reviewCount": 123
           },
           {
-            "birthdate": "User: VXNlcjoy",
-            "name": "User: VXNlcjoy",
+            "birthdate": "User: VXNlcjoxNTU5MzY4MDMx",
+            "name": "User: VXNlcjoxNTU5MzY4MDMx",
             "reviewCount": 123
           },
           {
-            "birthdate": "User: VXNlcjoz",
-            "name": "User: VXNlcjoz",
+            "birthdate": "User: VXNlcjozNDQ5MTc0MTI0",
+            "name": "User: VXNlcjozNDQ5MTc0MTI0",
             "reviewCount": 123
           }
         ]
@@ -139,16 +139,16 @@ sourceSchemas:
                 "data": {
                   "users": [
                     {
-                      "name": "User: VXNlcjox",
-                      "id": "VXNlcjox"
+                      "name": "User: VXNlcjoyNjE2NDgyNzU=",
+                      "id": "VXNlcjoyNjE2NDgyNzU="
                     },
                     {
-                      "name": "User: VXNlcjoy",
-                      "id": "VXNlcjoy"
+                      "name": "User: VXNlcjoxNTU5MzY4MDMx",
+                      "id": "VXNlcjoxNTU5MzY4MDMx"
                     },
                     {
-                      "name": "User: VXNlcjoz",
-                      "id": "VXNlcjoz"
+                      "name": "User: VXNlcjozNDQ5MTc0MTI0",
+                      "id": "VXNlcjozNDQ5MTc0MTI0"
                     }
                   ]
                 }
@@ -164,13 +164,13 @@ sourceSchemas:
           variables: |
             [
               {
-                "__fusion_2_id": "VXNlcjox"
+                "__fusion_2_id": "VXNlcjoyNjE2NDgyNzU="
               },
               {
-                "__fusion_2_id": "VXNlcjoy"
+                "__fusion_2_id": "VXNlcjoxNTU5MzY4MDMx"
               },
               {
-                "__fusion_2_id": "VXNlcjoz"
+                "__fusion_2_id": "VXNlcjozNDQ5MTc0MTI0"
               }
             ]
         response:
@@ -180,7 +180,7 @@ sourceSchemas:
               {
                 "data": {
                   "userById": {
-                    "birthdate": "User: VXNlcjox"
+                    "birthdate": "User: VXNlcjoyNjE2NDgyNzU="
                   }
                 }
               }
@@ -188,7 +188,7 @@ sourceSchemas:
               {
                 "data": {
                   "userById": {
-                    "birthdate": "User: VXNlcjoy"
+                    "birthdate": "User: VXNlcjoxNTU5MzY4MDMx"
                   }
                 }
               }
@@ -196,7 +196,7 @@ sourceSchemas:
               {
                 "data": {
                   "userById": {
-                    "birthdate": "User: VXNlcjoz"
+                    "birthdate": "User: VXNlcjozNDQ5MTc0MTI0"
                   }
                 }
               }
@@ -226,13 +226,13 @@ sourceSchemas:
           variables: |
             [
               {
-                "__fusion_1_id": "VXNlcjox"
+                "__fusion_1_id": "VXNlcjoyNjE2NDgyNzU="
               },
               {
-                "__fusion_1_id": "VXNlcjoy"
+                "__fusion_1_id": "VXNlcjoxNTU5MzY4MDMx"
               },
               {
-                "__fusion_1_id": "VXNlcjoz"
+                "__fusion_1_id": "VXNlcjozNDQ5MTc0MTI0"
               }
             ]
         response:
@@ -263,6 +263,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
+  id: 179aaf173bb988ca49c54169ad1695c6321bbc9185532adc1a1ce71ba015b62d
   operation:
     - document: |
         {
@@ -271,20 +272,31 @@ operationPlan:
             id @fusion__requirement
           }
         }
+      kind: Query
+      id: 8a7e5048a900b4679cf41df8caed15dc
       hash: dd49dded91f543a2b995f3b26da18a2d
-      searchSpace: 1
-      expandedNodes: 1
+      shortHash: dd49dded
+  searchSpace: 1
+  expandedNodes: 1
   nodes:
     - id: 1
       type: Operation
       schema: accounts
-      operation: |
-        query Op_dd49dded_1 {
-          users {
-            name
-            id
+      operation:
+        name: Op_dd49dded_1
+        kind: Query
+        document: |
+          query Op_dd49dded_1 {
+            users {
+              name
+              id
+            }
           }
-        }
+        hash: 8735d24ee8f5cd4a6864b39c1075301dd17a17f75bc61ce6983813edce4e8f6f
+        shortHash: 8735d24e
+        xxHash: 7224638847846562378
+      resultSelectionSet: >-
+        { users }
   deliveryGroups:
     - id: 0
       path: $.users
@@ -294,25 +306,53 @@ operationPlan:
       parentNodeId: 1
       requirements:
         - name: __fusion_1_id
+          type: ID!
+          path: $.users
           selectionMap: >-
             id
         - name: __fusion_2_id
+          type: ID!
+          path: $.users
           selectionMap: >-
             id
+      operation:
+        - document: |
+            {
+              users {
+                birthdate
+                reviewCount
+                id @fusion__requirement
+              }
+            }
+          kind: Query
+          id: 8a7e5048a900b4679cf41df8caed15dc#defer_0
+          hash: dd49dded91f543a2b995f3b26da18a2d#defer_0
+          shortHash: dd49dded
       nodes:
         - id: 1
           type: Operation
           schema: reviews
-          operation: |
-            query Op_defer_1($__fusion_1_id: ID!) {
-              userById(id: $__fusion_1_id) {
-                reviewCount
+          operation:
+            name: Op_defer_1
+            kind: Query
+            document: |
+              query Op_defer_1($__fusion_1_id: ID!) {
+                userById(id: $__fusion_1_id) {
+                  reviewCount
+                }
               }
-            }
+            hash: 4e585438786ba458983a3ae51bcd03c39c9eb45e15c85f7f58fdeec6a0fbd30d
+            shortHash: "4e585438"
+            xxHash: 10806327301983885770
+          lookupTypeName: User
+          resultSelectionSet: >-
+            { reviewCount }
           source: $.userById
           target: $.users
           requirements:
             - name: __fusion_1_id
+              type: ID!
+              path: $.users
               selectionMap: >-
                 id
           dependencies:
@@ -320,16 +360,27 @@ operationPlan:
         - id: 2
           type: Operation
           schema: accounts
-          operation: |
-            query Op_defer_2($__fusion_2_id: ID!) {
-              userById(id: $__fusion_2_id) {
-                birthdate
+          operation:
+            name: Op_defer_2
+            kind: Query
+            document: |
+              query Op_defer_2($__fusion_2_id: ID!) {
+                userById(id: $__fusion_2_id) {
+                  birthdate
+                }
               }
-            }
+            hash: edd0a49537a04f22edaa03ea12cd82053f37b84f7bac177d5ec1d5a5af091a28
+            shortHash: edd0a495
+            xxHash: 7952734166813007174
+          lookupTypeName: User
+          resultSelectionSet: >-
+            { birthdate }
           source: $.userById
           target: $.users
           requirements:
             - name: __fusion_2_id
+              type: ID!
+              path: $.users
               selectionMap: >-
                 id
           dependencies:

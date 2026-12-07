@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using HotChocolate;
 using HotChocolate.Execution;
 using HotChocolate.Fusion.Configuration;
@@ -6,6 +7,7 @@ using HotChocolate.Fusion.Execution;
 using HotChocolate.Fusion.Execution.Clients;
 using HotChocolate.Language;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Http;
 using Microsoft.Extensions.ObjectPool;
 using Microsoft.Extensions.Options;
 
@@ -50,6 +52,8 @@ public static class HotChocolateFusionServiceCollectionExtensions
     {
         services.AddOptions();
 
+        services.TryAddSingleton(TimeProvider.System);
+
         services.TryAddSingleton<ObjectPoolProvider, DefaultObjectPoolProvider>();
         services.TryAddSingleton(sp =>
         {
@@ -62,9 +66,13 @@ public static class HotChocolateFusionServiceCollectionExtensions
     private static void AddRequestExecutorManager(
         IServiceCollection services)
     {
+        KeepClosedType(typeof(OptionsMonitor<FusionGatewaySetup>));
+        KeepClosedType(typeof(OptionsFactory<FusionGatewaySetup>));
+
         services.TryAddSingleton(
             static sp => new FusionRequestExecutorManager(
                 sp.GetRequiredService<IOptionsMonitor<FusionGatewaySetup>>(),
+                sp.GetRequiredService<TimeProvider>(),
                 sp));
         services.TryAddSingleton<IRequestExecutorProvider>(
             static sp => sp.GetRequiredService<FusionRequestExecutorManager>());
@@ -75,14 +83,24 @@ public static class HotChocolateFusionServiceCollectionExtensions
     private static void AddSourceSchemaScope(
         IServiceCollection services)
     {
+        KeepClosedType(typeof(OptionsMonitor<HttpClientFactoryOptions>));
+        KeepClosedType(typeof(OptionsFactory<HttpClientFactoryOptions>));
+
         services.AddSingleton<ISourceSchemaClientFactory>(
             static sp => new HttpSourceSchemaClientFactory(
-                sp.GetRequiredService<IHttpClientFactory>()));
+                sp.GetRequiredService<IHttpClientFactory>(),
+                sp.GetService<IOptionsMonitor<HttpClientFactoryOptions>>()));
 
         services.TryAddSingleton<ISourceSchemaClientScopeFactory>(
             static sp => new DefaultSourceSchemaClientScopeFactory(
                 sp.GetServices<ISourceSchemaClientFactory>().ToArray()));
     }
+
+    // References a closed generic type that dependency injection creates at run time,
+    // so that a Native AOT binary contains the type.
+    private static void KeepClosedType(
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] Type type)
+        => GC.KeepAlive(type);
 
     private static DefaultFusionGatewayBuilder CreateBuilder(
         IServiceCollection services,
@@ -133,12 +151,11 @@ public static class HotChocolateFusionServiceCollectionExtensions
                 return new DefaultDocumentCache(options.OperationDocumentCacheSize);
             });
 
+        var schemaName = builder.Name;
+
+        // The document cache is registered as an instance so that the schema service provider never disposes it.
         return builder.ConfigureSchemaServices(
-            static (applicationServices, s) =>
-                s.AddSingleton(schemaServices =>
-                {
-                    var schemaName = schemaServices.GetRequiredService<ISchemaDefinition>().Name;
-                    return applicationServices.GetRequiredKeyedService<IDocumentCache>(schemaName);
-                }));
+            (applicationServices, s) =>
+                s.AddSingleton(applicationServices.GetRequiredKeyedService<IDocumentCache>(schemaName)));
     }
 }

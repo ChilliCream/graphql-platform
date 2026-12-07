@@ -8,6 +8,7 @@ using HotChocolate.Execution.Configuration;
 using HotChocolate.Execution.Errors;
 using HotChocolate.Execution.Instrumentation;
 using HotChocolate.Execution.Options;
+using HotChocolate.Execution.Pipeline;
 using HotChocolate.Execution.Processing;
 using HotChocolate.Language;
 using HotChocolate.Types;
@@ -292,7 +293,7 @@ internal sealed partial class RequestExecutorManager
 
         serviceCollection.AddSingleton(new SchemaVersionInfo(version));
 
-        serviceCollection.AddSingleton(
+        serviceCollection.AddSingleton<ITypeConverter>(
             _ => context.DescriptorContext.TypeConverter);
 
         serviceCollection.AddSingleton(
@@ -308,7 +309,8 @@ internal sealed partial class RequestExecutorManager
                     sp.GetRequiredService<ObjectPool<OrderedDictionary<string, List<FieldSelectionNode>>>>(),
                     sp.GetRequiredService<OperationCompilerOptimizers>(),
                     options.MaxAllowedIncludeConditions,
-                    options.MaxAllowedDeferConditions);
+                    options.MaxAllowedDeferConditions,
+                    options.MaxAllowedRepeatedVariableNodes);
             });
 
         serviceCollection.AddSingleton<ObjectPoolProvider>(
@@ -336,6 +338,25 @@ internal sealed partial class RequestExecutorManager
                 var options = sp.GetRequiredService<ISchemaDefinition>().GetOptions();
                 return new DefaultPreparedOperationCache(options.PreparedOperationCacheSize);
             });
+
+        serviceCollection.AddSingleton(
+            static sp =>
+            {
+                var options = sp.GetRequiredService<ISchemaDefinition>().GetOptions();
+                return new NormalizedDocumentCache(options.PreparedOperationCacheSize);
+            });
+
+        serviceCollection.AddSingleton(
+            static sp =>
+            {
+                var options = sp.GetRequiredService<ISchemaDefinition>().GetOptions();
+                return new VariableCoercionPlanCache(options.PreparedOperationCacheSize);
+            });
+
+        serviceCollection.AddSingleton<IOperationDocumentNormalizer>(
+            static sp => new OperationDocumentNormalizer(
+                sp.GetRequiredService<ISchemaDefinition>(),
+                sp.GetRequiredService<NormalizedDocumentCache>()));
 
         serviceCollection.AddSingleton<IErrorHandler, DefaultErrorHandler>();
         serviceCollection.AddSingleton(
@@ -452,7 +473,13 @@ internal sealed partial class RequestExecutorManager
                 DocumentValidatorBuilder.New()
                     .SetServices(rootServices)
                     .AddDefaultRules()
-                    .ModifyOptions(o => o.EnableEmptySelectionSets = options.EnableEmptySelectionSets);
+                    .ModifyOptions(o =>
+                    {
+                        o.EnableCovariantFieldMerging = options.EnableCovariantFieldMerging;
+#pragma warning disable CS0618 // The obsolete option stays supported.
+                        o.EnableEmptySelectionSets = options.EnableEmptySelectionSets;
+#pragma warning restore CS0618
+                    });
 
             foreach (var hook in hooks)
             {

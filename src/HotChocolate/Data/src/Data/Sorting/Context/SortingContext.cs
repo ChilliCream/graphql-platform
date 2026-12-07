@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using System.Linq.Expressions;
 using System.Reflection;
 using GreenDonut.Data;
+using HotChocolate.Data.Sorting.Expressions;
 using HotChocolate.Language;
 using HotChocolate.Language.Visitors;
 using HotChocolate.Resolvers;
@@ -159,15 +160,17 @@ public class SortingContext : ISortingContext
             var type = context.Types.Peek();
             if (!type.Fields.TryGetField(node.Name.Value, out var inputField))
             {
+                context.Fields.Push(null);
                 context.Parents.Push(null);
                 return base.Leave(node, context);
             }
 
+            context.Fields.Push(inputField);
             var fieldType = inputField.Type.NamedType();
 
             if (inputField is SortField field)
             {
-                context.Parents.Push(CreateSelector(context.Parents.Peek(), field.Member));
+                context.Parents.Push(CreateSelector(context.Parents.Peek(), field));
             }
             else
             {
@@ -186,12 +189,12 @@ public class SortingContext : ISortingContext
             ObjectFieldNode node,
             Context context)
         {
-            var type = context.Types.Peek();
+            var inputField = context.Fields.Pop();
+            var expression = context.Parents.Pop();
 
-            if (type.Fields.TryGetField(node.Name.Value, out var inputField))
+            if (inputField is not null)
             {
                 var fieldType = inputField.Type.NamedType();
-                var expression = context.Parents.Pop();
 
                 if (fieldType.IsInputObjectType())
                 {
@@ -203,25 +206,36 @@ public class SortingContext : ISortingContext
                     context.Completed.Add((expression, ascending, expression.Type));
                 }
             }
-            else
-            {
-                context.Parents.Pop();
-            }
 
             return base.Leave(node, context);
         }
 
-        private static Expression? CreateSelector(Expression? parent, MemberInfo? member)
+        private static Expression? CreateSelector(Expression? parent, SortField field)
         {
-            if (parent is null || member is null)
+            if (parent is null)
             {
                 return null;
             }
 
-            return member switch
+            if (field.Metadata is ExpressionSortMetadata { Expression: LambdaExpression expression })
+            {
+                if (expression.Parameters.Count != 1
+                    || expression.Parameters[0].Type != parent.Type)
+                {
+                    throw ThrowHelper.QueryableSorting_ExpressionParameterInvalid(parent.Type, field);
+                }
+
+                return QueryableDefaultSortFieldHandler.ReplaceVariableExpressionVisitor.ReplaceParameter(
+                    expression.Body,
+                    expression.Parameters[0],
+                    parent);
+            }
+
+            return field.Member switch
             {
                 PropertyInfo property => Expression.Property(parent, property),
-                FieldInfo field => Expression.Field(parent, field),
+                FieldInfo member => Expression.Field(parent, member),
+                MethodInfo method => Expression.Call(parent, method),
                 _ => null
             };
         }
@@ -229,6 +243,8 @@ public class SortingContext : ISortingContext
         public class Context
         {
             public Stack<InputObjectType> Types { get; } = new();
+
+            public Stack<InputField?> Fields { get; } = new();
 
             public Stack<Expression?> Parents { get; } = new();
 

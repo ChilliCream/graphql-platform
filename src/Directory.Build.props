@@ -8,6 +8,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <NeutralLanguage>en</NeutralLanguage>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(TargetFramework)' == 'net11.0'">
@@ -16,7 +17,7 @@
 
   <PropertyGroup Condition="'$(TreatWarningsAsErrors)' == ''">
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <WarningsNotAsErrors>NU1901;NU1902;NU1903;NU1904;ASPDEPR004;ASPDEPR008</WarningsNotAsErrors>
+    <WarningsNotAsErrors>NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(TreatWarningsAsErrors)' == 'false'">
@@ -33,6 +34,7 @@
     <PackageTags>GraphQL ChilliCream</PackageTags>
     <PackageRequireLicenseAcceptance>true</PackageRequireLicenseAcceptance>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <NuGetAuditMode>all</NuGetAuditMode>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <RepositoryType>GitHub</RepositoryType>
     <RepositoryUrl>https://github.com/ChilliCream/graphql-platform.git</RepositoryUrl>
@@ -46,7 +48,7 @@
     <TargetFrameworks>net11.0;net10.0;net9.0;net8.0</TargetFrameworks>
     <ExtendedTargetFrameworks>net11.0;net10.0;net9.0;net8.0;$(AnalyzerTargetFramework)</ExtendedTargetFrameworks>
     <OpenApiTargetFrameworks>net11.0;net10.0;net9.0</OpenApiTargetFrameworks>
-    <AspireTargetFrameworks>net11.0;net10.0;net9.0</AspireTargetFrameworks>
+    <AspireTargetFrameworks>net11.0;net10.0</AspireTargetFrameworks>
     <DemoTargetFramework>net11.0</DemoTargetFramework>
     <BenchmarkTargetFramework>net11.0</BenchmarkTargetFramework>
   </PropertyGroup>

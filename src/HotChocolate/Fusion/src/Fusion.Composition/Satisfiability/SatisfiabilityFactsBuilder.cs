@@ -2,7 +2,6 @@ using HotChocolate.Fusion.Extensions;
 using HotChocolate.Language;
 using HotChocolate.Types;
 using HotChocolate.Types.Mutable;
-using static HotChocolate.Language.Utf8GraphQLParser.Syntax;
 
 namespace HotChocolate.Fusion.Satisfiability;
 
@@ -10,12 +9,12 @@ internal sealed class SatisfiabilityFactsBuilder
 {
     private readonly MutableSchemaDefinition _schema;
     private readonly FusionLookupDirectiveCache _lookupCache;
+    private readonly FieldOptionCache _fieldOptions;
     private readonly HashSet<ReachablePositionKey> _reachablePositions = [];
     private readonly HashSet<SatisfiabilityFacts.FieldResolvableFactKey> _fieldResolvableFacts = [];
     private readonly HashSet<SatisfiabilityFacts.CanTransitionFactKey> _canTransitionFacts = [];
     private readonly HashSet<SatisfiabilityFacts.FieldAccessibleFactKey> _fieldAccessibleFacts = [];
     private readonly HashSet<ExpandedFieldAccessKey> _expandedFieldAccesses = [];
-    private readonly Dictionary<IDirective, SelectionSetNode> _lookupKeySelectionSets = [];
     private readonly Dictionary<MutableObjectTypeDefinition, string[]> _candidateTargetsByType = [];
 
     /// <summary>
@@ -23,12 +22,15 @@ internal sealed class SatisfiabilityFactsBuilder
     /// </summary>
     /// <param name="schema">The merged schema whose satisfiability facts are computed.</param>
     /// <param name="lookupCache">The lookup directive cache for the merged schema.</param>
+    /// <param name="fieldOptions">The field option cache for the merged schema.</param>
     public SatisfiabilityFactsBuilder(
         MutableSchemaDefinition schema,
-        FusionLookupDirectiveCache lookupCache)
+        FusionLookupDirectiveCache lookupCache,
+        FieldOptionCache fieldOptions)
     {
         _schema = schema;
         _lookupCache = lookupCache;
+        _fieldOptions = fieldOptions;
     }
 
     /// <summary>
@@ -82,7 +84,9 @@ internal sealed class SatisfiabilityFactsBuilder
 
             foreach (var schemaName in field.GetSchemaNames())
             {
-                if (field.IsPartial(schemaName))
+                // A field whose requirement reads a context is never a candidate owner of a lookup input
+                // or of another requirement.
+                if (field.IsPartial(schemaName) || !_fieldOptions.GetContextNames(field, schemaName).IsEmpty)
                 {
                     continue;
                 }
@@ -124,7 +128,7 @@ internal sealed class SatisfiabilityFactsBuilder
         foreach (var lookup in _lookupCache.GetPossibleFusionLookupDirectives(type, schemaName))
         {
             if (CanResolveSelectionSet(
-                GetLookupKeySelectionSet(lookup),
+                _lookupCache.GetLookupKey(lookup),
                 type,
                 fromSchema: schemaName,
                 excludeSchema: null,
@@ -155,7 +159,7 @@ internal sealed class SatisfiabilityFactsBuilder
 
             foreach (var lookup in _lookupCache.GetPossibleFusionLookupDirectives(type, targetSchema))
             {
-                var keySelectionSet = GetLookupKeySelectionSet(lookup);
+                var keySelectionSet = _lookupCache.GetLookupKey(lookup);
 
                 if (!CanResolveSelectionSet(
                     keySelectionSet,
@@ -335,14 +339,25 @@ internal sealed class SatisfiabilityFactsBuilder
         string? excludeSchema,
         SelectionSetResolutionMode mode)
     {
+        // The type name is available wherever the value holding it is, so it needs no schema.
+        if (fieldNode.Name.Value == WellKnownFieldNames.TypeName)
+        {
+            return true;
+        }
+
         if (!contextType.Fields.TryGetField(fieldNode.Name.Value, out var field))
         {
             return false;
         }
 
-        foreach (var schemaName in GetCandidateSchemaNames(field, excludeSchema, fieldNode, mode))
+        // A field-level @require may resolve the fields below the first level from the excluded
+        // schema, while a lookup key must avoid it at every level.
+        var childExcludeSchema = mode == SelectionSetResolutionMode.FieldRequire ? null : excludeSchema;
+
+        foreach (var schemaName in field.GetSchemaNames())
         {
-            if (!IsFieldAccessibleVia(contextType, field, schemaName, fromSchema))
+            if (schemaName == excludeSchema
+                || !IsFieldAccessibleVia(contextType, field, schemaName, fromSchema))
             {
                 continue;
             }
@@ -356,7 +371,7 @@ internal sealed class SatisfiabilityFactsBuilder
                 field,
                 schemaName,
                 fieldNode.SelectionSet,
-                excludeSchema,
+                childExcludeSchema,
                 mode))
             {
                 return true;
@@ -389,38 +404,6 @@ internal sealed class SatisfiabilityFactsBuilder
         }
 
         return true;
-    }
-
-    private static IEnumerable<string> GetCandidateSchemaNames(
-        MutableOutputFieldDefinition field,
-        string? excludeSchema,
-        FieldNode fieldNode,
-        SelectionSetResolutionMode mode)
-    {
-        var excludeCandidate =
-            fieldNode.SelectionSet is null || mode == SelectionSetResolutionMode.LookupKey;
-
-        foreach (var schemaName in field.GetSchemaNames())
-        {
-            if (excludeCandidate && schemaName == excludeSchema)
-            {
-                continue;
-            }
-
-            yield return schemaName;
-        }
-    }
-
-    private SelectionSetNode GetLookupKeySelectionSet(IDirective lookup)
-    {
-        if (!_lookupKeySelectionSets.TryGetValue(lookup, out var selectionSet))
-        {
-            var lookupKey = (string)lookup.Arguments[WellKnownArgumentNames.Key].Value!;
-            selectionSet = ParseSelectionSet($"{{ {lookupKey} }}");
-            _lookupKeySelectionSets.Add(lookup, selectionSet);
-        }
-
-        return selectionSet;
     }
 
     private void SeedRootPositions()
