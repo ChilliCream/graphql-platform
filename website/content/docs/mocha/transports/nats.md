@@ -99,6 +99,7 @@ await bus.PublishAsync(new OrderPlaced(orderId, "Mechanical Keyboard"));
 | Retry backoff                  | `MaxDeliver` and `ConsumerConfig.Backoff`      |
 | Delayed redelivery             | `NakAsync` with the policy's delay             |
 | Reply endpoints                | Core NATS request/reply, not JetStream         |
+| Saga reply endpoints           | Durable pull consumer on a `_reply` subject    |
 
 `Send` and `Publish` converge on a single subject, and subscribers select what they receive through consumer filter subjects.
 
@@ -127,6 +128,12 @@ A failing endpoint forwards to a subject derived from the endpoint name with `_e
 Stream subjects have to be disjoint across the whole server. An unscoped `order-commands_error` would sit at the root of the subject space, where every service naming an endpoint the same way claims the same subject, and whichever provisions second fails to start. A name you namespaced yourself is left as it is.
 
 Fault subjects are therefore in the service's namespace rather than the message type's, so a declaration covering only the contracts namespace does not capture them.
+
+## Where saga replies live
+
+A saga receives the replies and faults to the requests it sends on a durable consumer of its own, which every instance of the service shares, so a reply still arrives when the instance that sent the request has stopped. The consumer reads one subject, the saga's endpoint name with `_reply` appended and scoped like a fault subject, for example `order-service.order-saga_reply` on the durable `order-service_order-saga_reply`. Reply processing failures go to the saga's own `_error` and `_skipped` subjects.
+
+The reply subject is in the service's namespace, so the service's own stream captures it, even when the saga's other consumers read from a stream another service owns. Under explicit binding, a declared stream has to capture it.
 
 ## What names the stream, and what names the durables
 

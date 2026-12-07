@@ -65,7 +65,7 @@ public sealed class NatsRoutingStrategy : RoutingStrategy<NatsMessagingTransport
         IMessagingConfigurationContext context,
         InboundRoute route)
     {
-        if (route.Kind == InboundRouteKind.Reply)
+        if (route is { Kind: InboundRouteKind.Reply, Consumer: ReplyConsumer })
         {
             var instanceEndpointName = context.Naming.GetInstanceEndpoint(context.Host.InstanceId);
 
@@ -82,6 +82,11 @@ public sealed class NatsRoutingStrategy : RoutingStrategy<NatsMessagingTransport
         }
 
         var endpointName = context.Naming.GetReceiveEndpointName(route, ReceiveEndpointKind.Default);
+
+        if (route.Kind == InboundRouteKind.Reply)
+        {
+            return CreateConsumerReplyConfiguration(context, endpointName);
+        }
 
         return new NatsReceiveEndpointConfiguration
         {
@@ -123,9 +128,44 @@ public sealed class NatsRoutingStrategy : RoutingStrategy<NatsMessagingTransport
     }
 
     /// <summary>
+    /// Creates the durable endpoint that receives the replies and faults to the requests a consumer
+    /// sends. It reads only its own subject, and every instance of the service shares it.
+    /// </summary>
+    private NatsReceiveEndpointConfiguration CreateConsumerReplyConfiguration(
+        IMessagingConfigurationContext context,
+        string endpointName)
+    {
+        var subject = ScopedSubject(context, endpointName, ReceiveEndpointKind.Reply);
+
+        var configuration = new NatsReceiveEndpointConfiguration
+        {
+            Name = subject,
+            ConsumerName = NatsNaming.ToDurableName(subject),
+            FilterSubjects = [subject],
+            SourceSubject = subject
+        };
+
+        configuration.Features.GetOrSet<ReceiveFaultEndpointFeature>().Address =
+            FaultAddress(context, endpointName, ReceiveEndpointKind.Error);
+        configuration.Features.GetOrSet<ReceiveSkippedEndpointFeature>().Address =
+            FaultAddress(context, endpointName, ReceiveEndpointKind.Skipped);
+
+        return configuration;
+    }
+
+    /// <summary>
     /// Builds the address faults or skipped messages are forwarded to, scoped to this service.
     /// </summary>
     private Uri FaultAddress(
+        IMessagingConfigurationContext context,
+        string endpointName,
+        ReceiveEndpointKind kind)
+        => new($"{Transport.Schema}:{NatsAddress.SubjectSegment}/{ScopedSubject(context, endpointName, kind)}");
+
+    /// <summary>
+    /// Builds the subject for an endpoint name and kind, scoped to this service.
+    /// </summary>
+    private static string ScopedSubject(
         IMessagingConfigurationContext context,
         string endpointName,
         ReceiveEndpointKind kind)
@@ -142,7 +182,7 @@ public sealed class NatsRoutingStrategy : RoutingStrategy<NatsMessagingTransport
             name = scope + "." + name;
         }
 
-        return new Uri($"{Transport.Schema}:{NatsAddress.SubjectSegment}/{name}");
+        return name;
     }
 
     /// <inheritdoc />

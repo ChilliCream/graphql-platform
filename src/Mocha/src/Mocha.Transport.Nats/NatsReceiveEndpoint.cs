@@ -77,6 +77,12 @@ public sealed class NatsReceiveEndpoint(NatsMessagingTransport transport)
             ?? throw ThrowHelper.ConsumerNotFound(configuration.ConsumerName);
 
         Source = Consumer;
+
+        if (configuration.SourceSubject is { } sourceSubject)
+        {
+            Source = topology.Subjects.FirstOrDefault(s => s.Subject == sourceSubject)
+                ?? throw ThrowHelper.ReplySubjectNotFound(sourceSubject);
+        }
     }
 
     /// <inheritdoc />

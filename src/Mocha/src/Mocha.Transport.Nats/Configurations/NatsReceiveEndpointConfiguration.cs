@@ -27,6 +27,12 @@ public sealed class NatsReceiveEndpointConfiguration : ReceiveEndpointConfigurat
     public List<string> FilterSubjects { get; set; } = [];
 
     /// <summary>
+    /// Gets or sets the subject that addresses this endpoint, when it is addressed by a subject
+    /// instead of its consumer.
+    /// </summary>
+    internal string? SourceSubject { get; set; }
+
+    /// <summary>
     /// Gets or sets how long the server waits for an acknowledgement before redelivering.
     /// </summary>
     public TimeSpan? AckWait { get; set; }
