@@ -30,6 +30,7 @@ import { FeatureStatus } from "@/src/components/FeatureStatus";
 import { MigrationGuideCard } from "@/src/components/MigrationGuideCard";
 import { MochaVisual } from "@/src/components/MochaVisual";
 import { MochaTopologyVisualization } from "@/src/components/MochaTopologyVisualization";
+import { FusionMemoryPressureChart } from "@/src/components/FusionMemoryPressureChart";
 import { FusionSubscriptionsDiagram } from "@/src/components/FusionSubscriptionsDiagram";
 import { DocHeading } from "@/src/components/DocHeading";
 import { PackageInstallation } from "@/src/components/PackageInstallation";
@@ -101,6 +102,7 @@ const components: MDXComponents = {
   Tab,
   YouTubeVideo,
   MochaTopologyVisualization,
+  FusionMemoryPressureChart,
   FusionSubscriptionsDiagram,
   PhotoGrid,
 
