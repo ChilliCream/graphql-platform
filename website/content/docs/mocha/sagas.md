@@ -1,11 +1,12 @@
 ---
 title: "Sagas"
+metaTitle: "Saga State Machines in Mocha"
 description: "Learn how to orchestrate long-running business processes with saga state machines in Mocha, including state management, persistence, and parallel coordination."
 ---
 
 The saga pattern was introduced by Garcia-Molina & Salem in 1987 as a way to manage long-lived transactions without holding distributed locks. In a messaging system, sagas implement the [Process Manager pattern](https://www.enterpriseintegrationpatterns.com/patterns/messaging/ProcessManager.html) - they coordinate a sequence of messages, track state across them, and drive a business process to completion. Mocha sagas use orchestration-style coordination: one central state machine issues commands and waits for replies, rather than choreographing services through shared events. See [microservices.io](https://microservices.io/patterns/data/saga.html) and the [Microsoft Azure Architecture: Saga pattern](https://learn.microsoft.com/en-us/azure/architecture/patterns/saga) for broader context on the pattern.
 
-A saga loads or creates state when a message arrives, applies the configured transition, dispatches any side-effects (publish or send), and persists the result. When the saga reaches a final state, its persisted state is deleted and an optional response is sent back to the originator.
+A saga loads or creates state when a message arrives, applies the configured transition, persists the result, and then dispatches any side-effects (publish, send, or the response). The side-effects leave after the saga state is committed, so a reply cannot arrive before the state that handles it exists. When the saga reaches a final state, its persisted state is deleted and an optional response is sent back to the originator.
 
 # When to use sagas vs. handlers
 
@@ -505,6 +506,13 @@ A fired timeout means the downstream service did not reply within the expected w
 
 Do not leave the saga in the same waiting state after a timeout. The saga must advance so it does not wait forever.
 
+A timeout means that no reply arrived, not that the work did not happen. Before you compensate or re-send, consider that the step may have succeeded and only its reply was lost. The example below shows this decision one step down, in the billing service an order saga calls: the saga has reserved a lamp in inventory and sent `ChargePayment`, and billing's call to the payment provider times out.
+
+<MochaVisual
+  name="payment-timeout"
+  caption="Billing cannot tell a lost request from a lost response. Retrying with the same idempotency key while the provider retains it, or reconciling with the provider before charging again, keeps it to one charge; treating the timeout as a failure and releasing the stock can cancel an order the customer already paid for."
+/>
+
 ## Configure saga persistence with Postgres
 
 By default, saga state is stored in memory and lost on restart. For production, use a persistent store. Mocha provides a Postgres-backed saga store via Entity Framework Core.
@@ -547,6 +555,8 @@ builder.Services
 dotnet ef migrations add Sagas
 dotnet ef database update
 ```
+
+A saga that uses the [Postgres outbox](./reliability.md#guarantee-delivery-with-the-transactional-outbox) needs `UseTransaction()`. The saga then writes its messages to the outbox in the same transaction as its state.
 
 ## Create a saga with the fluent API
 
@@ -598,6 +608,8 @@ This retry is automatic and transparent. You do not need to handle it in your sa
 
 When a saga sends a command, Mocha attaches a `saga-id` header to the outgoing message. When the reply arrives, the saga runtime reads this header to find the existing saga instance and load its persisted state.
 
+When a saga has a reply or fault transition, the replies and faults to its commands go to the saga's queue (`{service}.{saga}`), a durable queue that every instance of the service consumes. A reply still reaches the saga when the instance that sent the command has stopped. The saga discards the `AcknowledgedEvent` of a command without a response type when the saga has ended or no transition of its current state handles it. Any other reply that none of the saga's transitions handles goes to the skipped queue of the saga. A saga without a reply or fault transition has no such queue binding, and the acknowledgements and faults to its commands go to the temporary reply queue of the instance that sent the command.
+
 For event-initiated sagas, correlation uses the `ICorrelatable` interface:
 
 ```csharp
@@ -616,6 +628,44 @@ The correlation lookup order is:
 1. Check if the message implements `ICorrelatable` and has a non-null `CorrelationId`.
 2. Check the message headers for a `saga-id` header.
 3. If neither is found, treat the message as an initiating event and create a new saga instance.
+
+# Events for a missing saga instance
+
+An event that implements `ICorrelatable` can arrive for a saga instance that does not exist. The event may have overtaken the event that starts the saga, so the instance is not persisted yet. Or the saga already reached a final state, and its state was deleted. An event with a non-null `CorrelationId` never creates an instance, so the event that starts a saga must leave it `null`.
+
+By default, such an event faults. The saga logs a warning with the saga name, the event type, and the correlation id, and throws a `SagaInstanceNotFoundException`. The saga transaction is not committed, so [exception policies](./exception-policies.md) decide what happens next. A retry resolves a race with the saga start. Without a policy, the message is handled like any other failed message, see [Handle faults](./reliability.md#handle-faults).
+
+```csharp
+builder.Services
+    .AddMessageBus()
+    .AddResilience(policy =>
+    {
+        // give the event that starts the saga time to be persisted
+        policy.On<SagaInstanceNotFoundException>()
+            .Retry(3, TimeSpan.FromMilliseconds(200));
+    })
+    .AddSaga<OrderSaga>()
+    .AddRabbitMQ();
+```
+
+If you use the [transactional inbox](./reliability.md#deduplicate-messages-with-the-transactional-inbox), call `UseTransaction()` before `UsePostgresInbox()`. The inbox claim of a failed attempt is then rolled back with the attempt, so the retry processes the event again. Without that transaction, the claim stays and the inbox skips the retry.
+
+Messages correlated only by the `saga-id` header, such as replies and faults, do not fault. They are delivered to every saga with a matching route, so a missing instance can belong to another saga. They are logged at debug level and acknowledged, regardless of `OnMissingInstance()`.
+
+The saga's own `SagaTimedOutEvent` does not fault either. The timeout is cancelled when the saga reaches a final state, but the cancellation can race the scheduled delivery. A timeout for a missing instance is logged at debug level and acknowledged, regardless of `OnMissingInstance()`.
+
+If your saga expects late events after it completed, opt out with `OnMissingInstance()`. An ignored event is logged at information level and acknowledged.
+
+```csharp
+protected override void Configure(ISagaDescriptor<OrderState> descriptor)
+{
+    descriptor.OnMissingInstance(SagaMissingInstanceBehavior.Ignore);
+
+    // states and transitions
+}
+```
+
+If a reply can race the saga start, send the request from the saga's initial transition instead of from another handler. With the [transactional outbox](./reliability.md#guarantee-delivery-with-the-transactional-outbox), the request is written in the same transaction as the new saga instance and dispatched after it commits, so the reply finds the instance. Without the outbox, the request is dispatched before the instance is persisted, so a fast reply can still arrive first and is acknowledged without being applied.
 
 # Timeouts
 
@@ -671,7 +721,7 @@ Use `OnTimeout()` on a state descriptor to define what happens when the timeout 
 | Scope               | Per-saga instance, not per-state. The deadline covers the entire saga lifetime.                                                                                                                                                                                                                                                                                             |
 | Duration            | Fixed at configuration time via `TimeSpan`.                                                                                                                                                                                                                                                                                                                                 |
 | Auto-cancellation   | When the saga reaches any final state (normal completion, error final state, etc.), the pending timeout is cancelled.                                                                                                                                                                                                                                                       |
-| Late delivery       | If the timeout fires after the saga was already deleted, the event is silently dropped.                                                                                                                                                                                                                                                                                     |
+| Late delivery       | If the timeout fires after the saga was already deleted, the event is logged at debug level and acknowledged.                                                                                                                                                                                                                                                               |
 | Missing handler     | If no `OnTimeout()` handler is configured for the current state, the saga throws an execution error. See [troubleshooting](#timeout-troubleshooting) below.                                                                                                                                                                                                                 |
 | Recommended pattern | `DuringAny().OnTimeout()` handles the timeout regardless of which state the saga is in.                                                                                                                                                                                                                                                                                     |
 | Response on timeout | Chain `.Respond()` on the timed-out final state to send a response back to the original requester.                                                                                                                                                                                                                                                                          |
@@ -695,13 +745,14 @@ descriptor.DuringAny()
 
 ## Saga descriptor
 
-| Method      | Available on              | Parameters         | Description                                                                                                                                              |
-| ----------- | ------------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Initially` | `ISagaDescriptor<TState>` | -                  | Returns the initial state descriptor for defining transitions that create new saga instances.                                                            |
-| `During`    | `ISagaDescriptor<TState>` | `string stateName` | Returns a state descriptor for defining transitions in the named state.                                                                                  |
-| `DuringAny` | `ISagaDescriptor<TState>` | -                  | Returns a catch-all state descriptor whose transitions apply to all non-initial, non-final states.                                                       |
-| `Finally`   | `ISagaDescriptor<TState>` | `string stateName` | Declares a final state. When the saga enters this state, persisted state is deleted and an optional response is sent.                                    |
-| `Timeout`   | `ISagaDescriptor<TState>` | `TimeSpan timeout` | Creates a timed-out final state and schedules automatic timeout on saga creation. Returns `ISagaFinalStateDescriptor<TState>` for chaining `.Respond()`. |
+| Method              | Available on              | Parameters                             | Description                                                                                                                                              |
+| ------------------- | ------------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Initially`         | `ISagaDescriptor<TState>` | -                                      | Returns the initial state descriptor for defining transitions that create new saga instances.                                                            |
+| `During`            | `ISagaDescriptor<TState>` | `string stateName`                     | Returns a state descriptor for defining transitions in the named state.                                                                                  |
+| `DuringAny`         | `ISagaDescriptor<TState>` | -                                      | Returns a catch-all state descriptor whose transitions apply to all non-initial, non-final states.                                                       |
+| `Finally`           | `ISagaDescriptor<TState>` | `string stateName`                     | Declares a final state. When the saga enters this state, persisted state is deleted and an optional response is sent.                                    |
+| `Timeout`           | `ISagaDescriptor<TState>` | `TimeSpan timeout`                     | Creates a timed-out final state and schedules automatic timeout on saga creation. Returns `ISagaFinalStateDescriptor<TState>` for chaining `.Respond()`. |
+| `OnMissingInstance` | `ISagaDescriptor<TState>` | `SagaMissingInstanceBehavior behavior` | Sets how the saga handles an `ICorrelatable` event without a saga instance: `Fault` (default) or `Ignore`.                                               |
 
 ## State transitions
 
@@ -746,6 +797,9 @@ The saga received a message in a state that has no matching transition. Verify t
 
 **Saga never completes.**
 Check that the downstream service is running and sending replies. If the saga is waiting for a reply that never arrives, consider adding a [timeout](#timeouts) to ensure the saga eventually reaches a final state.
+
+**"SagaInstanceNotFoundException: No instance of saga ... exists for correlation id ..."**
+The saga received an `ICorrelatable` event, but no instance exists for its correlation id. Retry the event when it can overtake the saga start, or ignore late events after completion. If the event starts the saga, leave its `CorrelationId` `null`. See [Events for a missing saga instance](#events-for-a-missing-saga-instance).
 
 **Two messages arrive for the same saga instance simultaneously.**
 The Postgres saga store uses optimistic concurrency. The second writer detects the version mismatch, reloads state, and retries automatically. See [Concurrency](#concurrency).

@@ -1,6 +1,6 @@
 title: Execute_Should_ReportLookupErrorInDeferredPayload_When_DeferredLookupFails
 request:
-  onError: Null
+  onError: "Null"
   document: |
     query($hidePrice: Boolean!) {
       item: product {
@@ -167,6 +167,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
+  id: 96f58297f7967415dfebab4b7ef9e83febf12ca52c1198e744aed855ba88db1d
   operation:
     - document: |
         query($hidePrice: Boolean!) {
@@ -175,19 +176,30 @@ operationPlan:
             id @fusion__requirement
           }
         }
-      hash: c0784590811fef3ab0922f49bcff2d41
-      searchSpace: 1
-      expandedNodes: 1
+      kind: Query
+      id: c0784590811fef3ab0922f49bcff2d41
+      hash: 589477643809ee8ba570dcd7eb9a5548
+      shortHash: "58947764"
+  searchSpace: 1
+  expandedNodes: 1
   nodes:
     - id: 1
       type: Operation
       schema: catalog
-      operation: |
-        query Op_58947764_1 {
-          item: product {
-            id
+      operation:
+        name: Op_58947764_1
+        kind: Query
+        document: |
+          query Op_58947764_1 {
+            item: product {
+              id
+            }
           }
-        }
+        hash: 29ab9e0bffeda0155d9362ba12adcf545ec4d94032a814eca0620c2bd53d6f98
+        shortHash: 29ab9e0b
+        xxHash: 12014484199853306308
+      resultSelectionSet: >-
+        { item }
   deliveryGroups:
     - id: 0
       path: $.item
@@ -198,25 +210,51 @@ operationPlan:
       parentNodeId: 1
       requirements:
         - name: __fusion_1_id
+          type: Int!
+          path: $.item
           selectionMap: >-
             id
+      operation:
+        - document: |
+            query($hidePrice: Boolean!) {
+              item: product {
+                label: name
+                id @fusion__requirement
+                price @skip(if: $hidePrice)
+              }
+            }
+          kind: Query
+          id: c0784590811fef3ab0922f49bcff2d41#defer_0
+          hash: 589477643809ee8ba570dcd7eb9a5548#defer_0
+          shortHash: "58947764"
       nodes:
         - id: 1
           type: Operation
           schema: details
-          operation: |
-            query Op_defer_1($hidePrice: Boolean!, $__fusion_1_id: Int!) {
-              lookups {
-                byId(id: $__fusion_1_id) {
-                  label: name
-                  price @skip(if: $hidePrice)
+          operation:
+            name: Op_defer_1
+            kind: Query
+            document: |
+              query Op_defer_1($hidePrice: Boolean!, $__fusion_1_id: Int!) {
+                lookups {
+                  byId(id: $__fusion_1_id) {
+                    label: name
+                    price @skip(if: $hidePrice)
+                  }
                 }
               }
-            }
+            hash: 984ef867efdc526cbad7cad04b8117537211777e91e3527a14624fb81cd784f6
+            shortHash: 984ef867
+            xxHash: 4300856565545195264
+          lookupTypeName: Product
+          resultSelectionSet: >-
+            { label price }
           source: $.lookups.byId
           target: $.item
           requirements:
             - name: __fusion_1_id
+              type: Int!
+              path: $.item
               selectionMap: >-
                 id
           forwardedVariables:

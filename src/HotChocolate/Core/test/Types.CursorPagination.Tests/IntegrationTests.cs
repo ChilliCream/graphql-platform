@@ -1150,6 +1150,43 @@ public class IntegrationTests
         result.MatchSnapshot();
     }
 
+    [Theory]
+    [InlineData("after")]
+    [InlineData("before")]
+    public async Task Connection_Should_ReportFirst32CursorCharacters_When_InvalidCursorIsLonger(
+        string argument)
+    {
+        // arrange
+        var executor =
+            await new ServiceCollection()
+                .AddGraphQL()
+                .AddQueryType<QueryType>()
+                .Services
+                .BuildServiceProvider()
+                .GetRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        // act
+        var result = await executor.ExecuteAsync(
+            OperationRequestBuilder.New()
+                .SetDocument(
+                    $$"""
+                    query($cursor: String) {
+                      letters(first: 2 {{argument}}: $cursor) {
+                        __typename
+                      }
+                    }
+                    """)
+                .SetVariableValues(
+                    new Dictionary<string, object?> { ["cursor"] = new string('!', 1_000) })
+                .Build(),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        var error = Assert.Single(result.ExpectOperationResult().Errors);
+        Assert.Equal("HC0078", error.Code);
+        Assert.Equal(new string('!', 32) + "...", error.Extensions!["cursor"]);
+    }
+
     [Fact]
     public async Task Simple_EnumerableValueType_ReturnsError()
     {

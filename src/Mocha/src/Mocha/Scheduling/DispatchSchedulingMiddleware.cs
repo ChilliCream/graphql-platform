@@ -1,59 +1,58 @@
 using Microsoft.Extensions.DependencyInjection;
 using Mocha.Features;
 using Mocha.Middlewares;
+using Mocha.Outbox;
 
 namespace Mocha.Scheduling;
 
 /// <summary>
-/// Dispatch middleware that intercepts outgoing messages with a scheduled time and persists them
-/// to the scheduled message store instead of forwarding them to the next pipeline stage.
+/// Dispatch middleware that redirects outgoing messages with a scheduled time to the scheduled
+/// message store instead of sending them to the transport.
 /// </summary>
 /// <remarks>
-/// Messages without a <see cref="IDispatchContext.ScheduledTime"/> and dispatches marked with
-/// <see cref="SchedulingMiddlewareFeature.SkipScheduler"/> pass through to the next middleware.
-/// Scheduled messages are routed to the registered store for the current transport.
+/// Messages with a <see cref="IDispatchContext.ScheduledTime"/> replace the pipeline terminal with a
+/// persist step of the store registered for the current transport. The remaining middleware still runs.
+/// Messages without a scheduled time pass through unchanged. A scheduled message of a dispatch that carries
+/// an <see cref="IMessageOutbox"/> feature is persisted in that outbox instead.
 /// </remarks>
 public sealed class DispatchSchedulingMiddleware
 {
+    private static readonly DispatchDelegate s_persistTarget = PersistAsync;
+
     /// <summary>
-    /// Evaluates whether the message should be persisted to the scheduled message store or
-    /// forwarded down the pipeline.
+    /// Sets the scheduled message store as the pipeline terminal when the message has a scheduled time
+    /// and forwards the dispatch to the next middleware.
     /// </summary>
     /// <param name="context">The current dispatch context containing the message envelope and metadata.</param>
     /// <param name="next">The next middleware delegate in the dispatch pipeline.</param>
-    /// <returns>A value task that completes when the message has been persisted or forwarded.</returns>
-    public async ValueTask InvokeAsync(IDispatchContext context, DispatchDelegate next)
+    /// <returns>A value task that completes when the remaining pipeline has completed.</returns>
+    public ValueTask InvokeAsync(IDispatchContext context, DispatchDelegate next)
     {
-        if (context.ScheduledTime is not { } scheduledTime)
+        if (context.ScheduledTime is not null)
         {
-            await next(context);
+            context.Features.GetOrSet<DispatchTargetFeature>().Target = s_persistTarget;
+        }
+
+        return next(context);
+    }
+
+    private static async ValueTask PersistAsync(IDispatchContext context)
+    {
+        var envelope = context.Envelope ?? throw ThrowHelper.EnvelopeNotSet();
+
+        if (context.ScheduledTime is { } scheduledTime && envelope.ScheduledTime != scheduledTime)
+        {
+            envelope = envelope.WithScheduledTime(scheduledTime);
+            context.Envelope = envelope;
+        }
+
+        // Resolved first, so that a transport without scheduling support throws before the outbox stores anything.
+        var store = context.GetScheduledMessageStore();
+
+        if (context.Features.Get<IMessageOutbox>() is { } outbox)
+        {
+            await outbox.PersistAsync(envelope, context.CancellationToken);
             return;
-        }
-
-        var feature = context.Features.GetOrSet<SchedulingMiddlewareFeature>();
-
-        if (feature.SkipScheduler)
-        {
-            await next(context);
-            return;
-        }
-
-        if (context.Envelope is null)
-        {
-            await next(context);
-            return;
-        }
-
-        if (context.Envelope.ScheduledTime != scheduledTime)
-        {
-            context.Envelope = context.Envelope.WithScheduledTime(scheduledTime);
-        }
-
-        var resolver = context.Services.GetRequiredService<ScheduledMessageStoreResolver>();
-
-        if (!resolver.TryResolve(context, out var store))
-        {
-            throw ThrowHelper.ScheduledDispatchUnsupported(context.Transport.GetType());
         }
 
         var token = await store.PersistAsync(context, context.CancellationToken);

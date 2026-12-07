@@ -18716,7 +18716,7 @@ input SalesforceDandBCompanyPatch {
   """
   thirdSic8: String
   """
-  Second SIC8 Description
+  Second SIC8 Description 
   """
   secondSic8Desc: String
   """
@@ -29534,7 +29534,7 @@ input SalesforceDandBCompanyInput {
   """
   secondSic8: String
   """
-  Second SIC8 Description
+  Second SIC8 Description 
   """
   secondSic8Desc: String
   """
@@ -68065,7 +68065,7 @@ enum GoogleTranslateFormat {
   """
   text
   """
-  html indicates HTML
+  html indicates HTML 
   """
   html
 }
@@ -70601,17 +70601,11 @@ type GoogleCalendarEventCreator {
   self: Boolean
 }
 
-"""
-Key/value pair
-"""
+""" Key/value pair """
 type KVPair {
-  """
-  Key field
-  """
+  """ Key field """
   key: String
-  """
-  Value field
-  """
+  """ Value field """
   value: String
 }
 
@@ -73789,17 +73783,11 @@ type MessageAttachment {
   attachmentId: String!
 }
 
-"""
-The contents of a List-Unsubscribe header
-"""
+""" The contents of a List-Unsubscribe header """
 type GoogleGmailListUnsubscribe {
-  """
-  The mailto portion of the unsubscribe link
-  """
+  """ The mailto portion of the unsubscribe link """
   mailto: [String!]!
-  """
-  The http portion of the unsubscribe link
-  """
+  """ The http portion of the unsubscribe link """
   http: [String!]!
 }
 
@@ -73833,13 +73821,9 @@ type GmailMessagePartBody {
   Number of bytes for the message part data (encoding notwithstanding).
   """
   size: Int
-  """
-  The body data of a MIME message part. May be empty for MIME container types that have no message body or when the body data is sent as a separate attachment. An attachment ID is present if the body data is contained in a separate attachment.
-  """
+  """ The body data of a MIME message part. May be empty for MIME container types that have no message body or when the body data is sent as a separate attachment. An attachment ID is present if the body data is contained in a separate attachment."""
   decodedData: String
-  """
-  A collection of http links in the body in the order they appear
-  """
+  """ A collection of http links in the body in the order they appear """
   httpLinks: [String!]
 }
 
@@ -73871,33 +73855,19 @@ type GmailMessagePart {
   The child MIME message parts of this part. This only applies to container MIME message parts, for example multipart/*. For non- container MIME message part types, such as text/plain, this field is empty. For more information, see RFC 1521.
   """
   parts: [GmailMessagePart!]
-  """
-  The recipients of the email, extracted from the "To" header
-  """
+  """ The recipients of the email, extracted from the "To" header """
   to: String
-  """
-  The recipients of the email, extracted from the "Cc" header
-  """
+  """ The recipients of the email, extracted from the "Cc" header """
   cc: String
-  """
-  The recipients of the email, extracted from the "Bcc" header
-  """
+  """ The recipients of the email, extracted from the "Bcc" header """
   bcc: String
-  """
-  The sender of the email, extracted from the "From" header
-  """
+  """ The sender of the email, extracted from the "From" header """
   from: String
-  """
-  The unsubscribe link (if any), extracted from the "List-Unsubscribe" header
-  """
+  """ The unsubscribe link (if any), extracted from the "List-Unsubscribe" header"""
   listUnsubscribe: GoogleGmailListUnsubscribe
-  """
-  The date of the email, extracted from the "Date" header
-  """
+  """ The date of the email, extracted from the "Date" header """
   date: String
-  """
-  The subject of the email, extracted from the "Subject" header
-  """
+  """ The subject of the email, extracted from the "Subject" header """
   subject: String
   attachments: [MessageAttachment!]
 }
@@ -73945,9 +73915,7 @@ type GmailMessage {
   The internal message creation timestamp (epoch ms), which determines ordering in the inbox. For normal SMTP-received email, this represents the time the message was originally accepted by Google, which is more reliable than the Date header. However, for API-migrated mail, it can be configured by client to be based on the Date header.
   """
   internalDate: String
-  """
-  List of labels applied to this message.
-  """
+  """ List of labels applied to this message. """
   labels: [GmailLabel!]!
 }
 
@@ -89202,7 +89170,7 @@ type BoxQuery {
     """
     searchTrash: Boolean
     """
-    Search for objects of specified content types.
+    Search for objects of specified content types. 
     """
     contentTypes: [BoxFileSearchContentType!]
     """
@@ -193026,7 +192994,7 @@ type SalesforceDandBCompany implements OneGraphNode {
   """
   secondSic8: String
   """
-  Second SIC8 Description
+  Second SIC8 Description 
   """
   secondSic8Desc: String
   """
@@ -283775,7 +283743,7 @@ type GitHubMilestone implements OneGraphNode &
 
 enum GitHubLabelOrderField {
   """
-  Order labels by name
+  Order labels by name 
   """
   NAME
   """
@@ -292400,7 +292368,7 @@ type GoogleUser {
   """
   familyName: String
   """
-  A link to the Google's
+  A link to the Google's 
   """
   profile: String
   """

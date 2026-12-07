@@ -195,7 +195,11 @@ internal sealed partial class AuthorizationTypeInterceptor : TypeInterceptor
                 pipeline = ApplyAuthMiddleware(pipeline, queryType.Directives);
             }
 
-            objectType.SetNodeResolver(new NodeResolverInfo(nodeResolverInfo.QueryField, pipeline));
+            objectType.SetNodeResolver(
+                new NodeResolverInfo(
+                    nodeResolverInfo.QueryField,
+                    pipeline,
+                    nodeResolverInfo.Directives));
         }
     }
 

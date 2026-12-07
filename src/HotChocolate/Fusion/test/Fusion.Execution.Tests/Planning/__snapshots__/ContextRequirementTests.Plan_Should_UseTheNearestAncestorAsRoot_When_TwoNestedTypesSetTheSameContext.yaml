@@ -1,0 +1,79 @@
+id: 5f3415945d87a5dcf58153a707b3281b2a597be3814ab6e78c3d927030f6c5bd
+operation:
+  - document: |
+      {
+        organization {
+          teams {
+            transactions {
+              note
+              id @fusion__requirement
+            }
+            label @fusion__requirement
+          }
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 2
+nodes:
+  - id: 1
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          organization {
+            teams {
+              transactions {
+                id
+              }
+              label
+            }
+          }
+        }
+      hash: cc4c2d9c70c89d0b44075bcde6d68b69dc0ef90d4ba78e36f1f9cdaf2182edb3
+      shortHash: cc4c2d9c
+      xxHash: 9529456447710659963
+    resultSelectionSet: >-
+      { organization }
+  - id: 2
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_label: String!, $__fusion_2_id: ID!) {
+          transactionById(id: $__fusion_2_id) {
+            note(label: $__fusion_1_label)
+          }
+        }
+      hash: 99f87fedddc18e1d29bd7a1fab98700563b5ce73bba84fde363ddeca1161266c
+      shortHash: 99f87fed
+      xxHash: 7470707003287409359
+    lookupTypeName: Transaction
+    resultSelectionSet: >-
+      { note }
+    source: $.transactionById
+    target: $.organization.teams.transactions
+    requirements:
+      - name: __fusion_1_label
+        type: String!
+        path: $.organization.teams.transactions
+        selectionMap: >-
+          $scope.label
+        contextRoots:
+          - name: scope
+            path: $.organization.teams
+      - name: __fusion_2_id
+        type: ID!
+        path: $.organization.teams.transactions
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1

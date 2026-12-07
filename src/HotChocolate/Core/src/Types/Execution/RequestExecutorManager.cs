@@ -293,7 +293,7 @@ internal sealed partial class RequestExecutorManager
 
         serviceCollection.AddSingleton(new SchemaVersionInfo(version));
 
-        serviceCollection.AddSingleton(
+        serviceCollection.AddSingleton<ITypeConverter>(
             _ => context.DescriptorContext.TypeConverter);
 
         serviceCollection.AddSingleton(
@@ -309,7 +309,8 @@ internal sealed partial class RequestExecutorManager
                     sp.GetRequiredService<ObjectPool<OrderedDictionary<string, List<FieldSelectionNode>>>>(),
                     sp.GetRequiredService<OperationCompilerOptimizers>(),
                     options.MaxAllowedIncludeConditions,
-                    options.MaxAllowedDeferConditions);
+                    options.MaxAllowedDeferConditions,
+                    options.MaxAllowedRepeatedVariableNodes);
             });
 
         serviceCollection.AddSingleton<ObjectPoolProvider>(
@@ -343,6 +344,13 @@ internal sealed partial class RequestExecutorManager
             {
                 var options = sp.GetRequiredService<ISchemaDefinition>().GetOptions();
                 return new NormalizedDocumentCache(options.PreparedOperationCacheSize);
+            });
+
+        serviceCollection.AddSingleton(
+            static sp =>
+            {
+                var options = sp.GetRequiredService<ISchemaDefinition>().GetOptions();
+                return new VariableCoercionPlanCache(options.PreparedOperationCacheSize);
             });
 
         serviceCollection.AddSingleton<IOperationDocumentNormalizer>(
@@ -468,7 +476,9 @@ internal sealed partial class RequestExecutorManager
                     .ModifyOptions(o =>
                     {
                         o.EnableCovariantFieldMerging = options.EnableCovariantFieldMerging;
+#pragma warning disable CS0618 // The obsolete option stays supported.
                         o.EnableEmptySelectionSets = options.EnableEmptySelectionSets;
+#pragma warning restore CS0618
                     });
 
             foreach (var hook in hooks)

@@ -123,17 +123,84 @@ export const SERIES_COLORS = [
   "#db56e8",
 ] as const;
 
+/** The measurements of one run that the history chart can plot. */
+export interface HistoryValues {
+  /** The median requests per second. */
+  readonly rps: number;
+  /** The peak memory in MiB to one decimal, absent when the run did not record it. */
+  readonly memory?: number;
+  /** The average CPU utilization in percent, absent when the run did not record it. */
+  readonly cpu?: number;
+}
+
+/** A measurement that the history chart can plot. */
+export type HistoryMetric = keyof HistoryValues;
+
+const compactNumber = new Intl.NumberFormat("en-US", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+const tickNumber = new Intl.NumberFormat("en-US", {
+  maximumFractionDigits: 1,
+});
+
+/** The display texts and formats of each history metric, the default first. `unit` follows a formatted value. */
+export const HISTORY_METRICS = {
+  rps: {
+    label: "Throughput",
+    title: "Median throughput over time",
+    quantity: "median requests per second",
+    unit: "requests/s",
+    lowerIsBetter: false,
+    format: (value: number) => formatNumber(value),
+    formatTick: (value: number) => compactNumber.format(value),
+  },
+  memory: {
+    label: "Peak memory",
+    title: "Peak memory over time",
+    quantity: "peak router memory in MiB",
+    unit: "MiB",
+    lowerIsBetter: true,
+    format: (value: number) => formatNumber(value),
+    formatTick: (value: number) => tickNumber.format(value),
+  },
+  cpu: {
+    label: "Average CPU",
+    title: "Average CPU over time",
+    quantity: "average router CPU utilization",
+    unit: "CPU",
+    lowerIsBetter: true,
+    format: (value: number) => `${value.toFixed(2)}%`,
+    formatTick: (value: number) => `${tickNumber.format(value)}%`,
+  },
+} as const satisfies Record<
+  HistoryMetric,
+  {
+    /** The name in the metric menu. */
+    label: string;
+    title: string;
+    /** The plotted quantity inside a sentence, such as "median requests per second". */
+    quantity: string;
+    unit: string;
+    /** Whether a decrease is an improvement. */
+    lowerIsBetter: boolean;
+    format: (value: number) => string;
+    formatTick: (value: number) => string;
+  }
+>;
+
 /** One benchmark run in the history chart. */
-export interface HistoryPoint {
+export interface HistoryPoint extends HistoryValues {
   readonly timestamp: number;
   readonly runNumber: number;
   readonly runtime: string;
   readonly version: string;
-  readonly rps: number;
   /** Whether the run's execution failed. */
   readonly failed: boolean;
   /** The number of measured runs that completed. */
   readonly completedRuns: number;
+  readonly measuredRuns: number | undefined;
 }
 
 /** One variant's line in the history chart. */
@@ -147,7 +214,7 @@ export interface HistorySeries {
   readonly color: string;
   /** Whether the line is dashed because the palette ran out of colors. */
   readonly dashed: boolean;
-  /** Sampled runs, oldest first: the runs on dates sampled across every series, which include each series' first and latest run, and every failed run. */
+  /** Runs on up to 40 shared sample dates, plus each series' endpoints and every failed run, oldest first. */
   readonly points: readonly HistoryPoint[];
 }
 
@@ -168,8 +235,7 @@ export function historySeries(
   const dates = [
     ...new Set(histories.flatMap(({ versions }) => versions.map(runDate))),
   ].toSorted((a, b) => a - b);
-  const stride = Math.max(1, Math.ceil((dates.length - 1) / 20));
-  const count = Math.ceil((dates.length - 1) / stride) + 1;
+  const count = Math.min(dates.length, 40);
   const sampledDates = new Set([
     ...Array.from(
       { length: count },
@@ -214,8 +280,13 @@ export function historySeries(
         ),
         version: version.version,
         rps: version.throughput.medianRps,
+        ...(version.memory
+          ? { memory: Math.round(version.memory.peakRssKiB / 102.4) / 10 }
+          : {}),
+        ...(version.cpu ? { cpu: version.cpu.avgUtilizationPercent } : {}),
         failed: version.status === "failed",
         completedRuns: version.throughput.runsRps!.length,
+        measuredRuns: version.measuredRuns,
       })),
     };
   });
@@ -257,24 +328,29 @@ export const formatHistoryDate = (timestamp: number, includeYear = false) =>
     timeZone: "UTC",
   }).format(timestamp);
 
-/** Returns run dates at a consistent run interval whose labels fit the available width. */
-export function historyDateTicks(values: readonly number[], width: number) {
+/** The narrowest history chart plot in pixels, on the narrowest supported screen. */
+const MIN_PLOT_WIDTH = 200;
+
+/** Returns the sorted run dates and, for each interval in runs between date labels, the whole plot widths in pixels at which it is the smallest interval whose labels fit, from `minWidth` up to but excluding `maxWidth`. Plots narrower than the narrowest supported plot use the interval that fits it. */
+export function historyDateIntervals(values: readonly number[]) {
   const dates = [...new Set(values)].toSorted((a, b) => a - b);
   if (dates.length < 2) {
-    return dates;
+    return { dates, intervals: [] };
   }
-  const first = dates[0];
-  const last = dates.at(-1)!;
   const includeYear =
-    new Date(first).getUTCFullYear() !== new Date(last).getUTCFullYear();
+    new Date(dates[0]).getUTCFullYear() !==
+    new Date(dates.at(-1)!).getUTCFullYear();
   const labelWidth = includeYear ? 90 : 52;
-  const stride = Math.max(
-    1,
-    Math.ceil(
-      ((labelWidth * 1.5 + 16) * (dates.length - 1)) / Math.max(width, 1),
-    ),
-  );
-  return dates.filter((_, index) => index % stride === 0);
+  const space = (labelWidth * 1.5 + 16) * (dates.length - 1);
+  const count = Math.min(dates.length - 1, Math.ceil(space / MIN_PLOT_WIDTH));
+  return {
+    dates,
+    intervals: Array.from({ length: count }, (_, index) => ({
+      runs: index + 1,
+      minWidth: index === count - 1 ? 0 : Math.round(space / (index + 1)),
+      maxWidth: index === 0 ? Infinity : Math.round(space / index),
+    })),
+  };
 }
 
 const niceStep = (range: number) => {
@@ -305,15 +381,24 @@ export const historyScale = (values: readonly number[]) => {
 export const latestCompletedPoint = (series: HistorySeries) =>
   series.points.findLast((point) => !point.failed);
 
-/** Returns the relative throughput change from a series' oldest to newest version without a failed execution, or undefined for fewer than two such versions. */
-export const seriesChange = (series: HistorySeries) => {
-  const completed = series.points.filter((point) => !point.failed);
+/** Returns the relative change of `metric` from a series' oldest to newest run without a failed execution that recorded it, with the versions of both runs, or undefined for fewer than two such runs. */
+export const seriesChange = (series: HistorySeries, metric: HistoryMetric) => {
+  const completed = series.points.filter(
+    (point) => !point.failed && point[metric] !== undefined,
+  );
   if (completed.length < 2) {
     return undefined;
   }
   const first = completed[0];
   const last = completed.at(-1)!;
-  return first.rps > 0 ? (last.rps - first.rps) / first.rps : undefined;
+  const from = first[metric]!;
+  return from > 0
+    ? {
+        value: (last[metric]! - from) / from,
+        from: first.version,
+        to: last.version,
+      }
+    : undefined;
 };
 
 /** Formats a relative change as an unsigned percentage with one decimal. */
@@ -358,12 +443,12 @@ export const isWinner = (row: BenchmarkVariantResult, group: ResultsGroup) =>
 const scenarioRows = (scenario: Pick<BenchmarkScenario, "results">) =>
   scenario.results.flatMap((result) => result.variants);
 
-/** Returns whether the page shows a variant: Fusion only as its stable Native AOT build on .NET 11, every other gateway with all its variants. */
+/** Includes all previews and other gateways; stable Fusion variants must use Native AOT on .NET 11. */
 export function isShownVariant({ gateway, variant }: BenchmarkCatalogEntry) {
   return (
     gateway.id !== "fusion" ||
-    (!isPreview(variant) &&
-      variant.platform.runtime?.version?.split(".")[0] === "11" &&
+    isPreview(variant) ||
+    (variant.platform.runtime?.version?.split(".")[0] === "11" &&
       (variant.platform.features ?? []).some((feature) => feature.id === "aot"))
   );
 }
@@ -405,7 +490,7 @@ export function benchmarkPageDescription(report: BenchmarkReport): string {
   const list = new Intl.ListFormat("en", { type: "conjunction" }).format(
     releasedGatewayNames(report).names,
   );
-  return `Compare GraphQL federation router performance: throughput, latency, memory and CPU for ${list}, benchmarked daily under identical conditions.`;
+  return `Daily GraphQL federation router (gateway) performance benchmarks: throughput, latency, memory and CPU for ${list}.`;
 }
 
 /** Returns the non-empty composition tables of a scenario, rows sorted by median throughput. */
@@ -451,7 +536,13 @@ export const tableCaption = (
   group: ResultsGroup,
   report: BenchmarkReport,
 ) =>
-  `${SCENARIO_INFO[scenario.id].name} benchmark, ${group.name} composition, run ${report.run.number}. Median requests per second across measured runs, with 95th and 99.9th percentile latency, peak router memory in MiB, average router CPU utilization, the share of requests that succeeded, and run-to-run throughput variation.`;
+  `${SCENARIO_INFO[scenario.id].name} benchmark, ${group.name} composition, run ${report.run.number}. Median requests per second across measured runs, with 95th and 99.9th percentile latency, peak router memory in MiB, peak router memory per request in KiB, average router CPU utilization, the share of requests that succeeded, and run-to-run throughput variation.`;
+
+/** Returns the peak memory in KiB divided by the median requests per second, or undefined without a memory measurement or throughput. */
+export const memoryPerRequest = (row: BenchmarkMeasuredVariantResult) =>
+  row.memory && row.throughput.medianRps > 0
+    ? row.memory.peakRssKiB / row.throughput.medianRps
+    : undefined;
 
 /** Formats a request rate as a whole number. */
 export const formatNumber = (value: number) =>
@@ -462,6 +553,13 @@ export const formatMemory = (kibibytes: number) =>
   new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(
     kibibytes / 1024,
   );
+
+/** Formats KiB with one decimal below 100 KiB, without the unit. */
+export const formatKibibytes = (kibibytes: number) =>
+  new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: kibibytes < 100 ? 1 : 0,
+    maximumFractionDigits: kibibytes < 100 ? 1 : 0,
+  }).format(kibibytes);
 
 /** Formats milliseconds with one decimal below 100 ms, without the unit. */
 export const formatLatency = (milliseconds: number) =>

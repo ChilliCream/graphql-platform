@@ -10,6 +10,8 @@ import {
   formatPlatformTag,
   formatRuntimeTag,
   gatewayLink,
+  mergeHistoryGateways,
+  mergeReportGateways,
   parseBenchmarkReport,
   variantName,
   isPreview,
@@ -122,6 +124,30 @@ const parse = (mutate) => {
   mutate(report);
   return parseBenchmarkReport(JSON.stringify(report));
 };
+
+test("accepts the renamed GraphQL Federation composition in reports and history", () => {
+  // arrange
+  const documents = [JSON.parse(fixture), JSON.parse(historyFixture)];
+  for (const document of documents) {
+    document.gateways[0].variants[0].composition = "graphql-federation";
+  }
+
+  // act
+  const parsed = [
+    parseBenchmarkReport(JSON.stringify(documents[0])),
+    parseBenchmarkHistory(JSON.stringify(documents[1])),
+  ];
+
+  // assert
+  assert.deepEqual(parsed, documents);
+  assert.deepEqual(
+    parsed.map(
+      (document) =>
+        benchmarkVariants(document).values().next().value.variant.composition,
+    ),
+    ["composite-schema", "composite-schema"],
+  );
+});
 
 const invalidReports = [
   [
@@ -526,6 +552,136 @@ test("names and links unknown gateways from the report", () => {
   );
 });
 
+const nitroRouter = () => ({
+  id: "nitro-router",
+  name: "Nitro Router",
+  vendor: "ChilliCream",
+  repositoryUrl: "https://github.com/ChilliCream/graphql-platform",
+  variants: [
+    {
+      id: "nitro-router",
+      version: "16.8.0-p.25",
+      preview: true,
+      composition: "composite-schema",
+      platform: { language: { name: "C#" }, runtime: { name: ".NET" } },
+    },
+  ],
+});
+
+const addNitroRouterResult = (scenario) => {
+  const fusion = scenario.results.find((result) => result.gateway === "fusion");
+  scenario.results.push({
+    gateway: "nitro-router",
+    variants: [
+      { ...structuredClone(fusion.variants[0]), variant: "nitro-router" },
+    ],
+  });
+};
+
+test("lists Nitro Router as a Fusion variant that links to the Fusion page", () => {
+  // arrange
+  const report = parse((report) => {
+    report.gateways.push(nitroRouter());
+    addNitroRouterResult(report.scenarios[0]);
+  });
+
+  // act
+  const merged = mergeReportGateways(report);
+
+  // assert
+  const entry = benchmarkVariants(merged).get("nitro-router");
+  assert.deepEqual(
+    merged.gateways.map((gateway) => gateway.id),
+    [
+      "apollo-gateway",
+      "apollo-router",
+      "caliban",
+      "cosmo",
+      "grafbase",
+      "hive-gateway",
+      "hive-router",
+      "fusion",
+      "feddi",
+    ],
+  );
+  assert.deepEqual(
+    merged.scenarios[0].results
+      .find((result) => result.gateway === "fusion")
+      .variants.map((row) => row.variant),
+    [
+      "fusion-nightly-net11",
+      "fusion-nightly",
+      "fusion",
+      "fusion-nightly-fed",
+      "nitro-router",
+    ],
+  );
+  assert.deepEqual(
+    [variantName(entry), gatewayLink(entry.gateway)],
+    ["Nitro Router", "/products/fusion"],
+  );
+});
+
+test("keeps Nitro Router as its own gateway when the report has no Fusion", () => {
+  // arrange
+  const report = parse((report) => {
+    report.gateways = report.gateways.filter(
+      (gateway) => gateway.id !== "fusion",
+    );
+    for (const scenario of report.scenarios) {
+      addNitroRouterResult(scenario);
+      scenario.results = scenario.results.filter(
+        (result) => result.gateway !== "fusion",
+      );
+    }
+    report.gateways.push(nitroRouter());
+  });
+
+  // act
+  const merged = mergeReportGateways(report);
+
+  // assert
+  assert.deepEqual(merged, report);
+});
+
+test("records the Nitro Router history under Fusion", () => {
+  // arrange
+  const document = JSON.parse(historyFixture);
+  const scenario = document.scenarios[0];
+  const fusion = scenario.variants.find((item) => item.gateway === "fusion");
+  document.gateways.push(nitroRouter());
+  scenario.variants.push({
+    ...structuredClone(fusion),
+    variant: "nitro-router",
+    gateway: "nitro-router",
+  });
+  const history = parseBenchmarkHistory(JSON.stringify(document));
+
+  // act
+  const merged = mergeHistoryGateways(history);
+
+  // assert
+  const entry = benchmarkVariants(merged).get("nitro-router");
+  assert.deepEqual(
+    merged.gateways.map((gateway) => gateway.id),
+    ["apollo-router", "hive-router", "fusion"],
+  );
+  assert.deepEqual(
+    merged.scenarios[0].variants.map((item) => [item.variant, item.gateway]),
+    [
+      ["apollo-router", "apollo-router"],
+      ["apollo-router-v3", "apollo-router"],
+      ["hive-router", "hive-router"],
+      ["fusion", "fusion"],
+      ["nitro-router", "fusion"],
+    ],
+  );
+  assert.deepEqual(
+    [variantName(entry), gatewayLink(entry.gateway)],
+    ["Nitro Router", "/products/fusion"],
+  );
+});
+
 test("accepts the history and keeps versions oldest first", () => {
   const history = parseBenchmarkHistory(historyFixture);
   assert.deepEqual(
@@ -576,7 +732,48 @@ test("accepts the history and keeps versions oldest first", () => {
 const firstHistoryVersion = (history) =>
   history.scenarios[0].variants[0].results[0];
 
+test("validates mixed history repetition counts against each result", () => {
+  // arrange
+  const history = JSON.parse(historyFixture);
+  for (const scenario of history.scenarios) {
+    for (const variant of scenario.variants) {
+      for (const result of variant.results) {
+        result.measuredRuns = scenario.config.measuredRuns;
+      }
+    }
+    scenario.config.measuredRuns = 5;
+  }
+  const result = firstHistoryVersion(history);
+  result.measuredRuns = 5;
+  const { worstRps, medianRps, bestRps } = result.throughput;
+  result.throughput.runsRps = [
+    worstRps,
+    medianRps,
+    medianRps,
+    medianRps,
+    bestRps,
+  ];
+
+  // act
+  const parsed = parseBenchmarkHistory(JSON.stringify(history));
+
+  // assert
+  assert.deepEqual(parsed, history);
+});
+
 const invalidHistories = [
+  [
+    "nonpositive result repetition counts",
+    (history) => {
+      firstHistoryVersion(history).measuredRuns = 0;
+    },
+  ],
+  [
+    "samples that disagree with the result repetition count",
+    (history) => {
+      firstHistoryVersion(history).measuredRuns = 5;
+    },
+  ],
   [
     "results without timestamps",
     (history) => {

@@ -251,6 +251,9 @@ public sealed class FusionTagDirectiveTests : FusionTestBase
                       "name": "include"
                     },
                     {
+                      "name": "deprecated"
+                    },
+                    {
                       "name": "specifiedBy"
                     },
                     {

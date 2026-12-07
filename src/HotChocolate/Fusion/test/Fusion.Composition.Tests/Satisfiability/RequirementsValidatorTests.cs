@@ -67,11 +67,14 @@ public sealed class RequirementsValidatorTests
         var queryType = (MutableObjectTypeDefinition)schema.Types["Query"];
         var productByIdField = queryType.Fields["productById"];
         var lookupCache = new FusionLookupDirectiveCache(schema);
+        var fieldOptions = new FieldOptionCache(schema, new SchemaSetInterner([]));
         var requirementsValidator =
             new RequirementsValidator(
                 schema,
                 lookupCache,
-                new SatisfiabilityFactsBuilder(schema, lookupCache).Build(),
+                new SatisfiabilityFactsBuilder(schema, lookupCache, fieldOptions).Build(),
+                fieldOptions,
+                queryViewerField: null,
                 includeSatisfiabilityPaths: false);
         var selectedValue = new FieldSelectionMapParser("specialField").Parse();
         var selectionSet =
@@ -87,6 +90,7 @@ public sealed class RequirementsValidatorTests
                 (MutableObjectTypeDefinition)productByIdField.Type,
                 parentPathItem,
                 ancestors: [],
+                RequirementScope.Unanchored,
                 excludeSchemaName: "A",
                 SatisfiabilityExplanationBudget.Unlimited());
 
@@ -159,11 +163,14 @@ public sealed class RequirementsValidatorTests
         var queryType = (MutableObjectTypeDefinition)schema.Types["Query"];
         var e0Field = queryType.Fields["e0"];
         var lookupCache = new FusionLookupDirectiveCache(schema);
+        var fieldOptions = new FieldOptionCache(schema, new SchemaSetInterner([]));
         var requirementsValidator =
             new RequirementsValidator(
                 schema,
                 lookupCache,
-                new SatisfiabilityFactsBuilder(schema, lookupCache).Build(),
+                new SatisfiabilityFactsBuilder(schema, lookupCache, fieldOptions).Build(),
+                fieldOptions,
+                queryViewerField: null,
                 includeSatisfiabilityPaths: true);
         var selectionSet =
             new ValueSelectionToSelectionSetRewriter(schema).Rewrite(
@@ -179,6 +186,7 @@ public sealed class RequirementsValidatorTests
                 (MutableObjectTypeDefinition)e0Field.Type,
                 parentPathItem,
                 ancestors: [],
+                RequirementScope.Unanchored,
                 excludeSchemaName: "C",
                 SatisfiabilityExplanationBudget.Unlimited());
 

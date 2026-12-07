@@ -71,7 +71,6 @@ namespace TestNamespace
                 descriptor,
                 typeof(global::TestNamespace.Mutation),
                 new global::HotChocolate.Types.MutationTypeAttribute());
-            configuration.ConfigurationsAreApplied = true;
 
             var naming = descriptor.Extend().Context.Naming;
 

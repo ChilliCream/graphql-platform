@@ -33,12 +33,40 @@ internal static class ResultTestHelper
     public static ResponseStream CreateStream(Task gate, params OperationResult[] results)
         => new(() => CreateResults(gate, results), ExecutionResultKind.SubscriptionResult);
 
+    /// <summary>
+    /// Creates a stream of <paramref name="kind"/> whose results are all ready when the first one is requested.
+    /// </summary>
+    public static ResponseStream CreateReadyStream(ExecutionResultKind kind, params OperationResult[] results)
+        => new(() => CreateReadyResults(Task.CompletedTask, results), kind);
+
+    /// <summary>
+    /// Creates a stream of <paramref name="kind"/> whose results are all ready once <paramref name="gate"/> completed.
+    /// </summary>
+    public static ResponseStream CreateReadyStream(
+        ExecutionResultKind kind,
+        Task gate,
+        params OperationResult[] results)
+        => new(() => CreateReadyResults(gate, results), kind);
+
     public static async IAsyncEnumerable<OperationResult> CreateResults(IReadOnlyList<OperationResult> results)
     {
         foreach (var result in results)
         {
             yield return result;
             await Task.Yield();
+        }
+    }
+
+    private static async IAsyncEnumerable<OperationResult> CreateReadyResults(
+        Task gate,
+        IReadOnlyList<OperationResult> results)
+    {
+        // a completed task does not suspend the iterator.
+        await gate;
+
+        foreach (var result in results)
+        {
+            yield return result;
         }
     }
 
