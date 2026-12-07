@@ -370,6 +370,43 @@ public sealed class EventStreamCursorTests
     }
 
     [Fact]
+    public async Task
+        Subscribe_Should_ThrowAggregateException_When_EventStreamAndBrokerDisposalFail()
+    {
+        // arrange
+        var hub = new RecordingEventStreamBrokerHub
+        {
+            FailBrokerDisposal = true,
+            FailEventStreamDisposal = true
+        };
+        var services = CreateRecordingServices(
+            CreateRequiresCursorExecutionSchemaDocument(includeCursor: false),
+            hub);
+        var executor = await services.BuildGatewayAsync(TestContext.Current.CancellationToken);
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+        // act
+        var exception = await Assert.ThrowsAsync<AggregateException>(
+            () => CollectEventsAsync(
+                executor,
+                """
+                subscription {
+                  onBookChanged {
+                    id
+                  }
+                }
+                """,
+                count: 1,
+                cts.Token));
+
+        // assert
+        Assert.Equal(
+            "One or more resources of the event stream subscription could not be disposed. "
+            + "(The event stream could not be disposed.) (The broker could not be disposed.)",
+            exception.Message);
+    }
+
+    [Fact]
     public async Task Subscribe_Should_ThrowAggregateException_When_SeveralDisposalsFail()
     {
         // arrange

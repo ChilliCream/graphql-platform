@@ -116,6 +116,21 @@ public sealed class EventStreamExecutionNode : ExecutionNode
         }
     }
 
+    private static void ThrowIfDisposalFailed(List<Exception>? exceptions)
+    {
+        if (exceptions is null)
+        {
+            return;
+        }
+
+        if (exceptions.Count == 1)
+        {
+            ExceptionDispatchInfo.Throw(exceptions[0]);
+        }
+
+        throw ThrowHelper.EventStreamSubscriptionDisposalFailed(exceptions);
+    }
+
     private sealed class EventStreamSubscriptionEnumerable(
         OperationPlanContext context,
         EventStreamExecutionNode node,
@@ -375,18 +390,7 @@ public sealed class EventStreamExecutionNode : ExecutionNode
             }
 
             _disposeCts.Dispose();
-
-            if (exceptions is null)
-            {
-                return;
-            }
-
-            if (exceptions.Count == 1)
-            {
-                ExceptionDispatchInfo.Throw(exceptions[0]);
-            }
-
-            throw ThrowHelper.EventStreamSubscriptionDisposalFailed(exceptions);
+            ThrowIfDisposalFailed(exceptions);
         }
 
         /// <summary>
@@ -788,15 +792,27 @@ public sealed class EventStreamExecutionNode : ExecutionNode
             }
 
             _disposed = true;
+            List<Exception>? exceptions = null;
 
             try
             {
                 await Enumerator.DisposeAsync().ConfigureAwait(false);
             }
-            finally
+            catch (Exception exception)
+            {
+                (exceptions ??= []).Add(exception);
+            }
+
+            try
             {
                 await Broker.DisposeAsync().ConfigureAwait(false);
             }
+            catch (Exception exception)
+            {
+                (exceptions ??= []).Add(exception);
+            }
+
+            ThrowIfDisposalFailed(exceptions);
         }
     }
 }
