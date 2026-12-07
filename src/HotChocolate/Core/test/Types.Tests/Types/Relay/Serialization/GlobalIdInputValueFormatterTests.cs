@@ -32,30 +32,7 @@ public class GlobalIdInputValueFormatterTests
                 + new string('A', 128)
                 + "...` does not match the expected type name `Book`.",
             error.Message);
-    }
-
-    [Fact]
-    public async Task Format_Should_ReportTypeNames_When_TypeNameDoesNotMatch()
-    {
-        // arrange
-        var id = Convert.ToBase64String("Author:1"u8);
-
-        // act
-        var result =
-            await new ServiceCollection()
-                .AddGraphQLServer()
-                .AddQueryType<Query>()
-                .AddGlobalObjectIdentification(registerNodeInterface: false)
-                .ExecuteRequestAsync(
-                    OperationRequestBuilder.New()
-                        .SetDocument("query($id: ID!) { bookTitle(id: $id) }")
-                        .SetVariableValues(new Dictionary<string, object?> { ["id"] = id })
-                        .Build(),
-                    cancellationToken: TestContext.Current.CancellationToken);
-
-        // assert
-        var error = Assert.Single(result.ExpectOperationResult().Errors);
-        Assert.Equal("Author", error.Extensions?["typeName"]);
+        Assert.Equal(new string('A', 128) + "...", error.Extensions?["typeName"]);
         Assert.Equal("Book", error.Extensions?["expectedTypeName"]);
     }
 
