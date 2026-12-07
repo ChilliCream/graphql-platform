@@ -46,6 +46,36 @@ public sealed class EventStreamCursorTests
     }
 
     [Fact]
+    public async Task Subscribe_Should_DisposeBroker_When_EventStreamDisposalFails()
+    {
+        // arrange
+        var hub = new RecordingEventStreamBrokerHub { FailEventStreamDisposal = true };
+        var services = CreateRecordingServices(
+            CreateRequiresCursorExecutionSchemaDocument(includeCursor: false),
+            hub);
+        var executor = await services.BuildGatewayAsync(TestContext.Current.CancellationToken);
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+        // act
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => CollectEventsAsync(
+                executor,
+                """
+                subscription {
+                  onBookChanged {
+                    id
+                  }
+                }
+                """,
+                count: 1,
+                cts.Token));
+
+        // assert
+        Assert.Equal("The event stream could not be disposed.", exception.Message);
+        Assert.Equal(1, hub.DisposedBrokers);
+    }
+
+    [Fact]
     public async Task Subscribe_Should_EmitBase64CursorPerEvent_When_BrokerProvidesCursor()
     {
         // arrange
@@ -103,6 +133,36 @@ public sealed class EventStreamCursorTests
               }
             }
             """);
+    }
+
+    [Fact]
+    public async Task Subscribe_Should_EndSubscriptionScope_When_BrokerDisposalFails()
+    {
+        // arrange
+        var hub = new RecordingEventStreamBrokerHub { FailBrokerDisposal = true };
+        var services = CreateRecordingServices(
+            CreateRequiresCursorExecutionSchemaDocument(includeCursor: true),
+            hub);
+        var executor = await services.BuildGatewayAsync(TestContext.Current.CancellationToken);
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+        // act
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => CollectEventsAsync(
+                executor,
+                """
+                subscription {
+                  onBookChanged(after: "rejected") {
+                    id
+                  }
+                }
+                """,
+                count: 1,
+                cts.Token));
+
+        // assert
+        Assert.Equal("The broker could not be disposed.", exception.Message);
+        Assert.Equal(1, hub.EndedSubscriptionScopes);
     }
 
     [Fact]
@@ -614,6 +674,10 @@ public sealed class EventStreamCursorTests
 
         public int EndedSubscriptionScopes { get; private set; }
 
+        public bool FailBrokerDisposal { get; init; }
+
+        public bool FailEventStreamDisposal { get; init; }
+
         public bool RequiresCursor { get; private set; }
 
         public int StartedSubscriptionScopes { get; private set; }
@@ -645,7 +709,9 @@ public sealed class EventStreamCursorTests
                 throw new InvalidEventMessageCursorException();
             }
 
-            return SubscribeCoreAsync();
+            return hub.FailEventStreamDisposal
+                ? new FailingDisposalEventStream(SubscribeCoreAsync())
+                : SubscribeCoreAsync();
         }
 
         private static async IAsyncEnumerable<EventMessage> SubscribeCoreAsync()
@@ -657,7 +723,35 @@ public sealed class EventStreamCursorTests
         public ValueTask DisposeAsync()
         {
             hub.OnBrokerDisposed();
+
+            if (hub.FailBrokerDisposal)
+            {
+                throw new InvalidOperationException("The broker could not be disposed.");
+            }
+
             return ValueTask.CompletedTask;
+        }
+    }
+
+    private sealed class FailingDisposalEventStream(IAsyncEnumerable<EventMessage> eventStream)
+        : IAsyncEnumerable<EventMessage>
+    {
+        public IAsyncEnumerator<EventMessage> GetAsyncEnumerator(
+            CancellationToken cancellationToken = default)
+            => new Enumerator(eventStream.GetAsyncEnumerator(cancellationToken));
+
+        private sealed class Enumerator(IAsyncEnumerator<EventMessage> enumerator)
+            : IAsyncEnumerator<EventMessage>
+        {
+            public EventMessage Current => enumerator.Current;
+
+            public async ValueTask DisposeAsync()
+            {
+                await enumerator.DisposeAsync();
+                throw new InvalidOperationException("The event stream could not be disposed.");
+            }
+
+            public ValueTask<bool> MoveNextAsync() => enumerator.MoveNextAsync();
         }
     }
 

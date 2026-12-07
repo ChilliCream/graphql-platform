@@ -337,19 +337,25 @@ public sealed class EventStreamExecutionNode : ExecutionNode
             }
 
             _disposed = true;
-            await _disposeCts.CancelAsync().ConfigureAwait(false);
 
-            if (_subscription is not null)
+            try
             {
-                await _subscription.DisposeAsync().ConfigureAwait(false);
-            }
-            else if (_broker is not null)
-            {
-                await _broker.DisposeAsync().ConfigureAwait(false);
-            }
+                await _disposeCts.CancelAsync().ConfigureAwait(false);
 
-            _subscriptionScope?.Dispose();
-            _disposeCts.Dispose();
+                if (_subscription is not null)
+                {
+                    await _subscription.DisposeAsync().ConfigureAwait(false);
+                }
+                else if (_broker is not null)
+                {
+                    await _broker.DisposeAsync().ConfigureAwait(false);
+                }
+            }
+            finally
+            {
+                _subscriptionScope?.Dispose();
+                _disposeCts.Dispose();
+            }
         }
 
         /// <summary>
@@ -751,8 +757,15 @@ public sealed class EventStreamExecutionNode : ExecutionNode
             }
 
             _disposed = true;
-            await Enumerator.DisposeAsync().ConfigureAwait(false);
-            await Broker.DisposeAsync().ConfigureAwait(false);
+
+            try
+            {
+                await Enumerator.DisposeAsync().ConfigureAwait(false);
+            }
+            finally
+            {
+                await Broker.DisposeAsync().ConfigureAwait(false);
+            }
         }
     }
 }
