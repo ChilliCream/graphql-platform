@@ -1,5 +1,4 @@
 using System.Buffers;
-using HotChocolate.Execution.Relay;
 
 namespace HotChocolate.Types.Relay;
 
@@ -147,15 +146,7 @@ internal class GlobalIdInputValueFormatter(
     {
         if (validateTypeName && !string.Equals(name, typeName, StringComparison.Ordinal))
         {
-            var error =
-                ErrorBuilder.New()
-                    .SetMessage(
-                        "The node id type name `{0}` does not match the expected type name `{1}`.",
-                        NodeIdErrorHelper.ShortenReportedValue(typeName),
-                        name)
-                    .Build();
-
-            throw new GraphQLException(error);
+            throw new NodeIdTypeMismatchException(typeName, name);
         }
     }
 }
