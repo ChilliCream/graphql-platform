@@ -225,4 +225,7 @@
   <data name="FetchResultStore_DeferredRequirementNotImported" xml:space="preserve">
     <value>A deferred incremental plan fetch references a requirement that was not imported.</value>
   </data>
+  <data name="EventStreamExecutionNode_SubscriptionDisposalFailed" xml:space="preserve">
+    <value>One or more resources of the event stream subscription could not be disposed.</value>
+  </data>
 </root>
