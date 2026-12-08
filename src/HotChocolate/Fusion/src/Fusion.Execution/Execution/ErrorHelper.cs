@@ -95,6 +95,25 @@ internal static class ErrorHelper
                 .SetCode(ErrorCodes.Execution.CostStateInvalid)
                 .Build());
 
+    public static OperationResult SubscriptionStartFailed(IReadOnlyList<IError> errors)
+        => OperationResult.FromError([.. errors]);
+
+    /// <summary>
+    /// Creates the error for a subscription start that failed with an exception that carries no
+    /// GraphQL errors.
+    /// </summary>
+    public static IError SubscriptionStartError(Exception exception)
+        => ErrorBuilder.FromException(exception).Build();
+
+    /// <summary>
+    /// Returns the error without its path and locations; an error that has neither is returned
+    /// as is.
+    /// </summary>
+    public static IError WithoutPathAndLocations(IError error)
+        => error.Path is null && error.Locations is null or { Count: 0 }
+            ? error
+            : ErrorBuilder.FromError(error).SetPath(null).ClearLocations().Build();
+
     public static OperationResult ResponseSizeAnalysisNotEnabled()
         => RequestError(
             ErrorBuilder.New()

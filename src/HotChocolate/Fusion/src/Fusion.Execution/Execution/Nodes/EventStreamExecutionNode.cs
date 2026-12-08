@@ -100,19 +100,21 @@ public sealed class EventStreamExecutionNode : ExecutionNode
                 subscriptionId,
                 context.DiagnosticEvents);
 
-            return SubscriptionResult.Success(subscriptionId, stream);
+            return SubscriptionResult.Success(subscriptionId, stream, subscription: null);
         }
         catch (InvalidEventMessageCursorException ex)
         {
-            context.AddErrors(ErrorBuilder.FromException(ex).Build(), _resultSelectionSet, Path.Root);
+            var error = ErrorBuilder.FromException(ex).Build();
+            context.AddErrors(error, _resultSelectionSet, Path.Root);
             context.DiagnosticEvents.ExecutionNodeError(context, this, ex);
-            return SubscriptionResult.Failed(subscriptionId, ex);
+            return SubscriptionResult.Failed(subscriptionId, [error]);
         }
         catch (Exception ex)
         {
-            context.AddErrors(ErrorBuilder.FromException(ex).Build(), _resultSelectionSet, Path.Root);
+            var error = ErrorBuilder.FromException(ex).Build();
+            context.AddErrors(error, _resultSelectionSet, Path.Root);
             context.DiagnosticEvents.ExecutionNodeError(context, this, ex);
-            return SubscriptionResult.Failed(subscriptionId, ex);
+            return SubscriptionResult.Failed(subscriptionId, [error]);
         }
     }
 

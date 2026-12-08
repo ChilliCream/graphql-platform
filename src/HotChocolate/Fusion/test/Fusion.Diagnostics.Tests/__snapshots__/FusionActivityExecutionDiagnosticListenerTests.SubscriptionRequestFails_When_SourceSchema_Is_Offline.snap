@@ -1,0 +1,223 @@
+{
+  "source": {
+    "name": "HotChocolate.Fusion.Diagnostics"
+  },
+  "activities": [
+    {
+      "OperationName": "GraphQL Operation",
+      "DisplayName": "subscription",
+      "Kind": "Internal",
+      "Status": "Error",
+      "tags": [
+        {
+          "Key": "graphql.processing.type",
+          "Value": "request"
+        },
+        {
+          "Key": "error.type",
+          "Value": "System.Net.Http.HttpRequestException"
+        },
+        {
+          "Key": "graphql.operation.type",
+          "Value": "subscription"
+        },
+        {
+          "Key": "graphql.operation.name",
+          "Value": "OnMessageSubscription"
+        },
+        {
+          "Key": "graphql.document.hash",
+          "Value": "md5:ef859b98c9d8c17038c8fd9aeecdb1e2"
+        },
+        {
+          "Key": "graphql.error.count",
+          "Value": 1
+        }
+      ],
+      "event": [
+        {
+          "Name": "AddedOperationPlanToCache",
+          "Tags": []
+        },
+        {
+          "Name": "AddedDocumentToCache",
+          "Tags": []
+        },
+        {
+          "Name": "graphql.error",
+          "Tags": [
+            {
+              "Key": "graphql.error.message",
+              "Value": "Unexpected Execution Error"
+            },
+            {
+              "Key": "graphql.operation.type",
+              "Value": "subscription"
+            },
+            {
+              "Key": "graphql.operation.name",
+              "Value": "OnMessageSubscription"
+            },
+            {
+              "Key": "graphql.document.hash",
+              "Value": "md5:ef859b98c9d8c17038c8fd9aeecdb1e2"
+            },
+            {
+              "Key": "exception.type",
+              "Value": "System.Net.Http.HttpRequestException"
+            },
+            {
+              "Key": "exception.message",
+              "Value": "Response status code does not indicate success: 500 (Internal Server Error)."
+            },
+            {
+              "Key": "exception.stacktrace",
+              "Value": "System.Net.Http.HttpRequestException: Response status code does not indicate success: 500 (Internal Server Error).\n   at System.Net.Http.HttpResponseMessage.EnsureSuccessStatusCode()\n   at HotChocolate.Fusion.Transport.Http.GraphQLHttpResponse.EnsureSuccessStatusCode() in GraphQLHttpResponse.cs\n   at HotChocolate.Fusion.Execution.Clients.HttpSourceSchemaClient.StartSubscriptionAsync(OperationPlanContext context, SourceSchemaClientRequest request, CancellationToken cancellationToken) in HttpSourceSchemaClient.cs\n   at HotChocolate.Fusion.Execution.Nodes.OperationExecutionNode.SubscribeAsync(OperationPlanContext context, CancellationToken cancellationToken) in OperationExecutionNode.cs"
+            }
+          ]
+        }
+      ],
+      "activities": [
+        {
+          "OperationName": "GraphQL Document Parsing",
+          "DisplayName": "GraphQL Document Parsing",
+          "Kind": "Internal",
+          "Status": "Ok",
+          "tags": [
+            {
+              "Key": "graphql.document.hash",
+              "Value": "md5:ef859b98c9d8c17038c8fd9aeecdb1e2"
+            }
+          ],
+          "event": []
+        },
+        {
+          "OperationName": "GraphQL Document Validation",
+          "DisplayName": "GraphQL Document Validation",
+          "Kind": "Internal",
+          "Status": "Ok",
+          "tags": [
+            {
+              "Key": "graphql.processing.type",
+              "Value": "validate"
+            },
+            {
+              "Key": "graphql.document.hash",
+              "Value": "md5:ef859b98c9d8c17038c8fd9aeecdb1e2"
+            }
+          ],
+          "event": []
+        },
+        {
+          "OperationName": "GraphQL Operation Planning",
+          "DisplayName": "GraphQL Operation Planning",
+          "Kind": "Internal",
+          "Status": "Ok",
+          "tags": [
+            {
+              "Key": "graphql.processing.type",
+              "Value": "plan"
+            },
+            {
+              "Key": "graphql.document.hash",
+              "Value": "md5:ef859b98c9d8c17038c8fd9aeecdb1e2"
+            },
+            {
+              "Key": "graphql.operation.type",
+              "Value": "subscription"
+            },
+            {
+              "Key": "graphql.operation.name",
+              "Value": "OnMessageSubscription"
+            }
+          ],
+          "event": []
+        },
+        {
+          "OperationName": "GraphQL Operation Execution",
+          "DisplayName": "GraphQL Operation Execution",
+          "Kind": "Internal",
+          "Status": "Error",
+          "tags": [
+            {
+              "Key": "graphql.processing.type",
+              "Value": "execute"
+            },
+            {
+              "Key": "graphql.operation.type",
+              "Value": "subscription"
+            },
+            {
+              "Key": "graphql.operation.name",
+              "Value": "OnMessageSubscription"
+            },
+            {
+              "Key": "graphql.document.hash",
+              "Value": "md5:ef859b98c9d8c17038c8fd9aeecdb1e2"
+            },
+            {
+              "Key": "error.type",
+              "Value": "System.Net.Http.HttpRequestException"
+            }
+          ],
+          "event": [
+            {
+              "Name": "graphql.error",
+              "Tags": [
+                {
+                  "Key": "graphql.error.message",
+                  "Value": "Response status code does not indicate success: 500 (Internal Server Error)."
+                },
+                {
+                  "Key": "exception.type",
+                  "Value": "System.Net.Http.HttpRequestException"
+                },
+                {
+                  "Key": "exception.message",
+                  "Value": "Response status code does not indicate success: 500 (Internal Server Error)."
+                },
+                {
+                  "Key": "exception.stacktrace",
+                  "Value": "System.Net.Http.HttpRequestException: Response status code does not indicate success: 500 (Internal Server Error).\n   at System.Net.Http.HttpResponseMessage.EnsureSuccessStatusCode()\n   at HotChocolate.Fusion.Transport.Http.GraphQLHttpResponse.EnsureSuccessStatusCode() in GraphQLHttpResponse.cs\n   at HotChocolate.Fusion.Execution.Clients.HttpSourceSchemaClient.StartSubscriptionAsync(OperationPlanContext context, SourceSchemaClientRequest request, CancellationToken cancellationToken) in HttpSourceSchemaClient.cs\n   at HotChocolate.Fusion.Execution.Nodes.OperationExecutionNode.SubscribeAsync(OperationPlanContext context, CancellationToken cancellationToken) in OperationExecutionNode.cs"
+                },
+                {
+                  "Key": "graphql.operation.type",
+                  "Value": "subscription"
+                },
+                {
+                  "Key": "graphql.operation.name",
+                  "Value": "OnMessageSubscription"
+                },
+                {
+                  "Key": "graphql.document.hash",
+                  "Value": "md5:ef859b98c9d8c17038c8fd9aeecdb1e2"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "OperationName": "GraphQL Complexity Analysis",
+          "DisplayName": "GraphQL Complexity Analysis",
+          "Kind": "Internal",
+          "Status": "Ok",
+          "tags": [
+            {
+              "Key": "graphql.document.hash",
+              "Value": "md5:ef859b98c9d8c17038c8fd9aeecdb1e2"
+            },
+            {
+              "Key": "graphql.operation.fieldCost",
+              "Value": 0.0
+            },
+            {
+              "Key": "graphql.operation.typeCost",
+              "Value": 1.0
+            }
+          ],
+          "event": []
+        }
+      ]
+    }
+  ]
+}
