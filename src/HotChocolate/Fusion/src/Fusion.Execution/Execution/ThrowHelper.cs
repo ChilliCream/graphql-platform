@@ -3,6 +3,7 @@ using HotChocolate.Execution;
 using HotChocolate.Fusion.Planning;
 using HotChocolate.Fusion.Policies;
 using HotChocolate.Fusion.Properties;
+using HotChocolate.Fusion.Subscriptions;
 using HotChocolate.Language;
 using HotChocolate.Types;
 
@@ -379,4 +380,10 @@ internal static class ThrowHelper
         => new(
             FusionExecutionResources.EventStreamExecutionNode_SubscriptionDisposalFailed,
             exceptions);
+
+    public static InvalidEventStreamTopicValueException InvalidEventStreamTopicValue(
+        string argumentName)
+        => new(string.Format(
+            FusionExecutionResources.EventStreamExecutionNode_InvalidTopicValue,
+            argumentName));
 }
