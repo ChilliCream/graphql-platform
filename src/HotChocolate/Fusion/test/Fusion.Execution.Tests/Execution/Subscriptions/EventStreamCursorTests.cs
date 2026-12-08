@@ -17,6 +17,47 @@ public sealed class EventStreamCursorTests
     private const string RecordingBrokerName = "recording";
 
     [Fact]
+    public async Task Subscribe_Should_DeliverEvent_When_OnlyAnotherBrokerHasTopicValueValidator()
+    {
+        // arrange
+        var hub = new RecordingEventStreamBrokerHub();
+        var services = CreateRecordingServices(
+            CreateArgumentTopicExecutionSchemaDocument(),
+            hub);
+        services.AddKeyedSingleton<IEventStreamTopicValueValidator>(
+            "other",
+            new RefusingTopicValueValidator("refused"));
+        var executor = await services.BuildGatewayAsync(TestContext.Current.CancellationToken);
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+        // act
+        var events = await CollectEventsAsync(
+            executor,
+            """
+            subscription {
+              onBookChanged(bookId: "refused") {
+                id
+              }
+            }
+            """,
+            count: 1,
+            cts.Token);
+
+        // assert
+        Assert.Equal(1, hub.CreatedBrokers);
+        events.Single().MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "onBookChanged": {
+                  "id": 1
+                }
+              }
+            }
+            """);
+    }
+
+    [Fact]
     public async Task Subscribe_Should_DisposeBroker_When_BrokerRejectsCursor()
     {
         // arrange
@@ -314,6 +355,101 @@ public sealed class EventStreamCursorTests
     }
 
     [Fact]
+    public async Task Subscribe_Should_NotCreateBroker_When_TopicValueFromVariableIsRefused()
+    {
+        // arrange
+        var hub = new RecordingEventStreamBrokerHub();
+        var services = CreateRecordingServices(
+            CreateArgumentTopicExecutionSchemaDocument(),
+            hub);
+        services.AddKeyedSingleton<IEventStreamTopicValueValidator>(
+            RecordingBrokerName,
+            new RefusingTopicValueValidator("refused"));
+        var executor = await services.BuildGatewayAsync(TestContext.Current.CancellationToken);
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var request = OperationRequestBuilder.New()
+            .SetDocument(
+                """
+                subscription($bookId: String!) {
+                  onBookChanged(bookId: $bookId) {
+                    id
+                  }
+                }
+                """)
+            .SetVariableValues("""{ "bookId": "refused" }""")
+            .Build();
+
+        // act
+        var events = await CollectEventsAsync(executor, request, count: 1, cts.Token);
+
+        // assert
+        Assert.Equal(0, hub.CreatedBrokers);
+        events.Single().MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "The value of the argument 'bookId' cannot be used in an event stream topic.",
+                  "path": [
+                    "onBookChanged"
+                  ]
+                }
+              ],
+              "data": {
+                "onBookChanged": null
+              }
+            }
+            """);
+    }
+
+    [Fact]
+    public async Task Subscribe_Should_NotCreateBroker_When_TopicValueIsRefused()
+    {
+        // arrange
+        var hub = new RecordingEventStreamBrokerHub();
+        var services = CreateRecordingServices(
+            CreateArgumentTopicExecutionSchemaDocument(),
+            hub);
+        services.AddKeyedSingleton<IEventStreamTopicValueValidator>(
+            RecordingBrokerName,
+            new RefusingTopicValueValidator("refused"));
+        var executor = await services.BuildGatewayAsync(TestContext.Current.CancellationToken);
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+        // act
+        var events = await CollectEventsAsync(
+            executor,
+            """
+            subscription {
+              onBookChanged(bookId: "refused") {
+                id
+              }
+            }
+            """,
+            count: 1,
+            cts.Token);
+
+        // assert
+        Assert.Equal(0, hub.CreatedBrokers);
+        events.Single().MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "The value of the argument 'bookId' cannot be used in an event stream topic.",
+                  "path": [
+                    "onBookChanged"
+                  ]
+                }
+              ],
+              "data": {
+                "onBookChanged": null
+              }
+            }
+            """);
+    }
+
+    [Fact]
     public async Task Subscribe_Should_SetRequiresCursorTrue_When_CursorFieldIsConfigured()
     {
         // arrange
@@ -467,16 +603,25 @@ public sealed class EventStreamCursorTests
         return services;
     }
 
-    private static async Task<List<string>> CollectEventsAsync(
+    private static Task<List<string>> CollectEventsAsync(
         IRequestExecutor executor,
         string document,
         int count,
         CancellationToken cancellationToken)
-    {
-        var request = OperationRequestBuilder.New()
-            .SetDocument(document)
-            .Build();
+        => CollectEventsAsync(
+            executor,
+            OperationRequestBuilder.New()
+                .SetDocument(document)
+                .Build(),
+            count,
+            cancellationToken);
 
+    private static async Task<List<string>> CollectEventsAsync(
+        IRequestExecutor executor,
+        IOperationRequest request,
+        int count,
+        CancellationToken cancellationToken)
+    {
         var result = await executor.ExecuteAsync(request, cancellationToken);
         var stream = result.ExpectResponseStream();
         var events = new List<string>();
@@ -620,6 +765,68 @@ public sealed class EventStreamCursorTests
 
         return services;
     }
+
+    private static DocumentNode CreateArgumentTopicExecutionSchemaDocument()
+        => Utf8GraphQLParser.Parse(
+            $$"""
+            schema {
+              query: Query
+              subscription: Subscription
+            }
+
+            type Query
+              @fusion__type(schema: EVENTS) {
+              field: String
+                @fusion__field(schema: EVENTS)
+            }
+
+            type Subscription
+              @fusion__type(schema: EVENTS) {
+              onBookChanged(bookId: String!): BookChanged
+                @fusion__field(schema: EVENTS)
+                @fusion__eventStream(
+                  schema: EVENTS
+                  topics: ["events.{$args.bookId}"]
+                  broker: "{{RecordingBrokerName}}"
+                  message: "{ id }"
+                )
+            }
+
+            type BookChanged
+              @fusion__type(schema: EVENTS) {
+              id: Int!
+                @fusion__field(schema: EVENTS)
+            }
+
+            enum fusion__Schema {
+              EVENTS
+            }
+
+            scalar fusion__FieldDefinition
+            scalar fusion__FieldSelectionMap
+            scalar fusion__FieldSelectionSet
+
+            directive @fusion__type(
+              schema: fusion__Schema!
+            ) repeatable on OBJECT | INTERFACE | UNION | ENUM | INPUT_OBJECT | SCALAR
+
+            directive @fusion__field(
+              schema: fusion__Schema!
+              sourceName: String
+              sourceType: String
+              provides: fusion__FieldSelectionSet
+              external: Boolean! = false
+            ) repeatable on FIELD_DEFINITION
+
+            directive @fusion__eventStream(
+              schema: fusion__Schema!
+              topics: [String!]
+              broker: String
+              message: fusion__FieldSelectionSet!
+              cursorField: String
+              cursorArgument: String
+            ) on FIELD_DEFINITION
+            """);
 
     private static DocumentNode CreateRequiresCursorExecutionSchemaDocument(bool includeCursor)
     {
@@ -887,6 +1094,13 @@ public sealed class EventStreamCursorTests
             hub.OnBrokerCreated();
             return new RecordingEventStreamBroker(hub);
         }
+    }
+
+    private sealed class RefusingTopicValueValidator(string refusedValue)
+        : IEventStreamTopicValueValidator
+    {
+        public bool IsValidTopicValue(string value)
+            => !value.Equals(refusedValue, StringComparison.Ordinal);
     }
 
     private sealed class TestSourceSchemaClientFactory : ISourceSchemaClientFactory

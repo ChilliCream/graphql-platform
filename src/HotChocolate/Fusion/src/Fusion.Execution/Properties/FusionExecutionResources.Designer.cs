@@ -459,6 +459,12 @@ namespace HotChocolate.Fusion.Properties {
             }
         }
 
+        internal static string EventStreamExecutionNode_InvalidTopicValue {
+            get {
+                return ResourceManager.GetString("EventStreamExecutionNode_InvalidTopicValue", resourceCulture);
+            }
+        }
+
         internal static string EventStreamExecutionNode_SubscriptionDisposalFailed {
             get {
                 return ResourceManager.GetString("EventStreamExecutionNode_SubscriptionDisposalFailed", resourceCulture);

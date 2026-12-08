@@ -167,6 +167,15 @@ public sealed class EventStreamExecutionNode : ExecutionNode
                 _diagnosticEvents.ExecutionNodeError(_context, _node, exception);
                 return new FailedEventStreamSubscriptionEnumerator(_node.Id, exception, enumerator);
             }
+            catch (InvalidEventStreamTopicValueException exception)
+            {
+                _context.AddErrors(
+                    ErrorHelper.InvalidEventStreamTopicValue(exception),
+                    _node._resultSelectionSet,
+                    Path.Root);
+                _diagnosticEvents.ExecutionNodeError(_context, _node, exception);
+                return new FailedEventStreamSubscriptionEnumerator(_node.Id, exception, enumerator);
+            }
             catch (Exception exception)
             {
                 _context.AddErrors(
@@ -261,7 +270,10 @@ public sealed class EventStreamExecutionNode : ExecutionNode
                 _node.FieldName,
                 requiresCursor: !string.IsNullOrEmpty(source.CursorField));
             var cursor = ResolveCursor(source.CursorArgument, subscriptionContext);
-            var topics = ResolveTopics(source.Topics, _context, _node);
+            var topicValueValidator = _context.RequestContext.RequestServices
+                .GetKeyedService<IEventStreamTopicValueValidator>(
+                    source.Broker ?? DefaultEventStreamBrokerFactory.DefaultBrokerKey);
+            var topics = ResolveTopics(source.Topics, _context, _node, topicValueValidator);
             _broker = _context.RequestContext.RequestServices
                 .GetRequiredService<IEventStreamBrokerFactory>()
                 .Create(source.Broker);
@@ -495,7 +507,8 @@ public sealed class EventStreamExecutionNode : ExecutionNode
         private static string[] ResolveTopics(
             ImmutableArray<string> topics,
             OperationPlanContext context,
-            EventStreamExecutionNode node)
+            EventStreamExecutionNode node,
+            IEventStreamTopicValueValidator? topicValueValidator)
         {
             if (topics.IsDefaultOrEmpty)
             {
@@ -506,7 +519,7 @@ public sealed class EventStreamExecutionNode : ExecutionNode
 
             for (var i = 0; i < topics.Length; i++)
             {
-                resolvedTopics[i] = ResolveTopic(topics[i], context, node);
+                resolvedTopics[i] = ResolveTopic(topics[i], context, node, topicValueValidator);
             }
 
             return resolvedTopics;
@@ -515,15 +528,21 @@ public sealed class EventStreamExecutionNode : ExecutionNode
         private static string ResolveTopic(
             string topic,
             OperationPlanContext context,
-            EventStreamExecutionNode node)
+            EventStreamExecutionNode node,
+            IEventStreamTopicValueValidator? topicValueValidator)
             => TopicTemplate.Expand(
                 topic,
-                expression => ResolveTopicExpression(expression, context, node));
+                expression => ResolveTopicExpression(
+                    expression,
+                    context,
+                    node,
+                    topicValueValidator));
 
         private static string ResolveTopicExpression(
             ReadOnlySpan<char> expression,
             OperationPlanContext context,
-            EventStreamExecutionNode node)
+            EventStreamExecutionNode node,
+            IEventStreamTopicValueValidator? topicValueValidator)
         {
             if (expression.SequenceEqual("context.path"))
             {
@@ -537,7 +556,8 @@ public sealed class EventStreamExecutionNode : ExecutionNode
                 return ResolveArgument(
                     expression[argsPrefix.Length..].ToString(),
                     context,
-                    node);
+                    node,
+                    topicValueValidator);
             }
 
             throw new InvalidOperationException(
@@ -547,7 +567,8 @@ public sealed class EventStreamExecutionNode : ExecutionNode
         private static string ResolveArgument(
             string argumentName,
             OperationPlanContext context,
-            EventStreamExecutionNode node)
+            EventStreamExecutionNode node,
+            IEventStreamTopicValueValidator? topicValueValidator)
         {
             var rootField = GetRootField(context.OperationPlan.Operation.Definition, node.FieldName);
 
@@ -558,8 +579,14 @@ public sealed class EventStreamExecutionNode : ExecutionNode
                     var value = argument.Value is VariableNode variable
                         ? context.Variables.GetValue<IValueNode>(variable.Name.Value)
                         : argument.Value;
+                    var topicValue = FormatTopicValue(value);
 
-                    return FormatTopicValue(value);
+                    if (topicValueValidator?.IsValidTopicValue(topicValue) == false)
+                    {
+                        throw ThrowHelper.InvalidEventStreamTopicValue(argumentName);
+                    }
+
+                    return topicValue;
                 }
             }
 
