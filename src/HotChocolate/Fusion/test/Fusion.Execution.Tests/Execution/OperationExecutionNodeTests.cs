@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
+using System.Text;
 using HotChocolate.Buffers;
 using HotChocolate.Execution;
 using HotChocolate.Fusion.Configuration;
@@ -163,6 +164,53 @@ public sealed class OperationExecutionNodeTests : FusionTestBase
             await firstResult.DisposeAsync();
             await secondResult.DisposeAsync();
         }
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"errors":[]}""")]
+    public async Task MoveNextAsync_Should_KeepResultHandling_When_EventHasNeitherDataNorErrors(
+        string payload)
+    {
+        // arrange
+        var client = new SingleEventSubscriptionClient(payload);
+        var executor = await CreateExecutorAsync(client);
+        var request = CreateSubscriptionRequest();
+
+        // act
+        await using var result = await executor.ExecuteAsync(
+            request,
+            TestContext.Current.CancellationToken);
+        var stream = result.ExpectResponseStream();
+        var results = new List<string>();
+
+        await foreach (var item in stream
+            .ReadResultsAsync()
+            .WithCancellation(TestContext.Current.CancellationToken))
+        {
+            results.Add(item.ToJson());
+            await item.DisposeAsync();
+        }
+
+        // assert
+        results.MatchInlineSnapshots(
+            [
+                """
+                {
+                  "errors": [
+                    {
+                      "message": "Unexpected Execution Error",
+                      "path": [
+                        "onMessage"
+                      ]
+                    }
+                  ],
+                  "data": {
+                    "onMessage": null
+                  }
+                }
+                """
+            ]);
     }
 
     private static async Task<IRequestExecutor> CreateExecutorAsync(
@@ -347,6 +395,22 @@ public sealed class OperationExecutionNodeTests : FusionTestBase
 
             await Task.Yield();
             throw new InvalidOperationException("The next subscription event failed before minting an arena.");
+        }
+    }
+
+    private sealed class SingleEventSubscriptionClient(string payload) : TestSubscriptionClient
+    {
+        public override async IAsyncEnumerable<SourceSchemaResult> SubscribeAsync(
+            OperationPlanContext context,
+            SourceSchemaClientRequest request,
+            [EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            var bytes = Encoding.UTF8.GetBytes(payload);
+            var arena = context.MemorySource.GetNextArena();
+            var document = SourceResultDocument.Parse(arena, bytes, bytes.Length);
+
+            await Task.Yield();
+            yield return new SourceSchemaResult(CompactPath.Root, document);
         }
     }
 

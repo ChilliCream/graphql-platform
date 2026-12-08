@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -10,6 +11,8 @@ using HotChocolate.Fusion.Execution;
 using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Types;
 using HotChocolate.Types.Composite;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion;
@@ -283,6 +286,168 @@ public sealed class SubscriptionStartTests : FusionTestBase
     }
 
     [Fact]
+    public async Task Subscribe_Should_EndStreamWithSubgraphErrors_When_RejectionArrivesInsideStream()
+    {
+        // arrange
+        using var server = CreateSourceSchema(
+            "A",
+            ConfigureSourceSchema1,
+            configureApplication: StreamRejections("A"));
+        using var gateway = await CreateCompositeSchemaAsync(
+            [("A", server)],
+            includeOperationPlan: false);
+        using var client = gateway.CreateClient();
+
+        // act
+        using var sse = await SubscriptionSseClient.StartAsync(
+            client,
+            "subscription { onDetailedRejection { id } }");
+        var events = await sse
+            .ReadToEndAsync()
+            .WaitAsync(s_budget, TestContext.Current.CancellationToken);
+
+        // assert
+        var interaction = Assert.Single(Assert.Single(gateway.Interactions).Value.Values);
+        Assert.Equal(HttpStatusCode.OK, interaction.StatusCode);
+        Assert.Equal("text/event-stream; charset=utf-8", interaction.ContentType);
+        interaction.Results.MatchInlineSnapshots(
+            [
+                """
+                {
+                  "errors": [
+                    {
+                      "message": "Subscribe rejected",
+                      "extensions": {
+                        "code": "REJECTED",
+                        "detail": {
+                          "a": 1,
+                          "tags": [
+                            "x"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+                """
+            ]);
+        events.MatchInlineSnapshots(
+            [
+                """
+                event: next
+                {
+                  "errors": [
+                    {
+                      "message": "Subscribe rejected",
+                      "extensions": {
+                        "code": "REJECTED",
+                        "detail": {
+                          "a": 1,
+                          "tags": [
+                            "x"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+                """,
+                """
+                event: complete
+                """
+            ]);
+    }
+
+    [Fact]
+    public async Task Subscribe_Should_SendErrorMessage_When_RejectionArrivesInsideStreamOverWebSocket()
+    {
+        // arrange
+        using var server = CreateSourceSchema(
+            "A",
+            ConfigureSourceSchema1,
+            configureApplication: StreamRejections("A"));
+        using var gateway = await CreateCompositeSchemaAsync([("A", server)]);
+        using var socket = await SubscriptionWebSocketClient.ConnectAsync(
+            gateway.CreateWebSocketClient());
+        await socket.InitializeAsync();
+
+        // act
+        await socket.SendSubscribeAsync("1", "subscription { onRejected { id } }");
+        var error = await socket
+            .ReceiveAsync()
+            .WaitAsync(s_budget, TestContext.Current.CancellationToken);
+        await socket.SendAsync("""{"type":"ping"}""");
+        var pong = await socket
+            .ReceiveAsync()
+            .WaitAsync(s_budget, TestContext.Current.CancellationToken);
+
+        // assert
+        var interaction = Assert.Single(Assert.Single(gateway.Interactions).Value.Values);
+        Assert.Equal(HttpStatusCode.OK, interaction.StatusCode);
+        Assert.Equal("text/event-stream; charset=utf-8", interaction.ContentType);
+        new[] { error, pong }.MatchInlineSnapshots(
+            [
+                """
+                {
+                  "id": "1",
+                  "type": "error",
+                  "payload": [
+                    {
+                      "message": "Subscribe rejected"
+                    }
+                  ]
+                }
+                """,
+                """
+                {
+                  "type": "pong"
+                }
+                """
+            ]);
+    }
+
+    [Fact]
+    public async Task Subscribe_Should_KeepDataNull_When_EventHasDataNullAndErrors()
+    {
+        // arrange
+        using var server = CreateSourceSchema("A", ConfigureSourceSchema1);
+        using var gateway = await CreateCompositeSchemaAsync(
+            [("A", server)],
+            includeOperationPlan: false);
+        using var client = gateway.CreateClient();
+
+        // act
+        using var sse = await SubscriptionSseClient.StartAsync(
+            client,
+            "subscription { onEventFails { id } }");
+        var events = await sse
+            .ReadToEndAsync()
+            .WaitAsync(s_budget, TestContext.Current.CancellationToken);
+
+        // assert
+        events.MatchInlineSnapshots(
+            [
+                """
+                event: next
+                {
+                  "errors": [
+                    {
+                      "message": "Event failed",
+                      "path": [
+                        "onEventFails"
+                      ]
+                    }
+                  ],
+                  "data": null
+                }
+                """,
+                """
+                event: complete
+                """
+            ]);
+    }
+
+    [Fact]
     public async Task Subscribe_Should_ReleaseSourceSchemaResponse_When_ClientAbortsDuringStart()
     {
         // arrange
@@ -338,6 +503,27 @@ public sealed class SubscriptionStartTests : FusionTestBase
         var reported = Assert.Single(listener.Reported);
         Assert.Equal("RequestError: OperationCanceledException", reported);
     }
+
+    private static Action<IApplicationBuilder> StreamRejections(string schemaName)
+        => app =>
+        {
+            // A request that does not accept application/graphql-response+json gets its rejection
+            // as an event of the stream instead of as a single result.
+            app.Use(
+                (context, next) =>
+                {
+                    var accept = context.Request.GetTypedHeaders().Accept
+                        .Where(static value => !value.MediaType.Equals(
+                            "application/graphql-response+json",
+                            StringComparison.OrdinalIgnoreCase))
+                        .Select(static value => value.ToString());
+                    context.Request.Headers.Accept = string.Join(", ", accept);
+                    return next(context);
+                });
+            app.UseWebSockets();
+            app.UseRouting();
+            app.UseEndpoints(endpoint => endpoint.MapGraphQL(schemaName: schemaName));
+        };
 
     private static void ConfigureSourceSchema1(IRequestExecutorBuilder builder)
         => builder
@@ -429,6 +615,34 @@ public sealed class SubscriptionStartTests : FusionTestBase
             [Subscribe(With = nameof(OnRejectedStream))]
             public Book OnRejected([EventMessage] Book book)
                 => book;
+
+            public IAsyncEnumerable<Book> OnDetailedRejectionStream()
+                => throw new GraphQLException(
+                    ErrorBuilder.New()
+                        .SetMessage("Subscribe rejected")
+                        .SetCode("REJECTED")
+                        .SetExtension(
+                            "detail",
+                            new Dictionary<string, object?>
+                            {
+                                ["a"] = 1,
+                                ["tags"] = new[] { "x" }
+                            })
+                        .Build());
+
+            [Subscribe(With = nameof(OnDetailedRejectionStream))]
+            public Book OnDetailedRejection([EventMessage] Book book)
+                => book;
+
+            public async IAsyncEnumerable<Book> OnEventFailsStream()
+            {
+                await Task.CompletedTask;
+                yield return new Book(1);
+            }
+
+            [Subscribe(With = nameof(OnEventFailsStream))]
+            public Book OnEventFails([EventMessage] Book book)
+                => throw new GraphQLException("Event failed");
 
             public async Task<IAsyncEnumerable<Book>> OnPendingStream(
                 [Service] PendingSubscribe pending,

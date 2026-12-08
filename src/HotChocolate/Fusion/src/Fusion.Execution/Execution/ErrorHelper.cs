@@ -99,6 +99,21 @@ internal static class ErrorHelper
         => OperationResult.FromError([.. errors]);
 
     /// <summary>
+    /// Creates the final result of a subscription stream that the source schema ended by rejecting
+    /// the request. The result has no data and requests status code 400.
+    /// </summary>
+    public static OperationResult SubscriptionRejected(IReadOnlyList<IError> errors)
+    {
+        var result = OperationResult.FromError([.. errors]);
+
+        result.ContextData = result.ContextData.Add(
+            ExecutionContextData.HttpStatusCode,
+            HttpStatusCode.BadRequest);
+
+        return result;
+    }
+
+    /// <summary>
     /// Creates the error for a subscription start that failed with an exception that carries no
     /// GraphQL errors.
     /// </summary>

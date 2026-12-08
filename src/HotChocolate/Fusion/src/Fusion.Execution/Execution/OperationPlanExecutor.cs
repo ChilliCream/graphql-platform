@@ -944,7 +944,8 @@ internal static partial class OperationPlanExecutor
 
             if (subscriptionResult.Status is not ExecutionStatus.Success)
             {
-                return CreateSubscriptionStartFailedResult(context, subscriptionResult.Errors);
+                return ErrorHelper.SubscriptionStartFailed(
+                    HandleRequestErrors(context, subscriptionResult.Errors));
             }
 
             var executionState = context.ExecutionState;
@@ -1005,7 +1006,7 @@ internal static partial class OperationPlanExecutor
         }
     }
 
-    private static OperationResult CreateSubscriptionStartFailedResult(
+    private static IError[] HandleRequestErrors(
         OperationPlanContext context,
         IReadOnlyList<IError> errors)
     {
@@ -1018,7 +1019,7 @@ internal static partial class OperationPlanExecutor
             requestErrors[i] = error;
         }
 
-        return ErrorHelper.SubscriptionStartFailed(requestErrors);
+        return requestErrors;
     }
 
     private static async Task ExecuteQueryAsync(
@@ -1218,6 +1219,19 @@ internal static partial class OperationPlanExecutor
                         subscriptionNode,
                         schemaName,
                         subscriptionResult.Id);
+
+                    if (!eventArgs.RequestErrors.IsEmpty)
+                    {
+                        // The source schema rejected the request inside its stream. The rejection
+                        // is the last result of the stream, the enumerator ends it. It is not a
+                        // delivered subscription event.
+                        var rejectionErrors = eventArgs.RequestErrors;
+                        eventArgs.Dispose();
+
+                        yield return ErrorHelper.SubscriptionRejected(
+                            HandleRequestErrors(context, rejectionErrors));
+                        continue;
+                    }
 
                     OperationResult result;
 

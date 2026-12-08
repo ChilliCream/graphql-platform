@@ -484,7 +484,34 @@ public sealed class OperationExecutionNode : ExecutionNode
                 {
                     scope = _diagnosticEvents.ExecuteSubscriptionNode(_context, _node, _schemaName, _subscriptionId);
                     start = Stopwatch.GetTimestamp();
-                    _resultBuffer[0] = _eventEnumerator.Current;
+                    var item = _eventEnumerator.Current;
+
+                    if (!item.HasDataEntry
+                        && item.CreateRequestErrors() is { IsEmpty: false } requestErrors)
+                    {
+                        // The source schema rejected the request inside its stream. The errors are
+                        // read, so nothing of the item reaches the plan and its arena is released.
+                        _completed = true;
+                        Current = new EventMessageResult(
+                            _node.Id,
+                            Activity.Current,
+                            ExecutionStatus.Success,
+                            scope,
+                            start.Value,
+                            Stopwatch.GetTimestamp(),
+                            Exception: null,
+                            VariableValueSets: [])
+                        {
+                            RequestErrors = requestErrors
+                        };
+
+                        received = false;
+                        item.Dispose();
+                        ((IDisposable)_eventArenaSource.Arena).Dispose();
+                        return true;
+                    }
+
+                    _resultBuffer[0] = item;
 
                     // Bind the event arena as the active arena before adding the event's result, so the
                     // event document and the result built for it share one arena and that arena travels
