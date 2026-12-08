@@ -193,6 +193,18 @@ The product subgraph does not need to know how we reached the product or even wh
 
 This is what makes contextual field dependencies so powerful. We can express dependencies not only on the data of an object itself but also on the context in which that object is being accessed, without exposing these dependencies as arguments in our client-facing API.
 
+While this example illustrates how contextual field dependencies work, it also highlights an important consideration when designing our GraphQL schemas.
+
+Many GraphQL clients use a normalized cache in which entities are identified by their type and ID. In our example, the same product suddenly has two different prices depending on the context in which it is accessed. From the perspective of a normalized client cache, however, both products represent the same entity. This means that one price could overwrite the other in the client store.
+
+To make this work with standard entity normalization, we would need to distinguish the contextual representations of the product, for instance, by giving them different IDs. However, changing the identity of an entity can have a ripple effect throughout our system. Alternatively, we could model the contextual price separately from the product itself.
+
+This is why we need to be deliberate about how and when we use contextual field dependencies.
+
+In practice, many use cases for contextual field dependencies are more controlled and predictable. The context might be stable within the lifetime of a client cache, or the contextual data might belong to an object whose identity already reflects that context.
+
+Contextual field dependencies give us a powerful new tool for expressing relationships within our graph, but they do not relieve us of the responsibility of designing a consistent and predictable client-facing API.
+
 # A Unified Approach to Field Dependencies
 
 Unlike Apollo Federation, which introduces a separate `@fromContext` directive to consume contextual data, the proposal for the open GraphQL Federation specification extends the existing `@require` directive with support for context paths.
