@@ -107,14 +107,20 @@ public sealed class InMemorySourceSchemaClient : ISourceSchemaClient
             {
                 case 0:
                 {
-                    var document = SerializeToDocument(context.Memory, result.ExpectOperationResult(), _formatter);
+                    var document = OperationResultSerializer.SerializeToDocument(
+                        context.Memory,
+                        result.ExpectOperationResult(),
+                        _formatter);
                     yield return new SourceSchemaResult(CompactPath.Root, document);
                     break;
                 }
 
                 case 1:
                 {
-                    var document = SerializeToDocument(context.Memory, result.ExpectOperationResult(), _formatter);
+                    var document = OperationResultSerializer.SerializeToDocument(
+                        context.Memory,
+                        result.ExpectOperationResult(),
+                        _formatter);
                     var variable = variables[0];
 
                     yield return variable.AdditionalPaths.IsDefaultOrEmpty
@@ -128,7 +134,10 @@ public sealed class InMemorySourceSchemaClient : ISourceSchemaClient
                     if (result is OperationResult singleResult)
                     {
                         // Single result for all variable sets (e.g. validation error).
-                        var document = SerializeToDocument(context.Memory, singleResult, _formatter);
+                        var document = OperationResultSerializer.SerializeToDocument(
+                            context.Memory,
+                            singleResult,
+                            _formatter);
                         var errorResult = new SourceSchemaResult(variables[0].Path, document);
 
                         for (var i = 0; i < variables.Length; i++)
@@ -157,7 +166,10 @@ public sealed class InMemorySourceSchemaClient : ISourceSchemaClient
                             }
 
                             var variable = variables[index];
-                            var document = SerializeToDocument(context.Memory, operationResult, _formatter);
+                            var document = OperationResultSerializer.SerializeToDocument(
+                                context.Memory,
+                                operationResult,
+                                _formatter);
 
                             yield return variable.AdditionalPaths.IsDefaultOrEmpty
                                 ? new SourceSchemaResult(variable.Path, document)
@@ -236,7 +248,10 @@ public sealed class InMemorySourceSchemaClient : ISourceSchemaClient
                 if (requestIndex == -1)
                 {
                     // No request index — fan out to all requests.
-                    var document = SerializeToDocument(context.Memory, operationResult, _formatter);
+                    var document = OperationResultSerializer.SerializeToDocument(
+                        context.Memory,
+                        operationResult,
+                        _formatter);
 
                     for (var i = 0; i < requests.Length; i++)
                     {
@@ -259,7 +274,10 @@ public sealed class InMemorySourceSchemaClient : ISourceSchemaClient
                 if (variableIndex == -1)
                 {
                     // No variable index — fan out to all variable sets of this request.
-                    var document = SerializeToDocument(context.Memory, operationResult, _formatter);
+                    var document = OperationResultSerializer.SerializeToDocument(
+                        context.Memory,
+                        operationResult,
+                        _formatter);
 
                     for (var vi = 0; vi < request.Variables.Length; vi++)
                     {
@@ -284,7 +302,10 @@ public sealed class InMemorySourceSchemaClient : ISourceSchemaClient
                         $"Invalid variable index '{variableIndex}' for request {requestIndex}.");
                 }
 
-                var resultDocument = SerializeToDocument(context.Memory, operationResult, _formatter);
+                var resultDocument = OperationResultSerializer.SerializeToDocument(
+                    context.Memory,
+                    operationResult,
+                    _formatter);
 
                 var sourceSchemaResult = additionalPaths.IsDefaultOrEmpty
                     ? new SourceSchemaResult(path, resultDocument)
@@ -301,21 +322,54 @@ public sealed class InMemorySourceSchemaClient : ISourceSchemaClient
     }
 
     /// <inheritdoc />
+    [Obsolete("Use StartSubscriptionAsync. This member will be removed in Hot Chocolate 17.")]
     public async IAsyncEnumerable<SourceSchemaResult> SubscribeAsync(
         OperationPlanContext context,
         SourceSchemaClientRequest request,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
+        var subscription = await StartSubscriptionAsync(context, request, cancellationToken)
+            .ConfigureAwait(false);
+
+        try
+        {
+            await foreach (var result in subscription
+                .ReadEventsAsync(cancellationToken)
+                .WithCancellation(cancellationToken)
+                .ConfigureAwait(false))
+            {
+                yield return result;
+            }
+        }
+        finally
+        {
+            await subscription.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<ISourceSchemaSubscription> StartSubscriptionAsync(
+        OperationPlanContext context,
+        SourceSchemaClientRequest request,
+        CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(context);
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        // Each event is materialized into the arena handed out by the active memory source, which
-        // mints a fresh arena for every event so that each event document is backed by its own arena.
-        var arenaSource = context.MemorySource;
         ChunkedArrayWriter? buffer = null;
-        var operationRequest = BuildOperationRequest(context, request, _onError, ref buffer);
+        IOperationRequest operationRequest;
 
-        IExecutionResult result;
+        try
+        {
+            operationRequest = BuildOperationRequest(context, request, _onError, ref buffer);
+        }
+        catch
+        {
+            buffer?.Dispose();
+            throw;
+        }
+
+        IExecutionResult? result;
 
         try
         {
@@ -330,34 +384,44 @@ public sealed class InMemorySourceSchemaClient : ISourceSchemaClient
             throw;
         }
 
-        context.TrackTransport(request.Node, s_uri, "application/json");
-
         try
         {
-            if (result is OperationResult errorResult)
+            context.TrackTransport(request.Node, s_uri, "application/json");
+
+            if (result is IResponseStream stream)
             {
-                var arena = arenaSource.GetNextArena();
-                var document = SerializeToDocument(arena, errorResult, _formatter);
-                yield return new SourceSchemaResult(CompactPath.Root, document);
-                yield break;
+                var subscription = new InMemorySourceSchemaSubscription(
+                    context,
+                    stream,
+                    buffer,
+                    _formatter);
+
+                // The subscription owns the result and the buffer from here on.
+                result = null;
+                buffer = null;
+                return subscription;
             }
 
-            var stream = result.ExpectResponseStream();
-
-            await foreach (var operationResult in stream
-                .ReadResultsAsync()
-                .WithCancellation(cancellationToken)
-                .ConfigureAwait(false))
+            if (result is OperationResult { Data: null, Errors.Count: > 0 } rejection)
             {
-                var arena = arenaSource.GetNextArena();
-                var document = SerializeToDocument(arena, operationResult, _formatter);
-                yield return new SourceSchemaResult(CompactPath.Root, document);
+                throw new GraphQLException(GetRequestErrors(rejection));
             }
+
+            throw ThrowHelper.SubscriptionRequiresResponseStream();
         }
         finally
         {
-            await result.DisposeAsync().ConfigureAwait(false);
-            buffer?.Dispose();
+            try
+            {
+                if (result is not null)
+                {
+                    await result.DisposeAsync().ConfigureAwait(false);
+                }
+            }
+            finally
+            {
+                buffer?.Dispose();
+            }
         }
     }
 
@@ -452,6 +516,18 @@ public sealed class InMemorySourceSchemaClient : ISourceSchemaClient
             features: features,
             services: null,
             flags: RequestFlags.AllowAll);
+    }
+
+    private static IError[] GetRequestErrors(OperationResult rejection)
+    {
+        var errors = new IError[rejection.Errors.Count];
+
+        for (var i = 0; i < errors.Length; i++)
+        {
+            errors[i] = ErrorHelper.WithoutPathAndLocations(rejection.Errors[i]);
+        }
+
+        return errors;
     }
 
     private static OperationRequest CreateOperationRequest(
@@ -582,20 +658,5 @@ public sealed class InMemorySourceSchemaClient : ISourceSchemaClient
         path = variable.Path;
         additionalPaths = variable.AdditionalPaths;
         return true;
-    }
-
-    // TODO : At the moment the source schema and the gateway use different arenas and things need to be
-    // reparsed and copied. If the in-memory model gets some traction we should consider sharing arenas,
-    // and remove the need to copy and reparse.
-    private static SourceResultDocument SerializeToDocument(
-        IMemoryArena arena,
-        OperationResult operationResult,
-        JsonResultFormatter formatter)
-    {
-        // Format the result directly into the document's own gap-free arena segments, then parse
-        // those bytes in place without an intermediate staging buffer or extra copy.
-        using var writer = new ArenaBufferWriter(arena);
-        formatter.Format(operationResult, writer);
-        return SourceResultDocument.ParseFilled(arena, writer.Segments, writer.UsedChunks, writer.LastLength);
     }
 }

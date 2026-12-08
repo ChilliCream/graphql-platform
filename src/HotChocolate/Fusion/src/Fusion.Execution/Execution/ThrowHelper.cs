@@ -172,6 +172,10 @@ internal static class ThrowHelper
         => new(
             FusionExecutionResources.HttpSourceSchemaClient_SubscriptionRequiresStreamingResponse);
 
+    public static InvalidOperationException SubscriptionRequiresResponseStream()
+        => new(
+            FusionExecutionResources.InMemorySourceSchemaClient_SubscriptionRequiresResponseStream);
+
     public static InvalidOperationException UnexpectedContentType()
         => new(FusionExecutionResources.HttpSourceSchemaClient_UnexpectedContentType);
 
