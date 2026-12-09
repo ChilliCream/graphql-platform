@@ -1761,7 +1761,6 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
     }
 
     [Theory]
-    [InlineData("{}")]
     [InlineData("{\"__typename\":123}")]
     public void CreateRepresentationVariableValue_Should_SkipEntity_When_RuntimeTypeNameIsUnavailable(string data)
     {
@@ -1814,6 +1813,36 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
 
         // assert
         exception.Message.MatchInlineSnapshot("A type with the name `Missing` does not exist.");
+    }
+
+    [Fact]
+    public void CreateRepresentationVariableValue_Should_WithholdEntity_When_RequiredValueIsMissing()
+    {
+        // arrange
+        var schema = ComposeConcreteBranchSchema();
+        const string operationText = "{ entities { id data { __typename foo bar qux } } }";
+        var operation = PlanOperation(schema, operationText).Operation;
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+        using var store = CreateLiveStore(
+            schema,
+            operationText,
+            """{"data":{"entities":[{"id":"1","data":{}}]}}""",
+            resultArena,
+            sourceArena);
+        var lookupField = ParseLookupField("{ entityById(input: $__fusion_1_input) { id } }");
+        var requirements = new[]
+        {
+            Requirement("__fusion_1_input", "{ foo: data.foo bar: data<Bar>.bar }")
+        };
+
+        // act
+        var representation = CreateRepresentation(
+            store, schema, SelectionPath.Root.AppendField("entities"), [], requirements, "Entity", lookupField);
+
+        // assert
+        Assert.True(representation.IsEmpty);
+        Assert.Equal("entities[0]", Assert.Single(representation.WithheldPaths).ToPath(operation).Print());
     }
 
     [Fact]

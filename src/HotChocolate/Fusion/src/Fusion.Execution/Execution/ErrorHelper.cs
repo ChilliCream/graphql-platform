@@ -174,6 +174,9 @@ internal static class ErrorHelper
             Extensions = s_nonNullViolationExtensions
         };
 
+    public static IError RequirementNotAvailable()
+        => new Error { Message = FusionExecutionResources.ErrorHelper_RequirementNotAvailable };
+
     public static OperationResult AuthorizationRejected(
         SelectionDenial denial,
         bool isAttributed,

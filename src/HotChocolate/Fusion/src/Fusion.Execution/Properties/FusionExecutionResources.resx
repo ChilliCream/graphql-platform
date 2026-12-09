@@ -192,6 +192,9 @@
   <data name="ErrorHelper_NonNullViolation" xml:space="preserve">
     <value>Cannot return null for non-nullable field.</value>
   </data>
+  <data name="ErrorHelper_RequirementNotAvailable" xml:space="preserve">
+    <value>A value that this field requires is not available.</value>
+  </data>
   <data name="ErrorHelper_AuthorizationFailed" xml:space="preserve">
     <value>The authorization of the request could not be evaluated.</value>
   </data>

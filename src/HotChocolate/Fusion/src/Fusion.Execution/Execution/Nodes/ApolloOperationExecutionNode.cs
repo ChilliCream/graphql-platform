@@ -242,6 +242,14 @@ public sealed class ApolloOperationExecutionNode : ExecutionNode
                 _lookup.EntityTypeName,
                 _lookup.RepresentationsVariableName);
 
+        if (!representation.WithheldPaths.IsEmpty)
+        {
+            context.AddErrors(
+                ErrorHelper.RequirementNotAvailable(),
+                _resultSelectionSet,
+                representation.WithheldPaths.AsSpan());
+        }
+
         if (representation.IsEmpty)
         {
             // When every entity was taken from the result, the node completed its work.

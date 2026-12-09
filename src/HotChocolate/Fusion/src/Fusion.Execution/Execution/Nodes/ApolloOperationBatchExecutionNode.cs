@@ -171,6 +171,7 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
         }
 
         var representation = CreateRepresentationVariableValue(context, operation, lookup, out var reusedCount);
+        ReportWithheldEntities(context, operation, representation);
 
         if (representation.IsEmpty)
         {
@@ -536,6 +537,7 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
             }
 
             var representation = CreateRepresentationVariableValue(context, operation, lookup, out var reusedCount);
+            ReportWithheldEntities(context, operation, representation);
 
             if (representation.IsEmpty)
             {
@@ -765,6 +767,20 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
 
             default:
                 throw ThrowHelper.UnknownOperationDefinition(operation.GetType());
+        }
+    }
+
+    private static void ReportWithheldEntities(
+        OperationPlanContext context,
+        OperationDefinition operation,
+        RepresentationValue representation)
+    {
+        if (!representation.WithheldPaths.IsEmpty)
+        {
+            context.AddErrors(
+                ErrorHelper.RequirementNotAvailable(),
+                operation.ResultSelectionSet,
+                representation.WithheldPaths.AsSpan());
         }
     }
 
