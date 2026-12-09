@@ -1090,4 +1090,80 @@ public sealed class LeafCoercionTests
             }
             """);
     }
+
+    [Fact]
+    public async Task EnumUnknown_Should_NullEachInvalidValue_When_SourceReturnsUnknownEnumValue()
+    {
+        // arrange
+        const string catalogReply =
+            """
+            {"data":{"enumUnknown":{"label":"enumUnknown","shade":"MAUVE","strict":{"shade":"MAUVE"}},"alive":"yes"}}
+            """;
+
+        const string pricingReply =
+            """
+            {"data":{"_entities":[]}}
+            """;
+
+        await using var gateway = await FusionGatewayBuilder.ComposeAsync(
+            ("catalog", () => ScriptedSubgraph.BuildAsync(
+                "catalog",
+                CatalogSdl,
+                _ => ScriptedReply.Json(catalogReply))),
+            ("pricing", () => ScriptedSubgraph.BuildAsync(
+                "pricing",
+                PricingSdl,
+                _ => ScriptedReply.Json(pricingReply))));
+
+        // act
+        var result = await gateway.Executor.ExecuteAsync(
+            OperationRequestBuilder.New()
+                .SetDocument(
+                    """
+                    query EnumUnknown {
+                      enumUnknown {
+                        label
+                        shade
+                        strict {
+                          shade
+                        }
+                      }
+                      alive
+                    }
+                    """)
+                .Build(),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "The source schema returned a value that is not valid for the type 'Shade'.",
+                  "path": [
+                    "enumUnknown",
+                    "shade"
+                  ]
+                },
+                {
+                  "message": "The source schema returned a value that is not valid for the type 'Shade!'.",
+                  "path": [
+                    "enumUnknown",
+                    "strict",
+                    "shade"
+                  ]
+                }
+              ],
+              "data": {
+                "enumUnknown": {
+                  "label": "enumUnknown",
+                  "shade": null,
+                  "strict": null
+                },
+                "alive": "yes"
+              }
+            }
+            """);
+    }
 }

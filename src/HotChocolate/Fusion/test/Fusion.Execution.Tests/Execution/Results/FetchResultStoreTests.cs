@@ -708,7 +708,10 @@ public sealed class FetchResultStoreTests : FusionTestBase
             """
             {"colors":["RED",null,"BLUE"]}
             """);
-        Assert.Null(store.Errors);
+        Assert.NotNull(store.Errors);
+        var error = Assert.Single(store.Errors);
+        Assert.Equal("The source schema returned a value that is not valid for the type 'Color'.", error.Message);
+        Assert.Equal("colors[1]", error.Path?.Print());
     }
 
     [Fact]
@@ -745,7 +748,10 @@ public sealed class FetchResultStoreTests : FusionTestBase
             """
             {"color":null,"sibling":"visible"}
             """);
-        Assert.Null(store.Errors);
+        Assert.NotNull(store.Errors);
+        var error = Assert.Single(store.Errors);
+        Assert.Equal("The source schema returned a value that is not valid for the type 'Color'.", error.Message);
+        Assert.Equal("color", error.Path?.Print());
     }
 
     [Fact]
@@ -859,11 +865,18 @@ public sealed class FetchResultStoreTests : FusionTestBase
     }
 
     [Theory]
-    [InlineData("RED", """{"color":"RED","broken":null}""")]
-    [InlineData("YELLOW", """{"color":null,"broken":null}""")]
+    [InlineData(
+        "RED",
+        """{"color":"RED","broken":null}""",
+        new[] { "boom at broken" })]
+    [InlineData(
+        "YELLOW",
+        """{"color":null,"broken":null}""",
+        new[] { "The source schema returned a value that is not valid for the type 'Color'. at color", "boom at broken" })]
     public void AddPartialResults_Should_CompleteEnumOnSlowPath_When_ErrorTrieIsPresent(
         string enumValue,
-        string expected)
+        string expected,
+        string[] expectedErrors)
     {
         // arrange
         // the error trie disables the scalar fast path, so enums complete on the slow path
@@ -910,9 +923,7 @@ public sealed class FetchResultStoreTests : FusionTestBase
         // assert
         Assert.True(added);
         Assert.Equal(expected, RenderData(store));
-        Assert.NotNull(store.Errors);
-        var error = Assert.Single(store.Errors);
-        Assert.Equal("boom", error.Message);
+        Assert.Equal(expectedErrors, store.Errors!.Select(e => $"{e.Message} at {e.Path?.Print()}"));
     }
 
     [Fact]

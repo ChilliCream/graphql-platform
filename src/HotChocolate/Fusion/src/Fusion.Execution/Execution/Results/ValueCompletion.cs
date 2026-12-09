@@ -168,16 +168,17 @@ internal sealed class ValueCompletion
                     && propertyValueKind.IsScalarValue()
                     && selection.UnwrappedKind is TypeKind.Scalar or TypeKind.Enum)
                 {
-                    if (propertyValueKind is JsonValueKind.String && selection.IsEnumValue)
+                    if (selection.IsEnumValue)
                     {
-                        CompleteEnumValue(
+                        if (TryCompleteEnumValue(
                             propertyValueSnapshot,
                             resultField,
-                            Unsafe.As<FusionEnumTypeDefinition>(selection.NamedType));
-                        continue;
+                            Unsafe.As<FusionEnumTypeDefinition>(selection.NamedType)))
+                        {
+                            continue;
+                        }
                     }
-
-                    if (IsValidLeafValue(selection, propertyValueSnapshot))
+                    else if (IsValidLeafValue(selection, propertyValueSnapshot))
                     {
                         resultField.SetLeafValue(propertyValueSnapshot);
                         continue;
@@ -244,16 +245,17 @@ internal sealed class ValueCompletion
                     && propertyValueKind.IsScalarValue()
                     && selection.UnwrappedKind is TypeKind.Scalar or TypeKind.Enum)
                 {
-                    if (propertyValueKind is JsonValueKind.String && selection.IsEnumValue)
+                    if (selection.IsEnumValue)
                     {
-                        CompleteEnumValue(
+                        if (TryCompleteEnumValue(
                             propertyValueSnapshot,
                             resultField,
-                            Unsafe.As<FusionEnumTypeDefinition>(selection.NamedType));
-                        continue;
+                            Unsafe.As<FusionEnumTypeDefinition>(selection.NamedType)))
+                        {
+                            continue;
+                        }
                     }
-
-                    if (IsValidLeafValue(selection, propertyValueSnapshot))
+                    else if (IsValidLeafValue(selection, propertyValueSnapshot))
                     {
                         resultField.SetLeafValue(propertyValueSnapshot);
                         continue;
@@ -1060,15 +1062,7 @@ internal sealed class ValueCompletion
         if (!IsValidSourceValueKind(unwrappedKind, sourceValueKind)
             || (unwrappedKind is TypeKind.Scalar && !IsValidLeafValue(selection, source)))
         {
-            ReportInvalidSourceValue(target, selection.Type);
-
-            if (selection.IsNonNull && _propagateNullValues)
-            {
-                return false;
-            }
-
-            target.SetNullValue();
-            return true;
+            return CompleteInvalidSourceValue(target, selection);
         }
 
         switch (unwrappedKind)
@@ -1110,8 +1104,8 @@ internal sealed class ValueCompletion
                 return true;
 
             case TypeKind.Enum:
-                CompleteEnumValue(source, target, selection);
-                return true;
+                return TryCompleteEnumValue(source, target, selection)
+                    || CompleteInvalidSourceValue(target, selection);
 
             default:
                 throw ThrowHelper.ValueCompletionTypeNotSupported(selection.UnwrappedType);
@@ -1363,7 +1357,19 @@ internal sealed class ValueCompletion
                     break;
 
                 case TypeKind.Enum:
-                    CompleteEnumValue(elementSnapshot, targetElement, selection);
+                    if (!TryCompleteEnumValue(elementSnapshot, targetElement, selection))
+                    {
+                        ReportInvalidSourceValue(targetElement, elementType);
+
+                        if (isNonNull && _propagateNullValues)
+                        {
+                            return TryCompleteNullContainer(target);
+                        }
+
+                        targetElement.SetNullValue();
+                        goto TryCompleteList_MoveNext;
+                    }
+
                     completed = true;
                     break;
 
@@ -1570,51 +1576,58 @@ TryCompleteList_MoveNext:
         return (path, null, selection);
     }
 
+    /// <summary>
+    /// Completes <paramref name="target"/> with <paramref name="source"/> when it is an accessible
+    /// member of the enum type of <paramref name="selection"/>.
+    /// </summary>
+    /// <returns>
+    /// <c>true</c>, if the value was written.
+    /// <c>false</c>, if the value is invalid and <paramref name="target"/> was left untouched.
+    /// </returns>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void CompleteEnumValue(
+    private static bool TryCompleteEnumValue(
         SourceResultElementSnapshot source,
         CompositeResultElement target,
         Selection selection)
     {
         // Reached from dispatch arms guarded only by the type-system enum kind, which
         // does not guarantee the concrete Fusion CLR type, so the pattern match stays
-        // as a defensive check that masks any other definition to null. A string that
-        // is an accessible member of the composite enum is written through; anything
-        // else (a value unknown to or inaccessible from the composite schema, or a
-        // non-string kind) is masked to null so it can never leak past the gateway.
-        // The raw UTF-8 payload may contain JSON escape sequences, but GraphQL enum
-        // names are [A-Za-z0-9_] only, so an escaped payload cannot match any name
-        // and correctly falls through to masking.
+        // as a defensive check that rejects any other definition. The raw UTF-8 payload
+        // may contain JSON escape sequences, but GraphQL enum names are [A-Za-z0-9_]
+        // only, so an escaped payload cannot match any name and is rejected.
         if (selection.NamedType is FusionEnumTypeDefinition enumType
             && source.TokenType is JsonTokenType.String
             && enumType.Values.ContainsName(source.ValueSpan))
         {
             target.SetLeafValue(source);
+            return true;
         }
-        else
-        {
-            target.SetNullValue();
-        }
+
+        return false;
     }
 
+    /// <summary>
+    /// Completes <paramref name="target"/> with <paramref name="source"/> when it is an accessible
+    /// member of <paramref name="enumType"/>.
+    /// </summary>
+    /// <returns>
+    /// <c>true</c>, if the value was written.
+    /// <c>false</c>, if the value is invalid and <paramref name="target"/> was left untouched.
+    /// </returns>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void CompleteEnumValue(
+    private static bool TryCompleteEnumValue(
         SourceResultElementSnapshot source,
         CompositeResultElement target,
         FusionEnumTypeDefinition enumType)
     {
-        // Reached only from call sites guarded by Selection.IsEnumValue, which
-        // guarantees that the selection's named type is a FusionEnumTypeDefinition.
-        // The masking semantics match the selection-based overload above.
         if (source.TokenType is JsonTokenType.String
             && enumType.Values.ContainsName(source.ValueSpan))
         {
             target.SetLeafValue(source);
+            return true;
         }
-        else
-        {
-            target.SetNullValue();
-        }
+
+        return false;
     }
 
     private bool TryCompleteObjectValue(
@@ -1723,16 +1736,17 @@ TryCompleteList_MoveNext:
                 if (propertyValueKind.IsScalarValue()
                     && selection.UnwrappedKind is TypeKind.Scalar or TypeKind.Enum)
                 {
-                    if (propertyValueKind is JsonValueKind.String && selection.IsEnumValue)
+                    if (selection.IsEnumValue)
                     {
-                        CompleteEnumValue(
+                        if (TryCompleteEnumValue(
                             propertyValueSnapshot,
                             targetProperty,
-                            Unsafe.As<FusionEnumTypeDefinition>(selection.NamedType));
-                        continue;
+                            Unsafe.As<FusionEnumTypeDefinition>(selection.NamedType)))
+                        {
+                            continue;
+                        }
                     }
-
-                    if (IsValidLeafValue(selection, propertyValueSnapshot))
+                    else if (IsValidLeafValue(selection, propertyValueSnapshot))
                     {
                         targetProperty.SetLeafValue(propertyValueSnapshot);
                         continue;
@@ -1874,16 +1888,17 @@ TryCompleteList_MoveNext:
                 && propertyValueKind.IsScalarValue()
                 && selection.UnwrappedKind is TypeKind.Scalar or TypeKind.Enum)
             {
-                if (propertyValueKind is JsonValueKind.String && selection.IsEnumValue)
+                if (selection.IsEnumValue)
                 {
-                    CompleteEnumValue(
+                    if (TryCompleteEnumValue(
                         propertyValueSnapshot,
                         targetProperty,
-                        Unsafe.As<FusionEnumTypeDefinition>(selection.NamedType));
-                    continue;
+                        Unsafe.As<FusionEnumTypeDefinition>(selection.NamedType)))
+                    {
+                        continue;
+                    }
                 }
-
-                if (IsValidLeafValue(selection, propertyValueSnapshot))
+                else if (IsValidLeafValue(selection, propertyValueSnapshot))
                 {
                     targetProperty.SetLeafValue(propertyValueSnapshot);
                     continue;
@@ -2211,6 +2226,28 @@ TryCompleteList_MoveNext:
     {
         var error = ErrorHelper.InvalidSourceValue(target.CompactPath.ToPath(target.Operation), type);
         _store.AddError(_errorHandler.Handle(error));
+    }
+
+    /// <summary>
+    /// Reports the invalid source value at <paramref name="target"/> and completes it with
+    /// <c>null</c>, unless the null must propagate because the position is non-null.
+    /// </summary>
+    /// <returns>
+    /// <c>true</c>, if the execution can continue.
+    /// <c>false</c>, if the null must propagate to the parent.
+    /// </returns>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private bool CompleteInvalidSourceValue(CompositeResultElement target, Selection selection)
+    {
+        ReportInvalidSourceValue(target, selection.Type);
+
+        if (selection.IsNonNull && _propagateNullValues)
+        {
+            return false;
+        }
+
+        target.SetNullValue();
+        return true;
     }
 
     /// <summary>
