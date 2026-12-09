@@ -70,7 +70,6 @@ namespace TestNamespace
                 descriptor,
                 typeof(global::TestNamespace.Query),
                 new global::HotChocolate.Types.QueryTypeAttribute());
-            configuration.ConfigurationsAreApplied = true;
 
             descriptor.Directive(global::HotChocolate.Types.Composite.Shareable.Instance);
 

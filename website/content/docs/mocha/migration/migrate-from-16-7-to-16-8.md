@@ -1,11 +1,34 @@
 ---
 title: Migrate Mocha from 16.7 to 16.8
-description: "Migration guide for Mocha v16.7 to v16.8: RabbitMQ publisher confirms, publish and start timeouts, connection and consumer recovery, Postgres outbox retry rules, keyed outbox processors, Entity Framework Core registration changes, source generator changes, and the health check, log, and trace changes that monitoring depends on."
+description: "Migration guide for Mocha v16.7 to v16.8: RabbitMQ publisher confirms, publish and start timeouts, connection and consumer recovery, the Postgres outbox transaction ID column, Postgres outbox retry rules and per-transaction delivery, keyed outbox processors, Entity Framework Core registration changes, source generator changes, saga events that fault on a missing saga instance, and the health check, log, and trace changes that monitoring depends on."
 ---
 
 Update every `Mocha.*` package in the application to version 16.8 before applying these changes.
 
 Entries that name RabbitMQ, the Postgres outbox, or Azure Service Bus apply to applications that use them. All other entries apply to every transport.
+
+# Schema changes
+
+## The Postgres outbox table has a transaction ID column
+
+The `OutboxMessage` entity has a new nullable property `TransactionId` and an index on (`TransactionId`, `Id`). Add a migration and apply it before the new version starts:
+
+```shell
+dotnet ef migrations add AddOutboxTransactionId
+dotnet ef database update
+```
+
+The equivalent SQL for the default names is:
+
+```sql
+ALTER TABLE "outbox_messages" ADD COLUMN "transaction_id" uuid NULL;
+CREATE INDEX "ix_outbox_messages_transaction_id" ON "outbox_messages" ("transaction_id", "id");
+```
+
+- Earlier versions run against the migrated table, so migrate first and deploy second.
+- Rows written before the update have no transaction ID and are delivered one by one.
+- While instances of an earlier version and instances of this version process the same outbox table, the messages of a transaction can be delivered out of order, and a message can be delivered twice. Stop every instance of an earlier version before the first instance of this version starts to avoid both.
+- Applications that use `EnsureCreated` on an existing database must add the column and index with the SQL above.
 
 # API breaking changes
 
@@ -162,14 +185,20 @@ Outbox message <id> (message ID <message id>, type <type>) to <destination> fail
 ```
 
 - The 16.7 Critical entry `Message with ID <id> exhausted all 10 attempts and will not be retried.` is no longer written. Change alert rules that match it to the new text.
-- A message that cannot be read, has an unknown message type, or matches no endpoint is retried in the same way. Its Critical entry shows `(null)` for the message ID, the type, and the destination when the stored envelope cannot be read.
+- A message that cannot be read or matches no endpoint is retried in the same way. A message whose type is not registered in the processing instance is delivered. Its Critical entry shows `(null)` for the message ID, the type, and the destination when the stored envelope cannot be read.
 - A failed dispatch no longer ends the processing run. The processor logs the exception at Error with the text `The dispatch of outbox message <id> (message ID <message id>, type <type>) to <destination> failed on attempt <n>. The message is retried.` and continues with the next message. In 16.7 the failure was logged as `An unexpected error occurred while processing outbox event`. Change alert rules that match that text for a failed dispatch.
+
+## The Postgres outbox delivers messages per transaction
+
+The outbox processor now dispatches the messages of one transaction in the order they were published. A message that fails holds back the later messages of the same transaction until it is dispatched. Other transactions are not affected.
+
+See [How the outbox processor works](../reliability.md#how-the-outbox-processor-works).
 
 ## A Postgres outbox dispatch keeps its transaction open until the broker confirms
 
-An outbox worker claims a message in a database transaction, dispatches it, and deletes the row in the same transaction. With RabbitMQ a dispatch now waits for the broker's confirmation, so the transaction, its row lock, and its database connection are held for the whole dispatch. While RabbitMQ cannot be reached or blocks the connection, the dispatch waits. In 16.7 a dispatch to RabbitMQ completed when the message was written to the connection.
+An outbox worker claims up to 100 messages of one transaction in a database transaction, dispatches them one after the other, and deletes the rows in the same transaction. With RabbitMQ a dispatch now waits for the broker's confirmation, so the transaction, its row lock, and its database connection are held until every message of the batch is dispatched. While RabbitMQ cannot be reached or blocks the connection, the dispatch waits. In 16.7 a dispatch to RabbitMQ completed when the message was written to the connection.
 
-The session is idle in transaction while the dispatch runs. When `idle_in_transaction_session_timeout` in PostgreSQL, or the idle transaction timeout of a connection pooler, is shorter than a dispatch, the database ends the session during the dispatch. If the broker accepts the message, the row cannot be deleted and the message is dispatched again. Make handlers safe to run more than once for the same message, or configure the [transactional inbox](../reliability.md#deduplicate-messages-with-the-transactional-inbox).
+The session is idle in transaction while the batch is dispatched. When `idle_in_transaction_session_timeout` in PostgreSQL, or the idle transaction timeout of a connection pooler, is shorter than the dispatch of a batch, the database ends the session during the batch. The rows of the messages the broker accepted cannot be deleted, and those messages are dispatched again. Make handlers safe to run more than once for the same message, or configure the [transactional inbox](../reliability.md#deduplicate-messages-with-the-transactional-inbox).
 
 ## The Postgres scheduler no longer stops retrying a scheduled message
 
@@ -335,6 +364,27 @@ When `OnModelCreating` depends on a value that differs per host, for example a s
 - When two referenced assemblies now generate a method with the same name, a call to it fails to compile with `CS0121`. Give one of them a distinct name with `[assembly: MessagingModule("Name")]`.
 - The generated method no longer registers message types that the assembly dispatches only through the mediator (`ISender`, `IPublisher`).
 - The generated method skips message types that generated code cannot reference: types that are not accessible from the whole assembly, such as private or protected nested types, file-local types, anonymous types, and types that contain a type parameter. The bus registers such a type when it is first published or sent. With `IsAotCompatible` set, that publish throws an `InvalidOperationException`.
+
+## Saga events for a missing instance fault
+
+An event correlated through `ICorrelatable` now faults with a `SagaInstanceNotFoundException` when no saga instance exists for its `CorrelationId`. In 16.7, the message was acknowledged without being applied and without a log entry.
+
+A faulted event follows your [exception policies](../exception-policies.md). Without a policy, it is handled like any other failed message, see [Handle faults](../reliability.md#handle-faults). `SagaTimedOutEvent` and messages correlated only by the `saga-id` header are still acknowledged.
+
+To keep the 16.7 behavior for a saga that expects late events after completion, opt out:
+
+```diff
+ protected override void Configure(ISagaDescriptor<OrderState> descriptor)
+ {
++    descriptor.OnMissingInstance(SagaMissingInstanceBehavior.Ignore);
++
+     descriptor.Initially()
+         .OnEvent<OrderPlacedEvent>()
+```
+
+An event that starts a saga and carries a non-null `CorrelationId` never created an instance. It now faults instead of disappearing, so leave `CorrelationId` `null` on that event.
+
+See [Sagas](../sagas.md#events-for-a-missing-saga-instance) for details.
 
 # Health check, log, and trace changes
 
