@@ -2,6 +2,7 @@ using System.Collections.Frozen;
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using HotChocolate.Execution;
 using HotChocolate.Fusion.Converters;
 using HotChocolate.Fusion.Execution.Nodes;
@@ -23,6 +24,8 @@ namespace HotChocolate.Fusion.Planning;
 
 public sealed partial class OperationPlanner
 {
+    private const string ReservedVariableNamePrefix = "__fusion_";
+
     private readonly FusionSchemaDefinition _schema;
     private readonly OperationCompiler _operationCompiler;
     private readonly MergeSelectionSetRewriter _mergeRewriter;
@@ -70,7 +73,7 @@ public sealed partial class OperationPlanner
         }
     }
 
-    public static Version Version { get; } = new(2, 13, 0);
+    public static Version Version { get; } = new(2, 14, 0);
 
     private static FrozenSet<string> CollectProtectedFieldNames(FusionSchemaDefinition schema)
     {
@@ -93,6 +96,81 @@ public sealed partial class OperationPlanner
         }
 
         return names.ToFrozenSet(StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// Collects the names that start with <c>__fusion_</c> of the variables that the operation
+    /// declares or uses.
+    /// </summary>
+    private static FrozenSet<string> CollectReservedVariableNames(
+        OperationDefinitionNode operationDefinition)
+    {
+        HashSet<string>? names = null;
+        var nodes = new Stack<ISyntaxNode>();
+        nodes.Push(operationDefinition);
+
+        while (nodes.TryPop(out var node))
+        {
+            if (node is VariableNode variable)
+            {
+                var name = variable.Name.Value;
+
+                if (name.StartsWith(ReservedVariableNamePrefix, StringComparison.Ordinal))
+                {
+                    names ??= new HashSet<string>(StringComparer.Ordinal);
+                    names.Add(name);
+                }
+
+                continue;
+            }
+
+            foreach (var child in node.GetNodes())
+            {
+                nodes.Push(child);
+            }
+        }
+
+        return names is null
+#if NET9_0_OR_GREATER
+            ? []
+#else
+            ? FrozenSet<string>.Empty
+#endif
+            : names.ToFrozenSet(StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// Gets the requirement IDs that variable names of the form
+    /// <c>__fusion_{id}_{argument}</c> use.
+    /// </summary>
+    private static FrozenSet<uint> GetReservedRequirementIds(FrozenSet<string> variableNames)
+    {
+        HashSet<uint>? requirementIds = null;
+
+        foreach (var variableName in variableNames)
+        {
+            var suffix = variableName.AsSpan(ReservedVariableNamePrefix.Length);
+            var separator = suffix.IndexOf('_');
+
+            if (separator > 0
+                && uint.TryParse(
+                    suffix[..separator],
+                    NumberStyles.None,
+                    CultureInfo.InvariantCulture,
+                    out var requirementId))
+            {
+                requirementIds ??= [];
+                requirementIds.Add(requirementId);
+            }
+        }
+
+        return requirementIds is null
+#if NET9_0_OR_GREATER
+            ? []
+#else
+            ? FrozenSet<uint>.Empty
+#endif
+            : requirementIds.ToFrozenSet();
     }
 
     internal OperationPlannerOptions Options => _options;
@@ -148,9 +226,14 @@ public sealed partial class OperationPlanner
 
         try
         {
+            var reservedVariableNames = CollectReservedVariableNames(operationDefinition);
+            var reservedRequirementIds = GetReservedRequirementIds(reservedVariableNames);
             var policyContext = _protectedFieldNames is null
                 ? null
-                : new PolicyPlanContext(_policyResolver, _protectedFieldNames, operationDefinition);
+                : new PolicyPlanContext(
+                    _policyResolver,
+                    _protectedFieldNames,
+                    reservedVariableNames);
 
             // Interface fields whose ownership diverges across concrete types (for example after an
             // @override) are expanded into per-concrete inline fragments up front. This runs before
@@ -203,9 +286,21 @@ public sealed partial class OperationPlanner
             // Next, we create the seed plan with a set of initial work items exploring the root selection set.
             var (node, selectionSet) = mainOperationDefinition.Operation switch
             {
-                OperationType.Query => CreateQueryPlanBase(mainOperationDefinition, shortHash, index),
-                OperationType.Mutation => CreateMutationPlanBase(mainOperationDefinition, shortHash, index),
-                OperationType.Subscription => CreateSubscriptionPlanBase(mainOperationDefinition, shortHash, index),
+                OperationType.Query => CreateQueryPlanBase(
+                    mainOperationDefinition,
+                    shortHash,
+                    index,
+                    reservedRequirementIds),
+                OperationType.Mutation => CreateMutationPlanBase(
+                    mainOperationDefinition,
+                    shortHash,
+                    index,
+                    reservedRequirementIds),
+                OperationType.Subscription => CreateSubscriptionPlanBase(
+                    mainOperationDefinition,
+                    shortHash,
+                    index,
+                    reservedRequirementIds),
                 _ => throw new ArgumentOutOfRangeException()
             };
 
@@ -297,6 +392,7 @@ public sealed partial class OperationPlanner
                     id,
                     deferSplit.Value,
                     deferContextGraph,
+                    reservedRequirementIds,
                     budget,
                     cancellationToken);
 
@@ -1182,7 +1278,7 @@ public sealed partial class OperationPlanner
 
         if (lookup is not null)
         {
-            lastRequirementId++;
+            lastRequirementId = current.GetNextRequirementId(lastRequirementId);
             var requirementKey = $"__fusion_{lastRequirementId}";
 
             for (var i = 0; i < lookup.Arguments.Length; i++)
@@ -1251,6 +1347,7 @@ public sealed partial class OperationPlanner
             RemainingCost = remainingCost,
             Steps = current.Steps.Add(step),
             LastRequirementId = lastRequirementId,
+            ReservedRequirementIds = current.ReservedRequirementIds,
             RequirementAliases = current.RequirementAliases,
             OperationStepCount = current.OperationStepCount + 1,
             MaxDepth = costState.MaxDepth,
@@ -1708,7 +1805,7 @@ public sealed partial class OperationPlanner
         // next we try to inline the requirements into non-dependant siblings or parents.
         var steps = current.Steps;
         var index = current.SelectionSetIndex.ToBuilder();
-        var requirementId = current.LastRequirementId + 1;
+        var requirementId = current.GetNextRequirementId(current.LastRequirementId);
         var requirementKey = $"__fusion_{requirementId}";
 
         var success =
@@ -1818,6 +1915,7 @@ public sealed partial class OperationPlanner
             RemainingCost = remainingCost,
             Steps = steps,
             LastRequirementId = requirementId,
+            ReservedRequirementIds = current.ReservedRequirementIds,
             RequirementAliases = requirementAliases.Registry,
             OperationStepCount = current.OperationStepCount,
             MaxDepth = current.MaxDepth,
@@ -1896,7 +1994,7 @@ public sealed partial class OperationPlanner
             ? GetOperationStepDepth(current, existingStep.Id)
             : workItem.EstimatedDepth;
         var indexBuilder = current.SelectionSetIndex.ToBuilder();
-        var lastRequirementId = current.LastRequirementId + 1;
+        var lastRequirementId = current.GetNextRequirementId(current.LastRequirementId);
         var requirementKey = $"__fusion_{lastRequirementId}";
         var compositeField = workItem.Selection.Field;
 
@@ -2114,6 +2212,7 @@ public sealed partial class OperationPlanner
                 RemainingCost = mergeRemainingCost,
                 Steps = steps,
                 LastRequirementId = lastRequirementId,
+                ReservedRequirementIds = current.ReservedRequirementIds,
                 RequirementAliases = requirementAliases.Registry,
                 OperationStepCount = current.OperationStepCount,
                 MaxDepth = current.MaxDepth,
@@ -2135,7 +2234,7 @@ public sealed partial class OperationPlanner
                 .SetName(current.CreateOperationName(stepId))
                 .SetSelectionSet(selectionSetNode);
 
-        lastRequirementId++;
+        lastRequirementId = current.GetNextRequirementId(lastRequirementId);
         requirementKey = $"__fusion_{lastRequirementId}";
 
         for (var i = 0; i < workItem.Lookup!.Arguments.Length; i++)
@@ -2199,6 +2298,7 @@ public sealed partial class OperationPlanner
             RemainingCost = remainingCost,
             Steps = steps.Add(step),
             LastRequirementId = lastRequirementId,
+            ReservedRequirementIds = current.ReservedRequirementIds,
             RequirementAliases = requirementAliases.Registry,
             OperationStepCount = current.OperationStepCount + 1,
             MaxDepth = costState.MaxDepth,
@@ -2435,6 +2535,7 @@ public sealed partial class OperationPlanner
             RemainingCost = remainingCost,
             Steps = steps,
             LastRequirementId = current.LastRequirementId,
+            ReservedRequirementIds = current.ReservedRequirementIds,
             RequirementAliases = current.RequirementAliases,
             OperationStepCount = current.OperationStepCount + 1,
             MaxDepth = costState.MaxDepth,
@@ -2651,6 +2752,7 @@ public sealed partial class OperationPlanner
                 .Add(nodeStep)
                 .Add(fallbackQueryStep),
             LastRequirementId = current.LastRequirementId,
+            ReservedRequirementIds = current.ReservedRequirementIds,
             RequirementAliases = current.RequirementAliases,
             OperationStepCount = current.OperationStepCount + 1,
             MaxDepth = costState.MaxDepth,

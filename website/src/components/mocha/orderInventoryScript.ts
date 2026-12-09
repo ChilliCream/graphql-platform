@@ -4,6 +4,19 @@ import type { Tone } from "@/src/components/mocha/controlStyles";
 /** Where the workflow is interrupted; 0 runs without a failure. */
 export type FailurePoint = 0 | 1 | 2 | 3 | 4;
 
+/** The protections a run uses and the steps it includes. */
+export interface WorkflowOptions {
+  /**
+   * The order service stores ReserveStock in its outbox. Without it, checkout
+   * sends the command after the commit, and failure point 2 does not exist.
+   */
+  readonly outbox: boolean;
+  /** The inventory service claims each message in its inbox before handling it. */
+  readonly inbox: boolean;
+  /** The handler records StockReserved in inventory's outbox, published last. */
+  readonly stockReserved: boolean;
+}
+
 export type RecState =
   "pending" | "durable" | "rolledback" | "deleted" | "skip";
 export type TxState = "none" | "open" | "committed" | "rolledback";
@@ -70,17 +83,30 @@ export interface WorkflowFrame {
 }
 
 type Draft = { -readonly [K in keyof Board]: Board[K] };
+type Outcome = NonNullable<WorkflowFrame["outcome"]>;
 
 const COMMAND = "ReserveStock msg-101";
 
+/** Joins phrases as "a, b and c". */
+function joinPhrases(parts: readonly string[]): string {
+  return parts.length < 2
+    ? parts.join("")
+    : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+}
+
 /**
  * Every step of the order-to-inventory workflow with one failure point.
- * Pure, so "stock goes from 10 to 9 exactly once" can be checked for every
- * failure point without a browser.
+ * Pure, so the final stock can be checked for every failure point and option
+ * without a browser.
  */
 export function buildWorkflowScript(
   failure: FailurePoint,
+  options: WorkflowOptions,
 ): readonly WorkflowFrame[] {
+  const { outbox, inbox, stockReserved } = options;
+  if (failure === 2 && !outbox) {
+    throw new Error("Failure point 2 needs the outbox.");
+  }
   const frames: WorkflowFrame[] = [];
   let board: Board = {
     orderSvc: { up: true, activity: "checkout" },
@@ -144,36 +170,48 @@ export function buildWorkflowScript(
       r.state === "pending" ? { ...r, state: "rolledback" as const } : r,
     );
 
+  const setup =
+    !outbox && !inbox
+      ? " The order service has no outbox, and inventory has no inbox."
+      : !outbox
+        ? " The order service has no outbox."
+        : !inbox
+          ? " Inventory has no inbox."
+          : "";
   frames.push({
     board,
     move: null,
     ms: 900,
     narration:
       failure === 0
-        ? "A customer checks out one lamp, and inventory has 10 in stock. This run has no failure."
-        : `A customer checks out one lamp, and inventory has 10 in stock. This run fails at point ${failure}; pick another above.`,
+        ? `A customer checks out one lamp, and inventory has 10 in stock.${setup} This run has no failure.`
+        : `A customer checks out one lamp, and inventory has 10 in stock.${setup} This run fails at point ${failure}; pick another above.`,
   });
 
   step(
     (d) => {
       d.orderTx = "open";
       d.orders = [{ key: "order-7", text: "order-7", state: "pending" }];
-      d.orderOutbox = [
-        {
-          key: "msg-101",
-          text: "msg-101",
-          detail: "ReserveStock",
-          state: "pending",
-        },
-      ];
+      if (outbox) {
+        d.orderOutbox = [
+          {
+            key: "msg-101",
+            text: "msg-101",
+            detail: "ReserveStock",
+            state: "pending",
+          },
+        ];
+      }
     },
     {
       from: ORDER_SVC,
       to: ORDER_DB,
-      label: "INSERT order + outbox",
+      label: outbox ? "INSERT order + outbox" : "INSERT order",
       color: CYAN,
     },
-    "Checkout writes order-7 and the ReserveStock command, msg-101, to the outbox in one transaction.",
+    outbox
+      ? "Checkout writes order-7 and the ReserveStock command, msg-101, to the outbox in one transaction."
+      : "SaveChangesAsync writes order-7. Without an outbox, the command is not stored anywhere.",
   );
   step(
     (d) => {
@@ -182,7 +220,9 @@ export function buildWorkflowScript(
       d.orderOutbox = commitRows(d.orderOutbox);
     },
     { from: ORDER_SVC, to: ORDER_DB, label: "COMMIT", color: CYAN },
-    "Both rows commit together.",
+    outbox
+      ? "Both rows commit together."
+      : "With no enclosing transaction, the order commits right away. ReserveStock has not been sent yet.",
   );
 
   const crashOrder = (narration: string) =>
@@ -194,15 +234,33 @@ export function buildWorkflowScript(
       narration,
       { focus: [ORDER_SVC, ORDER_DB] },
     );
-  const restartOrder = (narration: string) =>
+  const restartOrder = (narration: string, outcome?: Outcome) =>
     step(
       (d) => {
-        d.orderSvc = { up: true, activity: "outbox worker" };
+        d.orderSvc = { up: true, activity: outbox ? "outbox worker" : "idle" };
       },
       null,
       narration,
-      { gate: "Restart order service", focus: [ORDER_SVC, ORDER_DB] },
+      {
+        gate: "Restart order service",
+        focus: [ORDER_SVC, ORDER_DB],
+        ...(outcome ? { outcome } : {}),
+      },
     );
+
+  if (failure === 1 && !outbox) {
+    crashOrder(
+      "Failure 1: the order service stops after the commit, before it sends ReserveStock. Only the order is durable.",
+    );
+    restartOrder(
+      "The order service restarts. Nothing records that ReserveStock still has to be sent.",
+      {
+        text: "The order is saved, but ReserveStock was never sent. Stock stays at 10, and nothing will reserve the lamp.",
+        tone: "bad",
+      },
+    );
+    return frames;
+  }
 
   if (failure === 1) {
     crashOrder(
@@ -216,7 +274,10 @@ export function buildWorkflowScript(
   const dispatch = (again: boolean) =>
     step(
       (d) => {
-        d.orderSvc = { up: true, activity: "outbox worker" };
+        d.orderSvc = {
+          up: true,
+          activity: outbox ? "outbox worker" : "checkout",
+        };
         d.queue = [
           ...d.queue,
           {
@@ -227,14 +288,16 @@ export function buildWorkflowScript(
         ];
       },
       {
-        from: ORDER_DB,
+        from: outbox ? ORDER_DB : ORDER_SVC,
         to: RABBIT,
         label: again ? `${COMMAND} again` : COMMAND,
         color: CORAL,
       },
       again
         ? "It publishes msg-101 again, with the same message ID. RabbitMQ now holds two copies."
-        : "The outbox worker publishes msg-101, and RabbitMQ confirms it.",
+        : outbox
+          ? "The outbox worker publishes msg-101, and RabbitMQ confirms it."
+          : "Checkout sends msg-101 to RabbitMQ, and RabbitMQ confirms it.",
     );
 
   dispatch(false);
@@ -249,13 +312,23 @@ export function buildWorkflowScript(
     dispatch(true);
   }
 
-  step(
-    (d) => {
-      d.orderOutbox = d.orderOutbox.map((r) => ({ ...r, state: "deleted" }));
-    },
-    { from: ORDER_SVC, to: ORDER_DB, label: "DELETE outbox row", color: CYAN },
-    "With the dispatch confirmed, the outbox row is deleted.",
-  );
+  if (outbox) {
+    step(
+      (d) => {
+        d.orderOutbox = d.orderOutbox.map((r) => ({
+          ...r,
+          state: "deleted",
+        }));
+      },
+      {
+        from: ORDER_SVC,
+        to: ORDER_DB,
+        label: "DELETE outbox row",
+        color: CYAN,
+      },
+      "With the dispatch confirmed, the outbox row is deleted.",
+    );
+  }
 
   const deliver = (narration: string, label = "deliver msg-101") =>
     step(
@@ -283,26 +356,75 @@ export function buildWorkflowScript(
       narration,
     );
 
-  const handle = () =>
+  // Without the inbox, a repeated delivery reserves the lamp a second time.
+  const handle = () => {
+    const again = board.reservations.some((r) => r.state === "durable");
+    const next = board.stock - 1;
     step(
       (d) => {
+        if (!inbox) {
+          d.invTx = "open";
+        }
         d.invSvc = { up: true, activity: "handler" };
         d.reservations = [
-          { key: "reservation-42", text: "reservation-42", state: "pending" },
+          ...d.reservations,
+          again
+            ? {
+                key: "reservation-42 again",
+                text: "reservation-42",
+                detail: "duplicate",
+                state: "pending",
+              }
+            : {
+                key: "reservation-42",
+                text: "reservation-42",
+                state: "pending",
+              },
         ];
-        d.stockPending = d.stock - 1;
-        d.invOutbox = [
-          { key: "StockReserved", text: "StockReserved", state: "pending" },
-        ];
+        d.stockPending = next;
+        if (stockReserved) {
+          d.invOutbox = [
+            { key: "StockReserved", text: "StockReserved", state: "pending" },
+          ];
+        }
       },
       {
         from: INV_SVC,
         to: INV_DB,
-        label: "reserve · stock 10→9 · StockReserved",
+        label: `reserve · stock ${board.stock}→${next}${stockReserved ? " · StockReserved" : ""}`,
         color: CYAN,
       },
-      "The handler reserves the lamp, writes stock 9 and records StockReserved in the outbox, all in the same transaction.",
+      again
+        ? `Without an inbox, nothing tells the handler that msg-101 was already processed. It reserves the lamp again and writes stock ${next}.`
+        : !inbox
+          ? `Mocha opens a transaction, and the handler reserves the lamp and writes stock ${next}.`
+          : stockReserved
+            ? `The handler reserves the lamp, writes stock ${next} and records StockReserved in the outbox, all in the same transaction.`
+            : `The handler reserves the lamp and writes stock ${next} in the same transaction.`,
     );
+  };
+
+  const commit = () => {
+    const again = board.reservations.some((r) => r.state === "durable");
+    const written = joinPhrases([
+      ...(inbox ? ["the claim"] : []),
+      again ? "the second reservation" : "the reservation",
+      `stock ${board.stockPending}`,
+      ...(stockReserved ? ["StockReserved"] : []),
+    ]);
+    step(
+      (d) => {
+        d.invTx = "committed";
+        d.inbox = commitRows(d.inbox);
+        d.reservations = commitRows(d.reservations);
+        d.invOutbox = commitRows(d.invOutbox);
+        d.stock = d.stockPending ?? d.stock;
+        d.stockPending = null;
+      },
+      { from: INV_SVC, to: INV_DB, label: "COMMIT", color: CYAN },
+      `${written[0].toUpperCase()}${written.slice(1)} commit together.`,
+    );
+  };
 
   const skip = (narration: string) =>
     step(
@@ -355,38 +477,47 @@ export function buildWorkflowScript(
       { gate: "Restart inventory service", focus: [INV_SVC] },
     );
 
+  // A delivery of a message inventory has already committed.
+  const repeat = () => {
+    if (inbox) {
+      skip(
+        "The inbox already holds msg-101, so the claim fails and Mocha skips the handler. Stock stays at 9.",
+      );
+    } else {
+      handle();
+      commit();
+    }
+  };
+
   deliver("RabbitMQ delivers msg-101 to the inventory service.");
-  claim(
-    "Mocha opens a transaction, and the inbox claims msg-101 for ReserveStockHandler.",
-  );
+  if (inbox) {
+    claim(
+      "Mocha opens a transaction, and the inbox claims msg-101 for ReserveStockHandler.",
+    );
+  }
   handle();
 
   if (failure === 3) {
     crashInventory(
-      "Failure 3: the inventory worker crashes before COMMIT. PostgreSQL rolls everything back, the inbox claim included, and RabbitMQ requeues msg-101.",
+      inbox
+        ? "Failure 3: the inventory worker crashes before COMMIT. PostgreSQL rolls everything back, the inbox claim included, and RabbitMQ requeues msg-101."
+        : "Failure 3: the inventory worker crashes before COMMIT. PostgreSQL rolls everything back, and RabbitMQ requeues msg-101.",
       true,
     );
     restartInventory();
     deliver(
-      "RabbitMQ redelivers msg-101. No claim survived, so this attempt runs the handler.",
+      inbox
+        ? "RabbitMQ redelivers msg-101. No claim survived, so this attempt runs the handler."
+        : "RabbitMQ redelivers msg-101. Nothing was committed, so this attempt reserves the lamp.",
       "redeliver msg-101",
     );
-    claim("The inbox claims msg-101 again, in a fresh transaction.");
+    if (inbox) {
+      claim("The inbox claims msg-101 again, in a fresh transaction.");
+    }
     handle();
   }
 
-  step(
-    (d) => {
-      d.invTx = "committed";
-      d.inbox = commitRows(d.inbox);
-      d.reservations = commitRows(d.reservations);
-      d.invOutbox = commitRows(d.invOutbox);
-      d.stock = d.stockPending ?? d.stock;
-      d.stockPending = null;
-    },
-    { from: INV_SVC, to: INV_DB, label: "COMMIT", color: CYAN },
-    "The claim, the reservation, stock 9 and StockReserved commit together.",
-  );
+  commit();
 
   if (failure === 4) {
     crashInventory(
@@ -398,9 +529,7 @@ export function buildWorkflowScript(
       "RabbitMQ redelivers msg-101 to the inventory service.",
       "redeliver msg-101",
     );
-    skip(
-      "The inbox already holds msg-101, so the claim fails and Mocha skips the handler. Stock stays at 9.",
-    );
+    repeat();
   }
 
   ack("The inventory service acknowledges msg-101, and RabbitMQ removes it.");
@@ -410,9 +539,7 @@ export function buildWorkflowScript(
       "RabbitMQ delivers the second copy of msg-101.",
       "deliver msg-101 copy",
     );
-    skip(
-      "The inbox already holds msg-101, so the claim fails and Mocha skips the handler. Stock stays at 9.",
-    );
+    repeat();
     ack("The copy is acknowledged as well.");
   }
 
@@ -423,6 +550,25 @@ export function buildWorkflowScript(
     3: "Stock went from 10 to 9 exactly once. The rolled-back attempt left nothing behind.",
     4: "Stock went from 10 to 9 exactly once. The inbox skipped the redelivery.",
   };
+
+  const outcome: Outcome =
+    !inbox && failure === 2
+      ? {
+          text: "Stock went from 10 to 8. Without an inbox, the second copy of msg-101 reserved the lamp again.",
+          tone: "bad",
+        }
+      : !inbox && failure === 4
+        ? {
+            text: "Stock went from 10 to 8. Without an inbox, the redelivery reserved the lamp again.",
+            tone: "bad",
+          }
+        : { text: outcomes[failure], tone: "good" };
+
+  if (!stockReserved) {
+    const last = frames[frames.length - 1];
+    frames[frames.length - 1] = { ...last, outcome };
+    return frames;
+  }
 
   step(
     (d) => {
@@ -435,7 +581,7 @@ export function buildWorkflowScript(
     },
     { from: INV_DB, to: RABBIT, label: "StockReserved", color: CORAL },
     "Inventory's outbox publishes StockReserved for the order service.",
-    { outcome: { text: outcomes[failure], tone: "good" } },
+    { outcome },
   );
 
   return frames;
