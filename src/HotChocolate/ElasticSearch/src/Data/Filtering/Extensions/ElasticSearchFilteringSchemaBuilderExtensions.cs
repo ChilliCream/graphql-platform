@@ -2,7 +2,6 @@ using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using HotChocolate.Data.ElasticSearch;
 using HotChocolate.Data.ElasticSearch.Filtering;
-using HotChocolate.Data.Filters;
 
 namespace HotChocolate.Data;
 

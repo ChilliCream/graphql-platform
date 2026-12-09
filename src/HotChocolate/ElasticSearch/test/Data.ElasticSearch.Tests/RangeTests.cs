@@ -327,5 +327,4 @@ public class RangeTests : FilterTestBase<RangeTests.Foo, RangeTests.FooFilterTyp
 
         public DateTime DateTimeValue { get; set; }
     }
-
 }
