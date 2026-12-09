@@ -203,15 +203,16 @@ internal sealed partial class FetchResultStore : IDisposable
                 var result = results[i];
                 var errors = result.Errors;
 
-                if (errors?.RootErrors is { Length: > 0 } rootErrorsFromResult)
+                dataElementsSpan[i] =
+                    GetDataElement(sourcePath, utf8FieldNames, utf8FieldNameEnds, result);
+                errorTriesSpan[i] = GetErrorTrie(sourcePath, errors?.Trie);
+
+                if (errors?.RootErrors is { Length: > 0 } rootErrorsFromResult
+                    && !HasNoUsableData(result, errorTriesSpan[i]))
                 {
                     rootErrors ??= [];
                     rootErrors.AddRange(rootErrorsFromResult);
                 }
-
-                dataElementsSpan[i] =
-                    GetDataElement(sourcePath, utf8FieldNames, utf8FieldNameEnds, result);
-                errorTriesSpan[i] = GetErrorTrie(sourcePath, errors?.Trie);
             }
 
             lock (_lock)
@@ -232,13 +233,22 @@ internal sealed partial class FetchResultStore : IDisposable
                         var result = results[i];
                         _memory.Add(result);
 
-                        if (!SaveSafeResult(
+                        var saved = TryGetFirstRootError(result, errorTriesSpan[i], out var pathlessError)
+                            ? SaveRepresentationErrorUnsafe(
+                                resultData,
+                                result.Path,
+                                result.AdditionalPaths.AsSpan(),
+                                pathlessError,
+                                resultSelectionSet)
+                            : SaveSafeResult(
                                 resultData,
                                 result.Path,
                                 result.AdditionalPaths,
                                 dataElementsSpan[i],
                                 errorTriesSpan[i],
-                                resultSelectionSet))
+                                resultSelectionSet);
+
+                        if (!saved)
                         {
                             RegisterRemainingResults(_memory, results, i);
                             return false;
@@ -453,6 +463,16 @@ internal sealed partial class FetchResultStore : IDisposable
 
             try
             {
+                if (TryGetFirstRootError(result, errorTrie, out var pathlessError))
+                {
+                    return SaveRepresentationErrorUnsafe(
+                        _result.Data,
+                        result.Path,
+                        result.AdditionalPaths.AsSpan(),
+                        pathlessError,
+                        resultSelectionSet);
+                }
+
                 if (errors?.RootErrors is { Length: > 0 } rootErrors)
                 {
                     _errors ??= [];
@@ -473,6 +493,27 @@ internal sealed partial class FetchResultStore : IDisposable
             }
         }
     }
+
+    private static bool TryGetFirstRootError(
+        SourceSchemaResult result,
+        ErrorTrie? errorTrie,
+        [NotNullWhen(true)] out IError? rootError)
+    {
+        if (result.Errors?.RootErrors is { Length: > 0 } rootErrors
+            && HasNoUsableData(result, errorTrie))
+        {
+            rootError = rootErrors[0];
+            return true;
+        }
+
+        rootError = null;
+        return false;
+    }
+
+    private static bool HasNoUsableData(SourceSchemaResult result, ErrorTrie? errorTrie)
+        => result.LookupData is null
+            && result.Data.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined
+            && errorTrie is null or { Count: 0, Error: null };
 
     private bool AddSinglePartialResultNoErrors(
         SelectionPath sourcePath,
