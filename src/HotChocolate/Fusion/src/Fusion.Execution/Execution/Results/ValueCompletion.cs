@@ -19,6 +19,8 @@ namespace HotChocolate.Fusion.Execution.Results;
 
 internal sealed class ValueCompletion
 {
+    private const int MaxIdDigits = 20;
+
     private readonly FetchResultStore _store;
     private readonly int _maxDepth;
     private FusionSchemaDefinition _schema = default!;
@@ -2174,38 +2176,42 @@ TryCompleteList_MoveNext:
             Selection.LeafCheckKind.String => source.TokenType is JsonTokenType.String,
             Selection.LeafCheckKind.Boolean => source.TokenType is JsonTokenType.True or JsonTokenType.False,
             Selection.LeafCheckKind.Number => source.TokenType is JsonTokenType.Number,
-            Selection.LeafCheckKind.Integer
-                => source.TokenType is JsonTokenType.Number && IsIntegralNumber(source.ValueSpan, requireInt32: false),
-            Selection.LeafCheckKind.Int32
-                => source.TokenType is JsonTokenType.Number && IsIntegralNumber(source.ValueSpan, requireInt32: true),
-            Selection.LeafCheckKind.StringOrInteger
+            Selection.LeafCheckKind.Integer or Selection.LeafCheckKind.Int32
+                => source.TokenType is JsonTokenType.Number
+                    && IsIntegralNumber(source.ValueSpan, selection.LeafCheck),
+            Selection.LeafCheckKind.StringOrInteger or Selection.LeafCheckKind.Id
                 => source.TokenType is JsonTokenType.String
                     || (source.TokenType is JsonTokenType.Number
-                        && IsIntegralNumber(source.ValueSpan, requireInt32: false)),
+                        && IsIntegralNumber(source.ValueSpan, selection.LeafCheck)),
             _ => true
         };
 
     /// <summary>
-    /// Determines whether the JSON number <paramref name="number"/> has an integral decimal value,
-    /// within the signed 32-bit range when <paramref name="requireInt32"/> is <c>true</c>.
+    /// Determines whether the JSON number is integral and meets the range or digit limit of the leaf kind.
     /// </summary>
-    private static bool IsIntegralNumber(ReadOnlySpan<byte> number, bool requireInt32)
+    private static bool IsIntegralNumber(ReadOnlySpan<byte> number, Selection.LeafCheckKind kind)
     {
         var negative = number.Length > 0 && number[0] == (byte)'-';
         var digits = negative ? number[1..] : number;
 
         if (digits.Length > 0 && !digits.ContainsAnyExceptInRange((byte)'0', (byte)'9'))
         {
-            return !requireInt32 || digits.Length < 10 || IsIntegralNumberSlow(number, requireInt32);
+            return kind switch
+            {
+                Selection.LeafCheckKind.Id => digits.Length <= MaxIdDigits,
+                Selection.LeafCheckKind.Int32 => digits.Length < 10 || IsIntegralNumberSlow(number, kind),
+                _ => true
+            };
         }
 
-        return IsIntegralNumberSlow(number, requireInt32);
+        return IsIntegralNumberSlow(number, kind);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static bool IsIntegralNumberSlow(ReadOnlySpan<byte> number, bool requireInt32)
+    private static bool IsIntegralNumberSlow(ReadOnlySpan<byte> number, Selection.LeafCheckKind kind)
     {
-        const long maxExponent = 1_000_000;
+        // Any exponent beyond the lexeme length plus the digit limit is decisive for a nonzero ID.
+        var maxExponent = kind is Selection.LeafCheckKind.Id ? (long)number.Length + MaxIdDigits : 1_000_000;
 
         var negative = number[0] == (byte)'-';
         var i = negative ? 1 : 0;
@@ -2273,7 +2279,7 @@ TryCompleteList_MoveNext:
             return false;
         }
 
-        if (!requireInt32)
+        if (kind is not (Selection.LeafCheckKind.Int32 or Selection.LeafCheckKind.Id))
         {
             return true;
         }
@@ -2282,6 +2288,11 @@ TryCompleteList_MoveNext:
         if (firstNonZero < 0)
         {
             firstNonZero = integer.Length + fraction.IndexOfAnyExcept((byte)'0');
+        }
+
+        if (kind is Selection.LeafCheckKind.Id)
+        {
+            return pointIndex - firstNonZero <= MaxIdDigits;
         }
 
         if (pointIndex - firstNonZero > 10)

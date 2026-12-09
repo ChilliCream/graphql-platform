@@ -6,6 +6,7 @@ using System.Text.Json;
 using HotChocolate.Execution;
 using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Text.Json;
+using HotChocolate.Types;
 
 namespace HotChocolate.Fusion.Text.Json;
 
@@ -15,7 +16,7 @@ public sealed partial class CompositeResultDocument : IRawJsonFormatter
     {
         if (HasNullMarkers)
         {
-            var formatter = new NullMarkerRawJsonFormatter(this, jsonWriter);
+            var formatter = new NullMarkerRawJsonFormatter(this, jsonWriter, clientResponse: true);
             formatter.Write();
         }
         else if (MinimizedRawJsonFormatter.CanWrite(jsonWriter))
@@ -25,13 +26,215 @@ public sealed partial class CompositeResultDocument : IRawJsonFormatter
         }
         else
         {
-            var formatter = new RawJsonFormatter(this, jsonWriter);
+            var formatter = new RawJsonFormatter(this, jsonWriter, clientResponse: true);
             formatter.Write();
         }
     }
 
-    internal readonly ref struct RawJsonFormatter(CompositeResultDocument document, JsonWriter writer)
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private bool IsIdPosition(DbRow row)
     {
+        var parent = _metaDb.Get(new Cursor(row.Parent));
+        while (parent.TokenType is ElementTokenType.StartArray)
+        {
+            row = _metaDb.Get(new Cursor(parent.Parent));
+            parent = _metaDb.Get(new Cursor(row.Parent));
+        }
+
+        return parent.TokenType is ElementTokenType.PropertyName && IsIdSelection(parent.OperationReferenceId);
+    }
+
+    private bool IsIdSelection(int selectionId)
+        => _operation.GetSelectionById(selectionId).NamedType is IScalarTypeDefinition scalar
+            && scalar.Name.Equals(SpecScalarNames.ID.Name, StringComparison.Ordinal);
+
+    private void WriteNumericId(JsonWriter writer, DbRow row)
+    {
+        var indentValue = writer.Options.Indented && writer.TokenType is not JsonTokenType.PropertyName;
+        writer.WriteRawValueStart([]);
+
+        if (indentValue)
+        {
+#if NET9_0_OR_GREATER
+            writer.WriteRawValueContinuation(writer.Options.NewLine.Length == 2 ? "\r\n"u8 : "\n"u8);
+            var indent = writer.CurrentDepth * writer.Options.IndentSize;
+            var indentByte = (byte)writer.Options.IndentCharacter;
+#else
+            writer.WriteRawValueContinuation("\n"u8);
+            var indent = writer.CurrentDepth * 2;
+            var indentByte = (byte)' ';
+#endif
+            if (indent > 0)
+            {
+                var output = writer.InnerWriter;
+                output.GetSpan(indent)[..indent].Fill(indentByte);
+                output.Advance(indent);
+            }
+        }
+
+        var emitter = new MinimizedJsonEmitter(writer.InnerWriter, writer.CurrentDepth, int.MaxValue);
+        WriteNumericId(ref emitter, row);
+        emitter.Flush();
+        writer.WriteRawValueEnd(JsonTokenType.String);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void WriteNumericId(ref MinimizedJsonEmitter emitter, DbRow row)
+    {
+        var number = new NumberReader(_sources[row.SourceDocumentId], row.Location, row.SizeOrLength);
+        var negative = number.Peek() == '-';
+        if (negative)
+        {
+            number.Read();
+        }
+
+        var significand = number;
+        var digitCount = 0;
+        var integerDigits = 0;
+        var firstNonZero = -1;
+        var hasPoint = false;
+
+        while (number.Peek() is >= '0' and <= '9' or '.')
+        {
+            var digit = number.Read();
+            if (digit == '.')
+            {
+                hasPoint = true;
+                continue;
+            }
+
+            if (!hasPoint)
+            {
+                integerDigits++;
+            }
+
+            if (digit != '0' && firstNonZero < 0)
+            {
+                firstNonZero = digitCount;
+            }
+
+            digitCount++;
+        }
+
+        if (firstNonZero < 0)
+        {
+            emitter.WriteRawValue("\"0\""u8);
+            return;
+        }
+
+        long exponent = 0;
+        if (number.Peek() is 'e' or 'E')
+        {
+            number.Read();
+            var negativeExponent = number.Peek() == '-';
+            if (number.Peek() is '+' or '-')
+            {
+                number.Read();
+            }
+
+            while (number.Peek() >= 0)
+            {
+                exponent = Math.Min(exponent * 10 + number.Read() - '0', int.MaxValue);
+            }
+
+            if (negativeExponent)
+            {
+                exponent = -exponent;
+            }
+        }
+
+        var point = integerDigits + exponent;
+        var length = point - firstNonZero;
+        if (length + (negative ? 1 : 0) > JsonConstants.MaxUnescapedTokenSize)
+        {
+            ThrowHelper.ThrowArgumentException_ValueTooLarge((int)Math.Min(length, int.MaxValue));
+        }
+
+        Span<byte> buffer = stackalloc byte[128];
+        var written = 0;
+        buffer[written++] = (byte)'"';
+        if (negative)
+        {
+            buffer[written++] = (byte)'-';
+        }
+
+        emitter.WriteRawValueStart();
+        for (var i = 0; i < point; i++)
+        {
+            var digit = i < digitCount ? significand.Read() : (byte)'0';
+            if (digit == '.')
+            {
+                digit = significand.Read();
+            }
+
+            if (i >= firstNonZero)
+            {
+                buffer[written++] = digit;
+                if (written == buffer.Length)
+                {
+                    WriteNumericIdPart(ref emitter, buffer);
+                    written = 0;
+                }
+            }
+        }
+
+        buffer[written++] = (byte)'"';
+        WriteNumericIdPart(ref emitter, buffer[..written]);
+        emitter.WriteRawValueEnd();
+    }
+
+    private static void WriteNumericIdPart(ref MinimizedJsonEmitter emitter, scoped ReadOnlySpan<byte> bytes)
+    {
+        // WriteRawValuePart copies its input without retaining the span.
+        emitter.WriteRawValuePart(MemoryMarshal.CreateReadOnlySpan(
+            ref MemoryMarshal.GetReference(bytes), bytes.Length));
+    }
+
+    private ref struct NumberReader
+    {
+        private readonly SourceResultDocument _source;
+        private int _chunk;
+        private int _remaining;
+        private ReadOnlySpan<byte> _buffer;
+
+        public NumberReader(SourceResultDocument source, int location, int size)
+        {
+            _source = source;
+            _chunk = SourceResultDocument.GetDataChunkIndex(location);
+            _remaining = size;
+            var offset = SourceResultDocument.GetDataChunkOffset(location);
+            ref var start = ref source.GetDataChunk(_chunk, out var length);
+            _buffer = MemoryMarshal.CreateReadOnlySpan(
+                ref Unsafe.Add(ref start, offset), Math.Min(length - offset, size));
+        }
+
+        public readonly int Peek() => _remaining == 0 ? -1 : _buffer[0];
+
+        public byte Read()
+        {
+            var value = _buffer[0];
+            _buffer = _buffer[1..];
+            _remaining--;
+            if (_buffer.IsEmpty && _remaining > 0)
+            {
+                ref var start = ref _source.GetDataChunk(++_chunk, out var length);
+                _buffer = MemoryMarshal.CreateReadOnlySpan(ref start, Math.Min(length, _remaining));
+            }
+
+            return value;
+        }
+    }
+
+    internal readonly ref struct RawJsonFormatter(
+        CompositeResultDocument document,
+        JsonWriter writer,
+        bool clientResponse)
+    {
+        public RawJsonFormatter(CompositeResultDocument document, JsonWriter writer)
+            : this(document, writer, clientResponse: false)
+        {
+        }
+
         public void Write()
         {
             var root = Cursor.CreateZero();
@@ -117,8 +320,15 @@ public sealed partial class CompositeResultDocument : IRawJsonFormatter
                 case ElementTokenType.Number:
                     if (isSourceResult)
                     {
-                        document._sources[row.SourceDocumentId]
-                            .WriteRawNumberValueTo(writer, row.Location, row.SizeOrLength);
+                        if (clientResponse && document.IsIdPosition(row))
+                        {
+                            document.WriteNumericId(writer, row);
+                        }
+                        else
+                        {
+                            document._sources[row.SourceDocumentId]
+                                .WriteRawNumberValueTo(writer, row.Location, row.SizeOrLength);
+                        }
                     }
                     else
                     {
@@ -367,8 +577,15 @@ public sealed partial class CompositeResultDocument : IRawJsonFormatter
                 case ElementTokenType.Number:
                     if (isSourceResult)
                     {
-                        _document._sources[row.SourceDocumentId]
-                            .WriteRawNumberValueTo(ref emitter, row.Location, row.SizeOrLength);
+                        if (_document.IsIdPosition(row))
+                        {
+                            _document.WriteNumericId(ref emitter, row);
+                        }
+                        else
+                        {
+                            _document._sources[row.SourceDocumentId]
+                                .WriteRawNumberValueTo(ref emitter, row.Location, row.SizeOrLength);
+                        }
                     }
                     else
                     {
@@ -455,7 +672,7 @@ public sealed partial class CompositeResultDocument : IRawJsonFormatter
                 if (selectionAndFlags == ReadInt32(ref entry, 0) && nameLength != 0)
                 {
                     ref var token = ref Unsafe.Add(ref entry, PropertyNameTable.TokenOffset);
-                    ref var value = ref GetValueBlock(ref valueRow, out var valueLength);
+                    ref var value = ref GetValueBlock(ref valueRow, selectionAndFlags, out var valueLength);
 
                     if (!Unsafe.IsNullRef(ref value))
                     {
@@ -507,7 +724,7 @@ public sealed partial class CompositeResultDocument : IRawJsonFormatter
         /// has that many readable bytes; otherwise, a null reference.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private ref byte GetValueBlock(ref byte valueRow, out int length)
+        private ref byte GetValueBlock(ref byte valueRow, int selectionAndFlags, out int length)
         {
             var sourceAndType = ReadInt32(ref valueRow, DbRow.SourceAndTypeOffset);
             var tokenType = DbRow.ReadTokenType(sourceAndType);
@@ -517,7 +734,9 @@ public sealed partial class CompositeResultDocument : IRawJsonFormatter
                 var size = DbRow.ReadSizeOrLength(ReadInt32(ref valueRow, DbRow.SizeOffset));
 
                 if ((ReadInt32(ref valueRow, DbRow.SelectionAndFlagsOffset) & SourceResultFlag) != 0
-                    && (uint)size <= MinimizedJsonEmitter.BlockSize)
+                    && (uint)size <= MinimizedJsonEmitter.BlockSize
+                    && (tokenType is not ElementTokenType.Number
+                        || !_document.IsIdSelection(DbRow.ReadOperationReferenceId(selectionAndFlags))))
                 {
                     var location = DbRow.ReadLocationOrRows(ReadInt32(ref valueRow, DbRow.LocationOrRowsOffset));
                     ref var chunk = ref GetSourceChunk(
@@ -679,7 +898,11 @@ public sealed partial class CompositeResultDocument : IRawJsonFormatter
 
                 case ElementTokenType.Number
                     when (ElementFlags.SourceResult & row.Flags) == ElementFlags.SourceResult:
-                    if (TryGetSourceValue(row, out var numberValue))
+                    if (_document.IsIdPosition(row))
+                    {
+                        _document.WriteNumericId(ref emitter, row);
+                    }
+                    else if (TryGetSourceValue(row, out var numberValue))
                     {
                         emitter.WriteRawValue(numberValue, row.SizeOrLength);
                     }
@@ -827,8 +1050,14 @@ public sealed partial class CompositeResultDocument : IRawJsonFormatter
 
     internal readonly ref struct NullMarkerRawJsonFormatter(
         CompositeResultDocument document,
-        JsonWriter writer)
+        JsonWriter writer,
+        bool clientResponse)
     {
+        public NullMarkerRawJsonFormatter(CompositeResultDocument document, JsonWriter writer)
+            : this(document, writer, clientResponse: false)
+        {
+        }
+
         public void Write()
         {
             var root = Cursor.CreateZero();
@@ -922,8 +1151,15 @@ public sealed partial class CompositeResultDocument : IRawJsonFormatter
                 case ElementTokenType.Number:
                     if (isSourceResult)
                     {
-                        document._sources[row.SourceDocumentId]
-                            .WriteRawNumberValueTo(writer, row.Location, row.SizeOrLength);
+                        if (clientResponse && document.IsIdPosition(row))
+                        {
+                            document.WriteNumericId(writer, row);
+                        }
+                        else
+                        {
+                            document._sources[row.SourceDocumentId]
+                                .WriteRawNumberValueTo(writer, row.Location, row.SizeOrLength);
+                        }
                     }
                     else
                     {

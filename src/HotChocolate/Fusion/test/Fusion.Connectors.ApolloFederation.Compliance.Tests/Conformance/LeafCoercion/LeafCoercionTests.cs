@@ -1,3 +1,4 @@
+using System.Text.Json;
 using HotChocolate.Execution;
 
 namespace HotChocolate.Fusion.Conformance.LeafCoercion;
@@ -26,6 +27,8 @@ public sealed class LeafCoercionTests
           alive: String
         }
 
+        scalar Opaque
+
         type Reading @key(fields: "id") {
           id: ID!
           label: String
@@ -37,6 +40,9 @@ public sealed class LeafCoercionTests
           namesStrict: [String!]
           flag: Boolean
           code: ID
+          codes: [ID]
+          nestedCodes: [[ID]]
+          opaque: Opaque
           shade: Shade
           strict: Strict
         }
@@ -870,8 +876,10 @@ public sealed class LeafCoercionTests
             """);
     }
 
-    [Fact]
-    public async Task IdNumber_Should_KeepNumber_When_SourceReturnsIntegralNumberForId()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task IdNumber_Should_SerializeString_When_SourceReturnsIntegralNumberForId(bool indented)
     {
         // arrange
         const string catalogReply =
@@ -914,21 +922,224 @@ public sealed class LeafCoercionTests
             TestContext.Current.CancellationToken);
 
         // assert
+        using var wire = JsonDocument.Parse(result.ToJson(withIndentations: indented));
+        using var expected = JsonDocument.Parse(
+            """
+            {"data":{"idNumber":{"label":"idNumber","code":"7","strict":{"code":"7"}},"alive":"yes"}}
+            """);
+        Assert.Equal(expected.RootElement, wire.RootElement, JsonElement.DeepEquals);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task IdNumber_Should_PreserveExactValue_When_NegativeExponentExceedsOneMillion(bool indented)
+    {
+        // arrange
+        var trailingZeros = new string('0', 1_000_001);
+        var catalogReply =
+            $$$$"""
+            {"data":{"idNumber":{"code":1{{{{trailingZeros}}}}e-1000001}}}
+            """;
+
+        await using var gateway = await FusionGatewayBuilder.ComposeAsync(
+            ("catalog", () => ScriptedSubgraph.BuildAsync(
+                "catalog",
+                CatalogSdl,
+                _ => ScriptedReply.Json(catalogReply))));
+
+        // act
+        var result = await gateway.Executor.ExecuteAsync(
+            OperationRequestBuilder.New().SetDocument("{ idNumber { code } }").Build(),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        using var wire = JsonDocument.Parse(result.ToJson(withIndentations: indented));
+        using var expected = JsonDocument.Parse("""{"data":{"idNumber":{"code":"1"}}}""");
+        Assert.Equal(expected.RootElement, wire.RootElement, JsonElement.DeepEquals);
+    }
+
+    [Fact]
+    public async Task IdList_Should_SerializeCanonicalDigits_When_SourceUsesDifferentIntegralSpellings()
+    {
+        // arrange
+        const string catalogReply =
+            """
+            {"data":{"idNumber":{"codes":[-12,7.0,7e0,0.07e2,700e-2,7e2,-0.00,9007199254740993,"007",7.5,true]}}}
+            """;
+
+        await using var gateway = await FusionGatewayBuilder.ComposeAsync(
+            ("catalog", () => ScriptedSubgraph.BuildAsync(
+                "catalog",
+                CatalogSdl,
+                _ => ScriptedReply.Json(catalogReply))));
+
+        // act
+        var result = await gateway.Executor.ExecuteAsync(
+            OperationRequestBuilder.New().SetDocument("{ idNumber { codes } }").Build(),
+            TestContext.Current.CancellationToken);
+
+        // assert
         result.MatchInlineSnapshot(
             """
             {
+              "errors": [
+                {
+                  "message": "The source schema returned a value that is not valid for the type 'ID'.",
+                  "path": [
+                    "idNumber",
+                    "codes",
+                    9
+                  ]
+                },
+                {
+                  "message": "The source schema returned a value that is not valid for the type 'ID'.",
+                  "path": [
+                    "idNumber",
+                    "codes",
+                    10
+                  ]
+                }
+              ],
               "data": {
                 "idNumber": {
-                  "label": "idNumber",
-                  "code": 7,
-                  "strict": {
-                    "code": 7
-                  }
-                },
-                "alive": "yes"
+                  "codes": [
+                    "-12",
+                    "7",
+                    "7",
+                    "7",
+                    "7",
+                    "700",
+                    "0",
+                    "9007199254740993",
+                    "007",
+                    null,
+                    null
+                  ]
+                }
               }
             }
             """);
+    }
+
+    [Theory]
+    [InlineData("1e25", 0)]
+    [InlineData("123456789012345678901", 0)]
+    [InlineData("1e999999999999999999999999", 0)]
+    [InlineData("e-1000001", 1_000_000)]
+    public async Task IdNumber_Should_NullFieldWithError_When_SourceNumberIsOversizedOrFractional(
+        string number,
+        int trailingZeros)
+    {
+        // arrange
+        if (trailingZeros > 0)
+        {
+            number = "1" + new string('0', trailingZeros) + number;
+        }
+
+        var catalogReply = $$$$"""{"data":{"idNumber":{"code":{{{{number}}}} }}}""";
+        await using var gateway = await FusionGatewayBuilder.ComposeAsync(
+            ("catalog", () => ScriptedSubgraph.BuildAsync(
+                "catalog",
+                CatalogSdl,
+                _ => ScriptedReply.Json(catalogReply))));
+
+        // act
+        var result = await gateway.Executor.ExecuteAsync(
+            OperationRequestBuilder.New().SetDocument("{ idNumber { code } }").Build(),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Single(Assert.IsType<OperationResult>(result).Errors!);
+        result.MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "The source schema returned a value that is not valid for the type 'ID'.",
+                  "path": [
+                    "idNumber",
+                    "code"
+                  ]
+                }
+              ],
+              "data": {
+                "idNumber": {
+                  "code": null
+                }
+              }
+            }
+            """);
+    }
+
+    [Fact]
+    public async Task IdNumber_Should_PropagateNull_When_NonNullIdExceedsTwentyDigits()
+    {
+        // arrange
+        const string catalogReply = """{"data":{"idNumber":{"code":1e19,"strict":{"code":1e25}}}}""";
+        await using var gateway = await FusionGatewayBuilder.ComposeAsync(
+            ("catalog", () => ScriptedSubgraph.BuildAsync(
+                "catalog",
+                CatalogSdl,
+                _ => ScriptedReply.Json(catalogReply))));
+
+        // act
+        var result = await gateway.Executor.ExecuteAsync(
+            OperationRequestBuilder.New().SetDocument("{ idNumber { code strict { code } } }").Build(),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "The source schema returned a value that is not valid for the type 'ID!'.",
+                  "path": [
+                    "idNumber",
+                    "strict",
+                    "code"
+                  ]
+                }
+              ],
+              "data": {
+                "idNumber": {
+                  "code": "10000000000000000000",
+                  "strict": null
+                }
+              }
+            }
+            """);
+    }
+
+    [Fact]
+    public async Task IdList_Should_SerializeDigits_When_LongLexemeFitsTwentyDigits()
+    {
+        // arrange
+        var fraction = new string('0', 4096);
+        var catalogReply =
+            $$$$"""
+            {"data":{"idNumber":{"nestedCodes":[[-7.{{{{fraction}}}}e19,-9223372036854775808]],"opaque":7e130}}}
+            """;
+
+        await using var gateway = await FusionGatewayBuilder.ComposeAsync(
+            ("catalog", () => ScriptedSubgraph.BuildAsync(
+                "catalog",
+                CatalogSdl,
+                _ => ScriptedReply.Json(catalogReply))));
+
+        // act
+        var result = await gateway.Executor.ExecuteAsync(
+            OperationRequestBuilder.New().SetDocument("{ idNumber { nestedCodes opaque } }").Build(),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        using var wire = JsonDocument.Parse(result.ToJson(withIndentations: false));
+        var reading = wire.RootElement.GetProperty("data").GetProperty("idNumber");
+        var codes = reading.GetProperty("nestedCodes")[0];
+        Assert.Equal("-70000000000000000000", codes[0].GetString());
+        Assert.Equal("-9223372036854775808", codes[1].GetString());
+        Assert.Equal("7e130", reading.GetProperty("opaque").GetRawText());
     }
 
     [Fact]

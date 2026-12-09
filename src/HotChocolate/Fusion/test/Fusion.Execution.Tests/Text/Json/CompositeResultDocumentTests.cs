@@ -1176,8 +1176,8 @@ public class CompositeResultDocumentTests : FusionTestBase
         var excludedJson = MaterializeProductResult(plan.Operation, 0, 0);
 
         // assert
-        Assert.Equal("""{"productBySlug":{"id":1,"name":"Abc"}}""", includedJson);
-        Assert.Equal("""{"productBySlug":{"id":1}}""", excludedJson);
+        Assert.Equal("""{"productBySlug":{"id":"1","name":"Abc"}}""", includedJson);
+        Assert.Equal("""{"productBySlug":{"id":"1"}}""", excludedJson);
     }
 
     [Fact]
@@ -1205,8 +1205,8 @@ public class CompositeResultDocumentTests : FusionTestBase
         var includedJson = MaterializeProductResult(plan.Operation, ulong.MaxValue, 0);
 
         // assert
-        Assert.Equal("""{"productBySlug":{"id":1}}""", excludedJson);
-        Assert.Equal("""{"productBySlug":{"id":1,"name":"Abc"}}""", includedJson);
+        Assert.Equal("""{"productBySlug":{"id":"1"}}""", excludedJson);
+        Assert.Equal("""{"productBySlug":{"id":"1","name":"Abc"}}""", includedJson);
     }
 
     [Fact]
@@ -1244,8 +1244,8 @@ public class CompositeResultDocumentTests : FusionTestBase
         var inlineJson = MaterializeProductResult(operation, 0, 0);
 
         // assert
-        Assert.Equal("""{"productBySlug":{"id":1}}""", deferredJson);
-        Assert.Equal("""{"productBySlug":{"id":1,"name":"Abc"}}""", inlineJson);
+        Assert.Equal("""{"productBySlug":{"id":"1"}}""", deferredJson);
+        Assert.Equal("""{"productBySlug":{"id":"1","name":"Abc"}}""", inlineJson);
     }
 
     [Fact]
@@ -1386,8 +1386,8 @@ public class CompositeResultDocumentTests : FusionTestBase
             + "conditionalPropertyRow=7 pastSplit=True namePath=productBySlug.name",
             includedGeometry);
         Assert.Equal(includedGeometry, excludedGeometry);
-        Assert.Equal("""{"productBySlug":{"id":1,"name":"Abc","d":"Abc","c":"Abc"}}""", includedJson);
-        Assert.Equal("""{"productBySlug":{"id":1,"name":"Abc","d":"Abc"}}""", excludedJson);
+        Assert.Equal("""{"productBySlug":{"id":"1","name":"Abc","d":"Abc","c":"Abc"}}""", includedJson);
+        Assert.Equal("""{"productBySlug":{"id":"1","name":"Abc","d":"Abc"}}""", excludedJson);
     }
 
     [Fact]
