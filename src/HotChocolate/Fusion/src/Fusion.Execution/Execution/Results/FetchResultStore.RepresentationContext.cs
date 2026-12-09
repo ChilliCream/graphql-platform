@@ -18,32 +18,8 @@ internal sealed partial class FetchResultStore
     /// Creates the representations variables of an entity lookup whose requirements read from
     /// contexts. The entities are grouped by equal context values, and every group gets its own
     /// variables with the representations of its entities and its context variable values.
-    /// </summary>
-    /// <returns>
-    /// One representation value per group, in the order the groups first occur.
-    /// </returns>
-    public ImmutableArray<RepresentationValue> CreateRepresentationVariableValues(
-        ReadOnlySpan<SelectionPath> selectionSets,
-        IReadOnlyList<ObjectFieldNode> requestVariables,
-        ReadOnlySpan<OperationRequirement> requiredData,
-        ImmutableArray<RepresentationShapeNode> requiredShape,
-        string entityTypeName,
-        string representationsVariableName)
-        => CreateRepresentationVariableValues(
-            selectionSets,
-            requestVariables,
-            requiredData,
-            requiredShape,
-            entityTypeName,
-            representationsVariableName,
-            out _);
-
-    /// <summary>
-    /// Creates the representations variables of an entity lookup whose requirements read from
-    /// contexts. The entities are grouped by equal context values, and every group gets its own
-    /// variables with the representations of its entities and its context variable values.
     /// <c>withheldPaths</c> holds the result paths of the entities that no group contains because
-    /// a context value they require is not available.
+    /// a required context or representation value is not available.
     /// </summary>
     /// <returns>
     /// One representation value per group, in the order the groups first occur.
@@ -100,11 +76,6 @@ internal sealed partial class FetchResultStore
                     }
                 }
 
-                if (withheld is not null)
-                {
-                    withheldPaths = [.. withheld];
-                }
-
                 ScatterByGroup(
                     elements,
                     groupOfElement.AsSpan(0, count),
@@ -125,10 +96,23 @@ internal sealed partial class FetchResultStore
                         representationsVariableName,
                         groups.GetValues(group));
 
+                    foreach (var path in representation.WithheldPaths)
+                    {
+                        if ((withheldCursors ??= []).Add(GetStartResult(path).Cursor.Value))
+                        {
+                            (withheld ??= []).Add(path);
+                        }
+                    }
+
                     if (!representation.IsEmpty)
                     {
                         result.Add(representation);
                     }
+                }
+
+                if (withheld is not null)
+                {
+                    withheldPaths = [.. withheld];
                 }
 
                 return result.ToImmutable();
