@@ -362,7 +362,6 @@ namespace TestNamespace
                 descriptor,
                 typeof(global::TestNamespace.Subscription),
                 new global::HotChocolate.Types.SubscriptionTypeAttribute());
-            configuration.ConfigurationsAreApplied = true;
 
             var naming = descriptor.Extend().Context.Naming;
 

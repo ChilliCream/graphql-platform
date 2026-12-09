@@ -203,6 +203,16 @@ public static class GreenDonutPaginationBatchingDataLoaderExtensions
     {
         var requiredBufferSize = 1;
 
+        if (pagingArguments.IncludeTotalCount)
+        {
+            requiredBufferSize += 1;
+        }
+
+        if (pagingArguments.EnableRelativeCursors)
+        {
+            requiredBufferSize += 1;
+        }
+
         requiredBufferSize += EstimateIntLength(pagingArguments.First);
         if (pagingArguments.After is not null)
         {
@@ -231,6 +241,18 @@ public static class GreenDonutPaginationBatchingDataLoaderExtensions
 
         var written = 1;
         buffer[0] = '-';
+
+        if (pagingArguments.IncludeTotalCount)
+        {
+            buffer[written] = 't';
+            written += 1;
+        }
+
+        if (pagingArguments.EnableRelativeCursors)
+        {
+            buffer[written] = 'r';
+            written += 1;
+        }
 
         if (pagingArguments.First.HasValue)
         {

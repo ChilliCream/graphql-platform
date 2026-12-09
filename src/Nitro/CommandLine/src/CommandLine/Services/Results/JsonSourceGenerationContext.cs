@@ -15,7 +15,6 @@ using ChilliCream.Nitro.CommandLine.Commands.Agent.Tasks.Config;
 using ChilliCream.Nitro.CommandLine.Commands.Agent.Tasks.Dependency;
 using ChilliCream.Nitro.CommandLine.Commands.Agent.Tasks.Label;
 using ChilliCream.Nitro.CommandLine.Commands.Mcp.Components;
-using ChilliCream.Nitro.CommandLine.Commands.Mocks.Components;
 using ChilliCream.Nitro.CommandLine.Commands.OpenApi.Components;
 using ChilliCream.Nitro.CommandLine.Commands.PersonalAccessTokens;
 using ChilliCream.Nitro.CommandLine.Commands.PersonalAccessTokens.Components;
@@ -40,7 +39,6 @@ namespace ChilliCream.Nitro.CommandLine.Results;
 [JsonSerializable(typeof(EnvironmentDetailPrompt.EnvironmentDetailPromptResult))]
 [JsonSerializable(typeof(StageDetailPrompt.StageDetailPromptResult))]
 [JsonSerializable(typeof(WorkspaceDetailPrompt.WorkspaceDetailPromptResult))]
-[JsonSerializable(typeof(MockSchemaDetailPrompt.MockSchemaDetailPromptResult))]
 [JsonSerializable(typeof(PersonalAccessTokenDetailPrompt.PersonalAccessTokenDetailPromptResult))]
 [JsonSerializable(typeof(CreatePersonalAccessTokenCommand.CreatePersonalAccessTokenCommandResult))]
 [JsonSerializable(typeof(FusionConfigurationPublishBeginCommand.FusionConfigurationPublishBeginCommandResult))]
@@ -50,7 +48,6 @@ namespace ChilliCream.Nitro.CommandLine.Results;
 [JsonSerializable(typeof(PaginatedListResult<ListClientVersionsCommand.ClientVersionResult>))]
 [JsonSerializable(typeof(PaginatedListResult<ListClientPublishedVersionsCommand.ClientPublishedVersionResult>))]
 [JsonSerializable(typeof(PaginatedListResult<EnvironmentDetailPrompt.EnvironmentDetailPromptResult>))]
-[JsonSerializable(typeof(PaginatedListResult<MockSchemaDetailPrompt.MockSchemaDetailPromptResult>))]
 [JsonSerializable(typeof(PaginatedListResult<PersonalAccessTokenDetailPrompt.PersonalAccessTokenDetailPromptResult>))]
 [JsonSerializable(typeof(PaginatedListResult<StageDetailPrompt.StageDetailPromptResult>))]
 [JsonSerializable(typeof(PaginatedListResult<WorkspaceDetailPrompt.WorkspaceDetailPromptResult>))]
