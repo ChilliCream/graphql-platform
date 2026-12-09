@@ -1,4 +1,5 @@
 using System.Buffers;
+using HotChocolate.Utilities;
 
 namespace HotChocolate.Types.Relay;
 
@@ -146,7 +147,7 @@ internal class GlobalIdInputValueFormatter(
     {
         if (validateTypeName && !string.Equals(name, typeName, StringComparison.Ordinal))
         {
-            throw new NodeIdTypeMismatchException(typeName, name);
+            throw ThrowHelper.GlobalIdInputValueFormatter_TypeNameMismatch(typeName, name);
         }
     }
 }

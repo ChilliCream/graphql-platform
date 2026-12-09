@@ -1,4 +1,4 @@
 {
-  "result": "{\n  \"errors\": [\n    {\n      \"message\": \"The node id type name `Query` does not match the expected type name `Some`.\",\n      \"path\": [\n        \"foo\"\n      ],\n      \"extensions\": {\n        \"typeName\": \"Query\",\n        \"expectedTypeName\": \"Some\"\n      }\n    }\n  ],\n  \"data\": null\n}",
+  "result": "{\n  \"errors\": [\n    {\n      \"message\": \"The node id type name `Query` does not match the expected type name `Some`.\",\n      \"path\": [\n        \"foo\"\n      ],\n      \"extensions\": {\n        \"code\": \"HC0145\",\n        \"typeName\": \"Query\",\n        \"expectedTypeName\": \"Some\"\n      }\n    }\n  ],\n  \"data\": null\n}",
   "someId": "UXVlcnk6AAAAAAAAAAAAAAAAAAAAAA=="
 }

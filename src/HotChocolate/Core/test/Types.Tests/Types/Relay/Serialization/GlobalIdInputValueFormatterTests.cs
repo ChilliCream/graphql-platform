@@ -34,10 +34,11 @@ public class GlobalIdInputValueFormatterTests
             error.Message);
         Assert.Equal(new string('A', 128) + "...", error.Extensions?["typeName"]);
         Assert.Equal("Book", error.Extensions?["expectedTypeName"]);
+        Assert.Equal(ErrorCodes.Execution.NodeIdTypeMismatch, error.Code);
     }
 
     [Fact]
-    public async Task Format_Should_ThrowNodeIdTypeMismatchException_When_TypeNameDoesNotMatch()
+    public async Task Format_Should_ThrowGraphQLExceptionWithMismatchErrorCode_When_TypeNameDoesNotMatch()
     {
         // arrange
         var schema =
@@ -52,7 +53,11 @@ public class GlobalIdInputValueFormatterTests
         void Action() => formatter.Format(new NodeId("Author", 1));
 
         // assert
-        Assert.Throws<NodeIdTypeMismatchException>(Action);
+        var exception = Assert.Throws<GraphQLException>(Action);
+        var error = Assert.Single(exception.Errors);
+        Assert.Equal(ErrorCodes.Execution.NodeIdTypeMismatch, error.Code);
+        Assert.Equal("Author", error.Extensions?["typeName"]);
+        Assert.Equal("Book", error.Extensions?["expectedTypeName"]);
     }
 
     public class Query
