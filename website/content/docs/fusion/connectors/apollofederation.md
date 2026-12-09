@@ -25,7 +25,7 @@ flowchart LR
 
 **At composition time**, Fusion inspects each source schema. When a v2 schema carries the Apollo Federation `@link` to `https://specs.apollo.dev/federation`, the composer recognizes it as an Apollo Federation subgraph and runs a translation pass over it. For a v1 schema, the source settings must opt into the legacy parser with the exact `"1.0"` marker shown below.
 
-That pass maps Apollo Federation directives onto the GraphQL Federation model: `@key` becomes lookup fields, `@requires` becomes `@require`, `@external` fields are resolved into the model, and the Relay `node` field becomes a lookup. Fusion removes the Apollo Federation infrastructure types (`_service`, `_entities`, `_Entity`, `_Any`). The result is the composed schema. Clients do not see Apollo Federation directives or infrastructure types.
+That pass maps Apollo Federation directives onto the GraphQL Federation model: `@key` becomes lookup fields, `@requires` and `@fromContext` become `@require`, authorization directives (`@authenticated`, `@requiresScopes`, and `@policy`) translate to Fusion's authorization model, `@external` fields are resolved into the model, and the Relay `node` field becomes a lookup. Fusion removes the Apollo Federation infrastructure types (`_service`, `_entities`, `_Entity`, `_Any`). The result is the composed schema. Clients do not see Apollo Federation directives or infrastructure types.
 
 **At runtime**, when the gateway needs to resolve entity fields from an Apollo Federation subgraph, it calls that subgraph as an Apollo router would. It sends the `#!graphql _entities(representations: [...])` query with typed representations (`{ __typename, <key fields> }`) and reads the entities back. The gateway enters GraphQL Federation subgraphs through their lookup fields instead. Both paths run inside the same query plan.
 
@@ -133,8 +133,6 @@ Save the `#!graphql _service { sdl }` value unchanged to a `.graphqls` file. A s
 
 # Composing an Apollo Federation Subgraph
 
-<!-- PENDING: assumes the federation-gated key-inference suppression fix lands before the preview build; if it does not, replace with the schema-settings InferKeysFromLookups:false workaround -->
-
 Compose Apollo Federation subgraphs the same way you compose GraphQL Federation subgraphs. Federation v2 has no compose flag to set. Point `nitro fusion compose` at the source schema files, and the composer detects and translates v2 subgraphs automatically. Federation v1 sources still need the exact per-source `"1.0"` marker:
 
 ```shell
@@ -150,7 +148,7 @@ After a successful composition, Nitro prints:
 ✅ Composite schema written to '/absolute/path/to/gateway.far'.
 ```
 
-You can list Apollo Federation and GraphQL Federation source schema files in the same command. Composition produces a single `.far` archive that contains the composed schema. If a subgraph uses an Apollo Federation feature that Fusion does not yet support, composition fails with a specific error code (see [Current Limitations](#current-limitations)).
+You can list Apollo Federation and GraphQL Federation source schema files in the same command. Composition produces a single `.far` archive that contains the composed schema. If a subgraph uses an Apollo Federation feature that Fusion does not support, composition fails with a specific error code (see [Current Limitations](#current-limitations)).
 
 For the full command reference, see [nitro fusion compose](../cli.md#nitro-fusion-compose). For the composition rules and the complete log-code list, see [Composition](../composition.md).
 
@@ -158,21 +156,24 @@ For the full command reference, see [nitro fusion compose](../cli.md#nitro-fusio
 
 Composition resolves Apollo Federation constructs before clients see the schema. The composed schema follows the GraphQL Federation model, so clients and downstream tools do not see Apollo Federation directives.
 
-| Apollo Federation                          | Handled during composition as                                                                     |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------- |
-| `@key(fields: "...")`                      | Generated lookup fields, one per key. Single, composite, and nested keys are supported.           |
-| `_entities` / `__resolveReference`         | Kept as the runtime contract. The gateway calls them over the `_entities` protocol like a router. |
-| `@requires(fields: "...")`                 | Translated to `@require`, including nested object requirements and requirement chains.            |
-| `@context(name: "...")`                    | Kept as the composite `@context`.                                                                 |
-| `@fromContext(field: "...")`               | Translated to a context path in `@require`. See [Context Arguments](#context-arguments).          |
-| `@provides(fields: "...")`                 | Honored. The `@external` fields it references are kept resolvable from the providing subgraph.    |
-| `@external`                                | External fields are resolved into the model.                                                      |
-| `@shareable`                               | Preserved. Key fields are marked shareable automatically.                                         |
-| `@override(from: "...")`                   | Preserved as override semantics.                                                                  |
-| `@inaccessible`                            | Preserved.                                                                                        |
-| `@tag`                                     | Preserved.                                                                                        |
-| `@interfaceObject`                         | Projects fields onto the same-named interface and compatible implementations.                     |
-| Union members contributed across subgraphs | Merged into a single union in the composed schema.                                                |
+| Apollo Federation                          | Handled during composition as                                                                                                                                    |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@key(fields: "...")`                      | Generated lookup fields, one per key. Single, composite, and nested keys are supported.                                                                          |
+| `_entities` / `__resolveReference`         | Kept as the runtime contract. The gateway calls them over the `_entities` protocol like a router.                                                                |
+| `@requires(fields: "...")`                 | Translated to `@require`, including nested object requirements and requirement chains.                                                                           |
+| `@context(name: "...")`                    | Kept as the composite `@context`.                                                                                                                                |
+| `@fromContext(field: "...")`               | Translated to a context path in `@require`. See [Context Arguments](#context-arguments).                                                                         |
+| `@authenticated`                           | Translated to Fusion's `@authenticated` directive on objects, interfaces, fields, enums, and scalars. See [Authorization Directives](#authorization-directives). |
+| `@requiresScopes(scopes: ...)`             | Translated to Fusion's `@requiresScopes` directive with AND/OR `[[String!]!]` scope groups. See [Authorization Directives](#authorization-directives).           |
+| `@policy(policies: ...)`                   | Translated to Fusion's `@policy` directive with AND/OR `[[String!]!]` policy groups. See [Authorization Directives](#authorization-directives).                  |
+| `@provides(fields: "...")`                 | Honored. The `@external` fields it references are kept resolvable from the providing subgraph.                                                                   |
+| `@external`                                | External fields are resolved into the model.                                                                                                                     |
+| `@shareable`                               | Preserved. Key fields are marked shareable automatically.                                                                                                        |
+| `@override(from: "...")`                   | Preserved as override semantics.                                                                                                                                 |
+| `@inaccessible`                            | Preserved.                                                                                                                                                       |
+| `@tag`                                     | Preserved.                                                                                                                                                       |
+| `@interfaceObject`                         | Projects fields onto the same-named interface and compatible implementations.                                                                                    |
+| Union members contributed across subgraphs | Merged into a single union in the composed schema.                                                                                                               |
 
 # Context Arguments
 
@@ -189,7 +190,7 @@ A field in the chain can have arguments, and a field can be followed by inline f
 
 This example reads the currency of the current user in the `Transaction.amountInUserCurrency` argument:
 
-```graphql
+```sdl
 extend schema
   @link(
     url: "https://specs.apollo.dev/federation/v2.8"
@@ -224,6 +225,43 @@ The composed schema has no `currencyCode` argument. At runtime, the gateway reso
 The rules of [`@context`](../directives-reference.md#context) apply to the translated schema. Every query path to a field that reads from a context must pass through a type that provides the context, unless another source schema can resolve the field without it.
 
 Apollo Federation requires a resolvable `@key` on a type that uses `@fromContext` (`CONTEXT_NO_RESOLVABLE_KEY`). Fusion reports a missing key as `UNSATISFIABLE_QUERY_PATH`.
+
+# Authorization Directives
+
+Fusion translates Apollo Federation's `@authenticated`, `@requiresScopes`, and `@policy` directives into Fusion's authorization directives during composition and enforces them centrally at the gateway.
+
+Supported schema locations are `OBJECT`, `INTERFACE`, `FIELD_DEFINITION`, `ENUM`, and `SCALAR`. Applying any of the three directives to an `@interfaceObject` type is rejected (`POLICY_ON_INTERFACE_OBJECT`). Annotate its fields instead, where the directive expands onto the matching fields of every implementing type.
+
+For `@requiresScopes` and `@policy`, inner lists combine requirements with AND semantics, and outer lists combine groups with OR semantics (`[[String!]!]!`). Single-string and flat-list GraphQL coercion forms are normalized into nested groups.
+
+Renamed and namespaced `@link` imports (such as `@federation__policy` or `import: [{ name: "@requiresScopes", as: "@scopes" }]`) are resolved and translated automatically. When an `@authenticated`, `@requiresScopes`, or `@policy` directive is used without being imported through `@link`, it is still treated as the authorization directive if its local definition is compatible or absent; an incompatible local definition fails composition. Unreferenced Apollo `federation__Scope` and `federation__Policy` scalar definitions are removed during composition.
+
+```sdl
+extend schema
+  @link(
+    url: "https://specs.apollo.dev/federation/v2.6"
+    import: ["@key", "@authenticated", "@requiresScopes", "@policy"]
+  )
+
+type Query {
+  me: User @authenticated
+}
+
+type User @key(fields: "id") {
+  id: ID!
+  email: String @requiresScopes(scopes: [["user:read:email"], ["admin"]])
+}
+
+type Employee @key(fields: "id") {
+  id: ID!
+  salary: Float
+    @policy(policies: [["IsHR", "CanViewSalary"], ["IsAdministrator"]])
+}
+```
+
+Composition enforces interface policy inheritance (`POLICY_INHERITED`), requires fields that read other fields through `@requires`, `@fromContext`, or lookup keys to cover the policy requirements of those dependencies (`POLICY_TRANSITIVE_REQUIREMENTS_MISSING`), and validates directive arguments and merged policy groups (`AUTHENTICATED_MISMATCH`, `INVALID_POLICY_DIRECTIVE_ARGUMENT`, and `POLICY_GROUP_COUNT_EXCEEDED` in [Composition](../composition.md#log-codes-reference)).
+
+Apollo Federation and GraphQL Federation subgraphs share the same gateway authorization and auditing model. When an audit provider is configured on the gateway, Fusion commits the authorization audit record before fetching protected data from an Apollo Federation subgraph. See [Building Trust into Fusion](../../../blog/2026-12-09-building-trust-into-fusion.md) for an overview of authorization and auditing in Fusion 16.8.
 
 # Shareable Abstract Field Routing
 
@@ -263,7 +301,7 @@ Nitro reports `Composed new configuration.` after it recomposes the archive. Wit
 
 Composition records the policy in the execution schema. For example, `common-runtime-types` produces:
 
-```graphql
+```sdl
 schema
   @fusion__execution(
     nodeResolution: GATEWAY
@@ -279,7 +317,7 @@ The default is recorded as `shareableFieldRuntimeTypeRouting: SOURCE_LOCAL`.
 
 Apollo Federation v2 interface objects compose with native GraphQL Federation interfaces. Keep the Apollo declaration and its Federation v2 import in the subgraph SDL:
 
-```graphql
+```sdl
 extend schema
   @link(
     url: "https://specs.apollo.dev/federation/v2.6"
@@ -389,7 +427,7 @@ After a successful composition, Nitro prints the archive path:
 
 The generated execution schema should also contain:
 
-```graphql
+```sdl
 schema @fusion__execution(nodeResolution: SOURCE_SCHEMA) {
   query: Query
 }
@@ -414,6 +452,8 @@ The gateway uses Apollo's entity protocol when it routes to Apollo Federation su
 **Requirement threading.** When a field on one subgraph depends on data owned by another (the `@requires` case), the gateway resolves the required fields first. It then threads them into the representation it sends to the subgraph that needs them.
 
 **Error propagation.** Errors returned by a subgraph and transport failures that prevent the gateway from reaching it are attached to the affected result paths and surfaced in the gateway response.
+
+**Authorization and auditing.** Translated `@authenticated`, `@requiresScopes`, and `@policy` directives are enforced at the gateway before protected fields are resolved. When an audit provider is configured, Fusion commits the authorization audit record before issuing the subgraph request.
 
 ## Batching
 
@@ -445,16 +485,16 @@ See [Batching](../batching.md) for the three capabilities, how the gateway picks
 
 # Current Limitations
 
-The connector is under active development and ships as a preview. Composition rejects unsupported Apollo Federation features with a specific error code, so the gateway does not produce a schema that would misbehave at runtime.
+Composition rejects unsupported Apollo Federation constructs with a specific error code, so the gateway does not produce a schema that would misbehave at runtime.
 
 - **Apollo Federation v1 requires explicit source settings.** Set `extensions.chillicream.apolloFederationSupport.version` to exact `"1.0"` for that source. Raw v1 SDL without the marker is rejected with `FEDERATION_V1_NOT_SUPPORTED`. Federation v2 schemas continue to use their `@link`; for a remote source, the optional exact `"2.0"` marker selects `_service.sdl` acquisition without enabling the v1 parser.
-- **Several Apollo Federation v2 directives are not supported.** Composition rejects `@composeDirective`, `@authenticated`, `@requiresScopes`, and `@policy` with `FEDERATION_DIRECTIVE_NOT_SUPPORTED`. Remove the directive, or express the equivalent with a GraphQL Federation construct.
+- **`@composeDirective` is not supported.** Composition rejects `@composeDirective` with `FEDERATION_DIRECTIVE_NOT_SUPPORTED`. Remove the directive from the source schema.
 - **Renamed or namespaced `@context` and `@fromContext` imports are not translated.** Import both directives under their default names, for example `import: ["@context", "@fromContext"]`.
 - **Enums used in input positions must define identical value sets across subgraphs.** When an Apollo Federation subgraph is part of the composition, enum value merging resolves to union, so enums used only in output positions compose even when their values diverge. Enums used in any input position must still agree exactly and are otherwise rejected with `ENUM_VALUES_MISMATCH`; Apollo's input-only intersection merge is not performed. The `enumValuesMergeBehavior` merger setting can force strict merging.
 
 These error codes are listed in the [Composition log-code reference](../composition.md#log-codes-reference).
 
-Feature support tracks the [GraphQL Hive federation-gateway-audit](https://github.com/graphql-hive/federation-gateway-audit) compliance suite, and the set of supported features grows as the connector passes more of that suite.
+The connector achieves 100% compliance on the [GraphQL Hive federation-gateway-audit](https://github.com/graphql-hive/federation-gateway-audit) suite.
 
 # Relationship to Migrating
 
