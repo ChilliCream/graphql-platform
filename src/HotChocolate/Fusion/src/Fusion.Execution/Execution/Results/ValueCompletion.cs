@@ -445,7 +445,7 @@ internal sealed class ValueCompletion
 
             if (parentResult.ValueKind is JsonValueKind.Undefined)
             {
-                ForwardError(error, parentPath);
+                ForwardError(error, error.Path!);
                 parentResult.SetNullValue();
                 _store.RemovePocketedErrorsInSubtree(parentPath);
                 continue;
@@ -643,7 +643,7 @@ internal sealed class ValueCompletion
         {
             if (errorTrie?.FindFirstError() is { } sharedError)
             {
-                PocketErrors(target.Path, resultSelectionSet, sharedError);
+                PocketErrors(target.Path, resultSelectionSet, sharedError, target.Path);
             }
 
             return true;
@@ -953,11 +953,17 @@ internal sealed class ValueCompletion
         return true;
     }
 
-    private void PocketErrors(Path path, ResultSelectionSet resultSelectionSet, IError error)
+    private void PocketErrors(
+        Path path,
+        ResultSelectionSet resultSelectionSet,
+        IError error,
+        Path errorPath)
     {
+        var pocketedError = error.WithPath(errorPath);
+
         foreach (var responseName in resultSelectionSet.ResponseNames)
         {
-            _store.PocketError(path.Append(responseName), error);
+            _store.PocketError(path.Append(responseName), pocketedError);
         }
     }
 
@@ -1088,10 +1094,17 @@ internal sealed class ValueCompletion
 
         if (sourceValueKind is JsonValueKind.Null && selection.IsValueTypeNamedType)
         {
-            if (errorTrie?.FindFirstError() is { } error
-                && resultSelectionSet is not null)
+            if (errorTrie is not null
+                && resultSelectionSet is not null
+                && TryFindFirstMappedError(
+                    errorTrie,
+                    target.Path,
+                    selection.Type,
+                    selection,
+                    out var error,
+                    out var errorPath))
             {
-                PocketErrors(target.Path, resultSelectionSet, error);
+                PocketErrors(target.Path, resultSelectionSet, error, errorPath);
             }
 
             // For shared parent types we keep the target untouched so that
@@ -1101,13 +1114,15 @@ internal sealed class ValueCompletion
 
         // If the value is null, it might've been nulled due to a
         // down-stream null propagation.
-        // So we try to get an error that is associated with this field
-        // or with a path below it.
-        if (errorTrie?.FindFirstError() is { } nullErrorFromPath)
+        // So we forward the errors that are associated with this field
+        // and with the paths below it.
+        if (errorTrie?.FindFirstError() is not null)
         {
             if (!selection.IsInternal)
             {
-                ForwardError(nullErrorFromPath, target.Path);
+                var path = target.Path;
+                ForwardError(errorTrie.Error, path);
+                ForwardErrors(errorTrie, path, selection.Type, selection);
             }
 
             if (sourceValueKind is JsonValueKind.Null)
@@ -1441,6 +1456,47 @@ TryCompleteList_MoveNext:
         }
     }
 
+    /// <summary>
+    /// Finds the first error of <paramref name="errorTrie"/>, the trie root before its children,
+    /// together with its client path below <paramref name="path"/>.
+    /// </summary>
+    private bool TryFindFirstMappedError(
+        ErrorTrie errorTrie,
+        Path path,
+        IType? type,
+        Selection selection,
+        [NotNullWhen(true)] out IError? error,
+        out Path errorPath)
+    {
+        if (errorTrie.Error is { } rootError)
+        {
+            error = rootError;
+            errorPath = path;
+            return true;
+        }
+
+        foreach (var (segment, childErrorTrie) in errorTrie)
+        {
+            var (childPath, childType, childSelection) =
+                MapErrorPathSegment(segment, path, type, selection);
+
+            if (TryFindFirstMappedError(
+                childErrorTrie,
+                childPath,
+                childType,
+                childSelection,
+                out error,
+                out errorPath))
+            {
+                return true;
+            }
+        }
+
+        error = null;
+        errorPath = path;
+        return false;
+    }
+
     private void ForwardError(IError? error, Path path)
     {
         if (error is not null)
@@ -1453,7 +1509,7 @@ TryCompleteList_MoveNext:
     /// Maps an error path segment below <paramref name="path"/> to the client path. A segment that
     /// does not map to a client selection keeps <paramref name="path"/> and yields no type.
     /// </summary>
-    private static (Path Path, IType? Type, Selection Selection) MapErrorPathSegment(
+    private (Path Path, IType? Type, Selection Selection) MapErrorPathSegment(
         object segment,
         Path path,
         IType? type,
@@ -1467,16 +1523,60 @@ TryCompleteList_MoveNext:
             }
 
             if (segment is string responseName
-                && nullableType is IObjectTypeDefinition objectType
-                && selection.GetSelectionSet(objectType) is { } selectionSet
-                && selectionSet.TryGetSelection(responseName, out var fieldSelection)
-                && !fieldSelection.IsInternal)
+                && TryGetFieldSelection(nullableType, selection, responseName, out var fieldSelection))
             {
                 return (path.Append(fieldSelection.ResponseName), fieldSelection.Type, fieldSelection);
             }
         }
 
         return (path, null, selection);
+    }
+
+    /// <summary>
+    /// Finds the visible selection of <paramref name="responseName"/> on <paramref name="type"/>.
+    /// An interface or union yields the first possible type that selects it.
+    /// </summary>
+    private bool TryGetFieldSelection(
+        IType type,
+        Selection selection,
+        string responseName,
+        [NotNullWhen(true)] out Selection? fieldSelection)
+    {
+        if (type is IObjectTypeDefinition objectType)
+        {
+            return TryGetObjectFieldSelection(objectType, selection, responseName, out fieldSelection);
+        }
+
+        if (type is ITypeDefinition { Kind: TypeKind.Interface or TypeKind.Union } abstractType)
+        {
+            foreach (var possibleType in _schema.GetPossibleTypes(abstractType))
+            {
+                if (TryGetObjectFieldSelection(possibleType, selection, responseName, out fieldSelection))
+                {
+                    return true;
+                }
+            }
+        }
+
+        fieldSelection = null;
+        return false;
+    }
+
+    private static bool TryGetObjectFieldSelection(
+        IObjectTypeDefinition objectType,
+        Selection selection,
+        string responseName,
+        [NotNullWhen(true)] out Selection? fieldSelection)
+    {
+        if (selection.GetSelectionSet(objectType) is { } selectionSet
+            && selectionSet.TryGetSelection(responseName, out fieldSelection)
+            && !fieldSelection.IsInternal)
+        {
+            return true;
+        }
+
+        fieldSelection = null;
+        return false;
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
