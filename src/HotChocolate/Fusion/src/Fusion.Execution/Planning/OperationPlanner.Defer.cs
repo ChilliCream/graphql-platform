@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Collections.Immutable;
 using HotChocolate.Execution;
 using HotChocolate.Fusion.Execution.Nodes;
@@ -20,6 +21,7 @@ public sealed partial class OperationPlanner
         string id,
         DeferSplitResult splitResult,
         PlanContextGraph contextGraph,
+        FrozenSet<uint> reservedRequirementIds,
         PlanningBudget budget,
         CancellationToken cancellationToken)
     {
@@ -54,6 +56,7 @@ public sealed partial class OperationPlanner
                 id,
                 descriptor,
                 i,
+                reservedRequirementIds,
                 budget,
                 cancellationToken);
 
@@ -200,6 +203,7 @@ public sealed partial class OperationPlanner
         string operationId,
         IncrementalPlanDescriptor descriptor,
         int incrementalPlanId,
+        FrozenSet<uint> reservedRequirementIds,
         PlanningBudget budget,
         CancellationToken cancellationToken)
     {
@@ -230,7 +234,11 @@ public sealed partial class OperationPlanner
             // A defer anchored at the operation root has nothing to key a lookup off of;
             // it is planned like a normal root-rooted operation.
             SelectionSet selectionSet;
-            (node, selectionSet) = CreateQueryPlanBase(deferredOperation, "defer", index);
+            (node, selectionSet) = CreateQueryPlanBase(
+                deferredOperation,
+                "defer",
+                index,
+                reservedRequirementIds);
 
             // Nothing to fetch: the deferred operation selects no field that needs a source.
             if (node.Backlog.IsEmpty)
@@ -261,7 +269,12 @@ public sealed partial class OperationPlanner
             var backlog = Backlog.Empty.Push(
                 new NodeFieldWorkItem(new NodeField { Field = nodeFieldNode, ParentFragments = null }));
 
-            node = CreateIncrementalPlanNode(deferredOperation, descriptor.Path, index, backlog);
+            node = CreateIncrementalPlanNode(
+                deferredOperation,
+                descriptor.Path,
+                index,
+                backlog,
+                reservedRequirementIds);
             possiblePlans.EnqueueBranches(node);
         }
         else
@@ -286,7 +299,11 @@ public sealed partial class OperationPlanner
                 // a normal mutation root fetch instead. The resulting key-only producer step is
                 // later dropped and routed to the parent scope so the mutation runs exactly once.
                 SelectionSet mutationSelectionSet;
-                (node, mutationSelectionSet) = CreateMutationPlanBase(deferredOperation, "defer", index);
+                (node, mutationSelectionSet) = CreateMutationPlanBase(
+                    deferredOperation,
+                    "defer",
+                    index,
+                    reservedRequirementIds);
 
                 // Nothing to fetch: the deferred operation selects no field that needs a source.
                 if (node.Backlog.IsEmpty)
@@ -322,7 +339,12 @@ public sealed partial class OperationPlanner
 
                 var backlog = Backlog.Empty.Push(new OperationWorkItem(OperationWorkItemKind.Lookup, anchorSet));
 
-                node = CreateIncrementalPlanNode(deferredOperation, descriptor.Path, index, backlog);
+                node = CreateIncrementalPlanNode(
+                    deferredOperation,
+                    descriptor.Path,
+                    index,
+                    backlog,
+                    reservedRequirementIds);
                 possiblePlans.EnqueueBranches(node);
             }
         }
@@ -361,7 +383,8 @@ public sealed partial class OperationPlanner
         OperationDefinitionNode deferredOperation,
         SelectionPath anchorPath,
         ISelectionSetIndex index,
-        Backlog backlog)
+        Backlog backlog,
+        FrozenSet<uint> reservedRequirementIds)
     {
         var remainingCost = PlannerCostEstimator.EstimateRemainingCost(
             _options,
@@ -384,7 +407,8 @@ public sealed partial class OperationPlanner
             Backlog = backlog,
             RemainingCost = remainingCost,
             OperationStepCount = 0,
-            DeferAnchorPath = anchorPath
+            DeferAnchorPath = anchorPath,
+            ReservedRequirementIds = reservedRequirementIds
         };
     }
 
