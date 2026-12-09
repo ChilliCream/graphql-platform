@@ -1613,6 +1613,14 @@ TryCompleteList_MoveNext:
                     "Cannot initialize a result object without a selection set.");
             target.InitializeObjectValue(objectSelectionSet, out objectContext);
         }
+        else if (objectContext.SelectionSet is { } existingSelectionSet
+            && existingSelectionSet.Type.Kind is TypeKind.Object
+            && objectType.Kind is TypeKind.Object
+            && !ReferenceEquals(existingSelectionSet.Type, objectType))
+        {
+            ReportSharedRuntimeTypeMismatch(target);
+            return TryCompleteNullContainer(target);
+        }
 
         if (resultSelectionSet is { HasSourceResponseNameMappings: true })
         {
@@ -1975,6 +1983,17 @@ TryCompleteList_MoveNext:
         => abstractType is FusionUnionTypeDefinition unionType
             ? unionType.Types.ContainsName(objectType.Name, allowInaccessibleTypes: true)
             : abstractType.IsAssignableFrom(objectType);
+
+    /// <summary>
+    /// Adds the error for a shared value at <paramref name="target"/> whose sources name
+    /// different runtime types.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void ReportSharedRuntimeTypeMismatch(CompositeResultElement target)
+    {
+        var error = ErrorHelper.SharedRuntimeTypeMismatch(target.CompactPath.ToPath(target.Operation));
+        _store.AddError(_errorHandler.Handle(error));
+    }
 
     /// <summary>
     /// Adds the error for a value at <paramref name="target"/> whose runtime type does not

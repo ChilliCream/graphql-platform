@@ -182,6 +182,12 @@ internal static class ErrorHelper
             .SetPath(path)
             .Build();
 
+    public static IError SharedRuntimeTypeMismatch(Path path)
+        => ErrorBuilder.New()
+            .SetMessage(FusionExecutionResources.ErrorHelper_SharedRuntimeTypeMismatch)
+            .SetPath(path)
+            .Build();
+
     public static OperationResult AuthorizationRejected(
         SelectionDenial denial,
         bool isAttributed,
