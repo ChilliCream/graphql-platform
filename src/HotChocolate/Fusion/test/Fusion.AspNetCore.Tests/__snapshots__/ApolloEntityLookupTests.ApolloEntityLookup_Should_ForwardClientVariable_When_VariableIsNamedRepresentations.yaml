@@ -1,0 +1,295 @@
+title: ApolloEntityLookup_Should_ForwardClientVariable_When_VariableIsNamedRepresentations
+request:
+  document: |
+    query($representations: String!) {
+      products {
+        label(prefix: $representations)
+      }
+    }
+  variables: |
+    {
+      "representations": "Product"
+    }
+response:
+  body: |
+    {
+      "data": {
+        "products": [
+          {
+            "label": "Product 1"
+          },
+          {
+            "label": "Product 2"
+          }
+        ]
+      }
+    }
+sourceSchemas:
+  - name: catalog
+    schema: |
+      schema
+        @link(
+          url: "https://specs.apollo.dev/federation/v2.6"
+          import: ["@key", "@tag", "FieldSet"]
+        ) {
+        query: Query
+      }
+
+      type Query {
+        products: [Product!]!
+        brands: [Brand!]!
+        _service: _Service!
+        _entities(representations: [_Any!]!): [_Entity]!
+      }
+
+      "This type provides a field named sdl: String! which exposes the SDL of the service's schema. This SDL (schema definition language) is a printed version of the service's schema including the annotations of federation directives. This SDL does not include the additions of the federation spec."
+      type _Service {
+        sdl: String!
+      }
+
+      type Brand @key(fields: "id") {
+        id: Int!
+      }
+
+      type Product @key(fields: "id") {
+        id: Int!
+      }
+
+      "Union of all types that key directive applied. This information is needed by the Apollo federation gateway."
+      union _Entity = Brand | Product
+
+      "Defines the possible serialization types for GraphQL scalar values."
+      enum ScalarSerializationType {
+        "The scalar serializes to a string value."
+        STRING
+        "The scalar serializes to a boolean value."
+        BOOLEAN
+        "The scalar serializes to an integer value."
+        INT
+        "The scalar serializes to a floating-point value."
+        FLOAT
+        "The scalar serializes to an object value."
+        OBJECT
+        "The scalar serializes to a list value."
+        LIST
+      }
+
+      "The _Any scalar is used to pass representations of entities from external services into the root _entities field for execution. Validation of the _Any scalar is done by matching the __typename and @external fields defined in the schema."
+      scalar _Any @serializeAs(type: OBJECT)
+
+      "Scalar representing a set of fields."
+      scalar FieldSet @serializeAs(type: STRING)
+
+      "Links definitions within the document to external schemas."
+      directive @link(
+        "Gets imported specification url."
+        url: String!
+        "Gets optional list of imported element names."
+        import: [String!]
+      ) repeatable on SCHEMA
+
+      directive @serializeAs(
+        "The primitive type a scalar is serialized to."
+        type: [ScalarSerializationType!]!
+        "The ECMA-262 regex pattern that the serialized scalar value conforms to."
+        pattern: String
+      ) on SCALAR
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_f652ea9e_1 {
+              products {
+                id
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "products": [
+                    {
+                      "id": 1
+                    },
+                    {
+                      "id": 2
+                    }
+                  ]
+                }
+              }
+  - name: labels
+    schema: |
+      schema
+        @link(
+          url: "https://specs.apollo.dev/federation/v2.6"
+          import: ["@key", "@tag", "FieldSet"]
+        ) {
+        query: Query
+      }
+
+      type Query {
+        _service: _Service!
+        _entities(representations: [_Any!]!): [_Entity]!
+      }
+
+      "This type provides a field named sdl: String! which exposes the SDL of the service's schema. This SDL (schema definition language) is a printed version of the service's schema including the annotations of federation directives. This SDL does not include the additions of the federation spec."
+      type _Service {
+        sdl: String!
+      }
+
+      type Brand @key(fields: "id") {
+        name: String!
+        id: Int!
+      }
+
+      type Product @key(fields: "id") {
+        label(prefix: String!): String!
+        id: Int!
+      }
+
+      "Union of all types that key directive applied. This information is needed by the Apollo federation gateway."
+      union _Entity = Product | Brand
+
+      "Defines the possible serialization types for GraphQL scalar values."
+      enum ScalarSerializationType {
+        "The scalar serializes to a string value."
+        STRING
+        "The scalar serializes to a boolean value."
+        BOOLEAN
+        "The scalar serializes to an integer value."
+        INT
+        "The scalar serializes to a floating-point value."
+        FLOAT
+        "The scalar serializes to an object value."
+        OBJECT
+        "The scalar serializes to a list value."
+        LIST
+      }
+
+      "The _Any scalar is used to pass representations of entities from external services into the root _entities field for execution. Validation of the _Any scalar is done by matching the __typename and @external fields defined in the schema."
+      scalar _Any @serializeAs(type: OBJECT)
+
+      "Scalar representing a set of fields."
+      scalar FieldSet @serializeAs(type: STRING)
+
+      "Links definitions within the document to external schemas."
+      directive @link(
+        "Gets imported specification url."
+        url: String!
+        "Gets optional list of imported element names."
+        import: [String!]
+      ) repeatable on SCHEMA
+
+      directive @serializeAs(
+        "The primitive type a scalar is serialized to."
+        type: [ScalarSerializationType!]!
+        "The ECMA-262 regex pattern that the serialized scalar value conforms to."
+        pattern: String
+      ) on SCALAR
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query($representations_1: [_Any!]!, $representations: String!) {
+              _entities(representations: $representations_1) {
+                ... on Product {
+                  label(prefix: $representations)
+                }
+              }
+            }
+          variables: |
+            {
+              "representations_1": [
+                {
+                  "__typename": "Product",
+                  "id": 1
+                },
+                {
+                  "__typename": "Product",
+                  "id": 2
+                }
+              ],
+              "representations": "Product"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "_entities": [
+                    {
+                      "label": "Product 1"
+                    },
+                    {
+                      "label": "Product 2"
+                    }
+                  ]
+                }
+              }
+operationPlan:
+  id: 710233a97dab29f0a4ff5c439c5053012f2ced6ffcac0284e42675b1c58fb5ef
+  operation:
+    - document: |
+        query($representations: String!) {
+          products {
+            label(prefix: $representations)
+            id @fusion__requirement
+          }
+        }
+      kind: Query
+      id: 08a0b072741328cda0c34bd7a0d6a7e8
+      hash: f652ea9e7215763c60b1daca88bfb1d9
+      shortHash: f652ea9e
+  searchSpace: 1
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: catalog
+      operation:
+        name: Op_f652ea9e_1
+        kind: Query
+        document: |
+          query Op_f652ea9e_1 {
+            products {
+              id
+            }
+          }
+        hash: 6106451a79041d95e69566d6f3df263e6736c048fbca2e8baa382b72d7c7e09d
+        shortHash: 6106451a
+        xxHash: 14421025524886475123
+      resultSelectionSet: >-
+        { products }
+    - id: 2
+      type: ApolloOperation
+      schema: labels
+      operation:
+        name: Op_f652ea9e_2
+        kind: Query
+        document: |
+          query($representations_1: [_Any!]!, $representations: String!) {
+            _entities(representations: $representations_1) {
+              ... on Product {
+                label(prefix: $representations)
+              }
+            }
+          }
+        hash: d204a5e9b32a7f396fd6f2ea6b6f68bfc3d6245ed7cdde8e5e5dd0b03ddc7460
+        shortHash: d204a5e9
+        xxHash: 12658440468211947357
+      entityType: Product
+      resultSelectionSet: >-
+        { label }
+      source: $._entities
+      target: $.products
+      requirements:
+        - name: __fusion_1_id
+          type: Int!
+          path: $.products
+          selectionMap: >-
+            id
+      forwardedVariables:
+        - representations
+      dependencies:
+        - id: 1

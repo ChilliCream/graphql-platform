@@ -59,6 +59,23 @@ public class MessageBusSchedulerSignalTests
     }
 
     [Fact]
+    public async Task WaitUntilAsync_Should_Return_When_ClockPassesWakeTimeBeforeTimerIsArmed()
+    {
+        // arrange
+        var timeProvider = new AdvanceOnFirstTimerTimeProvider(s_baseTime, TimeSpan.FromMinutes(4));
+        using var signal = new MessageBusSchedulerSignal(timeProvider);
+
+        // act
+        var waitTask = signal.WaitUntilAsync(s_baseTime.AddMinutes(3), CancellationToken.None);
+
+        // assert
+        var completed = await Task.WhenAny(
+            waitTask,
+            Task.Delay(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+        Assert.Same(waitTask, completed);
+    }
+
+    [Fact]
     public async Task WaitUntilAsync_Should_CapDelayAtFiveMinutes_When_WakeTimeIsFarInFuture()
     {
         // arrange
@@ -206,5 +223,22 @@ public class MessageBusSchedulerSignalTests
             secondWait.IsCompleted,
             "A notify after an earlier wait completed must not be swallowed by a stale target");
         await secondWait;
+    }
+
+    private sealed class AdvanceOnFirstTimerTimeProvider(DateTimeOffset start, TimeSpan advance)
+        : FakeTimeProvider(start)
+    {
+        private bool _advanced;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            if (!_advanced)
+            {
+                _advanced = true;
+                Advance(advance);
+            }
+
+            return base.CreateTimer(callback, state, dueTime, period);
+        }
     }
 }
