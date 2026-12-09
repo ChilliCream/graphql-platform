@@ -7,7 +7,7 @@ namespace HotChocolate.Fusion.Conformance.HiddenRowConsumer;
 [Trait("Category", "Conformance")]
 public sealed class HiddenRowConsumerTests
 {
-    private const string CatalogSdl =
+    internal const string CatalogSdl =
         """
         extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key", "@inaccessible"])
 
@@ -32,7 +32,7 @@ public sealed class HiddenRowConsumerTests
         }
         """;
 
-    private const string StatsSdl =
+    internal const string StatsSdl =
         """
         extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key", "@external", "@requires"])
 

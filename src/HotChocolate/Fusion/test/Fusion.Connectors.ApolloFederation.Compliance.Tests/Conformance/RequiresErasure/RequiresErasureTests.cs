@@ -7,7 +7,7 @@ namespace HotChocolate.Fusion.Conformance.RequiresErasure;
 [Trait("Category", "Conformance")]
 public sealed class RequiresErasureTests
 {
-    private const string ProductsSdl =
+    internal const string ProductsSdl =
         """
         extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key"])
 
@@ -21,7 +21,7 @@ public sealed class RequiresErasureTests
         }
         """;
 
-    private const string MetricsSdl =
+    internal const string MetricsSdl =
         """
         extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key"])
 
@@ -31,7 +31,7 @@ public sealed class RequiresErasureTests
         }
         """;
 
-    private const string ShippingSdl =
+    internal const string ShippingSdl =
         """
         extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key", "@external", "@requires"])
 
@@ -42,7 +42,7 @@ public sealed class RequiresErasureTests
         }
         """;
 
-    private const string ProductsReply =
+    internal const string ProductsReply =
         """
         {"data":{"products":[{"sku":"A","name":"Amber"},{"sku":"B","name":"Blue"},{"sku":"C","name":"Coral"}]}}
         """;
@@ -115,7 +115,7 @@ public sealed class RequiresErasureTests
     }
 
     // Answers an estimate of twice the weight of each representation.
-    private static string AnswerEstimates(ScriptedRequest request)
+    internal static string AnswerEstimates(ScriptedRequest request)
     {
         using var stream = new MemoryStream();
 
