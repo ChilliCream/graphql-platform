@@ -1,3 +1,4 @@
+using System.Net;
 using System.Runtime.CompilerServices;
 using System.Text;
 using HotChocolate.AspNetCore.Tests.Utilities;
@@ -12,10 +13,12 @@ namespace HotChocolate.AspNetCore;
 public class HttpSubscriptionShutdownTests(TestServerFactory serverFactory) : ServerTestBase(serverFactory)
 {
     [Theory]
-    [InlineData("text/event-stream")]
-    [InlineData("application/graphql-response+jsonl")]
-    [InlineData("application/jsonl")]
-    public async Task Subscription_Should_End_When_ApplicationIsStopping(string accept)
+    [InlineData("text/event-stream", "event: next\ndata: {\"data\":{\"onEvent\":\"first-event\"}}\n\n")]
+    [InlineData("application/graphql-response+jsonl", "{\"data\":{\"onEvent\":\"first-event\"}}\n")]
+    [InlineData("application/jsonl", "{\"data\":{\"onEvent\":\"first-event\"}}\n")]
+    public async Task Subscription_Should_End_When_ApplicationIsStopping(
+        string accept,
+        string expectedFirstMessage)
     {
         // arrange
         var probe = new SubscriptionProbe();
@@ -35,7 +38,7 @@ public class HttpSubscriptionShutdownTests(TestServerFactory serverFactory) : Se
             HttpCompletionOption.ResponseHeadersRead,
             timeout.Token);
         await using var body = await response.Content.ReadAsStreamAsync(timeout.Token);
-        await ReadUntilAsync(body, "first-event", timeout.Token);
+        var received = await ReadUntilAsync(body, expectedFirstMessage, timeout.Token);
 
         // act
         server.Services.GetRequiredService<IHostApplicationLifetime>().StopApplication();
@@ -49,9 +52,38 @@ public class HttpSubscriptionShutdownTests(TestServerFactory serverFactory) : Se
         var remainder = await ReadToEndAsync(body, stopTimeout.Token);
         await probe.SourceStreamCompleted.Task.WaitAsync(stopTimeout.Token);
 
-        // the stream is cut like a dropped connection (as the WebSocket transport does) and
-        // is not completed, so that clients resubscribe instead of considering it finished.
-        Assert.DoesNotContain("event: complete", remainder, StringComparison.Ordinal);
+        Assert.Equal(expectedFirstMessage, received);
+        Assert.Equal(string.Empty, remainder);
+    }
+
+    [Theory]
+    [InlineData("text/event-stream")]
+    [InlineData("application/graphql-response+jsonl")]
+    [InlineData("application/jsonl")]
+    public async Task Subscription_Should_EndGracefully_When_ApplicationIsAlreadyStopping(string accept)
+    {
+        // arrange
+        var probe = new SubscriptionProbe();
+        using var server = CreateServer(probe);
+        var client = server.CreateClient();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+
+        server.Services.GetRequiredService<IHostApplicationLifetime>().StopApplication();
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/graphql");
+        request.Content = new StringContent(
+            """{"query":"subscription { onEvent }"}""",
+            Encoding.UTF8,
+            "application/json");
+        request.Headers.Add("Accept", accept);
+
+        // act
+        using var response = await client.SendAsync(request, timeout.Token);
+        var body = await response.Content.ReadAsStringAsync(timeout.Token);
+
+        // assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(string.Empty, body);
     }
 
     [Fact]
@@ -80,7 +112,7 @@ public class HttpSubscriptionShutdownTests(TestServerFactory serverFactory) : Se
         Assert.Equal("""{"data":{"gated":"open"}}""", result);
     }
 
-    private static async Task ReadUntilAsync(
+    private static async Task<string> ReadUntilAsync(
         Stream stream,
         string expected,
         CancellationToken cancellationToken)
@@ -99,6 +131,8 @@ public class HttpSubscriptionShutdownTests(TestServerFactory serverFactory) : Se
 
             text.Append(Encoding.UTF8.GetString(buffer, 0, read));
         }
+
+        return text.ToString();
     }
 
     private static async Task<string> ReadToEndAsync(

@@ -406,12 +406,19 @@ public sealed class ExecutorSession
             context.RequestAborted,
             applicationStopping);
 
-        await _responseFormatter.FormatAsync(
-            context.Response,
-            result,
-            acceptMediaTypes,
-            statusCode,
-            cts.Token);
+        try
+        {
+            await _responseFormatter.FormatAsync(
+                context.Response,
+                result,
+                acceptMediaTypes,
+                statusCode,
+                cts.Token);
+        }
+        catch (OperationCanceledException) when (applicationStopping.IsCancellationRequested)
+        {
+            // Stop gracefully when the application is shutting down.
+        }
     }
 
     public async Task WriteSchemaAsync(
