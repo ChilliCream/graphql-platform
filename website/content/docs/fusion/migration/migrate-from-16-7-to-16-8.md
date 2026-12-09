@@ -1,6 +1,6 @@
 ---
 title: Migrate Hot Chocolate Fusion from 16.7 to 16.8
-description: "Migration guide for Hot Chocolate Fusion v16.7 to v16.8: review code that assumes non-empty selection sets, now that the gateway accepts empty selection sets by default, and fix source schemas with directives that reference themselves indirectly, or whose merged schema breaks GraphQL type system rules, both of which composition now rejects."
+description: "Migration guide for Hot Chocolate Fusion v16.7 to v16.8: review code that assumes non-empty selection sets, now that the gateway accepts empty selection sets by default, fix source schemas with directives that reference themselves indirectly, or whose merged schema breaks GraphQL type system rules, both of which composition now rejects, and note that composition no longer copies `@authorize` or `ApplyPolicy` into the composed schema."
 ---
 
 Update every Hot Chocolate Fusion package in the application to version 16.8 before applying these changes.
@@ -72,3 +72,17 @@ In the composed schema: The default value of input field 'Filter.limit' is not c
 ```
 
 Change the source schemas so that the merged types, default values, and deprecations agree: here, remove the default value from source schema A, or make `limit` nullable in source schema B.
+
+## `@authorize` is no longer part of the composed schema
+
+Composition no longer copies the `@authorize` directive, its uses, or the `ApplyPolicy` enum from source schemas into the composed schema. In 16.7, composition merged them into the gateway schema, where the gateway did not enforce them. Hot Chocolate source schemas still apply and enforce `@authorize` as before; only the composed schema changes.
+
+The first configuration that a 16.8 CLI composes and validates against a stage composed by 16.7 reports a schema change:
+
+```text
+Type system member ApplyPolicy was removed.
+```
+
+Clients that do not reference `ApplyPolicy` or `@authorize`, for example through introspection or generated code, are not affected. Check that this is the only change validation reports before publishing. After the first configuration composed by 16.8 is published to a stage, later validations against that stage no longer report it.
+
+To express authorization requirements that the gateway enforces, use the `@authenticated`, `@requiresScopes`, and `@policy` directives in source schemas. Composition merges them into `@fusion__policy` in the composed schema. [Building Trust into Fusion](https://chillicream.com/blog/2026-12-09-building-trust-into-fusion) introduces these directives.
