@@ -166,7 +166,7 @@ public class OffsetPaginationTests : TestBase
             .AddQueryType(x =>
             {
                 x.Name("Query");
-                x.Field("other").UseOffsetPaging<ObjectType<Foo>>().Resolve<OtherSource>(_ => new OtherSource());
+                x.Field("other").UseOffsetPaging<ObjectType<Foo>>().Resolve(_ => new OtherSource());
             })
             .AddOffsetPagingProvider<OtherPagingProvider>()
             .AddElasticSearchPagingProviders()
