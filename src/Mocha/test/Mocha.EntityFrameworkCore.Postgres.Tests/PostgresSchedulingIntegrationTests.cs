@@ -300,20 +300,26 @@ public sealed class PostgresSchedulingIntegrationTests(PostgresFixture fixture) 
     }
 
     [Fact]
-    public async Task Scheduler_Should_RetryMessage_When_MessageTypeIsUnknown()
+    public async Task Scheduler_Should_DeliverMessage_When_MessageTypeIsNotRegistered()
     {
         // arrange
         var recorder = new MessageRecorder();
         await using var env = await CreateBusWithSchedulingAsync(recorder);
 
-        // The row mimics a message written by a newer instance whose type this host does not know.
-        var id = await MessageRows.InsertScheduledAsync(
+        var runtime = env.Provider.GetRequiredService<IMessagingRuntime>();
+        var testEventType = runtime.GetMessageType(typeof(TestEvent));
+
+        // The row mimics a message written before a restart, whose type this host has not registered yet.
+        await MessageRows.InsertScheduledAsync(
             env.ConnectionString,
             new MessageEnvelope
             {
                 MessageId = Guid.NewGuid().ToString(),
-                MessageType = "urn:message:Mocha.Tests:UnknownEvent",
-                DestinationAddress = "memory://localhost/q/unknown"
+                MessageType = "urn:message:Mocha.Tests:UnregisteredEvent",
+                EnclosedMessageTypes = [testEventType.Identity],
+                ContentType = MessageContentType.Json.Value,
+                DestinationAddress = runtime.GetPublishEndpoint(testEventType).Address!.ToString(),
+                Body = JsonSerializer.SerializeToUtf8Bytes(new TestEvent { Payload = "unregistered" })
             },
             TestContext.Current.CancellationToken);
 
@@ -321,12 +327,9 @@ public sealed class PostgresSchedulingIntegrationTests(PostgresFixture fixture) 
         env.Provider.GetRequiredService<ISchedulerSignal>().Notify(DateTimeOffset.UtcNow);
 
         // assert
-        var timesSent = await MessageRows.WaitForScheduledRetryAsync(
-            env.ConnectionString,
-            id,
-            s_timeout,
-            TestContext.Current.CancellationToken);
-        Assert.True(timesSent is >= 2, $"Expected a retried row, but times_sent was {timesSent?.ToString() ?? "missing"}.");
+        Assert.True(await recorder.WaitAsync(s_timeout), "Handler should have received the scheduled message");
+        var received = Assert.Single(recorder.Messages.OfType<TestEvent>());
+        Assert.Equal("unregistered", received.Payload);
     }
 
     [Fact]
