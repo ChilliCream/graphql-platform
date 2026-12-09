@@ -24,7 +24,17 @@
         "account": null
       }
     ]
-  }
+  },
+  "errors": [
+    {
+      "message": "The source schema returned an object whose type is not part of the schema.",
+      "path": [
+        "rows",
+        2,
+        "account"
+      ]
+    }
+  ]
 }
 ```
 
@@ -79,6 +89,16 @@
         "account": null
       }
     ]
-  }
+  },
+  "errors": [
+    {
+      "message": "The source schema returned an object whose type is not part of the schema.",
+      "path": [
+        "rows",
+        2,
+        "account"
+      ]
+    }
+  ]
 }
 ```

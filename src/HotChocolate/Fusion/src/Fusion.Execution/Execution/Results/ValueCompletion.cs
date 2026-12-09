@@ -527,7 +527,7 @@ internal sealed class ValueCompletion
         Visit(resultData, isPublic: true);
         _store.Result.CompleteNullMarkerFinalization();
 
-        static void Visit(CompositeResultElement current, bool isPublic)
+        void Visit(CompositeResultElement current, bool isPublic)
         {
             if (!isPublic || current.IsNullOrInvalidated || current.IsNullMarker)
             {
@@ -541,7 +541,18 @@ internal sealed class ValueCompletion
                         && current.Type?.NamedType().IsAbstractType() == true
                         && current.SelectionSet?.Type is IInaccessibleProvider { IsInaccessible: true })
                     {
-                        SetNullMarker(current);
+                        _store.AddError(
+                            _errorHandler.Handle(ErrorHelper.InaccessibleRuntimeType(current.Path)));
+
+                        if (_propagateNullValues)
+                        {
+                            SetNullMarker(current);
+                        }
+                        else
+                        {
+                            current.SetNullMarker();
+                        }
+
                         return;
                     }
 

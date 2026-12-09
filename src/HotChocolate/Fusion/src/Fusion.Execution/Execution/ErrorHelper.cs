@@ -197,6 +197,12 @@ internal static class ErrorHelper
             .SetPath(path)
             .Build();
 
+    public static IError InaccessibleRuntimeType(Path path)
+        => ErrorBuilder.New()
+            .SetMessage(FusionExecutionResources.ErrorHelper_InaccessibleRuntimeType)
+            .SetPath(path)
+            .Build();
+
     public static OperationResult AuthorizationRejected(
         SelectionDenial denial,
         bool isAttributed,

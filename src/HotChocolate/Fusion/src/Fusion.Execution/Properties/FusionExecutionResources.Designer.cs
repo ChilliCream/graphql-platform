@@ -494,5 +494,11 @@ namespace HotChocolate.Fusion.Properties {
                 return ResourceManager.GetString("LookupEntityQueryRewriter_RepresentationsVariableMissing", resourceCulture);
             }
         }
+
+        internal static string ErrorHelper_InaccessibleRuntimeType {
+            get {
+                return ResourceManager.GetString("ErrorHelper_InaccessibleRuntimeType", resourceCulture);
+            }
+        }
     }
 }

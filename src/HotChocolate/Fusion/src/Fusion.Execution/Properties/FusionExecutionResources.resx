@@ -243,4 +243,7 @@
   <data name="LookupEntityQueryRewriter_RepresentationsVariableMissing" xml:space="preserve">
     <value>The Apollo entities operation does not read its representations from a variable.</value>
   </data>
+  <data name="ErrorHelper_InaccessibleRuntimeType" xml:space="preserve">
+    <value>The source schema returned an object whose type is not part of the schema.</value>
+  </data>
 </root>
