@@ -19,7 +19,6 @@ namespace HotChocolate.Fusion.Execution.Results;
 
 internal sealed partial class FetchResultStore
 {
-    private const string RepresentationsVariableName = "representations";
     private const string TypeNameFieldName = "__typename";
     private const int MaxRowShapeLength = 16;
     private const int MaxRowShapePrefixLength = 128;
@@ -127,7 +126,8 @@ internal sealed partial class FetchResultStore
         IReadOnlyList<ObjectFieldNode> requestVariables,
         ReadOnlySpan<OperationRequirement> requiredData,
         ImmutableArray<RepresentationShapeNode> requiredShape,
-        string entityTypeName)
+        string entityTypeName,
+        string representationsVariableName)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(selectionSet);
@@ -152,6 +152,7 @@ internal sealed partial class FetchResultStore
                 requestVariables,
                 requiredShape,
                 entityTypeName,
+                representationsVariableName,
                 contextValues: []);
         }
     }
@@ -165,7 +166,8 @@ internal sealed partial class FetchResultStore
         IReadOnlyList<ObjectFieldNode> requestVariables,
         ReadOnlySpan<OperationRequirement> requiredData,
         ImmutableArray<RepresentationShapeNode> requiredShape,
-        string entityTypeName)
+        string entityTypeName,
+        string representationsVariableName)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(requestVariables);
@@ -189,6 +191,7 @@ internal sealed partial class FetchResultStore
                 requestVariables,
                 requiredShape,
                 entityTypeName,
+                representationsVariableName,
                 contextValues: []);
         }
     }
@@ -206,6 +209,7 @@ internal sealed partial class FetchResultStore
         ReadOnlySpan<OperationRequirement> requiredData,
         ImmutableArray<RepresentationShapeNode> requiredShape,
         string entityTypeName,
+        string representationsVariableName,
         EntityReuseCandidateList candidates,
         out int reusedCount)
     {
@@ -258,6 +262,7 @@ internal sealed partial class FetchResultStore
                 requestVariables,
                 requiredShape,
                 entityTypeName,
+                representationsVariableName,
                 contextValues: [],
                 producers[..producerCount],
                 candidates.ResponseNames,
@@ -271,7 +276,8 @@ internal sealed partial class FetchResultStore
         IReadOnlyList<ObjectFieldNode> requestVariables,
         ReadOnlySpan<OperationRequirement> requiredData,
         ImmutableArray<RepresentationShapeNode> requiredShape,
-        string entityTypeName)
+        string entityTypeName,
+        string representationsVariableName)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(importedKeys);
@@ -298,6 +304,7 @@ internal sealed partial class FetchResultStore
                 requiredData,
                 requiredShape,
                 entityTypeName,
+                representationsVariableName,
                 contextValues: []);
         }
     }
@@ -308,6 +315,7 @@ internal sealed partial class FetchResultStore
         ReadOnlySpan<OperationRequirement> requiredData,
         ImmutableArray<RepresentationShapeNode> requiredShape,
         string entityTypeName,
+        string representationsVariableName,
         ReadOnlySpan<ContextVariableValue> contextValues)
     {
         Span<(long Start, long Length)> requirementSlices = requiredData.Length <= 32
@@ -319,7 +327,8 @@ internal sealed partial class FetchResultStore
         var resultPaths = s_entityResultPathPool.Rent(importedEntries.Length);
         var additionalPaths = new AdditionalPathAccumulator(importedEntries.Length);
         var completed = false;
-        var variableStartPosition = StartRepresentationVariableValueUnsafe();
+        var variableStartPosition =
+            StartRepresentationVariableValueUnsafe(representationsVariableName);
         var nextIndex = 0;
 
         dedupTable.Initialize(importedEntries.Length);
@@ -394,12 +403,14 @@ internal sealed partial class FetchResultStore
         IReadOnlyList<ObjectFieldNode> requestVariables,
         ImmutableArray<RepresentationShapeNode> requiredShape,
         string entityTypeName,
+        string representationsVariableName,
         ReadOnlySpan<ContextVariableValue> contextValues)
         => BuildRepresentationValueUnsafe(
             elements,
             requestVariables,
             requiredShape,
             entityTypeName,
+            representationsVariableName,
             contextValues,
             producers: [],
             reusedResponseNames: [],
@@ -412,6 +423,7 @@ internal sealed partial class FetchResultStore
         IReadOnlyList<ObjectFieldNode> requestVariables,
         ImmutableArray<RepresentationShapeNode> requiredShape,
         string entityTypeName,
+        string representationsVariableName,
         ReadOnlySpan<ContextVariableValue> contextValues,
         ReadOnlySpan<CompositeResultElement> producers,
         ReadOnlySpan<string> reusedResponseNames,
@@ -424,7 +436,8 @@ internal sealed partial class FetchResultStore
         var resultPaths = s_entityResultPathPool.Rent(elements.Length);
         var additionalPaths = new AdditionalPathAccumulator(elements.Length);
         var completed = false;
-        var variableStartPosition = StartRepresentationVariableValueUnsafe();
+        var variableStartPosition =
+            StartRepresentationVariableValueUnsafe(representationsVariableName);
         var nextIndex = 0;
         var hasLeafShape = IsLeafShape(requiredShape);
         TargetCursorPathSource? targetPathSource = null;
@@ -764,12 +777,12 @@ internal sealed partial class FetchResultStore
         }
     }
 
-    private int StartRepresentationVariableValueUnsafe()
+    private int StartRepresentationVariableValueUnsafe(string representationsVariableName)
     {
         _jsonWriter.Reset(GetVariableWriter());
         var startPosition = _variableWriter.Position;
         _jsonWriter.WriteStartObject();
-        _jsonWriter.WritePropertyName(RepresentationsVariableName);
+        _jsonWriter.WritePropertyName(representationsVariableName);
         _jsonWriter.WriteStartArray();
         return startPosition;
     }
@@ -2010,7 +2023,7 @@ internal sealed partial class FetchResultStore
         }
 
         return errorTrie is null
-            || AddRepresentationErrorsUnsafe(resultData, errorTrie, resultPaths);
+            || AddRepresentationErrorsUnsafe(resultData, errorTrie, resultPaths, resultSelectionSet);
     }
 
     private bool CompleteRepresentationErrorTargetsUnsafe(
@@ -2054,7 +2067,8 @@ internal sealed partial class FetchResultStore
     private bool AddRepresentationErrorsUnsafe(
         CompositeResultElement resultData,
         ErrorTrie errorTrie,
-        ReadOnlySpan<EntityResultPath> resultPaths)
+        ReadOnlySpan<EntityResultPath> resultPaths,
+        ResultSelectionSet resultSelectionSet)
     {
         if (resultPaths.IsEmpty)
         {
@@ -2066,18 +2080,29 @@ internal sealed partial class FetchResultStore
         {
             for (var i = 0; i < resultPaths.Length; i++)
             {
-                if (!AddRepresentationErrorUnsafe(resultData, rootError, resultPaths[i], null, null))
+                if (!SaveRepresentationErrorUnsafe(
+                        resultData,
+                        resultPaths[i].Path,
+                        resultPaths[i].AdditionalPaths.AsSpan(),
+                        rootError,
+                        resultSelectionSet))
                 {
                     return false;
                 }
             }
+
+            return true;
         }
 
         foreach (var (segment, childTrie) in errorTrie)
         {
             if (segment is int index && (uint)index < (uint)resultPaths.Length)
             {
-                if (!AddRepresentationErrorUnsafe(resultData, null, resultPaths[index], null, childTrie))
+                if (!AddRepresentationEntryErrorsUnsafe(
+                        resultData,
+                        resultPaths[index],
+                        childTrie,
+                        resultSelectionSet))
                 {
                     return false;
                 }
@@ -2092,7 +2117,7 @@ internal sealed partial class FetchResultStore
 
             for (var i = 0; i < resultPaths.Length; i++)
             {
-                if (!AddRepresentationErrorUnsafe(resultData, null, resultPaths[i], segment, childTrie))
+                if (!AddRepresentationErrorUnsafe(resultData, resultPaths[i], segment, childTrie))
                 {
                     return false;
                 }
@@ -2116,33 +2141,25 @@ internal sealed partial class FetchResultStore
         }
     }
 
-    private bool AddRepresentationErrorUnsafe(
+    private bool AddRepresentationEntryErrorsUnsafe(
         CompositeResultElement resultData,
-        IError? error,
         EntityResultPath resultPath,
-        object? segment,
-        ErrorTrie? suffixTrie)
+        ErrorTrie entryTrie,
+        ResultSelectionSet resultSelectionSet)
     {
-        var path = resultPath.Path.ToPath(resultData.Operation);
-        if (segment is not null)
+        if (entryTrie.Error is { } entryError)
         {
-            path = AppendPathSegment(path, segment);
+            return SaveRepresentationErrorUnsafe(
+                resultData,
+                resultPath.Path,
+                resultPath.AdditionalPaths.AsSpan(),
+                entryError,
+                resultSelectionSet);
         }
 
-        if (!AddRepresentationErrorUnsafe(error, suffixTrie, path))
+        foreach (var (segment, childTrie) in entryTrie)
         {
-            return false;
-        }
-
-        foreach (var additionalPath in resultPath.AdditionalPaths)
-        {
-            path = additionalPath.ToPath(resultData.Operation);
-            if (segment is not null)
-            {
-                path = AppendPathSegment(path, segment);
-            }
-
-            if (!AddRepresentationErrorUnsafe(error, suffixTrie, path))
+            if (!AddRepresentationErrorUnsafe(resultData, resultPath, segment, childTrie))
             {
                 return false;
             }
@@ -2151,18 +2168,34 @@ internal sealed partial class FetchResultStore
         return true;
     }
 
-    private bool AddRepresentationErrorUnsafe(IError? error, ErrorTrie? errorTrie, Path path)
+    private bool AddRepresentationErrorUnsafe(
+        CompositeResultElement resultData,
+        EntityResultPath resultPath,
+        object segment,
+        ErrorTrie suffixTrie)
     {
-        if (error is not null && !_valueCompletion.BuildErrorResult(path, error))
+        var path = AppendPathSegment(resultPath.Path.ToPath(resultData.Operation), segment);
+
+        if (!AddRepresentationErrorUnsafe(suffixTrie, path))
         {
             return false;
         }
 
-        if (errorTrie is null)
+        foreach (var additionalPath in resultPath.AdditionalPaths)
         {
-            return true;
+            path = AppendPathSegment(additionalPath.ToPath(resultData.Operation), segment);
+
+            if (!AddRepresentationErrorUnsafe(suffixTrie, path))
+            {
+                return false;
+            }
         }
 
+        return true;
+    }
+
+    private bool AddRepresentationErrorUnsafe(ErrorTrie errorTrie, Path path)
+    {
         if (errorTrie.Error is { } trieError
             && !_valueCompletion.BuildErrorResult(path, trieError))
         {
@@ -2171,7 +2204,7 @@ internal sealed partial class FetchResultStore
 
         foreach (var (segment, childTrie) in errorTrie)
         {
-            if (!AddRepresentationErrorUnsafe(null, childTrie, AppendPathSegment(path, segment)))
+            if (!AddRepresentationErrorUnsafe(childTrie, AppendPathSegment(path, segment)))
             {
                 return false;
             }

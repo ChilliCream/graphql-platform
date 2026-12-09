@@ -3,8 +3,9 @@
   <Import Project="$([MSBuild]::GetPathOfFileAbove('Nullable.props', '$(MSBuildThisFileDirectory)..\'))" />
 
   <PropertyGroup>
-    <TargetFrameworks>$(AnalyzerTargetFramework)</TargetFrameworks>
     <TargetFramework>$(AnalyzerTargetFramework)</TargetFramework>
+    <!-- Clears the inherited TargetFrameworks list so the project is single-target. -->
+    <TargetFrameworks />
     <IncludeBuildOutput>false</IncludeBuildOutput> <!-- Do not include the generator as a lib dependency -->
     <IncludeSymbols>false</IncludeSymbols>
     <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>

@@ -698,19 +698,6 @@ fragment AfterStageCondition on AfterStageCondition {
   }
 }
 
-fragment MockSchemaNonUniqueNameError on MockSchemaNonUniqueNameError {
-  __typename
-  message
-  name
-  ...Error
-}
-
-fragment MockSchemaNotFoundError on MockSchemaNotFoundError {
-  __typename
-  message
-  ...Error
-}
-
 fragment PersonalAccessTokenNotFoundError on PersonalAccessTokenNotFoundError {
   __typename
   message

@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 #if !NET10_0_OR_GREATER
 using System.Collections.Immutable;
 #endif
@@ -13,7 +14,8 @@ public sealed partial class OperationPlanner
     private (PlanNode Node, SelectionSet First) CreateQueryPlanBase(
         OperationDefinitionNode operationDefinition,
         string shortHash,
-        ISelectionSetIndex index)
+        ISelectionSetIndex index,
+        FrozenSet<uint> reservedRequirementIds)
     {
         var selectionSet = new SelectionSet(
             index.GetId(operationDefinition.SelectionSet),
@@ -60,7 +62,8 @@ public sealed partial class OperationPlanner
             SelectionSetIndex = result.SelectionSetIndex,
             Backlog = backlog,
             RemainingCost = remainingCost,
-            OperationStepCount = 0
+            OperationStepCount = 0,
+            ReservedRequirementIds = reservedRequirementIds
         };
 
         return (node, selectionSet);
@@ -69,7 +72,8 @@ public sealed partial class OperationPlanner
     private (PlanNode Node, SelectionSet First) CreateMutationPlanBase(
         OperationDefinitionNode operationDefinition,
         string shortHash,
-        ISelectionSetIndex index)
+        ISelectionSetIndex index,
+        FrozenSet<uint> reservedRequirementIds)
     {
         // For mutations, we slice the root selection set into individual root selections,
         // so that we can plan each root selection separately. This aligns with the
@@ -136,7 +140,8 @@ public sealed partial class OperationPlanner
             SelectionSetIndex = indexBuilder,
             Backlog = backlog,
             RemainingCost = remainingCost,
-            OperationStepCount = 0
+            OperationStepCount = 0,
+            ReservedRequirementIds = reservedRequirementIds
         };
 
         return (node, firstSelectionSet);
@@ -145,7 +150,8 @@ public sealed partial class OperationPlanner
     private (PlanNode Node, SelectionSet First) CreateSubscriptionPlanBase(
         OperationDefinitionNode operationDefinition,
         string shortHash,
-        ISelectionSetIndex index)
+        ISelectionSetIndex index,
+        FrozenSet<uint> reservedRequirementIds)
     {
         var selectionSet = new SelectionSet(
             index.GetId(operationDefinition.SelectionSet),
@@ -175,7 +181,8 @@ public sealed partial class OperationPlanner
             SelectionSetIndex = index,
             Backlog = backlog,
             RemainingCost = remainingCost,
-            OperationStepCount = 0
+            OperationStepCount = 0,
+            ReservedRequirementIds = reservedRequirementIds
         };
 
         return (node, selectionSet);
