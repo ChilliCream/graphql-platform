@@ -1382,7 +1382,7 @@ internal sealed class ValueCompletion
             {
                 ReportInvalidSourceValue(targetElement, elementType);
 
-                if (isNonNull)
+                if (isNonNull && _propagateNullValues)
                 {
                     return TryCompleteNullContainer(target);
                 }
@@ -1481,6 +1481,25 @@ TryCompleteList_MoveNext:
         }
 
         return !propagateItemNull || TryCompleteNullContainer(target);
+    }
+
+    /// <summary>
+    /// Completes a target whose source value was reported as invalid with <c>null</c>, or
+    /// propagates the null when the position is non-null.
+    /// </summary>
+    /// <returns>
+    /// <c>true</c>, if the execution can continue.
+    /// <c>false</c>, if the null must propagate to the parent.
+    /// </returns>
+    private bool CompleteInvalidTarget(CompositeResultElement target)
+    {
+        if (_propagateNullValues)
+        {
+            return TryCompleteNullContainer(target);
+        }
+
+        target.SetNullValue();
+        return true;
     }
 
     private static bool TryCompleteNullContainer(CompositeResultElement target)
@@ -1753,7 +1772,7 @@ TryCompleteList_MoveNext:
             && !ReferenceEquals(existingSelectionSet.Type, objectType))
         {
             ReportSharedRuntimeTypeMismatch(target);
-            return TryCompleteNullContainer(target);
+            return CompleteInvalidTarget(target);
         }
 
         if (resultSelectionSet is { HasSourceResponseNameMappings: true })
@@ -2005,7 +2024,7 @@ TryCompleteList_MoveNext:
         if (!TryGetType(selection.NamedType, source.Element, isOpaque, out var objectType))
         {
             ReportRuntimeTypeNotResolved(target, selection.NamedType);
-            return TryCompleteNullContainer(target);
+            return CompleteInvalidTarget(target);
         }
 
         if (!selection.IsInternal
