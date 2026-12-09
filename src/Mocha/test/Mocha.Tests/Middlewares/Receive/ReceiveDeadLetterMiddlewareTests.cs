@@ -742,12 +742,14 @@ public sealed class ReceiveDeadLetterMiddlewareTests : ReceiveMiddlewareTestBase
     private sealed class StubTransportOptions : IReadOnlyTransportOptions
     {
         public MessageContentType? DefaultContentType => null;
+        public MessagingRuntimeMode? RuntimeMode => null;
         public IReadOnlyTransportCircuitBreakerOptions CircuitBreaker => null!;
     }
 
     private sealed class StubMessagingOptions : IReadOnlyMessagingOptions
     {
         public MessageContentType DefaultContentType => new("application/json");
+        public MessagingRuntimeMode RuntimeMode => MessagingRuntimeMode.DispatchAndReceive;
         public bool IsAotCompatible => false;
     }
 
