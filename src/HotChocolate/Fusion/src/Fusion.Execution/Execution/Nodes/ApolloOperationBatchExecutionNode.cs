@@ -171,7 +171,7 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
         }
 
         var representation = CreateRepresentationVariableValue(context, operation, lookup, out var reusedCount);
-        ReportWithheldEntities(context, operation, representation);
+        ReportWithheldEntities(context, operation, representation.WithheldPaths);
 
         if (representation.IsEmpty)
         {
@@ -514,7 +514,12 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
                     context.GetEntityReuseCandidates(operation.Id) is null,
                     "A lookup that reads a context must not have entity reuse candidates.");
 
-                var groups = CreateContextRepresentationVariableValues(context, operation, lookup);
+                var groups = CreateContextRepresentationVariableValues(
+                    context,
+                    operation,
+                    lookup,
+                    out var withheldPaths);
+                ReportWithheldEntities(context, operation, withheldPaths);
 
                 if (groups.IsEmpty)
                 {
@@ -537,7 +542,7 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
             }
 
             var representation = CreateRepresentationVariableValue(context, operation, lookup, out var reusedCount);
-            ReportWithheldEntities(context, operation, representation);
+            ReportWithheldEntities(context, operation, representation.WithheldPaths);
 
             if (representation.IsEmpty)
             {
@@ -773,21 +778,22 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
     private static void ReportWithheldEntities(
         OperationPlanContext context,
         OperationDefinition operation,
-        RepresentationValue representation)
+        ImmutableArray<CompactPath> withheldPaths)
     {
-        if (!representation.WithheldPaths.IsEmpty)
+        if (!withheldPaths.IsEmpty)
         {
             context.AddErrors(
                 ErrorHelper.RequirementNotAvailable(),
                 operation.ResultSelectionSet,
-                representation.WithheldPaths.AsSpan());
+                withheldPaths.AsSpan());
         }
     }
 
     private static ImmutableArray<RepresentationValue> CreateContextRepresentationVariableValues(
         OperationPlanContext context,
         OperationDefinition operation,
-        ApolloEntityLookup lookup)
+        ApolloEntityLookup lookup,
+        out ImmutableArray<CompactPath> withheldPaths)
     {
         switch (operation)
         {
@@ -798,7 +804,8 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
                     single.Requirements,
                     lookup.RepresentationShape,
                     lookup.EntityTypeName,
-                    lookup.RepresentationsVariableName);
+                    lookup.RepresentationsVariableName,
+                    out withheldPaths);
 
             case BatchOperationDefinition batch:
                 return context.CreateRepresentationVariableValues(
@@ -807,7 +814,8 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
                     batch.Requirements,
                     lookup.RepresentationShape,
                     lookup.EntityTypeName,
-                    lookup.RepresentationsVariableName);
+                    lookup.RepresentationsVariableName,
+                    out withheldPaths);
 
             default:
                 throw ThrowHelper.UnknownOperationDefinition(operation.GetType());

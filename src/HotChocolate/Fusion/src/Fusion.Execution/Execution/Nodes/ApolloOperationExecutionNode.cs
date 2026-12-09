@@ -211,7 +211,15 @@ public sealed class ApolloOperationExecutionNode : ExecutionNode
     {
         if (_hasContextRequirements)
         {
-            var contextGroups = CreateContextGroups(context);
+            var contextGroups = CreateContextGroups(context, out var withheldPaths);
+
+            if (!withheldPaths.IsEmpty)
+            {
+                context.AddErrors(
+                    ErrorHelper.RequirementNotAvailable(),
+                    _resultSelectionSet,
+                    withheldPaths.AsSpan());
+            }
 
             if (contextGroups.IsEmpty)
             {
@@ -396,7 +404,9 @@ public sealed class ApolloOperationExecutionNode : ExecutionNode
     /// <summary>
     /// Creates one representation per distinct combination of context values of the entities.
     /// </summary>
-    private ImmutableArray<RepresentationValue> CreateContextGroups(OperationPlanContext context)
+    private ImmutableArray<RepresentationValue> CreateContextGroups(
+        OperationPlanContext context,
+        out ImmutableArray<CompactPath> withheldPaths)
     {
         // A lookup that reads a context is never reused, so the planner assigns it no candidates.
         Debug.Assert(
@@ -409,7 +419,8 @@ public sealed class ApolloOperationExecutionNode : ExecutionNode
             _requirements,
             _lookup.RepresentationShape,
             _lookup.EntityTypeName,
-            _lookup.RepresentationsVariableName);
+            _lookup.RepresentationsVariableName,
+            out withheldPaths);
     }
 
     /// <summary>

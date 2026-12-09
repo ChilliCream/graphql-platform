@@ -29,9 +29,38 @@ internal sealed partial class FetchResultStore
         ImmutableArray<RepresentationShapeNode> requiredShape,
         string entityTypeName,
         string representationsVariableName)
+        => CreateRepresentationVariableValues(
+            selectionSets,
+            requestVariables,
+            requiredData,
+            requiredShape,
+            entityTypeName,
+            representationsVariableName,
+            out _);
+
+    /// <summary>
+    /// Creates the representations variables of an entity lookup whose requirements read from
+    /// contexts. The entities are grouped by equal context values, and every group gets its own
+    /// variables with the representations of its entities and its context variable values.
+    /// <c>withheldPaths</c> holds the result paths of the entities that no group contains because
+    /// a context value they require is not available.
+    /// </summary>
+    /// <returns>
+    /// One representation value per group, in the order the groups first occur.
+    /// </returns>
+    internal ImmutableArray<RepresentationValue> CreateRepresentationVariableValues(
+        ReadOnlySpan<SelectionPath> selectionSets,
+        IReadOnlyList<ObjectFieldNode> requestVariables,
+        ReadOnlySpan<OperationRequirement> requiredData,
+        ImmutableArray<RepresentationShapeNode> requiredShape,
+        string entityTypeName,
+        string representationsVariableName,
+        out ImmutableArray<CompactPath> withheldPaths)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(requestVariables);
+
+        withheldPaths = [];
 
         if (requiredData.Length == 0 || selectionSets.IsEmpty)
         {
@@ -56,9 +85,24 @@ internal sealed partial class FetchResultStore
 
             try
             {
+                List<CompactPath>? withheld = null;
+                HashSet<int>? withheldCursors = null;
+
                 for (var i = 0; i < count; i++)
                 {
-                    groupOfElement[i] = groups.AddElement(_schema, elements[i], requiredData, resolvers);
+                    var groupIndex = groups.AddElement(_schema, elements[i], requiredData, resolvers);
+                    groupOfElement[i] = groupIndex;
+
+                    // An entity that several targets select is reported once.
+                    if (groupIndex < 0 && (withheldCursors ??= []).Add(elements[i].Cursor.Value))
+                    {
+                        (withheld ??= []).Add(elements[i].CompactPath);
+                    }
+                }
+
+                if (withheld is not null)
+                {
+                    withheldPaths = [.. withheld];
                 }
 
                 ScatterByGroup(
