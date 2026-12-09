@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
 using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Language;
 
@@ -20,6 +21,7 @@ internal sealed class ExecutionState
     private readonly ConcurrentQueue<ExecutionNodeResult> _completedResults = new();
     private readonly ConcurrentQueue<PendingMerge> _pendingMerges = new();
     private Dictionary<int, Exception?>? _mergeFailures;
+    private ExceptionDispatchInfo? _failure;
     private ulong[] _failedOrSkippedBitset = [];
 
     private bool _collectTelemetry;
@@ -158,6 +160,7 @@ internal sealed class ExecutionState
 
         ClearPendingMerges();
         _mergeFailures?.Clear();
+        _failure = null;
         _activeNodes = 0;
         _processingCompletedEarly = false;
 
@@ -223,14 +226,28 @@ internal sealed class ExecutionState
         catch (Exception exception)
         {
             MarkMergeFailed(merge.Node.Id, exception);
-            context.DiagnosticEvents.SourceSchemaStoreError(
-                context,
-                merge.Node,
-                merge.SchemaName,
-                exception);
-            merge.AddErrors(context, exception);
+
+            try
+            {
+                context.DiagnosticEvents.SourceSchemaStoreError(
+                    context,
+                    merge.Node,
+                    merge.SchemaName,
+                    exception);
+                merge.AddErrors(context, exception);
+            }
+            catch (Exception reportException)
+            {
+                _failure ??= ExceptionDispatchInfo.Capture(reportException);
+                CancelProcessing();
+            }
         }
     }
+
+    /// <summary>
+    /// Rethrows the exception that stopped the execution while a failed merge was reported, if any.
+    /// </summary>
+    public void ThrowIfFailed() => _failure?.Throw();
 
     public ExecutionNodeResult ApplyPendingMergeFailure(ExecutionNodeResult result)
     {

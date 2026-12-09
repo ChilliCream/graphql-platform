@@ -1,3 +1,6 @@
+#if !NET9_0_OR_GREATER
+using System.Collections.Frozen;
+#endif
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using HotChocolate.Execution;
@@ -466,7 +469,12 @@ public class OperationPlannerCostModelTests : FusionTestBase
             RemainingCost = 0,
             OperationStepCount = operationStepCount,
             MaxDepth = maxDepth,
-            ExcessFanout = excessFanout
+            ExcessFanout = excessFanout,
+#if NET9_0_OR_GREATER
+            ReservedRequirementIds = []
+#else
+            ReservedRequirementIds = FrozenSet<uint>.Empty
+#endif
         };
     }
 

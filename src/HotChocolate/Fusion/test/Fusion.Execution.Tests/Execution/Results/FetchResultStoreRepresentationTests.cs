@@ -301,6 +301,7 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
             requirements,
             RepresentationShapeBuilder.Build(lookupField, requirements, schema, "Transaction"),
             "Transaction",
+            "representations",
             out _);
 
         // assert
@@ -379,6 +380,7 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
             requirements,
             RepresentationShapeBuilder.Build(lookupField, requirements, schema, "Transaction"),
             "Transaction",
+            "representations",
             out _);
 
         // assert
@@ -460,6 +462,7 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
             requirements,
             RepresentationShapeBuilder.Build(lookupField, requirements, schema, "Transaction"),
             "Transaction",
+            "representations",
             out _);
 
         // assert
@@ -509,7 +512,8 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
             [],
             requirements,
             RepresentationShapeBuilder.Build(lookupField, requirements, s_schema, "Transaction"),
-            "Transaction");
+            "Transaction",
+            "representations");
 
         // assert
         representations
@@ -572,6 +576,7 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
             requirements,
             RepresentationShapeBuilder.Build(lookupField, requirements, schema, "Transaction"),
             "Transaction",
+            "representations",
             out _);
 
         // assert
@@ -3827,7 +3832,8 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
             requestVariables,
             requirements,
             RepresentationShapeBuilder.Build(lookupField, requirements, schema, entityTypeName),
-            entityTypeName);
+            entityTypeName,
+            "representations");
 
     private static RepresentationValue CreateRepresentationFromSnapshot(
         FetchResultStore store,
@@ -3844,7 +3850,8 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
             requestVariables,
             requirements,
             RepresentationShapeBuilder.Build(lookupField, requirements, schema, entityTypeName),
-            entityTypeName);
+            entityTypeName,
+            "representations");
 
     private static SourceSchemaResult CreateResponse(MemoryArena arena, string payloadJson)
     {

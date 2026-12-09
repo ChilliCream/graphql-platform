@@ -93,6 +93,7 @@ public sealed class ApolloOperationExecutionNode : ExecutionNode
             rewritten.SourceText,
             Utf8GraphQLOperationParser.Parse(rewritten.SourceText.Value, ParserOptions.Trusted),
             rewritten.EntityTypeName,
+            rewritten.RepresentationsVariableName,
             RepresentationShape: default);
 
         return new ApolloOperationExecutionNode(
@@ -131,6 +132,7 @@ public sealed class ApolloOperationExecutionNode : ExecutionNode
                 operation,
                 Utf8GraphQLOperationParser.Parse(operation.Value, ParserOptions.Trusted),
                 entityTypeName,
+                LookupEntityQueryRewriter.GetRepresentationsVariableName(operation),
                 RepresentationShape: default),
             schemaName,
             target,
@@ -237,6 +239,7 @@ public sealed class ApolloOperationExecutionNode : ExecutionNode
                 _requirements,
                 _lookup.RepresentationShape,
                 _lookup.EntityTypeName,
+                _lookup.RepresentationsVariableName,
                 candidates,
                 out reusedCount)
             : context.CreateRepresentationVariableValue(
@@ -244,7 +247,8 @@ public sealed class ApolloOperationExecutionNode : ExecutionNode
                 _forwardedVariables,
                 _requirements,
                 _lookup.RepresentationShape,
-                _lookup.EntityTypeName);
+                _lookup.EntityTypeName,
+                _lookup.RepresentationsVariableName);
 
         if (!representation.WithheldPaths.IsEmpty)
         {
@@ -415,6 +419,7 @@ public sealed class ApolloOperationExecutionNode : ExecutionNode
             _requirements,
             _lookup.RepresentationShape,
             _lookup.EntityTypeName,
+            _lookup.RepresentationsVariableName,
             out withheldPaths);
     }
 
