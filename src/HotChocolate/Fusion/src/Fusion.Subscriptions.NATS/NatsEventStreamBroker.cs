@@ -263,7 +263,7 @@ internal sealed class NatsEventStreamBroker(NatsEventStreamOptions options)
 
     private static NatsConnection CreateConnection(NatsEventStreamOptions options)
     {
-        var opts = new NatsOpts();
+        var opts = new NatsOpts { SkipSubjectValidation = false };
 
         if (!string.IsNullOrWhiteSpace(options.Url))
         {

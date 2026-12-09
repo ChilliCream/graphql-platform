@@ -65,7 +65,6 @@ namespace TestNamespace
                 descriptor,
                 typeof(global::TestNamespace.Query),
                 new global::HotChocolate.Types.QueryTypeAttribute());
-            configuration.ConfigurationsAreApplied = true;
 
             var naming = descriptor.Extend().Context.Naming;
 
@@ -208,7 +207,7 @@ Assembly Emit Diagnostics
     "Title": "",
     "Severity": "Error",
     "WarningLevel": 0,
-    "Location": "Query.WaAdMHmlGJHjtEI4nqY7WA.hc.g.cs: (113,37)-(113,74)",
+    "Location": "Query.WaAdMHmlGJHjtEI4nqY7WA.hc.g.cs: (112,37)-(112,74)",
     "HelpLinkUri": "https://msdn.microsoft.com/query/roslyn.query?appId=roslyn&k=k(CS0718)",
     "MessageFormat": "'{0}': static types cannot be used as type arguments",
     "Message": "'Query': static types cannot be used as type arguments",

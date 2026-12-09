@@ -551,6 +551,103 @@ public class QueryableSortVisitorObjectTests : IClassFixture<SchemaCache>
         await Snapshot.Create().Add(res1, "ASC").Add(res2, "13").MatchAsync(TestContext.Current.CancellationToken);
     }
 
+    [Fact]
+    public async Task OrderBy_Should_SortNullParentsAsNullKeys_When_NestedFieldIsSortedInMemory()
+    {
+        // arrange
+        Node[] entities =
+        [
+            new() { Name = "a", Next = new() { Name = "b", Next = new() { Name = "3" } } },
+            new() { Name = "c", Next = new() { Name = "d" } },
+            new() { Name = "e" },
+            new() { Name = "f", Next = new() { Name = "g", Next = new() { Name = "1" } } }
+        ];
+        var tester = _cache.CreateSchema<Node, NodeSortType>(entities);
+
+        // act
+        var res1 = await tester.ExecuteAsync(
+            "{ root(order: { next: { next: { name: ASC } } }) { name } }",
+            TestContext.Current.CancellationToken);
+
+        var res2 = await tester.ExecuteAsync(
+            "{ root(order: { next: { next: { name: DESC } } }) { name } }",
+            TestContext.Current.CancellationToken);
+
+        // assert
+        res1.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "root": [
+                  {
+                    "name": "c"
+                  },
+                  {
+                    "name": "e"
+                  },
+                  {
+                    "name": "f"
+                  },
+                  {
+                    "name": "a"
+                  }
+                ]
+              }
+            }
+            """);
+
+        res2.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "root": [
+                  {
+                    "name": "a"
+                  },
+                  {
+                    "name": "f"
+                  },
+                  {
+                    "name": "c"
+                  },
+                  {
+                    "name": "e"
+                  }
+                ]
+              }
+            }
+            """);
+    }
+
+    [Fact]
+    public async Task OrderBy_Should_ReadEachParentOnce_When_NestedFieldIsSortedInMemory()
+    {
+        // arrange
+        const int nextLevels = 3;
+        var entity = new CountingNode { Name = "a" };
+        var tester = _cache.CreateSchema<CountingNode, CountingNodeSortType>([entity]);
+
+        // act
+        var result = await tester.ExecuteAsync(
+            "{ root(order: { next: { next: { next: { name: ASC } } } }) { name } }",
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "root": [
+                  {
+                    "name": "a"
+                  }
+                ]
+              }
+            }
+            """);
+        Assert.Equal(nextLevels, entity.Reads);
+    }
+
     public class Foo
     {
         public int Id { get; set; }
@@ -601,6 +698,30 @@ public class QueryableSortVisitorObjectTests : IClassFixture<SchemaCache>
         public FooNullable? Foo { get; set; }
     }
 
+    public class CountingNode
+    {
+        public string Name { get; set; } = "";
+
+        public CountingNode Next
+        {
+            get
+            {
+                Reads++;
+                return this;
+            }
+        }
+
+        [GraphQLIgnore]
+        public int Reads { get; private set; }
+    }
+
+    public class Node
+    {
+        public string Name { get; set; } = "";
+
+        public Node? Next { get; set; }
+    }
+
     public class BarSortType : SortInputType<Bar>;
 
     public class BarNullableSortType : SortInputType<BarNullable>;
@@ -627,6 +748,10 @@ public class QueryableSortVisitorObjectTests : IClassFixture<SchemaCache>
                     }));
         }
     }
+
+    public class CountingNodeSortType : SortInputType<CountingNode>;
+
+    public class NodeSortType : SortInputType<Node>;
 
     public enum BarEnum
     {
