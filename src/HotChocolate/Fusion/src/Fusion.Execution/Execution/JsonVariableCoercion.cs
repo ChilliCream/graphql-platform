@@ -448,6 +448,7 @@ internal ref struct JsonVariableCoercion
         else
         {
             value = ParseLiteral(element, depth);
+            var isInRange = true;
 
             if (value is FloatValueNode floatValue
                 && IsBuiltInInt(scalarType)
@@ -455,9 +456,15 @@ internal ref struct JsonVariableCoercion
             {
                 value = intValue;
             }
+            else if (value is IntValueNode intLiteral
+                && intLiteral.AsSpan().Length >= 10
+                && IsBuiltInInt(scalarType))
+            {
+                // an integer literal of fewer than 10 bytes always fits into 32 bits.
+                isInRange = IsInt32(intLiteral.AsSpan());
+            }
 
-            if (!((IScalarTypeDefinition)scalarType).IsValueCompatible(value)
-                || IsOutsideInt32Range(scalarType, value))
+            if (!isInRange || !((IScalarTypeDefinition)scalarType).IsValueCompatible(value))
             {
                 error = ErrorBuilder.New()
                     .SetMessage(
@@ -497,23 +504,8 @@ internal ref struct JsonVariableCoercion
         return false;
     }
 
-    private static bool IsOutsideInt32Range(FusionScalarTypeDefinition scalarType, IValueNode value)
-    {
-        if (value is not IntValueNode literal)
-        {
-            return false;
-        }
-
-        var lexeme = literal.AsSpan();
-
-        // an integer literal of fewer than 10 digits always fits into 32 bits.
-        if (lexeme.TrimStart((byte)'-').Length < 10 || !IsBuiltInInt(scalarType))
-        {
-            return false;
-        }
-
-        return !Utf8Parser.TryParse(lexeme, out int _, out var consumed) || consumed != lexeme.Length;
-    }
+    private static bool IsInt32(ReadOnlySpan<byte> lexeme)
+        => Utf8Parser.TryParse(lexeme, out int _, out var consumed) && consumed == lexeme.Length;
 
     private readonly bool TryParseEnum(
         FusionEnumTypeDefinition enumType,
