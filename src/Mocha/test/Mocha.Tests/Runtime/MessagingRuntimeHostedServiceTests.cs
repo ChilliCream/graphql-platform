@@ -12,7 +12,7 @@ public sealed class MessagingRuntimeHostedServiceTests
         // arrange
         await using var provider = CreateProvider();
         var hostedService = GetHostedService(provider);
-        var runtime = GetRuntime(provider);
+        var runtime = provider.GetMessagingRuntime();
         await hostedService.StartAsync(TestContext.Current.CancellationToken);
 
         // act
@@ -48,7 +48,7 @@ public sealed class MessagingRuntimeHostedServiceTests
     {
         // arrange
         var provider = CreateProvider();
-        var runtime = GetRuntime(provider);
+        var runtime = provider.GetMessagingRuntime();
         await GetHostedService(provider).StartAsync(TestContext.Current.CancellationToken);
 
         // act
@@ -59,9 +59,52 @@ public sealed class MessagingRuntimeHostedServiceTests
         Assert.All(runtime.Transports, transport => Assert.False(transport.IsStarted));
     }
 
-    private static ServiceProvider CreateProvider()
+    [Fact]
+    public async Task StartAsync_Should_StartOnlyReplyEndpoints_When_ModeIsDispatchOnly()
+    {
+        // arrange
+        await using var provider = CreateProvider(MessagingRuntimeMode.DispatchOnly);
+        var runtime = provider.GetMessagingRuntime();
+
+        // act
+        await GetHostedService(provider).StartAsync(TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal(
+            [
+                (ReceiveEndpointKind.Default, false),
+                (ReceiveEndpointKind.Default, false),
+                (ReceiveEndpointKind.Reply, true)
+            ],
+            runtime.Transports
+                .SelectMany(transport => transport.ReceiveEndpoints)
+                .GetEndpointStates());
+    }
+
+    [Fact]
+    public async Task StopAsync_Should_StopAllEndpoints_When_ModeIsDispatchOnly()
+    {
+        // arrange
+        await using var provider = CreateProvider(MessagingRuntimeMode.DispatchOnly);
+        var runtime = provider.GetMessagingRuntime();
+        var hostedService = GetHostedService(provider);
+        await hostedService.StartAsync(TestContext.Current.CancellationToken);
+
+        // act
+        await hostedService.StopAsync(TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.False(runtime.IsStarted);
+        Assert.All(runtime.Transports, transport => Assert.False(transport.IsStarted));
+        Assert.All(
+            runtime.Transports.SelectMany(transport => transport.ReceiveEndpoints),
+            endpoint => Assert.False(endpoint.IsStarted));
+    }
+
+    private static ServiceProvider CreateProvider(MessagingRuntimeMode mode = MessagingRuntimeMode.DispatchAndReceive)
         => new ServiceCollection()
             .AddMessageBus()
+            .RuntimeMode(mode)
             .AddEventHandler<EventHandler>()
             .AddBatchHandler<BatchHandler>(o => o.MaxBatchSize = 1)
             .AddInMemory(t =>
@@ -73,9 +116,6 @@ public sealed class MessagingRuntimeHostedServiceTests
 
     private static MessagingRuntimeHostedService GetHostedService(IServiceProvider provider)
         => provider.GetServices<IHostedService>().OfType<MessagingRuntimeHostedService>().Single();
-
-    private static MessagingRuntime GetRuntime(IServiceProvider provider)
-        => (MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>();
 
     public sealed record TestEvent(string Name);
 
