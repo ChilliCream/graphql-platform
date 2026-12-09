@@ -546,7 +546,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
         ReadOnlySpan<string> forwardedVariables,
         ReadOnlySpan<OperationRequirement> requirements,
         ImmutableArray<RepresentationShapeNode> requiredShape,
-        string entityTypeName)
+        string entityTypeName,
+        string representationsVariableName)
     {
         ArgumentNullException.ThrowIfNull(selectionSet);
 
@@ -563,7 +564,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
                 variableValues,
                 requirements,
                 requiredShape,
-                entityTypeName);
+                entityTypeName,
+                representationsVariableName);
         }
 
         var importedMatchCount = CountImportedRequirementKeys(requirements);
@@ -576,7 +578,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
                 variableValues,
                 requirements,
                 requiredShape,
-                entityTypeName);
+                entityTypeName,
+                representationsVariableName);
         }
 
         if (importedMatchCount != requirements.Length)
@@ -595,7 +598,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
             variableValuesFromSnapshot,
             requirements,
             requiredShape,
-            entityTypeName);
+            entityTypeName,
+            representationsVariableName);
     }
 
     internal RepresentationValue CreateRepresentationVariableValue(
@@ -603,7 +607,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
         ReadOnlySpan<string> forwardedVariables,
         ReadOnlySpan<OperationRequirement> requirements,
         ImmutableArray<RepresentationShapeNode> requiredShape,
-        string entityTypeName)
+        string entityTypeName,
+        string representationsVariableName)
     {
         if (requirements.Length == 0)
         {
@@ -620,7 +625,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
                 variableValues,
                 requirements,
                 requiredShape,
-                entityTypeName);
+                entityTypeName,
+                representationsVariableName);
         }
 
         if (importedMatchCount != requirements.Length)
@@ -636,7 +642,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
             variableValuesFromSnapshot,
             requirements,
             requiredShape,
-            entityTypeName);
+            entityTypeName,
+            representationsVariableName);
     }
 
     /// <summary>
@@ -649,6 +656,7 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
         ReadOnlySpan<OperationRequirement> requirements,
         ImmutableArray<RepresentationShapeNode> requiredShape,
         string entityTypeName,
+        string representationsVariableName,
         EntityReuseCandidateList? candidates,
         out int reusedCount)
     {
@@ -664,7 +672,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
                 forwardedVariables,
                 requirements,
                 requiredShape,
-                entityTypeName);
+                entityTypeName,
+                representationsVariableName);
         }
 
         return _resultStore.CreateRepresentationVariableValue(
@@ -673,6 +682,7 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
             requirements,
             requiredShape,
             entityTypeName,
+            representationsVariableName,
             candidates,
             out reusedCount);
     }
@@ -687,7 +697,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
         ReadOnlySpan<string> forwardedVariables,
         ReadOnlySpan<OperationRequirement> requirements,
         ImmutableArray<RepresentationShapeNode> requiredShape,
-        string entityTypeName)
+        string entityTypeName,
+        string representationsVariableName)
     {
         if (requirements.Length == 0)
         {
@@ -703,7 +714,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
                 GetPathThroughVariables(forwardedVariables),
                 requirements,
                 requiredShape,
-                entityTypeName);
+                entityTypeName,
+                representationsVariableName);
         }
 
         if (importedMatchCount != requirements.Length)
@@ -718,7 +730,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
             GetPathThroughVariables(forwardedVariables),
             requirements,
             requiredShape,
-            entityTypeName);
+            entityTypeName,
+            representationsVariableName);
     }
 
     private InvalidOperationException CreateMixedScopeException(

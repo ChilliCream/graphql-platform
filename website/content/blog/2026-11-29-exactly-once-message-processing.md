@@ -15,15 +15,15 @@ tags:
   - mocha
 ---
 
-One of the reasons we use message brokers in distributed systems is that services don't have to be available at the same time to communicate with each other. A service can send a message while its recipient is offline, and the broker can keep it in a queue until a consumer is available. If a consumer loses its connection while processing a message, the broker can deliver that message again.
+In a distributed system, failure is inevitable. Services crash, network connections drop, and requests time out. What makes these failures particularly difficult to deal with is that one part of the system can fail while another has already successfully completed its work.
 
-This works well for recovering from temporary failures, but it puts some responsibility on the application receiving the message. A consumer may have already committed its work to a database by the time it loses its connection to the broker.
+Message brokers give us a way to recover from many of these failures. We can persist messages, retry operations, and resume processing when a service becomes available again. But retrying an operation introduces a problem of its own: how do we know whether the previous attempt has already succeeded?
 
 Consider an online shop where order processing and inventory management are handled by separate services. When a customer places an order for a lamp, the order service sends a `ReserveStock` command to the inventory service. Inventory receives the command, creates a reservation in its database, reduces the available stock by one, and acknowledges the message.
 
-If the connection drops just after the database transaction commits, RabbitMQ never receives the acknowledgement. It eventually delivers `ReserveStock` again. Unless the inventory service recognizes that it has already processed the reservation, we'll end up reserving two lamps for a customer who ordered one.
+Now suppose the inventory service crashes just after committing the database transaction but before acknowledging the message. RabbitMQ will eventually redeliver the command. From the broker's perspective, the message hasn't been successfully processed. From the inventory service's perspective, the reservation already exists.
 
-We want to keep the ability to redeliver messages and recover from failures without reserving the same stock twice.
+How do we recover from this failure without reserving another lamp?
 
 # The problem with acknowledgements
 
@@ -242,32 +242,16 @@ We also need to enforce valid state transitions. Making reservation and release 
 
 The docs cover [sagas](../docs/mocha/sagas.md) and their [persistence in PostgreSQL](../docs/mocha/sagas.md#configure-saga-persistence-with-postgres). Stripe documents its keys in [idempotent requests](https://docs.stripe.com/api/idempotent_requests).
 
-# Testing the failures we expect to recover from
+# What exactly-once means for our order
 
-A useful first integration test doesn't require stopping any services.
+Throughout this article, we've allowed messages to be delivered more than once. We've allowed services to crash while processing them and requests to reach a payment provider without billing receiving a response.
 
-Seed the inventory database with ten lamps, execute a reservation for one lamp, and deliver the same message again. There should be one reservation in the database and nine lamps available. The repeated delivery should not record another `StockReserved` event.
+None of these failures should change what the customer ordered.
 
-Run the same test with a different message ID and the original `ReservationId`. This exercises the business-level protection independently of the inbox.
+If the customer orders one lamp, we should reserve one lamp and charge them once. If we cannot complete the order, we need to establish what has already happened before deciding how to recover.
 
-When asserting outgoing messages, distinguish between recording a new event in the outbox and dispatching an existing one again. The latter is an expected part of outbox recovery.
+There is no single transaction that can enforce this across the entire workflow. Instead, each service needs to establish its own guarantees, and the order saga needs to account for the uncertainty between them.
 
-Once these tests pass, introduce failures at the transaction boundaries.
+Mocha provides the infrastructure for transactional messaging and persistent workflows. The application still needs to define the identity, consistency boundaries, and recovery semantics of its business operations.
 
-| Failure or test scenario                                                  | Expected outcome                                                                               |
-| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Order service stops after committing the order                            | The pending reservation command survives and can be dispatched after recovery.                 |
-| Outbox worker stops after RabbitMQ accepts the command                    | Repeated publication does not create another reservation.                                      |
-| Inventory worker stops before committing                                  | The inbox claim and business changes roll back. A later delivery can complete the reservation. |
-| Inventory worker stops after committing but before acknowledging          | Redelivery does not decrement stock again.                                                     |
-| Concurrent requests use different message IDs but the same reservation ID | Only one reservation is committed.                                                             |
-| A reservation ID is reused with a different quantity                      | The conflicting request is rejected.                                                           |
-| The payment provider creates a charge but the response is lost            | Billing recovers the existing payment outcome without creating a second charge.                |
-
-I'd also test what happens when an operator replays a reservation after its original inbox entry has been removed. If replays are part of how we recover failed workflows in production, we need to support them beyond the broker's normal redelivery window.
-
-Set the [inbox retention](../docs/mocha/reliability.md#configure-inbox-retention) accordingly, and account separately for how long business operation IDs are retained and how long external providers retain their idempotency keys.
-
-In production, pay particular attention to the age of pending outbox entries, repeated dispatch failures, inbox claim failures, and messages accumulating in dead-letter queues. These are useful signals when an order has stopped progressing through the workflow.
-
-To set up the outbox and inbox with PostgreSQL, see [the transactional outbox](../docs/mocha/reliability.md#guarantee-delivery-with-the-transactional-outbox) in the docs.
+That's what allows us to retry an operation without repeating its effects.

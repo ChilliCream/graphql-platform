@@ -3,6 +3,7 @@ using HotChocolate.Execution;
 using HotChocolate.Fusion.Planning;
 using HotChocolate.Fusion.Policies;
 using HotChocolate.Fusion.Properties;
+using HotChocolate.Fusion.Subscriptions;
 using HotChocolate.Language;
 using HotChocolate.Types;
 
@@ -193,6 +194,9 @@ internal static class ThrowHelper
     public static InvalidOperationException ApolloEntityFetchProducedMultipleResults()
         => new("Apollo entity fetches must produce a single source schema result.");
 
+    public static InvalidOperationException ApolloRepresentationsVariableMissing()
+        => new(FusionExecutionResources.LookupEntityQueryRewriter_RepresentationsVariableMissing);
+
     public static InvalidOperationException UnknownOperationDefinition(Type definitionType)
         => new($"Unknown operation definition type: {definitionType.Name}");
 
@@ -373,4 +377,16 @@ internal static class ThrowHelper
             ErrorBuilder.New()
                 .SetMessage("The operation exceeds the maximum allowed number of selections and selection sets.")
                 .Build());
+
+    public static AggregateException EventStreamSubscriptionDisposalFailed(
+        IEnumerable<Exception> exceptions)
+        => new(
+            FusionExecutionResources.EventStreamExecutionNode_SubscriptionDisposalFailed,
+            exceptions);
+
+    public static InvalidEventStreamTopicValueException InvalidEventStreamTopicValue(
+        string argumentName)
+        => new(string.Format(
+            FusionExecutionResources.EventStreamExecutionNode_InvalidTopicValue,
+            argumentName));
 }

@@ -388,35 +388,27 @@ internal sealed class ValueCompletion
         IError error,
         CompactPath path)
     {
-        var operation = target.Operation;
-        var errorPath = path.ToPath(operation);
+        if (target.IsNullOrInvalidated)
+        {
+            return true;
+        }
 
+        var errorPath = path.ToPath(target.Operation);
+
+        // Every field of the failed fetch reports the error before any null
+        // propagation runs, since a propagation can null the target and leave
+        // the remaining fields nowhere to land.
         foreach (var responseName in resultSelectionSet.ResponseNames)
         {
-            // A prior field's error may have propagated a null up to this target
-            // (a non-null field on a nullable parent nulls the parent). Once the
-            // target is itself null or invalidated, the remaining field results
-            // have nowhere to land, so stop applying them.
-            if (target.IsNullOrInvalidated)
+            if (target.TryGetProperty(responseName, out var fieldResult)
+                && !fieldResult.IsInternal
+                && !fieldResult.IsExcluded)
             {
-                return true;
-            }
-
-            if (!target.TryGetProperty(responseName, out var fieldResult)
-                || fieldResult.IsInternal)
-            {
-                continue;
-            }
-
-            var selection = fieldResult.AssertSelection();
-
-            if (!ApplyFieldError(fieldResult, selection, error, errorPath.Append(responseName)))
-            {
-                return false;
+                ForwardError(error, errorPath.Append(responseName));
             }
         }
 
-        return true;
+        return CompleteErrorResult(target, resultSelectionSet);
     }
 
     public bool BuildErrorResult(Path path, IError error)
@@ -452,6 +444,7 @@ internal sealed class ValueCompletion
 
             if (!target.TryGetProperty(responseName, out var fieldResult)
                 || fieldResult.IsInternal
+                || fieldResult.IsExcluded
                 || fieldResult.Selection is not { IsNonNull: true })
             {
                 continue;
