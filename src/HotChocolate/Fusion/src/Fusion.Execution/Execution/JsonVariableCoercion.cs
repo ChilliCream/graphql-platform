@@ -1,6 +1,6 @@
 using System.Buffers;
+using System.Buffers.Text;
 using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -450,12 +450,14 @@ internal ref struct JsonVariableCoercion
             value = ParseLiteral(element, depth);
 
             if (value is FloatValueNode floatValue
-                && TryConvertToIntegralInt(scalarType, floatValue, out var intValue))
+                && IsBuiltInInt(scalarType)
+                && TryConvertToInt(floatValue, out var intValue))
             {
                 value = intValue;
             }
 
-            if (!((IScalarTypeDefinition)scalarType).IsValueCompatible(value))
+            if (!((IScalarTypeDefinition)scalarType).IsValueCompatible(value)
+                || IsOutsideInt32Range(scalarType, value))
             {
                 error = ErrorBuilder.New()
                     .SetMessage(
@@ -473,44 +475,44 @@ internal ref struct JsonVariableCoercion
         return true;
     }
 
-    private readonly bool TryConvertToIntegralInt(
-        FusionScalarTypeDefinition scalarType,
+    private static bool IsBuiltInInt(FusionScalarTypeDefinition scalarType)
+        => scalarType.Name.Equals(SpecScalarNames.Int.Name, StringComparison.Ordinal);
+
+    private static bool TryConvertToInt(
         FloatValueNode floatValue,
         [NotNullWhen(true)] out IntValueNode? intValue)
     {
-        const ScalarSerializationType rejected =
-            ScalarSerializationType.Float | ScalarSerializationType.String;
+        var lexeme = floatValue.AsSpan();
+
+        if (Utf8Parser.TryParse(lexeme, out decimal number, out var consumed)
+            && consumed == lexeme.Length
+            && number == decimal.Truncate(number)
+            && number is >= int.MinValue and <= int.MaxValue)
+        {
+            intValue = new IntValueNode((int)number);
+            return true;
+        }
 
         intValue = null;
+        return false;
+    }
 
-        if ((scalarType.SerializationType & ScalarSerializationType.Int) == 0
-            || (scalarType.SerializationType & rejected) != 0
-            || !decimal.TryParse(
-                floatValue.AsSpan(),
-                NumberStyles.Float,
-                CultureInfo.InvariantCulture,
-                out var number)
-            || decimal.Truncate(number) != number)
+    private static bool IsOutsideInt32Range(FusionScalarTypeDefinition scalarType, IValueNode value)
+    {
+        if (value is not IntValueNode literal)
         {
             return false;
         }
 
-        Span<byte> buffer = stackalloc byte[48];
-        int written;
+        var lexeme = literal.AsSpan();
 
-        // a negative zero must not keep its sign in the canonical text.
-        if (number == 0)
-        {
-            buffer[0] = (byte)'0';
-            written = 1;
-        }
-        else if (!number.TryFormat(buffer, out written, "F0", CultureInfo.InvariantCulture))
+        // an integer literal of fewer than 10 digits always fits into 32 bits.
+        if (lexeme.TrimStart((byte)'-').Length < 10 || !IsBuiltInInt(scalarType))
         {
             return false;
         }
 
-        intValue = new IntValueNode(WriteValue(buffer[..written]));
-        return true;
+        return !Utf8Parser.TryParse(lexeme, out int _, out var consumed) || consumed != lexeme.Length;
     }
 
     private readonly bool TryParseEnum(
