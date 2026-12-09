@@ -27,13 +27,15 @@ internal sealed partial class FetchResultStore
         IReadOnlyList<ObjectFieldNode> requestVariables,
         ReadOnlySpan<OperationRequirement> requiredData,
         ImmutableArray<RepresentationShapeNode> requiredShape,
-        string entityTypeName)
+        string entityTypeName,
+        string representationsVariableName)
         => CreateRepresentationVariableValues(
             selectionSets,
             requestVariables,
             requiredData,
             requiredShape,
             entityTypeName,
+            representationsVariableName,
             out _);
 
     /// <summary>
@@ -52,6 +54,7 @@ internal sealed partial class FetchResultStore
         ReadOnlySpan<OperationRequirement> requiredData,
         ImmutableArray<RepresentationShapeNode> requiredShape,
         string entityTypeName,
+        string representationsVariableName,
         out ImmutableArray<CompactPath> withheldPaths)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -119,6 +122,7 @@ internal sealed partial class FetchResultStore
                         requestVariables,
                         requiredShape,
                         entityTypeName,
+                        representationsVariableName,
                         groups.GetValues(group));
 
                     if (!representation.IsEmpty)
@@ -152,7 +156,8 @@ internal sealed partial class FetchResultStore
         IReadOnlyList<ObjectFieldNode> requestVariables,
         ReadOnlySpan<OperationRequirement> requiredData,
         ImmutableArray<RepresentationShapeNode> requiredShape,
-        string entityTypeName)
+        string entityTypeName,
+        string representationsVariableName)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(importedKeys);
@@ -218,6 +223,7 @@ internal sealed partial class FetchResultStore
                         requiredData,
                         requiredShape,
                         entityTypeName,
+                        representationsVariableName,
                         groups.GetValues(group));
 
                     if (!representation.IsEmpty)
