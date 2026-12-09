@@ -127,8 +127,6 @@ public abstract class TypeFileBuilderBase(StringBuilder sb)
 
                 Writer.WriteLine([')', ';']);
             }
-
-            Writer.WriteIndentedLine("configuration.ConfigurationsAreApplied = true;");
         }
 
         if (inaccessible is DirectiveScope.Type)

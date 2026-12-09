@@ -1,8 +1,5 @@
 /** Shared styles for the controls of the interactive Mocha diagrams. */
 
-export const FOCUS_RING =
-  "focus-visible:ring-cc-accent/50 focus-visible:ring-2 focus-visible:outline-none";
-
 /** How a value reads: as expected, a success, a warning or a failure. */
 export type Tone = "neutral" | "good" | "warn" | "bad" | "info";
 
