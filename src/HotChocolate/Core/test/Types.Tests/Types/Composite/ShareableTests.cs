@@ -92,6 +92,107 @@ public static class ShareableTests
         schema.MatchSnapshot();
     }
 
+    [Fact]
+    public static async Task Shareable_Should_PrintDirectiveOnType_When_CalledOnGenericDescriptor()
+    {
+        // arrange
+        var builder = new ServiceCollection()
+            .AddGraphQL()
+            .AddQueryType<Query4>()
+            .AddType(new ObjectType<Product>(d => d.Shareable()));
+
+        // act
+        var schema = await builder.BuildSchemaAsync(
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        // assert
+        schema.MatchSnapshot();
+    }
+
+    [Fact]
+    public static async Task Shareable_Should_ReturnSameDescriptor_When_CalledOnGenericDescriptor()
+    {
+        // arrange
+        IObjectTypeDescriptor<Product>? descriptor = null;
+        IObjectTypeDescriptor<Product>? result = null;
+        var builder = new ServiceCollection()
+            .AddGraphQL()
+            .AddQueryType<Query4>()
+            .AddType(new ObjectType<Product>(d =>
+            {
+                descriptor = d;
+                result = d.Shareable();
+                result.Field(t => t.Name);
+            }));
+
+        // act
+        await builder.BuildSchemaAsync(
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.NotNull(descriptor);
+        Assert.Same(descriptor, result);
+    }
+
+    [Fact]
+    public static async Task Shareable_Should_PrintDirectiveOnType_When_CalledOnGenericTypeExtensionDescriptor()
+    {
+        // arrange
+        var builder = new ServiceCollection()
+            .AddGraphQL()
+            .AddQueryType<Query4>()
+            .AddTypeExtension(
+                new ObjectTypeExtension<ProductExtension>(d =>
+                {
+                    d.Name("Product");
+                    d.Shareable();
+                }));
+
+        // act
+        var schema = await builder.BuildSchemaAsync(
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        // assert
+        schema.MatchSnapshot();
+    }
+
+    [Fact]
+    public static async Task Shareable_Should_PrintDirectiveOnExtensionFieldsOnly_When_ScopedOnGenericDescriptor()
+    {
+        // arrange
+        var builder = new ServiceCollection()
+            .AddGraphQL()
+            .AddQueryType<Query4>()
+            .AddTypeExtension(
+                new ObjectTypeExtension<ProductExtension>(d =>
+                {
+                    d.Name("Product");
+                    d.Shareable(scoped: true);
+                }));
+
+        // act
+        var schema = await builder.BuildSchemaAsync(
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        // assert
+        schema.MatchSnapshot();
+    }
+
+    public class Query4
+    {
+        public Product GetProduct() => new();
+    }
+
+    public class Product
+    {
+        public string? Name { get; set; }
+    }
+
+    public class ProductExtension
+    {
+        public string? Sku { get; set; }
+    }
+
     public class Query1
     {
         [UsePaging]

@@ -56,7 +56,8 @@ internal sealed class MessageBusSchedulerSignal(TimeProvider timeProvider)
 
         try
         {
-            var delay = wakeTime - timeProvider.GetUtcNow();
+            var now = timeProvider.GetUtcNow();
+            var delay = wakeTime - now;
 
             if (delay > TimeSpan.Zero)
             {
@@ -65,7 +66,16 @@ internal sealed class MessageBusSchedulerSignal(TimeProvider timeProvider)
                     delay = s_maxDelay;
                 }
 
-                await Task.Delay(delay, timeProvider, delayCts.Token);
+                var delayTask = Task.Delay(delay, timeProvider, delayCts.Token);
+
+                // The timer counts from when it is armed, so a clock that moved past the deadline
+                // since now was read would make it oversleep.
+                if (timeProvider.GetUtcNow() >= now + delay)
+                {
+                    await delayCts.CancelAsync();
+                }
+
+                await delayTask;
             }
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
