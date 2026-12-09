@@ -1,3 +1,7 @@
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Transactions;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 
 namespace Mocha.EntityFrameworkCore;
@@ -8,17 +12,120 @@ namespace Mocha.EntityFrameworkCore;
 internal sealed class DbContextOutboxState : IResettableService, IDisposable
 {
     /// <summary>
+    /// The <see cref="Transaction"/> that <see cref="_systemTransactionId"/> was computed for. <c>null</c> means
+    /// no identifier is cached.
+    /// </summary>
+    private Transaction? _systemTransaction;
+
+    /// <summary>
+    /// The cached identifier of <see cref="_systemTransaction"/>, so that it is computed once for all messages
+    /// the context writes in that transaction.
+    /// </summary>
+    private Guid _systemTransactionId;
+
+    /// <summary>
+    /// The identifier shared by the outbox messages of the save in progress. <c>null</c> means no save is in
+    /// progress or the save has not written an outbox message yet.
+    /// </summary>
+    private Guid? _saveTransactionId;
+
+    /// <summary>
     /// Gets or sets whether the context holds outbox messages that are staged, or written in a transaction,
     /// and not committed yet.
     /// </summary>
     public bool HasUncommittedMessages { get; set; }
 
+    /// <summary>
+    /// Gets or sets whether the context holds staged outbox messages that no save has written yet.
+    /// </summary>
+    public bool HasStagedMessages { get; set; }
+
+    /// <summary>
+    /// Gets whether a save of the context is in progress.
+    /// </summary>
+    public bool IsSaving { get; private set; }
+
     public int Version { get; private set; }
+
+    /// <summary>
+    /// Marks the start of a save of the context.
+    /// </summary>
+    public void BeginSave()
+    {
+        IsSaving = true;
+        _saveTransactionId = null;
+    }
+
+    /// <summary>
+    /// Marks the end of a save of the context. A save that succeeded leaves no staged outbox messages, and a
+    /// save that did not succeed keeps them staged.
+    /// </summary>
+    /// <param name="succeeded">Whether the save wrote its changes.</param>
+    public void EndSave(bool succeeded)
+    {
+        IsSaving = false;
+        _saveTransactionId = null;
+
+        if (succeeded)
+        {
+            HasStagedMessages = false;
+        }
+    }
+
+    /// <summary>
+    /// Returns the identifier that the outbox messages written by the save in progress share. The first call
+    /// in a save resolves it with <see cref="GetTransactionId"/>.
+    /// </summary>
+    /// <param name="context">The context that is saved.</param>
+    /// <param name="candidate">The identifier to use when no transaction is active.</param>
+    public Guid GetSaveTransactionId(DbContext context, Guid candidate)
+        => _saveTransactionId ??= GetTransactionId(context, candidate);
+
+    /// <summary>
+    /// Returns the identifier that the outbox messages written in the current transaction of the context
+    /// share. Every context in the same <see cref="Transaction"/> gets the same identifier, and without a
+    /// transaction the result is <paramref name="candidate"/>.
+    /// </summary>
+    /// <param name="context">The context that writes the outbox messages.</param>
+    /// <param name="candidate">The identifier to use when no transaction is active.</param>
+    public Guid GetTransactionId(DbContext context, Guid candidate)
+    {
+        if (context.Database.CurrentTransaction is { } transaction)
+        {
+            return transaction.TransactionId;
+        }
+
+        if (context.GetSystemTransaction() is { } systemTransaction)
+        {
+            if (_systemTransaction != systemTransaction)
+            {
+                _systemTransaction = systemTransaction;
+                _systemTransactionId = CreateTransactionId(systemTransaction);
+            }
+
+            return _systemTransactionId;
+        }
+
+        return candidate;
+    }
+
+    private static Guid CreateTransactionId(Transaction transaction)
+    {
+        Span<byte> hash = stackalloc byte[SHA256.HashSizeInBytes];
+        SHA256.HashData(MemoryMarshal.AsBytes(transaction.TransactionInformation.LocalIdentifier.AsSpan()), hash);
+
+        return new Guid(hash[..16]);
+    }
 
     public void ResetState()
     {
         Version++;
         HasUncommittedMessages = false;
+        HasStagedMessages = false;
+        IsSaving = false;
+        _saveTransactionId = null;
+        _systemTransaction = null;
+        _systemTransactionId = Guid.Empty;
     }
 
     public Task ResetStateAsync(CancellationToken cancellationToken)
