@@ -10,6 +10,8 @@ namespace HotChocolate.Fusion.Transport;
 
 public class GraphQLHttpResponseArenaReadTests
 {
+    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
+
     [Theory]
     [InlineData(128, 1, false)]
     [InlineData(1024, 1024, false)]
@@ -40,6 +42,212 @@ public class GraphQLHttpResponseArenaReadTests
     }
 
     [Theory]
+    [InlineData(1, "")]
+    [InlineData(137, "")]
+    [InlineData(137, " \r\n")]
+    [InlineData(4096, "")]
+    [InlineData(4096, " \r\n")]
+    public async Task ReadAsResult_Should_NotAwaitEndOfBody_When_RootValueHasEnded(
+        int fragmentLength,
+        string trailer)
+    {
+        // arrange
+        var payload = CreatePayload(3073);
+        var endOfBody = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var stream = new FragmentedStream(Encoding.UTF8.GetBytes(payload + trailer), fragmentLength, asynchronous: true)
+        {
+            EndOfBody = endOfBody.Task
+        };
+        using var response = CreateResponse(stream, contentLength: null, "utf-8");
+        using var arena = new MemoryArena();
+
+        // act
+        using var document = await response
+            .ReadAsResultAsync(arena, TestContext.Current.CancellationToken)
+            .AsTask()
+            .WaitAsync(s_timeout, TestContext.Current.CancellationToken);
+        arena.Seal();
+
+        // assert
+        Assert.Equal(payload, document.Root.GetRawText());
+        Assert.False(stream.EndOfBodyRequested);
+        Assert.True(stream.IsDisposed);
+    }
+
+    [Fact]
+    public async Task ReadAsResult_Should_ReadToEndOfBody_When_DataFollowsRootValueInSameRead()
+    {
+        // arrange
+        var payload = Encoding.UTF8.GetBytes("{\"data\":{}} {\"data\":{}}");
+        var stream = new FragmentedStream(payload, 4096, asynchronous: false);
+        using var response = CreateResponse(stream, contentLength: null, "utf-8");
+        using var arena = new MemoryArena();
+
+        // act
+        using var document = await response.ReadAsResultAsync(arena, TestContext.Current.CancellationToken);
+        arena.Seal();
+
+        // assert
+        Assert.Equal(payload.Length, stream.BytesRead);
+        Assert.Equal(2, stream.ReadCount);
+    }
+
+    [Fact]
+    public async Task ReadAsResult_Should_NotAwaitEndOfBody_When_PayloadIsSplitAtAnyPosition()
+    {
+        // arrange
+        var payload = CreateTrickyPayload();
+        var bytes = Encoding.UTF8.GetBytes(payload + " \r\n");
+        var failedSplits = new List<int>();
+
+        // act
+        for (var split = 1; split <= bytes.Length; split++)
+        {
+            var stream = new FragmentedStream(bytes, int.MaxValue, asynchronous: false)
+            {
+                SplitPosition = split,
+                EndOfBody = Task.CompletedTask
+            };
+            using var response = CreateResponse(stream, contentLength: null, "utf-8");
+            using var arena = new MemoryArena();
+            using var document = await response.ReadAsResultAsync(arena, TestContext.Current.CancellationToken);
+            arena.Seal();
+
+            // The read that holds the end of the root value and only whitespace after it is the last read.
+            var expectedBytesRead = split >= payload.Length ? split : bytes.Length;
+
+            if (document.Root.GetRawText() != payload
+                || stream.BytesRead != expectedBytesRead
+                || stream.EndOfBodyRequested)
+            {
+                failedSplits.Add(split);
+            }
+        }
+
+        // assert
+        Assert.Empty(failedSplits);
+    }
+
+    [Fact]
+    public async Task ReadAsResult_Should_NotReadNextFragment_When_RootValueEndsAtReadBoundary()
+    {
+        // arrange
+        const string root = "{\"data\":{}}";
+        var payload = Encoding.UTF8.GetBytes(root + " {\"data\":{}}");
+        var stream = new FragmentedStream(payload, 4096, asynchronous: false)
+        {
+            SplitPosition = root.Length
+        };
+        using var response = CreateResponse(stream, contentLength: null, "utf-8");
+        using var arena = new MemoryArena();
+
+        // act
+        using var document = await response.ReadAsResultAsync(arena, TestContext.Current.CancellationToken);
+        arena.Seal();
+
+        // assert
+        Assert.Equal(root, document.Root.GetRawText());
+        Assert.Equal(root.Length, stream.BytesRead);
+        Assert.Equal(1, stream.ReadCount);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(7)]
+    [InlineData(4096)]
+    public async Task ReadAsResult_Should_NotAwaitEndOfBody_When_RootValueIsArray(int fragmentLength)
+    {
+        // arrange
+        const string payload = "[{\"data\":\"]\"},[1,[2]],\"\\\"]\"]";
+        var stream = new FragmentedStream(Encoding.UTF8.GetBytes(payload + "\n"), fragmentLength, asynchronous: false)
+        {
+            EndOfBody = Task.CompletedTask
+        };
+        using var response = CreateResponse(stream, contentLength: null, "utf-8");
+        using var arena = new MemoryArena();
+
+        // act
+        using var document = await response.ReadAsResultAsync(arena, TestContext.Current.CancellationToken);
+        arena.Seal();
+
+        // assert
+        Assert.Equal(payload, document.Root.GetRawText());
+        Assert.False(stream.EndOfBodyRequested);
+    }
+
+    [Theory]
+    [InlineData("\"{\\\"data\\\":{}}\"")]
+    [InlineData("\"}\"")]
+    [InlineData("123")]
+    [InlineData("true")]
+    [InlineData("null")]
+    public async Task ReadAsResult_Should_ReadToEndOfBody_When_RootValueIsScalar(string payload)
+    {
+        // arrange
+        var stream = new FragmentedStream(Encoding.UTF8.GetBytes(payload), 4096, asynchronous: false);
+        using var response = CreateResponse(stream, contentLength: null, "utf-8");
+        using var arena = new MemoryArena();
+
+        // act
+        using var document = await response.ReadAsResultAsync(arena, TestContext.Current.CancellationToken);
+        arena.Seal();
+
+        // assert
+        Assert.Equal(payload, document.Root.GetRawText());
+        Assert.Equal(payload.Length, stream.BytesRead);
+        Assert.Equal(2, stream.ReadCount);
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task ReadAsResult_Should_ReadToEndOfBody_When_ResponseIsNotHttp1(int majorVersion)
+    {
+        // arrange
+        var payload = CreatePayload(512);
+        var stream = new FragmentedStream(Encoding.UTF8.GetBytes(payload), 4096, asynchronous: false);
+        using var response = CreateResponse(stream, contentLength: null, "utf-8");
+        response.HttpResponseMessage.Version = new Version(majorVersion, 0);
+        using var arena = new MemoryArena();
+
+        // act
+        using var document = await response.ReadAsResultAsync(arena, TestContext.Current.CancellationToken);
+        arena.Seal();
+
+        // assert
+        Assert.Equal(payload, document.Root.GetRawText());
+        Assert.Equal(2, stream.ReadCount);
+        Assert.True(stream.IsDisposed);
+    }
+
+    [Theory]
+    [InlineData(137)]
+    [InlineData(4096)]
+    [InlineData(int.MaxValue)]
+    public async Task ReadAsResult_Should_ReadToEndOfBody_When_ContentLengthIsDeclared(int fragmentLength)
+    {
+        // arrange
+        // a declared length above 16 KiB is read into the data chunks of the document
+        var payload = CreatePayload(20_000);
+        var bytes = Encoding.UTF8.GetBytes(payload);
+        var stream = new FragmentedStream(bytes, fragmentLength, asynchronous: false)
+        {
+            EndOfBody = Task.CompletedTask
+        };
+        using var response = CreateResponse(stream, bytes.Length, "utf-8");
+        using var arena = new MemoryArena();
+
+        // act
+        using var document = await response.ReadAsResultAsync(arena, TestContext.Current.CancellationToken);
+        arena.Seal();
+
+        // assert
+        Assert.Equal(payload, document.Root.GetRawText());
+        Assert.True(stream.EndOfBodyRequested);
+        Assert.True(stream.IsDisposed);
+    }
+
+    [Theory]
     [InlineData(80)]
     [InlineData(128)]
     [InlineData(200)]
@@ -59,6 +267,24 @@ public class GraphQLHttpResponseArenaReadTests
         // assert
         Assert.Equal(payload, document.Root.GetRawText());
         Assert.True(stream.IsDisposed);
+    }
+
+    [Fact]
+    public async Task ReadAsResult_Should_NotIssueZeroByteReads_When_ContentLengthIsDeclared()
+    {
+        // arrange
+        var payload = CreatePayload(128);
+        var stream = new FragmentedStream(Encoding.UTF8.GetBytes(payload), 31, asynchronous: false);
+        using var response = CreateResponse(stream, contentLength: 128, "utf-8");
+        using var arena = new MemoryArena();
+
+        // act
+        using var document = await response.ReadAsResultAsync(arena, TestContext.Current.CancellationToken);
+        arena.Seal();
+
+        // assert
+        Assert.Equal(payload, document.Root.GetRawText());
+        Assert.Equal(0, stream.ZeroByteReads);
     }
 
     [Theory]
@@ -214,6 +440,43 @@ public class GraphQLHttpResponseArenaReadTests
         Assert.Equal(capacity, stream.BytesRead);
     }
 
+    [Fact]
+    public async Task ReadAsResult_Should_NotProbeForEndOfBody_When_RootValueEndsAtFullCapacity()
+    {
+        // arrange
+        var capacity = 0L;
+        for (var i = 0; i < SourceResultDocument.DataMaxChunks; i++)
+        {
+            capacity += SourceResultDocument.GetDataChunkSize(i);
+        }
+        var stream = new CapacityReadStream(capacity, new IOException("The EOF probe must not be read."))
+        {
+            WritesRootValue = true
+        };
+        using var response = CreateResponse(stream, contentLength: null, "utf-8");
+        var arena = new UnparsedMemoryArena();
+
+        // act
+        var exception = await Record.ExceptionAsync(async () =>
+            await response.ReadAsResultAsync(arena, TestContext.Current.CancellationToken));
+
+        // assert
+        // The payload is read in full and cannot be parsed.
+        Assert.IsAssignableFrom<JsonException>(exception);
+        Assert.Equal(capacity, stream.BytesRead);
+    }
+
+    private static string CreateTrickyPayload()
+    {
+        var text = new string('a', 250);
+        var payload =
+            "{\"data\":{\"a\":\"" + text + "}{][\\\"\",\"b\":\"" + text + "]}\\\\\","
+            + "\"c\":[1,{\"d\":\"\\\\\\\"" + text + "\"},[[]]],\"e\":\"\\n" + text + text + "\","
+            + "\"f\":[[[{\"" + text + "}]\":[]}]]]}}";
+        using var validated = JsonDocument.Parse(payload);
+        return payload;
+    }
+
     private static string CreatePayload(int length)
     {
         const string prefix = "{\"data\":{\"value\":\"";
@@ -239,13 +502,23 @@ public class GraphQLHttpResponseArenaReadTests
     {
         public int BytesRead { get; private set; }
 
+        public int ZeroByteReads { get; private set; }
+
+        public int ReadCount { get; private set; }
+
         public bool IsDisposed { get; private set; }
+
+        public bool EndOfBodyRequested { get; private set; }
+
+        public Task? EndOfBody { get; init; }
 
         public Action<int>? BeforeRead { get; init; }
 
         public Action<int>? AfterRead { get; init; }
 
         public bool IgnoreCancellation { get; init; }
+
+        public int? SplitPosition { get; init; }
 
         public override bool CanRead => !IsDisposed;
 
@@ -270,12 +543,27 @@ public class GraphQLHttpResponseArenaReadTests
                 await Task.Yield();
             }
 
+            if (buffer.IsEmpty)
+            {
+                ZeroByteReads++;
+            }
+
             BeforeRead?.Invoke(BytesRead);
             if (!IgnoreCancellation)
             {
                 cancellationToken.ThrowIfCancellationRequested();
             }
+            if (EndOfBody is not null && BytesRead == payload.Length)
+            {
+                EndOfBodyRequested = true;
+                await EndOfBody;
+            }
+            ReadCount++;
             var length = Math.Min(Math.Min(buffer.Length, fragmentLength), payload.Length - BytesRead);
+            if (SplitPosition > BytesRead)
+            {
+                length = Math.Min(length, SplitPosition.Value - BytesRead);
+            }
             payload.AsMemory(BytesRead, length).CopyTo(buffer);
             BytesRead += length;
             AfterRead?.Invoke(BytesRead);
@@ -314,6 +602,7 @@ public class GraphQLHttpResponseArenaReadTests
     {
         public long BytesRead { get; private set; }
         public Action<long>? AfterRead { get; init; }
+        public bool WritesRootValue { get; init; }
         public override bool CanRead => true;
         public override bool CanSeek => false;
         public override bool CanWrite => false;
@@ -332,6 +621,20 @@ public class GraphQLHttpResponseArenaReadTests
             }
 
             var count = (int)Math.Min(buffer.Length, capacity - BytesRead);
+            if (WritesRootValue)
+            {
+                // The body is an object without properties that is as long as the capacity.
+                var body = buffer.Span[..count];
+                body.Fill((byte)' ');
+                if (BytesRead == 0)
+                {
+                    body[0] = (byte)'{';
+                }
+                if (BytesRead + count == capacity)
+                {
+                    body[^1] = (byte)'}';
+                }
+            }
             BytesRead += count;
             AfterRead?.Invoke(BytesRead);
             return ValueTask.FromResult(count);

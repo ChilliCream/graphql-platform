@@ -1,0 +1,92 @@
+id: 5f865030adb2a702863b54756c49fb1783c537f9a246219938fd54d224b5526a
+operation:
+  - document: |
+      {
+        tenant {
+          users {
+            orders {
+              userLocale
+              id @fusion__requirement
+            }
+            locale @fusion__requirement
+          }
+          settings @fusion__requirement {
+            __typename @fusion__requirement
+          }
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 2
+nodes:
+  - id: 1
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          tenant {
+            users {
+              orders {
+                id
+              }
+              locale
+            }
+            settings {
+              __typename
+            }
+          }
+        }
+      hash: cc44c9584b04a6a924f432feed644d2b6543e3847e5098ab0b42f8b941bfd1be
+      shortHash: cc44c958
+      xxHash: 11043165284407398198
+    resultSelectionSet: >-
+      { tenant }
+  - id: 2
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2(
+          $__fusion_1_format: LocaleInput!
+          $__fusion_2_id: ID!
+        ) {
+          orderById(id: $__fusion_2_id) {
+            userLocale(format: $__fusion_1_format)
+          }
+        }
+      hash: b4c15287b43ec71079670733630b0b894d6bf1ee146e5b86aaf955a3d8ac4f94
+      shortHash: b4c15287
+      xxHash: 9346914420781492977
+    lookupTypeName: Order
+    resultSelectionSet: >-
+      { userLocale }
+    source: $.orderById
+    target: $.tenant.users.orders
+    requirements:
+      - name: __fusion_1_format
+        type: LocaleInput!
+        path: $.tenant.users.orders
+        selectionMap: >-
+          $tenant.settings.{
+            locale: $user.locale
+          }
+        contextRoots:
+          - name: tenant
+            path: $.tenant
+          - name: user
+            path: $.tenant.users
+      - name: __fusion_2_id
+        type: ID!
+        path: $.tenant.users.orders
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1

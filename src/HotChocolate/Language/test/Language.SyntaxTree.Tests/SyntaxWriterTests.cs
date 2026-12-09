@@ -205,6 +205,135 @@ public class SyntaxWriterTests
     }
 
     [Fact]
+    public void Serialize_Should_PreserveVariableDescriptions_When_IndentedVariableDefinitionsAreFlat()
+    {
+        // arrange
+        const string query = "query Q(\"The user\" $id: ID) { a }";
+        var document = Utf8GraphQLParser.Parse(query);
+
+        // act
+        var result = document.ToString(indented: true);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            query Q("The user" $id: ID) {
+              a
+            }
+            """);
+    }
+
+    [Fact]
+    public void ToString_Should_PrintDescriptionAndQueryKeyword_When_AnonymousQueryHasDescription()
+    {
+        // arrange
+        var node = Utf8GraphQLParser.Parse("\"d\" query { a }").Definitions[0];
+
+        // act
+        string[] prints = [node.ToString(indented: false), node.ToString(indented: true)];
+
+        // assert
+        prints.MatchInlineSnapshots(
+        [
+            """
+            "d" query { a }
+            """,
+            """
+            "d"
+            query {
+              a
+            }
+            """
+        ]);
+    }
+
+    [Fact]
+    public void ToString_Should_PrintDescriptionAndQueryKeyword_When_AnonymousQueryHasBlockStringDescription()
+    {
+        // arrange
+        const string query =
+            """"
+            """
+            The first line.
+            The second line.
+            """
+            query { a }
+            """";
+        var node = Utf8GraphQLParser.Parse(query).Definitions[0];
+
+        // act
+        string[] prints = [node.ToString(indented: false), node.ToString(indented: true)];
+
+        // assert
+        prints.MatchInlineSnapshots(
+        [
+            """"
+            """
+            The first line.
+            The second line.
+            """ query { a }
+            """",
+            """"
+            """
+            The first line.
+            The second line.
+            """
+            query {
+              a
+            }
+            """"
+        ]);
+    }
+
+    [Fact]
+    public void ToString_Should_PrintDescriptionAndQueryKeyword_When_NameWasRemovedFromDescribedQuery()
+    {
+        // arrange
+        var node = ((OperationDefinitionNode)Utf8GraphQLParser.Parse("\"d\" query Q { a }").Definitions[0])
+            .WithName(null);
+
+        // act
+        string[] prints = [node.ToString(indented: false), node.ToString(indented: true)];
+
+        // assert
+        prints.MatchInlineSnapshots(
+        [
+            """
+            "d" query { a }
+            """,
+            """
+            "d"
+            query {
+              a
+            }
+            """
+        ]);
+    }
+
+    [Fact]
+    public void ToString_Should_PrintShortForm_When_AnonymousQueryHasNoDescription()
+    {
+        // arrange
+        var node = Utf8GraphQLParser.Parse("query { a }").Definitions[0];
+
+        // act
+        string[] prints = [node.ToString(indented: false), node.ToString(indented: true)];
+
+        // assert
+        prints.MatchInlineSnapshots(
+        [
+            """
+            { a }
+            """,
+            """
+            {
+              a
+            }
+            """
+        ]);
+    }
+
+    [Fact]
     public void WriteMany_WithCarriageReturnNewLine_WritesIndentation()
     {
         // arrange

@@ -1,6 +1,8 @@
 using System.Collections.Immutable;
 using HotChocolate.Buffers;
 using HotChocolate.Fusion.Execution.Nodes;
+using HotChocolate.Fusion.Text.Json;
+using HotChocolate.Fusion.Transport;
 using HotChocolate.Fusion.Transport.Http;
 using HotChocolate.Language;
 
@@ -10,29 +12,43 @@ public sealed partial class HttpSourceSchemaClient
 {
     /// <summary>
     /// Gets whether <see cref="ExecuteBufferedAsync"/> can execute a request of the given shape.
-    /// Subscriptions, file uploads and variable value sets that are merged into one aliased
-    /// operation cannot.
+    /// Subscriptions and file uploads cannot.
     /// </summary>
     /// <param name="operationType">The operation type of the request.</param>
     /// <param name="requiresFileUpload">Whether the request carries file uploads.</param>
-    /// <param name="variableCount">The number of variable value sets of the request.</param>
-    internal bool CanExecuteBuffered(OperationType operationType, bool requiresFileUpload, int variableCount)
-        => operationType is not OperationType.Subscription
-            && !requiresFileUpload
-            && !(_useAliasBatchingForVariableSets && variableCount > 1);
+    internal static bool CanExecuteBuffered(OperationType operationType, bool requiresFileUpload)
+        => operationType is not OperationType.Subscription && !requiresFileUpload;
 
     /// <summary>
     /// Executes a request and hands its results to <paramref name="sink"/> in the order they are read.
     /// The results are the same as those of <see cref="ExecuteAsync"/>.
     /// </summary>
-    internal async ValueTask ExecuteBufferedAsync(
+    internal ValueTask ExecuteBufferedAsync(
         OperationPlanContext context,
         SourceSchemaClientRequest request,
         ISourceSchemaResultSink sink,
         CancellationToken cancellationToken)
     {
+        if (_useAliasBatchingForVariableSets
+            && request.Variables.Length > 1
+            && CanAliasBatch(in request, out _, out _))
+        {
+            return ExecuteAliasBatchBufferedAsync(context, in request, sink, cancellationToken);
+        }
+
+        return ExecuteSingleBufferedAsync(context, request, sink, cancellationToken);
+    }
+
+    private async ValueTask ExecuteSingleBufferedAsync(
+        OperationPlanContext context,
+        SourceSchemaClientRequest request,
+        ISourceSchemaResultSink sink,
+        CancellationToken cancellationToken)
+    {
+        // The request is not read after the first await.
         var node = request.Node;
         var variables = request.Variables;
+        var resultShape = request.ResultShape?.Single;
         var (httpRequest, buffer) = CreateBufferedHttpRequest(context, request);
         GraphQLHttpResponse? httpResponse = null;
 
@@ -44,37 +60,22 @@ public sealed partial class HttpSourceSchemaClient
             if (variables.Length <= 1)
             {
                 var document = await httpResponse
-                    .ReadAsResultAsync(context.Memory, cancellationToken)
+                    .ReadAsResultAsync(context.Memory, resultShape, cancellationToken)
                     .ConfigureAwait(false);
                 OnResult(context, node, sink, requestIndex: 0, CreateSingleResult(variables, document));
                 return;
             }
 
-            var mapper = new VariableBatchResultMapper(variables, _supportsVariableBatching);
-
-            await foreach (var document in httpResponse
-                .ReadAsResultStreamAsync(context.MemorySource)
-                .WithCancellation(cancellationToken)
-                .ConfigureAwait(false))
-            {
-                if (!mapper.TryMap(document, out var result))
-                {
-                    break;
-                }
-
-                if (!OnResult(context, node, sink, requestIndex: 0, result))
-                {
-                    return;
-                }
-            }
-
-            for (var i = 0; i < mapper.ErrorResultCount; i++)
-            {
-                if (!OnResult(context, node, sink, requestIndex: 0, mapper.CreateErrorResult(i)))
-                {
-                    return;
-                }
-            }
+            await ReadVariableBatchBufferedAsync(
+                context,
+                node,
+                variables,
+                resultShape,
+                httpRequest.Body,
+                httpResponse,
+                sink,
+                cancellationToken)
+                .ConfigureAwait(false);
         }
         finally
         {
@@ -84,22 +85,76 @@ public sealed partial class HttpSourceSchemaClient
     }
 
     /// <summary>
-    /// Gets whether <see cref="ExecuteBatchBufferedAsync"/> can execute the batch. Batches that are
-    /// merged into one aliased operation, sent as single requests, carry file uploads or contain a
-    /// subscription cannot.
+    /// Reads the results of a variable batch from <paramref name="httpResponse"/> and hands them to
+    /// <paramref name="sink"/> in the order they are read.
     /// </summary>
-    internal bool CanExecuteBatchBuffered(ImmutableArray<SourceSchemaClientRequest> requests)
-        => !_useAliasBatchingForOperationBatches
-            && Capabilities.HasFlag(SourceSchemaClientCapabilities.RequestBatching)
-            && requests.Length > 0
-            && !requests.ItemRef(0).RequiresFileUpload
-            && !ContainsSubscriptionRequest(requests);
+    private async ValueTask ReadVariableBatchBufferedAsync(
+        OperationPlanContext context,
+        ExecutionNode node,
+        ImmutableArray<VariableValues> variables,
+        SourceResultShape? resultShape,
+        IRequestBody body,
+        GraphQLHttpResponse httpResponse,
+        ISourceSchemaResultSink sink,
+        CancellationToken cancellationToken)
+    {
+        var mapper = new VariableBatchResultMapper(variables, body, _supportsVariableBatching);
+
+        // Every document of the stream answers the operation of the request.
+        var documents = httpResponse.ReadAsResultStreamAsync(
+            context.MemorySource,
+            requireStreaming: false,
+            Timeout.InfiniteTimeSpan,
+            new SourceResultShapeSelector(resultShape));
+
+        await foreach (var document in documents.WithCancellation(cancellationToken).ConfigureAwait(false))
+        {
+            if (!mapper.TryMap(document, out var result))
+            {
+                break;
+            }
+
+            if (!OnResult(context, node, sink, requestIndex: 0, result))
+            {
+                return;
+            }
+        }
+
+        for (var i = 0; i < mapper.ErrorResultCount; i++)
+        {
+            if (!OnResult(context, node, sink, requestIndex: 0, mapper.CreateErrorResult(i)))
+            {
+                return;
+            }
+        }
+    }
 
     /// <summary>
-    /// Executes a batch as one operation batch request and hands its results to <paramref name="sink"/>
+    /// Gets whether <see cref="ExecuteBatchBufferedAsync"/> can execute the batch. Batches that contain
+    /// a subscription cannot, and neither can batches that are not merged into one aliased operation
+    /// and are sent as single requests or carry file uploads.
+    /// </summary>
+    internal bool CanExecuteBatchBuffered(ImmutableArray<SourceSchemaClientRequest> requests)
+        => requests.Length > 0
+            && !ContainsSubscriptionRequest(requests)
+            && (_useAliasBatchingForOperationBatches
+                || (Capabilities.HasFlag(SourceSchemaClientCapabilities.RequestBatching)
+                    && !requests.ItemRef(0).RequiresFileUpload));
+
+    /// <summary>
+    /// Executes a batch as one batched request and hands its results to <paramref name="sink"/>
     /// in the order they are read. The results are the same as those of <see cref="ExecuteBatchAsync"/>.
     /// </summary>
-    internal async ValueTask ExecuteBatchBufferedAsync(
+    internal ValueTask ExecuteBatchBufferedAsync(
+        OperationPlanContext context,
+        ImmutableArray<SourceSchemaClientRequest> requests,
+        ISourceSchemaResultSink sink,
+        CancellationToken cancellationToken)
+        => _useAliasBatchingForOperationBatches
+            ? ExecuteAliasBatchBufferedAsync(context, requests, sink, cancellationToken)
+            : ExecuteOperationBatchBufferedAsync(context, requests, sink, cancellationToken);
+
+    private async ValueTask ExecuteOperationBatchBufferedAsync(
         OperationPlanContext context,
         ImmutableArray<SourceSchemaClientRequest> requests,
         ISourceSchemaResultSink sink,
@@ -107,18 +162,25 @@ public sealed partial class HttpSourceSchemaClient
     {
         var (httpRequest, buffer) = CreateBufferedHttpBatchRequest(context, requests);
         GraphQLHttpResponse? httpResponse = null;
+        SourceResultShape?[]? rentedShapes = null;
 
         try
         {
             httpResponse = await _client.SendAsync(httpRequest, cancellationToken).ConfigureAwait(false);
             context.TrackTransport(requests.ItemRef(0).Node, httpRequest.Uri, httpResponse.RawContentType);
 
-            var mapper = new BatchResultMapper(requests, _supportsVariableBatching);
+            var mapper = new BatchResultMapper(
+                requests,
+                httpRequest.Body,
+                _supportsVariableBatching);
 
-            await foreach (var document in httpResponse
-                .ReadAsResultStreamAsync(context.MemorySource)
-                .WithCancellation(cancellationToken)
-                .ConfigureAwait(false))
+            var documents = httpResponse.ReadAsResultStreamAsync(
+                context.MemorySource,
+                requireStreaming: false,
+                Timeout.InfiniteTimeSpan,
+                RentResultShapes(requests, httpRequest.Body, out rentedShapes));
+
+            await foreach (var document in documents.WithCancellation(cancellationToken).ConfigureAwait(false))
             {
                 mapper.Begin(document);
 
@@ -133,6 +195,7 @@ public sealed partial class HttpSourceSchemaClient
         }
         finally
         {
+            ReturnResultShapes(rentedShapes);
             httpResponse?.Dispose();
             buffer?.Dispose();
         }

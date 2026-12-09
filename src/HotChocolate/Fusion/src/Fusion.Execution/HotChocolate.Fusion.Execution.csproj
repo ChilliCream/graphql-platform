@@ -21,8 +21,10 @@
     <InternalsVisibleTo Include="HotChocolate.Fusion.Tests.Shared" />
     <InternalsVisibleTo Include="ChilliCream.Nitro.Fusion" />
     <InternalsVisibleTo Include="HotChocolate.Fusion.AspNetCore" />
+    <InternalsVisibleTo Include="HotChocolate.Fusion.Caching" />
     <InternalsVisibleTo Include="HotChocolate.Fusion.Connectors.InMemory" />
     <InternalsVisibleTo Include="HotChocolate.Fusion.Diagnostics" />
+    <InternalsVisibleTo Include="HotChocolate.Fusion.Subscriptions.NATS" />
     <InternalsVisibleTo Include="HotChocolate.CostAnalysis.Core.Conformance.Tests" />
     <InternalsVisibleTo Include="HotChocolate.CostAnalysis.Core.Tests" />
   </ItemGroup>

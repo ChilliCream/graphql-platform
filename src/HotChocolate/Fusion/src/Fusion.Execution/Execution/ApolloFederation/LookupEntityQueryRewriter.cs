@@ -3,6 +3,8 @@ using HotChocolate.Fusion.Types;
 using HotChocolate.Fusion.Types.Metadata;
 using HotChocolate.Language;
 using HotChocolate.Types;
+using IFieldSelectionMapSyntaxNode = HotChocolate.Fusion.Language.IFieldSelectionMapSyntaxNode;
+using PathNode = HotChocolate.Fusion.Language.PathNode;
 
 namespace HotChocolate.Fusion.Execution.ApolloFederation;
 
@@ -15,11 +17,15 @@ namespace HotChocolate.Fusion.Execution.ApolloFederation;
 /// against the composite schema, lifts the lookup field's selection set into an
 /// <c>... on &lt;EntityType&gt;</c> inline fragment, and strips the key and
 /// <c>@require</c> arguments whose values move into the representation objects at
-/// execution time.
+/// execution time. An argument whose requirement reads a context is a field argument of
+/// the source schema and stays in the selection.
 /// </para>
 /// </summary>
 internal static class LookupEntityQueryRewriter
 {
+    private const string EntitiesFieldName = "_entities";
+    private const string RepresentationsArgumentName = "representations";
+
     /// <summary>
     /// Rewrites a lookup operation into an Apollo Federation <c>_entities</c> query.
     /// </summary>
@@ -27,8 +33,8 @@ internal static class LookupEntityQueryRewriter
     /// <param name="schemaName">The name of the Apollo Federation source schema.</param>
     /// <param name="operation">The planner lookup operation.</param>
     /// <returns>
-    /// The rewritten operation together with the entity type name and the original
-    /// root lookup field.
+    /// The rewritten operation together with the entity type name, the original
+    /// root lookup field, and the name of the representations variable.
     /// </returns>
     /// <exception cref="InvalidOperationException">
     /// Thrown when the operation does not contain a root lookup field or no lookup
@@ -68,15 +74,49 @@ internal static class LookupEntityQueryRewriter
             strippedSelections = FlattenConcreteTypeConditions(strippedSelections);
         }
 
+        var representationsVariableName = CreateRepresentationsVariableName(operationDefinition);
         var entitiesDocument = BuildEntitiesDocument(
             entityTypeName,
             strippedSelections,
-            operationDefinition.VariableDefinitions);
+            operationDefinition.VariableDefinitions,
+            representationsVariableName);
 
         return new RewrittenOperation(
             OperationSourceText.Create(operation.Name, operation.Type, entitiesDocument),
             entityTypeName,
-            lookupField);
+            lookupField,
+            representationsVariableName);
+    }
+
+    /// <summary>
+    /// Gets the name of the variable that the <c>_entities</c> field of a rewritten operation
+    /// reads the representations from.
+    /// </summary>
+    /// <param name="operation">An operation that <see cref="Rewrite"/> produced.</param>
+    /// <returns>The name of the representations variable.</returns>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown when the operation has no <c>_entities</c> field that reads the representations
+    /// from a variable.
+    /// </exception>
+    public static string GetRepresentationsVariableName(OperationSourceText operation)
+    {
+        var document = Utf8GraphQLParser.Parse(operation.Value.Span, ParserOptions.Trusted);
+        var operationDefinition = GetOperationDefinition(document);
+
+        if (operationDefinition.SelectionSet.Selections is
+            [FieldNode { Name.Value: EntitiesFieldName } entitiesField])
+        {
+            foreach (var argument in entitiesField.Arguments)
+            {
+                if (argument is { Name.Value: RepresentationsArgumentName }
+                    && argument.Value is VariableNode variable)
+                {
+                    return variable.Name.Value;
+                }
+            }
+        }
+
+        throw ThrowHelper.ApolloRepresentationsVariableMissing();
     }
 
     /// <summary>
@@ -213,8 +253,8 @@ internal static class LookupEntityQueryRewriter
     }
 
     /// <summary>
-    /// Returns the selection set with every variable-bound <c>@require</c> argument
-    /// removed at any nesting depth.
+    /// Returns the selection set with every variable-bound <c>@require</c> argument that is
+    /// part of the representation removed at any nesting depth.
     /// </summary>
     private static SelectionSetNode StripRequireArguments(
         FusionSchemaDefinition schema,
@@ -400,8 +440,8 @@ internal static class LookupEntityQueryRewriter
     }
 
     /// <summary>
-    /// Returns the names of the field's arguments that carry a <c>@require</c>
-    /// selection in the given source schema, or <c>null</c> when the field has none.
+    /// Returns the names of the field's arguments that carry a <c>@require</c> selection
+    /// without a context path in the given source schema, or <c>null</c> when the field has none.
     /// </summary>
     private static HashSet<string>? GetRequireArguments(
         string schemaName,
@@ -417,7 +457,7 @@ internal static class LookupEntityQueryRewriter
 
         for (var i = 0; i < requirements.Arguments.Length; i++)
         {
-            if (requirements.Fields[i] is null)
+            if (requirements.Fields[i] is not { } map || HasContextPath(map))
             {
                 continue;
             }
@@ -429,14 +469,49 @@ internal static class LookupEntityQueryRewriter
         return requireArguments;
     }
 
+    private static bool HasContextPath(IFieldSelectionMapSyntaxNode node)
+    {
+        if (node is PathNode { ContextName: not null })
+        {
+            return true;
+        }
+
+        foreach (var child in node.GetNodes())
+        {
+            if (HasContextPath(child))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static string CreateRepresentationsVariableName(
+        OperationDefinitionNode operationDefinition)
+    {
+        var variableNames = new HashSet<string>(StringComparer.Ordinal);
+        CollectVariables(operationDefinition, variableNames);
+
+        var name = RepresentationsArgumentName;
+
+        for (var i = 1; variableNames.Contains(name); i++)
+        {
+            name = $"{RepresentationsArgumentName}_{i}";
+        }
+
+        return name;
+    }
+
     private static DocumentNode BuildEntitiesDocument(
         string entityTypeName,
         SelectionSetNode selectionSet,
-        IReadOnlyList<VariableDefinitionNode> availableVariableDefinitions)
+        IReadOnlyList<VariableDefinitionNode> availableVariableDefinitions,
+        string representationsVariableName)
     {
         var representationsVarDef = new VariableDefinitionNode(
             location: null,
-            new VariableNode("representations"),
+            new VariableNode(representationsVariableName),
             description: null,
             type: new NonNullTypeNode(
                 new ListTypeNode(
@@ -453,10 +528,15 @@ internal static class LookupEntityQueryRewriter
 
         var entitiesField = new FieldNode(
             location: null,
-            new NameNode("_entities"),
+            new NameNode(EntitiesFieldName),
             alias: null,
             directives: [],
-            arguments: [new ArgumentNode("representations", new VariableNode("representations"))],
+            arguments:
+            [
+                new ArgumentNode(
+                    RepresentationsArgumentName,
+                    new VariableNode(representationsVariableName))
+            ],
             selectionSet: new SelectionSetNode([inlineFragment]));
 
         var operationDefinition = new OperationDefinitionNode(

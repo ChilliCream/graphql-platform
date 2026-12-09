@@ -7,7 +7,6 @@ using ChilliCream.Nitro.Client.Clients;
 using ChilliCream.Nitro.Client.Environments;
 using ChilliCream.Nitro.Client.FusionConfiguration;
 using ChilliCream.Nitro.Client.Mcp;
-using ChilliCream.Nitro.Client.Mocks;
 using ChilliCream.Nitro.Client.OpenApi;
 using ChilliCream.Nitro.Client.PersonalAccessTokens;
 using ChilliCream.Nitro.Client.Schemas;
@@ -58,7 +57,6 @@ public abstract class CommandTestBase
     protected readonly Mock<IApisClient> ApisClientMock = new(MockBehavior.Strict);
     protected readonly Mock<IOpenApiClient> OpenApiClientMock = new(MockBehavior.Strict);
     protected readonly Mock<IMcpClient> McpClientMock = new(MockBehavior.Strict);
-    protected readonly Mock<IMocksClient> MocksClientMock = new(MockBehavior.Strict);
     protected readonly Mock<IApiKeysClient> ApiKeysClientMock = new(MockBehavior.Strict);
     protected readonly Mock<IPersonalAccessTokensClient> PersonalAccessTokensClientMock = new(MockBehavior.Strict);
     protected readonly Mock<IEnvironmentsClient> EnvironmentsClientMock = new(MockBehavior.Strict);
@@ -447,7 +445,6 @@ public abstract class CommandTestBase
         services.Replace(ServiceDescriptor.Singleton(ApisClientMock.Object));
         services.Replace(ServiceDescriptor.Singleton(OpenApiClientMock.Object));
         services.Replace(ServiceDescriptor.Singleton(McpClientMock.Object));
-        services.Replace(ServiceDescriptor.Singleton(MocksClientMock.Object));
         services.Replace(ServiceDescriptor.Singleton(ApiKeysClientMock.Object));
         services.Replace(ServiceDescriptor.Singleton(PersonalAccessTokensClientMock.Object));
         services.Replace(ServiceDescriptor.Singleton(EnvironmentsClientMock.Object));
@@ -500,6 +497,12 @@ public abstract class CommandTestBase
         _fileSystemMock
             .Setup(x => x.ReadAllTextAsync(cacheFile, It.IsAny<CancellationToken>()))
             .ReturnsAsync(requestId);
+    }
+
+    protected void VerifyFusionPublishingStateCacheDeleted()
+    {
+        var cacheFile = Path.Combine(Path.GetTempPath(), "fusion.configuration.publishing.state");
+        _fileSystemMock.Verify(x => x.DeleteFile(cacheFile), Times.Once);
     }
 
     protected void SetupFusionPublishingStateCacheMiss()
@@ -638,7 +641,6 @@ public abstract class CommandTestBase
         ApisClientMock.VerifyAll();
         OpenApiClientMock.VerifyAll();
         McpClientMock.VerifyAll();
-        MocksClientMock.VerifyAll();
         ApiKeysClientMock.VerifyAll();
         PersonalAccessTokensClientMock.VerifyAll();
         WorkspacesClientMock.VerifyAll();

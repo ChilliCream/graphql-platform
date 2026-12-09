@@ -15,7 +15,6 @@ namespace HotChocolate.Text.Json;
 
 public readonly partial struct ResultElement
 {
-    private static readonly Encoding s_utf8Encoding = Encoding.UTF8;
     private readonly ResultDocument _parent;
     private readonly ResultDocument.Cursor _cursor;
 
@@ -169,6 +168,19 @@ public readonly partial struct ResultElement
     }
 
     /// <summary>
+    /// Gets a value indicating whether this element holds <c>null</c> or has no value.
+    /// </summary>
+    internal bool IsNullOrUndefined
+    {
+        get
+        {
+            CheckValidInstance();
+
+            return _parent.IsNullOrUndefined(_cursor);
+        }
+    }
+
+    /// <summary>
     /// Gets the path to this element within the result document.
     /// </summary>
     public Path Path
@@ -195,10 +207,8 @@ public readonly partial struct ResultElement
     }
 
     /// <summary>
-    /// Gets a value indicating whether this element is nullable. An element is nullable if its
-    /// GraphQL type is nullable, or if it represents an internal selection. Internal selections
-    /// are excluded from the client-facing result, so they are treated as nullable to ensure a
-    /// null or an error on them is contained to the element and never propagates into the response.
+    /// Gets a value indicating whether this element is nullable according to the
+    /// GraphQL type system.
     /// </summary>
     public bool IsNullable
     {
@@ -211,7 +221,12 @@ public readonly partial struct ResultElement
                 return false;
             }
 
-            return _parent.IsInternalProperty(_cursor) || (Type?.IsNullableType() ?? true);
+            if (_parent.TryGetSelectionFlags(_cursor, out var flags))
+            {
+                return (flags & ResultDocument.ElementFlags.IsNullable) != 0;
+            }
+
+            return Type?.IsNullableType() ?? true;
         }
     }
 
@@ -904,13 +919,19 @@ public readonly partial struct ResultElement
         return new ObjectEnumerator(this);
     }
 
-    internal void SetObjectValue(SelectionSet selectionSet)
+    /// <summary>
+    /// Sets this element to an object with one property per selection of <paramref name="selectionSet"/>
+    /// and returns an enumerator over the fields of that object.
+    /// </summary>
+    internal ResultDocument.FieldEnumerator SetObjectValue(SelectionSet selectionSet)
     {
         CheckValidInstance();
 
         ArgumentNullException.ThrowIfNull(selectionSet);
 
-        if (Type is { } type && !type.NamedType().IsCompositeType())
+        if (!_parent.IsKnownCompositeValue(_cursor)
+            && Type is { } type
+            && !type.NamedType().IsCompositeType())
         {
             throw new InvalidOperationException(
                 string.Format(ResultElement_SetObjectValue_NotCompositeType, type));
@@ -918,6 +939,7 @@ public readonly partial struct ResultElement
 
         var obj = _parent.CreateObject(_cursor, selectionSet: selectionSet);
         _parent.AssignObjectOrArray(this, obj);
+        return new ResultDocument.FieldEnumerator(_parent, obj._cursor, selectionSet);
     }
 
     public void SetObjectValue(int propertyCount)
@@ -1006,28 +1028,11 @@ public readonly partial struct ResultElement
         // If we have an empty string, we can directly assign it.
         if (value.Length == 0)
         {
-            _parent.AssignStringValue(this, [], isEncoded: isEncoded);
+            _parent.AssignStringValue(this, ReadOnlySpan<byte>.Empty, isEncoded: isEncoded);
             return;
         }
 
-        var requiredBytes = s_utf8Encoding.GetByteCount(value);
-        byte[]? rented = null;
-        var buffer = requiredBytes <= JsonConstants.StackallocByteThreshold
-            ? stackalloc byte[requiredBytes]
-            : (rented = ArrayPool<byte>.Shared.Rent(requiredBytes));
-
-        try
-        {
-            var usedBytes = s_utf8Encoding.GetBytes(value, buffer);
-            _parent.AssignStringValue(this, buffer[..usedBytes], isEncoded);
-        }
-        finally
-        {
-            if (rented is not null)
-            {
-                ArrayPool<byte>.Shared.Return(rented);
-            }
-        }
+        _parent.AssignStringValue(this, value, isEncoded);
     }
 
     public void SetNumberValue(ReadOnlySpan<byte> value)

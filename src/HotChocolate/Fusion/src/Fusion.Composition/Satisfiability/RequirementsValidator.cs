@@ -13,11 +13,13 @@ internal sealed class RequirementsValidator(
     MutableSchemaDefinition schema,
     FusionLookupDirectiveCache lookupCache,
     SatisfiabilityFacts facts,
+    FieldOptionCache fieldOptions,
     MutableOutputFieldDefinition? queryViewerField,
     bool includeSatisfiabilityPaths)
 {
     private readonly FusionLookupDirectiveCache _lookupCache = lookupCache;
     private readonly SatisfiabilityFacts _facts = facts;
+    private readonly FieldOptionCache _fieldOptions = fieldOptions;
 
     /// <summary>
     /// Gets the number of requirement cycles that the walks found.
@@ -161,17 +163,16 @@ internal sealed class RequirementsValidator(
                     if (fieldErrors.Length != 0)
                     {
                         var type = context.TypeContext.Peek();
+                        var coordinate = new SchemaCoordinate(type.Name, fieldNode.Name.Value);
                         var message =
                             includeSatisfiabilityPaths
                                 ? string.Format(
                                     RequirementsValidator_UnableToAccessFieldOnPath,
-                                    type.Name,
-                                    fieldNode.Name.Value,
+                                    coordinate.ToString(),
                                     string.Join(" -> ", context.Path.Reverse()))
                                 : string.Format(
                                     RequirementsValidator_UnableToAccessField,
-                                    type.Name,
-                                    fieldNode.Name.Value);
+                                    coordinate.ToString());
 
                         errors.Add(context.Budget.CreateError(message, [.. fieldErrors]));
                     }
@@ -203,6 +204,12 @@ internal sealed class RequirementsValidator(
         FieldNode fieldNode,
         RequirementsValidatorContext context)
     {
+        // The type name is available wherever the value holding it is, so it needs no schema.
+        if (fieldNode.Name.Value == WellKnownFieldNames.TypeName)
+        {
+            return [];
+        }
+
         var errors = new List<SatisfiabilityError>();
         var type = context.TypeContext.Peek();
 
@@ -281,6 +288,19 @@ internal sealed class RequirementsValidator(
             if (field.IsPartial(schemaName)
                 && previousPathItem?.ProvidesViaEventStream(field, type, schemaName, schema) != true)
             {
+                continue;
+            }
+
+            // A field whose requirement reads a context is never a candidate for requirement data.
+            if (_fieldOptions.GetContextNames(field, schemaName) is { IsEmpty: false })
+            {
+                errors.Add(
+                    context.Budget.CreateError(
+                        string.Format(
+                            SatisfiabilityValidator_ContextFieldNotRequirementSource,
+                            $"{type.Name}.{field.Name}",
+                            schemaName)));
+
                 continue;
             }
 
@@ -492,8 +512,7 @@ internal sealed class RequirementsValidator(
                 context.Budget.CreateError(
                     string.Format(
                         RequirementsValidator_NoOtherSchemasContainField,
-                        type.Name,
-                        field.Name)));
+                        field.Coordinate.ToString())));
         }
 
         return [.. errors];
@@ -670,7 +689,7 @@ internal sealed class RequirementsValidator(
 
         // The call that holds the parent continues to the object when its schema serves the field without
         // requirements.
-        if (parentServesField && item.Field.GetFusionRequiresRequirements(parentSchemaName) is null)
+        if (parentServesField && !_fieldOptions.HasRequirements(item.Field, parentSchemaName))
         {
             return parentSchemaName == schemaName && IsParentCallReadable(arrivalPath, index, context)
                 ? ArrivalRead.Parent
@@ -930,7 +949,11 @@ internal sealed class RequirementsValidator(
         return
         [
             budget.CreateError(
-                string.Format(noLookupMessageFormat, type.Name, field.Name, schemaName),
+                string.Format(
+                    noLookupMessageFormat,
+                    field.Coordinate.ToString(),
+                    schemaName,
+                    type.Name),
                 [.. lookupErrors])
         ];
     }

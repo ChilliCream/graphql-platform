@@ -11,18 +11,25 @@ MD029: false # Rationale: The documentation currently misuses list formatting fo
 MD033:
   allowed_elements:
     - a
+    - AgentPrompt
     - br
     - Code
+    - CodeComparison
     - CSharp
     - em
     - ExampleTabs
+    - FeatureStatus
+    - FusionMemoryPressureChart
     - FusionSubscriptionsDiagram
+    - FusionThroughputChart
     - img
     - Implementation
     - InputChoiceTabs
     - LanguageTabs
     - List
+    - MigrationGuideCard
     - MochaTopologyVisualization
+    - MochaVisual
     - PackageInstallation
     - PhotoGrid
     - PipelineChoiceTabs
@@ -30,6 +37,8 @@ MD033:
     - span
     - strong
     - style
+    - Tab
+    - Tabs
     - TypeScript
 MD036: false # Rationale: Possibly too strict, used frequently in documentation.
 MD059: false # Rationale: Already used in many places in the documentation.

@@ -16,4 +16,10 @@ public interface IReadOnlyMessagingOptions
     /// When <c>true</c>, runtime auto-registration of unknown types is disabled.
     /// </summary>
     bool IsAotCompatible { get; }
+
+    /// <summary>
+    /// Gets the runtime mode of every transport that sets none in its own options. With
+    /// <see cref="MessagingRuntimeMode.DispatchOnly"/>, only reply receive endpoints are started.
+    /// </summary>
+    MessagingRuntimeMode RuntimeMode { get; }
 }

@@ -3,11 +3,167 @@ using HotChocolate.Language;
 using HotChocolate.Types;
 using HotChocolate.Types.Mutable;
 using static HotChocolate.Fusion.Properties.CompositionResources;
+using ValidationLogEntry = HotChocolate.Logging.LogEntry;
 
 namespace HotChocolate.Fusion.Logging;
 
 internal static class LogEntryHelper
 {
+    public static LogEntry AuthenticatedMismatch(
+        SchemaCoordinate coordinate,
+        MutableSchemaDefinition schema,
+        IEnumerable<string> markedSchemaNames,
+        IEnumerable<string> unmarkedSchemaNames)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_AuthenticatedMismatch,
+                coordinate,
+                FormatSchemaNames(markedSchemaNames),
+                FormatSchemaNames(unmarkedSchemaNames))
+            .SetCode(LogEntryCodes.AuthenticatedMismatch)
+            .SetSeverity(LogSeverity.Warning)
+            .SetCoordinate(coordinate)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry PolicyDirectiveArgumentInvalid(
+        string directiveName,
+        string argumentName,
+        IValueNode? value,
+        SchemaCoordinate coordinate,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_PolicyDirectiveArgumentInvalid,
+                directiveName,
+                argumentName,
+                coordinate,
+                schema.Name,
+                value?.ToString() ?? "undefined")
+            .SetCode(LogEntryCodes.PolicyDirectiveArgumentInvalid)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(coordinate)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry PolicyGroupCountExceeded(
+        string requirement,
+        SchemaCoordinate coordinate,
+        MutableSchemaDefinition schema,
+        int groupCount,
+        int threshold)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_PolicyGroupCountExceeded,
+                requirement,
+                coordinate,
+                groupCount,
+                threshold)
+            .SetCode(LogEntryCodes.PolicyGroupCountExceeded)
+            .SetSeverity(LogSeverity.Warning)
+            .SetCoordinate(coordinate)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry PolicyInherited(
+        SchemaCoordinate coordinate,
+        ImmutableArray<string> paths,
+        ImmutableArray<string> schemaNames)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_PolicyInherited,
+                coordinate,
+                string.Join("; ", paths),
+                FormatSchemaNames(schemaNames))
+            .SetCode(LogEntryCodes.PolicyInherited)
+            .SetSeverity(LogSeverity.Warning)
+            .SetCoordinate(coordinate)
+            .Build();
+    }
+
+    public static LogEntry PolicyOnInterfaceObject(
+        MutableObjectTypeDefinition standIn,
+        string directiveName,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_PolicyOnInterfaceObject,
+                standIn.Name,
+                schema.Name,
+                directiveName)
+            .SetCode(LogEntryCodes.PolicyOnInterfaceObject)
+            .SetSeverity(LogSeverity.Error)
+            .SetTypeSystemMember(standIn)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry PolicyTransitiveRequirementsMissing(
+        SchemaCoordinate requiringCoordinate,
+        SchemaCoordinate dependencyCoordinate,
+        SchemaCoordinate viaCoordinate,
+        MutableSchemaDefinition schema,
+        IEnumerable<string> uncoveredDirectiveNames)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_PolicyTransitiveRequirementsMissing,
+                requiringCoordinate,
+                dependencyCoordinate,
+                viaCoordinate,
+                schema.Name,
+                string.Join(", ", uncoveredDirectiveNames.Select(static n => $"@{n}")))
+            .SetCode(LogEntryCodes.PolicyTransitiveRequirementsMissing)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(requiringCoordinate)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    private static string FormatSchemaNames(IEnumerable<string> schemaNames)
+        => string.Join(", ", schemaNames.Select(static n => $"'{n}'"));
+
+    public static LogEntry ContextNameInvalid(
+        Directive contextDirective,
+        ITypeDefinition type,
+        string name,
+        MutableSchemaDefinition schema)
+    {
+        var coordinate = new SchemaCoordinate(type.Name);
+
+        return LogEntryBuilder.New()
+            .SetMessage(LogEntryHelper_ContextNameInvalid, type.Name, schema.Name, name)
+            .SetCode(LogEntryCodes.ContextNameInvalid)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(coordinate)
+            .SetTypeSystemMember(contextDirective)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry ContextOnInterfaceObject(
+        Directive contextDirective,
+        MutableObjectTypeDefinition standIn,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(LogEntryHelper_ContextOnInterfaceObject, standIn.Name, schema.Name)
+            .SetCode(LogEntryCodes.ContextOnInterfaceObject)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(standIn.Coordinate)
+            .SetTypeSystemMember(contextDirective)
+            .SetSchema(schema)
+            .Build();
+    }
+
     public static LogEntry DisallowedInaccessibleBuiltInScalar(
         MutableScalarTypeDefinition scalar,
         MutableSchemaDefinition schema)
@@ -510,15 +666,14 @@ internal static class LogEntryHelper
 
     public static LogEntry ImplementedByInaccessible(
         MutableOutputFieldDefinition field,
-        string interfaceFieldName,
-        string interfaceTypeName,
+        MutableOutputFieldDefinition interfaceField,
         MutableSchemaDefinition schema)
     {
         return LogEntryBuilder.New()
             .SetMessage(
                 LogEntryHelper_ImplementedByInaccessible,
                 field.Coordinate.ToString(),
-                new SchemaCoordinate(interfaceTypeName, interfaceFieldName).ToString())
+                interfaceField.Coordinate.ToString())
             .SetCode(LogEntryCodes.ImplementedByInaccessible)
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(field)
@@ -899,6 +1054,29 @@ internal static class LogEntryHelper
             .Build();
     }
 
+    public static LogEntry InvalidMergedGraphQL(
+        ValidationLogEntry validationLogEntry,
+        MutableSchemaDefinition schema)
+    {
+        const string specifiedBy =
+            "https://graphql.github.io/graphql-federation-spec/draft/#sec-Invalid-Merged-GraphQL";
+
+        return LogEntryBuilder.New()
+            .SetMessage(LogEntryHelper_InvalidMergedGraphQL, validationLogEntry.Message)
+            .SetCode(LogEntryCodes.InvalidMergedGraphQL)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(validationLogEntry.Coordinate)
+            .SetTypeSystemMember(validationLogEntry.TypeSystemMember)
+            .SetSchema(schema)
+            .SetExtensions(
+                ImmutableDictionary<string, object?>.Empty
+                    .Add(
+                        "schemaValidation",
+                        validationLogEntry.Extensions.SetItem("code", validationLogEntry.Code))
+                    .Add("specifiedBy", specifiedBy))
+            .Build();
+    }
+
     public static LogEntry InvalidShareableUsage(
         MutableOutputFieldDefinition field,
         MutableSchemaDefinition schema)
@@ -991,6 +1169,23 @@ internal static class LogEntryHelper
             .SetCode(LogEntryCodes.MultipleCursorFields)
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(field)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry IsFieldsHasContextPath(
+        Directive isDirective,
+        MutableInputFieldDefinition argument,
+        MutableSchemaDefinition schema)
+    {
+        var coordinate = argument.Coordinate;
+
+        return LogEntryBuilder.New()
+            .SetMessage(LogEntryHelper_IsFieldsHasContextPath, coordinate.ToString(), schema.Name)
+            .SetCode(LogEntryCodes.IsFieldsHasContextPath)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(coordinate)
+            .SetTypeSystemMember(isDirective)
             .SetSchema(schema)
             .Build();
     }
@@ -1592,6 +1787,68 @@ internal static class LogEntryHelper
             .SetCode(LogEntryCodes.ReferenceToInternalType)
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(outputField)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry RequireContextDefaultValue(
+        Directive requireDirective,
+        MutableInputFieldDefinition argument,
+        MutableSchemaDefinition schema)
+    {
+        var coordinate = argument.Coordinate;
+
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_RequireContextDefaultValue,
+                coordinate.ToString(),
+                schema.Name)
+            .SetCode(LogEntryCodes.RequireContextDefaultValue)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(coordinate)
+            .SetTypeSystemMember(requireDirective)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry RequireContextNotSet(
+        Directive requireDirective,
+        MutableInputFieldDefinition argument,
+        string contextName,
+        MutableSchemaDefinition schema)
+    {
+        var coordinate = argument.Coordinate;
+
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_RequireContextNotSet,
+                coordinate.ToString(),
+                schema.Name,
+                contextName)
+            .SetCode(LogEntryCodes.RequireContextNotSet)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(coordinate)
+            .SetTypeSystemMember(requireDirective)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry RequireContextOnInterface(
+        Directive requireDirective,
+        MutableInputFieldDefinition argument,
+        MutableSchemaDefinition schema)
+    {
+        var coordinate = argument.Coordinate;
+
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_RequireContextOnInterface,
+                coordinate.ToString(),
+                schema.Name)
+            .SetCode(LogEntryCodes.RequireContextOnInterface)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(coordinate)
+            .SetTypeSystemMember(requireDirective)
             .SetSchema(schema)
             .Build();
     }

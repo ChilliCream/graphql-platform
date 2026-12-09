@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using HotChocolate.Execution.Relay;
 using HotChocolate.Language;
 using HotChocolate.Properties;
 using HotChocolate.Types;
@@ -70,6 +71,18 @@ internal static class ErrorHelper
     public static ISchemaError DirectiveDefinitionSelfApplication(IDirectiveDefinition directiveDefinition)
         => SchemaErrorBuilder.New()
             .SetMessage(ErrorHelper_DirectiveDefinitionSelfApplication, directiveDefinition.Name)
+            .SetDirective(directiveDefinition)
+            .SetSpecifiedBy(TypeKind.Directive)
+            .Build();
+
+    public static ISchemaError DirectiveDefinitionIndirectSelfReference(
+        IDirectiveDefinition directiveDefinition,
+        IEnumerable<SchemaCoordinate> referencePath)
+        => SchemaErrorBuilder.New()
+            .SetMessage(
+                ErrorHelper_DirectiveDefinitionIndirectSelfReference,
+                directiveDefinition.Name,
+                string.Join(", ", referencePath.Select(coordinate => $"'{coordinate}'")))
             .SetDirective(directiveDefinition)
             .SetSpecifiedBy(TypeKind.Directive)
             .Build();
@@ -678,7 +691,9 @@ internal static class ErrorHelper
 
     public static IError Relay_NoNodeResolver(string typeName, Path path)
         => ErrorBuilder.New()
-            .SetMessage(ErrorHelper_Relay_NoNodeResolver, typeName)
+            .SetMessage(
+                ErrorHelper_Relay_NoNodeResolver,
+                NodeIdErrorHelper.ShortenReportedValue(typeName))
             .SetPath(path)
             .Build();
 

@@ -1,0 +1,122 @@
+id: 581a6bc60c2c69377167a32e522f5d99dd19b765f616440119befe02c861ff07
+operation:
+  - document: |
+      {
+        me {
+          address(format: "short") {
+            city
+          }
+          transactions {
+            label
+            id @fusion__requirement
+            address @fusion__requirement {
+              city @fusion__requirement
+            }
+          }
+          fusion__requirement_address_0: address @fusion__requirement {
+            city @fusion__requirement
+          }
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 3
+nodes:
+  - id: 1
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          me {
+            address(format: "short") {
+              city
+            }
+            transactions {
+              id
+            }
+            fusion__requirement_address_0: address {
+              city
+            }
+          }
+        }
+      hash: 7534dca61126153b71ae179e10f8358ce161bf594ac4f24c6145209441d53996
+      shortHash: 7534dca6
+      xxHash: 13858553342580865830
+    resultSelectionSet: >-
+      { me { address { city } transactions fusion__requirement_address_0 { city } } }
+  - id: 2
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_input: LabelInput!, $__fusion_2_id: ID!) {
+          transactionById(id: $__fusion_2_id) {
+            label(input: $__fusion_1_input)
+          }
+        }
+      hash: 80a5190c362c36a5d4b78a704d60f79cbce6ebd9ccf80cb180487bc2313bf089
+      shortHash: 80a5190c
+      xxHash: 8641114647955272796
+    lookupTypeName: Transaction
+    resultSelectionSet: >-
+      { label }
+    source: $.transactionById
+    target: $.me.transactions
+    requirements:
+      - name: __fusion_1_input
+        type: LabelInput!
+        path: $.me.transactions
+        selectionMap: >-
+          {
+            a: $userContext.fusion__requirement_address_0.city
+            b: address.city
+          }
+        contextRoots:
+          - name: userContext
+            path: $.me
+      - name: __fusion_2_id
+        type: ID!
+        path: $.me.transactions
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+      - id: 3
+  - id: 3
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3($__fusion_3_id: ID!) {
+          transactionById(id: $__fusion_3_id) {
+            address {
+              city
+            }
+          }
+        }
+      hash: 408d4c04c549b0f7e7cbc84f31454a3ce18b7636991c812697c36e3eea2da7d9
+      shortHash: 408d4c04
+      xxHash: 5690640054697653274
+    lookupTypeName: Transaction
+    resultSelectionSet: >-
+      { address { city } }
+    source: $.transactionById
+    target: $.me.transactions
+    requirements:
+      - name: __fusion_3_id
+        type: ID!
+        path: $.me.transactions
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1

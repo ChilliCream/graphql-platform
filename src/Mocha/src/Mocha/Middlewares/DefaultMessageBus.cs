@@ -29,6 +29,8 @@ public sealed class DefaultMessageBus(
     private readonly DeferredResponseManager _deferredResponseManager =
         runtime.Services.GetRequiredService<DeferredResponseManager>();
 
+    private readonly TimeProvider _timeProvider = runtime.Services.GetTimeProvider();
+
     /// <summary>
     /// Publishes a message to all subscribed consumers using default publish options.
     /// </summary>
@@ -53,7 +55,19 @@ public sealed class DefaultMessageBus(
     /// <param name="message">The message instance to publish. Must not be <see langword="null"/>.</param>
     /// <param name="options">Options controlling fault routing, headers, and expiration for this publish operation.</param>
     /// <param name="cancellationToken">A token to cancel the publish operation.</param>
-    public async ValueTask PublishAsync<T>(T message, PublishOptions options, CancellationToken cancellationToken)
+    public ValueTask PublishAsync<T>(T message, PublishOptions options, CancellationToken cancellationToken)
+        where T : notnull
+        => PublishAsync(message, options, static (context, state) => context.Apply(state), cancellationToken);
+
+    /// <summary>
+    /// Publishes a message whose dispatch context is configured by the specified callback before the
+    /// pipeline executes.
+    /// </summary>
+    internal async ValueTask PublishAsync<T, TState>(
+        T message,
+        TState state,
+        Action<IDispatchContext, TState> configure,
+        CancellationToken cancellationToken)
         where T : notnull
     {
         var messageType = runtime.GetMessageType(message.GetType());
@@ -65,11 +79,8 @@ public sealed class DefaultMessageBus(
             PropagateCorrelationIds(context);
             context.Initialize(services, endpoint, runtime, messageType, cancellationToken);
             context.Message = message;
-            context.AddHeaders(options.Headers);
+            configure(context, state);
             context.Headers.SetMessageKind(MessageKind.Publish);
-            context.FaultAddress = options.FaultEndpoint;
-            context.ScheduledTime = options.ScheduledTime;
-            context.DeliverBy = options.ExpirationTime;
 
             await endpoint.ExecuteAsync(context);
         }
@@ -103,33 +114,44 @@ public sealed class DefaultMessageBus(
     /// <param name="message">The message instance to send. Must not be <see langword="null"/>.</param>
     /// <param name="options">Options controlling the target endpoint, headers, reply/fault addresses, and expiration.</param>
     /// <param name="cancellationToken">A token to cancel the send operation.</param>
-    public async ValueTask SendAsync<T>(T message, SendOptions options, CancellationToken cancellationToken)
+    public ValueTask SendAsync<T>(T message, SendOptions options, CancellationToken cancellationToken)
+        where T : notnull
+        => SendAsync(
+            message,
+            options.Endpoint,
+            options,
+            static (context, state) => context.Apply(state),
+            cancellationToken);
+
+    /// <summary>
+    /// Sends a message whose dispatch context is configured by the specified callback before the pipeline
+    /// executes. A <c>null</c> <paramref name="endpoint"/> sends to the endpoint the router resolves for the
+    /// message type.
+    /// </summary>
+    internal async ValueTask SendAsync<T, TState>(
+        T message,
+        Uri? endpoint,
+        TState state,
+        Action<IDispatchContext, TState> configure,
+        CancellationToken cancellationToken)
         where T : notnull
     {
         var messageType = runtime.GetMessageType(message.GetType());
-        var endpoint = options.Endpoint is { } address
-            ? runtime.GetDispatchEndpoint(address)
+        var dispatchEndpoint = endpoint is not null
+            ? runtime.GetDispatchEndpoint(endpoint)
             : runtime.GetSendEndpoint(messageType);
-
-        var replyEndpoint = options.ReplyEndpoint;
-        var faultEndpoint = options.FaultEndpoint;
-        var headers = options.Headers;
 
         var context = _contextPool.Get();
         try
         {
             PropagateCorrelationIds(context);
-            context.Initialize(services, endpoint, runtime, messageType, cancellationToken);
+            context.Initialize(services, dispatchEndpoint, runtime, messageType, cancellationToken);
 
             context.Message = message;
-            context.AddHeaders(headers);
+            configure(context, state);
             context.Headers.SetMessageKind(MessageKind.Send);
-            context.ResponseAddress = replyEndpoint;
-            context.FaultAddress = faultEndpoint;
-            context.ScheduledTime = options.ScheduledTime;
-            context.DeliverBy = options.ExpirationTime;
 
-            await endpoint.ExecuteAsync(context);
+            await dispatchEndpoint.ExecuteAsync(context);
         }
         finally
         {
@@ -154,9 +176,8 @@ public sealed class DefaultMessageBus(
     /// Sends a typed request and asynchronously waits for the corresponding response using the specified send options.
     /// </summary>
     /// <remarks>
-    /// A correlation ID is generated for the request, and a deferred response promise is registered
-    /// so the bus can match the incoming reply. The caller blocks until the response arrives or the
-    /// <paramref name="cancellationToken"/> is triggered.
+    /// The two-minute response timeout includes time spent dispatching the request.
+    /// The <paramref name="cancellationToken"/> cancels both dispatch and waiting for the response.
     /// </remarks>
     /// <typeparam name="TResponse">The expected response event type.</typeparam>
     /// <param name="message">The request message that defines the expected response contract.</param>
@@ -262,42 +283,64 @@ public sealed class DefaultMessageBus(
 
         var replyEndpoint = options.ReplyEndpoint;
         var faultEndpoint = options.FaultEndpoint;
-        // var operationName = $"send {endpoint}";
         var correlationId = Guid.NewGuid().ToString();
 
         var headers = options.Headers;
 
-        var waitHandle = _deferredResponseManager.AddPromise(correlationId);
+        using var timeoutSource = new CancellationTokenSource(_deferredResponseManager.DefaultTimeout, _timeProvider);
+        var timeoutToken = timeoutSource.Token;
+        var waitHandle = _deferredResponseManager.AddPromise(correlationId, timeoutToken);
+        using var requestCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutToken);
 
-        var context = _contextPool.Get();
         try
         {
-            PropagateCorrelationIds(context);
-            context.CorrelationId = correlationId;
-            context.Initialize(services, endpoint, runtime, requestType, cancellationToken);
+            var context = _contextPool.Get();
+            try
+            {
+                PropagateCorrelationIds(context);
+                context.CorrelationId = correlationId;
+                context.Initialize(services, endpoint, runtime, requestType, requestCts.Token);
 
-            context.Message = message;
-            context.AddHeaders(headers);
-            context.Headers.SetMessageKind(MessageKind.Request);
-            context.ResponseAddress = replyEndpoint ?? endpoint.Transport.ReplyReceiveEndpoint?.Source.Address;
-            context.FaultAddress = faultEndpoint;
-            context.ScheduledTime = options.ScheduledTime;
-            context.DeliverBy = options.ExpirationTime;
+                context.Message = message;
+                context.AddHeaders(headers);
+                context.Headers.SetMessageKind(MessageKind.Request);
+                context.ResponseAddress = replyEndpoint ?? endpoint.Transport.ReplyReceiveEndpoint?.Source.Address;
+                context.FaultAddress = faultEndpoint;
+                context.ScheduledTime = options.ScheduledTime;
+                context.DeliverBy = options.ExpirationTime;
 
-            await endpoint.ExecuteAsync(context);
+                await endpoint.ExecuteAsync(context);
+            }
+            catch (OperationCanceledException)
+                when (timeoutToken.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+            {
+                // The timeout completed the response promise, and the wait below reports its outcome.
+            }
+            finally
+            {
+                _contextPool.Return(context);
+            }
+
+            if (await waitHandle.Task.WaitAsync(cancellationToken) is TResponse response)
+            {
+                return response;
+            }
+
+            throw ThrowHelper.UnexpectedResponseType();
         }
         finally
         {
-            _contextPool.Return(context);
-        }
+            _deferredResponseManager.ReleasePromise(correlationId);
 
-        var result = await waitHandle.Task.WaitAsync(cancellationToken);
-        if (result is TResponse response)
-        {
-            return response;
+            try
+            {
+                await waitHandle.Task;
+            }
+            catch
+            {
+                // The request has already reported its response or dispatch failure.
+            }
         }
-
-        throw ThrowHelper.UnexpectedResponseType();
     }
 
     /// <summary>
@@ -443,22 +486,6 @@ public sealed class DefaultMessageBus(
             context.CausationId ??= ambient is IBatchConsumeContext batchContext
                 ? batchContext.BatchId
                 : ambient.MessageId;
-        }
-    }
-}
-
-file static class Extensions
-{
-    public static void AddHeaders(this IDispatchContext context, Dictionary<string, object?>? headers)
-    {
-        if (headers is null)
-        {
-            return;
-        }
-
-        foreach (var header in headers)
-        {
-            context.Headers.Set(header.Key, header.Value);
         }
     }
 }

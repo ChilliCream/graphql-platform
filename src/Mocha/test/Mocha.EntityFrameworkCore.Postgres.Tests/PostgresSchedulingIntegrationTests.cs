@@ -37,6 +37,40 @@ public sealed class PostgresSchedulingIntegrationTests(PostgresFixture fixture) 
     }
 
     [Fact]
+    public async Task Scheduler_Should_RunDispatchMiddlewareOnce_When_MessageIsStoredAndDelivered()
+    {
+        // Arrange
+        var recorder = new MessageRecorder();
+        var calls = 0;
+        await using var env = await CreateBusWithSchedulingAsync(
+            recorder,
+            builder => builder.ConfigureMessageBus(h =>
+                h.UseDispatch(new DispatchMiddlewareConfiguration(
+                    (_, next) => context =>
+                    {
+                        Interlocked.Increment(ref calls);
+                        context.Headers.Set("stored-header", "stored");
+
+                        return next(context);
+                    },
+                    "CountCalls"))));
+
+        using var scope = env.Provider.CreateScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+
+        // Act
+        await bus.PublishAsync(
+            new TestEvent { Payload = "once" },
+            new PublishOptions { ScheduledTime = TimeProvider.System.GetUtcNow() },
+            TestContext.Current.CancellationToken);
+        var delivered = await recorder.WaitAsync(s_timeout);
+
+        // Assert
+        Assert.True(delivered, "Handler should have received the scheduled message");
+        Assert.Equal(1, Volatile.Read(ref calls));
+    }
+
+    [Fact]
     public async Task Scheduler_Should_DispatchAllMessages_When_MultipleMessagesScheduled()
     {
         // Arrange
@@ -181,12 +215,10 @@ public sealed class PostgresSchedulingIntegrationTests(PostgresFixture fixture) 
     [Fact]
     public async Task Scheduler_Should_RecordLastError_When_DispatchFails()
     {
-        // Arrange - use a dispatch middleware that always throws AFTER the scheduling middleware.
-        // During initial publish the scheduling middleware intercepts (never calling next),
-        // so the throwing middleware is inactive. During re-dispatch from the worker the
-        // scheduling middleware is skipped, causing the throwing middleware to fire.
+        // Arrange - store the message with a reply destination the transport cannot resolve,
+        // so the worker fails to send it.
         var recorder = new MessageRecorder();
-        await using var env = await CreateBusWithSchedulingAsync(recorder, AddFailingDispatchMiddleware);
+        await using var env = await CreateBusWithSchedulingAsync(recorder, AddInvalidReplyDestination);
 
         using (var scope = env.Provider.CreateScope())
         {
@@ -215,12 +247,12 @@ public sealed class PostgresSchedulingIntegrationTests(PostgresFixture fixture) 
             {
                 // Assert - parse the JSON error
                 using var doc = JsonDocument.Parse(rows[0]!);
-                Assert.True(
-                    doc.RootElement.TryGetProperty("message", out _),
-                    "last_error should contain 'message'");
-                Assert.True(
-                    doc.RootElement.TryGetProperty("exceptionType", out _),
-                    "last_error should contain 'exceptionType'");
+                Assert.Equal(
+                    "Cannot determine topic or queue name from destination address memory://localhost/q/missing",
+                    doc.RootElement.GetProperty("message").GetString());
+                Assert.Equal(
+                    "System.InvalidOperationException",
+                    doc.RootElement.GetProperty("exceptionType").GetString());
                 return;
             }
         }
@@ -231,9 +263,9 @@ public sealed class PostgresSchedulingIntegrationTests(PostgresFixture fixture) 
     [Fact]
     public async Task Scheduler_Should_IncrementTimesSent_When_DispatchFails()
     {
-        // Arrange - same failing middleware approach as RecordLastError test
+        // Arrange - same unresolvable destination as the RecordLastError test
         var recorder = new MessageRecorder();
-        await using var env = await CreateBusWithSchedulingAsync(recorder, AddFailingDispatchMiddleware);
+        await using var env = await CreateBusWithSchedulingAsync(recorder, AddInvalidReplyDestination);
 
         using (var scope = env.Provider.CreateScope())
         {
@@ -268,20 +300,26 @@ public sealed class PostgresSchedulingIntegrationTests(PostgresFixture fixture) 
     }
 
     [Fact]
-    public async Task Scheduler_Should_RetryMessage_When_MessageTypeIsUnknown()
+    public async Task Scheduler_Should_DeliverMessage_When_MessageTypeIsNotRegistered()
     {
         // arrange
         var recorder = new MessageRecorder();
         await using var env = await CreateBusWithSchedulingAsync(recorder);
 
-        // The row mimics a message written by a newer instance whose type this host does not know.
-        var id = await MessageRows.InsertScheduledAsync(
+        var runtime = env.Provider.GetRequiredService<IMessagingRuntime>();
+        var testEventType = runtime.GetMessageType(typeof(TestEvent));
+
+        // The row mimics a message written before a restart, whose type this host has not registered yet.
+        await MessageRows.InsertScheduledAsync(
             env.ConnectionString,
             new MessageEnvelope
             {
                 MessageId = Guid.NewGuid().ToString(),
-                MessageType = "urn:message:Mocha.Tests:UnknownEvent",
-                DestinationAddress = "memory://localhost/q/unknown"
+                MessageType = "urn:message:Mocha.Tests:UnregisteredEvent",
+                EnclosedMessageTypes = [testEventType.Identity],
+                ContentType = MessageContentType.Json.Value,
+                DestinationAddress = runtime.GetPublishEndpoint(testEventType).Address!.ToString(),
+                Body = JsonSerializer.SerializeToUtf8Bytes(new TestEvent { Payload = "unregistered" })
             },
             TestContext.Current.CancellationToken);
 
@@ -289,12 +327,9 @@ public sealed class PostgresSchedulingIntegrationTests(PostgresFixture fixture) 
         env.Provider.GetRequiredService<ISchedulerSignal>().Notify(DateTimeOffset.UtcNow);
 
         // assert
-        var timesSent = await MessageRows.WaitForScheduledRetryAsync(
-            env.ConnectionString,
-            id,
-            s_timeout,
-            TestContext.Current.CancellationToken);
-        Assert.True(timesSent is >= 2, $"Expected a retried row, but times_sent was {timesSent?.ToString() ?? "missing"}.");
+        Assert.True(await recorder.WaitAsync(s_timeout), "Handler should have received the scheduled message");
+        var received = Assert.Single(recorder.Messages.OfType<TestEvent>());
+        Assert.Equal("unregistered", received.Payload);
     }
 
     [Fact]
@@ -449,13 +484,21 @@ public sealed class PostgresSchedulingIntegrationTests(PostgresFixture fixture) 
         Assert.False(cancelled);
     }
 
-    private static void AddFailingDispatchMiddleware(IMessageBusHostBuilder builder)
+    private static void AddInvalidReplyDestination(IMessageBusHostBuilder builder)
     {
         builder.ConfigureMessageBus(h =>
             h.UseDispatch(new DispatchMiddlewareConfiguration(
-                static (_, _) => static _ =>
-                    throw new InvalidOperationException("Simulated dispatch failure"),
-                "FailingTransport")));
+                (_, next) => context =>
+                {
+                    context.Headers.Set(MessageHeaders.MessageKind.Key, MessageKind.Reply);
+                    context.Envelope = new MessageEnvelope(context.Envelope!)
+                    {
+                        DestinationAddress = "memory://localhost/q/missing"
+                    };
+
+                    return next(context);
+                },
+                "InvalidReplyDestination")));
     }
 
     [Fact]

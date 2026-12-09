@@ -3,6 +3,7 @@ using HotChocolate.Buffers;
 using HotChocolate.Execution;
 using HotChocolate.Fusion.Execution.Clients;
 using HotChocolate.Fusion.Execution.Nodes;
+using HotChocolate.Fusion.Policies;
 using HotChocolate.Fusion.Language;
 using HotChocolate.Fusion.Text.Json;
 using HotChocolate.Fusion.Transport.Http;
@@ -367,6 +368,7 @@ public sealed class OperationPlanContextRoutingTests : FusionTestBase
             new NamedTypeNode("String"),
             SelectionPath.Root,
             new PathNode(new PathSegmentNode(new FusionNameNode(key))),
+            [],
             null);
 
     private static HashSet<string> ImportedKeys(params string[] keys)
@@ -484,6 +486,7 @@ public sealed class OperationPlanContextRoutingTests : FusionTestBase
                 requestContext,
                 _variables,
                 variableIndex: -1,
+                PolicyEvaluationResult.Empty,
                 _operationPlan,
                 cts,
                 new MemoryArena());

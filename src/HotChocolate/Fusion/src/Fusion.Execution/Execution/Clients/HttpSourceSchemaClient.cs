@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
+using HotChocolate.Fusion.Execution.Clients.AliasBatching;
 using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Fusion.Properties;
 using HotChocolate.Fusion.Text.Json;
@@ -26,6 +27,7 @@ public sealed partial class HttpSourceSchemaClient : ISourceSchemaClient
     private readonly bool _useAliasBatchingForVariableSets;
     private readonly bool _useAliasBatchingForOperationBatches;
     private readonly bool _annotateOperationKind;
+    private readonly AliasBatchQueryCache? _aliasBatchQueryCache;
     private bool _disposed;
 
     /// <summary>
@@ -43,6 +45,20 @@ public sealed partial class HttpSourceSchemaClient : ISourceSchemaClient
         GraphQLHttpClient client,
         HttpSourceSchemaClientConfiguration configuration,
         bool annotateOperationKind = false)
+        : this(client, configuration, annotateOperationKind, aliasBatchQueryCache: null)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of <see cref="HttpSourceSchemaClient"/> that takes the merged
+    /// operation of alias-batched requests from <paramref name="aliasBatchQueryCache"/>.
+    /// <see langword="null"/> builds the merged operation for every request.
+    /// </summary>
+    internal HttpSourceSchemaClient(
+        GraphQLHttpClient client,
+        HttpSourceSchemaClientConfiguration configuration,
+        bool annotateOperationKind,
+        AliasBatchQueryCache? aliasBatchQueryCache)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(configuration);
@@ -68,6 +84,7 @@ public sealed partial class HttpSourceSchemaClient : ISourceSchemaClient
         // The distinct operations of one batch are merged into one aliased operation only when the
         // source schema does not support request batching.
         _useAliasBatchingForOperationBatches = supportsAliasBatching && !supportsRequestBatching;
+        _aliasBatchQueryCache = aliasBatchQueryCache;
     }
 
     /// <inheritdoc />
@@ -121,7 +138,9 @@ public sealed partial class HttpSourceSchemaClient : ISourceSchemaClient
                 var results = ReadAsResultStreamAsync(
                     context,
                     request.Variables,
+                    request.ResultShape?.Single,
                     httpResponse,
+                    httpRequest.Body,
                     cancellationToken);
 
                 if (_configuration.OnSourceSchemaResult is not null)
@@ -334,15 +353,25 @@ public sealed partial class HttpSourceSchemaClient : ISourceSchemaClient
     {
         var arenaSource = context.MemorySource;
         GraphQLHttpResponse? httpResponse = null;
+        SourceResultShape?[]? rentedShapes = null;
 
         try
         {
             httpResponse = await _client.SendAsync(httpRequest, cancellationToken).ConfigureAwait(false);
             context.TrackTransport(requests.ItemRef(0).Node, httpRequest.Uri, httpResponse.RawContentType);
 
-            var mapper = new BatchResultMapper(requests, _supportsVariableBatching);
+            var mapper = new BatchResultMapper(
+                requests,
+                httpRequest.Body,
+                _supportsVariableBatching);
 
-            await foreach (var result in httpResponse.ReadAsResultStreamAsync(arenaSource).WithCancellation(cancellationToken))
+            var documents = httpResponse.ReadAsResultStreamAsync(
+                arenaSource,
+                requireStreaming: false,
+                Timeout.InfiniteTimeSpan,
+                RentResultShapes(requests, httpRequest.Body, out rentedShapes));
+
+            await foreach (var result in documents.WithCancellation(cancellationToken))
             {
                 mapper.Begin(result);
 
@@ -354,6 +383,7 @@ public sealed partial class HttpSourceSchemaClient : ISourceSchemaClient
         }
         finally
         {
+            ReturnResultShapes(rentedShapes);
             httpResponse?.Dispose();
             buffer?.Dispose();
         }
@@ -461,6 +491,20 @@ public sealed partial class HttpSourceSchemaClient : ISourceSchemaClient
                 {
                     capacity += sourceRequest.Variables.Length - 1;
                 }
+            }
+
+            // A batch with a single operation is sent as that operation with its own file map.
+            if (capacity == 1)
+            {
+                return new GraphQLHttpRequest(
+                    CreateSingleRequest(context, originalRequests[0], _onError, ref buffer))
+                {
+                    Uri = _configuration.BaseAddress,
+                    AcceptHeaderValue = _configuration.BatchingAcceptHeaderValue,
+                    EnableFileUploads = true,
+                    OperationKind = GetOperationKindHint(originalRequests[0].OperationType),
+                    HasDeadline = context.HasExecutionDeadline
+                };
             }
 
             var batchRequests = ImmutableArray.CreateBuilder<IOperationRequest>(capacity);
@@ -736,20 +780,28 @@ public sealed partial class HttpSourceSchemaClient : ISourceSchemaClient
     private async IAsyncEnumerable<SourceSchemaResult> ReadAsResultStreamAsync(
         OperationPlanContext context,
         ImmutableArray<VariableValues> variables,
+        SourceResultShape? resultShape,
         GraphQLHttpResponse response,
+        IRequestBody body,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         if (variables.Length <= 1)
         {
-            var document = await response.ReadAsResultAsync(context.Memory, cancellationToken);
+            var document = await response.ReadAsResultAsync(context.Memory, resultShape, cancellationToken);
             yield return CreateSingleResult(variables, document);
             yield break;
         }
 
-        var mapper = new VariableBatchResultMapper(variables, _supportsVariableBatching);
+        var mapper = new VariableBatchResultMapper(variables, body, _supportsVariableBatching);
 
-        await foreach (var document in response.ReadAsResultStreamAsync(context.MemorySource)
-            .WithCancellation(cancellationToken))
+        // Every document of the stream answers the operation of the request.
+        var documents = response.ReadAsResultStreamAsync(
+            context.MemorySource,
+            requireStreaming: false,
+            Timeout.InfiniteTimeSpan,
+            new SourceResultShapeSelector(resultShape));
+
+        await foreach (var document in documents.WithCancellation(cancellationToken))
         {
             if (!mapper.TryMap(document, out var result))
             {

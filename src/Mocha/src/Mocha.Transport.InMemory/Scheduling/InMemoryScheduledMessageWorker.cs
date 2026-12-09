@@ -4,16 +4,13 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.ObjectPool;
 using Mocha.Middlewares;
-using Mocha.Outbox;
-using Mocha.Scheduling;
 using Mocha.Threading;
 
 namespace Mocha.Transport.InMemory.Scheduling;
 
 /// <summary>
 /// A hosted background worker that drains due entries from the in-memory scheduled message store and
-/// dispatches them through the normal endpoint pipeline. It sleeps on the store's dedicated signal
-/// until the next entry is due.
+/// sends them to the transport. It sleeps on the store's dedicated signal until the next entry is due.
 /// </summary>
 internal sealed class InMemoryScheduledMessageWorker(
     IServiceProvider services,
@@ -98,13 +95,12 @@ internal sealed class InMemoryScheduledMessageWorker(
     private async Task DispatchAsync(ScheduledEntry entry, CancellationToken cancellationToken)
     {
         var envelope = entry.Envelope;
-        var messageType = GetMessageType(envelope.MessageType);
         var isReplyOrFault = envelope.Headers?.IsReplyOrFault() ?? false;
         var endpoint = isReplyOrFault
             ? GetReplyDispatchEndpoint(envelope.DestinationAddress)
             : GetDispatchEndpoint(envelope.DestinationAddress);
 
-        if (messageType is null || endpoint is null)
+        if (endpoint is null)
         {
             logger.CouldNotResolveScheduledMessage(entry.Id);
 
@@ -135,12 +131,11 @@ internal sealed class InMemoryScheduledMessageWorker(
         {
             await using var scope = services.CreateAsyncScope();
 
+            var messageType = runtime.GetMessageType(envelope.MessageType);
             context.Initialize(scope.ServiceProvider, endpoint, runtime, messageType, cancellationToken);
-            context.SkipScheduler();
-            context.SkipOutbox();
             context.Envelope = envelope;
 
-            await endpoint.ExecuteAsync(context);
+            await endpoint.DispatchInternalAsync(context);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -148,24 +143,14 @@ internal sealed class InMemoryScheduledMessageWorker(
         }
         catch (Exception ex)
         {
+            activity?.AddException(ex);
+            activity?.SetStatus(ActivityStatusCode.Error);
             logger.ScheduledMessageDispatchFailed(entry.Id, ex);
         }
         finally
         {
             _contextPool.Return(context);
             activity?.Dispose();
-        }
-    }
-
-    private MessageType? GetMessageType(string? messageType)
-    {
-        try
-        {
-            return messageType is null ? null : runtime.Messages.GetMessageType(messageType);
-        }
-        catch
-        {
-            return null;
         }
     }
 
@@ -209,7 +194,7 @@ internal static partial class InMemorySchedulerLogs
     [LoggerMessage(
         1,
         LogLevel.Critical,
-        "Could not resolve the message type or endpoint for scheduled message {Id}. Message dropped.")]
+        "Could not resolve the endpoint for scheduled message {Id}. Message dropped.")]
     public static partial void CouldNotResolveScheduledMessage(this ILogger logger, Guid id);
 
     [LoggerMessage(2, LogLevel.Error, "Failed to dispatch scheduled message {Id}. Message dropped.")]

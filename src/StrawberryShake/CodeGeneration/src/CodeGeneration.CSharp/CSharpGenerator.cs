@@ -455,7 +455,11 @@ public static class CSharpGenerator
         => DocumentValidatorBuilder.New()
             .AddDefaultRules()
             .ModifyOptions(
-                o => o.EnableCovariantFieldMerging = settings.EnableCovariantFieldMerging)
+                o =>
+                {
+                    o.EnableCovariantFieldMerging = settings.EnableCovariantFieldMerging;
+                    o.MaxAllowedRepeatedFragmentNodes = int.MaxValue;
+                })
             .Build();
 
     private static DocumentNode MergeDocuments(IReadOnlyList<GraphQLFile> executableFiles)

@@ -39,9 +39,18 @@ The outbox and inbox change what delivery guarantee your system provides:
 | ------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | Without outbox      | At-most-once             | A message may be lost if the broker or handler crashes after receipt but before processing completes.                                          |
 | With outbox         | At-least-once            | Every message is persisted before dispatch. Your handlers may be invoked more than once if a crash occurs between dispatch and acknowledgment. |
-| With outbox + inbox | Effectively exactly-once | The outbox guarantees every message is delivered. The inbox deduplicates on the receiving side, so each message is processed exactly once.     |
+| With outbox + inbox | Effectively exactly-once | The outbox guarantees every message is delivered. The inbox skips a delivery once the handler's transaction for that message has committed.    |
 
-At-least-once delivery is the right default for most production systems. Adding the inbox on the consumer side upgrades the guarantee to effectively exactly-once processing - the outbox ensures delivery and the inbox ensures your handler runs only once per message. If you use the outbox without the inbox, design handlers to be idempotent.
+At-least-once delivery is the right default for most production systems. Adding the inbox on the consumer side upgrades the guarantee to effectively exactly-once processing - the outbox ensures delivery and the inbox skips a message once the handler's changes for it have been committed. The handler itself can still run again: if it fails before its transaction commits, the inbox claim rolls back with its changes and the redelivery is processed like the first delivery. If you use the outbox without the inbox, design handlers to be idempotent.
+
+The example below follows one `ReserveStock` command that an order service sends through its outbox to an inventory service, which receives it through its inbox. Pick a point where a service crashes, then restart it to see how the outbox and the inbox recover.
+
+<MochaVisual
+  name="order-inventory"
+  caption="Whichever point fails, the stock goes from 10 to 9 exactly once: the outbox keeps the command until it is dispatched, and the inbox skips a delivery whose changes are already committed."
+/>
+
+The inbox covers what the handler writes in the same database transaction. A call to another system, such as a payment provider, and a resubmitted request that arrives as a new message with a new `MessageId` need their own idempotency key. [Exactly-once processing in distributed systems](../../blog/2026-11-29-exactly-once-message-processing.md) walks through both cases.
 
 # The receive pipeline and failure flow
 
@@ -696,16 +705,22 @@ dotnet add package Mocha.EntityFrameworkCore.Postgres
 using Microsoft.EntityFrameworkCore;
 using Mocha.Outbox;
 
-public class AppDbContext : DbContext
+public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
     public DbSet<OutboxMessage> OutboxMessages { get; set; }
 
-    // Your existing DbSets
     public DbSet<Order> Orders { get; set; }
+
+    public DbSet<Invoice> Invoices { get; set; }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+        => modelBuilder.AddPostgresOutbox();
 }
 ```
 
-`OutboxMessage` has four columns: `Id` (Guid), `Envelope` (JsonDocument), `TimesSent` (int), and `CreatedAt` (DateTime). EF Core discovers the table name, schema, and column mappings from your model automatically.
+`OutboxMessage` has five columns: `Id` (Guid), `Envelope` (JsonDocument stored as JSON), `TimesSent` (int), `CreatedAt` (DateTime), and `TransactionId` (nullable Guid), the ID of the transaction that wrote the message. EF Core discovers the table name, schema, and column mappings from your model.
+
+A model that maps `OutboxMessage` only through a `DbSet` gets no index on `TransactionId`. Call `modelBuilder.AddPostgresOutbox()` or add an index over `TransactionId` and `Id`.
 
 **3. Register the outbox and transaction middleware.**
 
@@ -732,7 +747,7 @@ builder.Services
 With the outbox enabled, calls to `PublishAsync`, `SendAsync`, and `ReplyAsync` inside a handler persist the message envelope to the outbox table within the same database transaction. The outbox dispatch middleware intercepts these calls and writes to `IMessageOutbox` instead of the transport.
 
 ```csharp
-public class OrderPlacedHandler(AppDbContext db, IMessageBus bus)
+public class OrderPlacedHandler(AppDbContext dbContext, IMessageBus bus)
     : IEventHandler<OrderPlacedEvent>
 {
     public async ValueTask HandleAsync(
@@ -740,35 +755,37 @@ public class OrderPlacedHandler(AppDbContext db, IMessageBus bus)
         CancellationToken cancellationToken)
     {
         var invoice = new Invoice { OrderId = message.OrderId, Amount = message.Amount };
-        db.Invoices.Add(invoice);
+        dbContext.Invoices.Add(invoice);
 
         // This write goes to the outbox table, not directly to the transport
         await bus.PublishAsync(
             new InvoiceCreatedEvent { InvoiceId = invoice.Id },
             cancellationToken);
 
-        await db.SaveChangesAsync(cancellationToken);
+        await dbContext.SaveChangesAsync(cancellationToken);
         // Transaction commits both the invoice AND the outbox message atomically
     }
 }
 ```
 
-After the transaction commits, the outbox processor detects the new message (via EF Core interceptors that signal on save and transaction commit) and dispatches it to the transport.
+After the transaction commits, the outbox processor dispatches the new message to the transport. On .NET 9 and later, a save or commit through EF Core that writes an outbox message wakes the outbox processor at once. On .NET 8, after a commit made directly through an externally owned database transaction, and after the commit of a transaction enlisted with `Database.EnlistTransaction`, the outbox processor finds the message the next time it checks the database.
+
+Without a notification, the outbox processor waits up to ten seconds before checking the database for messages to send. Configure this wait with `UsePostgresOutbox(options => options.PollingInterval = TimeSpan.FromSeconds(1))`.
 
 ## Transaction requirements
 
-By default, the outbox requires a transaction for `PublishAsync` and `SendAsync`. Without an open database transaction on the DbContext or an ambient `TransactionScope`, these calls throw an `InvalidOperationException` and no message is written. Replies and faults are written without a transaction.
+By default, the outbox requires a transaction for `PublishAsync` and `SendAsync`. Without an open database transaction on the DbContext or an ambient `TransactionScope`, these calls throw an `InvalidOperationException` and no message is written. Replies and faults are written without a transaction. Messages from [`DbContextOutbox.PublishAsync`](#publish-with-savechanges) are written by `SaveChanges` and do not require an explicit transaction when EF automatic transactions are enabled.
 
-Direct bus publishes use the first DbContext registered with `UsePostgresOutbox()`. A transaction on another DbContext does not satisfy this requirement.
+With more than one outbox context, `IMessageBus` publishes and sends, and the replies and faults Mocha sends from handlers, use the outbox of the first context registered with `UsePostgresOutbox()`. The transaction must be open on that context. A transaction on another DbContext does not satisfy this requirement, and `UseTransaction()` on another context does not cover `IMessageBus` publishes. To publish in the transaction of another context, use `dbContext.Outbox(bus)` on it. `dbContext.Outbox(bus)` always uses the context it is called on. Each outbox context has its own outbox processor.
 
 Inside a transaction, the message is written to the outbox table as part of that transaction. Consumers get a transaction from `UseTransaction()`, and mediator handlers from `UseEntityFrameworkTransactions<TContext>()`. In other code, open one on the DbContext:
 
 ```csharp
-await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
-db.Orders.Add(order);
+dbContext.Orders.Add(order);
 await bus.PublishAsync(new OrderPlacedEvent { OrderId = order.Id }, cancellationToken);
-await db.SaveChangesAsync(cancellationToken);
+await dbContext.SaveChangesAsync(cancellationToken);
 
 await transaction.CommitAsync(cancellationToken);
 ```
@@ -797,6 +814,94 @@ builder.Services.Configure<PostgresOutboxOptions>(
     options => options.RequireTransaction = false);
 ```
 
+## Publish with SaveChanges
+
+`dbContext.Outbox(bus)` returns a `DbContextOutbox` for that DbContext instance. `PublishAsync` does not send anything: it serializes the message and adds it to the context as a new outbox row, the same way `dbContext.Orders.Add(order)` adds an entity. The context's next `SaveChanges` or `SaveChangesAsync` writes that row together with the entity changes in one transaction. After the transaction commits, the outbox processor delivers the message. If the transaction rolls back, the row rolls back with it and nothing is sent.
+
+```csharp
+using Mocha.EntityFrameworkCore;
+
+app.MapPost("/orders/{id:guid}/cancel", async (
+    Guid id,
+    AppDbContext dbContext,
+    IMessageBus bus,
+    CancellationToken cancellationToken) =>
+{
+    var order = await dbContext.Orders.FindAsync([id], cancellationToken);
+    order!.Status = OrderStatus.Cancelled;
+
+    DbContextOutbox outbox = dbContext.Outbox(bus);
+    await outbox.PublishAsync(
+        new OrderCancelledEvent { OrderId = id },
+        cancellationToken);
+
+    await dbContext.SaveChangesAsync(cancellationToken);
+    return Results.NoContent();
+});
+```
+
+Publish before you save. A message published after the last `SaveChanges` stays in the context and is not written. Inside a handler that uses `UseTransaction()`, call `SaveChanges` after publishing as well: the middleware commits the transaction but does not save for you.
+
+`outbox.PublishAsync` runs your dispatch middleware with the services of the `bus` you pass in: scoped middleware can resolve request-specific services, and the bus propagates the active consumer's conversation and causation identifiers. Supply explicit message metadata through `PublishOptions.Headers` or `SendOptions.Headers`. Use `outbox.SendAsync` for a message routed to one destination.
+
+Pass the `IMessageBus` that Mocha registers. `dbContext.Outbox(bus)` throws an `InvalidOperationException` for a bus that wraps or replaces Mocha's `IMessageBus`, such as a decorator. To add behavior to every outgoing message, register [dispatch middleware](./middleware-and-pipelines.md#dispatch-middleware): it runs for `IMessageBus` and for `dbContext.Outbox(bus)`.
+
+Use `dbContext.Outbox(bus)` when you call `SaveChanges` without opening a transaction yourself: in endpoints and jobs, with contexts from a factory or pool, and with any context other than the first one registered with `UsePostgresOutbox()`. When a transaction is already open on that first context, through `UseTransaction()` or `BeginTransactionAsync`, `bus.PublishAsync` works as well and writes the message to the outbox table right away, as part of that transaction (see [Transaction requirements](#transaction-requirements)).
+
+### Supported contexts
+
+The context must be created through dependency injection (`AddDbContext`, `AddDbContextFactory`, `AddDbContextPool`, or `AddPooledDbContextFactory`), or constructed with options resolved from dependency injection. Options built by hand are not supported, and `dbContext.Outbox(bus)` throws an `InvalidOperationException` for such a context, as it does for a context type without `UsePostgresOutbox()`.
+
+> [!WARNING]
+> The outbox processor of a context type reads the database and the outbox table of the context that dependency injection resolves for that type. A message staged on a context instance that connects to another database, or maps the outbox to another table, is not delivered. For another database, register a separate DbContext type with `AddEntityFramework<TContext>(p => p.UsePostgresOutbox())`.
+
+For example, register a pooled factory and create a context directly:
+
+```csharp
+builder.Services
+    .AddMessageBus()
+    .AddEntityFramework<AppDbContext>(p => p.UsePostgresOutbox());
+
+builder.Services.AddPooledDbContextFactory<AppDbContext>(options =>
+    options.UseNpgsql(connectionString));
+```
+
+```csharp
+await using var dbContext = await factory.CreateDbContextAsync(cancellationToken);
+DbContextOutbox outbox = dbContext.Outbox(bus);
+
+var order = new Order { Id = Guid.NewGuid() };
+dbContext.Orders.Add(order);
+
+await outbox.PublishAsync(
+    new OrderPlacedEvent { OrderId = order.Id },
+    cancellationToken);
+
+await dbContext.SaveChangesAsync(cancellationToken);
+```
+
+The message is serialized when `PublishAsync` returns, so a key that the database generates during the save is not set yet. Use client-generated keys, as above, so the message can carry the key before the save.
+
+> [!NOTE]
+> `dbContext.Outbox(bus)` requires .NET 9 or later. On .NET 8 it throws a `NotSupportedException`.
+>
+> A context registered only with `AddPooledDbContextFactory` requires EF Core 10 or later. On EF Core 9, also register the context with `services.AddScoped(sp => sp.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContext())`.
+
+`PublishOptions` and `SendOptions` can set an expiration time or a `ScheduledTime`. See [Schedule with SaveChanges](./scheduling.md#schedule-with-savechanges) for how scheduled messages are stored, handed to the scheduler, and delivered.
+
+Multiple contexts have independent save and transaction boundaries, including inside a handler. `UseTransaction()` manages the configured context in the handler scope. Additional factory-created contexts do not join that transaction. If one commits and the handler later fails, that commit remains, and a handler retry can repeat the work. Make such work idempotent, or enlist the contexts in a shared transaction.
+
+### Edge cases
+
+A staged message is tracked like an entity added with `dbContext.Add`. A failed save keeps it for another save, and a successful save leaves it tracked as `Unchanged` until the context is disposed or `ChangeTracker.Clear()` is called. A message that is never saved is not sent: `ChangeTracker.Clear()`, disposing the context, and returning a pooled context discard it. Each `outbox.PublishAsync` call stages a separate message, even for the same event object. Using the outbox after the context was disposed or returned to its pool throws an `ObjectDisposedException`.
+
+- If `outbox.PublishAsync` or `outbox.SendAsync` throws, its message is not staged, also when dispatch middleware fails after calling `next`. Messages staged by earlier calls and other pending changes stay in the context.
+- Inside `Database.CreateExecutionStrategy().ExecuteAsync(...)`, create the context inside the delegate or call `ChangeTracker.Clear()` at its start. Otherwise a retried attempt stages the message again. The same applies to mediator handlers under `UseEntityFrameworkTransactions<TContext>()` with a retrying execution strategy, because a retry runs the handler again on the same context. Consumers retried by `UseResilience()` get a new scope for each attempt.
+- With `AutoTransactionBehavior.Never`, saving staged messages throws an `InvalidOperationException` unless the context's connection takes part in a transaction: an explicit transaction, a transaction enlisted with `Database.EnlistTransaction`, or an ambient transaction that the connection joins. The transaction can begin after the messages are staged. A message that a `SavingChanges` interceptor stages during the save is not covered by this check.
+- `SaveChanges(acceptAllChangesOnSuccess: false)` and its asynchronous equivalent leave saved messages in the `Added` state until `ChangeTracker.AcceptAllChanges()` is called. Saving again before that inserts them again: if the outbox processor already sent them they are delivered twice, otherwise the save fails with a duplicate-key error.
+- Rolling back an outer transaction after an accepted save does not restore entity or outbox tracking state. Retry with a new unit of work, or save with `acceptAllChangesOnSuccess: false` and call `ChangeTracker.AcceptAllChanges()` after the transaction commits.
+- A `SaveChangesAsync` override can await `outbox.PublishAsync` before calling `base.SaveChangesAsync`, and a `SavingChangesAsync` interceptor can await it to include messages in the current save. Messages published from a `SavedChangesAsync` interceptor are written by the next save.
+
 > [!NOTE]
 > The outbox guarantees at-least-once delivery. Your handlers may be invoked more than once for the same message if the outbox dispatches successfully but the transport acknowledgment is lost before the message is deleted from the outbox table. You can handle this in two ways: design handlers to be idempotent manually (see the [Idempotent Consumer](https://microservices.io/patterns/communication-style/idempotent-consumer.html) pattern), or enable the [inbox](#deduplicate-messages-with-the-transactional-inbox) on the receiving side to let Mocha deduplicate automatically.
 
@@ -821,21 +926,31 @@ builder.Services
 
 ## How the outbox processor works
 
-The outbox processor is a background hosted service (`IHostedService`). When the EF Core interceptors detect a `SaveChanges` or transaction commit, they signal the processor through `IOutboxSignal`. Inside an ambient `TransactionScope`, the signal is raised when the ambient transaction completes. The processor reads pending `OutboxMessage` rows, deserializes the envelope, and dispatches each message through the bus's dispatch pipeline.
+The outbox processor is a background hosted service (`IHostedService`). Each outbox context has its own processor and its own `IOutboxSignal`. A transaction that wrote an outbox message signals the processor of its context when it commits through EF Core, and so does a save that writes one outside a database transaction. Inside an ambient `TransactionScope`, the signal is raised when the ambient transaction completes. The processor reads pending `OutboxMessage` rows, deserializes the envelope, hands a message whose scheduled time is still in the future to the scheduling store of its transport, and sends every other message directly to the transport.
 
-The `TimesSent` column tracks dispatch attempts. If dispatch fails, the processor retries on the next signal. Messages are deleted from the outbox table after successful dispatch.
+Dispatch middleware runs once per message, when the message is written to the outbox. The processor does not run dispatch middleware again when it sends the stored envelope.
 
-## Skip the outbox for specific dispatches
+The processor delivers one transaction at a time. Messages published in one database transaction or one `TransactionScope` are sent in the order they were published. Messages staged with `dbContext.Outbox(bus)` and written by one `SaveChanges` call without a transaction also form one transaction. A message that the bus writes without a transaction is its own transaction. Order is guaranteed inside a transaction, not between transactions.
 
-Some messages - like internal system events or replies that do not need durability - can bypass the outbox. The outbox middleware checks for an `OutboxMiddlewareFeature` on the dispatch context. Messages with `SkipOutbox = true` pass straight through to the transport.
+Each batch runs in one database transaction of the processor. It sends up to 100 messages of a transaction, deletes the sent messages, and commits. A larger transaction continues in the next batch, in order.
 
-The outbox middleware also only intercepts messages of kind `Publish`, `Send`, `Reply`, or `Fault`. Other message kinds pass through without outbox persistence.
+When a dispatch fails, the processor stops that transaction. It keeps the failed message and all later messages of the transaction in the table until the failed message is dispatched. Other transactions continue.
+
+Several application instances can run the processor on one table. One transaction is delivered by one instance at a time.
+
+Delivery is at-least-once. After a crash, up to one batch can be sent again.
+
+The `TimesSent` column counts dispatch attempts. If a dispatch fails, the processor dispatches the message again after 10 seconds, until it succeeds, and logs every failed attempt. At every 10th failed attempt of a message it also writes a `Critical` entry that names the outbox row, the message ID, the message type, and the destination. Messages are deleted from the outbox table after successful dispatch.
+
+## Message kinds the outbox stores
+
+The outbox middleware only stores messages of kind `Publish`, `Send`, `Reply`, or `Fault`. Other message kinds are sent to the transport without outbox persistence.
 
 # Deduplicate messages with the transactional inbox
 
 The transactional outbox guarantees at-least-once delivery. The transactional inbox completes the picture: it provides exactly-once processing by deduplicating messages on the receiving side.
 
-When a transport redelivers a message - because of a broker retry, a network hiccup, or an outbox re-dispatch - the inbox detects the duplicate `MessageId` and silently skips it. Your handler never runs twice for the same message.
+When a transport redelivers a message - because of a broker retry, a network hiccup, or an outbox re-dispatch - the inbox detects the duplicate `MessageId` and silently skips it. A handler that fails before its transaction commits runs again on the redelivery, because its claim rolls back with its changes.
 
 Deduplication is scoped per consumer type: when a message is routed to multiple handlers, each handler independently claims and processes the message. The inbox uses a composite key of `(MessageId, ConsumerType)` so that handler A and handler B each process the same message exactly once, even though they share the same inbox table.
 
@@ -982,19 +1097,17 @@ Set the feature from a custom consumer middleware that runs before the inbox:
 
 ```csharp
 builder.Services
-    .AddMessageBus(bus =>
-    {
-        bus.UseConsume(
-            new ConsumerMiddlewareConfiguration(
-                static (_, next) => ctx =>
-                {
-                    var feature = ctx.Features.GetOrSet<InboxMiddlewareFeature>();
-                    feature.SkipInbox = true;
-                    return next(ctx);
-                },
-                "SkipInboxCheck"),
-            before: "Inbox");
-    })
+    .AddMessageBus()
+    .UseConsume(
+        new ConsumerMiddlewareConfiguration(
+            static (_, next) => ctx =>
+            {
+                var feature = ctx.Features.GetOrSet<InboxMiddlewareFeature>();
+                feature.SkipInbox = true;
+                return next(ctx);
+            },
+            "SkipInboxCheck"),
+        before: InboxConsumerMiddlewares.Inbox.Key)
     .AddEventHandler<OrderPlacedHandler>()
     .AddEntityFramework<AppDbContext>(p =>
     {
@@ -1004,7 +1117,7 @@ builder.Services
     .AddRabbitMQ();
 ```
 
-`#!csharp UseConsume(..., before: "Inbox")` inserts your middleware immediately before the inbox middleware in the consumer pipeline. The `InboxMiddlewareFeature` is a pooled feature that resets automatically between messages.
+`#!csharp UseConsume(..., before: InboxConsumerMiddlewares.Inbox.Key)` inserts your middleware immediately before the inbox middleware in the consumer pipeline. The `InboxMiddlewareFeature` is a pooled feature that resets automatically between messages.
 
 ## How the inbox cleanup worker works
 

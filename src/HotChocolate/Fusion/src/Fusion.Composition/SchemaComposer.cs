@@ -270,6 +270,10 @@ internal sealed class SchemaComposer
     /// </summary>
     internal static ImmutableArray<object> SourceSchemaRules { get; } =
     [
+        new PolicyDirectiveArgumentRule(),
+        new PolicyOnInterfaceObjectRule(),
+        new ContextNameInvalidRule(),
+        new ContextOnInterfaceObjectRule(),
         new CostDirectiveDefinitionRule(),
         new DisallowedInaccessibleElementsRule(),
         new ExternalOnInterfaceRule(),
@@ -280,6 +284,7 @@ internal sealed class SchemaComposer
         new EventCursorMarkerRule(),
         new InterfaceObjectKeyMissingRule(),
         new InvalidShareableUsageRule(),
+        new IsFieldsHasContextPathRule(),
         new IsInvalidFieldTypeRule(),
         new IsInvalidSyntaxRule(),
         new IsInvalidUsageRule(),
@@ -302,6 +307,9 @@ internal sealed class SchemaComposer
         new ProvidesInvalidSyntaxRule(),
         new ProvidesOnNonCompositeFieldRule(),
         new QueryRootTypeInaccessibleRule(),
+        new RequireContextDefaultValueRule(),
+        new RequireContextNotSetRule(),
+        new RequireContextOnInterfaceRule(),
         new RequireInvalidFieldTypeRule(),
         new RequireInvalidSyntaxRule(),
         new RootMutationUsedRule(),
@@ -317,6 +325,7 @@ internal sealed class SchemaComposer
     /// </summary>
     internal static ImmutableArray<object> CreatePreMergeRules(SchemaComposerOptions options) =>
     [
+        new PolicyDirectiveRule(),
         new EnumValuesMismatchRule(options.Merger.EnumValuesMergeBehavior),
         new ExternalArgumentDefaultMismatchRule(),
         new ExternalArgumentMissingRule(),
@@ -347,6 +356,8 @@ internal sealed class SchemaComposer
     /// </summary>
     internal static ImmutableArray<object> CreatePostMergeRules(SchemaComposerOptions options) =>
     [
+        new PolicyInheritedRule(),
+        new PolicyTransitiveRequirementsRule(),
         new EmptyMergedEnumTypeRule(),
         new EmptyMergedInputObjectTypeRule(),
         new EmptyMergedInterfaceTypeRule(),
@@ -358,6 +369,7 @@ internal sealed class SchemaComposer
         new ImplementWithoutDefaultRule(),
         new InterfaceFieldNoImplementationRule(),
         new InterfaceObjectFieldRequiresImplementRule(),
+        new InvalidMergedGraphQLRule(),
         new InvalidProjectedFieldSharingRule(),
         new IsInvalidFieldsRule(),
         new KeyInvalidFieldsRule(),

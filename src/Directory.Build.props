@@ -34,6 +34,7 @@
     <PackageTags>GraphQL ChilliCream</PackageTags>
     <PackageRequireLicenseAcceptance>true</PackageRequireLicenseAcceptance>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <NuGetAuditMode>all</NuGetAuditMode>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <RepositoryType>GitHub</RepositoryType>
     <RepositoryUrl>https://github.com/ChilliCream/graphql-platform.git</RepositoryUrl>
@@ -47,7 +48,7 @@
     <TargetFrameworks>net11.0;net10.0;net9.0;net8.0</TargetFrameworks>
     <ExtendedTargetFrameworks>net11.0;net10.0;net9.0;net8.0;$(AnalyzerTargetFramework)</ExtendedTargetFrameworks>
     <OpenApiTargetFrameworks>net11.0;net10.0;net9.0</OpenApiTargetFrameworks>
-    <AspireTargetFrameworks>net11.0;net10.0;net9.0</AspireTargetFrameworks>
+    <AspireTargetFrameworks>net11.0;net10.0</AspireTargetFrameworks>
     <DemoTargetFramework>net11.0</DemoTargetFramework>
     <BenchmarkTargetFramework>net11.0</BenchmarkTargetFramework>
   </PropertyGroup>

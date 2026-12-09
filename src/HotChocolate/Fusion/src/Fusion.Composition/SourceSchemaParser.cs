@@ -74,6 +74,20 @@ internal sealed class SourceSchemaParser(
             {
                 schema.DirectiveDefinitions.Add(
                     new RequiresMutableDirectiveDefinition(fieldSelectionSetType));
+
+                // @fromContext has no Fusion-native definition either. Preprocessing rewrites it
+                // to @require and removes the definition.
+                schema.DirectiveDefinitions.Add(
+                    new MutableDirectiveDefinition(FederationDirectiveNames.FromContext)
+                    {
+                        Arguments =
+                        {
+                            new MutableInputFieldDefinition(
+                                WellKnownArgumentNames.Field,
+                                fieldSelectionSetType)
+                        },
+                        Locations = DirectiveLocation.ArgumentDefinition
+                    });
             }
 
             // Apollo Federation's @external may also be applied to object types, which the
@@ -128,6 +142,15 @@ internal sealed class SourceSchemaParser(
             {
                 _log.Write(LogEntryHelper.InvalidGraphQL(ex.Message, schema, inExtensions: true));
             }
+        }
+
+        // Renamed and namespaced Apollo authorization directives are rewritten before validation
+        // so they bind to the Fusion definitions even when the subgraph does not declare them.
+        if (!isApolloFederationV1
+            && !_log.HasErrors
+            && FederationSchemaTransformer.IsFederationSchema(schema))
+        {
+            TransformAuthDirectivesToFusion.Apply(schema);
         }
 
         if (isApolloFederationV1

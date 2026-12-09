@@ -6,7 +6,8 @@
     <AssemblyName>HotChocolate.Fusion.Aspire.Tests</AssemblyName>
     <RootNamespace>HotChocolate.Fusion.Aspire</RootNamespace>
     <TargetFrameworks>$(AspireTargetFrameworks)</TargetFrameworks>
-    <NoWarn>$(NoWarn);ASPIREINTERACTION001</NoWarn>
+    <!-- Keep coverage for legacy AddProject resources. -->
+    <NoWarn>$(NoWarn);ASPIREINTERACTION001;ASPIRETERMINAL001;CS0618</NoWarn>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
@@ -26,6 +27,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.Dotnet" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.Testing" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
   </ItemGroup>
 

@@ -1,3 +1,5 @@
+using System.Collections;
+
 namespace HotChocolate.Language.SyntaxTree;
 
 public class ObjectValueNodeTests
@@ -107,7 +109,7 @@ public class ObjectValueNodeTests
             .Select(i => new ObjectFieldNode($"f{i:00}", i))
             .ToArray();
         var a = new ObjectValueNode(fields);
-        var b = new ObjectValueNode(fields.Reverse().ToArray());
+        var b = new ObjectValueNode(Enumerable.Reverse(fields).ToArray());
 
         // act
         var equals = SyntaxComparer.BySyntax.Equals(a, b);
@@ -273,6 +275,33 @@ public class ObjectValueNodeTests
         Assert.Equal(cHash, dHash);
     }
 
+    [Fact]
+    public void GetHashCode_Should_ReadFieldsOnce_When_HashedTwice()
+    {
+        // arrange
+        var fields = new CountingList(
+            [
+                new ObjectFieldNode("a", 123),
+                new ObjectFieldNode("b", true),
+                new ObjectFieldNode("c", "foo")
+            ]);
+        var node = new ObjectValueNode(null, fields);
+        var equalNode = new ObjectValueNode(
+            new ObjectFieldNode("a", 123),
+            new ObjectFieldNode("b", true),
+            new ObjectFieldNode("c", "foo"));
+
+        // act
+        var firstHash = SyntaxComparer.BySyntax.GetHashCode(node);
+        var readsAfterFirstHash = fields.Reads;
+        var secondHash = SyntaxComparer.BySyntax.GetHashCode(node);
+
+        // assert
+        Assert.Equal(readsAfterFirstHash, fields.Reads);
+        Assert.Equal(firstHash, secondHash);
+        Assert.Equal(SyntaxComparer.BySyntax.GetHashCode(equalNode), firstHash);
+    }
+
     private static ObjectValueNode CreateNestedObject(int depth, int leafValue)
     {
         IValueNode value = new IntValueNode(leafValue);
@@ -290,5 +319,34 @@ public class ObjectValueNodeTests
         }
 
         return (ObjectValueNode)value;
+    }
+
+    private sealed class CountingList(IReadOnlyList<ObjectFieldNode> items)
+        : IReadOnlyList<ObjectFieldNode>
+    {
+        public int Reads { get; private set; }
+
+        public int Count => items.Count;
+
+        public ObjectFieldNode this[int index]
+        {
+            get
+            {
+                Reads++;
+
+                return items[index];
+            }
+        }
+
+        public IEnumerator<ObjectFieldNode> GetEnumerator()
+        {
+            foreach (var item in items)
+            {
+                Reads++;
+                yield return item;
+            }
+        }
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
 }

@@ -1,3 +1,5 @@
+using System.Collections;
+
 namespace HotChocolate.Language.SyntaxTree;
 
 public class ListValueNodeTests
@@ -83,5 +85,80 @@ public class ListValueNodeTests
         Assert.NotEqual(aHash, cHash);
         Assert.Equal(cHash, dHash);
         Assert.NotEqual(aHash, dHash);
+    }
+
+    [Fact]
+    public void GetHashCode_Should_ReadItemsOnce_When_HashedTwice()
+    {
+        // arrange
+        var items = new CountingList(
+            [
+                new IntValueNode(1),
+                new IntValueNode(2),
+                new IntValueNode(3)
+            ]);
+        var node = new ListValueNode(null, items);
+        var equalNode = new ListValueNode(
+            new IntValueNode(1),
+            new IntValueNode(2),
+            new IntValueNode(3));
+
+        // act
+        var firstHash = SyntaxComparer.BySyntax.GetHashCode(node);
+        var readsAfterFirstHash = items.Reads;
+        var secondHash = SyntaxComparer.BySyntax.GetHashCode(node);
+
+        // assert
+        Assert.Equal(readsAfterFirstHash, items.Reads);
+        Assert.Equal(firstHash, secondHash);
+        Assert.Equal(SyntaxComparer.BySyntax.GetHashCode(equalNode), firstHash);
+    }
+
+    [Fact]
+    public void GetHashCode_Should_ReturnSameValue_When_HashedWithEitherComparer()
+    {
+        // arrange
+        var a = new ListValueNode(new IntValueNode(1), new IntValueNode(2));
+        var b = new ListValueNode(new IntValueNode(1), new IntValueNode(2));
+
+        // act
+        // b is hashed by the comparers in the opposite order to a
+        var aBySyntax = SyntaxComparer.BySyntax.GetHashCode(a);
+        var aIgnoreDescriptions = SyntaxComparer.BySyntaxIgnoreDescriptions.GetHashCode(a);
+        var bIgnoreDescriptions = SyntaxComparer.BySyntaxIgnoreDescriptions.GetHashCode(b);
+        var bBySyntax = SyntaxComparer.BySyntax.GetHashCode(b);
+
+        // assert
+        Assert.Equal(aBySyntax, aIgnoreDescriptions);
+        Assert.Equal(aBySyntax, bIgnoreDescriptions);
+        Assert.Equal(aBySyntax, bBySyntax);
+    }
+
+    private sealed class CountingList(IReadOnlyList<IValueNode> items) : IReadOnlyList<IValueNode>
+    {
+        public int Reads { get; private set; }
+
+        public int Count => items.Count;
+
+        public IValueNode this[int index]
+        {
+            get
+            {
+                Reads++;
+
+                return items[index];
+            }
+        }
+
+        public IEnumerator<IValueNode> GetEnumerator()
+        {
+            foreach (var item in items)
+            {
+                Reads++;
+                yield return item;
+            }
+        }
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
 }

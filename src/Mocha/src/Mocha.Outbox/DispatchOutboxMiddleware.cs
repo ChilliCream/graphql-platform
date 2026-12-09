@@ -4,43 +4,47 @@ using Mocha.Middlewares;
 namespace Mocha.Outbox;
 
 /// <summary>
-/// Dispatch middleware that intercepts outgoing messages and persists them to the outbox store
-/// instead of forwarding them to the next pipeline stage.
+/// Dispatch middleware that redirects outgoing messages to the outbox store instead of sending
+/// them to the transport.
 /// </summary>
 /// <remarks>
-/// Messages of kind Publish, Send, Reply, or Fault are redirected to <see cref="IMessageOutbox"/>.
-/// All other message kinds (e.g., system messages) and dispatches marked with
-/// <see cref="OutboxMiddlewareFeature.SkipOutbox"/> pass through to the next middleware.
+/// Messages of kind Publish, Send, Reply, or Fault replace the pipeline terminal with a persist step of
+/// <see cref="IMessageOutbox"/> unless another terminal is already set. The remaining middleware still
+/// runs. All other message kinds pass through unchanged. A dispatch that carries an
+/// <see cref="IMessageOutbox"/> feature is persisted in that outbox.
 /// </remarks>
 public sealed class DispatchOutboxMiddleware
 {
+    private static readonly DispatchDelegate s_persistTarget = PersistAsync;
+
     /// <summary>
-    /// Evaluates whether the message should be persisted to the outbox or forwarded down the pipeline.
+    /// Sets the outbox as the pipeline terminal for eligible messages and forwards the dispatch to the
+    /// next middleware.
     /// </summary>
     /// <param name="context">The current dispatch context containing the message envelope and metadata.</param>
     /// <param name="next">The next middleware delegate in the dispatch pipeline.</param>
-    /// <returns>A value task that completes when the message has been persisted or forwarded.</returns>
-    public async ValueTask InvokeAsync(IDispatchContext context, DispatchDelegate next)
+    /// <returns>A value task that completes when the remaining pipeline has completed.</returns>
+    public ValueTask InvokeAsync(IDispatchContext context, DispatchDelegate next)
     {
-        var feature = context.Features.GetOrSet<OutboxMiddlewareFeature>();
-        var messageKind = context.Headers.Get(MessageHeaders.MessageKind);
-        if (feature.SkipOutbox
-            || messageKind
-                is not MessageKind.Publish
-                and not MessageKind.Send
-                and not MessageKind.Reply
-                and not MessageKind.Fault)
+        if (context.Headers.Get(MessageHeaders.MessageKind)
+            is MessageKind.Publish
+            or MessageKind.Send
+            or MessageKind.Reply
+            or MessageKind.Fault)
         {
-            await next(context);
+            context.Features.GetOrSet<DispatchTargetFeature>().Target ??= s_persistTarget;
         }
-        else
-        {
-            var outbox = context.Services.GetRequiredService<IMessageOutbox>();
-            if (context.Envelope is not null)
-            {
-                await outbox.PersistAsync(context.Envelope, context.CancellationToken);
-            }
-        }
+
+        return next(context);
+    }
+
+    private static ValueTask PersistAsync(IDispatchContext context)
+    {
+        var envelope = context.Envelope ?? throw ThrowHelper.EnvelopeNotSet();
+        var outbox = context.Features.Get<IMessageOutbox>()
+            ?? context.Services.GetRequiredService<IMessageOutbox>();
+
+        return outbox.PersistAsync(envelope, context.CancellationToken);
     }
 
     /// <summary>

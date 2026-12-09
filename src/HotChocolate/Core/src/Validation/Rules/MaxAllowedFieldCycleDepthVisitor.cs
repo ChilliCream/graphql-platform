@@ -18,13 +18,16 @@ namespace HotChocolate.Validation.Rules;
 internal sealed class MaxAllowedFieldCycleDepthVisitor(
     ImmutableArray<(SchemaCoordinate Coordinate, ushort MaxAllowed)> coordinateCycleLimits,
     ushort? defaultCycleLimit)
-    : TypeDocumentValidatorVisitor
+    : FieldCycleDepthVisitor
 {
     protected override ISyntaxVisitorAction Enter(
         DocumentNode node,
         DocumentValidatorContext context)
     {
-        context.InitializeFieldDepth(coordinateCycleLimits, defaultCycleLimit);
+        context.Features
+            .GetOrSet<FieldDepthCycleTracker>()
+            .Initialize(coordinateCycleLimits, defaultCycleLimit);
+
         return base.Enter(node, context);
     }
 
@@ -47,7 +50,7 @@ internal sealed class MaxAllowedFieldCycleDepthVisitor(
                 return Skip;
             }
 
-            if (!context.FieldDepth().Add(of.Coordinate))
+            if (!GetFieldDepthTracker(context).Add(of.Coordinate))
             {
                 context.ReportMaxCoordinateCycleDepthOverflow(node);
                 return Break;
@@ -62,30 +65,6 @@ internal sealed class MaxAllowedFieldCycleDepthVisitor(
         return Skip;
     }
 
-    protected override ISyntaxVisitorAction Leave(
-        FieldNode node,
-        DocumentValidatorContext context)
-    {
-        context.FieldDepth().Remove(context.OutputFields.Peek().Coordinate);
-        context.Types.Pop();
-        context.OutputFields.Pop();
-        return Continue;
-    }
-}
-
-file static class ContextExtensions
-{
-    public static void InitializeFieldDepth(
-        this DocumentValidatorContext context,
-        IEnumerable<(SchemaCoordinate Coordinate, ushort MaxAllowed)> limits,
-        ushort? defaultLimit)
-    {
-        var feature = context.Features.GetOrSet<FieldDepthCycleTracker>();
-        feature.Initialize(limits, defaultLimit);
-    }
-
-    public static FieldDepthCycleTracker FieldDepth(this DocumentValidatorContext context)
-    {
-        return context.Features.GetRequired<FieldDepthCycleTracker>();
-    }
+    protected override void ReportOverflow(DocumentValidatorContext context, ISyntaxNode node)
+        => context.ReportMaxCoordinateCycleDepthOverflow(node);
 }

@@ -61,7 +61,12 @@ internal static class OperationDocumentHelper
         var validator =
             DocumentValidatorBuilder.New()
                 .AddDefaultRules()
-                .ModifyOptions(o => o.EnableCovariantFieldMerging = enableCovariantFieldMerging)
+                .ModifyOptions(
+                    o =>
+                    {
+                        o.EnableCovariantFieldMerging = enableCovariantFieldMerging;
+                        o.MaxAllowedRepeatedFragmentNodes = int.MaxValue;
+                    })
                 .Build();
 
         var result = validator.Validate(schema, mergedDocument);

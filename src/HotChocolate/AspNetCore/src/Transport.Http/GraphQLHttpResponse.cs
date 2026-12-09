@@ -33,12 +33,14 @@ public sealed class GraphQLHttpResponse : IDisposable
     private const string JsonLineUtf8ContentType = $"{ContentType.JsonLine}; charset={Utf8}";
     private const int MaxSingleSpanResponseLength = 16 * 1024;
 
+    // The options for reading a small result that declares its length. Its body is short, so the reader
+    // reads it directly and does not first wait for data with an empty read.
     private static readonly StreamPipeReaderOptions s_options = new(
         pool: MemoryPool<byte>.Shared,
         bufferSize: 4096,
         minimumReadSize: 1,
         leaveOpen: true,
-        useZeroByteReads: true);
+        useZeroByteReads: false);
 #endif
     private readonly HttpResponseMessage _message;
 
@@ -331,6 +333,29 @@ public sealed class GraphQLHttpResponse : IDisposable
     public ValueTask<SourceResultDocument> ReadAsResultAsync(
         IMemoryArena arena,
         CancellationToken cancellationToken = default)
+        => ReadAsResultAsync(arena, shape: null, cancellationToken);
+
+    /// <summary>
+    /// Reads the GraphQL response as a <see cref="SourceResultDocument"/> and records which of
+    /// its objects have the shape that <paramref name="shape"/> expects of them.
+    /// </summary>
+    /// <param name="arena">
+    /// The memory arena that backs the document produced from the response payload.
+    /// </param>
+    /// <param name="shape">
+    /// The shape that the response is expected to have, or <c>null</c> when nothing is expected.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// A cancellation token that can be used to cancel the HTTP request.
+    /// </param>
+    /// <returns>
+    /// A <see cref="ValueTask{TResult}"/> that represents the asynchronous read operation
+    /// to read the <see cref="SourceResultDocument"/> from the underlying <see cref="HttpResponseMessage"/>.
+    /// </returns>
+    internal ValueTask<SourceResultDocument> ReadAsResultAsync(
+        IMemoryArena arena,
+        SourceResultShape? shape,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(arena);
 
@@ -349,7 +374,7 @@ public sealed class GraphQLHttpResponse : IDisposable
         // to use status codes.
         if (mediaType.Equals(ContentType.GraphQL, StringComparison.OrdinalIgnoreCase))
         {
-            return ReadAsResultInternalAsync(arena, charSet, cancellationToken);
+            return ReadAsResultInternalAsync(arena, shape, charSet, cancellationToken);
         }
 
         // The server supports the older application/json media type, and the status code
@@ -357,7 +382,7 @@ public sealed class GraphQLHttpResponse : IDisposable
         if (mediaType.Equals(ContentType.Json, StringComparison.OrdinalIgnoreCase))
         {
             _message.EnsureSuccessStatusCode();
-            return ReadAsResultInternalAsync(arena, charSet, cancellationToken);
+            return ReadAsResultInternalAsync(arena, shape, charSet, cancellationToken);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -404,6 +429,7 @@ public sealed class GraphQLHttpResponse : IDisposable
 #if FUSION
     private async ValueTask<SourceResultDocument> ReadAsResultInternalAsync(
         IMemoryArena arena,
+        SourceResultShape? shape,
         string? charSet,
         CancellationToken ct)
 #else
@@ -427,7 +453,13 @@ public sealed class GraphQLHttpResponse : IDisposable
             || contentLength <= 0
             || contentLength > MaxSingleSpanResponseLength)
         {
-            return await ReadIntoArenaAsync(stream, arena, ct).ConfigureAwait(false);
+            // Only a body without a declared length is completed at the end of its root value.
+            return await ReadIntoArenaAsync(
+                stream,
+                arena,
+                shape,
+                completeAtRootEnd: _message.Version.Major == 1 && contentLength is null,
+                ct).ConfigureAwait(false);
         }
 
         var reader = PipeReader.Create(stream, s_options);
@@ -458,7 +490,8 @@ public sealed class GraphQLHttpResponse : IDisposable
                             arena,
                             segments,
                             usedChunks: 1,
-                            lastLength: length);
+                            lastLength: length,
+                            shape);
                     }
 
                     if (probe.IsCompleted || probeBuffer.Length > contentLength.Value)
@@ -591,7 +624,8 @@ public sealed class GraphQLHttpResponse : IDisposable
                 arena,
                 chunks,
                 usedChunks: chunkIndex + 1,
-                lastLength: currentChunkPosition);
+                lastLength: currentChunkPosition,
+                shape);
         }
         finally
         {
@@ -616,6 +650,8 @@ public sealed class GraphQLHttpResponse : IDisposable
     private static async ValueTask<SourceResultDocument> ReadIntoArenaAsync(
         Stream stream,
         IMemoryArena arena,
+        SourceResultShape? shape,
+        bool completeAtRootEnd,
         CancellationToken cancellationToken)
     {
         var chunks = arena.RentSegmentTable(64);
@@ -623,8 +659,13 @@ public sealed class GraphQLHttpResponse : IDisposable
         var chunkSize = SourceResultDocument.GetDataChunkSize(chunkIndex);
         var current = chunks[chunkIndex] = arena.Rent(chunkSize);
         var position = 0;
+        var scanner = default(JsonRootEndScanner);
+        var rootEnded = false;
 
-        while (true)
+        // With completeAtRootEnd (HTTP/1.x without a declared length), the read stops once the root value has
+        // ended and only whitespace followed it in the same read, and disposing the stream drains the rest of
+        // the body. Otherwise the read continues to the end of the body.
+        while (!rootEnded)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -637,9 +678,20 @@ public sealed class GraphQLHttpResponse : IDisposable
                 break;
             }
 
+            if (completeAtRootEnd)
+            {
+                var received = current.Span.Slice(position, bytesRead);
+                var rootEnd = scanner.Scan(received);
+
+                if (rootEnd >= 0)
+                {
+                    rootEnded = JsonRootEndScanner.IsWhitespace(received[rootEnd..]);
+                }
+            }
+
             position += bytesRead;
 
-            if (position == chunkSize)
+            if (position == chunkSize && !rootEnded)
             {
                 if (chunkIndex + 1 >= SourceResultDocument.DataMaxChunks)
                 {
@@ -667,7 +719,7 @@ public sealed class GraphQLHttpResponse : IDisposable
             }
         }
 
-        return SourceResultDocument.ParseFilled(arena, chunks, chunkIndex + 1, position);
+        return SourceResultDocument.ParseFilled(arena, chunks, chunkIndex + 1, position, shape);
     }
 
     /// <summary>
@@ -711,6 +763,19 @@ public sealed class GraphQLHttpResponse : IDisposable
         IMemoryArenaSource arenaSource,
         bool requireStreaming,
         TimeSpan readTimeout)
+        => ReadAsResultStreamAsync(arenaSource, requireStreaming, readTimeout, shapes: default);
+
+    /// <summary>
+    /// Reads the GraphQL response like
+    /// <see cref="ReadAsResultStreamAsync(IMemoryArenaSource, bool, TimeSpan)"/> and records for
+    /// each document of a JSON Lines response which of its objects have the shape that
+    /// <paramref name="shapes"/> selects for it.
+    /// </summary>
+    internal IAsyncEnumerable<SourceResultDocument> ReadAsResultStreamAsync(
+        IMemoryArenaSource arenaSource,
+        bool requireStreaming,
+        TimeSpan readTimeout,
+        SourceResultShapeSelector shapes)
     {
         ArgumentNullException.ThrowIfNull(arenaSource);
 
@@ -737,7 +802,7 @@ public sealed class GraphQLHttpResponse : IDisposable
         if (mediaType.Equals(ContentType.GraphQLJsonLine, StringComparison.OrdinalIgnoreCase)
             || mediaType.Equals(ContentType.JsonLine, StringComparison.OrdinalIgnoreCase))
         {
-            return new JsonLinesReader(_message, arenaSource, readTimeout);
+            return new JsonLinesReader(_message, arenaSource, readTimeout, shapes);
         }
 
         if (requireStreaming)
@@ -753,7 +818,7 @@ public sealed class GraphQLHttpResponse : IDisposable
         if (mediaType.Equals(ContentType.GraphQL, StringComparison.OrdinalIgnoreCase))
         {
             return new GraphQLHttpSingleResultEnumerable(
-                ct => ReadAsResultInternalAsync(arenaSource.GetNextArena(), charSet, ct));
+                ct => ReadAsResultInternalAsync(arenaSource.GetNextArena(), shape: null, charSet, ct));
         }
 
         _message.EnsureSuccessStatusCode();

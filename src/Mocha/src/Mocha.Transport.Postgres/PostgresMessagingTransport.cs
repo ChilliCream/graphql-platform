@@ -11,6 +11,8 @@ namespace Mocha.Transport.Postgres;
 /// </summary>
 public sealed class PostgresMessagingTransport : MessagingTransport
 {
+    private static readonly TimeSpan s_unregisterTimeout = TimeSpan.FromSeconds(5);
+
     private readonly Action<IPostgresMessagingTransportDescriptor> _configure;
     private readonly PostgresBackgroundTaskScheduler _backgroundTasks = new();
     private IReadOnlyPostgresSchemaOptions _schemaOptions = null!;
@@ -147,7 +149,7 @@ public sealed class PostgresMessagingTransport : MessagingTransport
         {
             if (queue.AutoProvision ?? autoProvision)
             {
-                await queue.ProvisionAsync(ConnectionManager, _schemaOptions, ConsumerManager, cancellationToken);
+                await queue.ProvisionAsync(ConnectionManager, _schemaOptions, GetQueueOwner(queue), cancellationToken);
             }
         }
 
@@ -405,7 +407,7 @@ public sealed class PostgresMessagingTransport : MessagingTransport
         {
             if (queue.AutoProvision ?? autoProvision)
             {
-                await queue.ProvisionAsync(ConnectionManager, _schemaOptions, ConsumerManager, cancellationToken);
+                await queue.ProvisionAsync(ConnectionManager, _schemaOptions, GetQueueOwner(queue), cancellationToken);
             }
         }
 
@@ -418,6 +420,28 @@ public sealed class PostgresMessagingTransport : MessagingTransport
         }
     }
 
+    private PostgresConsumerManager? GetQueueOwner(PostgresQueue queue)
+    {
+        if (RuntimeMode != MessagingRuntimeMode.DispatchOnly)
+        {
+            return ConsumerManager;
+        }
+
+        // Provisioning an auto-delete queue with an owner replaces its current owner, and the queue is
+        // deleted with its messages when the owner unregisters. A dispatch-only host does not consume the
+        // application queues, so it must not take them from the hosts that do. It owns only its reply queues.
+        foreach (var endpoint in ReceiveEndpoints)
+        {
+            if (endpoint is PostgresReceiveEndpoint { Kind: ReceiveEndpointKind.Reply } replyEndpoint
+                && replyEndpoint.Queue == queue)
+            {
+                return ConsumerManager;
+            }
+        }
+
+        return null;
+    }
+
     /// <inheritdoc />
     protected override async ValueTask OnAfterStopAsync(CancellationToken cancellationToken)
     {
@@ -428,7 +452,9 @@ public sealed class PostgresMessagingTransport : MessagingTransport
         {
             try
             {
-                await ConsumerManager.UnregisterAsync(cancellationToken);
+                // Unregistering is cleanup, so it does not observe the stop token.
+                using var timeout = new CancellationTokenSource(s_unregisterTimeout);
+                await ConsumerManager.UnregisterAsync(timeout.Token);
             }
             catch
             {

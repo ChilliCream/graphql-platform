@@ -12,6 +12,7 @@ using HotChocolate.Fusion.Execution.Clients;
 using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Fusion.Execution.Nodes.Serialization;
 using HotChocolate.Fusion.Execution.Results;
+using HotChocolate.Fusion.Policies;
 using HotChocolate.Fusion.Text.Json;
 using HotChocolate.Fusion.Types;
 using HotChocolate.Language;
@@ -75,6 +76,11 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
 #pragma warning disable IDE0370 // Remove unnecessary suppression
     public IVariableValueCollection Variables { get; private set; } = default!;
 #pragma warning restore IDE0370 // Remove unnecessary suppression
+
+    /// <summary>
+    /// Gets the policy evaluation result of the variable set being executed.
+    /// </summary>
+    internal PolicyEvaluationResult PolicyEvaluationResult { get; private set; } = PolicyEvaluationResult.Empty;
 
     /// <summary>
     /// Gets the schema definition associated with this execution.
@@ -145,6 +151,11 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
     }
 
     internal ExecutionState ExecutionState => _executionState;
+
+    /// <summary>
+    /// Gets the error handler of the schema this context executes against.
+    /// </summary>
+    internal IErrorHandler ErrorHandler => _errorHandler;
 
     internal bool IsNodeSkipped(int nodeId)
         => _executionState.IsNodeSkipped(nodeId);
@@ -386,6 +397,13 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
     internal void EnqueuePendingMerge(PendingMerge merge)
         => _executionState.EnqueueMerge(merge);
 
+    /// <summary>
+    /// Enqueues a pending merge without signaling the executor.
+    /// The node must report its completion afterwards, which signals the executor.
+    /// </summary>
+    internal void EnqueuePendingMergeBeforeCompletion(PendingMerge merge)
+        => _executionState.EnqueueMergeBeforeCompletion(merge);
+
     internal ImmutableArray<VariableValues> CreateVariableValueSets(
         SelectionPath selectionSet,
         ReadOnlySpan<string> forwardedVariables,
@@ -528,7 +546,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
         ReadOnlySpan<string> forwardedVariables,
         ReadOnlySpan<OperationRequirement> requirements,
         ImmutableArray<RepresentationShapeNode> requiredShape,
-        string entityTypeName)
+        string entityTypeName,
+        string representationsVariableName)
     {
         ArgumentNullException.ThrowIfNull(selectionSet);
 
@@ -545,7 +564,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
                 variableValues,
                 requirements,
                 requiredShape,
-                entityTypeName);
+                entityTypeName,
+                representationsVariableName);
         }
 
         var importedMatchCount = CountImportedRequirementKeys(requirements);
@@ -558,7 +578,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
                 variableValues,
                 requirements,
                 requiredShape,
-                entityTypeName);
+                entityTypeName,
+                representationsVariableName);
         }
 
         if (importedMatchCount != requirements.Length)
@@ -577,7 +598,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
             variableValuesFromSnapshot,
             requirements,
             requiredShape,
-            entityTypeName);
+            entityTypeName,
+            representationsVariableName);
     }
 
     internal RepresentationValue CreateRepresentationVariableValue(
@@ -585,7 +607,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
         ReadOnlySpan<string> forwardedVariables,
         ReadOnlySpan<OperationRequirement> requirements,
         ImmutableArray<RepresentationShapeNode> requiredShape,
-        string entityTypeName)
+        string entityTypeName,
+        string representationsVariableName)
     {
         if (requirements.Length == 0)
         {
@@ -602,7 +625,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
                 variableValues,
                 requirements,
                 requiredShape,
-                entityTypeName);
+                entityTypeName,
+                representationsVariableName);
         }
 
         if (importedMatchCount != requirements.Length)
@@ -618,7 +642,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
             variableValuesFromSnapshot,
             requirements,
             requiredShape,
-            entityTypeName);
+            entityTypeName,
+            representationsVariableName);
     }
 
     /// <summary>
@@ -631,6 +656,7 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
         ReadOnlySpan<OperationRequirement> requirements,
         ImmutableArray<RepresentationShapeNode> requiredShape,
         string entityTypeName,
+        string representationsVariableName,
         EntityReuseCandidateList? candidates,
         out int reusedCount)
     {
@@ -646,7 +672,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
                 forwardedVariables,
                 requirements,
                 requiredShape,
-                entityTypeName);
+                entityTypeName,
+                representationsVariableName);
         }
 
         return _resultStore.CreateRepresentationVariableValue(
@@ -655,8 +682,56 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
             requirements,
             requiredShape,
             entityTypeName,
+            representationsVariableName,
             candidates,
             out reusedCount);
+    }
+
+    /// <summary>
+    /// Creates the representations variables of an entity lookup whose requirements read from
+    /// contexts. The entities are grouped by equal context values, and every group gets its own
+    /// variables.
+    /// </summary>
+    internal ImmutableArray<RepresentationValue> CreateRepresentationVariableValues(
+        ReadOnlySpan<SelectionPath> selectionSets,
+        ReadOnlySpan<string> forwardedVariables,
+        ReadOnlySpan<OperationRequirement> requirements,
+        ImmutableArray<RepresentationShapeNode> requiredShape,
+        string entityTypeName,
+        string representationsVariableName)
+    {
+        if (requirements.Length == 0)
+        {
+            return [];
+        }
+
+        var importedMatchCount = CountImportedRequirementKeys(requirements);
+
+        if (importedMatchCount == 0)
+        {
+            return _resultStore.CreateRepresentationVariableValues(
+                selectionSets,
+                GetPathThroughVariables(forwardedVariables),
+                requirements,
+                requiredShape,
+                entityTypeName,
+                representationsVariableName);
+        }
+
+        if (importedMatchCount != requirements.Length)
+        {
+            // Planner-invariant guard, see the single-target overload.
+            throw CreateMixedScopeException(requirements);
+        }
+
+        return _resultStore.CreateRepresentationVariableValuesFromSnapshot(
+            _requirementValues,
+            _requirementKeys!,
+            GetPathThroughVariables(forwardedVariables),
+            requirements,
+            requiredShape,
+            entityTypeName,
+            representationsVariableName);
     }
 
     private InvalidOperationException CreateMixedScopeException(
@@ -898,6 +973,11 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
     internal OperationResult Complete(bool reusable = false, bool retainMemoryForDefer = false)
     {
         _resultStore.FinalizePocketedErrors();
+
+        if (PolicyEvaluationResult.RequiresFinalization)
+        {
+            _resultStore.FinalizeDeniedSelections(PolicyEvaluationResult);
+        }
 
         var environment = Schema.TryGetEnvironment();
 

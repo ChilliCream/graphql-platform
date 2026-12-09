@@ -92,6 +92,7 @@ public sealed class ApolloOperationBatchExecutionNodeTests : FusionTestBase
             forwardedVariables: [.. operation.ForwardedVariables],
             operation.ResultSelectionSet,
             conditions: [.. operation.Conditions],
+            conditionAlternatives: [.. operation.ConditionAlternatives],
             operation.RequiresFileUpload,
             schema);
 
@@ -119,6 +120,7 @@ public sealed class ApolloOperationBatchExecutionNodeTests : FusionTestBase
                 plannedBatch.Lookups[i].Operation,
                 plannedBatch.Lookups[i].OperationDocument,
                 plannedBatch.Lookups[i].EntityTypeName,
+                plannedBatch.Lookups[i].RepresentationsVariableName,
                 RepresentationShape: default);
         }
 
@@ -263,6 +265,7 @@ public sealed class ApolloOperationBatchExecutionNodeTests : FusionTestBase
                     [.. lookupNode.ForwardedVariables],
                     lookupNode.ResultSelectionSet,
                     [.. lookupNode.Conditions],
+                    [.. lookupNode.ConditionAlternatives],
                     lookupNode.RequiresFileUpload);
             }
         }
@@ -283,5 +286,6 @@ public sealed class ApolloOperationBatchExecutionNodeTests : FusionTestBase
             forwardedVariables: [.. operation.ForwardedVariables],
             operation.ResultSelectionSet,
             conditions: [.. operation.Conditions],
+            conditionAlternatives: [.. operation.ConditionAlternatives],
             operation.RequiresFileUpload);
 }

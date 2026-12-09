@@ -3,6 +3,8 @@ using System.Buffers.Binary;
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using System.IO.Hashing;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -11,11 +13,12 @@ using HotChocolate.Execution;
 using HotChocolate.Fusion.Execution.Clients;
 using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Fusion.Language;
+using HotChocolate.Fusion.Policies;
 using HotChocolate.Fusion.Text.Json;
 using HotChocolate.Fusion.Types;
 using HotChocolate.Language;
-using HotChocolate.Types;
 using HotChocolate.Text.Json;
+using HotChocolate.Types;
 using IntValueNode = HotChocolate.Language.IntValueNode;
 using FloatValueNode = HotChocolate.Language.FloatValueNode;
 using StringValueNode = HotChocolate.Language.StringValueNode;
@@ -36,6 +39,11 @@ internal sealed partial class FetchResultStore : IDisposable
     private const int MaxRetainedForwardedVariableCapacity = 16 * 1024;
     private const int MaxStackAllocPathSegments = 32;
     private const int MaxLinearProducerScanLength = 4;
+
+    /// <summary>
+    /// The bytes a leaf key holds in front of every value: the kind marker and the value length.
+    /// </summary>
+    private const int LeafKeyMarkerLength = sizeof(byte) + sizeof(int);
 
     /// <summary>
     /// The largest number of requirements whose values are compared as raw bytes when
@@ -59,6 +67,8 @@ internal sealed partial class FetchResultStore : IDisposable
     private PooledArrayWriter? _forwardedVariableWriter;
     private readonly JsonWriter _jsonWriter;
     private readonly VariableDedupTable _variableDedupTable = new();
+    private VariableDedupTable? _producerDedupTable;
+    private JsonWriter? _representationJsonWriter;
     private ArenaBufferWriter? _leafKeyWriter;
     private VariableDedupTable? _leafKeyDedupTable;
     private bool _leafKeyWriterHasArena;
@@ -75,19 +85,23 @@ internal sealed partial class FetchResultStore : IDisposable
     private int[] _collectCursorsB = ArrayPool<int>.Shared.Rent(64);
     private CompositeResultElement[] _collectTargetCombined = ArrayPool<CompositeResultElement>.Shared.Rent(64);
     private CompositeResultElement[] _collectProducerCombined = ArrayPool<CompositeResultElement>.Shared.Rent(64);
-    private ReuseObject[] _reuseProducers = [];
     private CompositeResultDocument? _collectMemoDocument;
     private int _collectMemoShapeVersion;
     private CollectMemoNode[] _collectMemoNodes = [];
     private int _collectMemoNodeCount;
     private int[] _collectMemoCursors = [];
     private int _collectMemoCursorCount;
-    private ReuseObject[] _reuseTargetObjects = [];
+    private int[] _reuseTargetCursors = [];
+    private int[] _reuseProducerCursors = [];
+    private CompositeResultDocument.SelectionSetObject[] _reuseTargetObjects = [];
     private int[] _reuseMatches = [];
     private bool[] _reuseProducerHits = [];
+    private CompositeResultDocument.DbRow[] _reuseProducerRows = [];
+    private byte[] _reuseKeys = [];
     private int[] _leafRowOffsets = [];
     private LeafRowOffsetEntry[] _leafRowOffsetEntries = [];
     private int _leafRowOffsetEntryCount;
+    private TargetCursorPathSource? _targetPathSource;
     private SourceResultElement[] _dataElementStaging = [];
     private LeafValue[] _leafValues = [];
     private PathSegmentLocalPool _pathPool = default!;
@@ -189,15 +203,16 @@ internal sealed partial class FetchResultStore : IDisposable
                 var result = results[i];
                 var errors = result.Errors;
 
-                if (errors?.RootErrors is { Length: > 0 } rootErrorsFromResult)
+                dataElementsSpan[i] =
+                    GetDataElement(sourcePath, utf8FieldNames, utf8FieldNameEnds, result);
+                errorTriesSpan[i] = GetErrorTrie(sourcePath, errors?.Trie);
+
+                if (errors?.RootErrors is { Length: > 0 } rootErrorsFromResult
+                    && !HasNoUsableData(result, errorTriesSpan[i]))
                 {
                     rootErrors ??= [];
                     rootErrors.AddRange(rootErrorsFromResult);
                 }
-
-                dataElementsSpan[i] =
-                    GetDataElement(sourcePath, utf8FieldNames, utf8FieldNameEnds, result);
-                errorTriesSpan[i] = GetErrorTrie(sourcePath, errors?.Trie);
             }
 
             lock (_lock)
@@ -218,13 +233,22 @@ internal sealed partial class FetchResultStore : IDisposable
                         var result = results[i];
                         _memory.Add(result);
 
-                        if (!SaveSafeResult(
+                        var saved = TryGetFirstRootError(result, errorTriesSpan[i], out var pathlessError)
+                            ? SaveRepresentationErrorUnsafe(
+                                resultData,
+                                result.Path,
+                                result.AdditionalPaths.AsSpan(),
+                                pathlessError,
+                                resultSelectionSet)
+                            : SaveSafeResult(
                                 resultData,
                                 result.Path,
                                 result.AdditionalPaths,
                                 dataElementsSpan[i],
                                 errorTriesSpan[i],
-                                resultSelectionSet))
+                                resultSelectionSet);
+
+                        if (!saved)
                         {
                             RegisterRemainingResults(_memory, results, i);
                             return false;
@@ -439,6 +463,16 @@ internal sealed partial class FetchResultStore : IDisposable
 
             try
             {
+                if (TryGetFirstRootError(result, errorTrie, out var pathlessError))
+                {
+                    return SaveRepresentationErrorUnsafe(
+                        _result.Data,
+                        result.Path,
+                        result.AdditionalPaths.AsSpan(),
+                        pathlessError,
+                        resultSelectionSet);
+                }
+
                 if (errors?.RootErrors is { Length: > 0 } rootErrors)
                 {
                     _errors ??= [];
@@ -459,6 +493,27 @@ internal sealed partial class FetchResultStore : IDisposable
             }
         }
     }
+
+    private static bool TryGetFirstRootError(
+        SourceSchemaResult result,
+        ErrorTrie? errorTrie,
+        [NotNullWhen(true)] out IError? rootError)
+    {
+        if (result.Errors?.RootErrors is { Length: > 0 } rootErrors
+            && HasNoUsableData(result, errorTrie))
+        {
+            rootError = rootErrors[0];
+            return true;
+        }
+
+        rootError = null;
+        return false;
+    }
+
+    private static bool HasNoUsableData(SourceSchemaResult result, ErrorTrie? errorTrie)
+        => result.LookupData is null
+            && result.Data.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined
+            && errorTrie is null or { Count: 0, Error: null };
 
     private bool AddSinglePartialResultNoErrors(
         SelectionPath sourcePath,
@@ -726,6 +781,17 @@ AddErrors_Next:
         }
     }
 
+    public void FinalizeDeniedSelections(PolicyEvaluationResult policyResult)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(policyResult);
+
+        lock (_lock)
+        {
+            _valueCompletion.FinalizeDeniedSelections(_result.Data, policyResult);
+        }
+    }
+
     private bool SaveSafeResult(
         CompositeResultElement resultData,
         CompactPath path,
@@ -763,10 +829,62 @@ AddErrors_Next:
     }
 
     /// <summary>
-    /// Completes the primary target from the source data and assigns its completed leaf values to
-    /// the additional targets by response name. Targets that cannot take the leaf values are
-    /// completed from the source data.
+    /// Merges the source data of an entity into the target of <paramref name="resultPath"/> and into
+    /// its additional targets. The target is taken from its cursor while the cursor still points to it.
     /// </summary>
+    private bool SaveSafeResult(
+        CompositeResultElement resultData,
+        in EntityResultPath resultPath,
+        SourceResultElement dataElement,
+        ErrorTrie? errorTrie,
+        ResultSelectionSet resultSelectionSet)
+    {
+        if (resultPath.PathSource is not { IsCurrent: true } source
+            || !ReferenceEquals(source.Document, _result))
+        {
+            return SaveSafeResult(
+                resultData,
+                resultPath.Path,
+                resultPath.AdditionalPaths,
+                dataElement,
+                errorTrie,
+                resultSelectionSet);
+        }
+
+        if (resultData.IsNullOrInvalidated)
+        {
+            return false;
+        }
+
+        var primary = source.GetElement(resultPath.PathCursor);
+        var additionalTargets = new AdditionalTargets(this, resultPath.AdditionalPaths);
+
+        if (additionalTargets.Length > 0 && errorTrie is null && !HasPocketedErrors)
+        {
+            return SaveSafeResultWithLeafCopy(
+                resultData,
+                primary,
+                additionalTargets,
+                dataElement,
+                resultSelectionSet);
+        }
+
+        if (!SaveSafeResult(resultData, primary, dataElement, errorTrie, resultSelectionSet))
+        {
+            return false;
+        }
+
+        for (var i = 0; i < additionalTargets.Length; i++)
+        {
+            if (!SaveSafeResult(resultData, additionalTargets, i, dataElement, errorTrie, resultSelectionSet))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private bool SaveSafeResultWithLeafCopy(
         CompositeResultElement resultData,
         CompactPath path,
@@ -779,8 +897,32 @@ AddErrors_Next:
             return false;
         }
 
+        return SaveSafeResultWithLeafCopy(
+            resultData,
+            path.IsRoot ? resultData : GetStartResult(path),
+            additionalTargets,
+            dataElement,
+            resultSelectionSet);
+    }
+
+    /// <summary>
+    /// Completes the primary target from the source data and assigns its completed leaf values to
+    /// the additional targets by response name. Targets that cannot take the leaf values are
+    /// completed from the source data.
+    /// </summary>
+    private bool SaveSafeResultWithLeafCopy(
+        CompositeResultElement resultData,
+        CompositeResultElement primary,
+        AdditionalTargets additionalTargets,
+        SourceResultElement dataElement,
+        ResultSelectionSet resultSelectionSet)
+    {
+        if (resultData.IsNullOrInvalidated)
+        {
+            return false;
+        }
+
         var errorCount = _errors?.Count ?? 0;
-        var primary = path.IsRoot ? resultData : GetStartResult(path);
 
         if (!SaveSafeResult(resultData, primary, dataElement, errorTrie: null, resultSelectionSet))
         {
@@ -1109,7 +1251,7 @@ AddErrors_Next:
                 return [];
             }
 
-            return BuildVariableValueSetsUnsafe(elements, selectionSet.Length, requestVariables, requiredData);
+            return BuildVariableValueSetsUnsafe(elements, selectionSet, requestVariables, requiredData);
         }
     }
 
@@ -1136,6 +1278,8 @@ AddErrors_Next:
 
         lock (_lock)
         {
+            AssertEqualTargetDepth(selectionSets, requiredData);
+
             var combinedCount = CollectCombinedElementsUnsafe(selectionSets, ref _collectTargetCombined);
 
             if (combinedCount == 0)
@@ -1145,7 +1289,7 @@ AddErrors_Next:
 
             return BuildVariableValueSetsUnsafe(
                 _collectTargetCombined.AsSpan(0, combinedCount),
-                selectionSets[0].Length,
+                selectionSets[0],
                 requestVariables,
                 requiredData);
         }
@@ -1180,36 +1324,51 @@ AddErrors_Next:
 
         lock (_lock)
         {
-            var targetCount = CollectCombinedElementsUnsafe(selectionSets, ref _collectTargetCombined);
+            AssertEqualTargetDepth(selectionSets, requiredData);
+
+            var targetCount = CollectCombinedCursorsUnsafe(selectionSets, ref _reuseTargetCursors);
 
             if (targetCount == 0)
             {
                 return [];
             }
 
-            // Entities are only reused while the result has no errors.
-            if (_errors is { Count: > 0 } || _pocketedErrors is { Count: > 0 })
+            // Entities are only reused while the result has no errors and the requirements
+            // read no context roots.
+            if (_errors is { Count: > 0 }
+                || _pocketedErrors is { Count: > 0 }
+                || HasContextRoots(requiredData))
             {
                 return BuildVariableValueSetsUnsafe(
-                    _collectTargetCombined.AsSpan(0, targetCount),
-                    selectionSets[0].Length,
+                    CreateElementsUnsafe(_reuseTargetCursors.AsSpan(0, targetCount), ref _collectTargetCombined),
+                    selectionSets[0],
                     requestVariables,
                     requiredData);
             }
 
-            var targets = _collectTargetCombined.AsSpan(0, targetCount);
-            var candidateCount = CollectCombinedElementsUnsafe(candidates.Paths, ref _collectProducerCombined);
-            var producers = _collectProducerCombined.AsSpan(0, candidateCount);
+            var candidateCount = CollectCombinedCursorsUnsafe(candidates.Paths, ref _reuseProducerCursors);
 
             if (requestVariables.Count == 0
-                && TryReuseAllEntitiesUnsafe(targets, producers, requiredData, candidates, out reusedCount))
+                && TryReuseAllEntitiesUnsafe(
+                    _reuseTargetCursors.AsSpan(0, targetCount),
+                    _reuseProducerCursors.AsSpan(0, candidateCount),
+                    requiredData,
+                    candidates,
+                    out reusedCount))
             {
                 return [];
             }
 
+            var targets = CreateElementsUnsafe(
+                _reuseTargetCursors.AsSpan(0, targetCount),
+                ref _collectTargetCombined);
+            var producers = CreateElementsUnsafe(
+                _reuseProducerCursors.AsSpan(0, candidateCount),
+                ref _collectProducerCombined);
+
             var variableValueSets = BuildVariableValueSetsUnsafe(
                 targets,
-                selectionSets[0].Length,
+                selectionSets[0],
                 requestVariables,
                 requiredData);
 
@@ -1227,7 +1386,7 @@ AddErrors_Next:
 
             var producerValueSets = BuildVariableValueSetsUnsafe(
                 producers[..producerCount],
-                selectionSets[0].Length,
+                selectionSets[0],
                 requestVariables,
                 requiredData);
 
@@ -1259,6 +1418,47 @@ AddErrors_Next:
         return combinedCount;
     }
 
+    /// <summary>
+    /// Collects the cursors of the elements at every selection set into <paramref name="buffer"/>,
+    /// in selection set order.
+    /// </summary>
+    /// <returns>
+    /// The number of collected cursors.
+    /// </returns>
+    private int CollectCombinedCursorsUnsafe(
+        ReadOnlySpan<SelectionPath> selectionSets,
+        ref int[] buffer)
+    {
+        var combinedCount = 0;
+
+        foreach (var selectionSet in selectionSets)
+        {
+            var cursors = CollectTargetCursorsUnsafe(selectionSet);
+
+            if (!cursors.IsEmpty)
+            {
+                EnsureLength(ref buffer, combinedCount + cursors.Length, combinedCount);
+                cursors.CopyTo(buffer.AsSpan(combinedCount));
+                combinedCount += cursors.Length;
+            }
+        }
+
+        return combinedCount;
+    }
+
+    /// <summary>
+    /// Creates the elements at <paramref name="cursors"/> in <paramref name="buffer"/>.
+    /// </summary>
+    private Span<CompositeResultElement> CreateElementsUnsafe(
+        ReadOnlySpan<int> cursors,
+        ref CompositeResultElement[] buffer)
+    {
+        EnsureCapacity(ref buffer, cursors.Length, 0);
+        var elements = buffer.AsSpan(0, cursors.Length);
+        CreateElements(cursors, elements);
+        return elements;
+    }
+
     // Moves the candidate entities that hold a leaf value for every reused field and a key that is
     // not all null to the front of the producers.
     private static int FilterEntityReuseProducersUnsafe(
@@ -1281,14 +1481,15 @@ AddErrors_Next:
 
     /// <summary>
     /// Fills every target that has a key from the producer with the same raw key values.
+    /// The targets and the producers are cursors into the result.
     /// </summary>
     /// <returns>
     /// <c>true</c> if every target was filled or has no key; otherwise, <c>false</c> and the
     /// result is unchanged.
     /// </returns>
     private bool TryReuseAllEntitiesUnsafe(
-        ReadOnlySpan<CompositeResultElement> targets,
-        ReadOnlySpan<CompositeResultElement> producers,
+        ReadOnlySpan<int> targets,
+        ReadOnlySpan<int> producers,
         ReadOnlySpan<OperationRequirement> requiredData,
         EntityReuseCandidateList candidates,
         out int reusedCount)
@@ -1310,185 +1511,344 @@ AddErrors_Next:
 
         nonNullKeys = nonNullKeys[..requiredData.Length];
 
-        var startPosition = GetVariableWriter().Position;
+        var result = _result;
+        var producerTable = _variableDedupTable;
+        producerTable.Initialize(producers.Length);
+        var producerCount = 0;
 
-        try
+        // The reused field rows of the producers, fieldCount rows per producer. Every layout has
+        // one row offset per reused field.
+        var fieldCount = layouts[0].FieldRowOffsets.Length;
+        EnsureLength(ref _reuseProducerRows, producers.Length * fieldCount);
+
+        // The keys of the producers are kept back to back at the start of the key buffer; the
+        // key of a target is written after them and compared in place.
+        var producerKeysLength = 0;
+
+        // Only entities that hold a leaf value for every reused field and a key that is not
+        // all null can produce. The first producer of a key wins.
+        foreach (var producer in producers)
         {
-            _variableDedupTable.Initialize(producers.Length);
-            EnsureLength(ref _reuseProducers, producers.Length);
-            var producerCount = 0;
+            var producerCursor = new CompositeResultDocument.Cursor(producer);
 
-            // Only entities that hold a leaf value for every reused field and a key that is not
-            // all null can produce. The first producer of a key wins.
-            foreach (var producer in producers)
+            if (result.IsNullOrInvalidated(producerCursor))
             {
-                if (producer.IsNullOrInvalidated)
-                {
-                    continue;
-                }
-
-                if (!TryGetReuseObjectUnsafe(producer, layouts, out var producerObject))
-                {
-                    return false;
-                }
-
-                switch (GetLeafValuesStateUnsafe(producerObject))
-                {
-                    case LeafValueState.NotALeaf:
-                        continue;
-
-                    case LeafValueState.Unsupported:
-                        return false;
-                }
-
-                var keyStart = _variableWriter.Position;
-
-                if (!TryWriteRawKeyUnsafe(producerObject, nonNullKeys, out var hasKey, out var hasNonNullKeyValue))
-                {
-                    return false;
-                }
-
-                if (!hasKey || !hasNonNullKeyValue)
-                {
-                    _variableWriter.ResetTo(keyStart);
-                    continue;
-                }
-
-                var keyLength = _variableWriter.Position - keyStart;
-                var hash = _variableWriter.GetHashCode(keyStart, keyLength);
-
-                if (_variableDedupTable.TryGet(_variableWriter, hash, keyStart, keyLength, out _))
-                {
-                    _variableWriter.ResetTo(keyStart);
-                    continue;
-                }
-
-                _variableDedupTable.Add(hash, producerCount, keyStart, keyLength);
-                _reuseProducers[producerCount++] = producerObject;
+                continue;
             }
 
-            if (producerCount == 0)
+            if (!result.TryGetSelectionSetObject(
+                producerCursor,
+                out var startCursor,
+                out var selectionSetId,
+                out var numberOfRows))
             {
                 return false;
             }
 
-            EnsureLength(ref _reuseTargetObjects, targets.Length);
-            EnsureLength(ref _reuseMatches, targets.Length);
+            var layoutIndex = IndexOfLayout(layouts, selectionSetId);
 
-            // Every target with a key must have a producer before anything is written.
-            for (var i = 0; i < targets.Length; i++)
+            if (layoutIndex < 0)
             {
-                if (!TryGetReuseObjectUnsafe(targets[i], layouts, out var targetObject))
-                {
-                    return false;
-                }
-
-                var keyStart = _variableWriter.Position;
-
-                if (!TryWriteRawKeyUnsafe(targetObject, nonNullKeys, out var hasKey, out _))
-                {
-                    return false;
-                }
-
-                if (!hasKey)
-                {
-                    _variableWriter.ResetTo(keyStart);
-                    _reuseMatches[i] = -1;
-                    continue;
-                }
-
-                var keyLength = _variableWriter.Position - keyStart;
-                var hash = _variableWriter.GetHashCode(keyStart, keyLength);
-
-                if (!_variableDedupTable.TryGet(_variableWriter, hash, keyStart, keyLength, out var producerIndex))
-                {
-                    return false;
-                }
-
-                _variableWriter.ResetTo(keyStart);
-                _reuseMatches[i] = producerIndex;
-                _reuseTargetObjects[i] = targetObject;
+                return false;
             }
 
-            EnsureLength(ref _reuseProducerHits, producerCount);
-            _reuseProducerHits.AsSpan(0, producerCount).Clear();
+            var layout = layouts[layoutIndex];
+            Debug.Assert(numberOfRows > layout.MaxRowOffset);
 
-            for (var i = 0; i < targets.Length; i++)
+            var fieldRows = _reuseProducerRows.AsSpan(producerCount * fieldCount, fieldCount);
+
+            switch (GetLeafValuesStateUnsafe(startCursor, layout.FieldRowOffsets, fieldRows))
             {
-                var producerIndex = _reuseMatches[i];
-
-                if (producerIndex < 0)
-                {
+                case LeafValueState.NotALeaf:
                     continue;
-                }
 
-                if (!_reuseProducerHits[producerIndex])
-                {
-                    _reuseProducerHits[producerIndex] = true;
-                    reusedCount++;
-                }
-
-                if (targets[i].IsNullOrInvalidated)
-                {
-                    continue;
-                }
-
-                var producerObject = _reuseProducers[producerIndex];
-                var targetObject = _reuseTargetObjects[i];
-                var producerOffsets = producerObject.Layout.FieldRowOffsets;
-                var targetOffsets = targetObject.Layout.FieldRowOffsets;
-
-                for (var j = 0; j < targetOffsets.Length; j++)
-                {
-                    var assigned = _result.TryAssignLeafValue(
-                        targetObject.StartCursor + targetOffsets[j],
-                        producerObject.StartCursor + producerOffsets[j]);
-                    Debug.Assert(assigned, "The producer rows were verified to hold leaf values.");
-                }
+                case LeafValueState.Unsupported:
+                    return false;
             }
 
-            return true;
+            if (!TryWriteRawKeyUnsafe(
+                startCursor,
+                layout.KeyRowOffsets,
+                nonNullKeys,
+                producerKeysLength,
+                out var keyLength,
+                out var hasKey,
+                out var hasNonNullKeyValue))
+            {
+                return false;
+            }
+
+            if (!hasKey || !hasNonNullKeyValue)
+            {
+                continue;
+            }
+
+            var hash = GetRawKeyHashCode(_reuseKeys.AsSpan(producerKeysLength, keyLength));
+
+            if (producerTable.TryGet(_reuseKeys, hash, producerKeysLength, keyLength, out _))
+            {
+                continue;
+            }
+
+            producerTable.Add(hash, producerCount++, producerKeysLength, keyLength);
+            producerKeysLength += keyLength;
         }
-        finally
+
+        if (producerCount == 0)
         {
-            _variableWriter.ResetTo(startPosition);
+            return false;
         }
+
+        EnsureLength(ref _reuseTargetObjects, targets.Length);
+        EnsureLength(ref _reuseMatches, targets.Length);
+
+        var targetObjects = _reuseTargetObjects.AsSpan(0, targets.Length);
+        var matches = _reuseMatches.AsSpan(0, targets.Length);
+
+        // Every target with a key must have a producer before anything is written.
+        if (!result.TryGetSelectionSetObjects(targets, targetObjects)
+            || !(HasSingleKey(layouts, nonNullKeys)
+                ? TryFindProducersBySingleKeyUnsafe(targetObjects, matches, layouts, nonNullKeys[0], producerKeysLength)
+                : TryFindProducersUnsafe(targetObjects, matches, layouts, nonNullKeys, producerKeysLength)))
+        {
+            return false;
+        }
+
+        EnsureLength(ref _reuseProducerHits, producerCount);
+        var producerHits = _reuseProducerHits.AsSpan(0, producerCount);
+        producerHits.Clear();
+
+        ReadOnlySpan<CompositeResultDocument.DbRow> producerRows = _reuseProducerRows;
+        ReadOnlySpan<int> fieldRowOffsets = default;
+        var layoutSelectionSetId = -1;
+
+        for (var i = 0; i < matches.Length; i++)
+        {
+            var producerIndex = matches[i];
+
+            if (producerIndex < 0)
+            {
+                continue;
+            }
+
+            if (!producerHits[producerIndex])
+            {
+                producerHits[producerIndex] = true;
+                reusedCount++;
+            }
+
+            ref readonly var target = ref targetObjects[i];
+
+            if (target.IsInvalidated)
+            {
+                continue;
+            }
+
+            // The layout of the previous target applies while the selection set is the same.
+            if (target.SelectionSetId != layoutSelectionSetId)
+            {
+                layoutSelectionSetId = target.SelectionSetId;
+                fieldRowOffsets = layouts[IndexOfLayout(layouts, layoutSelectionSetId)].FieldRowOffsets;
+            }
+
+            var fieldRows = producerRows.Slice(producerIndex * fieldCount, fieldCount);
+
+            for (var j = 0; j < fieldRowOffsets.Length; j++)
+            {
+                result.AssignLeafValue(target.StartCursor + fieldRowOffsets[j], fieldRows[j]);
+            }
+        }
+
+        return true;
     }
 
-    // Resolves an entity to the first row of its object and the layout of its selection set.
-    private bool TryGetReuseObjectUnsafe(
-        CompositeResultElement element,
+    /// <summary>
+    /// Writes the index of the producer with the same key to <paramref name="matches"/> for every
+    /// target, or <c>-1</c> for a target without a key. The producer keys are the first
+    /// <paramref name="producerKeysLength"/> bytes of the key buffer.
+    /// </summary>
+    /// <returns>
+    /// <c>false</c> if a target has no layout, a key that cannot be compared or no producer;
+    /// otherwise, <c>true</c>.
+    /// </returns>
+    private bool TryFindProducersUnsafe(
+        ReadOnlySpan<CompositeResultDocument.SelectionSetObject> targets,
+        Span<int> matches,
         ReadOnlySpan<EntityReuseLayout> layouts,
-        out ReuseObject reuseObject)
+        ReadOnlySpan<bool> nonNullKeys,
+        int producerKeysLength)
     {
-        if (_result.TryGetSelectionSetObject(
-            element.Cursor,
-            out var startCursor,
-            out var selectionSetId,
-            out var numberOfRows))
+        var producerTable = _variableDedupTable;
+        ReadOnlySpan<int> keyRowOffsets = default;
+        var layoutSelectionSetId = -1;
+
+        for (var i = 0; i < targets.Length; i++)
         {
-            foreach (var layout in layouts)
+            ref readonly var target = ref targets[i];
+
+            // The layout of the previous target applies while the selection set is the same.
+            if (target.SelectionSetId != layoutSelectionSetId)
             {
-                if (layout.SelectionSetId == selectionSetId)
+                var layoutIndex = IndexOfLayout(layouts, target.SelectionSetId);
+
+                if (layoutIndex < 0)
                 {
-                    Debug.Assert(numberOfRows > layout.MaxRowOffset);
-                    reuseObject = new ReuseObject(startCursor, layout);
-                    return true;
+                    return false;
                 }
+
+                layoutSelectionSetId = target.SelectionSetId;
+                keyRowOffsets = layouts[layoutIndex].KeyRowOffsets;
+            }
+
+            if (!TryWriteRawKeyUnsafe(
+                target.StartCursor,
+                keyRowOffsets,
+                nonNullKeys,
+                producerKeysLength,
+                out var keyLength,
+                out var hasKey,
+                out _))
+            {
+                return false;
+            }
+
+            if (!hasKey)
+            {
+                matches[i] = -1;
+                continue;
+            }
+
+            var hash = GetRawKeyHashCode(_reuseKeys.AsSpan(producerKeysLength, keyLength));
+
+            if (!producerTable.TryGet(_reuseKeys, hash, producerKeysLength, keyLength, out matches[i]))
+            {
+                return false;
             }
         }
 
-        reuseObject = default;
-        return false;
+        return true;
+    }
+
+    /// <summary>
+    /// Does what <see cref="TryFindProducersUnsafe"/> does for entities that one key value identifies.
+    /// </summary>
+    private bool TryFindProducersBySingleKeyUnsafe(
+        ReadOnlySpan<CompositeResultDocument.SelectionSetObject> targets,
+        Span<int> matches,
+        ReadOnlySpan<EntityReuseLayout> layouts,
+        bool nonNullKey,
+        int producerKeysLength)
+    {
+        const int prefixLength = sizeof(byte) + sizeof(int);
+        var result = _result;
+        var producerTable = _variableDedupTable;
+        var keys = _reuseKeys;
+        var layoutSelectionSetId = -1;
+        var keyRowOffset = 0;
+
+        for (var i = 0; i < targets.Length; i++)
+        {
+            ref readonly var target = ref targets[i];
+
+            // The layout of the previous target applies while the selection set is the same.
+            if (target.SelectionSetId != layoutSelectionSetId)
+            {
+                var layoutIndex = IndexOfLayout(layouts, target.SelectionSetId);
+
+                if (layoutIndex < 0)
+                {
+                    return false;
+                }
+
+                layoutSelectionSetId = target.SelectionSetId;
+                keyRowOffset = layouts[layoutIndex].KeyRowOffsets[0];
+            }
+
+            if (!result.TryGetRawLeafValue(target.StartCursor + keyRowOffset, out var tokenType, out var value))
+            {
+                return false;
+            }
+
+            if (tokenType is ElementTokenType.None || (tokenType is ElementTokenType.Null && nonNullKey))
+            {
+                matches[i] = -1;
+                continue;
+            }
+
+            var keyLength = prefixLength + value.Length;
+
+            if (producerKeysLength + keyLength > keys.Length)
+            {
+                EnsureLength(ref _reuseKeys, Math.Max((producerKeysLength + keyLength) * 2, 256), producerKeysLength);
+                keys = _reuseKeys;
+            }
+
+            var key = keys.AsSpan(producerKeysLength, keyLength);
+            key[0] = (byte)tokenType;
+            BinaryPrimitives.WriteInt32LittleEndian(key[sizeof(byte)..], value.Length);
+            value.CopyTo(key[prefixLength..]);
+
+            if (!producerTable.TryGet(keys, GetRawKeyHashCode(key), producerKeysLength, keyLength, out matches[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Determines whether one key value identifies the entities of every layout.
+    /// </summary>
+    private static bool HasSingleKey(ReadOnlySpan<EntityReuseLayout> layouts, ReadOnlySpan<bool> nonNullKeys)
+    {
+        if (nonNullKeys.Length != 1)
+        {
+            return false;
+        }
+
+        foreach (var layout in layouts)
+        {
+            if (layout.KeyRowOffsets.Length != 1)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // Hashes a raw key of the key buffer. Equal keys have equal hash codes.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int GetRawKeyHashCode(ReadOnlySpan<byte> key)
+        => (int)(XxHash3.HashToUInt64(key) & 0x7FFFFFFF);
+
+    /// <summary>
+    /// Gets the index of the layout of a selection set, or <c>-1</c> if the selection set has no layout.
+    /// </summary>
+    private static int IndexOfLayout(ReadOnlySpan<EntityReuseLayout> layouts, int selectionSetId)
+    {
+        for (var i = 0; i < layouts.Length; i++)
+        {
+            if (layouts[i].SelectionSetId == selectionSetId)
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     // Classifies the reused fields of an entity: the state of the first field that cannot be
-    // assigned, or Assignable when every field can.
-    private LeafValueState GetLeafValuesStateUnsafe(in ReuseObject reuseObject)
+    // assigned, or Assignable when every field can, in which case rows holds the field rows.
+    private LeafValueState GetLeafValuesStateUnsafe(
+        CompositeResultDocument.Cursor startCursor,
+        ReadOnlySpan<int> fieldRowOffsets,
+        Span<CompositeResultDocument.DbRow> rows)
     {
-        foreach (var offset in reuseObject.Layout.FieldRowOffsets)
+        for (var i = 0; i < fieldRowOffsets.Length; i++)
         {
-            var state = _result.GetLeafValueState(reuseObject.StartCursor + offset);
+            var state = _result.GetLeafValueState(startCursor + fieldRowOffsets[i], out rows[i]);
 
             if (state is not LeafValueState.Assignable)
             {
@@ -1500,28 +1860,32 @@ AddErrors_Next:
     }
 
     /// <summary>
-    /// Writes the token type and raw bytes of every key value of <paramref name="reuseObject"/>.
-    /// <paramref name="hasKey"/> is <c>false</c> when a key value is unset, or null for a non-null
-    /// requirement; <paramref name="hasNonNullKeyValue"/> is <c>true</c> when at least one key
-    /// value is neither unset nor null.
+    /// Writes the entity's raw identity key and reports its byte length.
+    /// <paramref name="hasKey"/> is <c>false</c> when a key is unset or null for a non-null
+    /// requirement, and <paramref name="hasNonNullKeyValue"/> is <c>true</c> when at least one
+    /// key is neither unset nor null.
     /// </summary>
     /// <returns>
     /// <c>true</c> if every key value can be compared by its raw bytes; otherwise, <c>false</c>.
     /// </returns>
     private bool TryWriteRawKeyUnsafe(
-        in ReuseObject reuseObject,
+        CompositeResultDocument.Cursor startCursor,
+        ReadOnlySpan<int> keyRowOffsets,
         ReadOnlySpan<bool> nonNullKeys,
+        int start,
+        out int length,
         out bool hasKey,
         out bool hasNonNullKeyValue)
     {
         const int prefixLength = sizeof(byte) + sizeof(int);
-        var offsets = reuseObject.Layout.KeyRowOffsets;
+        var position = start;
+        length = 0;
         hasKey = true;
         hasNonNullKeyValue = false;
 
-        for (var i = 0; i < offsets.Length; i++)
+        for (var i = 0; i < keyRowOffsets.Length; i++)
         {
-            if (!_result.TryGetRawLeafValue(reuseObject.StartCursor + offsets[i], out var tokenType, out var value))
+            if (!_result.TryGetRawLeafValue(startCursor + keyRowOffsets[i], out var tokenType, out var value))
             {
                 return false;
             }
@@ -1534,13 +1898,21 @@ AddErrors_Next:
 
             hasNonNullKeyValue |= tokenType is not ElementTokenType.Null;
 
-            var span = _variableWriter.GetSpan(prefixLength + value.Length);
+            var end = position + prefixLength + value.Length;
+
+            if (end > _reuseKeys.Length)
+            {
+                EnsureLength(ref _reuseKeys, Math.Max(end * 2, 256), position);
+            }
+
+            var span = _reuseKeys.AsSpan(position, prefixLength + value.Length);
             span[0] = (byte)tokenType;
             BinaryPrimitives.WriteInt32LittleEndian(span[sizeof(byte)..], value.Length);
             value.CopyTo(span[prefixLength..]);
-            _variableWriter.Advance(prefixLength + value.Length);
+            position = end;
         }
 
+        length = position - start;
         return true;
     }
 
@@ -1572,8 +1944,6 @@ AddErrors_Next:
             buffer = [];
         }
     }
-
-    private readonly record struct ReuseObject(CompositeResultDocument.Cursor StartCursor, EntityReuseLayout Layout);
 
     private ImmutableArray<VariableValues> ReuseEntitiesUnsafe(
         ImmutableArray<VariableValues> variableValueSets,
@@ -2150,17 +2520,19 @@ AddErrors_Next:
 
     private ImmutableArray<VariableValues> BuildVariableValueSetsUnsafe(
         ReadOnlySpan<CompositeResultElement> elements,
-        int targetPathLength,
+        SelectionPath targetPath,
         IReadOnlyList<ObjectFieldNode> requestVariables,
         ReadOnlySpan<OperationRequirement> requiredData)
     {
         _variableDedupTable.Initialize(elements.Length);
         PooledArrayWriter? buffer = null;
+        var targetPathLength = targetPath.Length;
         var anchorSegmentCount = CountRequirementAnchorSegments(requiredData, targetPathLength);
+        var hasContextRoots = HasContextRoots(requiredData);
 
         // The fast paths map requirements from the target elements, so requirements
-        // anchored below the target take the general path.
-        if (requestVariables.Count == 0 && anchorSegmentCount == 0)
+        // anchored below the target or reading from context roots take the general path.
+        if (requestVariables.Count == 0 && anchorSegmentCount == 0 && !hasContextRoots)
         {
             var fastPathResult = requiredData.Length switch
             {
@@ -2200,6 +2572,9 @@ AddErrors_Next:
         var nextIndex = 0;
         var forwardedVariables = SerializeForwardedVariablesUnsafe(requestVariables, elements.Length);
         var anchorSegments = RentRequirementAnchorSegments(requiredData, targetPathLength, anchorSegmentCount);
+        var contextRootResolvers = hasContextRoots
+            ? CreateContextRootResolvers(requiredData, targetPath)
+            : null;
 
         foreach (var result in elements)
         {
@@ -2225,12 +2600,15 @@ AddErrors_Next:
 
                 _jsonWriter.WritePropertyName(requirement.Key);
 
+                var contextRoots = ContextRootResolver.Resolve(contextRootResolvers?[i], result);
+
                 if (!TryGetRequirementAnchor(result, requirementAnchorSegments, out var anchor)
                     || !ResultDataMapper.TryMap(
                         anchor,
                         requirement.Map,
                         requirement.Type,
                         _schema,
+                        contextRoots,
                         requirement.InternalAlias,
                         _jsonWriter))
                 {
@@ -2272,6 +2650,78 @@ AddErrors_Next:
         }
 
         return FinalizeVariableValueSetsUnsafe(variableValueSets, ref additionalPaths, nextIndex);
+    }
+
+    [Conditional("DEBUG")]
+    private static void AssertEqualTargetDepth(
+        ReadOnlySpan<SelectionPath> selectionSets,
+        ReadOnlySpan<OperationRequirement> requiredData)
+    {
+        if (selectionSets.Length < 2 || !HasContextRoots(requiredData))
+        {
+            return;
+        }
+
+        var depth = CountFieldSegments(selectionSets[0]);
+
+        foreach (var selectionSet in selectionSets[1..])
+        {
+            Debug.Assert(
+                CountFieldSegments(selectionSet) == depth,
+                "The targets of a requirement with context roots must have the same number of field segments.");
+        }
+    }
+
+    private static bool HasContextRoots(ReadOnlySpan<OperationRequirement> requiredData)
+    {
+        foreach (var requirement in requiredData)
+        {
+            if (!requirement.ContextRoots.IsDefaultOrEmpty)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Creates a resolver for each requirement that reads from context roots. The entry of a
+    /// requirement without context roots is <c>null</c>.
+    /// </summary>
+    private static ContextRootResolver?[] CreateContextRootResolvers(
+        ReadOnlySpan<OperationRequirement> requiredData,
+        SelectionPath targetPath)
+    {
+        var resolvers = new ContextRootResolver?[requiredData.Length];
+        var targetDepth = CountFieldSegments(targetPath);
+
+        for (var i = 0; i < requiredData.Length; i++)
+        {
+            var contextRoots = requiredData[i].ContextRoots;
+
+            if (!contextRoots.IsDefaultOrEmpty)
+            {
+                resolvers[i] = new ContextRootResolver(contextRoots, targetDepth);
+            }
+        }
+
+        return resolvers;
+    }
+
+    private static int CountFieldSegments(SelectionPath path)
+    {
+        var count = 0;
+
+        for (var i = 0; i < path.Length; i++)
+        {
+            if (path[i].Kind is SelectionPathSegmentKind.Field)
+            {
+                count++;
+            }
+        }
+
+        return count;
     }
 
     private static int CountRequirementAnchorSegments(
@@ -2471,6 +2921,7 @@ AddErrors_Next:
                 requirement.Map,
                 requirementType,
                 _schema,
+                [],
                 requirement.InternalAlias,
                 _jsonWriter))
             {
@@ -2617,6 +3068,7 @@ AddErrors_Next:
                 requirement1.Map,
                 requirementType1,
                 _schema,
+                [],
                 requirement1.InternalAlias,
                 _jsonWriter))
             {
@@ -2631,6 +3083,7 @@ AddErrors_Next:
                 requirement2.Map,
                 requirementType2,
                 _schema,
+                [],
                 requirement2.InternalAlias,
                 _jsonWriter))
             {
@@ -2799,6 +3252,7 @@ AddErrors_Next:
                 requirement1.Map,
                 requirementType1,
                 _schema,
+                [],
                 requirement1.InternalAlias,
                 _jsonWriter))
             {
@@ -2813,6 +3267,7 @@ AddErrors_Next:
                 requirement2.Map,
                 requirementType2,
                 _schema,
+                [],
                 requirement2.InternalAlias,
                 _jsonWriter))
             {
@@ -2827,6 +3282,7 @@ AddErrors_Next:
                 requirement3.Map,
                 requirementType3,
                 _schema,
+                [],
                 requirement3.InternalAlias,
                 _jsonWriter))
             {
@@ -2905,15 +3361,23 @@ AddErrors_Next:
             return false;
         }
 
-        var length = raw.Length + 5;
+        AppendLeafKeyUnsafe(ref key, kind, raw);
+        return true;
+    }
+
+    /// <summary>
+    /// Appends the kind marker, length and raw bytes of a non-null leaf value to the key.
+    /// </summary>
+    private static void AppendLeafKeyUnsafe(ref LeafKey key, byte kind, ReadOnlySpan<byte> raw)
+    {
+        var length = raw.Length + LeafKeyMarkerLength;
         var span = key.Writer.GetSpan(length);
         span[0] = kind;
-        BinaryPrimitives.WriteInt32LittleEndian(span[1..], raw.Length);
-        raw.CopyTo(span[5..]);
+        BinaryPrimitives.WriteInt32LittleEndian(span[sizeof(byte)..], raw.Length);
+        raw.CopyTo(span[LeafKeyMarkerLength..]);
         key.Writer.Advance(length);
         key.Hasher.Add(kind);
         key.Hasher.AddBytes(raw);
-        return true;
     }
 
     /// <summary>
@@ -2958,6 +3422,7 @@ AddErrors_Next:
     {
         if (requirement.Map is PathNode
             {
+                ContextName: null,
                 TypeName: null,
                 PathSegment:
                 {
@@ -2985,7 +3450,7 @@ AddErrors_Next:
     {
         lock (_lock)
         {
-            if (!ReferenceEquals(_result, document))
+            if (_disposed || !ReferenceEquals(_result, document))
             {
                 throw ThrowHelper.LookupTargetPathsReleased();
             }
@@ -2999,6 +3464,41 @@ AddErrors_Next:
 
             return paths;
         }
+    }
+
+    /// <summary>
+    /// Creates the path of the element at the given cursor of <paramref name="document"/>,
+    /// which must be the result document of the current request.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// <paramref name="document"/> is no longer the result document of this store.
+    /// </exception>
+    internal CompactPath CreateCompactPath(CompositeResultDocument document, int cursor)
+    {
+        lock (_lock)
+        {
+            if (_disposed || !ReferenceEquals(_result, document))
+            {
+                throw ThrowHelper.LookupTargetPathsReleased();
+            }
+
+            return document.CreateCompactPath(new CompositeResultDocument.Cursor(cursor), pooled: false);
+        }
+    }
+
+    /// <summary>
+    /// Gets the source that creates the paths of targets from their cursors in the current layout
+    /// of the result document.
+    /// </summary>
+    private TargetCursorPathSource GetTargetPathSourceUnsafe()
+    {
+        if (_targetPathSource is not { IsCurrent: true } source
+            || !ReferenceEquals(source.Document, _result))
+        {
+            _targetPathSource = source = new TargetCursorPathSource(this, _result);
+        }
+
+        return source;
     }
 
     private VariableValues? TryCreateVariableValuesUnsafe(
@@ -3621,14 +4121,12 @@ AddErrors_Next:
         return conditionType.IsAssignableFrom(runtimeType);
     }
 
-    private static ErrorTrie? GetErrorTrie(SelectionPath sourcePath, ErrorTrie? errors)
+    private static ErrorTrie? GetErrorTrie(SelectionPath sourcePath, ErrorTrie? errorTrie)
     {
-        if (errors is null || sourcePath.IsRoot)
+        if (errorTrie is null || sourcePath.IsRoot)
         {
-            return errors;
+            return errorTrie;
         }
-
-        var current = errors;
 
         for (var i = 0; i < sourcePath.Length; i++)
         {
@@ -3641,13 +4139,20 @@ AddErrors_Next:
                 continue;
             }
 
-            if (!current.TryGetValue(segment.Name, out current))
+            if (!errorTrie.TryGetValue(segment.Name, out var childErrorTrie))
             {
-                return null;
+                if (errorTrie.Error is not { } error)
+                {
+                    return null;
+                }
+
+                return errorTrie.Count == 0 ? errorTrie : new ErrorTrie { Error = error };
             }
+
+            errorTrie = childErrorTrie;
         }
 
-        return current;
+        return errorTrie;
     }
 
     private CompositeResultElement GetStartObjectResultUnsafe(Path path)
@@ -3905,10 +4410,13 @@ AddErrors_Next:
         ReturnPooled(ref _collectMemoCursors);
         ArrayPool<CompositeResultElement>.Shared.Return(_collectTargetCombined, clearArray: true);
         ArrayPool<CompositeResultElement>.Shared.Return(_collectProducerCombined, clearArray: true);
-        ReturnPooled(ref _reuseProducers);
+        ReturnPooled(ref _reuseTargetCursors);
+        ReturnPooled(ref _reuseProducerCursors);
         ReturnPooled(ref _reuseTargetObjects);
         ReturnPooled(ref _reuseMatches);
         ReturnPooled(ref _reuseProducerHits);
+        ReturnPooled(ref _reuseProducerRows);
+        ReturnPooled(ref _reuseKeys);
         ReturnPooled(ref _leafRowOffsets);
         ReturnPooled(ref _leafRowOffsetEntries);
 
@@ -3920,6 +4428,7 @@ AddErrors_Next:
         _memory.Clear();
 
         _variableDedupTable.Dispose();
+        _producerDedupTable?.Dispose();
         _variableWriter.Dispose();
         _leafKeyDedupTable?.Dispose();
         _leafKeyWriter?.Dispose();
@@ -3999,6 +4508,115 @@ AddErrors_Next:
         return ImmutableCollectionsMarshal.AsImmutableArray(result);
     }
 
+    /// <summary>
+    /// Resolves, for the target elements of a requirement, the elements that set the contexts
+    /// the requirement reads from.
+    /// </summary>
+    private sealed class ContextRootResolver
+    {
+        private readonly ContextRootCandidates[] _contexts;
+        private readonly ContextRootElement[] _resolved;
+
+        public ContextRootResolver(ImmutableArray<RequirementContextRoot> contextRoots, int targetDepth)
+        {
+            var contexts = new List<ContextRootCandidates>();
+
+            foreach (var contextRoot in contextRoots)
+            {
+                // A context root is an ancestor of the target or the target itself.
+                var levelsUp = targetDepth - CountFieldSegments(contextRoot.Path);
+
+                if (levelsUp < 0)
+                {
+                    continue;
+                }
+
+                var candidate = new ContextRootCandidate(levelsUp, contextRoot.TypeNames);
+                var index = contexts.FindIndex(t => t.Name.Equals(contextRoot.Name, StringComparison.Ordinal));
+
+                if (index < 0)
+                {
+                    contexts.Add(new ContextRootCandidates(contextRoot.Name, [candidate]));
+                }
+                else
+                {
+                    contexts[index].Candidates.Add(candidate);
+                }
+            }
+
+            _contexts = [.. contexts];
+            _resolved = new ContextRootElement[_contexts.Length];
+        }
+
+        /// <summary>
+        /// Resolves the context roots of <paramref name="target"/>. A context that no candidate
+        /// resolves for is not part of the result. The result is valid until the next call.
+        /// </summary>
+        public ReadOnlySpan<ContextRootElement> Resolve(CompositeResultElement target)
+        {
+            var count = 0;
+
+            foreach (var context in _contexts)
+            {
+                foreach (var candidate in context.Candidates)
+                {
+                    if (TryGetRoot(target, candidate, out var root))
+                    {
+                        _resolved[count++] = new ContextRootElement(context.Name, root);
+                        break;
+                    }
+                }
+            }
+
+            return _resolved.AsSpan(0, count);
+        }
+
+        /// <summary>
+        /// Resolves the context roots of <paramref name="target"/> with <paramref name="resolver"/>,
+        /// or returns no roots when the requirement has no resolver.
+        /// </summary>
+        public static ReadOnlySpan<ContextRootElement> Resolve(
+            ContextRootResolver? resolver,
+            CompositeResultElement target)
+            => resolver is null ? default : resolver.Resolve(target);
+
+        private static bool TryGetRoot(
+            CompositeResultElement target,
+            ContextRootCandidate candidate,
+            out CompositeResultElement root)
+        {
+            root = target;
+
+            for (var i = 0; i < candidate.LevelsUp; i++)
+            {
+                // A list level has no field segment, so the walk passes over it.
+                do
+                {
+                    root = root.Parent;
+                }
+                while (root.ValueKind is JsonValueKind.Array);
+
+                if (root.ValueKind is not JsonValueKind.Object)
+                {
+                    return false;
+                }
+            }
+
+            if (candidate.TypeNames.IsDefaultOrEmpty)
+            {
+                return true;
+            }
+
+            var runtimeType = root.SelectionSet?.Type.Name;
+
+            return runtimeType is not null && candidate.TypeNames.Contains(runtimeType);
+        }
+
+        private readonly record struct ContextRootCandidates(string Name, List<ContextRootCandidate> Candidates);
+
+        private readonly record struct ContextRootCandidate(int LevelsUp, ImmutableArray<string> TypeNames);
+    }
+
     private readonly record struct LeafValue(Selection Selection, CompositeResultElement Value);
 
     /// <summary>
@@ -4068,9 +4686,21 @@ AddErrors_Next:
         private const int DefaultBucketCount = 16;
         private const int TrackedSlotCapacity = 16;
 
+        /// <summary>
+        /// The number of buckets that can hold an entry: the bucket of its hash and the neighbor
+        /// of that bucket, which takes the entry when the bucket is full.
+        /// </summary>
+        private const int ProbeCount = 2;
+
+        /// <summary>
+        /// 2^32 divided by the golden ratio.
+        /// </summary>
+        private const uint BucketMultiplier = 0x9E3779B9;
+
         private Entry[] _table = RentClearedTable(DefaultBucketCount * DefaultBucketSize);
         private int[] _writtenSlots = [];
         private int _bucketCount = DefaultBucketCount;
+        private int _bucketShift = GetBucketShift(DefaultBucketCount);
         private readonly int _bucketSize = DefaultBucketSize;
         private int _count;
         private int _writtenCount;
@@ -4088,7 +4718,53 @@ AddErrors_Next:
                 Resize(totalSize);
             }
 
-            _bucketCount = bucketCount;
+            SetBucketCount(bucketCount);
+        }
+
+        /// <summary>
+        /// Gets the index of an entry whose bytes in <paramref name="buffer"/> equal the
+        /// <paramref name="length"/> bytes at <paramref name="location"/>.
+        /// </summary>
+        public bool TryGet(
+            ReadOnlySpan<byte> buffer,
+            int hash,
+            int location,
+            int length,
+            out int existingIndex)
+        {
+            var bucket = GetBucket(hash);
+            var key = buffer.Slice(location, length);
+
+            for (var probe = 0; probe < ProbeCount; probe++)
+            {
+                var start = bucket * _bucketSize;
+                var end = start + _bucketSize;
+
+                for (var s = start; s < end; s++)
+                {
+                    ref var entry = ref _table[s];
+
+                    if (entry.Index == 0)
+                    {
+                        existingIndex = -1;
+                        return false;
+                    }
+
+                    if (entry.Hash == hash
+                        && entry.Length == length
+                        && buffer.Slice(entry.Location, length).SequenceEqual(key))
+                    {
+                        existingIndex = entry.Index - 1;
+                        return true;
+                    }
+                }
+
+                // a full bucket continues in its neighbor
+                bucket ^= 1;
+            }
+
+            existingIndex = -1;
+            return false;
         }
 
         /// <summary>
@@ -4102,27 +4778,34 @@ AddErrors_Next:
             int length,
             out int existingIndex)
         {
-            var bucket = hash & 0x7FFFFFFF & (_bucketCount - 1);
-            var start = bucket * _bucketSize;
-            var end = start + _bucketSize;
+            var bucket = GetBucket(hash);
 
-            for (var s = start; s < end; s++)
+            for (var probe = 0; probe < ProbeCount; probe++)
             {
-                ref var entry = ref _table[s];
+                var start = bucket * _bucketSize;
+                var end = start + _bucketSize;
 
-                if (entry.Index == 0)
+                for (var s = start; s < end; s++)
                 {
-                    existingIndex = -1;
-                    return false;
+                    ref var entry = ref _table[s];
+
+                    if (entry.Index == 0)
+                    {
+                        existingIndex = -1;
+                        return false;
+                    }
+
+                    if (entry.Hash == hash
+                        && entry.Length == length
+                        && writer.SequenceEqual(entry.Location, location, length))
+                    {
+                        existingIndex = entry.Index - 1;
+                        return true;
+                    }
                 }
 
-                if (entry.Hash == hash
-                    && entry.Length == length
-                    && writer.SequenceEqual(entry.Location, location, length))
-                {
-                    existingIndex = entry.Index - 1;
-                    return true;
-                }
+                // a full bucket continues in its neighbor
+                bucket ^= 1;
             }
 
             existingIndex = -1;
@@ -4140,27 +4823,34 @@ AddErrors_Next:
             int length,
             out int existingIndex)
         {
-            var bucket = hash & 0x7FFFFFFF & (_bucketCount - 1);
-            var start = bucket * _bucketSize;
-            var end = start + _bucketSize;
+            var bucket = GetBucket(hash);
 
-            for (var s = start; s < end; s++)
+            for (var probe = 0; probe < ProbeCount; probe++)
             {
-                ref var entry = ref _table[s];
+                var start = bucket * _bucketSize;
+                var end = start + _bucketSize;
 
-                if (entry.Index == 0)
+                for (var s = start; s < end; s++)
                 {
-                    existingIndex = -1;
-                    return false;
+                    ref var entry = ref _table[s];
+
+                    if (entry.Index == 0)
+                    {
+                        existingIndex = -1;
+                        return false;
+                    }
+
+                    if (entry.Hash == hash
+                        && entry.Length == length
+                        && writer.SequenceEqual(entry.Location, location, length))
+                    {
+                        existingIndex = entry.Index - 1;
+                        return true;
+                    }
                 }
 
-                if (entry.Hash == hash
-                    && entry.Length == length
-                    && writer.SequenceEqual(entry.Location, location, length))
-                {
-                    existingIndex = entry.Index - 1;
-                    return true;
-                }
+                // a full bucket continues in its neighbor
+                bucket ^= 1;
             }
 
             existingIndex = -1;
@@ -4178,27 +4868,34 @@ AddErrors_Next:
         {
             var hash = values.GetHashCode();
             var length = values.Length;
-            var bucket = hash & 0x7FFFFFFF & (_bucketCount - 1);
-            var start = bucket * _bucketSize;
-            var end = start + _bucketSize;
+            var bucket = GetBucket(hash);
 
-            for (var s = start; s < end; s++)
+            for (var probe = 0; probe < ProbeCount; probe++)
             {
-                ref var entry = ref _table[s];
+                var start = bucket * _bucketSize;
+                var end = start + _bucketSize;
 
-                if (entry.Index == 0)
+                for (var s = start; s < end; s++)
                 {
-                    existingIndex = -1;
-                    return false;
+                    ref var entry = ref _table[s];
+
+                    if (entry.Index == 0)
+                    {
+                        existingIndex = -1;
+                        return false;
+                    }
+
+                    if (entry.Hash == hash
+                        && entry.Length == length
+                        && valueSets[entry.Index - 1].Values.Equals(values))
+                    {
+                        existingIndex = entry.Index - 1;
+                        return true;
+                    }
                 }
 
-                if (entry.Hash == hash
-                    && entry.Length == length
-                    && valueSets[entry.Index - 1].Values.Equals(values))
-                {
-                    existingIndex = entry.Index - 1;
-                    return true;
-                }
+                // a full bucket continues in its neighbor
+                bucket ^= 1;
             }
 
             existingIndex = -1;
@@ -4206,8 +4903,9 @@ AddErrors_Next:
         }
 
         /// <summary>
-        /// Adds an entry. The entry is not added when its bucket is full and the table already
-        /// has at least two buckets per entry, so a later lookup of the same key misses.
+        /// Adds an entry. The entry is not added when its bucket and the neighbor of that bucket are
+        /// full and the table already has at least two buckets per entry, so a later lookup of the
+        /// same key misses.
         /// </summary>
         public void Add(int hash, int index, int location, int length)
         {
@@ -4237,7 +4935,7 @@ AddErrors_Next:
 
             ArrayPool<Entry>.Shared.Return(_table);
             _table = RentClearedTable(DefaultBucketCount * _bucketSize);
-            _bucketCount = DefaultBucketCount;
+            SetBucketCount(DefaultBucketCount);
             _count = 0;
             ResetClearState();
         }
@@ -4260,26 +4958,59 @@ AddErrors_Next:
             ResetClearState();
         }
 
+        /// <summary>
+        /// Gets the bucket that an entry with <paramref name="hash"/> is added to first. Its neighbor
+        /// is the bucket whose index differs in the lowest bit.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private int GetBucket(int hash)
+            => (int)(((uint)hash * BucketMultiplier) >> _bucketShift);
+
+        /// <summary>
+        /// Sets the number of buckets, which must be a power of two.
+        /// </summary>
+        private void SetBucketCount(int bucketCount)
+        {
+            Debug.Assert(BitOperations.IsPow2(bucketCount) && bucketCount >= ProbeCount);
+
+            _bucketCount = bucketCount;
+            _bucketShift = GetBucketShift(bucketCount);
+        }
+
+        /// <summary>
+        /// Gets the number of bits by which a multiplied hash is shifted to get a bucket of a
+        /// table with <paramref name="bucketCount"/> buckets.
+        /// </summary>
+        private static int GetBucketShift(int bucketCount)
+            => 32 - BitOperations.Log2((uint)bucketCount);
+
         private bool TryInsert(int hash, int index, int location, int length)
         {
-            var bucket = hash & 0x7FFFFFFF & (_bucketCount - 1);
-            var start = bucket * _bucketSize;
-            var end = start + _bucketSize;
+            var bucket = GetBucket(hash);
 
-            for (var s = start; s < end; s++)
+            for (var probe = 0; probe < ProbeCount; probe++)
             {
-                ref var entry = ref _table[s];
+                var start = bucket * _bucketSize;
+                var end = start + _bucketSize;
 
-                if (entry.Index == 0)
+                for (var s = start; s < end; s++)
                 {
-                    RecordWrittenSlot(s);
+                    ref var entry = ref _table[s];
 
-                    entry.Hash = hash;
-                    entry.Index = index + 1;
-                    entry.Location = location;
-                    entry.Length = length;
-                    return true;
+                    if (entry.Index == 0)
+                    {
+                        RecordWrittenSlot(s);
+
+                        entry.Hash = hash;
+                        entry.Index = index + 1;
+                        entry.Location = location;
+                        entry.Length = length;
+                        return true;
+                    }
                 }
+
+                // a full bucket continues in its neighbor
+                bucket ^= 1;
             }
 
             return false;
@@ -4293,7 +5024,7 @@ AddErrors_Next:
             var newTotal = newBucketCount * _bucketSize;
             var newTable = RentClearedTable(newTotal);
 
-            _bucketCount = newBucketCount;
+            SetBucketCount(newBucketCount);
             _table = newTable;
             _clearFullTable = true;
             _writtenCount = 0;
@@ -4306,9 +5037,9 @@ AddErrors_Next:
 
                     if (entry.Index != 0)
                     {
-                        // a bucket of the doubled table receives the entries of one old bucket
+                        // the two buckets that replace an old bucket receive its entries only
                         var inserted = TryInsert(entry.Hash, entry.Index - 1, entry.Location, entry.Length);
-                        Debug.Assert(inserted, "A grown bucket holds at most the entries of one old bucket.");
+                        Debug.Assert(inserted, "The buckets that replace an old bucket have room for its entries.");
                     }
                 }
             }
