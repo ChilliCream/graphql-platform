@@ -465,6 +465,106 @@ public class LookupEntityQueryRewriterTests
     }
 
     [Fact]
+    public void Rewrite_Should_RenameRepresentationsVariable_When_OperationDeclaresRepresentations()
+    {
+        // arrange
+        var schema = ComposeSchema(ProductsSchema, ShippingSchema);
+        var operation = CreateOperation(
+            """
+            query($__fusion_1_id: ID!, $__fusion_2_price: Int!, $representations: String) {
+              productById(id: $__fusion_1_id) {
+                shippingEstimate(price: $__fusion_2_price, currency: $representations)
+              }
+            }
+            """);
+
+        // act
+        var rewritten = LookupEntityQueryRewriter.Rewrite(schema, "shipping", operation);
+
+        // assert
+        FormatSourceText(rewritten.SourceText).MatchInlineSnapshot(
+            """
+            query($representations_1: [_Any!]!, $representations: String) {
+              _entities(representations: $representations_1) {
+                ... on Product {
+                  shippingEstimate(currency: $representations)
+                }
+              }
+            }
+            """);
+    }
+
+    [Fact]
+    public void Rewrite_Should_RenameRepresentationsVariable_When_ObjectValueUsesRepresentationsNames()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            ProductsSchema,
+            """
+            # name: shipping
+            schema {
+              query: Query
+            }
+
+            type Query {
+              productById(id: ID! @is(field: "id")): Product @lookup @internal
+            }
+
+            type Product @key(fields: "id") {
+              id: ID!
+              shippingLabel(options: JSON): String
+            }
+
+            scalar JSON
+            """);
+        var operation = CreateOperation(
+            """
+            query($__fusion_1_id: ID!) {
+              productById(id: $__fusion_1_id) {
+                shippingLabel(options: { a: $representations, b: $representations_1 })
+              }
+            }
+            """);
+
+        // act
+        var rewritten = LookupEntityQueryRewriter.Rewrite(schema, "shipping", operation);
+
+        // assert
+        FormatSourceText(rewritten.SourceText).MatchInlineSnapshot(
+            """
+            query($representations_2: [_Any!]!) {
+              _entities(representations: $representations_2) {
+                ... on Product {
+                  shippingLabel(options: { a: $representations, b: $representations_1 })
+                }
+              }
+            }
+            """);
+    }
+
+    [Fact]
+    public void GetRepresentationsVariableName_Should_ReturnRenamedName_When_OperationUsesRepresentations()
+    {
+        // arrange
+        var schema = ComposeSchema(ProductsSchema, ShippingSchema);
+        var operation = CreateOperation(
+            """
+            query($__fusion_1_id: ID!, $representations: String) {
+              productById(id: $__fusion_1_id) {
+                shippingEstimate(currency: $representations)
+              }
+            }
+            """);
+        var rewritten = LookupEntityQueryRewriter.Rewrite(schema, "shipping", operation);
+
+        // act
+        var name = LookupEntityQueryRewriter.GetRepresentationsVariableName(rewritten.SourceText);
+
+        // assert
+        Assert.Equal("representations_1", name);
+    }
+
+    [Fact]
     public void Rewrite_Should_StripRequireArgumentInsideInlineFragment_When_FragmentIsInAbstractSelection()
     {
         // arrange

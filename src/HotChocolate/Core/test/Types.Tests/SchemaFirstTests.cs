@@ -246,6 +246,141 @@ public class SchemaFirstTests
         schema.ToString().MatchSnapshot();
     }
 
+    [Theory]
+    [InlineData("Any")]
+    [InlineData("Base64String")]
+    [InlineData("Byte")]
+    [InlineData("ByteArray")]
+    [InlineData("Date")]
+    [InlineData("DateTime")]
+    [InlineData("Decimal")]
+    [InlineData("Duration")]
+    [InlineData("LocalDate")]
+    [InlineData("LocalDateTime")]
+    [InlineData("LocalTime")]
+    [InlineData("Long")]
+    [InlineData("Short")]
+    [InlineData("UnsignedByte")]
+    [InlineData("UnsignedInt")]
+    [InlineData("UnsignedLong")]
+    [InlineData("UnsignedShort")]
+    [InlineData("URI")]
+    [InlineData("URL")]
+    [InlineData("UUID")]
+    public void Create_Should_UseSchemaType_When_ObjectTypeIsNamedLikeBuiltInScalar(
+        string typeName)
+    {
+        // arrange
+        var sourceText =
+            $$"""
+            type Query {
+                value: {{typeName}}
+            }
+
+            type {{typeName}} {
+                amount: Int
+            }
+            """;
+
+        // act
+        var schema = SchemaBuilder.New()
+            .AddDocumentFromString(sourceText)
+            .Use(next => next)
+            .Create();
+
+        // assert
+        var objectType = Assert.IsType<ObjectType>(schema.Types[typeName]);
+        Assert.Same(objectType, schema.QueryType.Fields["value"].Type);
+    }
+
+    [Theory]
+    [InlineData(
+        "type Query { value: Duration } enum Duration { SHORT LONG }",
+        TypeKind.Enum)]
+    [InlineData(
+        "type Query { value(arg: Duration): String } input Duration { amount: Int }",
+        TypeKind.InputObject)]
+    [InlineData(
+        "type Query { value: Duration } interface Duration { amount: Int } "
+        + "type Foo implements Duration { amount: Int }",
+        TypeKind.Interface)]
+    [InlineData(
+        "type Query { value: Duration } union Duration = Foo type Foo { amount: Int }",
+        TypeKind.Union)]
+    public void Create_Should_UseSchemaType_When_NonObjectTypeIsNamedLikeBuiltInScalar(
+        string sourceText,
+        TypeKind kind)
+    {
+        // act
+        var schema = SchemaBuilder.New()
+            .AddDocumentFromString(sourceText)
+            .Use(next => next)
+            .Create();
+
+        // assert
+        Assert.Equal(kind, schema.Types["Duration"].Kind);
+    }
+
+    [Fact]
+    public void Create_Should_ReportKindMismatch_When_ExtensionIsNamedLikeBuiltInScalar()
+    {
+        // arrange
+        const string sourceText =
+            """
+            type Query {
+                value: DateTime
+            }
+
+            extend type DateTime {
+                amount: Int
+            }
+            """;
+
+        // act
+        static void Action() => SchemaBuilder.New()
+            .AddDocumentFromString(sourceText)
+            .Use(next => next)
+            .Create();
+
+        // assert
+        var exception = Assert.Throws<SchemaException>(Action);
+        var error = Assert.Single(exception.Errors);
+        Assert.Equal(
+            "The kind of the extension does not match the kind of the type `DateTime`.",
+            error.Message);
+    }
+
+    [Fact]
+    public async Task BuildSchemaAsync_Should_ReportDuplicateTypeName_When_SchemaTypeHasBoundName()
+    {
+        // arrange
+        const string sourceText =
+            """
+            type Query {
+                value: Duration
+            }
+
+            type Duration {
+                amount: Int
+            }
+            """;
+
+        // act
+        static async Task Action() =>
+            await new ServiceCollection()
+                .AddGraphQL()
+                .AddDocumentFromString(sourceText)
+                .BindScalarType<DurationType>("Duration")
+                .UseField(next => next)
+                .BuildSchemaAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        // assert
+        var exception = await Assert.ThrowsAsync<SchemaException>(Action);
+        var error = Assert.Single(exception.Errors);
+        Assert.Equal("The name `Duration` was already registered by another type.", error.Message);
+        Assert.Equal("HC0065", error.Code);
+    }
+
     [Fact]
     public void ListTypesAreRecognized()
     {

@@ -7,6 +7,7 @@ using HotChocolate.Execution.Relay;
 using HotChocolate.Fusion.Execution.CostAnalysis;
 using HotChocolate.Fusion.Policies;
 using HotChocolate.Fusion.Properties;
+using HotChocolate.Fusion.Subscriptions;
 using HotChocolate.Types;
 
 namespace HotChocolate.Fusion.Execution;
@@ -286,6 +287,12 @@ internal static class ErrorHelper
             builder.SetExtension("requiredScopes", descriptor.Scopes);
         }
     }
+
+    public static IError InvalidEventStreamTopicValue(
+        InvalidEventStreamTopicValueException exception)
+        => ErrorBuilder.FromException(exception)
+            .SetMessage(exception.Message)
+            .Build();
 
     public static IError InvalidNodeIdFormat(string originalValue)
         => ErrorBuilder.New()

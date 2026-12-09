@@ -133,6 +133,7 @@ public sealed class DbContextOutbox
             outbox.EnsureContextIsCurrent();
             _entry = outbox._sink.Stage(envelope);
             outbox._state.HasUncommittedMessages = true;
+            outbox._state.HasStagedMessages = true;
 
             return default;
         }
