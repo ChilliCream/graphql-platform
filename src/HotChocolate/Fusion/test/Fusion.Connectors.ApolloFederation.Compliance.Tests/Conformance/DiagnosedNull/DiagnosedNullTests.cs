@@ -117,6 +117,55 @@ public sealed class DiagnosedNullTests
             """);
     }
 
+    [Fact]
+    public async Task EstimateOnly_Should_ReportNoError_When_ErroredRequirementIsNotSelected()
+    {
+        // arrange
+        await using var gateway = await FusionGatewayBuilder.ComposeAsync(
+            ("products", () => ScriptedSubgraph.BuildAsync(
+                "products",
+                ProductsSdl,
+                _ => ScriptedReply.Json(ProductsReply))),
+            ("metrics", () => ScriptedSubgraph.BuildAsync(
+                "metrics",
+                MetricsSdl,
+                _ => ScriptedReply.Json(MetricsReply))),
+            ("shipping", () => ScriptedSubgraph.BuildAsync(
+                "shipping",
+                ShippingSdl,
+                request => ScriptedReply.Json(AnswerShippingEstimates(request)))));
+
+        // act
+        var result = await gateway.Executor.ExecuteAsync(
+            OperationRequestBuilder.New()
+                .SetDocument("query EstimateOnly { products { name shippingEstimate } }")
+                .Build(),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "products": [
+                  {
+                    "name": "Table",
+                    "shippingEstimate": 150
+                  },
+                  {
+                    "name": "Chair",
+                    "shippingEstimate": 99
+                  },
+                  {
+                    "name": "Lamp",
+                    "shippingEstimate": 420
+                  }
+                ]
+              }
+            }
+            """);
+    }
+
     // A null weight ships at the flat rate of 99, any other weight at 10 per unit.
     private static string AnswerShippingEstimates(ScriptedRequest request)
     {
