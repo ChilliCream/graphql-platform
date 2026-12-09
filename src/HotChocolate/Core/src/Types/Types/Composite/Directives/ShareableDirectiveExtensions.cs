@@ -52,26 +52,7 @@ public static class ShareableDirectiveExtensions
     {
         if (scoped)
         {
-            // The @sharable directive on a type is meant as a helper to apply it to all fields within its scope.
-            // This behavior is mainly defined to aid schema-first workflows.
-            // In Hot Chocolate, we focus on code-first and implementation-first flows.
-            // This means we do not typically use the `extend` keyword, and types can be split in different ways.
-            // To maintain the same scoping mechanism, we add the dependency to the sharable directive
-            // so that it will be properly initialized.
-            var extend = descriptor.Extend();
-            extend.Configuration.Dependencies.Add(
-                new TypeDependency(
-                    extend.Context.TypeInspector.GetTypeRef(typeof(Shareable)),
-                    TypeDependencyFulfilled.Named));
-
-            // Second, we apply the shareable directive to all fields of the current type part before we merge them.
-            descriptor.Extend().OnBeforeNaming((ctx, def) =>
-            {
-                foreach (var field in def.Fields)
-                {
-                    field.AddDirective(Composite.Shareable.Instance, ctx.TypeInspector);
-                }
-            });
+            ApplyScoped(descriptor);
         }
         else
         {
@@ -79,6 +60,48 @@ public static class ShareableDirectiveExtensions
         }
 
         return descriptor;
+    }
+
+    /// <inheritdoc cref="Shareable(IObjectTypeDescriptor, bool)"/>
+    /// <typeparam name="T">The runtime type of the object type.</typeparam>
+    public static IObjectTypeDescriptor<T> Shareable<T>(
+        this IObjectTypeDescriptor<T> descriptor,
+        bool scoped = false)
+    {
+        if (scoped)
+        {
+            ApplyScoped(descriptor);
+        }
+        else
+        {
+            descriptor.Directive(Composite.Shareable.Instance);
+        }
+
+        return descriptor;
+    }
+
+    private static void ApplyScoped(IDescriptor<ObjectTypeConfiguration> descriptor)
+    {
+        // The @sharable directive on a type is meant as a helper to apply it to all fields within its scope.
+        // This behavior is mainly defined to aid schema-first workflows.
+        // In Hot Chocolate, we focus on code-first and implementation-first flows.
+        // This means we do not typically use the `extend` keyword, and types can be split in different ways.
+        // To maintain the same scoping mechanism, we add the dependency to the sharable directive
+        // so that it will be properly initialized.
+        var extend = descriptor.Extend();
+        extend.Configuration.Dependencies.Add(
+            new TypeDependency(
+                extend.Context.TypeInspector.GetTypeRef(typeof(Shareable)),
+                TypeDependencyFulfilled.Named));
+
+        // Second, we apply the shareable directive to all fields of the current type part before we merge them.
+        descriptor.Extend().OnBeforeNaming((ctx, def) =>
+        {
+            foreach (var field in def.Fields)
+            {
+                field.AddDirective(Composite.Shareable.Instance, ctx.TypeInspector);
+            }
+        });
     }
 
     /// <summary>

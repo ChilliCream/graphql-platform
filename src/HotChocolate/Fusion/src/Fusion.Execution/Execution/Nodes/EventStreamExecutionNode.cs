@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Reactive.Disposables;
+using System.Runtime.ExceptionServices;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -115,6 +116,21 @@ public sealed class EventStreamExecutionNode : ExecutionNode
         }
     }
 
+    private static void ThrowIfDisposalFailed(List<Exception>? exceptions)
+    {
+        if (exceptions is null)
+        {
+            return;
+        }
+
+        if (exceptions.Count == 1)
+        {
+            ExceptionDispatchInfo.Throw(exceptions[0]);
+        }
+
+        throw ThrowHelper.EventStreamSubscriptionDisposalFailed(exceptions);
+    }
+
     private sealed class EventStreamSubscriptionEnumerable(
         OperationPlanContext context,
         EventStreamExecutionNode node,
@@ -130,14 +146,17 @@ public sealed class EventStreamExecutionNode : ExecutionNode
         public IAsyncEnumerator<EventMessageResult> GetAsyncEnumerator(
             CancellationToken cancellationToken = default)
         {
+            var enumerator = new EventStreamSubscriptionEnumerator(
+                _context,
+                _node,
+                _subscriptionId,
+                _diagnosticEvents,
+                cancellationToken);
+
             try
             {
-                return new EventStreamSubscriptionEnumerator(
-                    _context,
-                    _node,
-                    _subscriptionId,
-                    _diagnosticEvents,
-                    cancellationToken);
+                enumerator.Subscribe();
+                return enumerator;
             }
             catch (InvalidEventMessageCursorException exception)
             {
@@ -146,7 +165,16 @@ public sealed class EventStreamExecutionNode : ExecutionNode
                     _node._resultSelectionSet,
                     Path.Root);
                 _diagnosticEvents.ExecutionNodeError(_context, _node, exception);
-                return new FailedEventStreamSubscriptionEnumerator(_node.Id, exception);
+                return new FailedEventStreamSubscriptionEnumerator(_node.Id, exception, enumerator);
+            }
+            catch (InvalidEventStreamTopicValueException exception)
+            {
+                _context.AddErrors(
+                    ErrorHelper.InvalidEventStreamTopicValue(exception),
+                    _node._resultSelectionSet,
+                    Path.Root);
+                _diagnosticEvents.ExecutionNodeError(_context, _node, exception);
+                return new FailedEventStreamSubscriptionEnumerator(_node.Id, exception, enumerator);
             }
             catch (Exception exception)
             {
@@ -156,12 +184,15 @@ public sealed class EventStreamExecutionNode : ExecutionNode
                     Path.Root);
                 _diagnosticEvents.ExecutionNodeError(_context, _node, exception);
 
-                return new FailedEventStreamSubscriptionEnumerator(_node.Id, exception);
+                return new FailedEventStreamSubscriptionEnumerator(_node.Id, exception, enumerator);
             }
         }
     }
 
-    private sealed class FailedEventStreamSubscriptionEnumerator(int nodeId, Exception exception)
+    private sealed class FailedEventStreamSubscriptionEnumerator(
+        int nodeId,
+        Exception exception,
+        IAsyncDisposable enumerator)
         : IAsyncEnumerator<EventMessageResult>
     {
         private bool _yielded;
@@ -192,7 +223,7 @@ public sealed class EventStreamExecutionNode : ExecutionNode
             return new ValueTask<bool>(true);
         }
 
-        public ValueTask DisposeAsync() => default;
+        public ValueTask DisposeAsync() => enumerator.DisposeAsync();
     }
 
     private sealed class EventStreamSubscriptionEnumerator : IAsyncEnumerator<EventMessageResult>
@@ -203,11 +234,12 @@ public sealed class EventStreamExecutionNode : ExecutionNode
         private readonly IFusionExecutionDiagnosticEvents _diagnosticEvents;
         private readonly CancellationToken _cancellationToken;
         private readonly CancellationTokenSource _disposeCts;
-        private readonly IDisposable _subscriptionScope;
-        private readonly BrokerSubscription _subscription;
         private readonly SourceSchemaResult[] _resultBuffer = new SourceSchemaResult[1];
+        private IEventStreamBroker? _broker;
         private bool _completed;
         private bool _disposed;
+        private BrokerSubscription? _subscription;
+        private IDisposable? _subscriptionScope;
 
         public EventStreamSubscriptionEnumerator(
             OperationPlanContext context,
@@ -222,26 +254,35 @@ public sealed class EventStreamExecutionNode : ExecutionNode
             _diagnosticEvents = diagnosticEvents;
             _cancellationToken = cancellationToken;
             _disposeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            _subscriptionScope = diagnosticEvents.ExecuteSubscription(context.RequestContext, _subscriptionId);
-
-            var source = node._eventStreamSource;
-            var subscriptionContext = new SubscriptionFieldContext(
-                context,
-                node.FieldName,
-                requiresCursor: !string.IsNullOrEmpty(source.CursorField));
-            var cursor = ResolveCursor(source.CursorArgument, subscriptionContext);
-            var broker = context.RequestContext.RequestServices
-                .GetRequiredService<IEventStreamBrokerFactory>()
-                .Create(source.Broker);
-            var topics = ResolveTopics(source.Topics, context, node);
-            var enumerator = broker
-                .SubscribeAsync(subscriptionContext, topics, cursor, _disposeCts.Token)
-                .GetAsyncEnumerator(_disposeCts.Token);
-
-            _subscription = new BrokerSubscription(source, broker, enumerator);
         }
 
         public EventMessageResult Current { get; private set; } = null!;
+
+        public void Subscribe()
+        {
+            _subscriptionScope = _diagnosticEvents.ExecuteSubscription(
+                _context.RequestContext,
+                _subscriptionId);
+
+            var source = _node._eventStreamSource;
+            var subscriptionContext = new SubscriptionFieldContext(
+                _context,
+                _node.FieldName,
+                requiresCursor: !string.IsNullOrEmpty(source.CursorField));
+            var cursor = ResolveCursor(source.CursorArgument, subscriptionContext);
+            var topicValueValidator = _context.RequestContext.RequestServices
+                .GetKeyedService<IEventStreamTopicValueValidator>(
+                    source.Broker ?? DefaultEventStreamBrokerFactory.DefaultBrokerKey);
+            var topics = ResolveTopics(source.Topics, _context, _node, topicValueValidator);
+            _broker = _context.RequestContext.RequestServices
+                .GetRequiredService<IEventStreamBrokerFactory>()
+                .Create(source.Broker);
+            var enumerator = _broker
+                .SubscribeAsync(subscriptionContext, topics, cursor, _disposeCts.Token)
+                .GetAsyncEnumerator(_disposeCts.Token);
+
+            _subscription = new BrokerSubscription(source, _broker, enumerator);
+        }
 
         public async ValueTask<bool> MoveNextAsync()
         {
@@ -251,11 +292,12 @@ public sealed class EventStreamExecutionNode : ExecutionNode
                 return false;
             }
 
+            var subscription = _subscription!;
             bool hasResult;
 
             try
             {
-                hasResult = await _subscription.Enumerator.MoveNextAsync().ConfigureAwait(false);
+                hasResult = await subscription.Enumerator.MoveNextAsync().ConfigureAwait(false);
             }
             catch (Exception exception)
             {
@@ -276,7 +318,7 @@ public sealed class EventStreamExecutionNode : ExecutionNode
                 _diagnosticEvents.SubscriptionEventError(
                     _context,
                     _node,
-                    _subscription.Source.SchemaName,
+                    subscription.Source.SchemaName,
                     _subscriptionId,
                     exception);
 
@@ -285,7 +327,7 @@ public sealed class EventStreamExecutionNode : ExecutionNode
                 // transport read. The error result is built on its own event arena, like
                 // every delivered event, so the arena travels with that result. No per-event
                 // scope is open at read stage.
-                _context.SetActiveEventArena(_subscription.ArenaSource.GetNextArena());
+                _context.SetActiveEventArena(subscription.ArenaSource.GetNextArena());
                 _context.AddErrors(
                     ErrorBuilder.FromException(exception).Build(),
                     _node._resultSelectionSet,
@@ -311,7 +353,7 @@ public sealed class EventStreamExecutionNode : ExecutionNode
                 return false;
             }
 
-            Current = ProcessEvent(_subscription, _subscription.Enumerator.Current);
+            Current = ProcessEvent(subscription, subscription.Enumerator.Current);
             return true;
         }
 
@@ -323,10 +365,44 @@ public sealed class EventStreamExecutionNode : ExecutionNode
             }
 
             _disposed = true;
-            await _disposeCts.CancelAsync().ConfigureAwait(false);
-            await _subscription.DisposeAsync().ConfigureAwait(false);
-            _subscriptionScope.Dispose();
+            List<Exception>? exceptions = null;
+
+            try
+            {
+                await _disposeCts.CancelAsync().ConfigureAwait(false);
+            }
+            catch (Exception exception)
+            {
+                (exceptions ??= []).Add(exception);
+            }
+
+            try
+            {
+                if (_subscription is not null)
+                {
+                    await _subscription.DisposeAsync().ConfigureAwait(false);
+                }
+                else if (_broker is not null)
+                {
+                    await _broker.DisposeAsync().ConfigureAwait(false);
+                }
+            }
+            catch (Exception exception)
+            {
+                (exceptions ??= []).Add(exception);
+            }
+
+            try
+            {
+                _subscriptionScope?.Dispose();
+            }
+            catch (Exception exception)
+            {
+                (exceptions ??= []).Add(exception);
+            }
+
             _disposeCts.Dispose();
+            ThrowIfDisposalFailed(exceptions);
         }
 
         /// <summary>
@@ -431,7 +507,8 @@ public sealed class EventStreamExecutionNode : ExecutionNode
         private static string[] ResolveTopics(
             ImmutableArray<string> topics,
             OperationPlanContext context,
-            EventStreamExecutionNode node)
+            EventStreamExecutionNode node,
+            IEventStreamTopicValueValidator? topicValueValidator)
         {
             if (topics.IsDefaultOrEmpty)
             {
@@ -442,7 +519,7 @@ public sealed class EventStreamExecutionNode : ExecutionNode
 
             for (var i = 0; i < topics.Length; i++)
             {
-                resolvedTopics[i] = ResolveTopic(topics[i], context, node);
+                resolvedTopics[i] = ResolveTopic(topics[i], context, node, topicValueValidator);
             }
 
             return resolvedTopics;
@@ -451,15 +528,21 @@ public sealed class EventStreamExecutionNode : ExecutionNode
         private static string ResolveTopic(
             string topic,
             OperationPlanContext context,
-            EventStreamExecutionNode node)
+            EventStreamExecutionNode node,
+            IEventStreamTopicValueValidator? topicValueValidator)
             => TopicTemplate.Expand(
                 topic,
-                expression => ResolveTopicExpression(expression, context, node));
+                expression => ResolveTopicExpression(
+                    expression,
+                    context,
+                    node,
+                    topicValueValidator));
 
         private static string ResolveTopicExpression(
             ReadOnlySpan<char> expression,
             OperationPlanContext context,
-            EventStreamExecutionNode node)
+            EventStreamExecutionNode node,
+            IEventStreamTopicValueValidator? topicValueValidator)
         {
             if (expression.SequenceEqual("context.path"))
             {
@@ -473,7 +556,8 @@ public sealed class EventStreamExecutionNode : ExecutionNode
                 return ResolveArgument(
                     expression[argsPrefix.Length..].ToString(),
                     context,
-                    node);
+                    node,
+                    topicValueValidator);
             }
 
             throw new InvalidOperationException(
@@ -483,7 +567,8 @@ public sealed class EventStreamExecutionNode : ExecutionNode
         private static string ResolveArgument(
             string argumentName,
             OperationPlanContext context,
-            EventStreamExecutionNode node)
+            EventStreamExecutionNode node,
+            IEventStreamTopicValueValidator? topicValueValidator)
         {
             var rootField = GetRootField(context.OperationPlan.Operation.Definition, node.FieldName);
 
@@ -494,8 +579,14 @@ public sealed class EventStreamExecutionNode : ExecutionNode
                     var value = argument.Value is VariableNode variable
                         ? context.Variables.GetValue<IValueNode>(variable.Name.Value)
                         : argument.Value;
+                    var topicValue = FormatTopicValue(value);
 
-                    return FormatTopicValue(value);
+                    if (topicValueValidator?.IsValidTopicValue(topicValue) == false)
+                    {
+                        throw ThrowHelper.InvalidEventStreamTopicValue(argumentName);
+                    }
+
+                    return topicValue;
                 }
             }
 
@@ -728,8 +819,27 @@ public sealed class EventStreamExecutionNode : ExecutionNode
             }
 
             _disposed = true;
-            await Enumerator.DisposeAsync().ConfigureAwait(false);
-            await Broker.DisposeAsync().ConfigureAwait(false);
+            List<Exception>? exceptions = null;
+
+            try
+            {
+                await Enumerator.DisposeAsync().ConfigureAwait(false);
+            }
+            catch (Exception exception)
+            {
+                (exceptions ??= []).Add(exception);
+            }
+
+            try
+            {
+                await Broker.DisposeAsync().ConfigureAwait(false);
+            }
+            catch (Exception exception)
+            {
+                (exceptions ??= []).Add(exception);
+            }
+
+            ThrowIfDisposalFailed(exceptions);
         }
     }
 }

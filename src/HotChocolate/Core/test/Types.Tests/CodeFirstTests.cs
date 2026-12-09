@@ -1,5 +1,6 @@
 using System.Collections;
 using HotChocolate.Execution;
+using HotChocolate.Language;
 using HotChocolate.Types;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -253,6 +254,33 @@ public class CodeFirstTests
     {
         Assert.Throws<ArgumentException>(
             () => SchemaBuilder.New().BindRuntimeType<object, StringType>());
+    }
+
+    [Fact]
+    public void Create_Should_ReportDuplicateTypeName_When_ObjectTypeIsNamedLikeSpecScalar()
+    {
+        // act
+        static void Action() => SchemaBuilder.New()
+            .AddQueryType(
+                d => d
+                    .Name("Query")
+                    .Field("value")
+                    .Type(new NamedTypeNode("ID"))
+                    .Resolve("1"))
+            .AddType(
+                new ObjectType(
+                    d => d
+                        .Name("ID")
+                        .Field("amount")
+                        .Type<IntType>()
+                        .Resolve(1)))
+            .Create();
+
+        // assert
+        var exception = Assert.Throws<SchemaException>(Action);
+        var error = Assert.Single(exception.Errors);
+        Assert.Equal("The name `ID` was already registered by another type.", error.Message);
+        Assert.Equal("HC0065", error.Code);
     }
 
     [Fact]
