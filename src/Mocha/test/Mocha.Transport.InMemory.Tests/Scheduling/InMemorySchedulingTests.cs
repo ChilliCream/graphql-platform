@@ -208,6 +208,43 @@ public class InMemorySchedulingTests
     }
 
     [Fact]
+    public async Task ScheduledMessage_Should_BeDelivered_When_MessageTypeIsNotRegistered()
+    {
+        // arrange
+        // the stored envelope names a type this host has not registered and encloses the handled type.
+        var recorder = new MessageRecorder();
+        var time = new FakeTimeProvider(s_start);
+        await using var env = await CreateBusAsync(
+            recorder,
+            time,
+            b => b.ConfigureMessageBus(bus =>
+                bus.UseDispatch(
+                    new DispatchMiddlewareConfiguration(
+                        (_, next) => context =>
+                        {
+                            context.Envelope = new MessageEnvelope(context.Envelope!)
+                            {
+                                MessageType = "urn:message:Mocha.Tests:UnregisteredPing",
+                                EnclosedMessageTypes = [context.MessageType!.Identity]
+                            };
+
+                            return next(context);
+                        },
+                        "UnregisteredMessageType"))));
+        await PublishScheduledAsync(env.Provider, s_start.AddMinutes(10), "unregistered");
+
+        // act
+        time.Advance(TimeSpan.FromMinutes(11));
+
+        // assert
+        Assert.True(
+            await recorder.WaitAsync(s_deliveryTimeout),
+            "Message must be delivered although its message type is not registered");
+        var received = Assert.Single(recorder.Messages.OfType<ScheduledPing>());
+        Assert.Equal("unregistered", received.Text);
+    }
+
+    [Fact]
     public async Task ScheduledMessage_Should_BeDroppedAndWorkerContinue_When_DispatchThrows()
     {
         // arrange

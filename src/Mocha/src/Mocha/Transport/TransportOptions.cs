@@ -11,6 +11,12 @@ public class TransportOptions : IReadOnlyTransportOptions
     public MessageContentType? DefaultContentType { get; set; }
 
     /// <summary>
+    /// Gets or sets the runtime mode of this transport, or <c>null</c> to use
+    /// <see cref="MessagingOptions.RuntimeMode"/>.
+    /// </summary>
+    public MessagingRuntimeMode? RuntimeMode { get; set; }
+
+    /// <summary>
     /// Transport circuit breaker options <see cref="TransportCircuitBreakerMiddleware"/>.
     /// </summary>
     public TransportCircuitBreakerOptions CircuitBreaker { get; set; } = new();

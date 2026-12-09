@@ -116,6 +116,8 @@ public static class NatsEventStreamBrokerServiceCollectionExtensions
                 (string)k!,
 #endif
                 sp.GetRequiredService<IOptionsMonitor<NatsEventStreamOptions>>()));
+        services.TryAddKeyedSingleton<IEventStreamTopicValueValidator, NatsTopicValueValidator>(
+            key);
 
         return services;
     }

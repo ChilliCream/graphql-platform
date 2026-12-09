@@ -6,6 +6,14 @@ namespace StrawberryShake.CodeGeneration.CSharp;
 public class ScalarGeneratorTests
 {
     [Fact]
+    public void Generate_Should_CreateClient_When_ObjectTypesAreNamedLikeDefaultScalars() =>
+        AssertResult(
+            "query GetValues { link { path } length { value } }",
+            "type Query { link: Uri length: Duration }",
+            "type Uri { path: String! }",
+            "type Duration { value: Int! }");
+
+    [Fact]
     public void Simple_Custom_Scalar() =>
         AssertResult(
             "query GetPerson { person { name email } }",
