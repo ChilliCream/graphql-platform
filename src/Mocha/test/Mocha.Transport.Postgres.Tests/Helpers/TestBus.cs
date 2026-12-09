@@ -6,6 +6,17 @@ public sealed class TestBus(ServiceProvider provider, MessagingRuntime runtime) 
 {
     public ServiceProvider Provider => provider;
 
+    /// <summary>
+    /// Gets the PostgreSQL transport of the bus.
+    /// </summary>
+    public PostgresMessagingTransport Transport => runtime.Transports.OfType<PostgresMessagingTransport>().Single();
+
+    /// <summary>
+    /// Gets the kinds of the receive endpoints of the transport that are started.
+    /// </summary>
+    public ReceiveEndpointKind[] GetStartedEndpointKinds()
+        => Transport.ReceiveEndpoints.Where(endpoint => endpoint.IsStarted).Select(endpoint => endpoint.Kind).ToArray();
+
     public async ValueTask DisposeAsync()
     {
         foreach (var transport in runtime.Transports)

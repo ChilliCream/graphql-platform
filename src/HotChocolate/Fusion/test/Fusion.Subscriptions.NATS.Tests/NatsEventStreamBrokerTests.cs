@@ -134,6 +134,57 @@ public sealed class NatsEventStreamBrokerTests
     }
 
     [Fact]
+    public async Task Subscribe_Should_Throw_When_CoreNatsSubjectContainsSpace()
+    {
+        // arrange
+        var subject = CreateSubject() + " x";
+        var services = new ServiceCollection();
+        services.AddNatsEventStreamBroker(configure: o =>
+            o.Url = _natsResource.NatsConnectionString);
+        await using var provider = services.BuildServiceProvider();
+        var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
+        await using var broker = factory.Create(null);
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        await using var enumerator = broker
+            .SubscribeAsync(
+                EmptySubscriptionFieldContext.Instance,
+                [subject],
+                cursor: null,
+                cts.Token)
+            .GetAsyncEnumerator(cts.Token);
+
+        // act
+        var exception = await Assert.ThrowsAsync<NatsException>(
+            async () => await enumerator.MoveNextAsync());
+
+        // assert
+        Assert.Equal("Subject is invalid.", exception.Message);
+    }
+
+    [Fact]
+    public async Task
+        ConfigureConnection_Should_ReceiveOptionsWithSubjectValidation_When_BrokerIsCreated()
+    {
+        // arrange
+        bool? skipSubjectValidation = null;
+        var services = new ServiceCollection();
+        services.AddNatsEventStreamBroker(configure: o =>
+            o.ConfigureConnection = opts =>
+            {
+                skipSubjectValidation = opts.SkipSubjectValidation;
+                return opts;
+            });
+        await using var provider = services.BuildServiceProvider();
+        var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
+
+        // act
+        await using var broker = factory.Create(null);
+
+        // assert
+        Assert.False(skipSubjectValidation);
+    }
+
+    [Fact]
     public async Task Subscribe_Should_ThrowFixedCursorError_When_JetStreamCursorIsInvalid()
     {
         // arrange
