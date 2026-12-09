@@ -194,6 +194,9 @@ internal static class ThrowHelper
     public static InvalidOperationException ApolloEntityFetchProducedMultipleResults()
         => new("Apollo entity fetches must produce a single source schema result.");
 
+    public static InvalidOperationException ApolloRepresentationsVariableMissing()
+        => new(FusionExecutionResources.LookupEntityQueryRewriter_RepresentationsVariableMissing);
+
     public static InvalidOperationException UnknownOperationDefinition(Type definitionType)
         => new($"Unknown operation definition type: {definitionType.Name}");
 

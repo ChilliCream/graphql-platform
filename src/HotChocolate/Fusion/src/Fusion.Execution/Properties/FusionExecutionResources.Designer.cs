@@ -470,5 +470,11 @@ namespace HotChocolate.Fusion.Properties {
                 return ResourceManager.GetString("EventStreamExecutionNode_SubscriptionDisposalFailed", resourceCulture);
             }
         }
+
+        internal static string LookupEntityQueryRewriter_RepresentationsVariableMissing {
+            get {
+                return ResourceManager.GetString("LookupEntityQueryRewriter_RepresentationsVariableMissing", resourceCulture);
+            }
+        }
     }
 }
