@@ -30,6 +30,7 @@ public sealed class Selection : ISelection
     private readonly IType? _listElementType;
     private readonly TypeKind _unwrappedKind;
     private readonly TypeKind _listElementKind;
+    private readonly LeafCheckKind _leafCheck;
     private Flags _flags;
     private SelectionSet? _childSelectionSet;
 
@@ -121,6 +122,8 @@ public sealed class Selection : ISelection
         {
             _flags |= Flags.EnumValue;
         }
+
+        _leafCheck = GetLeafCheckKind(namedType);
 
         if (namedType.IsSharedValueType())
         {
@@ -252,6 +255,12 @@ public sealed class Selection : ISelection
     /// <see cref="TypeKind.List"/>.
     /// </summary>
     internal bool IsNonNullListElement => (_flags & Flags.NonNullListElement) == Flags.NonNullListElement;
+
+    /// <summary>
+    /// Gets the kind of JSON value that a source value must be to complete at a leaf position
+    /// of <see cref="NamedType"/>.
+    /// </summary>
+    internal LeafCheckKind LeafCheck => _leafCheck;
 
     /// <summary>
     /// Gets the selection set that contains this selection.
@@ -792,6 +801,70 @@ nextItem:
 
         word--;
         return (uint)word < (uint)wideFlags.Length && (wideFlags[word] & bit) != 0;
+    }
+
+    private static LeafCheckKind GetLeafCheckKind(ITypeDefinition namedType)
+    {
+        if (namedType is not FusionScalarTypeDefinition scalarType)
+        {
+            return LeafCheckKind.None;
+        }
+
+        if (scalarType.Name.Equals(SpecScalarNames.Int.Name, StringComparison.Ordinal))
+        {
+            return LeafCheckKind.Int32;
+        }
+
+        return scalarType.SerializationType switch
+        {
+            ScalarSerializationType.Int => LeafCheckKind.Integer,
+            ScalarSerializationType.Float => LeafCheckKind.Number,
+            ScalarSerializationType.String => LeafCheckKind.String,
+            ScalarSerializationType.Boolean => LeafCheckKind.Boolean,
+            ScalarSerializationType.String | ScalarSerializationType.Int => LeafCheckKind.StringOrInteger,
+            _ => LeafCheckKind.None
+        };
+    }
+
+    /// <summary>
+    /// Specifies the JSON values that are valid at a leaf position.
+    /// </summary>
+    internal enum LeafCheckKind : byte
+    {
+        /// <summary>
+        /// Every value is valid.
+        /// </summary>
+        None,
+
+        /// <summary>
+        /// A JSON string.
+        /// </summary>
+        String,
+
+        /// <summary>
+        /// A JSON <c>true</c> or <c>false</c>.
+        /// </summary>
+        Boolean,
+
+        /// <summary>
+        /// A JSON number.
+        /// </summary>
+        Number,
+
+        /// <summary>
+        /// A JSON number with an integral value.
+        /// </summary>
+        Integer,
+
+        /// <summary>
+        /// A JSON number with an integral value within the signed 32-bit range.
+        /// </summary>
+        Int32,
+
+        /// <summary>
+        /// A JSON string, or a JSON number with an integral value.
+        /// </summary>
+        StringOrInteger
     }
 
     [Flags]

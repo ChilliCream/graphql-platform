@@ -1762,7 +1762,6 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
 
     [Theory]
     [InlineData("{}")]
-    [InlineData("{\"__typename\":123}")]
     public void CreateRepresentationVariableValue_Should_SkipEntity_When_RuntimeTypeNameIsUnavailable(string data)
     {
         // arrange
@@ -1787,6 +1786,40 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
 
         // assert
         Assert.Equal(RepresentationValue.Empty, representation);
+    }
+
+    [Fact]
+    public void CreateRepresentationVariableValue_Should_EmitStructureWithNullLeaves_When_RuntimeTypeNameIsNotAString()
+    {
+        // arrange
+        var schema = ComposeConcreteBranchSchema();
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+        using var store = CreateLiveStore(
+            schema,
+            "{ entities { id data { __typename foo bar qux } } }",
+            "{\"data\":{\"entities\":[{\"id\":\"1\",\"data\":{\"__typename\":123}}]}}",
+            resultArena,
+            sourceArena);
+        var lookupField = ParseLookupField("{ entityById(input: $__fusion_1_input) { id } }");
+        var requirements = new[]
+        {
+            Requirement("__fusion_1_input", "{ foo: data.foo bar: data<Bar>.bar }")
+        };
+
+        // act
+        var representation = CreateRepresentation(
+            store, schema, SelectionPath.Root.AppendField("entities"), [], requirements, "Entity", lookupField);
+
+        // assert
+        Normalize(representation.Value).MatchInlineSnapshot(
+            """
+            {"representations":[{"__typename":"Entity","data":{"foo":null}}]}
+            """);
+        store.Errors!.Select(e => $"{e.Message} at {e.Path?.Print()}").MatchInlineSnapshots(
+            [
+                "The source schema returned a value that is not valid for the type 'String!'. at entities[0].data.__typename"
+            ]);
     }
 
     [Fact]
