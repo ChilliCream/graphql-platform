@@ -1,5 +1,3 @@
-using System.Text;
-using System.Text.Json;
 using HotChocolate.Execution;
 
 namespace HotChocolate.Fusion.Conformance.ContextNoFallback;
@@ -63,6 +61,145 @@ public sealed class ContextNoFallbackTests
         """
         {"data":{"root":{"leaf":{"id":"l0"},"flawedItems":[{"__typename":"Member","id":"m1","leaf":{"id":"l1"},"info":{"tag":"member-tag"}},{"__typename":"Member","id":"m4","leaf":{"id":"l4"},"info":{}},{"__typename":"Other","id":"o1","leaf":{"id":"l6"}}],"info":{"tag":"root-tag"}}}}
         """;
+
+    private const string NullIntermediateReply =
+        """
+        {"data":{"root":{"leaf":{"id":"l0"},"hollow":{"id":"m2","leaf":{"id":"l2"},"info":null},"info":{"tag":"root-tag"}}}}
+        """;
+
+    private const string WrittenInterfaceReply =
+        """
+        {"data":{"root":{"leaf":{"id":"l0"},"items":[{"__typename":"Member","id":"m1","leaf":{"id":"l1"},"info":{"tag":"member-tag"}},{"__typename":"Member","id":"m2","leaf":{"id":"l2"},"info":null},{"__typename":"Member","id":"m3","leaf":{"id":"l3"},"info":{"tag":null}},{"__typename":"Other","id":"o1","leaf":{"id":"l6"}}],"info":{"tag":"root-tag"}}}}
+        """;
+
+    [Fact]
+    public async Task NullIntermediate_Should_OmitTheArgument_When_ContextSelectionReachesNoValue()
+    {
+        // arrange
+        await using var gateway = await ComposeAsync(NullIntermediateReply);
+
+        // act
+        var result = await gateway.Executor.ExecuteAsync(
+            OperationRequestBuilder.New()
+                .SetDocument(
+                    """
+                    query NullIntermediate {
+                      root {
+                        leaf {
+                          id
+                          seen
+                        }
+                        hollow {
+                          id
+                          leaf {
+                            id
+                            seen
+                          }
+                        }
+                      }
+                    }
+                    """)
+                .Build(),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "root": {
+                  "leaf": {
+                    "id": "l0",
+                    "seen": "tag:root-tag"
+                  },
+                  "hollow": {
+                    "id": "m2",
+                    "leaf": {
+                      "id": "l2",
+                      "seen": "tag:absent"
+                    }
+                  }
+                }
+              }
+            }
+            """);
+    }
+
+    [Fact]
+    public async Task WrittenInterface_Should_OmitTheArgumentOnlyForTheRowWithoutValue_When_MembersSetTheirOwnContext()
+    {
+        // arrange
+        await using var gateway = await ComposeAsync(WrittenInterfaceReply);
+
+        // act
+        var result = await gateway.Executor.ExecuteAsync(
+            OperationRequestBuilder.New()
+                .SetDocument(
+                    """
+                    query WrittenInterface {
+                      root {
+                        leaf {
+                          id
+                          seen
+                        }
+                        items {
+                          id
+                          leaf {
+                            id
+                            seen
+                          }
+                        }
+                      }
+                    }
+                    """)
+                .Build(),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "root": {
+                  "leaf": {
+                    "id": "l0",
+                    "seen": "tag:root-tag"
+                  },
+                  "items": [
+                    {
+                      "id": "m1",
+                      "leaf": {
+                        "id": "l1",
+                        "seen": "tag:member-tag"
+                      }
+                    },
+                    {
+                      "id": "m2",
+                      "leaf": {
+                        "id": "l2",
+                        "seen": "tag:absent"
+                      }
+                    },
+                    {
+                      "id": "m3",
+                      "leaf": {
+                        "id": "l3",
+                        "seen": "tag:null"
+                      }
+                    },
+                    {
+                      "id": "o1",
+                      "leaf": {
+                        "id": "l6",
+                        "seen": "tag:root-tag"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+            """);
+    }
 
     [Fact]
     public async Task MissingField_Should_ReportErrorAtConsumer_When_ContextReplyLacksTheValue()
@@ -215,49 +352,6 @@ public sealed class ContextNoFallbackTests
                 "tree",
                 TreeSdl,
                 request => request.Query?.Contains("_entities", StringComparison.Ordinal) == true
-                    ? ScriptedReply.Json(AnswerEntities(request))
+                    ? ScriptedReply.Json(TagEntityReplies.Answer(request))
                     : ScriptedReply.Json(rootReply))));
-
-    // Answers every representations variable with the tag that the request sent for it.
-    private static string AnswerEntities(ScriptedRequest request)
-    {
-        const string representations = "representations";
-        using var stream = new MemoryStream();
-
-        using (var writer = new Utf8JsonWriter(stream))
-        {
-            writer.WriteStartObject();
-            writer.WriteStartObject("data");
-
-            foreach (var variable in request.Variables!.Value.EnumerateObject())
-            {
-                if (!variable.Name.EndsWith(representations, StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                var prefix = variable.Name[..^representations.Length];
-                var tag = request.Variables.Value.EnumerateObject()
-                    .Single(p => p.Name.StartsWith(prefix, StringComparison.Ordinal)
-                        && p.Name.EndsWith("_tag", StringComparison.Ordinal))
-                    .Value.GetString();
-
-                writer.WriteStartArray(prefix + "_entities");
-
-                foreach (var _ in variable.Value.EnumerateArray())
-                {
-                    writer.WriteStartObject();
-                    writer.WriteString("seen", "tag:" + tag);
-                    writer.WriteEndObject();
-                }
-
-                writer.WriteEndArray();
-            }
-
-            writer.WriteEndObject();
-            writer.WriteEndObject();
-        }
-
-        return Encoding.UTF8.GetString(stream.ToArray());
-    }
 }

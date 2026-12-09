@@ -289,13 +289,19 @@ internal sealed partial class FetchResultStore
     {
         foreach (var contextValue in contextValues)
         {
+            if (contextValue.Value.IsEmpty)
+            {
+                continue;
+            }
+
             _jsonWriter.WritePropertyName(contextValue.Name);
             contextValue.Value.WriteTo(_jsonWriter);
         }
     }
 
     /// <summary>
-    /// The value of a context variable that is sent next to the representations.
+    /// The value of a context variable that is sent next to the representations. An empty value
+    /// means the context selection reaches no value, so the variable is left out of the request.
     /// </summary>
     private readonly record struct ContextVariableValue(string Name, JsonSegment Value);
 
@@ -370,14 +376,14 @@ internal sealed partial class FetchResultStore
 
                 // A context path starts at the element that sets the context, so the entity
                 // only serves as the base of the requirement.
-                if (!ResultDataMapper.TryMap(
+                if (ResultDataMapper.Map(
                     element,
                     requirement.Map,
                     requirement.Type,
                     schema,
                     contextRoots,
                     requirement.InternalAlias,
-                    _jsonWriter))
+                    _jsonWriter) is ResultMapOutcome.Missing)
                 {
                     _writer.ResetTo(start);
                     return -1;
@@ -434,7 +440,9 @@ internal sealed partial class FetchResultStore
             {
                 values[i] = new ContextVariableValue(
                     _names[i],
-                    JsonSegment.Create(_writer.GetSequence(slices[i].Start, slices[i].Length)));
+                    slices[i].Length == 0
+                        ? JsonSegment.Empty
+                        : JsonSegment.Create(_writer.GetSequence(slices[i].Start, slices[i].Length)));
             }
 
             return values;
