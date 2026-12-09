@@ -35,9 +35,18 @@ internal sealed class PostgresDbContextOutbox(ICurrentDbContext currentContext)
             _jsonWriter.Flush();
             var reader = new Utf8JsonReader(_arrayWriter.WrittenMemory.Span);
             document = JsonDocument.ParseValue(ref reader);
-            var entry = Add(
-                context,
-                new OutboxMessage(OutboxMessageIdGenerator.Next(), document, _timeProvider.GetUtcNow().UtcDateTime));
+            var message = new OutboxMessage(
+                OutboxMessageIdGenerator.Next(),
+                document,
+                _timeProvider.GetUtcNow().UtcDateTime);
+            var state = context.GetService<DbContextOutboxState>();
+
+            if (state.IsSaving)
+            {
+                message.TransactionId = state.GetSaveTransactionId(context, message.Id);
+            }
+
+            var entry = Add(context, message);
             (_documents ??= []).Add(document);
             document = null;
 

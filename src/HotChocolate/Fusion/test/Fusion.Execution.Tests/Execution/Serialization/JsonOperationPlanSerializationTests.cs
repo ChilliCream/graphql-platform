@@ -1835,6 +1835,191 @@ public class JsonOperationPlanSerializationTests : FusionTestBase
     }
 
     [Fact]
+    public void Parse_Should_RestoreRepresentationsVariableName_When_OperationUsesRepresentations()
+    {
+        // arrange
+        var compositeSchema = ComposeApolloSchema(
+            """
+            schema @link(url: "https://specs.apollo.dev/federation/v2.6", import: ["@key"]) {
+              query: Query
+            }
+
+            type Product @key(fields: "id") {
+              id: ID!
+            }
+
+            type Query {
+              products: [Product!]
+              _service: _Service!
+              _entities(representations: [_Any!]!): [_Entity]!
+            }
+
+            type _Service { sdl: String! }
+
+            union _Entity = Product
+
+            scalar FieldSet
+            scalar _Any
+
+            directive @key(fields: FieldSet! resolvable: Boolean = true)
+              repeatable on OBJECT | INTERFACE
+            directive @link(url: String! import: [String!]) repeatable on SCHEMA
+            """,
+            """
+            schema @link(url: "https://specs.apollo.dev/federation/v2.6", import: ["@key"]) {
+              query: Query
+            }
+
+            type Product @key(fields: "id") {
+              id: ID!
+              label(prefix: String): String
+            }
+
+            type Query {
+              _service: _Service!
+              _entities(representations: [_Any!]!): [_Entity]!
+            }
+
+            type _Service { sdl: String! }
+
+            union _Entity = Product
+
+            scalar FieldSet
+            scalar _Any
+
+            directive @key(fields: FieldSet! resolvable: Boolean = true)
+              repeatable on OBJECT | INTERFACE
+            directive @link(url: String! import: [String!]) repeatable on SCHEMA
+            """);
+        var originalPlan = PlanOperation(
+            compositeSchema,
+            """
+            query($representations: String) {
+                products {
+                    label(prefix: $representations)
+                }
+            }
+            """);
+
+        using var buffer = new PooledArrayWriter();
+        var formatter = new JsonOperationPlanFormatter(s_indentedOptions);
+        formatter.Format(buffer, originalPlan);
+
+        var compiler = new OperationCompiler(
+            compositeSchema,
+            ObjectPool.Create<OrderedDictionary<string, List<FieldSelectionNode>>>());
+        var parser = new JsonOperationPlanParser(compiler, TestPolicyResolver.Create());
+
+        // act
+        var parsedPlan = parser.Parse(buffer.WrittenMemory);
+
+        // assert
+        var parsedNode = Assert.Single(parsedPlan.AllNodes.OfType<ApolloOperationExecutionNode>());
+        Assert.Equal("representations_1", parsedNode.Lookup.RepresentationsVariableName);
+    }
+
+    [Fact]
+    public void Parse_Should_RestoreRepresentationsVariableNames_When_LookupsAreBatched()
+    {
+        // arrange
+        var compositeSchema = ComposeApolloSchema(
+            """
+            schema @link(url: "https://specs.apollo.dev/federation/v2.6", import: ["@key"]) {
+              query: Query
+            }
+
+            type Product @key(fields: "id") {
+              id: ID!
+            }
+
+            type Brand @key(fields: "id") {
+              id: ID!
+            }
+
+            type Query {
+              products: [Product!]
+              brands: [Brand!]
+              _service: _Service!
+              _entities(representations: [_Any!]!): [_Entity]!
+            }
+
+            type _Service { sdl: String! }
+
+            union _Entity = Product | Brand
+
+            scalar FieldSet
+            scalar _Any
+
+            directive @key(fields: FieldSet! resolvable: Boolean = true)
+              repeatable on OBJECT | INTERFACE
+            directive @link(url: String! import: [String!]) repeatable on SCHEMA
+            """,
+            """
+            schema @link(url: "https://specs.apollo.dev/federation/v2.6", import: ["@key"]) {
+              query: Query
+            }
+
+            type Product @key(fields: "id") {
+              id: ID!
+              label(prefix: String): String
+            }
+
+            type Brand @key(fields: "id") {
+              id: ID!
+              name: String
+            }
+
+            type Query {
+              _service: _Service!
+              _entities(representations: [_Any!]!): [_Entity]!
+            }
+
+            type _Service { sdl: String! }
+
+            union _Entity = Product | Brand
+
+            scalar FieldSet
+            scalar _Any
+
+            directive @key(fields: FieldSet! resolvable: Boolean = true)
+              repeatable on OBJECT | INTERFACE
+            directive @link(url: String! import: [String!]) repeatable on SCHEMA
+            """);
+        var originalPlan = PlanOperation(
+            compositeSchema,
+            """
+            query($representations: String) {
+                products {
+                    label(prefix: $representations)
+                }
+                brands {
+                    name
+                }
+            }
+            """);
+
+        using var buffer = new PooledArrayWriter();
+        var formatter = new JsonOperationPlanFormatter(s_indentedOptions);
+        formatter.Format(buffer, originalPlan);
+
+        var compiler = new OperationCompiler(
+            compositeSchema,
+            ObjectPool.Create<OrderedDictionary<string, List<FieldSelectionNode>>>());
+        var parser = new JsonOperationPlanParser(compiler, TestPolicyResolver.Create());
+
+        // act
+        var parsedPlan = parser.Parse(buffer.WrittenMemory);
+
+        // assert
+        var parsedNode = Assert.Single(
+            parsedPlan.AllNodes.OfType<ApolloOperationBatchExecutionNode>());
+        Assert.Collection(
+            parsedNode.Lookups.ToArray(),
+            lookup => Assert.Equal("representations", lookup.RepresentationsVariableName),
+            lookup => Assert.Equal("representations_1", lookup.RepresentationsVariableName));
+    }
+
+    [Fact]
     public void Format_Should_WriteEntitiesOperationMetadata_When_PlanHasApolloLookup()
     {
         // arrange
