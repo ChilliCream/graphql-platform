@@ -373,4 +373,10 @@ internal static class ThrowHelper
             ErrorBuilder.New()
                 .SetMessage("The operation exceeds the maximum allowed number of selections and selection sets.")
                 .Build());
+
+    public static AggregateException EventStreamSubscriptionDisposalFailed(
+        IEnumerable<Exception> exceptions)
+        => new(
+            FusionExecutionResources.EventStreamExecutionNode_SubscriptionDisposalFailed,
+            exceptions);
 }
