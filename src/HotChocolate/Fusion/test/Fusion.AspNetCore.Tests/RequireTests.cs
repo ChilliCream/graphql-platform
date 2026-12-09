@@ -874,6 +874,60 @@ public class RequireTests : FusionTestBase
             });
     }
 
+    [Fact]
+    public async Task Require_Should_ForwardClientVariable_When_VariableNameMatchesRequirement()
+    {
+        // arrange
+        using var server1 = CreateSourceSchema(
+            "titles",
+            b => b.AddQueryType<BookTitles.Query>());
+
+        using var server2 = CreateSourceSchema(
+            "labels",
+            b => b.AddQueryType<BookLabels.Query>());
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("titles", server1),
+            ("labels", server2)
+        ]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            query($__fusion_2_title: String!) {
+              bookById(id: 1) {
+                titleAndId
+                label(prefix: $__fusion_2_title)
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?> { ["__fusion_2_title"] = "Book" });
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await AssertAndMatchSnapshotAsync(
+            gateway,
+            request,
+            result,
+            results =>
+            {
+                var response = Assert.Single(results);
+                Assert.Equal(JsonValueKind.Undefined, response.Errors.ValueKind);
+                Assert.Equal(
+                    """
+                    {"bookById":{"titleAndId":"Dune (1)","label":"Book 1"}}
+                    """,
+                    response.Data.GetRawText());
+            });
+    }
+
     private static class NullableLeafFieldRequirement
     {
         public class Query
@@ -1255,6 +1309,34 @@ public class RequireTests : FusionTestBase
             public int Id { get; set; }
 
             public double GetDiscountedPrice() => Id * 5;
+        }
+    }
+
+    public static class BookTitles
+    {
+        public class Query
+        {
+            [Lookup]
+            public Book? GetBookById(int id) => new(id, "Dune");
+        }
+
+        public record Book(int Id, string Title);
+    }
+
+    public static class BookLabels
+    {
+        public class Query
+        {
+            [Lookup]
+            [Internal]
+            public Book? GetBookById(int id) => new(id);
+        }
+
+        public record Book(int Id)
+        {
+            public string GetTitleAndId([Require("title")] string title) => $"{title} ({Id})";
+
+            public string GetLabel(string prefix) => $"{prefix} {Id}";
         }
     }
 }

@@ -11,8 +11,10 @@ namespace HotChocolate.Fusion.Conformance;
 /// </summary>
 internal static class ScriptedSubgraph
 {
+    private const string SdlProbe = "{ _service { sdl } }";
+
     /// <summary>
-    /// Starts a source named <paramref name="name"/> that answers an <c>_service</c> request
+    /// Starts a source named <paramref name="name"/> that answers the SDL probe
     /// with <paramref name="sdl"/> and every other request with the result of
     /// <paramref name="reply"/>, written unchanged.
     /// </summary>
@@ -36,7 +38,7 @@ internal static class ScriptedSubgraph
             using var reader = new StreamReader(context.Request.Body, Encoding.UTF8);
             var request = ScriptedRequest.Parse(await reader.ReadToEndAsync());
 
-            var scripted = request.Query?.Contains("_service", StringComparison.Ordinal) == true
+            var scripted = string.Equals(request.Query, SdlProbe, StringComparison.Ordinal)
                 ? sdlReply
                 : reply(request);
 

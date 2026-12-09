@@ -14,10 +14,7 @@ response:
       },
       "errors": [
         {
-          "message": "A global error"
-        },
-        {
-          "message": "Unexpected Execution Error",
+          "message": "A global error",
           "path": [
             "productById"
           ]

@@ -17,6 +17,10 @@ response:
       "errors": [
         {
           "message": "Cannot accept null for non-nullable input.",
+          "path": [
+            "productById",
+            "fieldB"
+          ],
           "extensions": {
             "code": "HC0018",
             "inputPath": [
@@ -25,13 +29,6 @@ response:
             ],
             "coordinate": "ProductKeyInput.sku"
           }
-        },
-        {
-          "message": "Unexpected Execution Error",
-          "path": [
-            "productById",
-            "fieldB"
-          ]
         }
       ]
     }
