@@ -776,6 +776,293 @@ public class RequirementTests : FusionTestBase
             """);
     }
 
+    [Fact]
+    public void Plan_Should_SkipRequirementNumbers_When_OperationVariablesUseThem()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query {
+              books: [Book]
+            }
+
+            type Book @key(fields: "id") {
+              id: String!
+              title: String!
+            }
+            """,
+            """
+            type Query {
+              bookById(id: String!): Book @lookup @internal
+            }
+
+            type Book {
+              id: String!
+              titleAndId(title: String @require(field: "title")): String!
+              label(prefix: String): String!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query($__fusion_2_title: String) {
+              books {
+                titleAndId
+                label(prefix: $__fusion_2_title)
+              }
+            }
+            """);
+
+        // assert
+        MatchInline(
+            plan,
+            """
+            id: 57673ac4310044991d4f0c457747d873a23416a38e70a83ba18a8ede2b9406c2
+            operation:
+              - document: |
+                  query($__fusion_2_title: String) {
+                    books {
+                      titleAndId
+                      label(prefix: $__fusion_2_title)
+                      id @fusion__requirement
+                      title @fusion__requirement
+                    }
+                  }
+                kind: Query
+                id: "123456789101112"
+                hash: "123456789101112"
+                shortHash: "123456789101112"
+            searchSpace: 1
+            expandedNodes: 2
+            nodes:
+              - id: 1
+                type: Operation
+                schema: a
+                operation:
+                  name: Op_123456789101112_1
+                  kind: Query
+                  document: |
+                    query Op_123456789101112_1 {
+                      books {
+                        id
+                        title
+                      }
+                    }
+                  hash: 223fc4de5d768e61109f2333454df932424931949c7337920eabb346b8b03383
+                  shortHash: 223fc4de
+                  xxHash: 9694316161429950845
+                resultSelectionSet: >-
+                  { books }
+              - id: 2
+                type: Operation
+                schema: b
+                operation:
+                  name: Op_123456789101112_2
+                  kind: Query
+                  document: |
+                    query Op_123456789101112_2(
+                      $__fusion_2_title: String
+                      $__fusion_1_id: String!
+                      $__fusion_3_title: String
+                    ) {
+                      bookById(id: $__fusion_1_id) {
+                        label(prefix: $__fusion_2_title)
+                        titleAndId(title: $__fusion_3_title)
+                      }
+                    }
+                  hash: 7e72167228bfdb2794f6ff5f820c2318283aa0954c3be61fb795d6352f3b81bc
+                  shortHash: "7e721672"
+                  xxHash: 8331954106823028085
+                lookupTypeName: Book
+                resultSelectionSet: >-
+                  { label titleAndId }
+                source: $.bookById
+                target: $.books
+                requirements:
+                  - name: __fusion_1_id
+                    type: String!
+                    path: $.books
+                    selectionMap: >-
+                      id
+                  - name: __fusion_3_title
+                    type: String
+                    path: $.books
+                    selectionMap: >-
+                      title
+                forwardedVariables:
+                  - __fusion_2_title
+                dependencies:
+                  - id: 1
+            """);
+    }
+
+    [Fact]
+    public void Plan_Should_SkipRequirementNumbers_When_ObjectValueOfScalarArgumentUsesThem()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query {
+              books: [Book]
+            }
+
+            type Book @key(fields: "id") {
+              id: String!
+              title: String!
+            }
+            """,
+            """
+            type Query {
+              bookById(id: String!): Book @lookup @internal
+            }
+
+            type Book {
+              id: String!
+              titleAndId(title: String @require(field: "title")): String!
+              label(options: JSON): String!
+            }
+
+            scalar JSON
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              books {
+                titleAndId
+                label(options: { prefix: $__fusion_2_title })
+              }
+            }
+            """);
+
+        // assert
+        MatchInline(
+            plan,
+            """
+            id: 67406d193eed54e15007fa079f87af70b81a435f0fad35fb97c0e03468ec56dc
+            operation:
+              - document: |
+                  {
+                    books {
+                      titleAndId
+                      label(options: { prefix: $__fusion_2_title })
+                      id @fusion__requirement
+                      title @fusion__requirement
+                    }
+                  }
+                kind: Query
+                id: "123456789101112"
+                hash: "123456789101112"
+                shortHash: "123456789101112"
+            searchSpace: 1
+            expandedNodes: 2
+            nodes:
+              - id: 1
+                type: Operation
+                schema: a
+                operation:
+                  name: Op_123456789101112_1
+                  kind: Query
+                  document: |
+                    query Op_123456789101112_1 {
+                      books {
+                        id
+                        title
+                      }
+                    }
+                  hash: 223fc4de5d768e61109f2333454df932424931949c7337920eabb346b8b03383
+                  shortHash: 223fc4de
+                  xxHash: 9694316161429950845
+                resultSelectionSet: >-
+                  { books }
+              - id: 2
+                type: Operation
+                schema: b
+                operation:
+                  name: Op_123456789101112_2
+                  kind: Query
+                  document: |
+                    query Op_123456789101112_2($__fusion_1_id: String!, $__fusion_3_title: String) {
+                      bookById(id: $__fusion_1_id) {
+                        label(options: { prefix: $__fusion_2_title })
+                        titleAndId(title: $__fusion_3_title)
+                      }
+                    }
+                  hash: 9d516b8dc2edd4d010ebb586cf6723abb123521310f0a4c179fb2854305d0a4e
+                  shortHash: 9d516b8d
+                  xxHash: 9110425213508978364
+                lookupTypeName: Book
+                resultSelectionSet: >-
+                  { label titleAndId }
+                source: $.bookById
+                target: $.books
+                requirements:
+                  - name: __fusion_1_id
+                    type: String!
+                    path: $.books
+                    selectionMap: >-
+                      id
+                  - name: __fusion_3_title
+                    type: String
+                    path: $.books
+                    selectionMap: >-
+                      title
+                dependencies:
+                  - id: 1
+            """);
+    }
+
+    [Fact]
+    public void Plan_Should_SkipRequirementNumbers_When_DeferredSelectionUsesThem()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query {
+              books: [Book]
+            }
+
+            type Book @key(fields: "id") {
+              id: String!
+              title: String!
+            }
+            """,
+            """
+            type Query {
+              bookById(id: String!): Book @lookup @internal
+            }
+
+            type Book {
+              id: String!
+              label(prefix: String): String!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query($__fusion_1_id: String) {
+              books {
+                title
+                ... @defer {
+                  label(prefix: $__fusion_1_id)
+                }
+              }
+            }
+            """);
+
+        // assert
+        var incrementalPlan = Assert.Single(plan.IncrementalPlans);
+        var node = Assert.Single(incrementalPlan.AllNodes.OfType<OperationExecutionNode>());
+        var requirement = Assert.Single(node.Requirements.ToArray());
+        Assert.Equal("__fusion_2_id", requirement.Key);
+    }
+
     private static string DescribeRequirements(OperationPlan plan)
     {
         var lines = new List<string>();

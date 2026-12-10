@@ -120,6 +120,7 @@ public sealed class ApolloOperationBatchExecutionNodeTests : FusionTestBase
                 plannedBatch.Lookups[i].Operation,
                 plannedBatch.Lookups[i].OperationDocument,
                 plannedBatch.Lookups[i].EntityTypeName,
+                plannedBatch.Lookups[i].RepresentationsVariableName,
                 RepresentationShape: default);
         }
 
