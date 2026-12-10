@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Text.RegularExpressions;
 using HotChocolate.Types.Analyzers.Models;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 
 namespace HotChocolate.Types.Analyzers.Helpers;
 
@@ -74,38 +75,6 @@ internal static class GeneratorUtils
             return "default";
         }
 
-        if (type.SpecialType == SpecialType.System_String)
-        {
-            return $"\"{defaultValue}\"";
-        }
-
-        if (type.SpecialType == SpecialType.System_Char)
-        {
-            return $"'{defaultValue}'";
-        }
-
-        if (type.SpecialType == SpecialType.System_Boolean)
-        {
-            return defaultValue.ToString().ToLower();
-        }
-
-        if (type.SpecialType == SpecialType.System_Double
-            || type.SpecialType == SpecialType.System_Single)
-        {
-            return $"{defaultValue}d";
-        }
-
-        if (type.SpecialType == SpecialType.System_Decimal)
-        {
-            return $"{defaultValue}m";
-        }
-
-        if (type.SpecialType == SpecialType.System_Int64
-            || type.SpecialType == SpecialType.System_UInt64)
-        {
-            return $"{defaultValue}L";
-        }
-
         if (type is INamedTypeSymbol namedTypeSymbol)
         {
             if (type.TypeKind == TypeKind.Enum)
@@ -123,7 +92,7 @@ internal static class GeneratorUtils
                 }
 
                 // Fallback to integer value if no matching member found
-                return defaultValue.ToString();
+                return FormatLiteral(defaultValue);
             }
 
             if (type.IsNullableValueType())
@@ -132,7 +101,23 @@ internal static class GeneratorUtils
             }
         }
 
-        return defaultValue.ToString();
+        return FormatLiteral(defaultValue);
+    }
+
+    private static string FormatLiteral(object value)
+    {
+        var literal = SymbolDisplay.FormatPrimitive(value, quoteStrings: true, useHexadecimalNumbers: false);
+
+        return value switch
+        {
+            double => literal + "d",
+            float => literal + "f",
+            decimal => literal + "m",
+            long => literal + "L",
+            ulong => literal + "UL",
+            uint => literal + "U",
+            _ => literal
+        };
     }
 
     public static string SanitizeIdentifier(string input)
