@@ -1926,6 +1926,62 @@ public sealed class SchemaComposerTests
             """);
     }
 
+    [Fact]
+    public void Compose_Should_NameTheSourceSchema_When_EventStreamMessageOfAbstractTypeLacksTypeName()
+    {
+        // arrange
+        var log = new CompositionLog();
+        var composer = new SchemaComposer(
+            [
+                new SourceSchemaText(
+                    "Publishing",
+                    // lang=graphql
+                    """
+                    type Query {
+                        articleById(id: ID!): Article @lookup
+                    }
+
+                    type Subscription {
+                        onContentPublished: Content
+                            @eventStream(message: "{ ... on Article { id } ... on Video { id } }")
+                    }
+
+                    interface Content {
+                        id: ID!
+                    }
+
+                    type Article implements Content @key(fields: "id") {
+                        id: ID!
+                        title: String!
+                    }
+
+                    type Video implements Content @key(fields: "id") {
+                        id: ID!
+                        url: String!
+                    }
+                    """)
+            ],
+            new SchemaComposerOptions(),
+            log);
+
+        // act
+        var result = composer.Compose();
+
+        // assert
+        Assert.True(result.IsFailure);
+        Assert.Equal(
+            [
+                "EVENT_STREAM_MESSAGE_ABSTRACT_TYPE_REQUIRES_TYPENAME: "
+                + "The @eventStream directive on field 'Subscription.onContentPublished' "
+                + "in schema 'Publishing' selects an abstract type but its message does not "
+                + "include '__typename' at that level, which is required to resolve the "
+                + "concrete type at runtime. [Publishing]"
+            ],
+            log
+                .Where(e => e.Code == LogEntryCodes.EventStreamMessageAbstractTypeRequiresTypeName)
+                .Select(e => $"{e.Code}: {e.Message} [{e.Schema?.Name}]"));
+    }
+
     private static string PrintClientDirectivesAndTypes(
         MutableSchemaDefinition schema,
         params string[] typeNames)
