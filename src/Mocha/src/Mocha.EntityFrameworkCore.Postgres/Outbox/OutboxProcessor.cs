@@ -432,7 +432,8 @@ public sealed class PostgresOutboxProcessor
         private readonly CancellationTokenSource _drainCts;
         private readonly Action _onClaimed;
         private readonly object _sync = new();
-        private readonly List<Task> _drainers = [];
+        private readonly TaskCompletionSource _stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private ExceptionDispatchInfo? _error;
         private int _running;
         private bool _isCompleted;
         private TimeSpan? _nextPollingInterval;
@@ -452,39 +453,19 @@ public sealed class PostgresOutboxProcessor
         /// </summary>
         public async Task<TimeSpan?> RunAsync()
         {
-            TryStartDrainer(true);
-
-            ExceptionDispatchInfo? error = null;
-            var observed = 0;
-
-            while (true)
+            if (TryStartDrainer(true))
             {
-                Task[] drainers;
-
+                await _stopped.Task;
+            }
+            else
+            {
                 lock (_sync)
                 {
-                    drainers = [.. _drainers];
-
-                    if (drainers.Length == observed)
-                    {
-                        _isCompleted = true;
-                        break;
-                    }
+                    _isCompleted = true;
                 }
-
-                try
-                {
-                    await Task.WhenAll(drainers);
-                }
-                catch (Exception ex)
-                {
-                    error ??= ExceptionDispatchInfo.Capture(ex);
-                }
-
-                observed = drainers.Length;
             }
 
-            error?.Throw();
+            _error?.Throw();
             _cancellationToken.ThrowIfCancellationRequested();
 
             return _nextPollingInterval;
@@ -513,7 +494,7 @@ public sealed class PostgresOutboxProcessor
                 }
 
                 _running++;
-                _drainers.Add(Task.Run(() => RunDrainerAsync(isFirst), CancellationToken.None));
+                _ = Task.Run(() => RunDrainerAsync(isFirst), CancellationToken.None);
 
                 return true;
             }
@@ -544,16 +525,24 @@ public sealed class PostgresOutboxProcessor
             {
                 // Another drainer failed and stopped this one.
             }
-            catch
+            catch (Exception ex)
             {
+                lock (_sync)
+                {
+                    _error ??= ExceptionDispatchInfo.Capture(ex);
+                }
+
                 _drainCts.TryCancel();
-                throw;
             }
             finally
             {
                 lock (_sync)
                 {
-                    _running--;
+                    if (--_running == 0)
+                    {
+                        _isCompleted = true;
+                        _stopped.TrySetResult();
+                    }
                 }
             }
         }
