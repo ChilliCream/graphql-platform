@@ -57,7 +57,19 @@ type Product @key(fields: "id") {
 
 # Field served by the requiring source schema
 
-The source schema that declares `@require` must not serve a field that the map selects at its first level. A source schema serves a field when it defines the field without `@external`. Here Products and Shipping both define `weight` with `@shareable`, and Shipping selects it, so composition reports the same message for the argument:
+The source schema that declares `@require` must not serve a field that the map selects at its first level. A source schema serves a field when it defines the field without `@external`. Here Products and Shipping both define `weight` and mark it `@shareable`, and Shipping selects it, so composition reports the same message for the argument:
+
+```graphql
+# Source schema: Products
+type Query {
+  productById(id: ID!): Product @lookup
+}
+
+type Product @key(fields: "id") {
+  id: ID!
+  weight: Float @shareable
+}
+```
 
 ```graphql
 # Source schema: Shipping

@@ -30,7 +30,7 @@ The @context directive on type 'User' in schema 'Accounts' has the invalid name 
 
 # Fix
 
-Rename the context to a name of letters and digits, here `userContext`. Change the context paths of the `@require` directives that read the context to the new name.
+Rename the context to a name of letters and digits, here `userContext`. A `@require` directive that reads the context through a context path must use the new name as well.
 
 ```graphql
 # Source schema: Accounts
