@@ -349,7 +349,8 @@ internal sealed class JsonLinesReader(
     }
 }
 #else
-internal class JsonLinesReader(HttpResponseMessage message) : IAsyncEnumerable<OperationResult>
+internal class JsonLinesReader(HttpResponseMessage message, TimeSpan readTimeout)
+    : IAsyncEnumerable<OperationResult>
 {
     private static readonly StreamPipeReaderOptions s_options = new(
         pool: MemoryPool<byte>.Shared,
@@ -361,7 +362,10 @@ internal class JsonLinesReader(HttpResponseMessage message) : IAsyncEnumerable<O
     public async IAsyncEnumerator<OperationResult> GetAsyncEnumerator(
         CancellationToken cancellationToken = default)
     {
-        await using var stream = await message.Content.ReadAsStreamAsync(cancellationToken);
+        var responseStream = await message.Content.ReadAsStreamAsync(cancellationToken);
+        await using var stream = readTimeout == Timeout.InfiniteTimeSpan
+            ? responseStream
+            : new ReadTimeoutStream(responseStream, readTimeout);
         var reader = PipeReader.Create(stream, s_options);
 
         try

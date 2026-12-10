@@ -2180,6 +2180,94 @@ public class GraphQLHttpClientTests : ServerTestBase
         Assert.Equal(description, serializedDescription);
     }
 
+    [Theory]
+    [InlineData("text/event-stream", ":\n\n")]
+    [InlineData("application/jsonl", " \n")]
+    public async Task ReadAsResultStream_Should_ThrowTimeoutException_When_StreamGoesSilent(
+        string contentType,
+        string keepAlive)
+    {
+        // arrange
+        var handler = new MockHttpMessageHandler(new ScriptedStream([keepAlive]), contentType);
+        using var client = new DefaultGraphQLHttpClient(new HttpClient(handler));
+
+        var operationRequest = new OperationRequest("{ number }");
+        var request = new GraphQLHttpRequest(operationRequest, new Uri("http://localhost:5000/graphql"));
+        using var result = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        // act
+        var exception = await Assert.ThrowsAsync<TimeoutException>(
+            async () =>
+            {
+                await foreach (var _ in result.ReadAsResultStreamAsync(TimeSpan.FromMilliseconds(500))
+                    .WithCancellation(TestContext.Current.CancellationToken))
+                {
+                }
+            });
+
+        // assert
+        Assert.Equal(
+            "No data (including keep-alive messages) was received on the response stream "
+            + "within the configured read timeout of 0.5 seconds.",
+            exception.Message);
+    }
+
+    [Theory]
+    [InlineData("text/event-stream", ":\n\n", "event: next\ndata: {\"data\":{\"number\":1}}\n\n")]
+    [InlineData("application/jsonl", " \n", "{\"data\":{\"number\":1}}\n")]
+    public async Task ReadAsResultStream_Should_ReturnResult_When_KeepAlivesArriveWithinReadTimeout(
+        string contentType,
+        string keepAlive,
+        string payload)
+    {
+        // arrange
+        // the keep-alives span three read timeout windows before the result arrives
+        var body = new ScriptedStream(
+            Enumerable.Repeat(keepAlive, 15).Append(payload),
+            TimeSpan.FromMilliseconds(100),
+            stallAtEnd: false);
+        var handler = new MockHttpMessageHandler(body, contentType);
+        using var client = new DefaultGraphQLHttpClient(new HttpClient(handler));
+
+        var operationRequest = new OperationRequest("{ number }");
+        var request = new GraphQLHttpRequest(operationRequest, new Uri("http://localhost:5000/graphql"));
+        using var result = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        // act
+        var numbers = new List<int>();
+
+        await foreach (var document in result.ReadAsResultStreamAsync(TimeSpan.FromMilliseconds(500))
+            .WithCancellation(TestContext.Current.CancellationToken))
+        {
+            numbers.Add(document.Data.GetProperty("number").GetInt32());
+        }
+
+        // assert
+        Assert.Equal([1], numbers);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-5)]
+    public async Task ReadAsResultStream_Should_ThrowArgumentOutOfRangeException_When_ReadTimeoutIsInvalid(
+        int milliseconds)
+    {
+        // arrange
+        var handler = new MockHttpMessageHandler(new ScriptedStream([]), "text/event-stream");
+        using var client = new DefaultGraphQLHttpClient(new HttpClient(handler));
+
+        var operationRequest = new OperationRequest("{ number }");
+        var request = new GraphQLHttpRequest(operationRequest, new Uri("http://localhost:5000/graphql"));
+        using var result = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        // act
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(
+            () => result.ReadAsResultStreamAsync(TimeSpan.FromMilliseconds(milliseconds)));
+
+        // assert
+        Assert.Equal("readTimeout", exception.ParamName);
+    }
+
     private class MockHttpMessageHandler(Stream responseStream, string contentType) : HttpMessageHandler
     {
         public MockHttpMessageHandler(string responseContent, string contentType)
@@ -2329,5 +2417,91 @@ public class GraphQLHttpClientTests : ServerTestBase
                     "application/json")
             };
         }
+    }
+
+    /// <summary>
+    /// Returns each chunk in its own read after the given delay, then ends or stalls until the read is canceled.
+    /// </summary>
+    private sealed class ScriptedStream(
+        IEnumerable<string> chunks,
+        TimeSpan delay = default,
+        bool stallAtEnd = true)
+        : Stream
+    {
+        private readonly Queue<byte[]> _chunks = new(chunks.Select(Encoding.UTF8.GetBytes));
+        private byte[]? _current;
+        private int _offset;
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override async ValueTask<int> ReadAsync(
+            Memory<byte> buffer,
+            CancellationToken cancellationToken = default)
+        {
+            if (_current is null)
+            {
+                if (!_chunks.TryDequeue(out _current))
+                {
+                    if (stallAtEnd)
+                    {
+                        await Task.Delay(Timeout.Infinite, cancellationToken);
+                    }
+
+                    return 0;
+                }
+
+                _offset = 0;
+
+                if (delay > TimeSpan.Zero)
+                {
+                    await Task.Delay(delay, cancellationToken);
+                }
+            }
+
+            if (buffer.Length == 0)
+            {
+                return 0;
+            }
+
+            var length = Math.Min(buffer.Length, _current.Length - _offset);
+            _current.AsMemory(_offset, length).CopyTo(buffer);
+            _offset += length;
+
+            if (_offset == _current.Length)
+            {
+                _current = null;
+            }
+
+            return length;
+        }
+
+        public override Task<int> ReadAsync(
+            byte[] buffer,
+            int offset,
+            int count,
+            CancellationToken cancellationToken)
+            => ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override void Flush() => throw new NotSupportedException();
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 }
