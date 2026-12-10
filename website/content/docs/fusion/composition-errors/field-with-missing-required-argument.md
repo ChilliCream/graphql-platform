@@ -41,7 +41,7 @@ The argument 'Product.price(currency:)' must be defined as required in schema 'P
 
 # Fix
 
-Define the required argument `currency` on `Product.price` in the Pricing source schema. If the Catalog source schema declares the argument as the nullable `String` instead, composition succeeds, removes the argument from the composite schema, and reports the warning `FIELD_ARGUMENT_NOT_SHARED`.
+Define the required argument `currency` on `Product.price` in the Pricing source schema. If the Catalog source schema declares the argument as the nullable `String` instead, composition succeeds, removes the argument from the composite schema, and reports the warning [`FIELD_ARGUMENT_NOT_SHARED`](./field-argument-not-shared.md).
 
 ```graphql
 # Source schema: Pricing

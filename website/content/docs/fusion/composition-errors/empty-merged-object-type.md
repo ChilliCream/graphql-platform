@@ -60,7 +60,7 @@ type Author {
 
 # Types that every source schema marks as internal
 
-When every source schema marks an object type with `@internal` and a field that is not internal returns it, the composed schema holds an empty placeholder for the type, and composition reports this code next to `REFERENCE_TO_INTERNAL_TYPE`. Fix it as described for `REFERENCE_TO_INTERNAL_TYPE`.
+When every source schema marks an object type with `@internal` and a field that is not internal returns it, the composed schema holds an empty placeholder for the type, and composition reports this code next to [`REFERENCE_TO_INTERNAL_TYPE`](./reference-to-internal-type.md). Fix it as described for [`REFERENCE_TO_INTERNAL_TYPE`](./reference-to-internal-type.md).
 
 # See also
 

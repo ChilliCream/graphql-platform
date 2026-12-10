@@ -46,7 +46,7 @@ The @interfaceObject stand-in 'Media' in schema 'Reviews' must declare at least 
 
 # Fix
 
-Add `@key(fields: "id")` to the stand-in, a key that the interface declares. A stand-in that contributes fields such as `reviews` also needs a lookup that returns it, so add the internal lookup `mediaByKey`. With only the key, composition reports `UNSATISFIABLE_QUERY_PATH`. Adding only the lookup is enough for this rule as well: composition infers the key `id` from its argument, and reports nothing.
+Add `@key(fields: "id")` to the stand-in, a key that the interface declares. A stand-in that contributes fields such as `reviews` also needs a lookup that returns it, so add the internal lookup `mediaByKey`. With only the key, composition reports [`UNSATISFIABLE_QUERY_PATH`](./unsatisfiable-query-path.md). Adding only the lookup is enough for this rule as well: composition infers the key `id` from its argument, and reports nothing.
 
 ```graphql
 # Source schema: Reviews

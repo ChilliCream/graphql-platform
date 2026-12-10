@@ -48,7 +48,7 @@ The @interfaceObject type 'Media' in schema 'Reviews' cannot be annotated with @
 
 # Fix
 
-Move the directives from the type onto its fields, here `reviews`. A directive on a field of the stand-in expands onto the matching field of every implementing type. When the Catalog source schema defines an implementing type such as `Book`, composition reports the warning `POLICY_INHERITED` for `Book.reviews`.
+Move the directives from the type onto its fields, here `reviews`. A directive on a field of the stand-in expands onto the matching field of every implementing type. When the Catalog source schema defines an implementing type such as `Book`, composition reports the warning [`POLICY_INHERITED`](./policy-inherited.md) for `Book.reviews`.
 
 ```graphql
 # Source schema: Reviews

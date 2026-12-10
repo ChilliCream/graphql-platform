@@ -54,7 +54,7 @@ Composition reports:
 The external field 'Product.name' in schema 'Reviews' is not referenced by a @provides directive in the schema.
 ```
 
-Composition also reports `PROVIDES_FIELDS_MISSING_EXTERNAL` for `Item.name`, which the same selection references without `@external`.
+Composition also reports [`PROVIDES_FIELDS_MISSING_EXTERNAL`](./provides-fields-missing-external.md) for `Item.name`, which the same selection references without `@external`.
 
 # Fix
 

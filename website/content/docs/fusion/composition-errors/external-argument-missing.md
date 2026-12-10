@@ -47,7 +47,7 @@ Composition reports:
 The external field 'User.locale' in schema 'Catalog' must define the argument 'fallback'.
 ```
 
-An argument that is not `@inaccessible` is also reported as `FIELD_ARGUMENT_NOT_SHARED`, or as `FIELD_WITH_MISSING_REQUIRED_ARGUMENT` when it is required.
+An argument that is not `@inaccessible` is also reported as [`FIELD_ARGUMENT_NOT_SHARED`](./field-argument-not-shared.md), or as [`FIELD_WITH_MISSING_REQUIRED_ARGUMENT`](./field-with-missing-required-argument.md) when it is required.
 
 # Fix
 
