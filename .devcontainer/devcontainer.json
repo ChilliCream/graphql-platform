@@ -24,6 +24,7 @@
     }
   },
   "containerEnv": {
+    "GH_CONFIG_DIR": "/home/vscode/.config/gh",
     "NUGET_PACKAGES": "/home/vscode/.cache/nuget/packages",
     "NUGET_HTTP_CACHE_PATH": "/home/vscode/.cache/nuget/http-cache",
     "NUGET_SCRATCH": "/home/vscode/.cache/nuget/scratch",
@@ -39,7 +40,7 @@
     "source=claude-config-${devcontainerId},target=/home/vscode/.claude,type=volume",
     "source=codex-config-${devcontainerId},target=/home/vscode/.codex,type=volume",
     "source=copilot-config-${devcontainerId},target=/home/vscode/.copilot,type=volume",
-    "source=gh-config-${devcontainerId},target=/home/vscode/.config/gh,type=volume",
+    "source=chillicream-gh-config,target=/home/vscode/.config/gh,type=volume",
     "source=shell-history-${devcontainerId},target=/home/vscode/.commandhistory,type=volume"
   ],
   "postCreateCommand": "./init.sh && cd website && npx playwright install chromium",
