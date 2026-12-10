@@ -2,6 +2,8 @@ title: Composition Errors
 items:
   - path: index
     title: Overview
+  - path: authenticated-mismatch
+    title: Authenticated Mismatch
   - path: context-name-invalid
     title: Context Name Invalid
   - path: context-on-interface-object
@@ -50,6 +52,8 @@ items:
     title: Field with Missing Required Argument
   - path: implemented-by-inaccessible
     title: Implemented by Inaccessible
+  - path: implement-without-default
+    title: Implement without Default
   - path: input-field-default-mismatch
     title: Input Field Default Mismatch
   - path: input-field-not-shared
@@ -62,12 +66,24 @@ items:
     title: Input with Missing Required Fields
   - path: interface-field-no-implementation
     title: Interface Field No Implementation
+  - path: interface-object-field-requires-implement
+    title: Interface Object Field Requires Implement
+  - path: interface-object-key-mismatch
+    title: Interface Object Key Mismatch
+  - path: interface-object-key-missing
+    title: Interface Object Key Missing
+  - path: interface-object-no-interface
+    title: Interface Object No Interface
   - path: invalid-field-sharing
     title: Invalid Field Sharing
   - path: invalid-graphql
     title: Invalid GraphQL
   - path: invalid-merged-graphql
     title: Invalid Merged GraphQL
+  - path: invalid-policy-directive-argument
+    title: Invalid Policy Directive Argument
+  - path: invalid-projected-field-sharing
+    title: Invalid Projected Field Sharing
   - path: invalid-shareable-usage
     title: Invalid Shareable Usage
   - path: is-fields-has-context-path
@@ -110,6 +126,14 @@ items:
     title: Override from Self
   - path: override-on-interface
     title: Override on Interface
+  - path: policy-group-count-exceeded
+    title: Policy Group Count Exceeded
+  - path: policy-inherited
+    title: Policy Inherited
+  - path: policy-on-interface-object
+    title: Policy on Interface Object
+  - path: policy-transitive-requirements-missing
+    title: Policy Transitive Requirements Missing
   - path: provides-directive-in-fields-argument
     title: Provides Directive in Fields Argument
   - path: provides-fields-has-arguments
