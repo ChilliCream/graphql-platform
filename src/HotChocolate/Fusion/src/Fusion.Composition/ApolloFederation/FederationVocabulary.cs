@@ -29,8 +29,7 @@ internal sealed class FederationVocabulary
     public IEnumerable<string> DirectiveNames => _canonicalNames.Keys;
 
     /// <summary>
-    /// Gets the renamed and namespaced names of the scalars. The default names are not part of
-    /// it, because a user type may share them.
+    /// Gets the renamed and namespaced names of the scalars, without the default names.
     /// </summary>
     public IEnumerable<string> ScalarNames => _resolvedScalarNames;
 
