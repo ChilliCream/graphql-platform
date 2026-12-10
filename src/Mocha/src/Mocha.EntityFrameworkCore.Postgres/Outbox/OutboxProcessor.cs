@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -71,18 +72,25 @@ public sealed class PostgresOutboxProcessor
     public async Task ProcessAsync(CancellationToken cancellationToken)
     {
         using var stoppingCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        using var coordinator = new WorkerCoordinator(_options.MaxConcurrency);
+        var wakes = Channel.CreateBounded<Wake>(
+            new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
+        await using var pollTimer = new Timer(
+            static state => ((ChannelWriter<Wake>)state!).TryWrite(default),
+            wakes.Writer,
+            _options.PollingInterval,
+            _options.PollingInterval);
+        var busyCount = new StrongBox<int>();
 
         var tasks = new Task[_options.MaxConcurrency + 1];
-        tasks[0] = ForwardSignalsAsync(coordinator, stoppingCts.Token);
+        tasks[0] = ForwardSignalsAsync(wakes.Writer, stoppingCts.Token);
 
         for (var i = 1; i < tasks.Length; i++)
         {
-            tasks[i] = WorkAsync(coordinator, stoppingCts.Token);
+            tasks[i] = WorkAsync(wakes, pollTimer, busyCount, stoppingCts.Token);
         }
 
         // One worker looks for messages that were pending before the first signal.
-        coordinator.Wake();
+        wakes.Writer.TryWrite(default);
 
         try
         {
@@ -96,54 +104,48 @@ public sealed class PostgresOutboxProcessor
         }
     }
 
-    private async Task ForwardSignalsAsync(WorkerCoordinator coordinator, CancellationToken cancellationToken)
+    private async Task ForwardSignalsAsync(ChannelWriter<Wake> wakes, CancellationToken cancellationToken)
     {
-        var signaled = _signal.WaitAsync(cancellationToken);
-
         while (!cancellationToken.IsCancellationRequested)
         {
-            await signaled;
-            signaled = _signal.WaitAsync(cancellationToken);
-
-            // A signal that is already set is covered by the check below.
-            if (signaled.IsCompletedSuccessfully)
-            {
-                signaled = _signal.WaitAsync(cancellationToken);
-            }
-
-            coordinator.Wake();
+            await _signal.WaitAsync(cancellationToken);
+            wakes.TryWrite(default);
         }
     }
 
-    private async Task WorkAsync(WorkerCoordinator coordinator, CancellationToken cancellationToken)
+    private async Task WorkAsync(
+        Channel<Wake> wakes,
+        Timer pollTimer,
+        StrongBox<int> busyCount,
+        CancellationToken cancellationToken)
     {
-        await foreach (var reason in coordinator.ReadAllAsync(cancellationToken))
+        await foreach (var _ in wakes.Reader.ReadAllAsync(cancellationToken))
         {
-            var isAdditional = coordinator.Enter();
-            var delay = _options.PollingInterval;
+            var isAdditional = Interlocked.Increment(ref busyCount.Value) > 1;
+            TimeSpan? nextPollingInterval;
 
-            if (await ProcessPendingAsync(reason, isAdditional, coordinator, cancellationToken) is { } interval
-                && interval < delay)
+            try
             {
-                delay = interval;
+                nextPollingInterval = await ProcessPendingAsync(isAdditional, wakes.Writer, cancellationToken);
+            }
+            finally
+            {
+                Interlocked.Decrement(ref busyCount.Value);
             }
 
-            if (coordinator.Exit(delay) && delay < _options.PollingInterval)
+            // The next poll comes when the next message is due.
+            if (nextPollingInterval is { } interval && interval < _options.PollingInterval)
             {
-                _logger.OutboxProcessorSleeping(delay);
+                pollTimer.Change(interval, _options.PollingInterval);
             }
         }
     }
 
     private async ValueTask<TimeSpan?> ProcessPendingAsync(
-        WakeReason reason,
         bool isAdditional,
-        WorkerCoordinator coordinator,
+        ChannelWriter<Wake> wakes,
         CancellationToken cancellationToken)
     {
-        // The first claim after a check does not wake a worker for a backlog.
-        var wakeForBacklog = reason is WakeReason.Backlog;
-
         await using var scope = _services.CreateAsyncScope();
         await using var connection = _options.CreateConnection(scope.ServiceProvider);
 
@@ -155,7 +157,6 @@ public sealed class PostgresOutboxProcessor
         {
             // An additional worker goes idle and the busy workers continue.
             _logger.AdditionalOutboxSenderSkipped(ex);
-            coordinator.WakeWhenIdle();
 
             return null;
         }
@@ -167,15 +168,12 @@ public sealed class PostgresOutboxProcessor
                 ActivityKind.Consumer,
                 new ActivityContext());
 
-            var result = await ProcessEventAsync(connection, wakeForBacklog ? coordinator : null, cancellationToken);
+            var result = await ProcessEventAsync(connection, wakes, cancellationToken);
 
             if (!result.WasProcessed)
             {
                 return result.NextPollingInterval;
             }
-
-            // The claim after a full batch does not wake a worker for a backlog.
-            wakeForBacklog = !result.IsBatchFull;
 
             cancellationToken.ThrowIfCancellationRequested();
         }
@@ -202,7 +200,7 @@ public sealed class PostgresOutboxProcessor
 
     private async Task<EventResult> ProcessEventAsync(
         NpgsqlConnection connection,
-        WorkerCoordinator? coordinator,
+        ChannelWriter<Wake> wakes,
         CancellationToken cancellationToken)
     {
         using var activity = OpenTelemetry.Source.StartActivity(
@@ -243,7 +241,9 @@ public sealed class PostgresOutboxProcessor
                         if (rows == 1)
                         {
                             transactionId = reader.IsDBNull(2) ? null : reader.GetGuid(2);
-                            coordinator?.WakeForBacklog();
+
+                            // Another worker looks for the next transaction.
+                            wakes.TryWrite(default);
                         }
 
                         var attempt = reader.GetInt32(3);
@@ -281,7 +281,7 @@ public sealed class PostgresOutboxProcessor
                 var nextPollingInterval = await GetNextPollingIntervalAsync(connection, transaction, cancellationToken);
                 await CommitAsync(transaction);
 
-                return new EventResult(false, false, nextPollingInterval);
+                return new EventResult(false, nextPollingInterval);
             }
 
             // Progress is kept on shutdown, so the completion statements ignore the cancellation token.
@@ -311,7 +311,7 @@ public sealed class PostgresOutboxProcessor
             // new due time are stored and the loop continues with the next transaction.
             await CommitAsync(transaction);
 
-            return new EventResult(true, handled == PostgresMessageOutboxQueries.BatchSize, null);
+            return EventResult.Processed;
         }
         catch (Exception ex)
         {
@@ -413,128 +413,13 @@ public sealed class PostgresOutboxProcessor
     }
 
     /// <summary>
-    /// The reason a worker is woken.
+    /// A request for one worker to look for pending messages.
     /// </summary>
-    private enum WakeReason
+    private readonly struct Wake;
+
+    private readonly record struct EventResult(bool WasProcessed, TimeSpan? NextPollingInterval)
     {
-        /// <summary>
-        /// A signal or a due poll. Messages can be pending.
-        /// </summary>
-        Check,
-
-        /// <summary>
-        /// A worker claimed a transaction. More transactions can be pending.
-        /// </summary>
-        Backlog
-    }
-
-    /// <summary>
-    /// Wakes the workers of one run of the processor and counts the busy ones.
-    /// </summary>
-    private sealed class WorkerCoordinator : IDisposable
-    {
-        private readonly Channel<WakeReason> _wakes = Channel.CreateBounded<WakeReason>(
-            new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
-        private readonly object _sync = new();
-        private readonly int _maxConcurrency;
-        private readonly Timer _pollTimer;
-        private int _busyCount;
-        private bool _wakeWhenIdle;
-
-        public WorkerCoordinator(int maxConcurrency)
-        {
-            _maxConcurrency = maxConcurrency;
-            _pollTimer = new Timer(
-                static state => ((WorkerCoordinator)state!).Wake(),
-                this,
-                Timeout.InfiniteTimeSpan,
-                Timeout.InfiniteTimeSpan);
-        }
-
-        /// <summary>
-        /// Reads the wake reasons until the token is cancelled.
-        /// </summary>
-        public IAsyncEnumerable<WakeReason> ReadAllAsync(CancellationToken cancellationToken)
-            => _wakes.Reader.ReadAllAsync(cancellationToken);
-
-        /// <summary>
-        /// Wakes one worker to look for pending messages.
-        /// </summary>
-        public void Wake() => _wakes.Writer.TryWrite(WakeReason.Check);
-
-        /// <summary>
-        /// Wakes one more worker for a backlog, unless every worker is busy.
-        /// </summary>
-        public void WakeForBacklog()
-        {
-            lock (_sync)
-            {
-                if (_busyCount < _maxConcurrency)
-                {
-                    _wakes.Writer.TryWrite(WakeReason.Backlog);
-                }
-            }
-        }
-
-        /// <summary>
-        /// Counts a worker as busy and stops the poll timer. Returns <c>true</c> when another worker is already busy.
-        /// </summary>
-        public bool Enter()
-        {
-            lock (_sync)
-            {
-                if (_busyCount++ > 0)
-                {
-                    return true;
-                }
-
-                _pollTimer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-                return false;
-            }
-        }
-
-        /// <summary>
-        /// Makes one worker look for pending messages as soon as no worker is busy.
-        /// </summary>
-        public void WakeWhenIdle()
-        {
-            lock (_sync)
-            {
-                _wakeWhenIdle = true;
-            }
-        }
-
-        /// <summary>
-        /// Counts a worker as idle and returns <c>true</c> when the poll timer starts. When no worker is busy, a
-        /// wake requested with <see cref="WakeWhenIdle"/> wakes a worker, and otherwise the poll timer starts.
-        /// </summary>
-        public bool Exit(TimeSpan nextPoll)
-        {
-            lock (_sync)
-            {
-                if (--_busyCount > 0)
-                {
-                    return false;
-                }
-
-                if (_wakeWhenIdle)
-                {
-                    _wakeWhenIdle = false;
-                    _wakes.Writer.TryWrite(WakeReason.Check);
-                    return false;
-                }
-
-                _pollTimer.Change(nextPoll, Timeout.InfiniteTimeSpan);
-                return true;
-            }
-        }
-
-        public void Dispose() => _pollTimer.Dispose();
-    }
-
-    private readonly record struct EventResult(bool WasProcessed, bool IsBatchFull, TimeSpan? NextPollingInterval)
-    {
-        public static EventResult Processed { get; } = new(true, false, null);
+        public static EventResult Processed { get; } = new(true, null);
     }
 
     private DispatchEndpoint? ResolveDispatchEndpoint(MessageEnvelope envelope)
@@ -708,9 +593,6 @@ internal static partial class Logs
         LogLevel.Warning,
         "Could not resolve a dispatch endpoint for the destination {DestinationAddress} of message with ID {Id}. The message will be retried.")]
     public static partial void CouldNotDetermineDestination(this ILogger logger, Guid id, string? destinationAddress);
-
-    [LoggerMessage(4, LogLevel.Information, "Outbox processor is sleeping for {NextPollingInterval}.")]
-    public static partial void OutboxProcessorSleeping(this ILogger logger, TimeSpan nextPollingInterval);
 
     [LoggerMessage(5, LogLevel.Error, "An unexpected error occurred while processing outbox event")]
     public static partial void UnexpectedErrorWhileProcessingOutboxEvent(this ILogger logger, Exception exception);
