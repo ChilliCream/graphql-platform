@@ -86,6 +86,162 @@ public sealed class ContextCompositionTests
     }
 
     [Fact]
+    public void Compose_Should_Succeed_When_ContextDirectivesAreNamespaced()
+    {
+        // arrange
+        const string a =
+            """
+            extend schema
+              @link(url: "https://specs.apollo.dev/federation/v2.8", as: "fed", import: ["@key"])
+
+            type Query {
+                user: User
+            }
+
+            type User @key(fields: "id") @fed__context(name: "userContext") {
+                id: ID!
+                userCurrency: Currency!
+                transactions: [Transaction!]!
+            }
+
+            type Currency {
+                isoCode: String!
+            }
+
+            type Transaction @key(fields: "id") {
+                id: ID!
+                amount: Float!
+                amountInUserCurrency(
+                    currencyCode: String @fed__fromContext(field: "$userContext { userCurrency { isoCode } }")): Float!
+            }
+            """;
+
+        // act
+        var (result, log) = Compose(new SourceSchemaText("A", a));
+
+        // assert
+        Assert.True(result.IsSuccess, FormatLog(log));
+        Assert.Empty(log);
+        PrintTypes(result.Value, "User", "Transaction").MatchInlineSnapshot(
+            """
+            type User
+              @fusion__type(schema: A)
+              @fusion__context(schema: A, name: "userContext")
+              @fusion__lookup(
+                schema: A
+                key: "id"
+                field: "fusion__lookup_userById(id: ID!): User"
+                map: ["id"]
+                path: null
+                internal: true
+              ) {
+              id: ID! @fusion__field(schema: A)
+              userCurrency: Currency! @fusion__field(schema: A)
+              transactions: [Transaction!]! @fusion__field(schema: A)
+            }
+
+            type Transaction
+              @fusion__type(schema: A)
+              @fusion__lookup(
+                schema: A
+                key: "id"
+                field: "fusion__lookup_transactionById(id: ID!): Transaction"
+                map: ["id"]
+                path: null
+                internal: true
+              ) {
+              id: ID! @fusion__field(schema: A)
+              amount: Float! @fusion__field(schema: A)
+              amountInUserCurrency: Float!
+                @fusion__field(schema: A)
+                @fusion__requires(
+                  schema: A
+                  field: "amountInUserCurrency(currencyCode: String): Float!"
+                  map: ["$userContext.userCurrency.isoCode"]
+                )
+            }
+            """);
+    }
+
+    [Fact]
+    public void Compose_Should_Succeed_When_ContextImportsAreRenamed()
+    {
+        // arrange
+        const string a =
+            """
+            extend schema
+              @link(url: "https://specs.apollo.dev/federation/v2.8", import: ["@key", { name: "@context", as: "@ctx" }, { name: "@fromContext", as: "@fromCtx" }])
+
+            type Query {
+                user: User
+            }
+
+            type User @key(fields: "id") @ctx(name: "userContext") {
+                id: ID!
+                userCurrency: Currency!
+                transactions: [Transaction!]!
+            }
+
+            type Currency {
+                isoCode: String!
+            }
+
+            type Transaction @key(fields: "id") {
+                id: ID!
+                amount: Float!
+                amountInUserCurrency(
+                    currencyCode: String @fromCtx(field: "$userContext { userCurrency { isoCode } }")): Float!
+            }
+            """;
+
+        // act
+        var (result, log) = Compose(new SourceSchemaText("A", a));
+
+        // assert
+        Assert.True(result.IsSuccess, FormatLog(log));
+        Assert.Empty(log);
+        PrintTypes(result.Value, "User", "Transaction").MatchInlineSnapshot(
+            """
+            type User
+              @fusion__type(schema: A)
+              @fusion__context(schema: A, name: "userContext")
+              @fusion__lookup(
+                schema: A
+                key: "id"
+                field: "fusion__lookup_userById(id: ID!): User"
+                map: ["id"]
+                path: null
+                internal: true
+              ) {
+              id: ID! @fusion__field(schema: A)
+              userCurrency: Currency! @fusion__field(schema: A)
+              transactions: [Transaction!]! @fusion__field(schema: A)
+            }
+
+            type Transaction
+              @fusion__type(schema: A)
+              @fusion__lookup(
+                schema: A
+                key: "id"
+                field: "fusion__lookup_transactionById(id: ID!): Transaction"
+                map: ["id"]
+                path: null
+                internal: true
+              ) {
+              id: ID! @fusion__field(schema: A)
+              amount: Float! @fusion__field(schema: A)
+              amountInUserCurrency: Float!
+                @fusion__field(schema: A)
+                @fusion__requires(
+                  schema: A
+                  field: "amountInUserCurrency(currencyCode: String): Float!"
+                  map: ["$userContext.userCurrency.isoCode"]
+                )
+            }
+            """);
+    }
+
+    [Fact]
     public void Compose_Should_Succeed_When_ContextFieldSelectsPerTypeCondition()
     {
         // arrange

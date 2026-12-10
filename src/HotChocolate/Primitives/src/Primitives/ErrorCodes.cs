@@ -49,6 +49,7 @@ public static class ErrorCodes
         public const string DataLoaderKeyedServiceAttributeIgnored = "HC0131";
         public const string DataLoaderKeyedServiceOnConstructorParameter = "HC0132";
         public const string DataLoaderKeyedServiceKeyNotDeterminable = "HC0133";
+        public const string TypeClassNested = "HC0146";
     }
 
     public static class Authentication
@@ -169,6 +170,11 @@ public static class ErrorCodes
         /// The request tried to resolve more entity representations than allowed.
         /// </summary>
         public const string TooManyRepresentations = "HC0140";
+
+        /// <summary>
+        /// The type name encoded in a node ID does not match the expected type name.
+        /// </summary>
+        public const string NodeIdTypeMismatch = "HC0145";
     }
 
     /// <summary>

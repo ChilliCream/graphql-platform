@@ -61,6 +61,31 @@ public sealed class InterfaceFieldOverridePlanningTests : FusionTestBase
         MatchSnapshot(plan);
     }
 
+    [Fact]
+    public void Plan_Should_TargetPathOnce_When_ExpandedInterfaceFieldDuplicatesConcreteFragment()
+    {
+        // arrange
+        var schema = CreateMixedOwnerOverrideSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query {
+              feed {
+                id
+                createdAt
+                ... on TextPost {
+                  createdAt
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
     private static FusionSchemaDefinition CreateSingleOwnerOverrideSchema()
         => ComposeSchema(
             """
