@@ -18,7 +18,10 @@ public class GeneratedSourceOrderTests
         driver = driver.RunGenerators(compilation, TestContext.Current.CancellationToken);
 
         // assert
-        var hintNames = driver.GetRunResult().Results.Single().GeneratedSources.Select(t => t.HintName).ToArray();
+        var result = driver.GetRunResult().Results.Single();
+        var hintNames = result.GeneratedSources.Select(t => t.HintName).ToArray();
+        Assert.Null(result.Exception);
+        Assert.Equal(81, hintNames.Length);
         Assert.Equal(hintNames.Order(StringComparer.Ordinal), hintNames);
     }
 
