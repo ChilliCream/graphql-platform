@@ -448,23 +448,18 @@ internal ref struct JsonVariableCoercion
         else
         {
             value = ParseLiteral(element, depth);
-            var isInRange = true;
+            var isOutsideInt32Range = false;
 
-            if (value is FloatValueNode floatValue
-                && IsBuiltInInt(scalarType)
-                && TryConvertToInt(floatValue, out var intValue))
+            if (value is FloatValueNode floatValue)
             {
-                value = intValue;
+                value = ConvertIntegralFloatAtInt(scalarType, floatValue);
             }
-            else if (value is IntValueNode intLiteral
-                && intLiteral.AsSpan().Length >= 10
-                && IsBuiltInInt(scalarType))
+            else if (value is IntValueNode intLiteral)
             {
-                // an integer literal of fewer than 10 bytes always fits into 32 bits.
-                isInRange = IsInt32(intLiteral.AsSpan());
+                isOutsideInt32Range = IsOutsideInt32RangeAtInt(scalarType, intLiteral);
             }
 
-            if (!isInRange || !((IScalarTypeDefinition)scalarType).IsValueCompatible(value))
+            if (isOutsideInt32Range || !((IScalarTypeDefinition)scalarType).IsValueCompatible(value))
             {
                 error = ErrorBuilder.New()
                     .SetMessage(
@@ -485,10 +480,16 @@ internal ref struct JsonVariableCoercion
     private static bool IsBuiltInInt(FusionScalarTypeDefinition scalarType)
         => scalarType.Name.Equals(SpecScalarNames.Int.Name, StringComparison.Ordinal);
 
-    private static bool TryConvertToInt(
-        FloatValueNode floatValue,
-        [NotNullWhen(true)] out IntValueNode? intValue)
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static IValueNode ConvertIntegralFloatAtInt(
+        FusionScalarTypeDefinition scalarType,
+        FloatValueNode floatValue)
     {
+        if (!IsBuiltInInt(scalarType))
+        {
+            return floatValue;
+        }
+
         var lexeme = floatValue.AsSpan();
 
         if (Utf8Parser.TryParse(lexeme, out decimal number, out var consumed)
@@ -496,16 +497,28 @@ internal ref struct JsonVariableCoercion
             && number == decimal.Truncate(number)
             && number is >= int.MinValue and <= int.MaxValue)
         {
-            intValue = new IntValueNode((int)number);
-            return true;
+            return new IntValueNode((int)number);
         }
 
-        intValue = null;
-        return false;
+        return floatValue;
     }
 
-    private static bool IsInt32(ReadOnlySpan<byte> lexeme)
-        => Utf8Parser.TryParse(lexeme, out int _, out var consumed) && consumed == lexeme.Length;
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static bool IsOutsideInt32RangeAtInt(
+        FusionScalarTypeDefinition scalarType,
+        IntValueNode intLiteral)
+    {
+        var segment = intLiteral.AsMemorySegment();
+
+        // an integer literal of fewer than 10 bytes always fits into 32 bits.
+        if (segment.Length < 10 || !IsBuiltInInt(scalarType))
+        {
+            return false;
+        }
+
+        var lexeme = segment.Span;
+        return !Utf8Parser.TryParse(lexeme, out int _, out var consumed) || consumed != lexeme.Length;
+    }
 
     private readonly bool TryParseEnum(
         FusionEnumTypeDefinition enumType,
