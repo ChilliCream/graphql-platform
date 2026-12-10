@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using System.Runtime.ExceptionServices;
+using System.Threading.Channels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.ObjectPool;
@@ -17,8 +17,6 @@ namespace Mocha.Outbox;
 /// </summary>
 public sealed class PostgresOutboxProcessor
 {
-    private static readonly Action s_ignoreClaim = static () => { };
-
     private readonly ILogger<PostgresOutboxProcessor> _logger;
     private readonly IServiceProvider _services;
     private readonly IMessagingRuntime _runtime;
@@ -72,95 +70,79 @@ public sealed class PostgresOutboxProcessor
     /// <param name="cancellationToken">A token that signals when the processor should stop.</param>
     public async Task ProcessAsync(CancellationToken cancellationToken)
     {
-        using var signalCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        using var stopping = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        using var wakes = new WorkerWakes(_options.MaxConcurrency);
+
+        var tasks = new Task[_options.MaxConcurrency + 1];
+        tasks[0] = ForwardSignalsAsync(wakes, stopping.Token);
+
+        for (var i = 1; i < tasks.Length; i++)
+        {
+            tasks[i] = WorkAsync(wakes, stopping.Token);
+        }
+
+        // One worker looks for messages that were pending before the first signal.
+        wakes.RequestCheck();
 
         try
         {
-            var signaled = _signal.WaitAsync(signalCts.Token);
-
-            while (!cancellationToken.IsCancellationRequested)
-            {
-                using var drain = new Drain(this, _options.MaxConcurrency, cancellationToken);
-                var running = drain.RunAsync();
-                var missedSignal = false;
-
-                try
-                {
-                    // A signal during a drain starts one more drainer.
-                    while (!running.IsCompleted)
-                    {
-                        await Task.WhenAny(running, signaled);
-
-                        if (running.IsCompleted)
-                        {
-                            break;
-                        }
-
-                        if (!signaled.IsCompletedSuccessfully)
-                        {
-                            // The signal wait was cancelled or failed.
-                            await running;
-                            await signaled;
-                            break;
-                        }
-
-                        signaled = _signal.WaitAsync(signalCts.Token);
-                        missedSignal |= !drain.TryStartDrainer();
-                    }
-                }
-                finally
-                {
-                    // Stops the drain when the loop exits.
-                    if (!running.IsCompleted)
-                    {
-                        drain.Cancel();
-                        await Task.WhenAny(running);
-                    }
-                }
-
-                var nextPollingInterval = await running;
-
-                if (missedSignal)
-                {
-                    // Starts another drain when a signal could not start a drainer.
-                    continue;
-                }
-
-                var delay = _options.PollingInterval;
-
-                if (nextPollingInterval is { } interval && interval < delay)
-                {
-                    delay = interval;
-                    _logger.OutboxProcessorSleeping(delay);
-                }
-
-                using var delayCts = new CancellationTokenSource();
-                await Task.WhenAny(Task.Delay(delay, delayCts.Token), signaled);
-                delayCts.TryCancel();
-
-                if (signaled.IsCompleted)
-                {
-                    await signaled;
-                    signaled = _signal.WaitAsync(signalCts.Token);
-                }
-            }
+            // A task ends only when the processor stops or the task fails, and either stops every task.
+            await Task.WhenAny(tasks);
+            stopping.TryCancel();
+            await Task.WhenAll(tasks);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
         }
-        finally
+    }
+
+    private async Task ForwardSignalsAsync(WorkerWakes wakes, CancellationToken cancellationToken)
+    {
+        var signaled = _signal.WaitAsync(cancellationToken);
+
+        while (!cancellationToken.IsCancellationRequested)
         {
-            signalCts.TryCancel();
+            await signaled;
+            signaled = _signal.WaitAsync(cancellationToken);
+
+            // A signal that is already set is covered by the check below.
+            if (signaled.IsCompletedSuccessfully)
+            {
+                signaled = _signal.WaitAsync(cancellationToken);
+            }
+
+            wakes.RequestCheck();
         }
     }
 
-    private async Task<TimeSpan?> ProcessPendingAsync(
-        bool isFirstDrainer,
-        Action onClaimed,
+    private async Task WorkAsync(WorkerWakes wakes, CancellationToken cancellationToken)
+    {
+        await foreach (var wake in wakes.ReadAllAsync(cancellationToken))
+        {
+            var isAdditional = !wakes.Enter();
+            var delay = _options.PollingInterval;
+
+            if (await ProcessPendingAsync(wake, isAdditional, wakes, cancellationToken) is { } interval
+                && interval < delay)
+            {
+                delay = interval;
+            }
+
+            if (wakes.Exit(delay) && delay < _options.PollingInterval)
+            {
+                _logger.OutboxProcessorSleeping(delay);
+            }
+        }
+    }
+
+    private async ValueTask<TimeSpan?> ProcessPendingAsync(
+        Wake wake,
+        bool isAdditional,
+        WorkerWakes wakes,
         CancellationToken cancellationToken)
     {
-        // The first claim of the first drainer does not start another drainer.
-        var report = isFirstDrainer ? s_ignoreClaim : onClaimed;
+        // The first claim after a check does not report a backlog.
+        var reportBacklog = wake is Wake.Backlog;
 
         await using var scope = _services.CreateAsyncScope();
         await using var connection = _options.CreateConnection(scope.ServiceProvider);
@@ -169,10 +151,11 @@ public sealed class PostgresOutboxProcessor
         {
             await connection.OpenAsync(cancellationToken);
         }
-        catch (Exception ex) when (!isFirstDrainer && !cancellationToken.IsCancellationRequested)
+        catch (Exception ex) when (isAdditional && !cancellationToken.IsCancellationRequested)
         {
-            // An additional drainer ends and the drainers that are running continue.
+            // An additional worker goes idle and the busy workers continue.
             _logger.AdditionalOutboxSenderSkipped(ex);
+            wakes.CheckWhenIdle();
 
             return null;
         }
@@ -184,14 +167,15 @@ public sealed class PostgresOutboxProcessor
                 ActivityKind.Consumer,
                 new ActivityContext());
 
-            var result = await ProcessEventAsync(connection, report, cancellationToken);
+            var result = await ProcessEventAsync(connection, reportBacklog ? wakes : null, cancellationToken);
 
             if (!result.WasProcessed)
             {
                 return result.NextPollingInterval;
             }
 
-            report = onClaimed;
+            // The claim after a full batch does not report a backlog.
+            reportBacklog = !result.FilledBatch;
 
             cancellationToken.ThrowIfCancellationRequested();
         }
@@ -218,7 +202,7 @@ public sealed class PostgresOutboxProcessor
 
     private async Task<EventResult> ProcessEventAsync(
         NpgsqlConnection connection,
-        Action onClaimed,
+        WorkerWakes? backlog,
         CancellationToken cancellationToken)
     {
         using var activity = OpenTelemetry.Source.StartActivity(
@@ -259,7 +243,7 @@ public sealed class PostgresOutboxProcessor
                         if (rows == 1)
                         {
                             transactionId = reader.IsDBNull(2) ? null : reader.GetGuid(2);
-                            onClaimed();
+                            backlog?.ReportBacklog();
                         }
 
                         var attempt = reader.GetInt32(3);
@@ -297,7 +281,7 @@ public sealed class PostgresOutboxProcessor
                 var nextPollingInterval = await GetNextPollingIntervalAsync(connection, transaction, cancellationToken);
                 await CommitAsync(transaction);
 
-                return new EventResult(false, nextPollingInterval);
+                return new EventResult(false, false, nextPollingInterval);
             }
 
             // Progress is kept on shutdown, so the completion statements ignore the cancellation token.
@@ -327,7 +311,7 @@ public sealed class PostgresOutboxProcessor
             // new due time are stored and the loop continues with the next transaction.
             await CommitAsync(transaction);
 
-            return EventResult.Processed;
+            return new EventResult(true, handled == PostgresMessageOutboxQueries.BatchSize, null);
         }
         catch (Exception ex)
         {
@@ -429,134 +413,128 @@ public sealed class PostgresOutboxProcessor
     }
 
     /// <summary>
-    /// One run of the outbox drain with up to the maximum concurrency of drainers. It completes when every
-    /// drainer has returned.
+    /// The reason a worker is woken.
     /// </summary>
-    private sealed class Drain : IDisposable
+    private enum Wake
     {
-        private readonly PostgresOutboxProcessor _processor;
-        private readonly int _maxConcurrency;
-        private readonly CancellationToken _cancellationToken;
-        private readonly CancellationTokenSource _drainCts;
-        private readonly Action _onClaimed;
+        /// <summary>
+        /// A signal or a due poll. Messages can be pending.
+        /// </summary>
+        Check,
+
+        /// <summary>
+        /// A worker claimed a transaction. More transactions can be pending.
+        /// </summary>
+        Backlog
+    }
+
+    /// <summary>
+    /// Wakes the workers of one run of the processor and counts the busy ones.
+    /// </summary>
+    private sealed class WorkerWakes : IDisposable
+    {
+        private readonly Channel<Wake> _wakes = Channel.CreateBounded<Wake>(
+            new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
         private readonly object _sync = new();
-        private readonly TaskCompletionSource _stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private ExceptionDispatchInfo? _error;
-        private int _running;
-        private bool _isCompleted;
-        private TimeSpan? _nextPollingInterval;
+        private readonly int _maxConcurrency;
+        private readonly Timer _pollTimer;
+        private int _busy;
+        private bool _checkWhenIdle;
 
-        public Drain(PostgresOutboxProcessor processor, int maxConcurrency, CancellationToken cancellationToken)
+        public WorkerWakes(int maxConcurrency)
         {
-            _processor = processor;
             _maxConcurrency = maxConcurrency;
-            _cancellationToken = cancellationToken;
-            _drainCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            _onClaimed = () => TryStartDrainer(false);
+            _pollTimer = new Timer(
+                static state => ((WorkerWakes)state!).RequestCheck(),
+                this,
+                Timeout.InfiniteTimeSpan,
+                Timeout.InfiniteTimeSpan);
         }
 
         /// <summary>
-        /// Runs the drain and returns the smallest polling interval a drainer returned, or <c>null</c> if none
-        /// returned one.
+        /// Reads the wakes until the token is cancelled.
         /// </summary>
-        public async Task<TimeSpan?> RunAsync()
-        {
-            if (TryStartDrainer(true))
-            {
-                await _stopped.Task;
-            }
-            else
-            {
-                lock (_sync)
-                {
-                    _isCompleted = true;
-                }
-            }
-
-            _error?.Throw();
-            _cancellationToken.ThrowIfCancellationRequested();
-
-            return _nextPollingInterval;
-        }
+        public IAsyncEnumerable<Wake> ReadAllAsync(CancellationToken cancellationToken)
+            => _wakes.Reader.ReadAllAsync(cancellationToken);
 
         /// <summary>
-        /// Stops every drainer.
+        /// Wakes one worker to look for pending messages.
         /// </summary>
-        public void Cancel() => _drainCts.TryCancel();
-
-        public void Dispose() => _drainCts.Dispose();
+        public void RequestCheck() => _wakes.Writer.TryWrite(Wake.Check);
 
         /// <summary>
-        /// Starts one more drainer and returns <c>true</c> if the maximum concurrency has not been reached.
+        /// Wakes one more worker for a backlog, unless every worker is busy.
         /// </summary>
-        public bool TryStartDrainer() => TryStartDrainer(false);
-
-        private bool TryStartDrainer(bool isFirst)
+        public void ReportBacklog()
         {
             lock (_sync)
             {
-                if (_isCompleted || _running >= _maxConcurrency || _drainCts.IsCancellationRequested)
+                if (_busy < _maxConcurrency)
+                {
+                    _wakes.Writer.TryWrite(Wake.Backlog);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Counts a worker as busy and stops the poll timer. Returns <c>true</c> when no other worker is busy.
+        /// </summary>
+        public bool Enter()
+        {
+            lock (_sync)
+            {
+                if (_busy++ > 0)
                 {
                     return false;
                 }
 
-                _running++;
-                _ = Task.Run(() => RunDrainerAsync(isFirst), CancellationToken.None);
-
+                _pollTimer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
                 return true;
             }
         }
 
-        private async Task RunDrainerAsync(bool isFirst)
+        /// <summary>
+        /// Makes one worker look for pending messages as soon as no worker is busy.
+        /// </summary>
+        public void CheckWhenIdle()
         {
-            Activity.Current = null;
-
-            try
+            lock (_sync)
             {
-                var interval = await _processor.ProcessPendingAsync(isFirst, _onClaimed, _drainCts.Token);
-
-                if (interval is { } next)
-                {
-                    lock (_sync)
-                    {
-                        if (_nextPollingInterval is not { } current || next < current)
-                        {
-                            _nextPollingInterval = next;
-                        }
-                    }
-                }
-            }
-            catch (OperationCanceledException) when (
-                _drainCts.IsCancellationRequested && !_cancellationToken.IsCancellationRequested)
-            {
-                // Another drainer failed and stopped this one.
-            }
-            catch (Exception ex)
-            {
-                lock (_sync)
-                {
-                    _error ??= ExceptionDispatchInfo.Capture(ex);
-                }
-
-                _drainCts.TryCancel();
-            }
-            finally
-            {
-                lock (_sync)
-                {
-                    if (--_running == 0)
-                    {
-                        _isCompleted = true;
-                        _stopped.TrySetResult();
-                    }
-                }
+                _checkWhenIdle = true;
             }
         }
+
+        /// <summary>
+        /// Counts a worker as idle and returns <c>true</c> when the poll timer starts. When no worker is busy, a
+        /// check requested with <see cref="CheckWhenIdle"/> wakes a worker, and otherwise the poll timer starts.
+        /// </summary>
+        public bool Exit(TimeSpan nextPoll)
+        {
+            lock (_sync)
+            {
+                if (--_busy > 0)
+                {
+                    return false;
+                }
+
+                if (_checkWhenIdle)
+                {
+                    _checkWhenIdle = false;
+                    _wakes.Writer.TryWrite(Wake.Check);
+                    return false;
+                }
+
+                _pollTimer.Change(nextPoll, Timeout.InfiniteTimeSpan);
+                return true;
+            }
+        }
+
+        public void Dispose() => _pollTimer.Dispose();
     }
 
-    private readonly record struct EventResult(bool WasProcessed, TimeSpan? NextPollingInterval)
+    private readonly record struct EventResult(bool WasProcessed, bool FilledBatch, TimeSpan? NextPollingInterval)
     {
-        public static EventResult Processed { get; } = new(true, null);
+        public static EventResult Processed { get; } = new(true, false, null);
     }
 
     private DispatchEndpoint? ResolveDispatchEndpoint(MessageEnvelope envelope)

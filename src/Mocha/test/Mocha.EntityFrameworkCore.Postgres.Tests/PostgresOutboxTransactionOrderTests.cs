@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Mocha.EntityFrameworkCore.Postgres.Tests.Helpers;
 using Mocha.Middlewares;
 using Mocha.Outbox;
@@ -402,6 +403,138 @@ public sealed class PostgresOutboxTransactionOrderTests(PostgresFixture fixture)
         Assert.False(faulted);
     }
 
+    [Fact]
+    public async Task ProcessAsync_Should_OpenOneConnection_When_TransactionIsLargerThanBatchSize()
+    {
+        // arrange
+        const int count = (2 * PostgresMessageOutboxQueries.BatchSize) + 10;
+        var connectionString = await fixture.CreateDatabaseAsync();
+        var dispatch = new ScriptedDispatch(static attempt => attempt.SendAsync());
+        await using var provider = await CreateProviderAsync(connectionString, dispatch, static _ => { });
+        await InsertTransactionAsync(connectionString, provider, Guid.NewGuid(), 0, count);
+        var connections = ConnectionCounter.Attach(provider);
+        long remaining;
+
+        // act
+        await using (StartProcessor(provider))
+        {
+            remaining = await MessageRows.WaitForOutboxCountAsync(connectionString, 0, s_timeout, TestToken);
+        }
+
+        // assert
+        Assert.Equal(0, remaining);
+        Assert.Equal(1, connections.Count);
+    }
+
+    [Fact]
+    public async Task ProcessAsync_Should_OpenOneConnection_When_MaxConcurrencyIsOne()
+    {
+        // arrange
+        const int transactions = 5;
+        var connectionString = await fixture.CreateDatabaseAsync();
+        var dispatch = new ScriptedDispatch(static attempt => attempt.SendAsync());
+        await using var provider = await CreateProviderAsync(
+            connectionString,
+            dispatch,
+            static options => options.MaxConcurrency = 1);
+        for (var transaction = 0; transaction < transactions; transaction++)
+        {
+            await InsertTransactionAsync(connectionString, provider, Guid.NewGuid(), transaction, 1);
+        }
+
+        var connections = ConnectionCounter.Attach(provider);
+        long remaining;
+
+        // act
+        await using (StartProcessor(provider))
+        {
+            remaining = await MessageRows.WaitForOutboxCountAsync(connectionString, 0, s_timeout, TestToken);
+        }
+
+        // assert
+        Assert.Equal(0, remaining);
+        Assert.Equal(1, connections.Count);
+    }
+
+    [Fact]
+    public async Task ProcessAsync_Should_OpenOneConnectionPerSignal_When_TransactionIsBeingSent()
+    {
+        // arrange
+        var connectionString = await fixture.CreateDatabaseAsync();
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var dispatch = new ScriptedDispatch(async attempt =>
+        {
+            held.TrySetResult();
+            await WaitOrFalseAsync(release.Task);
+            await attempt.SendAsync();
+        });
+        await using var provider = await CreateProviderAsync(connectionString, dispatch, static _ => { });
+        await InsertTransactionAsync(connectionString, provider, Guid.NewGuid(), 0, 1);
+        var signal = provider.GetRequiredKeyedService<IOutboxSignal>(typeof(TestDbContext));
+        var connections = ConnectionCounter.Attach(provider);
+        bool wasHeld;
+        int before;
+        int after;
+
+        // act
+        await using (StartProcessor(provider))
+        {
+            wasHeld = await WaitOrFalseAsync(held.Task);
+            before = connections.Count;
+            signal.Set();
+            await WaitUntilAsync(() => connections.Count > before);
+            await Task.Delay(TimeSpan.FromMilliseconds(300), TestToken);
+            after = connections.Count;
+            release.TrySetResult();
+        }
+
+        // assert
+        Assert.True(wasHeld);
+        Assert.Equal(before + 1, after);
+    }
+
+    [Fact]
+    public async Task ProcessAsync_Should_LookForMessagesAgain_When_AdditionalSenderWasSkipped()
+    {
+        // arrange
+        var connectionString = await fixture.CreateDatabaseAsync();
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var dispatch = new ScriptedDispatch(async attempt =>
+        {
+            held.TrySetResult();
+            await WaitOrFalseAsync(release.Task);
+            await attempt.SendAsync();
+        });
+        await using var provider = await CreateProviderAsync(
+            connectionString,
+            dispatch,
+            static options => options.MaxConcurrency = 2);
+        await InsertTransactionAsync(connectionString, provider, Guid.NewGuid(), 0, 1);
+        var signal = provider.GetRequiredKeyedService<IOutboxSignal>(typeof(TestDbContext));
+        var connections = ConnectionCounter.AttachUnopenable(provider, 2);
+        bool wasHeld;
+        bool lookedAgain;
+        long remaining;
+
+        // act
+        await using (StartProcessor(provider))
+        {
+            wasHeld = await WaitOrFalseAsync(held.Task);
+            signal.Set();
+            await WaitUntilAsync(() => connections.Count == 2);
+            release.TrySetResult();
+            lookedAgain = await WaitUntilAsync(() => connections.Count == 3);
+            remaining = await MessageRows.CountOutboxAsync(connectionString, TestToken);
+        }
+
+        // assert
+        Assert.True(wasHeld);
+        Assert.True(lookedAgain);
+        Assert.Equal(0, remaining);
+    }
+
     // A wait on a gate ends after five seconds so a test on code without the feature fails by assertion.
     private static async Task<bool> WaitOrFalseAsync(Task gate)
     {
@@ -525,6 +658,38 @@ public sealed class PostgresOutboxTransactionOrderTests(PostgresFixture fixture)
     }
 
     public sealed record SequencedEvent(string Name);
+
+    /// <summary>
+    /// Counts the connections the outbox processor of <see cref="TestDbContext"/> creates.
+    /// </summary>
+    private sealed class ConnectionCounter
+    {
+        private int _count;
+
+        public int Count => Volatile.Read(ref _count);
+
+        public static ConnectionCounter Attach(IServiceProvider provider) => Attach(provider, 0);
+
+        /// <summary>
+        /// Counts the connections and makes the connection with the given 1-based creation number fail to open.
+        /// </summary>
+        public static ConnectionCounter AttachUnopenable(IServiceProvider provider, int unopenable)
+            => Attach(provider, unopenable);
+
+        private static ConnectionCounter Attach(IServiceProvider provider, int unopenable)
+        {
+            var counter = new ConnectionCounter();
+            var options = provider
+                .GetRequiredService<IOptionsMonitor<PostgresMessageOutboxOptions>>()
+                .Get(typeof(TestDbContext).FullName);
+            var create = options.CreateConnection;
+            options.CreateConnection = services =>
+                Interlocked.Increment(ref counter._count) == unopenable
+                    ? new NpgsqlConnection("Host=127.0.0.1;Port=1;Timeout=1")
+                    : create(services);
+            return counter;
+        }
+    }
 
     /// <summary>
     /// Stops the processor like a host does and waits until it has returned.
