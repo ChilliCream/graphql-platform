@@ -20,22 +20,20 @@ internal sealed class RedisEventStreamBroker(RedisEventStreamOptions options)
         string? cursor,
         CancellationToken cancellationToken)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        ArgumentNullException.ThrowIfNull(context);
-        ArgumentNullException.ThrowIfNull(topics);
-        ArgumentOutOfRangeException.ThrowIfZero(topics.Length);
+        ValidateRequest(context, topics, cursor);
 
-        for (var i = 0; i < topics.Length; i++)
-        {
-            ArgumentException.ThrowIfNullOrEmpty(topics[i]);
-        }
+        return ReadSubscriptionAsync(topics, cancellationToken);
+    }
 
-        if (!string.IsNullOrEmpty(cursor))
-        {
-            throw new InvalidEventMessageCursorException();
-        }
+    public ValueTask<IEventStreamSubscription> StartSubscriptionAsync(
+        ISubscriptionFieldContext context,
+        string[] topics,
+        string? cursor,
+        CancellationToken cancellationToken)
+    {
+        ValidateRequest(context, topics, cursor);
 
-        return SubscribeChannelsAsync(topics, cancellationToken);
+        return StartAsync(topics, cancellationToken);
     }
 
     public async ValueTask DisposeAsync()
@@ -82,46 +80,86 @@ internal sealed class RedisEventStreamBroker(RedisEventStreamOptions options)
         }
     }
 
-    private async IAsyncEnumerable<EventMessage> SubscribeChannelsAsync(
+    private async IAsyncEnumerable<EventMessage> ReadSubscriptionAsync(
         string[] topics,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        var channel = options.CreateMessageChannel();
-        var session = CreateSession(cancellationToken);
-        var queues = new ChannelMessageQueue?[topics.Length];
-        var pumpTasks = new Task?[topics.Length];
+        await using var subscription = await StartAsync(topics, cancellationToken)
+            .ConfigureAwait(false);
+
+        await foreach (var message in subscription
+            .ReadEventsAsync(cancellationToken)
+            .ConfigureAwait(false))
+        {
+            yield return message;
+        }
+    }
+
+    private async ValueTask<IEventStreamSubscription> StartAsync(
+        string[] topics,
+        CancellationToken cancellationToken)
+    {
+        var subscription = new RedisSubscription(
+            this,
+            options.CreateMessageChannel(),
+            CreateSession(cancellationToken),
+            topics.Length);
 
         try
         {
-            var multiplexer = await GetMultiplexerAsync(session.Token).ConfigureAwait(false);
-            var subscriber = multiplexer.GetSubscriber();
+            var multiplexer = await GetMultiplexerAsync(subscription.Token)
+                .ConfigureAwait(false);
 
-            for (var i = 0; i < topics.Length; i++)
+            if (!multiplexer.IsConnected)
             {
-                queues[i] = await subscriber
-                    .SubscribeAsync(CreateRedisChannel(topics[i]))
-                    .ConfigureAwait(false);
-                options.OnReceiverReady?.Invoke();
-                pumpTasks[i] = PumpChannelAsync(queues[i]!, channel.Writer, session.Token);
+                throw new RedisConnectionException(
+                    ConnectionFailureType.UnableToConnect,
+                    "The Redis server is not connected.");
             }
 
-            session.SetPumpTasks(pumpTasks);
+            await subscription
+                .SubscribeAsync(
+                    multiplexer.GetSubscriber(),
+                    topics,
+                    TimeSpan.FromMilliseconds(multiplexer.TimeoutMilliseconds),
+                    options.OnReceiverReady)
+                .ConfigureAwait(false);
 
-            await foreach (var message in ReadMessagesAsync(channel.Reader, session.Token)
-                .ConfigureAwait(false))
-            {
-                yield return message;
-            }
+            return subscription;
         }
-        finally
+        catch
         {
-            session.Cancel();
-            await WaitForPumpsAsync(pumpTasks).ConfigureAwait(false);
-            await UnsubscribeAllAsync(queues).ConfigureAwait(false);
-            RemoveSession(session);
-            channel.Writer.TryComplete();
-            DisposeQueuedMessages(channel);
-            session.Dispose();
+            try
+            {
+                await subscription.DisposeAsync().ConfigureAwait(false);
+            }
+            catch
+            {
+                // The start failure is the error to report, not a failure of its teardown.
+            }
+
+            throw;
+        }
+    }
+
+    private void ValidateRequest(
+        ISubscriptionFieldContext context,
+        string[] topics,
+        string? cursor)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(topics);
+        ArgumentOutOfRangeException.ThrowIfZero(topics.Length);
+
+        for (var i = 0; i < topics.Length; i++)
+        {
+            ArgumentException.ThrowIfNullOrEmpty(topics[i]);
+        }
+
+        if (!string.IsNullOrEmpty(cursor))
+        {
+            throw new InvalidEventMessageCursorException();
         }
     }
 
@@ -359,6 +397,121 @@ internal sealed class RedisEventStreamBroker(RedisEventStreamOptions options)
         while (channel.Reader.TryRead(out var message))
         {
             message.Dispose();
+        }
+    }
+
+    private sealed class RedisSubscription(
+        RedisEventStreamBroker broker,
+        Channel<EventMessage> channel,
+        SubscriptionSession session,
+        int topicCount) : IEventStreamSubscription
+    {
+        private readonly ChannelMessageQueue?[] _queues = new ChannelMessageQueue?[topicCount];
+        private readonly Task?[] _pumpTasks = CreatePumpTasks(session, topicCount);
+        private int _disposed;
+
+        public CancellationToken Token => session.Token;
+
+        public async Task SubscribeAsync(
+            ISubscriber subscriber,
+            string[] topics,
+            TimeSpan timeout,
+            Action? onReceiverReady)
+        {
+            for (var i = 0; i < topics.Length; i++)
+            {
+                session.Token.ThrowIfCancellationRequested();
+
+                var subscribe = subscriber.SubscribeAsync(CreateRedisChannel(topics[i]));
+
+                try
+                {
+                    _queues[i] = await subscribe
+                        .WaitAsync(timeout, session.Token)
+                        .ConfigureAwait(false);
+                }
+                catch
+                {
+                    UnsubscribeWhenCompleted(subscribe);
+                    throw;
+                }
+
+                onReceiverReady?.Invoke();
+                _pumpTasks[i] = PumpChannelAsync(_queues[i]!, channel.Writer, session.Token);
+            }
+        }
+
+        public async IAsyncEnumerable<EventMessage> ReadEventsAsync(
+            [EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            ObjectDisposedException.ThrowIf(_disposed == 1, this);
+
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken,
+                session.Token);
+
+            await foreach (var message in ReadMessagesAsync(channel.Reader, linked.Token)
+                .ConfigureAwait(false))
+            {
+                yield return message;
+            }
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) == 1)
+            {
+                return;
+            }
+
+            try
+            {
+                session.Cancel();
+                await WaitForPumpsAsync(_pumpTasks).ConfigureAwait(false);
+                await UnsubscribeAllAsync(_queues).ConfigureAwait(false);
+            }
+            finally
+            {
+                broker.RemoveSession(session);
+                channel.Writer.TryComplete();
+                DisposeQueuedMessages(channel);
+                session.Dispose();
+            }
+        }
+
+        private static void UnsubscribeWhenCompleted(Task<ChannelMessageQueue> subscribe)
+        {
+            _ = subscribe.ContinueWith(
+                static async completed =>
+                {
+                    if (!completed.IsCompletedSuccessfully)
+                    {
+                        _ = completed.Exception;
+                        return;
+                    }
+
+                    try
+                    {
+                        await completed.Result.UnsubscribeAsync().ConfigureAwait(false);
+                    }
+                    catch (Exception ex) when (
+                        ex is ObjectDisposedException
+                            or RedisException
+                            or TimeoutException
+                            or OperationCanceledException)
+                    {
+                    }
+                },
+                CancellationToken.None,
+                TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+        }
+
+        private static Task?[] CreatePumpTasks(SubscriptionSession session, int topicCount)
+        {
+            var pumpTasks = new Task?[topicCount];
+            session.SetPumpTasks(pumpTasks);
+            return pumpTasks;
         }
     }
 

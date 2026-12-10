@@ -1,4 +1,6 @@
 #pragma warning disable CS0618 // Type or member is obsolete
+using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using System.Threading.Channels;
 using HotChocolate.Language;
@@ -201,6 +203,119 @@ public sealed class RedisEventStreamBrokerTests(RedisFixture fixture)
         await multiplexer.GetDatabase().PingAsync();
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task StartSubscriptionAsync_Should_Throw_When_ServerIsUnreachable(
+        bool abortOnConnectFail)
+    {
+        // arrange
+        var services = new ServiceCollection();
+        services.AddRedisEventStreamBroker(
+            "redis",
+            o => o.ConfigurationOptions = CreateUnreachableOptions(abortOnConnectFail));
+        await using var provider = services.BuildServiceProvider();
+        var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
+        await using var broker = factory.Create("redis");
+
+        // act
+        var start = broker
+            .StartSubscriptionAsync(
+                EmptySubscriptionFieldContext.Instance,
+                ["events"],
+                cursor: null,
+                CancellationToken.None)
+            .AsTask();
+
+        // assert
+        await Assert.ThrowsAnyAsync<RedisConnectionException>(() => start);
+    }
+
+    [Fact]
+    public async Task StartSubscriptionAsync_Should_ThrowAndSubscribeNothing_When_TokenIsCancelled()
+    {
+        // arrange
+        fixture.SkipWhenUnavailable();
+        var channel = fixture.NextChannel();
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+        var services = CreateServices();
+        await using var provider = services.BuildServiceProvider();
+        var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
+        await using var broker = factory.Create("redis");
+
+        // act
+        var start = broker
+            .StartSubscriptionAsync(
+                EmptySubscriptionFieldContext.Instance,
+                [channel],
+                cursor: null,
+                cts.Token)
+            .AsTask();
+
+        // assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => start);
+        Assert.Equal(0, await fixture.GetSubscriberCountAsync(channel));
+    }
+
+    [Fact]
+    public async Task DisposeAsync_Should_ReleaseServerSubscription_When_StartedSubscriptionIsNeverRead()
+    {
+        // arrange
+        fixture.SkipWhenUnavailable();
+        var channel = fixture.NextChannel();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var services = CreateServices();
+        await using var provider = services.BuildServiceProvider();
+        var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
+        await using var broker = factory.Create("redis");
+        var subscription = await broker.StartSubscriptionAsync(
+            EmptySubscriptionFieldContext.Instance,
+            [channel],
+            cursor: null,
+            cts.Token);
+        Assert.Equal(1, await fixture.GetSubscriberCountAsync(channel));
+
+        // act
+        await subscription.DisposeAsync();
+
+        // assert
+        Assert.Equal(0, await fixture.GetSubscriberCountAsync(channel));
+    }
+
+    [Fact]
+    public async Task StartSubscriptionAsync_Should_DeliverPublishedMessage_When_Started()
+    {
+        // arrange
+        fixture.SkipWhenUnavailable();
+        var channel = fixture.NextChannel();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var services = CreateServices();
+        await using var provider = services.BuildServiceProvider();
+        var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
+        await using var broker = factory.Create("redis");
+        await using var subscription = await broker.StartSubscriptionAsync(
+            EmptySubscriptionFieldContext.Instance,
+            [channel],
+            cursor: null,
+            cts.Token);
+        await using var enumerator = subscription
+            .ReadEventsAsync(cts.Token)
+            .GetAsyncEnumerator(cts.Token);
+
+        // act
+        await fixture.PublishAsync(channel, """{"id":1}""", cts.Token);
+
+        // assert
+        var hasMessage = await enumerator
+            .MoveNextAsync()
+            .AsTask()
+            .WaitAsync(TimeSpan.FromSeconds(30), cts.Token);
+        Assert.True(hasMessage);
+        using var message = enumerator.Current;
+        Assert.Equal("""{"id":1}""", Encoding.UTF8.GetString(message.Body));
+    }
+
     private ServiceCollection CreateServices(Channel<bool>? ready = null)
     {
         var services = new ServiceCollection();
@@ -214,6 +329,23 @@ public sealed class RedisEventStreamBrokerTests(RedisFixture fixture)
                     : () => ready.Writer.TryWrite(true);
             });
         return services;
+    }
+
+    private static ConfigurationOptions CreateUnreachableOptions(bool abortOnConnectFail)
+    {
+        var listener = new TcpListener(IPAddress.Loopback, port: 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+
+        return new ConfigurationOptions
+        {
+            EndPoints = { { "127.0.0.1", port } },
+            AbortOnConnectFail = abortOnConnectFail,
+            ConnectTimeout = 2000,
+            SyncTimeout = 2000,
+            AsyncTimeout = 2000
+        };
     }
 
     private static async Task WaitForReadyAsync(
