@@ -10,7 +10,7 @@ authorUrl: https://github.com/michaelstaib
 authorImageUrl: https://avatars1.githubusercontent.com/u/9714350?s=100&v=4
 ---
 
-<!-- cspell:words rearchitect Regorus Rego -->
+<!-- cspell:words rearchitect Regorus Rego Wasm -->
 
 Over the last two years, we have invested heavily in rebuilding the foundations of our GraphQL platform.
 
@@ -55,6 +55,16 @@ At the same time, you have the freedom to gradually adopt the open GraphQL Feder
 # Built on a High-Performance Foundation
 
 With Fusion 16.8, we have reached a number of important milestones in terms of performance and memory efficiency. Nitro Router builds on this same core architecture, and even our early Nitro Router previews are already outperforming Fusion 16.8 in some of our benchmarks. You can read more about our performance journey in [Breaking the Performance Barrier](./2026-12-07-fusion-16-8.md) and follow our ongoing progress on our [GraphQL Federation benchmarks page](/benchmarks/graphql-federation).
+
+# Extensibility
+
+One of the challenges when building a router that is compiled to native code is extensibility. With Native AOT, we can no longer dynamically load .NET assemblies at runtime, so we needed a different approach.
+
+With Nitro Router, we are embracing WebAssembly (Wasm) as our extensibility model. By embedding a WebAssembly runtime directly into the router, we provide a high-performance plugin system that allows developers to extend the router using the programming language of their choice, whether that is Rust, Go, C++, C#, Java, JavaScript, TypeScript, or any other language that targets WebAssembly.
+
+Plugins can hook directly into different stages of the request lifecycle, with the plugin architecture designed to keep overhead on the execution path to a minimum. Each plugin runs in a sandboxed WebAssembly environment, isolating custom functionality from the router core.
+
+This gives us the benefits of a single-binary, natively compiled router without sacrificing extensibility or tying developers to a particular programming language or ecosystem.
 
 # Security and Governance
 
