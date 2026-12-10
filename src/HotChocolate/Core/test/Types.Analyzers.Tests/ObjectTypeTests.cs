@@ -1444,4 +1444,51 @@ public class ObjectTypeTests
         // assert
         await snapshot.MatchMarkdownAsync(TestContext.Current.CancellationToken);
     }
+
+    [Fact]
+    public async Task Generate_Should_AddNameHashToFileNames_When_TypeNamesDifferOnlyInCase()
+    {
+        // arrange
+        const string source =
+            """
+            using HotChocolate;
+            using HotChocolate.Types;
+
+            namespace TestNamespace;
+
+            public sealed class Book
+            {
+                public int Id { get; set; }
+            }
+
+            public sealed class Author
+            {
+                public int Id { get; set; }
+            }
+
+            [ObjectType<Book>]
+            public static partial class BookNode
+            {
+                public static string GetTitle([Parent] Book book) => "";
+            }
+
+            [ObjectType<Book>]
+            public static partial class Booknode
+            {
+                public static string GetSubtitle([Parent] Book book) => "";
+            }
+
+            [ObjectType<Author>]
+            public static partial class AuthorNode
+            {
+                public static string GetName([Parent] Author author) => "";
+            }
+            """;
+
+        // act
+        var snapshot = TestHelper.GetGeneratedSourceSnapshot(source);
+
+        // assert
+        await snapshot.MatchMarkdownAsync(TestContext.Current.CancellationToken);
+    }
 }
