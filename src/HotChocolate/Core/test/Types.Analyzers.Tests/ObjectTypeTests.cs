@@ -1,3 +1,5 @@
+using CookieCrumble.Xunit3.Attributes;
+
 namespace HotChocolate.Types;
 
 public class ObjectTypeTests
@@ -900,6 +902,120 @@ public class ObjectTypeTests
                     => default;
             }
             """).MatchMarkdownAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    [UseCulture("sv-SE")]
+    public async Task Generate_Should_WriteInvariantNumberDefaultValues_When_CultureUsesDecimalCommaAndMinusSign()
+    {
+        // arrange
+        const string source =
+            """
+            using HotChocolate;
+            using HotChocolate.Types;
+
+            namespace TestNamespace;
+
+            public sealed class Book
+            {
+                public int Id { get; set; }
+            }
+
+            [ObjectType<Book>]
+            public static partial class BookNode
+            {
+                public static string GetReviews(
+                    [Parent] Book book,
+                    double minRating = 0.5,
+                    decimal maxPrice = 12.5m,
+                    int offset = -1,
+                    long limit = -2)
+                    => "";
+            }
+            """;
+
+        // act
+        var snapshot = TestHelper.GetGeneratedSourceSnapshot(source);
+
+        // assert
+        await snapshot.MatchMarkdownAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task Generate_Should_EscapeDefaultValues_When_StringAndCharContainQuotesAndBackslashes()
+    {
+        // arrange
+        const string source =
+            """
+            using HotChocolate;
+            using HotChocolate.Types;
+
+            namespace TestNamespace;
+
+            public sealed class Book
+            {
+                public int Id { get; set; }
+            }
+
+            [ObjectType<Book>]
+            public static partial class BookNode
+            {
+                public static string GetReviews(
+                    [Parent] Book book,
+                    string search = "say \"hi\" C:\\books",
+                    char separator = '\'')
+                    => "";
+            }
+            """;
+
+        // act
+        var snapshot = TestHelper.GetGeneratedSourceSnapshot(source);
+
+        // assert
+        await snapshot.MatchMarkdownAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task Generate_Should_WriteDefaultValuesWithTypeSuffix_When_ArgumentsHaveNumericTypes()
+    {
+        // arrange
+        const string source =
+            """
+            using HotChocolate;
+            using HotChocolate.Types;
+
+            namespace TestNamespace;
+
+            public sealed class Book
+            {
+                public int Id { get; set; }
+            }
+
+            [ObjectType<Book>]
+            public static partial class BookNode
+            {
+                public static string GetValues(
+                    [Parent] Book book,
+                    double ratio = 1,
+                    float weight = 0.5f,
+                    decimal price = 10,
+                    long total = 5,
+                    ulong size = 5,
+                    uint count = 5,
+                    int offset = 5,
+                    short rank = 5,
+                    byte level = 5,
+                    long? limit = 5,
+                    float? scale = 1.5f)
+                    => "";
+            }
+            """;
+
+        // act
+        var snapshot = TestHelper.GetGeneratedSourceSnapshot(source);
+
+        // assert
+        await snapshot.MatchMarkdownAsync(TestContext.Current.CancellationToken);
     }
 
     [Fact]
