@@ -3,7 +3,7 @@ title: "POLICY_GROUP_COUNT_EXCEEDED"
 description: "Composition reports the warning POLICY_GROUP_COUNT_EXCEEDED when the merged @requiresScopes or @policy requirement of a member has more than 64 alternative groups."
 ---
 
-`@requiresScopes` and `@policy` list alternative groups: the client must satisfy all names of at least one group, and when several source schemas declare a requirement for the same member, composition keeps every combination of their groups. This diagnostic is a warning: composition succeeds and reports it for each member whose merged scopes or policies requirement has more than 64 groups. The message says `policies` instead of `scopes` for `@policy`, and names a type instead of a field when the requirement is on a type.
+`@requiresScopes` and `@policy` list alternative groups: the client must satisfy all names of at least one group, and when several source schemas declare a requirement for the same member, composition combines their groups into one merged requirement. This diagnostic is a warning: composition succeeds and reports it for each member whose merged scopes or policies requirement still has more than 64 groups after merging. The message says `policies` instead of `scopes` for `@policy`, and names a type instead of a field when the requirement is on a type.
 
 # Example
 
