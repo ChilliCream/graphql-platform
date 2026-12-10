@@ -452,7 +452,10 @@ internal ref struct JsonVariableCoercion
 
             if (value is FloatValueNode floatValue)
             {
-                value = ConvertIntegralFloatAtInt(scalarType, floatValue);
+                if ((scalarType.SerializationType & ScalarSerializationType.Int) != 0)
+                {
+                    value = ConvertIntegralFloatAtInt(scalarType, floatValue);
+                }
             }
             else if (value is IntValueNode intLiteral)
             {
