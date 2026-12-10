@@ -8,6 +8,14 @@ items:
     title: Context Name Invalid
   - path: context-on-interface-object
     title: Context on Interface Object
+  - path: cursor-argument-not-string
+    title: Cursor Argument Not String
+  - path: cursor-argument-requires-cursor-field
+    title: Cursor Argument Requires Cursor Field
+  - path: cursor-field-not-string
+    title: Cursor Field Not String
+  - path: cursor-marker-on-non-subscription-field
+    title: Cursor Marker on Non-Subscription Field
   - path: disallowed-inaccessible
     title: Disallowed Inaccessible
   - path: empty-merged-enum-type
@@ -24,6 +32,12 @@ items:
     title: Enum Type Default Value Inaccessible
   - path: enum-values-mismatch
     title: Enum Values Mismatch
+  - path: event-stream-message-abstract-type-requires-typename
+    title: Event Stream Message Abstract Type Requires Typename
+  - path: event-stream-message-invalid-fields
+    title: Event Stream Message Invalid Fields
+  - path: event-stream-topics-empty
+    title: Event Stream Topics Empty
   - path: external-argument-default-mismatch
     title: External Argument Default Mismatch
   - path: external-argument-missing
@@ -74,10 +88,20 @@ items:
     title: Interface Object Key Missing
   - path: interface-object-no-interface
     title: Interface Object No Interface
+  - path: invalid-cost-plan-cache-size-setting
+    title: Invalid Cost Plan Cache Size Setting
+  - path: invalid-default-list-size-setting
+    title: Invalid Default List Size Setting
   - path: invalid-field-sharing
     title: Invalid Field Sharing
   - path: invalid-graphql
     title: Invalid GraphQL
+  - path: invalid-max-field-cost-setting
+    title: Invalid Max Field Cost Setting
+  - path: invalid-max-response-size-setting
+    title: Invalid Max Response Size Setting
+  - path: invalid-max-type-cost-setting
+    title: Invalid Max Type Cost Setting
   - path: invalid-merged-graphql
     title: Invalid Merged GraphQL
   - path: invalid-policy-directive-argument
@@ -114,6 +138,12 @@ items:
     title: Lookup Returns List
   - path: lookup-returns-non-nullable-type
     title: Lookup Returns Non-Nullable Type
+  - path: multiple-cursor-arguments
+    title: Multiple Cursor Arguments
+  - path: multiple-cursor-fields
+    title: Multiple Cursor Fields
+  - path: multiple-event-stream-sources
+    title: Multiple Event Stream Sources
   - path: non-null-input-field-is-inaccessible
     title: Non-Null Input Field Is Inaccessible
   - path: no-queries
