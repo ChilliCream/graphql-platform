@@ -12,7 +12,6 @@ internal sealed class RabbitMQTopic<TMessage> : DefaultTopic<TMessage>
     private readonly IRabbitMQConnection _connection;
     private readonly IMessageSerializer _serializer;
     private readonly RabbitMQSubscriptionOptions _rabbitMqSubscriptionOptions;
-    private readonly RabbitMQTopologyHelper _topologyHelper;
 
     public RabbitMQTopic(
         string name,
@@ -21,14 +20,12 @@ internal sealed class RabbitMQTopic<TMessage> : DefaultTopic<TMessage>
         int capacity,
         TopicBufferFullMode fullMode,
         RabbitMQSubscriptionOptions rabbitMqSubscriptionOptions,
-        ISubscriptionDiagnosticEvents diagnosticEvents,
-        RabbitMQTopologyHelper topologyHelper)
+        ISubscriptionDiagnosticEvents diagnosticEvents)
         : base(name, capacity, fullMode, diagnosticEvents)
     {
         _connection = connection ?? throw new ArgumentNullException(nameof(connection));
         _serializer = serializer ?? throw new ArgumentNullException(nameof(serializer));
         _rabbitMqSubscriptionOptions = rabbitMqSubscriptionOptions ?? throw new ArgumentNullException(nameof(rabbitMqSubscriptionOptions));
-        _topologyHelper = topologyHelper;
     }
 
     protected override async ValueTask<IAsyncDisposable> OnConnectAsync(CancellationToken cancellationToken)
@@ -37,44 +34,86 @@ internal sealed class RabbitMQTopic<TMessage> : DefaultTopic<TMessage>
         Debug.Assert(_connection != null);
         Debug.Assert(_serializer != null);
 
-        var channel = await _connection.GetChannelAsync(cancellationToken).ConfigureAwait(false);
+        var channel = await _connection.CreateChannelAsync(cancellationToken).ConfigureAwait(false);
 
-        var queueName = string.IsNullOrEmpty(_rabbitMqSubscriptionOptions.QueuePrefix)
-            ? string.Empty // use server-generated name
-            : _rabbitMqSubscriptionOptions.QueuePrefix + Guid.NewGuid();
-        await _topologyHelper.ConfigureConsumingAsync(channel, Name, queueName, cancellationToken).ConfigureAwait(false);
-
-        var consumer = new AsyncEventingBasicConsumer(channel);
-        consumer.ReceivedAsync += async (_, args) =>
+        try
         {
-            try
+            var queueName = string.IsNullOrEmpty(_rabbitMqSubscriptionOptions.QueuePrefix)
+                ? string.Empty // use server-generated name
+                : _rabbitMqSubscriptionOptions.QueuePrefix + Guid.NewGuid();
+
+            await channel.ExchangeDeclareAsync(
+                exchange: Name,
+                type: ExchangeType.Fanout,
+                durable: true,
+                autoDelete: false,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+            var queue = await channel.QueueDeclareAsync(
+                queue: queueName,
+                durable: true,
+                exclusive: true,
+                autoDelete: true,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+            await channel.QueueBindAsync(
+                queue: queue.QueueName,
+                exchange: Name,
+                routingKey: string.Empty,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+
+            var consumer = new AsyncEventingBasicConsumer(channel);
+            consumer.ReceivedAsync += async (_, args) =>
             {
-                var serializedMessage = Encoding.UTF8.GetString(args.Body.Span);
-                DispatchMessage(_serializer, serializedMessage);
-            }
-            finally
+                try
+                {
+                    var serializedMessage = Encoding.UTF8.GetString(args.Body.Span);
+                    DispatchMessage(_serializer, serializedMessage);
+                }
+                finally
+                {
+                    await channel.BasicAckAsync(
+                        deliveryTag: args.DeliveryTag,
+                        multiple: false,
+                        cancellationToken: CancellationToken.None).ConfigureAwait(false);
+                }
+            };
+
+            await channel.BasicConsumeAsync(
+                queue.QueueName,
+                autoAck: false,
+                consumerTag: string.Empty,
+                noLocal: false,
+                exclusive: true,
+                arguments: null,
+                consumer,
+                cancellationToken).ConfigureAwait(false);
+
+            DiagnosticEvents.ProviderTopicInfo(Name, RabbitMQTopic_ConnectAsync_SubscribedToRabbitMQ);
+
+            return new Subscription(async () =>
             {
-                await channel.BasicAckAsync(deliveryTag: args.DeliveryTag, multiple: false, cancellationToken: cancellationToken);
-            }
-        };
+                try
+                {
+                    if (channel.IsOpen && consumer.ConsumerTags.FirstOrDefault() is { } consumerTag)
+                    {
+                        await channel.BasicCancelAsync(
+                            consumerTag,
+                            noWait: false,
+                            CancellationToken.None).ConfigureAwait(false);
+                    }
+                }
+                finally
+                {
+                    await channel.DisposeAsync().ConfigureAwait(false);
+                }
 
-        await channel.BasicConsumeAsync(
-            queueName,
-            autoAck: false,
-            consumerTag: string.Empty,
-            noLocal: false,
-            exclusive: true,
-            arguments: null,
-            consumer,
-            cancellationToken);
-
-        DiagnosticEvents.ProviderTopicInfo(Name, RabbitMQTopic_ConnectAsync_SubscribedToRabbitMQ);
-
-        return new Subscription(async () =>
+                DiagnosticEvents.ProviderTopicInfo(Name, Subscription_UnsubscribedFromRabbitMQ);
+            });
+        }
+        catch
         {
-            await channel.BasicCancelAsync(consumer.ConsumerTags.First(), noWait: false, cancellationToken);
-            DiagnosticEvents.ProviderTopicInfo(Name, Subscription_UnsubscribedFromRabbitMQ);
-        });
+            await channel.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
     }
 
     private sealed class Subscription : IAsyncDisposable
