@@ -1,0 +1,149 @@
+using HotChocolate.Fusion.Logging;
+using HotChocolate.Fusion.Options;
+
+namespace HotChocolate.Fusion.Docs;
+
+public sealed class CompositionErrorPageTests
+{
+    private const string SpecificationUrl = "https://graphql.github.io/graphql-federation-spec/draft/#sec-";
+
+    private static readonly HashSet<string> s_codesWithoutSchemaExample =
+    [
+        LogEntryCodes.ConflictingApolloFederationVersion,
+        LogEntryCodes.ConflictingSourceSchemaName,
+        LogEntryCodes.FederationV1DirectiveNotSupported,
+        LogEntryCodes.InvalidApolloFederationSupportSettings,
+        LogEntryCodes.InvalidCostPlanCacheSizeSetting,
+        LogEntryCodes.InvalidDefaultListSizeSetting,
+        LogEntryCodes.InvalidEnumValuesMergeBehavior,
+        LogEntryCodes.InvalidMaxFieldCostSetting,
+        LogEntryCodes.InvalidMaxResponseSizeSetting,
+        LogEntryCodes.InvalidMaxTypeCostSetting,
+        LogEntryCodes.InvalidNodeResolution,
+        LogEntryCodes.InvalidShareableFieldRuntimeTypeRouting,
+        LogEntryCodes.SourceSchemaDevUrlMissing,
+        LogEntryCodes.SourceSchemaUrlVariableUnresolved
+    ];
+
+    // The other codes that the example of a page reports because the rules always fire together.
+    private static readonly Dictionary<string, string[]> s_accompanyingCodes = [];
+
+    public static TheoryData<string> Pages
+        => [.. GetPageFileNames()];
+
+    public static TheoryData<string> PagesWithSchemaExample
+        => [.. GetPageFileNames().Where(file => !s_codesWithoutSchemaExample.Contains(CompositionErrorPage.GetCode(file)))];
+
+    [Theory]
+    [MemberData(nameof(Pages))]
+    public void Page_Should_FollowTheTemplate(string fileName)
+    {
+        // act
+        var page = CompositionErrorPage.Load(fileName);
+
+        // assert
+        Assert.Equal(page.Code, page.Title);
+        Assert.False(string.IsNullOrWhiteSpace(page.Description));
+        Assert.Equal(
+            ["Example", "Fix", "See also"],
+            page.Sections.Where(section => section is "Example" or "Fix" or "See also"));
+        Assert.Equal(["Example", "Fix"], page.Sections.Take(2));
+        Assert.Equal("See also", page.Sections[^1]);
+    }
+
+    [Theory]
+    [MemberData(nameof(PagesWithSchemaExample))]
+    public void Example_Should_ReportTheDocumentedMessages(string fileName)
+    {
+        // arrange
+        var page = CompositionErrorPage.Load(fileName);
+        var log = new CompositionLog();
+
+        // act
+        new SchemaComposer(page.ExampleSchemas, new SchemaComposerOptions(), log).Compose();
+
+        // assert
+        Assert.Equal(
+            page.ExpectedMessages,
+            string.Join('\n', log.Where(entry => entry.Code == page.Code).Select(entry => entry.Message)));
+    }
+
+    [Theory]
+    [MemberData(nameof(PagesWithSchemaExample))]
+    public void Example_Should_ReportOnlyTheDocumentedCode(string fileName)
+    {
+        // arrange
+        var page = CompositionErrorPage.Load(fileName);
+        var log = new CompositionLog();
+        var expected = s_accompanyingCodes.TryGetValue(page.Code, out var codes) ? codes : [];
+
+        // act
+        new SchemaComposer(page.ExampleSchemas, new SchemaComposerOptions(), log).Compose();
+
+        // assert
+        Assert.Equal(
+            expected.Order(StringComparer.Ordinal),
+            log.Select(entry => entry.Code)
+                .Where(code => code != page.Code)
+                .Distinct()
+                .Order(StringComparer.Ordinal));
+    }
+
+    [Theory]
+    [MemberData(nameof(PagesWithSchemaExample))]
+    public void Fix_Should_ComposeWithoutDiagnostics(string fileName)
+    {
+        // arrange
+        var page = CompositionErrorPage.Load(fileName);
+        var fixedNames = page.FixSchemas.Select(schema => schema.Name).ToHashSet();
+        var sourceSchemas = page.ExampleSchemas
+            .Where(schema => !fixedNames.Contains(schema.Name))
+            .Concat(page.FixSchemas)
+            .ToArray();
+        var log = new CompositionLog();
+
+        // act
+        var result = new SchemaComposer(sourceSchemas, new SchemaComposerOptions(), log).Compose();
+
+        // assert
+        Assert.NotEmpty(page.FixSchemas);
+        Assert.Empty(log.Select(entry => $"{entry.Code}: {entry.Message}"));
+        Assert.True(result.IsSuccess);
+    }
+
+    [Theory]
+    [MemberData(nameof(Pages))]
+    public void SeeAlso_Should_LinkTheConceptOfTheCode(string fileName)
+    {
+        // arrange
+        var page = CompositionErrorPage.Load(fileName);
+
+        // act
+        var conceptPath = ResolveConceptPath(page.SeeAlsoLinks[0]);
+
+        // assert
+        Assert.Equal(LogEntryDocumentation.ConceptPaths[page.Code], conceptPath);
+        Assert.InRange(page.SeeAlsoLinks.Count, 1, 2);
+        Assert.True(
+            page.SeeAlsoLinks.Count == 1
+            || page.SeeAlsoLinks[1].StartsWith(SpecificationUrl, StringComparison.Ordinal),
+            $"The second link '{page.SeeAlsoLinks[^1]}' is not a link to the specification.");
+    }
+
+    private static IEnumerable<string> GetPageFileNames()
+        => CompositionErrorPage.GetPageFiles().Select(file => System.IO.Path.GetFileName(file));
+
+    private static string ResolveConceptPath(string link)
+    {
+        var parts = link.Split('#', 2);
+        var file = System.IO.Path.GetFullPath(System.IO.Path.Combine(CompositionErrorPage.Directory, parts[0]));
+        var path = System.IO.Path.GetRelativePath(FusionDocs.Root, file).Replace('\\', '/');
+
+        if (path.EndsWith(".md", StringComparison.Ordinal))
+        {
+            path = path[..^".md".Length];
+        }
+
+        return parts.Length == 2 ? $"{path}#{parts[1]}" : path;
+    }
+}
