@@ -366,6 +366,15 @@ public static class Errors
             DiagnosticSeverity.Error,
             isEnabledByDefault: true);
 
+    public static readonly DiagnosticDescriptor TypeClassNested =
+        new(
+            id: ErrorCodes.Analyzers.TypeClassNested,
+            title: "Type Class Nested",
+            messageFormat: "A split type class cannot be nested in another type",
+            category: "TypeSystem",
+            DiagnosticSeverity.Error,
+            isEnabledByDefault: true);
+
     public static readonly DiagnosticDescriptor LookupReturnsNonNullableType =
         new(
             id: ErrorCodes.Analyzers.LookupReturnsNonNullableType,

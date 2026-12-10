@@ -44,6 +44,7 @@ public sealed class TypesSyntaxGenerator : ISyntaxGenerator
     {
         var typeLookup = new DefaultLocalTypeLookup(syntaxInfos);
         var namespaces = PooledObjects.GetStringDictionary();
+        var typeNamesDifferingOnlyInCase = GetTypeNamesDifferingOnlyInCase(syntaxInfos);
 
         try
         {
@@ -62,7 +63,7 @@ public sealed class TypesSyntaxGenerator : ISyntaxGenerator
                                 var file = new ObjectTypeFileBuilder(sb);
                                 WriteFile(file, objectType, typeLookup);
                                 addSource(
-                                    CreateFileName(namespaces, objectType),
+                                    CreateFileName(namespaces, typeNamesDifferingOnlyInCase, objectType),
                                     sb.ToString());
                                 break;
                             }
@@ -71,7 +72,7 @@ public sealed class TypesSyntaxGenerator : ISyntaxGenerator
                                 var file = new InterfaceTypeFileBuilder(sb);
                                 WriteFile(file, interfaceType, typeLookup);
                                 addSource(
-                                    CreateFileName(namespaces, interfaceType),
+                                    CreateFileName(namespaces, typeNamesDifferingOnlyInCase, interfaceType),
                                     sb.ToString());
                                 break;
                             }
@@ -80,7 +81,7 @@ public sealed class TypesSyntaxGenerator : ISyntaxGenerator
                                 var file = new RootTypeFileBuilder(sb);
                                 WriteFile(file, rootType, typeLookup);
                                 addSource(
-                                    CreateFileName(namespaces, rootType),
+                                    CreateFileName(namespaces, typeNamesDifferingOnlyInCase, rootType),
                                     sb.ToString());
                                 break;
                             }
@@ -89,7 +90,7 @@ public sealed class TypesSyntaxGenerator : ISyntaxGenerator
                                 var file = new ConnectionTypeFileBuilder(sb);
                                 WriteFile(file, connectionType, typeLookup);
                                 addSource(
-                                    CreateFileName(namespaces, connectionType),
+                                    CreateFileName(namespaces, typeNamesDifferingOnlyInCase, connectionType),
                                     sb.ToString());
                                 break;
                             }
@@ -98,7 +99,7 @@ public sealed class TypesSyntaxGenerator : ISyntaxGenerator
                                 var file = new EdgeTypeFileBuilder(sb);
                                 WriteFile(file, edgeType, typeLookup);
                                 addSource(
-                                    CreateFileName(namespaces, edgeType),
+                                    CreateFileName(namespaces, typeNamesDifferingOnlyInCase, edgeType),
                                     sb.ToString());
                                 break;
                             }
@@ -115,7 +116,10 @@ public sealed class TypesSyntaxGenerator : ISyntaxGenerator
             PooledObjects.Return(namespaces);
         }
 
-        static string CreateFileName(ConcurrentDictionary<string, string> namespaces, IOutputTypeInfo type)
+        static string CreateFileName(
+            ConcurrentDictionary<string, string> namespaces,
+            HashSet<(string Namespace, string Name)>? typeNamesDifferingOnlyInCase,
+            IOutputTypeInfo type)
         {
             if (!namespaces.TryGetValue(type.Namespace, out var hashString))
             {
@@ -132,8 +136,58 @@ public sealed class TypesSyntaxGenerator : ISyntaxGenerator
                 }
             }
 
+            if (typeNamesDifferingOnlyInCase?.Contains((type.Namespace, type.Name)) == true)
+            {
+                byte[] nameHashBytes;
+
+                lock (s_md5)
+                {
+                    nameHashBytes = s_md5.ComputeHash(Encoding.UTF8.GetBytes(type.Name));
+                }
+
+                // Roslyn compares file names ignoring case, so the name hash is written as hex.
+                var nameHashString = BitConverter.ToString(nameHashBytes).Replace("-", "");
+                return $"{type.Name}.{hashString}.{nameHashString}.hc.g.cs";
+            }
+
             return $"{type.Name}.{hashString}.hc.g.cs";
         }
+    }
+
+    private static HashSet<(string Namespace, string Name)>? GetTypeNamesDifferingOnlyInCase(
+        ImmutableArray<SyntaxInfo> syntaxInfos)
+    {
+        var typeNamesByNamespace = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
+        HashSet<(string Namespace, string Name)>? typeNamesDifferingOnlyInCase = null;
+
+        foreach (var syntaxInfo in syntaxInfos)
+        {
+            if (syntaxInfo is not IOutputTypeInfo type)
+            {
+                continue;
+            }
+
+            if (!typeNamesByNamespace.TryGetValue(type.Namespace, out var typeNames))
+            {
+                typeNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                typeNamesByNamespace.Add(type.Namespace, typeNames);
+            }
+
+            if (!typeNames.TryGetValue(type.Name, out var otherTypeName))
+            {
+                typeNames.Add(type.Name, type.Name);
+                continue;
+            }
+
+            if (!string.Equals(type.Name, otherTypeName, StringComparison.Ordinal))
+            {
+                typeNamesDifferingOnlyInCase ??= [];
+                typeNamesDifferingOnlyInCase.Add((type.Namespace, type.Name));
+                typeNamesDifferingOnlyInCase.Add((type.Namespace, otherTypeName));
+            }
+        }
+
+        return typeNamesDifferingOnlyInCase;
     }
 
     private static void WriteFile(TypeFileBuilderBase file, IOutputTypeInfo type, ILocalTypeLookup typeLookup)

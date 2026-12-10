@@ -1383,4 +1383,112 @@ public class ObjectTypeTests
             }
             """).MatchMarkdownAsync(TestContext.Current.CancellationToken);
     }
+
+    [Fact]
+    public async Task Generate_Should_ReportTypeClassNested_When_TypeClassIsNestedInAnotherType()
+    {
+        // arrange
+        const string source =
+            """
+            using HotChocolate;
+            using HotChocolate.Types;
+
+            namespace TestNamespace;
+
+            public interface IEntity
+            {
+                int Id { get; }
+            }
+
+            public sealed class Book : IEntity
+            {
+                public int Id { get; set; }
+            }
+
+            public sealed class Author : IEntity
+            {
+                public int Id { get; set; }
+            }
+
+            public static class Books
+            {
+                [ObjectType<Book>]
+                public static partial class BookNode
+                {
+                    public static string GetTitle([Parent] Book book) => "";
+                }
+            }
+
+            public static class Authors
+            {
+                [ObjectType<Author>]
+                public static partial class AuthorNode
+                {
+                    public static string GetName([Parent] Author author) => "";
+                }
+            }
+
+            public static class Entities
+            {
+                [InterfaceType<IEntity>]
+                public static partial class EntityNode
+                {
+                    public static string GetKey([Parent] IEntity entity) => "";
+                }
+            }
+            """;
+
+        // act
+        var snapshot = TestHelper.GetGeneratedSourceSnapshot(source);
+
+        // assert
+        await snapshot.MatchMarkdownAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task Generate_Should_AddNameHashToFileNames_When_TypeNamesDifferOnlyInCase()
+    {
+        // arrange
+        const string source =
+            """
+            using HotChocolate;
+            using HotChocolate.Types;
+
+            namespace TestNamespace;
+
+            public sealed class Book
+            {
+                public int Id { get; set; }
+            }
+
+            public sealed class Author
+            {
+                public int Id { get; set; }
+            }
+
+            [ObjectType<Book>]
+            public static partial class BookNode
+            {
+                public static string GetTitle([Parent] Book book) => "";
+            }
+
+            [ObjectType<Book>]
+            public static partial class Booknode
+            {
+                public static string GetSubtitle([Parent] Book book) => "";
+            }
+
+            [ObjectType<Author>]
+            public static partial class AuthorNode
+            {
+                public static string GetName([Parent] Author author) => "";
+            }
+            """;
+
+        // act
+        var snapshot = TestHelper.GetGeneratedSourceSnapshot(source);
+
+        // assert
+        await snapshot.MatchMarkdownAsync(TestContext.Current.CancellationToken);
+    }
 }
