@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.ExceptionServices;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.ObjectPool;
@@ -10,11 +11,15 @@ namespace Mocha.Outbox;
 
 /// <summary>
 /// Continuously polls the Postgres outbox table and dispatches pending messages through the messaging
-/// runtime, one transaction at a time and in the order they were written. A message that fails is dispatched
-/// again after a fixed delay until it is sent, and holds back the later messages of its transaction.
+/// runtime. Up to <see cref="PostgresOutboxOptions.MaxConcurrency"/> transactions are sent at the same time,
+/// and the messages of one transaction are sent one at a time in the order they were written. A message that
+/// fails is dispatched again after a fixed delay until it is sent, and holds back the later messages of its
+/// transaction.
 /// </summary>
 public sealed class PostgresOutboxProcessor
 {
+    private static readonly Action s_ignoreClaim = static () => { };
+
     private readonly ILogger<PostgresOutboxProcessor> _logger;
     private readonly IServiceProvider _services;
     private readonly IMessagingRuntime _runtime;
@@ -76,7 +81,41 @@ public sealed class PostgresOutboxProcessor
 
             while (!cancellationToken.IsCancellationRequested)
             {
-                var nextPollingInterval = await ProcessPendingAsync(cancellationToken);
+                using var drain = new Drain(this, _options.MaxConcurrency, cancellationToken);
+                var running = drain.RunAsync();
+                var missedSignal = false;
+
+                // A signal during a drain starts one more drainer, so a transaction that commits while
+                // another is being sent does not wait for it.
+                while (!running.IsCompleted)
+                {
+                    await Task.WhenAny(running, signaled);
+
+                    if (running.IsCompleted)
+                    {
+                        break;
+                    }
+
+                    if (!signaled.IsCompletedSuccessfully)
+                    {
+                        // The signal wait was cancelled or failed. Wait for every drainer before it is observed.
+                        await running;
+                        await signaled;
+                        break;
+                    }
+
+                    signaled = _signal.WaitAsync(signalCts.Token);
+                    missedSignal |= !drain.TryStartDrainer();
+                }
+
+                var nextPollingInterval = await running;
+
+                if (missedSignal)
+                {
+                    // A signal arrived while every drainer was busy or the drain was ending.
+                    continue;
+                }
+
                 var delay = _options.PollingInterval;
 
                 if (nextPollingInterval is { } interval && interval < delay)
@@ -105,8 +144,14 @@ public sealed class PostgresOutboxProcessor
         }
     }
 
-    private async ValueTask<TimeSpan?> ProcessPendingAsync(CancellationToken cancellationToken)
+    private async Task<TimeSpan?> ProcessPendingAsync(
+        bool isFirstDrainer,
+        Action onClaimed,
+        CancellationToken cancellationToken)
     {
+        // The first claim of the first drainer does not start another drainer.
+        var report = isFirstDrainer ? s_ignoreClaim : onClaimed;
+
         await using var scope = _services.CreateAsyncScope();
         await using var connection = _options.CreateConnection(scope.ServiceProvider);
         await connection.OpenAsync(cancellationToken);
@@ -118,12 +163,14 @@ public sealed class PostgresOutboxProcessor
                 ActivityKind.Consumer,
                 new ActivityContext());
 
-            var result = await ProcessEventAsync(connection, cancellationToken);
+            var result = await ProcessEventAsync(connection, report, cancellationToken);
 
             if (!result.WasProcessed)
             {
                 return result.NextPollingInterval;
             }
+
+            report = onClaimed;
 
             cancellationToken.ThrowIfCancellationRequested();
         }
@@ -148,7 +195,10 @@ public sealed class PostgresOutboxProcessor
         return secondsUntilDue <= 0 ? _options.HeldMessagePollingInterval : TimeSpan.FromSeconds(secondsUntilDue);
     }
 
-    private async Task<EventResult> ProcessEventAsync(NpgsqlConnection connection, CancellationToken cancellationToken)
+    private async Task<EventResult> ProcessEventAsync(
+        NpgsqlConnection connection,
+        Action onClaimed,
+        CancellationToken cancellationToken)
     {
         using var activity = OpenTelemetry.Source.StartActivity(
             "Process Message Outbox Event",
@@ -188,6 +238,7 @@ public sealed class PostgresOutboxProcessor
                         if (rows == 1)
                         {
                             transactionId = reader.IsDBNull(2) ? null : reader.GetGuid(2);
+                            onClaimed();
                         }
 
                         var attempt = reader.GetInt32(3);
@@ -353,6 +404,137 @@ public sealed class PostgresOutboxProcessor
                 envelope?.MessageType,
                 envelope?.DestinationAddress,
                 timesSent);
+        }
+    }
+
+    /// <summary>
+    /// One wake of the processor. It starts with one drainer and starts another each time a claim returns a
+    /// transaction, up to the maximum concurrency. It ends when every drainer has returned.
+    /// </summary>
+    private sealed class Drain : IDisposable
+    {
+        private readonly PostgresOutboxProcessor _processor;
+        private readonly int _maxConcurrency;
+        private readonly CancellationToken _cancellationToken;
+        private readonly CancellationTokenSource _drainCts;
+        private readonly Action _onClaimed;
+        private readonly object _sync = new();
+        private readonly List<Task> _drainers = [];
+        private int _running;
+        private bool _isCompleted;
+        private TimeSpan? _nextPollingInterval;
+
+        public Drain(PostgresOutboxProcessor processor, int maxConcurrency, CancellationToken cancellationToken)
+        {
+            _processor = processor;
+            _maxConcurrency = maxConcurrency;
+            _cancellationToken = cancellationToken;
+            _drainCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            _onClaimed = () => TryStartDrainer(false);
+        }
+
+        /// <summary>
+        /// Runs the drain and returns the smallest polling interval a drainer returned. It returns or throws
+        /// after every drainer has stopped.
+        /// </summary>
+        public async Task<TimeSpan?> RunAsync()
+        {
+            TryStartDrainer(true);
+
+            ExceptionDispatchInfo? error = null;
+            var observed = 0;
+
+            while (true)
+            {
+                Task[] drainers;
+
+                lock (_sync)
+                {
+                    drainers = [.. _drainers];
+
+                    if (drainers.Length == observed)
+                    {
+                        _isCompleted = true;
+                        break;
+                    }
+                }
+
+                try
+                {
+                    await Task.WhenAll(drainers);
+                }
+                catch (Exception ex)
+                {
+                    error ??= ExceptionDispatchInfo.Capture(ex);
+                }
+
+                observed = drainers.Length;
+            }
+
+            error?.Throw();
+            _cancellationToken.ThrowIfCancellationRequested();
+
+            return _nextPollingInterval;
+        }
+
+        public void Dispose() => _drainCts.Dispose();
+
+        /// <summary>
+        /// Starts one more drainer and returns <c>true</c> if fewer than the maximum are running and the drain
+        /// has not completed or been cancelled.
+        /// </summary>
+        public bool TryStartDrainer() => TryStartDrainer(false);
+
+        private bool TryStartDrainer(bool isFirst)
+        {
+            lock (_sync)
+            {
+                if (_isCompleted || _running >= _maxConcurrency || _drainCts.IsCancellationRequested)
+                {
+                    return false;
+                }
+
+                _running++;
+                _drainers.Add(Task.Run(() => RunDrainerAsync(isFirst), CancellationToken.None));
+
+                return true;
+            }
+        }
+
+        private async Task RunDrainerAsync(bool isFirst)
+        {
+            try
+            {
+                var interval = await _processor.ProcessPendingAsync(isFirst, _onClaimed, _drainCts.Token);
+
+                if (interval is { } next)
+                {
+                    lock (_sync)
+                    {
+                        if (_nextPollingInterval is not { } current || next < current)
+                        {
+                            _nextPollingInterval = next;
+                        }
+                    }
+                }
+            }
+            catch (OperationCanceledException) when (
+                _drainCts.IsCancellationRequested && !_cancellationToken.IsCancellationRequested)
+            {
+                // Another drainer failed and stopped this one.
+            }
+            catch
+            {
+                _drainCts.TryCancel();
+                throw;
+            }
+            finally
+            {
+                lock (_sync)
+                {
+                    _running--;
+                }
+            }
         }
     }
 

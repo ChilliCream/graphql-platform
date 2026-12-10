@@ -10,6 +10,7 @@ namespace Mocha.EntityFrameworkCore.Postgres.Tests;
 public sealed class PostgresOutboxTransactionOrderTests(PostgresFixture fixture) : IClassFixture<PostgresFixture>
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan s_gateTimeout = TimeSpan.FromSeconds(5);
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -20,7 +21,7 @@ public sealed class PostgresOutboxTransactionOrderTests(PostgresFixture fixture)
         var dispatch = new ScriptedDispatch(static attempt => attempt is { MessageId: "0:0", Number: 1 }
             ? throw new InvalidOperationException("The broker is unreachable.")
             : attempt.SendAsync());
-        await using var provider = await CreateProviderAsync(connectionString, dispatch);
+        await using var provider = await CreateProviderAsync(connectionString, dispatch, static _ => { });
         var ids = await InsertTransactionAsync(connectionString, provider, Guid.NewGuid(), 0, 5);
         long remaining;
 
@@ -45,7 +46,7 @@ public sealed class PostgresOutboxTransactionOrderTests(PostgresFixture fixture)
         var dispatch = new ScriptedDispatch(static attempt => attempt.MessageId == "0:1"
             ? throw new InvalidOperationException("The broker rejected the message.")
             : attempt.SendAsync());
-        await using var provider = await CreateProviderAsync(connectionString, dispatch);
+        await using var provider = await CreateProviderAsync(connectionString, dispatch, static _ => { });
         var transactionId = Guid.NewGuid();
         var ids = await InsertTransactionAsync(connectionString, provider, transactionId, 0, 3);
 
@@ -69,7 +70,7 @@ public sealed class PostgresOutboxTransactionOrderTests(PostgresFixture fixture)
         var dispatch = new ScriptedDispatch(static attempt => attempt.MessageId == "1:0"
             ? throw new InvalidOperationException("The broker rejected the message.")
             : attempt.SendAsync());
-        await using var provider = await CreateProviderAsync(connectionString, dispatch);
+        await using var provider = await CreateProviderAsync(connectionString, dispatch, static _ => { });
         var failing = Guid.NewGuid();
         var ids = await InsertTransactionAsync(connectionString, provider, failing, 1, 3);
         await InsertTransactionAsync(connectionString, provider, Guid.NewGuid(), 2, 3);
@@ -95,7 +96,7 @@ public sealed class PostgresOutboxTransactionOrderTests(PostgresFixture fixture)
         var dispatch = new ScriptedDispatch(static attempt => attempt.MessageId == "0:0"
             ? throw new InvalidOperationException("The broker rejected the message.")
             : attempt.SendAsync());
-        await using var provider = await CreateProviderAsync(connectionString, dispatch);
+        await using var provider = await CreateProviderAsync(connectionString, dispatch, static _ => { });
         var ids = await InsertTransactionAsync(connectionString, provider, null, 0, 3);
 
         // act
@@ -118,7 +119,7 @@ public sealed class PostgresOutboxTransactionOrderTests(PostgresFixture fixture)
         const int count = (2 * PostgresMessageOutboxQueries.BatchSize) + 10;
         var connectionString = await fixture.CreateDatabaseAsync();
         var dispatch = new ScriptedDispatch(static attempt => attempt.SendAsync());
-        await using var provider = await CreateProviderAsync(connectionString, dispatch);
+        await using var provider = await CreateProviderAsync(connectionString, dispatch, static _ => { });
         await InsertTransactionAsync(connectionString, provider, Guid.NewGuid(), 0, count);
         long remaining;
 
@@ -141,8 +142,8 @@ public sealed class PostgresOutboxTransactionOrderTests(PostgresFixture fixture)
         const int perTransaction = 10;
         var connectionString = await fixture.CreateDatabaseAsync();
         var dispatch = new ScriptedDispatch(static attempt => attempt.SendAsync());
-        await using var providerA = await CreateProviderAsync(connectionString, dispatch);
-        await using var providerB = await CreateProviderAsync(connectionString, dispatch);
+        await using var providerA = await CreateProviderAsync(connectionString, dispatch, static _ => { });
+        await using var providerB = await CreateProviderAsync(connectionString, dispatch, static _ => { });
         for (var transaction = 0; transaction < transactions; transaction++)
         {
             await InsertTransactionAsync(connectionString, providerA, Guid.NewGuid(), transaction, perTransaction);
@@ -169,6 +170,241 @@ public sealed class PostgresOutboxTransactionOrderTests(PostgresFixture fixture)
         Assert.Equal(transactions * perTransaction, accepted.Count);
         Assert.Equal(transactions * perTransaction, accepted.Distinct().Count());
         Assert.Empty(outOfOrder);
+    }
+
+    [Fact]
+    public async Task ProcessAsync_Should_SendTransactionsConcurrently_When_MaxConcurrencyIsFour()
+    {
+        // arrange
+        const int transactions = 8;
+        const int concurrency = 4;
+        var connectionString = await fixture.CreateDatabaseAsync();
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var seen = 0;
+        var inFlight = 0;
+        var highest = 0;
+        var dispatch = new ScriptedDispatch(async attempt =>
+        {
+            var current = Interlocked.Increment(ref inFlight);
+            InterlockedMax(ref highest, current);
+
+            try
+            {
+                // The first dispatch passes. Later dispatches wait until four are in flight at once.
+                if (Interlocked.Increment(ref seen) > 1)
+                {
+                    if (current >= concurrency)
+                    {
+                        release.TrySetResult();
+                    }
+
+                    if (!await WaitOrFalseAsync(release.Task))
+                    {
+                        release.TrySetResult();
+                    }
+                }
+
+                await attempt.SendAsync();
+            }
+            finally
+            {
+                Interlocked.Decrement(ref inFlight);
+            }
+        });
+        await using var provider = await CreateProviderAsync(
+            connectionString,
+            dispatch,
+            static options => options.MaxConcurrency = concurrency);
+        for (var transaction = 0; transaction < transactions; transaction++)
+        {
+            await InsertTransactionAsync(connectionString, provider, Guid.NewGuid(), transaction, 1);
+        }
+
+        long remaining;
+
+        // act
+        await using (StartProcessor(provider))
+        {
+            remaining = await MessageRows.WaitForOutboxCountAsync(connectionString, 0, s_timeout, TestToken);
+        }
+
+        // assert
+        Assert.Equal(0, remaining);
+        Assert.Equal(concurrency, Volatile.Read(ref highest));
+    }
+
+    [Fact]
+    public async Task ProcessAsync_Should_SendCommittedTransaction_When_AnotherTransactionIsBeingSent()
+    {
+        // arrange
+        var connectionString = await fixture.CreateDatabaseAsync();
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var dispatch = new ScriptedDispatch(async attempt =>
+        {
+            if (attempt.MessageId == "0:0")
+            {
+                held.TrySetResult();
+                await WaitOrFalseAsync(release.Task);
+            }
+
+            await attempt.SendAsync();
+        });
+        await using var provider = await CreateProviderAsync(
+            connectionString,
+            dispatch,
+            static options => options.MaxConcurrency = 2);
+        await InsertTransactionAsync(connectionString, provider, Guid.NewGuid(), 0, 1);
+        var signal = provider.GetRequiredKeyedService<IOutboxSignal>(typeof(TestDbContext));
+        bool firstHeld;
+        bool secondAccepted;
+        bool firstStillHeld;
+
+        // act
+        await using (StartProcessor(provider))
+        {
+            firstHeld = await WaitOrFalseAsync(held.Task);
+            await InsertTransactionAsync(connectionString, provider, Guid.NewGuid(), 1, 1);
+            signal.Set();
+            secondAccepted = await WaitUntilAsync(() => dispatch.Accepted.Contains("1:0"));
+            firstStillHeld = !dispatch.Accepted.Contains("0:0");
+            release.TrySetResult();
+        }
+
+        // assert
+        Assert.True(firstHeld);
+        Assert.True(secondAccepted);
+        Assert.True(firstStillHeld);
+    }
+
+    [Fact]
+    public async Task ProcessAsync_Should_SendOneTransactionAtATime_When_MaxConcurrencyIsOne()
+    {
+        // arrange
+        const int transactions = 10;
+        var connectionString = await fixture.CreateDatabaseAsync();
+        var inFlight = 0;
+        var highest = 0;
+        var dispatch = new ScriptedDispatch(async attempt =>
+        {
+            InterlockedMax(ref highest, Interlocked.Increment(ref inFlight));
+
+            try
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(20), TestToken);
+                await attempt.SendAsync();
+            }
+            finally
+            {
+                Interlocked.Decrement(ref inFlight);
+            }
+        });
+        await using var provider = await CreateProviderAsync(
+            connectionString,
+            dispatch,
+            static options => options.MaxConcurrency = 1);
+        for (var transaction = 0; transaction < transactions; transaction++)
+        {
+            await InsertTransactionAsync(connectionString, provider, Guid.NewGuid(), transaction, 1);
+        }
+
+        long remaining;
+
+        // act
+        await using (StartProcessor(provider))
+        {
+            remaining = await MessageRows.WaitForOutboxCountAsync(connectionString, 0, s_timeout, TestToken);
+        }
+
+        // assert
+        Assert.Equal(0, remaining);
+        Assert.Equal(1, Volatile.Read(ref highest));
+    }
+
+    [Fact]
+    public async Task ProcessAsync_Should_DispatchEachTransactionInOrder_When_MaxConcurrencyIsFour()
+    {
+        // arrange
+        const int transactions = 20;
+        const int perTransaction = 10;
+        var connectionString = await fixture.CreateDatabaseAsync();
+        var dispatch = new ScriptedDispatch(static attempt => attempt.SendAsync());
+        await using var provider = await CreateProviderAsync(
+            connectionString,
+            dispatch,
+            static options => options.MaxConcurrency = 4);
+        for (var transaction = 0; transaction < transactions; transaction++)
+        {
+            await InsertTransactionAsync(connectionString, provider, Guid.NewGuid(), transaction, perTransaction);
+        }
+
+        long remaining;
+
+        // act
+        await using (StartProcessor(provider))
+        {
+            remaining = await MessageRows.WaitForOutboxCountAsync(connectionString, 0, s_timeout, TestToken);
+        }
+
+        // assert
+        var accepted = dispatch.Accepted.ToList();
+        var outOfOrder = accepted
+            .Select(id => id.Split(':'))
+            .GroupBy(parts => parts[0], parts => int.Parse(parts[1]))
+            .Where(group => !group.SequenceEqual(Enumerable.Range(0, perTransaction)))
+            .Select(group => group.Key)
+            .ToList();
+        Assert.Equal(0, remaining);
+        Assert.Equal(transactions * perTransaction, accepted.Count);
+        Assert.Equal(transactions * perTransaction, accepted.Distinct().Count());
+        Assert.Empty(outOfOrder);
+    }
+
+    // A wait on a gate ends after five seconds so a test on code without the feature fails by assertion.
+    private static async Task<bool> WaitOrFalseAsync(Task gate)
+    {
+        try
+        {
+            await gate.WaitAsync(s_gateTimeout, TestToken);
+            return true;
+        }
+        catch (TimeoutException)
+        {
+            return false;
+        }
+    }
+
+    private static async Task<bool> WaitUntilAsync(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow + s_gateTimeout;
+
+        while (!condition())
+        {
+            if (DateTime.UtcNow >= deadline)
+            {
+                return false;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(10), TestToken);
+        }
+
+        return true;
+    }
+
+    private static void InterlockedMax(ref int location, int value)
+    {
+        int current;
+
+        do
+        {
+            current = Volatile.Read(ref location);
+
+            if (value <= current)
+            {
+                return;
+            }
+        }
+        while (Interlocked.CompareExchange(ref location, value, current) != current);
     }
 
     /// <summary>
@@ -215,12 +451,13 @@ public sealed class PostgresOutboxTransactionOrderTests(PostgresFixture fixture)
 
     private static async Task<ServiceProvider> CreateProviderAsync(
         string connectionString,
-        ScriptedDispatch dispatch)
+        ScriptedDispatch dispatch,
+        Action<PostgresOutboxOptions> configure)
     {
         var services = new ServiceCollection();
         services.AddDbContext<TestDbContext>(o => o.UseTestNpgsql(connectionString));
         var builder = services.AddMessageBus();
-        builder.AddEntityFramework<TestDbContext>(ef => ef.UsePostgresOutbox());
+        builder.AddEntityFramework<TestDbContext>(ef => ef.UsePostgresOutbox(configure));
         builder.AddInMemory(t =>
         {
             t.DeclareQueue("sequenced");
