@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>$(AnalyzerTargetFramework)</TargetFrameworks>
     <TargetFramework>$(AnalyzerTargetFramework)</TargetFramework>
+    <!-- Clears the inherited TargetFrameworks list so the project is single-target. -->
+    <TargetFrameworks />
     <LangVersion>latest</LangVersion>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>

@@ -84,8 +84,6 @@ internal static class Messages
 
     public static string OperationsFileDoesNotExist(string path) => $"Operations file '{path}' does not exist.";
 
-    public static string ExtensionFileDoesNotExist(string path) => $"Extension file '{path}' does not exist.";
-
     public const string UnknownServerResponse =
         "Unknown server response. Consider updating the CLI.";
 
