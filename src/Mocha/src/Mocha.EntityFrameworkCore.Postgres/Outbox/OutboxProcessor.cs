@@ -85,27 +85,39 @@ public sealed class PostgresOutboxProcessor
                 var running = drain.RunAsync();
                 var missedSignal = false;
 
-                // A signal during a drain starts one more drainer, so a transaction that commits while
-                // another is being sent does not wait for it.
-                while (!running.IsCompleted)
+                try
                 {
-                    await Task.WhenAny(running, signaled);
-
-                    if (running.IsCompleted)
+                    // A signal during a drain starts one more drainer, so a transaction that commits while
+                    // another is being sent does not wait for it.
+                    while (!running.IsCompleted)
                     {
-                        break;
-                    }
+                        await Task.WhenAny(running, signaled);
 
-                    if (!signaled.IsCompletedSuccessfully)
+                        if (running.IsCompleted)
+                        {
+                            break;
+                        }
+
+                        if (!signaled.IsCompletedSuccessfully)
+                        {
+                            // The signal wait was cancelled or failed. Its failure surfaces after the drain.
+                            await running;
+                            await signaled;
+                            break;
+                        }
+
+                        signaled = _signal.WaitAsync(signalCts.Token);
+                        missedSignal |= !drain.TryStartDrainer();
+                    }
+                }
+                finally
+                {
+                    // No exit from the loop leaves a drainer running.
+                    if (!running.IsCompleted)
                     {
-                        // The signal wait was cancelled or failed. Wait for every drainer before it is observed.
-                        await running;
-                        await signaled;
-                        break;
+                        drain.Cancel();
+                        await Task.WhenAny(running);
                     }
-
-                    signaled = _signal.WaitAsync(signalCts.Token);
-                    missedSignal |= !drain.TryStartDrainer();
                 }
 
                 var nextPollingInterval = await running;
@@ -409,7 +421,8 @@ public sealed class PostgresOutboxProcessor
 
     /// <summary>
     /// One wake of the processor. It starts with one drainer and starts another each time a claim returns a
-    /// transaction, up to the maximum concurrency. It ends when every drainer has returned.
+    /// transaction or the processor is signaled, up to the maximum concurrency. It ends when every drainer has
+    /// returned.
     /// </summary>
     private sealed class Drain : IDisposable
     {
@@ -477,6 +490,11 @@ public sealed class PostgresOutboxProcessor
             return _nextPollingInterval;
         }
 
+        /// <summary>
+        /// Stops every drainer. <see cref="RunAsync"/> completes after they have stopped.
+        /// </summary>
+        public void Cancel() => _drainCts.TryCancel();
+
         public void Dispose() => _drainCts.Dispose();
 
         /// <summary>
@@ -503,6 +521,9 @@ public sealed class PostgresOutboxProcessor
 
         private async Task RunDrainerAsync(bool isFirst)
         {
+            // A drainer started from a claim must not nest its spans under the activity of that claim.
+            Activity.Current = null;
+
             try
             {
                 var interval = await _processor.ProcessPendingAsync(isFirst, _onClaimed, _drainCts.Token);
