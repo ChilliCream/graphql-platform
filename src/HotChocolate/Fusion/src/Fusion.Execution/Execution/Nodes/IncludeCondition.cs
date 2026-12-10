@@ -20,21 +20,13 @@ internal readonly struct IncludeCondition : IEquatable<IncludeCondition>
 
     public string? Include => _include;
 
-    /// <summary>
-    /// Evaluates the condition for the specified variable values. A condition variable that holds
-    /// an explicit null excludes the selection and is recorded at <paramref name="index"/> in
-    /// <paramref name="invalid"/>.
-    /// </summary>
-    public bool IsIncluded(
-        IVariableValueCollection variableValues,
-        int index,
-        ref PathIncludeFlagsBuilder invalid)
+    public bool IsIncluded(IVariableValueCollection variableValues)
     {
         if (_skip is not null)
         {
             if (!variableValues.TryGetValue<BooleanValueNode>(_skip, out var value))
             {
-                return ExcludeNull(variableValues, _skip, index, ref invalid);
+                throw new InvalidOperationException($"The variable {_skip} has an invalid value.");
             }
 
             if (value.Value)
@@ -47,7 +39,7 @@ internal readonly struct IncludeCondition : IEquatable<IncludeCondition>
         {
             if (!variableValues.TryGetValue<BooleanValueNode>(_include, out var value))
             {
-                return ExcludeNull(variableValues, _include, index, ref invalid);
+                throw new InvalidOperationException($"The variable {_include} has an invalid value.");
             }
 
             if (!value.Value)
@@ -57,30 +49,6 @@ internal readonly struct IncludeCondition : IEquatable<IncludeCondition>
         }
 
         return true;
-    }
-
-    /// <summary>
-    /// Gets the directive name and the variable name of the condition variable
-    /// that holds an explicit null in <paramref name="variableValues"/>.
-    /// </summary>
-    public (string Directive, string Variable) GetNullVariable(IVariableValueCollection variableValues)
-        => _skip is not null && variableValues.TryGetValue<NullValueNode>(_skip, out _)
-            ? (DirectiveNames.Skip.Name, _skip)
-            : (DirectiveNames.Include.Name, _include!);
-
-    private static bool ExcludeNull(
-        IVariableValueCollection variableValues,
-        string variableName,
-        int index,
-        ref PathIncludeFlagsBuilder invalid)
-    {
-        if (!variableValues.TryGetValue<NullValueNode>(variableName, out _))
-        {
-            throw new InvalidOperationException($"The variable {variableName} has an invalid value.");
-        }
-
-        invalid = invalid.Add(index);
-        return false;
     }
 
     public bool Equals(IncludeCondition other)

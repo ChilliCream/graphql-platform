@@ -25,6 +25,28 @@ public sealed class ConditionedVariableNullTests
         }
         """;
 
+    private const string NonNullShopSdl =
+        """
+        type Query {
+          outer: Outer
+          other: String
+        }
+
+        type Outer {
+          shop: Shop!
+        }
+
+        type Shop {
+          name: String
+          motto: String
+        }
+        """;
+
+    private const string NonNullShopReply =
+        """
+        {"data":{"outer":{"shop":{"name":"Corner","motto":"Fresh"}},"other":"kept"}}
+        """;
+
     private const string ReviewsSdl =
         """
         extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key"])
@@ -431,6 +453,43 @@ public sealed class ConditionedVariableNullTests
 
         // assert
         Assert.Equal("""{"v":false}""", sourceVariables);
+    }
+
+    [Fact]
+    public async Task FieldInclude_Should_NullTheNullableParent_When_EnclosingObjectIsNonNull()
+    {
+        // arrange
+        await using var gateway = await FusionGatewayBuilder.ComposeAsync(
+            ("catalog", () => ScriptedSubgraph.BuildAsync(
+                "catalog",
+                NonNullShopSdl,
+                _ => ScriptedReply.Json(NonNullShopReply))));
+
+        // act
+        var result = await ExecuteAsync(
+            gateway,
+            "query NonNullShop($v: Boolean = true) { outer { shop { name @include(if: $v) motto } } other }",
+            """{"v":null}""");
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "Variable \"$v\" provided to non-null argument \"if\" of \"@include\" must not be null.",
+                  "path": [
+                    "outer",
+                    "shop"
+                  ]
+                }
+              ],
+              "data": {
+                "outer": null,
+                "other": "kept"
+              }
+            }
+            """);
     }
 
     private static Task<FusionGateway> ComposeAsync(

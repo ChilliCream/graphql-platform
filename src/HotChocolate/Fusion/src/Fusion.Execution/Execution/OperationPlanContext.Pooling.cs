@@ -82,7 +82,19 @@ public sealed partial class OperationPlanContext
                 break;
         }
 
-        IncludeConditionFlags = operationPlan.Operation.CreateIncludeConditionFlags(variables, out var invalidConditions);
+        var invalidConditions = default(ConditionFlags);
+
+        try
+        {
+            IncludeConditionFlags = operationPlan.Operation.CreateIncludeConditionFlags(variables);
+        }
+        catch (InvalidOperationException) when (operationPlan.Operation.HasNullConditionVariable(variables))
+        {
+            IncludeConditionFlags = operationPlan.Operation.CreateIncludeConditionFlagsWithNullConditions(
+                variables,
+                out invalidConditions);
+        }
+
         DeferConditionFlags = operationPlan.Operation.CreateDeferConditionFlags(variables);
         _collectTelemetry = requestContext.CollectOperationPlanTelemetry();
         _clientScope ??= requestContext.CreateClientScope();

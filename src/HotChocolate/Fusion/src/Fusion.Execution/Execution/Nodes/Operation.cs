@@ -273,11 +273,10 @@ public sealed class Operation : IOperation
     {
         var index = 0;
         var includeFlags = 0ul;
-        var invalid = default(PathIncludeFlagsBuilder);
 
         foreach (var includeCondition in _includeConditions)
         {
-            if (includeCondition.IsIncluded(variables, index, ref invalid))
+            if (includeCondition.IsIncluded(variables))
             {
                 includeFlags |= 1ul << index;
             }
@@ -331,19 +330,56 @@ public sealed class Operation : IOperation
     /// Creates the include condition flags for the specified variable values.
     /// </summary>
     public ConditionFlags CreateIncludeConditionFlags(IVariableValueCollection variables)
-        => CreateIncludeConditionFlags(variables, out _);
+    {
+        var overflow = HasWideIncludeFlags
+            ? new ulong[(_includeConditions.Count - 1) >> 6]
+            : null;
+        var index = 0;
+        var word0 = 0ul;
+
+        foreach (var includeCondition in _includeConditions)
+        {
+            if (includeCondition.IsIncluded(variables))
+            {
+                if (index < 64)
+                {
+                    word0 |= 1ul << index;
+                }
+                else
+                {
+                    overflow![(index >> 6) - 1] |= 1ul << (index & 63);
+                }
+            }
+
+            index++;
+        }
+
+        return new ConditionFlags(word0, overflow);
+    }
 
     /// <summary>
-    /// Creates the include condition flags for the specified variable values.
+    /// Gets whether the variable of any include condition holds an explicit null
+    /// in <paramref name="variables"/>.
     /// </summary>
-    /// <param name="variables">
-    /// The variable values.
-    /// </param>
-    /// <param name="invalidConditions">
-    /// The flags of the conditions whose variable holds an explicit null.
-    /// These conditions are not included.
-    /// </param>
-    internal ConditionFlags CreateIncludeConditionFlags(
+    internal bool HasNullConditionVariable(IVariableValueCollection variables)
+    {
+        foreach (var includeCondition in _includeConditions)
+        {
+            if (HasNullVariable(includeCondition, variables))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Creates the include condition flags for the specified variable values. A condition whose
+    /// variable holds an explicit null is not included and is set in
+    /// <paramref name="invalidConditions"/>.
+    /// </summary>
+    internal ConditionFlags CreateIncludeConditionFlagsWithNullConditions(
         IVariableValueCollection variables,
         out ConditionFlags invalidConditions)
     {
@@ -356,7 +392,11 @@ public sealed class Operation : IOperation
 
         foreach (var includeCondition in _includeConditions)
         {
-            if (includeCondition.IsIncluded(variables, index, ref invalid))
+            if (HasNullVariable(includeCondition, variables))
+            {
+                invalid = invalid.Add(index);
+            }
+            else if (includeCondition.IsIncluded(variables))
             {
                 if (index < 64)
                 {
@@ -374,6 +414,10 @@ public sealed class Operation : IOperation
         invalidConditions = new ConditionFlags(invalid.Word0, invalid.Overflow);
         return new ConditionFlags(word0, overflow);
     }
+
+    private static bool HasNullVariable(IncludeCondition condition, IVariableValueCollection variables)
+        => (condition.Skip is { } skip && variables.TryGetValue<NullValueNode>(skip, out _))
+            || (condition.Include is { } include && variables.TryGetValue<NullValueNode>(include, out _));
 
     /// <summary>
     /// Gets the index of the first invalid condition that a selection of
@@ -418,7 +462,13 @@ public sealed class Operation : IOperation
     internal (string Directive, string Variable) GetNullConditionVariable(
         int index,
         IVariableValueCollection variables)
-        => _includeConditions[index].GetNullVariable(variables);
+    {
+        var condition = _includeConditions[index];
+
+        return condition.Skip is { } skip && variables.TryGetValue<NullValueNode>(skip, out _)
+            ? (DirectiveNames.Skip.Name, skip)
+            : (DirectiveNames.Include.Name, condition.Include!);
+    }
 
     /// <summary>
     /// Replaces every explicit null of a variable that the operation uses only as the condition
