@@ -164,7 +164,18 @@ public sealed class PostgresOutboxProcessor
 
         await using var scope = _services.CreateAsyncScope();
         await using var connection = _options.CreateConnection(scope.ServiceProvider);
-        await connection.OpenAsync(cancellationToken);
+
+        try
+        {
+            await connection.OpenAsync(cancellationToken);
+        }
+        catch (Exception ex) when (!isFirstDrainer && !cancellationToken.IsCancellationRequested)
+        {
+            // An additional drainer ends and the drainers that are running continue.
+            _logger.AdditionalOutboxSenderSkipped(ex);
+
+            return null;
+        }
 
         while (true)
         {
@@ -753,6 +764,12 @@ internal static partial class Logs
         string? messageType,
         string? destinationAddress,
         int attempt);
+
+    [LoggerMessage(
+        10,
+        LogLevel.Warning,
+        "An additional outbox sender could not open a database connection and was skipped.")]
+    public static partial void AdditionalOutboxSenderSkipped(this ILogger logger, Exception exception);
 }
 
 file static class Serializer

@@ -4,6 +4,7 @@ using Mocha.EntityFrameworkCore.Postgres.Tests.Helpers;
 using Mocha.Middlewares;
 using Mocha.Outbox;
 using Mocha.Transport.InMemory;
+using Npgsql;
 
 namespace Mocha.EntityFrameworkCore.Postgres.Tests;
 
@@ -360,6 +361,47 @@ public sealed class PostgresOutboxTransactionOrderTests(PostgresFixture fixture)
         Assert.Empty(outOfOrder);
     }
 
+    [Fact]
+    public async Task ProcessAsync_Should_KeepSending_When_AdditionalSenderCannotOpenConnection()
+    {
+        // arrange
+        // The pool holds fewer connections than the processor has senders, and a sender waits one second for one.
+        const int transactions = 20;
+        var connectionString = await fixture.CreateDatabaseAsync();
+        var poolConnectionString = new NpgsqlConnectionStringBuilder(connectionString)
+        {
+            MaxPoolSize = 3,
+            Timeout = 1
+        }.ConnectionString;
+        var dispatch = new ScriptedDispatch(async attempt =>
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(300), TestToken);
+            await attempt.SendAsync();
+        });
+        await using var provider = await CreateProviderAsync(
+            poolConnectionString,
+            dispatch,
+            static options => options.MaxConcurrency = 10);
+        for (var transaction = 0; transaction < transactions; transaction++)
+        {
+            await InsertTransactionAsync(connectionString, provider, Guid.NewGuid(), transaction, 1);
+        }
+
+        long remaining;
+        bool faulted;
+
+        // act
+        await using (var processor = StartProcessor(provider))
+        {
+            remaining = await MessageRows.WaitForOutboxCountAsync(connectionString, 0, s_timeout, TestToken);
+            faulted = processor.Processing.IsFaulted;
+        }
+
+        // assert
+        Assert.Equal(0, remaining);
+        Assert.False(faulted);
+    }
+
     // A wait on a gate ends after five seconds so a test on code without the feature fails by assertion.
     private static async Task<bool> WaitOrFalseAsync(Task gate)
     {
@@ -489,6 +531,8 @@ public sealed class PostgresOutboxTransactionOrderTests(PostgresFixture fixture)
     /// </summary>
     private sealed class RunningProcessor(Task processing, CancellationTokenSource cancellation) : IAsyncDisposable
     {
+        public Task Processing => processing;
+
         public async ValueTask DisposeAsync()
         {
             await cancellation.CancelAsync();
