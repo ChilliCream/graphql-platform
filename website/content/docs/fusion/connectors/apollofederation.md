@@ -489,7 +489,6 @@ Composition rejects unsupported Apollo Federation constructs with a specific err
 
 - **Apollo Federation v1 requires explicit source settings.** Set `extensions.chillicream.apolloFederationSupport.version` to exact `"1.0"` for that source. Raw v1 SDL without the marker is rejected with `FEDERATION_V1_NOT_SUPPORTED`. Federation v2 schemas continue to use their `@link`; for a remote source, the optional exact `"2.0"` marker selects `_service.sdl` acquisition without enabling the v1 parser.
 - **`@composeDirective` is not supported.** Composition rejects `@composeDirective` with `FEDERATION_DIRECTIVE_NOT_SUPPORTED`. Remove the directive from the source schema.
-- **Renamed or namespaced `@context` and `@fromContext` imports are not translated.** Import both directives under their default names, for example `import: ["@context", "@fromContext"]`.
 - **Enums used in input positions must define identical value sets across subgraphs.** When an Apollo Federation subgraph is part of the composition, enum value merging resolves to union, so enums used only in output positions compose even when their values diverge. Enums used in any input position must still agree exactly and are otherwise rejected with `ENUM_VALUES_MISMATCH`; Apollo's input-only intersection merge is not performed. The `enumValuesMergeBehavior` merger setting can force strict merging.
 
 These error codes are listed in the [Composition log-code reference](../composition.md#log-codes-reference).
