@@ -75,23 +75,6 @@ internal static class GeneratorUtils
             return "default";
         }
 
-        if (type.SpecialType == SpecialType.System_Double
-            || type.SpecialType == SpecialType.System_Single)
-        {
-            return $"{FormatLiteral(defaultValue)}d";
-        }
-
-        if (type.SpecialType == SpecialType.System_Decimal)
-        {
-            return $"{FormatLiteral(defaultValue)}m";
-        }
-
-        if (type.SpecialType == SpecialType.System_Int64
-            || type.SpecialType == SpecialType.System_UInt64)
-        {
-            return $"{FormatLiteral(defaultValue)}L";
-        }
-
         if (type is INamedTypeSymbol namedTypeSymbol)
         {
             if (type.TypeKind == TypeKind.Enum)
@@ -122,7 +105,20 @@ internal static class GeneratorUtils
     }
 
     private static string FormatLiteral(object value)
-        => SymbolDisplay.FormatPrimitive(value, quoteStrings: true, useHexadecimalNumbers: false);
+    {
+        var literal = SymbolDisplay.FormatPrimitive(value, quoteStrings: true, useHexadecimalNumbers: false);
+
+        return value switch
+        {
+            double => literal + "d",
+            float => literal + "f",
+            decimal => literal + "m",
+            long => literal + "L",
+            ulong => literal + "UL",
+            uint => literal + "U",
+            _ => literal
+        };
+    }
 
     public static string SanitizeIdentifier(string input)
     {

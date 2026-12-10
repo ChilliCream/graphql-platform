@@ -1509,6 +1509,39 @@ public class DataLoaderTests
     }
 
     [Fact]
+    public async Task Generate_Should_WriteDefaultValuesWithTypeSuffix_When_DataLoaderStateHasNumericTypes()
+    {
+        // arrange
+        const string source =
+            """
+            using System.Collections.Generic;
+            using System.Threading;
+            using System.Threading.Tasks;
+            using GreenDonut;
+
+            namespace TestNamespace;
+
+            internal static class TestClass
+            {
+                [DataLoader]
+                public static Task<Dictionary<int, string>> GetEntityByIdAsync(
+                    IReadOnlyList<int> entityIds,
+                    [DataLoaderState("weight")] float weight = 0.5f,
+                    [DataLoaderState("price")] decimal price = 10,
+                    [DataLoaderState("size")] ulong size = 5,
+                    CancellationToken cancellationToken = default)
+                    => default!;
+            }
+            """;
+
+        // act
+        var snapshot = TestHelper.GetGeneratedSourceSnapshot(source);
+
+        // assert
+        await snapshot.MatchMarkdownAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public async Task DataLoader_With_Optional_Lookup()
     {
         await TestHelper.GetGeneratedSourceSnapshot(
