@@ -36,6 +36,107 @@ internal static class TransformFromContextToRequire
         => FederationVocabulary.Resolve(schema, s_directiveNames, s_scalarNames);
 
     /// <summary>
+    /// Binds the applications of a <c>@context</c> or <c>@fromContext</c> directive that the
+    /// schema applies under a renamed or namespaced name without declaring it. Applications
+    /// of <c>@context</c> become the Fusion <c>@context</c> directive, applications of
+    /// <c>@fromContext</c> keep their name and bind to a new definition.
+    /// </summary>
+    /// <param name="schema">
+    /// The mutable schema definition to transform in place.
+    /// </param>
+    internal static void BindUndeclaredDirectives(MutableSchemaDefinition schema)
+    {
+        var vocabulary = ResolveVocabulary(schema);
+        var contextDef = FusionBuiltIns.SourceSchemaDirectives[WellKnownDirectiveNames.Context];
+
+        foreach (var name in vocabulary.DirectiveNames)
+        {
+            if (!schema.DirectiveDefinitions.TryGetDirective(name, out var definition)
+                || definition is not MissingDirectiveDefinition
+                || !vocabulary.TryGetCanonicalName(name, out var canonicalName))
+            {
+                continue;
+            }
+
+            switch (canonicalName)
+            {
+                case FederationDirectiveNames.Context:
+                    foreach (var type in schema.Types)
+                    {
+                        switch (type)
+                        {
+                            case MutableComplexTypeDefinition complexType:
+                                RewriteContext(complexType.Directives, vocabulary, contextDef);
+                                break;
+
+                            case MutableUnionTypeDefinition unionType:
+                                RewriteContext(unionType.Directives, vocabulary, contextDef);
+                                break;
+                        }
+                    }
+
+                    schema.DirectiveDefinitions.Remove(name);
+                    break;
+
+                case FederationDirectiveNames.FromContext
+                    when schema.Types.TryGetType<MutableScalarTypeDefinition>(
+                        WellKnownTypeNames.FieldSelectionSet,
+                        out var fieldSelectionSetType):
+                    var fromContextDef = new MutableDirectiveDefinition(name)
+                    {
+                        Arguments =
+                        {
+                            new MutableInputFieldDefinition(
+                                WellKnownArgumentNames.Field,
+                                fieldSelectionSetType)
+                        },
+                        Locations = Types.DirectiveLocation.ArgumentDefinition
+                    };
+
+                    schema.DirectiveDefinitions.Remove(name);
+                    schema.DirectiveDefinitions.Add(fromContextDef);
+
+                    foreach (var type in schema.Types)
+                    {
+                        if (type is not MutableComplexTypeDefinition complexType)
+                        {
+                            continue;
+                        }
+
+                        foreach (var field in complexType.Fields)
+                        {
+                            foreach (var argument in field.Arguments)
+                            {
+                                BindFromContext(argument.Directives, name, fromContextDef);
+                            }
+                        }
+                    }
+
+                    break;
+            }
+        }
+    }
+
+    private static void BindFromContext(
+        DirectiveCollection directives,
+        string name,
+        MutableDirectiveDefinition definition)
+    {
+        if (directives.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var directive in directives.AsEnumerable().ToList())
+        {
+            if (directive.Name == name)
+            {
+                directives.Replace(directive, new Directive(definition, directive.Arguments));
+            }
+        }
+    }
+
+    /// <summary>
     /// Replaces every <c>@fromContext</c> directive in the schema with a <c>@require</c>
     /// directive. The argument keeps its name, type and default value. A <c>@context</c>
     /// directive that is applied under another name is replaced with the Fusion
