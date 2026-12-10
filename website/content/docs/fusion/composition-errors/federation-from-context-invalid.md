@@ -3,7 +3,7 @@ title: "FEDERATION_FROM_CONTEXT_INVALID"
 description: "Composition reports FEDERATION_FROM_CONTEXT_INVALID when the field argument of a @fromContext directive is not a context name followed by one chain of fields."
 ---
 
-`@fromContext(field: "...")` fills an argument with a value from a context. Composition translates the `field` value of every `@fromContext` of an Apollo Federation source schema into a context path, and reports this error once for every argument whose `field` value is not a string or cannot be translated. A valid value is a `$` and the context name, followed by one selection set with a single chain of fields, or by inline fragments with a type condition that each hold a single chain of fields.
+`@fromContext(field: "...")` fills an argument with a value from a context. Composition translates the `field` value of every `@fromContext` of an Apollo Federation source schema into a context path, and reports this error once for every argument whose `field` value is not a string or cannot be translated. A valid value is a `$` and the context name, followed by a single chain of fields, with or without the braces of a selection set, or by inline fragments with a type condition that each hold a single chain of fields.
 
 # Example
 
