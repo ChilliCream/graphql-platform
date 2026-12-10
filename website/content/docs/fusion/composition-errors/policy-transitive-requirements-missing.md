@@ -58,7 +58,7 @@ type Product @key(fields: "id") {
 
 # Lookup keys
 
-A lookup depends on the fields that its arguments select. When another source schema serves those fields, every field that the source schema of the lookup serves must cover their requirements. Here the Accounts source schema protects `User.id`, and the lookup `userById` in Reviews takes `id`.
+A lookup depends on the fields that its arguments select. When another source schema serves those fields, every other field of the type that the source schema of the lookup serves must declare their requirements. Fields marked with `@external`, `@internal` or overridden by `@override` do not count as served. Here the Accounts source schema protects `User.id`, and the lookup `userById` in Reviews takes `id`.
 
 ```graphql
 # Source schema: Accounts

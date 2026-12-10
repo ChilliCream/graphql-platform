@@ -3,7 +3,7 @@ title: "POLICY_INHERITED"
 description: "Composition reports the warning POLICY_INHERITED when a member requires a policy through interface inheritance although no source schema annotated it."
 ---
 
-A requirement of `@authenticated`, `@requiresScopes` or `@policy` on an interface applies to every implementing type and field, and a requirement on a field applies to the interface field and to the same-named fields of the other implementations. This diagnostic is a warning: composition succeeds and reports it for each member that receives a requirement this way and that no source schema annotated. The message names the path through which the requirement arrives and the source schemas that declare it.
+A requirement of `@authenticated`, `@requiresScopes` or `@policy` on an interface applies to every implementing type and field, and a requirement on a field applies to the interface field and to the same-named fields of the other implementations. This diagnostic is a warning: composition succeeds and reports it for each member that receives a requirement this way and that no source schema annotated. The message lists each path through which the requirement arrives, separated by a semicolon and a space, and the source schemas that declare it.
 
 # Example
 
