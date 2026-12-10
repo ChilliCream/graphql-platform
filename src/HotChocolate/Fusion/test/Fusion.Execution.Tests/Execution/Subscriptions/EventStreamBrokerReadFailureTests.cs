@@ -315,14 +315,34 @@ public sealed class EventStreamBrokerReadFailureTests
         public void Complete()
             => _channel.Writer.TryComplete();
 
-        public IAsyncEnumerable<EventMessage> SubscribeAsync(
+        public async IAsyncEnumerable<EventMessage> SubscribeAsync(
+            ISubscriptionFieldContext context,
+            string[] topics,
+            string? cursor,
+            [EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            await using var subscription = await StartSubscriptionAsync(
+                context,
+                topics,
+                cursor,
+                cancellationToken);
+
+            await foreach (var message in subscription
+                .ReadEventsAsync(cancellationToken)
+                .WithCancellation(cancellationToken))
+            {
+                yield return message;
+            }
+        }
+
+        public ValueTask<IEventStreamSubscription> StartSubscriptionAsync(
             ISubscriptionFieldContext context,
             string[] topics,
             string? cursor,
             CancellationToken cancellationToken)
-            => SubscribeCoreAsync(cancellationToken);
+            => new(new Subscription(this));
 
-        private async IAsyncEnumerable<EventMessage> SubscribeCoreAsync(
+        private async IAsyncEnumerable<EventMessage> ReadCoreAsync(
             [EnumeratorCancellation] CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref _subscriberCount);
@@ -345,6 +365,16 @@ public sealed class EventStreamBrokerReadFailureTests
             }
 
             return ValueTask.CompletedTask;
+        }
+
+        private sealed class Subscription(FailingEventStreamBroker broker)
+            : IEventStreamSubscription
+        {
+            public IAsyncEnumerable<EventMessage> ReadEventsAsync(
+                CancellationToken cancellationToken)
+                => broker.ReadCoreAsync(cancellationToken);
+
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
         }
     }
 

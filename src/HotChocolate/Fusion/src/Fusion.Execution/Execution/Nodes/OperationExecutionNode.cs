@@ -317,7 +317,14 @@ public sealed class OperationExecutionNode : ExecutionNode
         }
         catch (Exception ex)
         {
-            await clientScope.DisposeAsync().ConfigureAwait(false);
+            try
+            {
+                await clientScope.DisposeAsync().ConfigureAwait(false);
+            }
+            catch (Exception disposalException)
+            {
+                context.DiagnosticEvents.RequestError(context.RequestContext, disposalException);
+            }
 
             // A cancelled request ends the start as cancelled, whatever the start threw.
             cancellationToken.ThrowIfCancellationRequested();

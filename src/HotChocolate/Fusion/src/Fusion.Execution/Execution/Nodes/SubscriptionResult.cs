@@ -35,7 +35,7 @@ internal sealed class SubscriptionResult
 
     /// <summary>
     /// Gets the started subscription, which must be disposed whether or not its stream is read.
-    /// It is <c>null</c> when the start failed and for event stream nodes.
+    /// It is <c>null</c> when the start failed.
     /// </summary>
     public IAsyncDisposable? Subscription { get; }
 

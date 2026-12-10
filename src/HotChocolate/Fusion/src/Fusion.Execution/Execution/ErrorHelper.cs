@@ -301,6 +301,11 @@ internal static class ErrorHelper
         }
     }
 
+    public static IError InvalidEventMessageCursor(InvalidEventMessageCursorException exception)
+        => ErrorBuilder.FromException(exception)
+            .SetMessage(exception.Message)
+            .Build();
+
     public static IError InvalidEventStreamTopicValue(
         InvalidEventStreamTopicValueException exception)
         => ErrorBuilder.FromException(exception)

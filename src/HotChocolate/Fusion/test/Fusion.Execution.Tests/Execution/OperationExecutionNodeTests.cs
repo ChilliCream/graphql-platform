@@ -1,9 +1,11 @@
 using System.Collections.Immutable;
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text;
 using HotChocolate.Buffers;
 using HotChocolate.Execution;
 using HotChocolate.Fusion.Configuration;
+using HotChocolate.Fusion.Diagnostics;
 using HotChocolate.Fusion.Execution.Clients;
 using HotChocolate.Fusion.Text.Json;
 using HotChocolate.Fusion.Types;
@@ -213,9 +215,41 @@ public sealed class OperationExecutionNodeTests : FusionTestBase
             ]);
     }
 
+    [Fact]
+    public async Task SubscribeAsync_Should_ReturnStartError_When_ClientScopeDisposalFails()
+    {
+        // arrange
+        var listener = new RequestErrorListener();
+        var executor = await CreateExecutorAsync(
+            new RejectingSubscriptionClient(),
+            listener: listener);
+        var request = CreateSubscriptionRequest();
+
+        // act
+        await using var result = await executor.ExecuteAsync(
+            request,
+            TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal(ExecutionResultKind.SingleResult, result.Kind);
+        result.MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "Subscribe rejected"
+                }
+              ]
+            }
+            """);
+        var exception = Assert.IsType<InvalidOperationException>(listener.Exception);
+        Assert.Equal("The client could not be disposed.", exception.Message);
+    }
+
     private static async Task<IRequestExecutor> CreateExecutorAsync(
         ISourceSchemaClient client,
-        SupportedOperationType supportedOperations = SupportedOperationType.Subscription)
+        SupportedOperationType supportedOperations = SupportedOperationType.Subscription,
+        FusionExecutionDiagnosticEventListener? listener = null)
     {
         var services = new ServiceCollection();
         services.AddHttpClient();
@@ -237,6 +271,11 @@ public sealed class OperationExecutionNodeTests : FusionTestBase
 
         builder.Services.AddSingleton<ISourceSchemaClientFactory>(
             new TestSubscriptionClientFactory(client));
+
+        if (listener is not null)
+        {
+            builder.AddDiagnosticEventListener(_ => listener);
+        }
 
         FusionSetupUtilities.Configure(
             builder,
@@ -287,7 +326,7 @@ public sealed class OperationExecutionNodeTests : FusionTestBase
             SourceSchemaClientRequest request,
             CancellationToken cancellationToken);
 
-        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        public virtual ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
     private sealed class EmptyQueryClient : TestSubscriptionClient
@@ -396,6 +435,32 @@ public sealed class OperationExecutionNodeTests : FusionTestBase
             await Task.Yield();
             throw new InvalidOperationException("The next subscription event failed before minting an arena.");
         }
+    }
+
+    private sealed class RejectingSubscriptionClient : TestSubscriptionClient, ISourceSchemaClient
+    {
+        public override IAsyncEnumerable<SourceSchemaResult> SubscribeAsync(
+            OperationPlanContext context,
+            SourceSchemaClientRequest request,
+            CancellationToken cancellationToken)
+            => throw new UnreachableException();
+
+        public ValueTask<ISourceSchemaSubscription> StartSubscriptionAsync(
+            OperationPlanContext context,
+            SourceSchemaClientRequest request,
+            CancellationToken cancellationToken)
+            => throw new GraphQLException("Subscribe rejected");
+
+        public override ValueTask DisposeAsync()
+            => throw new InvalidOperationException("The client could not be disposed.");
+    }
+
+    private sealed class RequestErrorListener : FusionExecutionDiagnosticEventListener
+    {
+        public Exception? Exception { get; private set; }
+
+        public override void RequestError(RequestContext context, Exception error)
+            => Exception = error;
     }
 
     private sealed class SingleEventSubscriptionClient(string payload) : TestSubscriptionClient

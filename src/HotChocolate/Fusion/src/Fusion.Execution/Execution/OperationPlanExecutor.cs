@@ -937,7 +937,10 @@ internal static partial class OperationPlanExecutor
                     => await subscriptionNode
                         .SubscribeAsync(context, cancellationToken)
                         .ConfigureAwait(false),
-                EventStreamExecutionNode eventStreamNode => eventStreamNode.Subscribe(context),
+                EventStreamExecutionNode eventStreamNode
+                    => await eventStreamNode
+                        .SubscribeAsync(context, cancellationToken)
+                        .ConfigureAwait(false),
                 _ => throw new InvalidOperationException("The specified operation plan is not supported.")
             };
             subscription = subscriptionResult.Subscription;
