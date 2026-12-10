@@ -5,7 +5,6 @@ using ChilliCream.Nitro.Client.Clients;
 using ChilliCream.Nitro.Client.Environments;
 using ChilliCream.Nitro.Client.FusionConfiguration;
 using ChilliCream.Nitro.Client.Mcp;
-using ChilliCream.Nitro.Client.Mocks;
 using ChilliCream.Nitro.Client.OpenApi;
 using ChilliCream.Nitro.Client.PersonalAccessTokens;
 using ChilliCream.Nitro.Client.Schemas;
@@ -31,7 +30,6 @@ public static class NitroClientServiceCollectionExtensions
             .AddNitroClientsClient()
             .AddNitroEnvironmentsClient()
             .AddNitroMcpClient()
-            .AddNitroMocksClient()
             .AddNitroOpenApiClient()
             .AddNitroPersonalAccessTokensClient()
             .AddNitroSchemasClient()
@@ -89,16 +87,6 @@ public static class NitroClientServiceCollectionExtensions
 
         TryAddNitroApiClient(services);
         services.TryAddSingleton<IMcpClient, McpClient>();
-
-        return services;
-    }
-
-    public static IServiceCollection AddNitroMocksClient(this IServiceCollection services)
-    {
-        ArgumentNullException.ThrowIfNull(services);
-
-        TryAddNitroApiClient(services);
-        services.TryAddSingleton<IMocksClient, MocksClient>();
 
         return services;
     }

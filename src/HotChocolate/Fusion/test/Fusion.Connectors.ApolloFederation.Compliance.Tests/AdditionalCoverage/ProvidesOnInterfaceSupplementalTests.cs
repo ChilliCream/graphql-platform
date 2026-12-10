@@ -33,7 +33,7 @@ public sealed class ProvidesOnInterfaceSupplementalTests
             .MatchInlineSnapshot(
                 """
                 b:
-                {"query":"query Op_3e0174e7_1 { media { __typename id ... on Book { animals { __typename ... on Cat { id } ... on Dog { id } ... on Cat { name } ... on Dog { name } } } } }"}
+                {"query":"query Op_3e0174e7_1 { media { __typename id ... on Book { animals { __typename ... on Dog { id } ... on Dog { name } ... on Cat { id name } } } } }"}
 
                 c:
                 {"query":"query($representations: [_Any!]!) { _entities(representations: $representations) { ... on Cat { age } } }","variables":{"representations":[{"__typename":"Cat","id":"a2"}]}}
