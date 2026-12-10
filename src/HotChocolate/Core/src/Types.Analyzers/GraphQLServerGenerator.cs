@@ -156,7 +156,7 @@ public class GraphQLServerGenerator : IIncrementalGenerator
                 generator.Generate(context, assemblyName, syntaxInfos, AddSource);
             }
 
-            foreach (var sourceFile in sourceFiles)
+            foreach (var sourceFile in sourceFiles.OrderBy(static t => t.Key, StringComparer.Ordinal))
             {
                 context.AddSource(sourceFile.Key, sourceFile.Value);
             }

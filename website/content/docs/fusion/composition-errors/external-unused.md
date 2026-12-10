@@ -58,7 +58,7 @@ Composition also reports `PROVIDES_FIELDS_MISSING_EXTERNAL` for `Item.name`, whi
 
 # Fix
 
-Select the field with a type condition on the implementing type, here `... on Product { name }`. If Reviews resolves `Product.name` itself, remove `@external` and the `@provides` directive and mark the field `@shareable` in Products and Reviews instead.
+Select the field with a type condition on the implementing type, here `... on Product { name }`. If Reviews resolves `Product.name` itself, remove `@external` and the `@provides` directive and mark the field `@shareable` in Products and Reviews instead. If Reviews does not provide the name at all, remove the `@provides` directive and remove `name` from `Item` and `Product` in Reviews.
 
 ```graphql
 # Source schema: Reviews
@@ -81,6 +81,10 @@ type Product implements Item @key(fields: "id") {
   name: String @external
 }
 ```
+
+# Unreferenced external fields
+
+When the merger setting `removeUnreferencedDefinitions` is `false`, composition keeps an `@external` field that nothing in its source schema references and reports it with this code. Remove the field from the source schema, or select it in a `@provides` directive.
 
 # See also
 

@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Collections.Immutable;
 using HotChocolate.Execution;
 using HotChocolate.Fusion.Execution.Nodes;
@@ -112,6 +113,11 @@ internal sealed record PlanNode
     public uint LastRequirementId { get; init; }
 
     /// <summary>
+    /// The requirement IDs that the operation's variable names use.
+    /// </summary>
+    public required FrozenSet<uint> ReservedRequirementIds { get; init; }
+
+    /// <summary>
     /// The operation-level registry that assigns a stable internal alias to each distinct
     /// requirement-field identity, so identical requirements from any requiring field share
     /// one alias while requirements differing by arguments receive distinct aliases.
@@ -187,5 +193,20 @@ internal sealed record PlanNode
         }
 
         return schemaNames.ToImmutable();
+    }
+
+    /// <summary>
+    /// Gets the first requirement ID after <paramref name="requirementId"/> that is not in
+    /// <see cref="ReservedRequirementIds"/>.
+    /// </summary>
+    public uint GetNextRequirementId(uint requirementId)
+    {
+        do
+        {
+            requirementId++;
+        }
+        while (ReservedRequirementIds.Contains(requirementId));
+
+        return requirementId;
     }
 }

@@ -101,7 +101,7 @@ items:
   - path: provides-invalid-syntax
     title: Provides Invalid Syntax
   - path: provides-on-non-composite-field
-    title: Provides on Non Composite Field
+    title: Provides on Non-Composite Field
   - path: require-context-default-value
     title: Require Context Default Value
   - path: require-context-not-set
