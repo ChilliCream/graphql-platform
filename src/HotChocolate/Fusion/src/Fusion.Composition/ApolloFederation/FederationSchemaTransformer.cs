@@ -94,11 +94,12 @@ internal static class FederationSchemaTransformer
 
         SourceExternalFieldMetadata.Capture(schema);
         TransformAuthDirectivesToFusion.Apply(schema);
-        RemoveFederationInfrastructure.Apply(schema);
+        var contextVocabulary = TransformFromContextToRequire.ResolveVocabulary(schema);
+        RemoveFederationInfrastructure.Apply(schema, contextVocabulary);
         GenerateLookupFields.Apply(schema);
         RewriteKeyDirectives.Apply(schema);
         TransformRequiresToRequire.Apply(schema);
-        TransformFromContextToRequire.Apply(schema);
+        TransformFromContextToRequire.Apply(schema, contextVocabulary);
         RemoveExternalFields.Apply(schema);
         GenerateNodeLookup.Apply(schema);
         SourceExternalFieldMetadata.WriteMarker(schema);

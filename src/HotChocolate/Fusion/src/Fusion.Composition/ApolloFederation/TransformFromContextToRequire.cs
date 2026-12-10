@@ -6,51 +6,155 @@ namespace HotChocolate.Fusion.ApolloFederation;
 
 /// <summary>
 /// Transforms <c>@fromContext</c> directives on field arguments into <c>@require</c>
-/// directives whose field selection map starts at the context.
+/// directives whose field selection map starts at the context, and rewrites the Apollo
+/// <c>@context</c> directive to the Fusion <c>@context</c> directive.
 /// </summary>
 internal static class TransformFromContextToRequire
 {
+    private static readonly string[] s_directiveNames =
+    [
+        FederationDirectiveNames.Context,
+        FederationDirectiveNames.FromContext
+    ];
+
+    private static readonly string[] s_scalarNames =
+    [
+        FederationTypeNames.ContextFieldValue
+    ];
+
+    /// <summary>
+    /// Resolves the names under which the schema spells the Apollo <c>@context</c> and
+    /// <c>@fromContext</c> directives and the <c>ContextFieldValue</c> scalar.
+    /// </summary>
+    /// <param name="schema">
+    /// The schema whose federation <c>@link</c> directives are read.
+    /// </param>
+    /// <returns>
+    /// The resolved vocabulary.
+    /// </returns>
+    public static FederationVocabulary ResolveVocabulary(MutableSchemaDefinition schema)
+        => FederationVocabulary.Resolve(schema, s_directiveNames, s_scalarNames);
+
     /// <summary>
     /// Replaces every <c>@fromContext</c> directive in the schema with a <c>@require</c>
-    /// directive. The argument keeps its name, type and default value.
+    /// directive. The argument keeps its name, type and default value. A <c>@context</c>
+    /// directive that is applied under another name is replaced with the Fusion
+    /// <c>@context</c> directive.
     /// </summary>
     /// <param name="schema">
     /// The mutable schema definition to transform in place.
     /// </param>
-    public static void Apply(MutableSchemaDefinition schema)
+    /// <param name="vocabulary">
+    /// The names of the directives, as returned by <see cref="ResolveVocabulary"/>.
+    /// </param>
+    public static void Apply(MutableSchemaDefinition schema, FederationVocabulary vocabulary)
     {
         var requireDef = FusionBuiltIns.SourceSchemaDirectives[WellKnownDirectiveNames.Require];
+        var contextDef = FusionBuiltIns.SourceSchemaDirectives[WellKnownDirectiveNames.Context];
 
-        foreach (var type in schema.Types.OfType<MutableComplexTypeDefinition>())
+        foreach (var type in schema.Types)
         {
-            foreach (var field in type.Fields)
+            switch (type)
             {
-                foreach (var argument in field.Arguments)
-                {
-                    var fromContextDirective = argument.Directives.FirstOrDefault(
-                        FederationDirectiveNames.FromContext);
+                case MutableComplexTypeDefinition complexType:
+                    RewriteContext(complexType.Directives, vocabulary, contextDef);
 
-                    if (fromContextDirective is null)
+                    foreach (var field in complexType.Fields)
                     {
-                        continue;
+                        foreach (var argument in field.Arguments)
+                        {
+                            RewriteFromContext(argument, vocabulary, requireDef);
+                        }
                     }
 
-                    if (!fromContextDirective.Arguments.TryGetValue("field", out var fieldValue)
-                        || fieldValue is not StringValueNode fieldString
-                        || ToFieldSelectionMap(fieldString.Value) is not { } fieldSelectionMap)
-                    {
-                        continue;
-                    }
+                    break;
 
-                    argument.Directives.Remove(fromContextDirective);
-                    argument.Directives.Add(
-                        new Directive(
-                            requireDef,
-                            new ArgumentAssignment("field", fieldSelectionMap)));
-                }
+                case MutableUnionTypeDefinition unionType:
+                    RewriteContext(unionType.Directives, vocabulary, contextDef);
+                    break;
             }
         }
     }
+
+    private static void RewriteContext(
+        DirectiveCollection directives,
+        FederationVocabulary vocabulary,
+        MutableDirectiveDefinition contextDef)
+    {
+        if (directives.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var directive in directives.AsEnumerable().ToList())
+        {
+            // An application under the default name is already the Fusion directive.
+            if (directive.Name == FederationDirectiveNames.Context
+                || !IsDirective(vocabulary, directive, FederationDirectiveNames.Context))
+            {
+                continue;
+            }
+
+            directives.Replace(
+                directive,
+                directive.Arguments.TryGetValue(WellKnownArgumentNames.Name, out var name)
+                    ? new Directive(
+                        contextDef,
+                        new ArgumentAssignment(WellKnownArgumentNames.Name, name))
+                    : new Directive(contextDef));
+        }
+    }
+
+    private static void RewriteFromContext(
+        MutableInputFieldDefinition argument,
+        FederationVocabulary vocabulary,
+        MutableDirectiveDefinition requireDef)
+    {
+        var fromContextDirective = argument.Directives.AsEnumerable().FirstOrDefault(
+            d => IsDirective(vocabulary, d, FederationDirectiveNames.FromContext));
+
+        if (fromContextDirective is null)
+        {
+            return;
+        }
+
+        if (!fromContextDirective.Arguments.TryGetValue("field", out var fieldValue)
+            || fieldValue is not StringValueNode fieldString
+            || ToFieldSelectionMap(fieldString.Value) is not { } fieldSelectionMap)
+        {
+            return;
+        }
+
+        argument.Directives.Remove(fromContextDirective);
+        argument.Directives.Add(
+            new Directive(
+                requireDef,
+                new ArgumentAssignment("field", fieldSelectionMap)));
+    }
+
+    /// <summary>
+    /// Determines whether the directive is an application of the Apollo <c>@fromContext</c>
+    /// directive under any of its names.
+    /// </summary>
+    /// <param name="vocabulary">
+    /// The names of the directives.
+    /// </param>
+    /// <param name="directive">
+    /// The applied directive.
+    /// </param>
+    /// <returns>
+    /// <c>true</c> when the directive is a <c>@fromContext</c> application; otherwise,
+    /// <c>false</c>.
+    /// </returns>
+    internal static bool IsFromContext(FederationVocabulary vocabulary, Directive directive)
+        => IsDirective(vocabulary, directive, FederationDirectiveNames.FromContext);
+
+    private static bool IsDirective(
+        FederationVocabulary vocabulary,
+        Directive directive,
+        string canonicalName)
+        => vocabulary.TryGetCanonicalName(directive.Name, out var resolved)
+            && resolved == canonicalName;
 
     /// <summary>
     /// Converts the <c>field</c> value of a <c>@fromContext</c> directive into a field selection

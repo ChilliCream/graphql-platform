@@ -123,14 +123,21 @@ internal static class FederationSchemaAnalyzer
         MutableSchemaDefinition schema,
         ICompositionLog log)
     {
+        var vocabulary = TransformFromContextToRequire.ResolveVocabulary(schema);
+
         foreach (var type in schema.Types.OfType<MutableComplexTypeDefinition>())
         {
             foreach (var field in type.Fields)
             {
                 foreach (var argument in field.Arguments)
                 {
-                    foreach (var directive in argument.Directives[FederationDirectiveNames.FromContext])
+                    foreach (var directive in argument.Directives.AsEnumerable())
                     {
+                        if (!TransformFromContextToRequire.IsFromContext(vocabulary, directive))
+                        {
+                            continue;
+                        }
+
                         if (directive.Arguments.TryGetValue("field", out var fieldValue)
                             && fieldValue is StringValueNode fieldString
                             && TransformFromContextToRequire.ToFieldSelectionMap(
