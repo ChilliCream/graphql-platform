@@ -35,6 +35,7 @@ birthdates
 blazor
 blazorwasm
 Bogard
+Bonnin
 Brontie
 Browsable
 BSON
@@ -301,6 +302,7 @@ Starships
 starwars
 Storeless
 strawberryshake
+Strawman
 streamable
 strikethrough
 Structs
