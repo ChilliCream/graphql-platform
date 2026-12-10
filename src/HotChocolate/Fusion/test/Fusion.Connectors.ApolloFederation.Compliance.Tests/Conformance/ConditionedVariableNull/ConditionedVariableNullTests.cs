@@ -492,6 +492,84 @@ public sealed class ConditionedVariableNullTests
             """);
     }
 
+    [Fact]
+    public async Task FragmentInclude_Should_RaiseNothing_When_FragmentIsExcludedByFalseCondition()
+    {
+        // arrange
+        await using var gateway = await ComposeAsync();
+
+        // act
+        var result = await ExecuteAsync(
+            gateway,
+            "query ExcludedFragment($a: Boolean = true, $v: Boolean = true) { shop { ... @include(if: $a) { name @include(if: $v) } motto } }",
+            """{"a":false,"v":null}""");
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "shop": {
+                  "motto": "Fresh"
+                }
+              }
+            }
+            """);
+    }
+
+    [Fact]
+    public async Task FieldSkip_Should_RaiseNothing_When_SkipIsTrueAndIncludeVariableIsNull()
+    {
+        // arrange
+        await using var gateway = await ComposeAsync();
+
+        // act
+        var result = await ExecuteAsync(
+            gateway,
+            "query SkipFirst($s: Boolean = false, $v: Boolean = true, $w: Boolean = true) { shop { name @skip(if: $s) @include(if: $v) motto } products { id @include(if: $w) } }",
+            """{"s":true,"v":null,"w":null}""");
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "Variable \"$w\" provided to non-null argument \"if\" of \"@include\" must not be null.",
+                  "path": [
+                    "products",
+                    0
+                  ]
+                },
+                {
+                  "message": "Variable \"$w\" provided to non-null argument \"if\" of \"@include\" must not be null.",
+                  "path": [
+                    "products",
+                    1
+                  ]
+                },
+                {
+                  "message": "Variable \"$w\" provided to non-null argument \"if\" of \"@include\" must not be null.",
+                  "path": [
+                    "products",
+                    2
+                  ]
+                }
+              ],
+              "data": {
+                "shop": {
+                  "motto": "Fresh"
+                },
+                "products": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            }
+            """);
+    }
+
     private static Task<FusionGateway> ComposeAsync(
         Func<ScriptedRequest, ScriptedReply>? catalog = null)
         => FusionGatewayBuilder.ComposeAsync(

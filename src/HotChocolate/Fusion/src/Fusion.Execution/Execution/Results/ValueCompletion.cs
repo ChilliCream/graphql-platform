@@ -509,6 +509,7 @@ internal sealed class ValueCompletion
     public bool FinalizeInvalidConditions(
         CompositeResultElement current,
         Operation operation,
+        ConditionFlags includeConditions,
         ConditionFlags invalidConditions,
         IVariableValueCollection variables)
     {
@@ -525,7 +526,7 @@ internal sealed class ValueCompletion
                     return true;
                 }
 
-                var index = operation.GetInvalidConditionIndex(selectionSet, invalidConditions);
+                var index = operation.GetInvalidConditionIndex(selectionSet, includeConditions, invalidConditions);
 
                 if (index >= 0)
                 {
@@ -541,7 +542,7 @@ internal sealed class ValueCompletion
                         continue;
                     }
 
-                    if (!FinalizeInvalidConditions(field, operation, invalidConditions, variables))
+                    if (!FinalizeInvalidConditions(field, operation, includeConditions, invalidConditions, variables))
                     {
                         return false;
                     }
@@ -557,7 +558,7 @@ internal sealed class ValueCompletion
             case JsonValueKind.Array:
                 foreach (var element in current.EnumerateArray())
                 {
-                    if (!FinalizeInvalidConditions(element, operation, invalidConditions, variables))
+                    if (!FinalizeInvalidConditions(element, operation, includeConditions, invalidConditions, variables))
                     {
                         return false;
                     }

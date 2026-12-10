@@ -976,7 +976,7 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
 
         if (_nullConditionVariables is { } nullConditionVariables)
         {
-            _resultStore.FinalizeInvalidConditions(_invalidConditions, nullConditionVariables);
+            _resultStore.FinalizeInvalidConditions(IncludeConditionFlags, _invalidConditions, nullConditionVariables);
         }
 
         if (PolicyEvaluationResult.RequiresFinalization)

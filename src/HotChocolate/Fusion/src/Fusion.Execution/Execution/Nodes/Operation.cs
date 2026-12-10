@@ -358,6 +358,27 @@ public sealed class Operation : IOperation
     }
 
     /// <summary>
+    /// Creates the include condition flags for the specified variable values. A condition whose
+    /// variable holds an explicit null is not included and is set in
+    /// <paramref name="invalidConditions"/>.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    internal ConditionFlags CreateIncludeConditionFlags(
+        IVariableValueCollection variables,
+        out ConditionFlags invalidConditions)
+    {
+        try
+        {
+            invalidConditions = default;
+            return CreateIncludeConditionFlags(variables);
+        }
+        catch (InvalidOperationException) when (HasNullConditionVariable(variables))
+        {
+            return CreateIncludeConditionFlagsWithNullConditions(variables, out invalidConditions);
+        }
+    }
+
+    /// <summary>
     /// Gets whether the variable of any include condition holds an explicit null
     /// in <paramref name="variables"/>.
     /// </summary>
@@ -374,12 +395,7 @@ public sealed class Operation : IOperation
         return false;
     }
 
-    /// <summary>
-    /// Creates the include condition flags for the specified variable values. A condition whose
-    /// variable holds an explicit null is not included and is set in
-    /// <paramref name="invalidConditions"/>.
-    /// </summary>
-    internal ConditionFlags CreateIncludeConditionFlagsWithNullConditions(
+    private ConditionFlags CreateIncludeConditionFlagsWithNullConditions(
         IVariableValueCollection variables,
         out ConditionFlags invalidConditions)
     {
@@ -392,11 +408,7 @@ public sealed class Operation : IOperation
 
         foreach (var includeCondition in _includeConditions)
         {
-            if (HasNullVariable(includeCondition, variables))
-            {
-                invalid = invalid.Add(index);
-            }
-            else if (includeCondition.IsIncluded(variables))
+            if (IsIncluded(includeCondition, variables, out var isInvalid))
             {
                 if (index < 64)
                 {
@@ -408,11 +420,48 @@ public sealed class Operation : IOperation
                 }
             }
 
+            if (isInvalid)
+            {
+                invalid = invalid.Add(index);
+            }
+
             index++;
         }
 
         invalidConditions = new ConditionFlags(invalid.Word0, invalid.Overflow);
         return new ConditionFlags(word0, overflow);
+    }
+
+    // @skip is evaluated before @include, so a @skip that is true excludes the selection
+    // without reading the @include variable.
+    private static bool IsIncluded(
+        IncludeCondition condition,
+        IVariableValueCollection variables,
+        out bool isInvalid)
+    {
+        isInvalid = false;
+
+        if (condition.Skip is { } skip)
+        {
+            if (variables.TryGetValue<NullValueNode>(skip, out _))
+            {
+                isInvalid = true;
+                return false;
+            }
+
+            if (variables.TryGetValue<BooleanValueNode>(skip, out var skipValue) && skipValue.Value)
+            {
+                return false;
+            }
+        }
+
+        if (condition.Include is { } include && variables.TryGetValue<NullValueNode>(include, out _))
+        {
+            isInvalid = true;
+            return false;
+        }
+
+        return condition.IsIncluded(variables);
     }
 
     private static bool HasNullVariable(IncludeCondition condition, IVariableValueCollection variables)
@@ -421,9 +470,13 @@ public sealed class Operation : IOperation
 
     /// <summary>
     /// Gets the index of the first invalid condition that a selection of
-    /// <paramref name="selectionSet"/> carries, or -1 if there is none.
+    /// <paramref name="selectionSet"/> carries, or -1 if there is none. A selection whose other
+    /// path conditions are not all included is never evaluated and does not count.
     /// </summary>
-    internal int GetInvalidConditionIndex(SelectionSet selectionSet, ConditionFlags invalidConditions)
+    internal int GetInvalidConditionIndex(
+        SelectionSet selectionSet,
+        ConditionFlags includeConditions,
+        ConditionFlags invalidConditions)
     {
         for (var index = 0; index < _includeConditions.Count; index++)
         {
@@ -436,7 +489,8 @@ public sealed class Operation : IOperation
             {
                 foreach (var syntaxNode in selection.SyntaxNodes)
                 {
-                    if (IsSet(syntaxNode.PathConditionFlags, index))
+                    if (IsSet(syntaxNode.PathConditionFlags, index)
+                        && AreOthersIncluded(syntaxNode.PathConditionFlags, includeConditions, invalidConditions))
                     {
                         return index;
                     }
@@ -445,6 +499,30 @@ public sealed class Operation : IOperation
         }
 
         return -1;
+
+        static bool AreOthersIncluded(ConditionFlags path, ConditionFlags included, ConditionFlags invalid)
+        {
+            if ((path.Word0 & ~invalid.Word0 & ~included.Word0) != 0)
+            {
+                return false;
+            }
+
+            if (path.Overflow is { } overflow)
+            {
+                for (var i = 0; i < overflow.Length; i++)
+                {
+                    if ((overflow[i] & ~Word(invalid.Overflow, i) & ~Word(included.Overflow, i)) != 0)
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        static ulong Word(ulong[]? words, int index)
+            => words is not null && index < words.Length ? words[index] : 0;
 
         static bool IsSet(ConditionFlags flags, int index)
             => index < 64

@@ -782,6 +782,7 @@ AddErrors_Next:
     }
 
     public void FinalizeInvalidConditions(
+        ConditionFlags includeConditions,
         ConditionFlags invalidConditions,
         IVariableValueCollection variables)
     {
@@ -790,7 +791,12 @@ AddErrors_Next:
 
         lock (_lock)
         {
-            _valueCompletion.FinalizeInvalidConditions(_result.Data, _operation, invalidConditions, variables);
+            _valueCompletion.FinalizeInvalidConditions(
+                _result.Data,
+                _operation,
+                includeConditions,
+                invalidConditions,
+                variables);
         }
     }
 

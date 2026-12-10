@@ -82,18 +82,9 @@ public sealed partial class OperationPlanContext
                 break;
         }
 
-        var invalidConditions = default(ConditionFlags);
-
-        try
-        {
-            IncludeConditionFlags = operationPlan.Operation.CreateIncludeConditionFlags(variables);
-        }
-        catch (InvalidOperationException) when (operationPlan.Operation.HasNullConditionVariable(variables))
-        {
-            IncludeConditionFlags = operationPlan.Operation.CreateIncludeConditionFlagsWithNullConditions(
-                variables,
-                out invalidConditions);
-        }
+        IncludeConditionFlags = operationPlan.Operation.CreateIncludeConditionFlags(
+            variables,
+            out var invalidConditions);
 
         DeferConditionFlags = operationPlan.Operation.CreateDeferConditionFlags(variables);
         _collectTelemetry = requestContext.CollectOperationPlanTelemetry();
@@ -139,7 +130,10 @@ public sealed partial class OperationPlanContext
         Variables = operation.ReplaceNullConditionVariables(variables);
 
         // The null of a root selection set condition fails the whole request, so nothing runs.
-        if (operation.GetInvalidConditionIndex(operation.RootSelectionSet, invalidConditions) >= 0)
+        if (operation.GetInvalidConditionIndex(
+                operation.RootSelectionSet,
+                IncludeConditionFlags,
+                invalidConditions) >= 0)
         {
             _executionState.CancelProcessing();
         }
