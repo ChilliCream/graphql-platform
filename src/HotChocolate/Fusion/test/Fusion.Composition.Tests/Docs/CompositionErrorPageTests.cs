@@ -1,9 +1,10 @@
+using System.Text.RegularExpressions;
 using HotChocolate.Fusion.Logging;
 using HotChocolate.Fusion.Options;
 
 namespace HotChocolate.Fusion.Docs;
 
-public sealed class CompositionErrorPageTests
+public sealed partial class CompositionErrorPageTests
 {
     private const string SpecificationUrl = "https://graphql.github.io/graphql-federation-spec/draft/#sec-";
 
@@ -135,6 +136,52 @@ public sealed class CompositionErrorPageTests
             $"The second link '{page.SeeAlsoLinks[^1]}' is not a link to the specification.");
     }
 
+    [Fact]
+    public void Page_Should_ExistForEveryLogEntryCode()
+    {
+        // arrange
+        var expected = LogEntryDocumentationTests.GetLogEntryCodes()
+            .Select(code => code.ToLowerInvariant().Replace('_', '-') + ".md")
+            .ToHashSet();
+        var actual = GetPageFileNames().ToHashSet();
+
+        // act
+        var missingPages = expected.Except(actual).Order(StringComparer.Ordinal).ToArray();
+        var pagesWithoutCode = actual.Except(expected).Order(StringComparer.Ordinal).ToArray();
+
+        // assert
+        Assert.Empty(missingPages);
+        Assert.Empty(pagesWithoutCode);
+    }
+
+    [Fact]
+    public void Navigation_Should_ListEveryPage()
+    {
+        // arrange
+        var pages = GetPageFileNames().Select(System.IO.Path.GetFileNameWithoutExtension).ToHashSet();
+        var structure = StructurePathPattern()
+            .Matches(File.ReadAllText(System.IO.Path.Combine(CompositionErrorPage.Directory, "structure.yaml")))
+            .Select(match => match.Groups[1].Value)
+            .Where(path => path != "index")
+            .ToHashSet();
+        var index = IndexLinkPattern()
+            .Matches(File.ReadAllText(System.IO.Path.Combine(CompositionErrorPage.Directory, "index.md")))
+            .Select(match => match.Groups[1].Value)
+            .ToHashSet();
+
+        // act
+        var notInStructure = pages.Except(structure).Order(StringComparer.Ordinal).ToArray();
+        var unknownInStructure = structure.Except(pages).Order(StringComparer.Ordinal).ToArray();
+        var notInIndex = pages.Except(index).Order(StringComparer.Ordinal).ToArray();
+        var unknownInIndex = index.Except(pages).Order(StringComparer.Ordinal).ToArray();
+
+        // assert
+        Assert.Empty(notInStructure);
+        Assert.Empty(unknownInStructure);
+        Assert.Empty(notInIndex);
+        Assert.Empty(unknownInIndex);
+    }
+
     private static IEnumerable<string> GetPageFileNames()
         => CompositionErrorPage.GetPageFiles().Select(file => System.IO.Path.GetFileName(file));
 
@@ -151,4 +198,10 @@ public sealed class CompositionErrorPageTests
 
         return parts.Length == 2 ? $"{path}#{parts[1]}" : path;
     }
+
+    [GeneratedRegex(@"^\s*-\s*path:\s*(\S+)\s*$", RegexOptions.Multiline)]
+    private static partial Regex StructurePathPattern();
+
+    [GeneratedRegex(@"\]\(\./([^)#/]+)\.md\)")]
+    private static partial Regex IndexLinkPattern();
 }

@@ -3,7 +3,7 @@ title: "EMPTY_MERGED_INPUT_OBJECT_TYPE"
 description: "Composition reports EMPTY_MERGED_INPUT_OBJECT_TYPE when a merged input object type has no accessible field."
 ---
 
-The merged input object type has the fields that every source schema defines. A field that is marked with `@inaccessible` in any source schema is removed from it as well. Composition reports an input object type that has no field left, unless the type itself is marked with `@inaccessible`. An optional field that one source schema defines and another lacks is also reported as the warning `INPUT_FIELD_NOT_SHARED`, once for each source schema that lacks it.
+The merged input object type has the fields that every source schema defines. A field that is marked with `@inaccessible` in any source schema is removed from it as well. Composition reports an input object type that has no field left, unless the type itself is marked with `@inaccessible`. An optional field that one source schema defines and another lacks is also reported as the warning [`INPUT_FIELD_NOT_SHARED`](./input-field-not-shared.md), once for each source schema that lacks it.
 
 # Example
 

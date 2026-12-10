@@ -259,7 +259,7 @@ type Employee @key(fields: "id") {
 }
 ```
 
-Composition enforces interface policy inheritance (`POLICY_INHERITED`), requires fields that read other fields through `@requires`, `@fromContext`, or lookup keys to cover the policy requirements of those dependencies (`POLICY_TRANSITIVE_REQUIREMENTS_MISSING`), and validates directive arguments and merged policy groups (`AUTHENTICATED_MISMATCH`, `INVALID_POLICY_DIRECTIVE_ARGUMENT`, and `POLICY_GROUP_COUNT_EXCEEDED` in [Composition](../composition.md#log-codes-reference)).
+Composition enforces interface policy inheritance (`POLICY_INHERITED`), requires fields that read other fields through `@requires`, `@fromContext`, or lookup keys to cover the policy requirements of those dependencies (`POLICY_TRANSITIVE_REQUIREMENTS_MISSING`), and validates directive arguments and merged policy groups (`AUTHENTICATED_MISMATCH`, `INVALID_POLICY_DIRECTIVE_ARGUMENT`, and `POLICY_GROUP_COUNT_EXCEEDED` in [Composition Errors](../composition-errors/index.md)).
 
 Apollo Federation and GraphQL Federation subgraphs share the same gateway authorization and auditing model. When an audit provider is configured on the gateway, Fusion commits the authorization audit record before fetching protected data from an Apollo Federation subgraph. See [Building Trust into Fusion](../../../blog/2026-12-09-building-trust-into-fusion.md) for an overview of authorization and auditing in Fusion 16.8.
 
@@ -441,7 +441,7 @@ If composition reports `Source-schema node resolution requires global object ide
 
 Source-schema resolution covers only concrete `Node` implementations declared by a source schema with a public root `#!sdl Query.node(id: ID!): Node` lookup. If a valid dispatcher covers some implementations but another composite `Node` type is uncovered, composition emits an `UNSATISFIABLE_QUERY_PATH` warning. A request for an uncovered type can return `node: null`, with an error if the source resolver reports one. Add the type as a `Node` implementation in a source schema with a public root node lookup. If no public root dispatcher covers any `Node` implementation, composition fails.
 
-See [GraphQL Global Object Identification](../entities-and-lookups.md#graphql-global-object-identification) for the required schema shape and the [composition log-code reference](../composition.md#log-codes-reference) for diagnostic details.
+See [GraphQL Global Object Identification](../entities-and-lookups.md#graphql-global-object-identification) for the required schema shape and the [Composition Errors](../composition-errors/index.md) pages for diagnostic details.
 
 # Runtime Behavior
 
@@ -492,7 +492,7 @@ Composition rejects unsupported Apollo Federation constructs with a specific err
 - **Renamed or namespaced `@context` and `@fromContext` imports are not translated.** Import both directives under their default names, for example `import: ["@context", "@fromContext"]`.
 - **Enums used in input positions must define identical value sets across subgraphs.** When an Apollo Federation subgraph is part of the composition, enum value merging resolves to union, so enums used only in output positions compose even when their values diverge. Enums used in any input position must still agree exactly and are otherwise rejected with `ENUM_VALUES_MISMATCH`; Apollo's input-only intersection merge is not performed. The `enumValuesMergeBehavior` merger setting can force strict merging.
 
-These error codes are listed in the [Composition log-code reference](../composition.md#log-codes-reference).
+These error codes are listed under [Composition Errors](../composition-errors/index.md).
 
 The connector achieves 100% compliance on the [GraphQL Hive federation-gateway-audit](https://github.com/graphql-hive/federation-gateway-audit) suite.
 
