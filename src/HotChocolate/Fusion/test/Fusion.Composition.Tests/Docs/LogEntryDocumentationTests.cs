@@ -66,7 +66,7 @@ public sealed class LogEntryDocumentationTests
         Assert.Equal((null, null), urls);
     }
 
-    private static string[] GetLogEntryCodes()
+    internal static string[] GetLogEntryCodes()
         => typeof(LogEntryCodes)
             .GetFields(BindingFlags.Public | BindingFlags.Static)
             .Where(field => field.IsLiteral && field.FieldType == typeof(string))
