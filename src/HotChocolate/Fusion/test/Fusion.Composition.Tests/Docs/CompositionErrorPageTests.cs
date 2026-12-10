@@ -26,7 +26,10 @@ public sealed class CompositionErrorPageTests
     ];
 
     // The other codes that the example of a page reports because the rules always fire together.
-    private static readonly Dictionary<string, string[]> s_accompanyingCodes = [];
+    private static readonly Dictionary<string, string[]> s_accompanyingCodes = new()
+    {
+        [LogEntryCodes.ExternalUnused] = [LogEntryCodes.ProvidesFieldsMissingExternal]
+    };
 
     public static TheoryData<string> Pages
         => [.. GetPageFileNames()];
