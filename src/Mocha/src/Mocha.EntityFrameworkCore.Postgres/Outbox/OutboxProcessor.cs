@@ -11,10 +11,9 @@ namespace Mocha.Outbox;
 
 /// <summary>
 /// Continuously polls the Postgres outbox table and dispatches pending messages through the messaging
-/// runtime. Up to <see cref="PostgresOutboxOptions.MaxConcurrency"/> transactions are sent at the same time,
-/// and the messages of one transaction are sent one at a time in the order they were written. A message that
-/// fails is dispatched again after a fixed delay until it is sent, and holds back the later messages of its
-/// transaction.
+/// runtime, sending up to <see cref="PostgresOutboxOptions.MaxConcurrency"/> transactions at the same time and
+/// the messages of one transaction one at a time in the order they were written. A message that fails is
+/// dispatched again after a fixed delay and holds back the later messages of its transaction.
 /// </summary>
 public sealed class PostgresOutboxProcessor
 {
@@ -87,8 +86,7 @@ public sealed class PostgresOutboxProcessor
 
                 try
                 {
-                    // A signal during a drain starts one more drainer, so a transaction that commits while
-                    // another is being sent does not wait for it.
+                    // A signal during a drain starts one more drainer.
                     while (!running.IsCompleted)
                     {
                         await Task.WhenAny(running, signaled);
@@ -100,7 +98,7 @@ public sealed class PostgresOutboxProcessor
 
                         if (!signaled.IsCompletedSuccessfully)
                         {
-                            // The signal wait was cancelled or failed. Its failure surfaces after the drain.
+                            // The signal wait was cancelled or failed.
                             await running;
                             await signaled;
                             break;
@@ -112,7 +110,7 @@ public sealed class PostgresOutboxProcessor
                 }
                 finally
                 {
-                    // No exit from the loop leaves a drainer running.
+                    // Stops the drain when the loop exits.
                     if (!running.IsCompleted)
                     {
                         drain.Cancel();
@@ -124,7 +122,7 @@ public sealed class PostgresOutboxProcessor
 
                 if (missedSignal)
                 {
-                    // A signal arrived while every drainer was busy or the drain was ending.
+                    // Starts another drain when a signal could not start a drainer.
                     continue;
                 }
 
@@ -420,9 +418,8 @@ public sealed class PostgresOutboxProcessor
     }
 
     /// <summary>
-    /// One wake of the processor. It starts with one drainer and starts another each time a claim returns a
-    /// transaction or the processor is signaled, up to the maximum concurrency. It ends when every drainer has
-    /// returned.
+    /// One run of the outbox drain with up to the maximum concurrency of drainers. It completes when every
+    /// drainer has returned.
     /// </summary>
     private sealed class Drain : IDisposable
     {
@@ -448,8 +445,8 @@ public sealed class PostgresOutboxProcessor
         }
 
         /// <summary>
-        /// Runs the drain and returns the smallest polling interval a drainer returned. It returns or throws
-        /// after every drainer has stopped.
+        /// Runs the drain and returns the smallest polling interval a drainer returned, or <c>null</c> if none
+        /// returned one.
         /// </summary>
         public async Task<TimeSpan?> RunAsync()
         {
@@ -472,15 +469,14 @@ public sealed class PostgresOutboxProcessor
         }
 
         /// <summary>
-        /// Stops every drainer. <see cref="RunAsync"/> completes after they have stopped.
+        /// Stops every drainer.
         /// </summary>
         public void Cancel() => _drainCts.TryCancel();
 
         public void Dispose() => _drainCts.Dispose();
 
         /// <summary>
-        /// Starts one more drainer and returns <c>true</c> if fewer than the maximum are running and the drain
-        /// has not completed or been cancelled.
+        /// Starts one more drainer and returns <c>true</c> if the maximum concurrency has not been reached.
         /// </summary>
         public bool TryStartDrainer() => TryStartDrainer(false);
 
@@ -502,7 +498,6 @@ public sealed class PostgresOutboxProcessor
 
         private async Task RunDrainerAsync(bool isFirst)
         {
-            // A drainer started from a claim must not nest its spans under the activity of that claim.
             Activity.Current = null;
 
             try
