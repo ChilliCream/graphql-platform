@@ -218,6 +218,75 @@ export interface HistorySeries {
   readonly points: readonly HistoryPoint[];
 }
 
+/** A run whose subgraph framework or runtime differs from the run before it in name, major or minor version. */
+export interface SubgraphChange {
+  readonly timestamp: number;
+  /** Each framework or runtime that changed, from its name and version before to its version after, or to its name and version after when the name changed. */
+  readonly components: readonly {
+    readonly from: string;
+    readonly to: string;
+  }[];
+}
+
+const runDate = (version: BenchmarkHistoryVersion) =>
+  Date.parse(version.run.completedAt ?? version.run.startedAt!);
+
+const subgraphComponents = ({
+  framework,
+  platform,
+}: BenchmarkHistoryVersion["subgraphs"]) => [
+  { name: framework.name, version: framework.version },
+  {
+    name: platform.runtime?.name ?? platform.language.name,
+    version: platform.runtime?.version,
+  },
+];
+
+const minorVersion = (version: string | undefined) =>
+  version?.split(/[.+-]/).slice(0, 2).join(".");
+
+const componentLabel = ({
+  name,
+  version,
+}: {
+  name: string;
+  version?: string;
+}) => (version ? `${name} ${version}` : name);
+
+/** Returns the runs of a scenario whose subgraph framework or runtime differs from the run before it in name, major or minor version, oldest first. */
+export function subgraphChanges(
+  scenario: BenchmarkHistoryScenario,
+): readonly SubgraphChange[] {
+  const runs = new Map(
+    scenario.variants.flatMap(({ results }) =>
+      results.map((result) => [runDate(result), result.subgraphs] as const),
+    ),
+  );
+  const dates = [...runs.keys()].toSorted((a, b) => a - b);
+  return dates.slice(1).flatMap((timestamp, index) => {
+    const before = subgraphComponents(runs.get(dates[index])!);
+    const components = subgraphComponents(runs.get(timestamp)!).flatMap(
+      (after, component) => {
+        const from = before[component];
+        if (
+          from.name === after.name &&
+          minorVersion(from.version) === minorVersion(after.version)
+        ) {
+          return [];
+        }
+        return {
+          from: componentLabel(from),
+          to:
+            from.name === after.name && after.version
+              ? after.version
+              : componentLabel(after),
+        };
+      },
+    );
+    return components.length > 0 ? [{ timestamp, components }] : [];
+  });
+}
+
 /** Returns one series per variant with its dated runs. Series that share a name and runtime are told apart by their newest major version, except that a released series keeps its name next to a preview. */
 export function historySeries(
   scenario: BenchmarkHistoryScenario,
@@ -226,8 +295,6 @@ export function historySeries(
 ): readonly HistorySeries[] {
   const catalogOrder = [...variants.keys()];
   const decisive = decisiveFeatures(variants);
-  const runDate = (version: BenchmarkHistoryVersion) =>
-    Date.parse(version.run.completedAt ?? version.run.startedAt!);
   const histories = scenario.variants.map((history) => ({
     history,
     versions: history.results.toSorted((a, b) => runDate(a) - runDate(b)),
@@ -268,9 +335,7 @@ export function historySeries(
       color: colors[colorIndex % colors.length],
       dashed: colorIndex >= colors.length,
       points: sampled.map((version) => ({
-        timestamp: Date.parse(
-          version.run.completedAt ?? version.run.startedAt!,
-        ),
+        timestamp: runDate(version),
         runNumber: version.run.number,
         runtime: formatPlatformTag(
           version.platform,
@@ -307,16 +372,24 @@ export function historySeries(
   );
 }
 
-/** Returns equally spaced positions for recorded runs. A single run is centered. */
+/** Returns equally spaced positions for recorded runs, and for a time between two recorded runs a position between theirs in proportion to the time. A single run is centered. */
 export function historyTimeScale(values: readonly number[]) {
   const dates = [...new Set(values)].toSorted((a, b) => a - b);
   const positions = new Map(dates.map((date, index) => [date, index]));
+  const position = (value: number) => {
+    const index = positions.get(value);
+    if (index !== undefined) {
+      return index;
+    }
+    const next = dates.findIndex((date) => date > value);
+    return (
+      next - 1 + (value - dates[next - 1]) / (dates[next] - dates[next - 1])
+    );
+  };
   return {
     ticks: dates,
     x: (value: number) =>
-      dates.length < 2
-        ? 50
-        : (positions.get(value)! / (dates.length - 1)) * 100,
+      dates.length < 2 ? 50 : (position(value) / (dates.length - 1)) * 100,
   };
 }
 
@@ -353,27 +426,37 @@ export function historyDateIntervals(values: readonly number[]) {
   };
 }
 
-const niceStep = (range: number) => {
-  const magnitude = 10 ** Math.floor(Math.log10(range));
-  const fraction = range / magnitude;
-  const nice = [1, 2, 2.5, 5, 10].find((step) => fraction <= step) ?? 10;
-  return nice * magnitude;
+const MAX_TICKS = 6;
+
+const tickCount = (min: number, max: number, step: number) =>
+  Math.floor(max / step) - Math.ceil(min / step) + 1;
+
+const tickStep = (min: number, max: number) => {
+  const magnitude = 10 ** Math.floor(Math.log10((max - min) / MAX_TICKS));
+  return [1, 2, 2.5, 5, 10, 20]
+    .map((nice) => nice * magnitude)
+    .find((step) => tickCount(min, max, step) <= MAX_TICKS)!;
 };
 
-/** Returns rounded axis ticks covering the values and a function mapping a value to its position, 0 at the top and 100 at the bottom. */
+/** Returns the domain of an axis that fits the values with a small margin, the at most six rounded ticks within it, and a function mapping a value to its position, 0 at the top and 100 at the bottom. The domain starts at 0 when the values come within a quarter of its height of 0, and values that vary by less than a tenth of the highest are centered in a domain of that height. */
 export const historyScale = (values: readonly number[]) => {
   const low = Math.min(...values);
   const high = Math.max(...values);
-  const step = niceStep(Math.max(high - low, high * 0.1, 1) / 4);
-  const min = Math.max(0, Math.floor(low / step) * step);
-  const max = Math.ceil(high / step) * step;
+  const span = Math.max(high - low, high * 0.1, 1);
+  const margin = (span - (high - low)) / 2 + span * 0.05;
+  const max = high + margin;
+  const lowest = low - margin;
+  const min = lowest < (max - lowest) / 4 ? 0 : lowest;
+  const step = tickStep(min, max);
+  const first = Math.ceil(min / step);
   const ticks = Array.from(
-    { length: Math.round((max - min) / step) + 1 },
-    (_, index) => min + index * step,
+    { length: tickCount(min, max, step) },
+    (_, index) => (first + index) * step,
   );
   return {
+    domain: [min, max] as const,
     ticks,
-    y: (value: number) => (1 - (value - min) / (max - min || 1)) * 100,
+    y: (value: number) => (1 - (value - min) / (max - min)) * 100,
   };
 };
 

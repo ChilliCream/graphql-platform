@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Text;
 using System.Text.Json;
 using HotChocolate.Execution;
+using HotChocolate.Fusion.Execution.ApolloFederation;
 using HotChocolate.Fusion.Language;
 using HotChocolate.Fusion.Planning;
 using HotChocolate.Fusion.Policies;
@@ -1459,6 +1460,7 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
                 OperationSource,
                 Utf8GraphQLOperationParser.Parse(OperationSource.Value, ParserOptions.Trusted),
                 EntityTypeName,
+                LookupEntityQueryRewriter.GetRepresentationsVariableName(OperationSource),
                 RepresentationShape: default);
 
         public override OperationDefinition ToOperationDefinition()
