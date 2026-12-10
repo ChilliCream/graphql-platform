@@ -974,6 +974,11 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
     {
         _resultStore.FinalizePocketedErrors();
 
+        if (_nullConditionVariables is { } nullConditionVariables)
+        {
+            _resultStore.FinalizeInvalidConditions(_invalidConditions, nullConditionVariables);
+        }
+
         if (PolicyEvaluationResult.RequiresFinalization)
         {
             _resultStore.FinalizeDeniedSelections(PolicyEvaluationResult);

@@ -781,6 +781,19 @@ AddErrors_Next:
         }
     }
 
+    public void FinalizeInvalidConditions(
+        ConditionFlags invalidConditions,
+        IVariableValueCollection variables)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(variables);
+
+        lock (_lock)
+        {
+            _valueCompletion.FinalizeInvalidConditions(_result.Data, _operation, invalidConditions, variables);
+        }
+    }
+
     public void FinalizeDeniedSelections(PolicyEvaluationResult policyResult)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);

@@ -499,6 +499,109 @@ internal sealed class ValueCompletion
         }
     }
 
+    /// <summary>
+    /// Nulls every object whose selection set holds a selection with an invalid condition
+    /// and reports one error for it.
+    /// </summary>
+    /// <returns>
+    /// <c>false</c>, if the null propagation reached the root and the walk must stop.
+    /// </returns>
+    public bool FinalizeInvalidConditions(
+        CompositeResultElement current,
+        Operation operation,
+        ConditionFlags invalidConditions,
+        IVariableValueCollection variables)
+    {
+        if (current.IsNullOrInvalidated || current.IsNullMarker)
+        {
+            return true;
+        }
+
+        switch (current.ValueKind)
+        {
+            case JsonValueKind.Object:
+                if (current.SelectionSet is not { } selectionSet)
+                {
+                    return true;
+                }
+
+                var index = operation.GetInvalidConditionIndex(selectionSet, invalidConditions);
+
+                if (index >= 0)
+                {
+                    return RejectInvalidCondition(current, operation, index, variables);
+                }
+
+                foreach (var property in current.EnumerateObject())
+                {
+                    var field = property.Value;
+
+                    if (field.IsInternal)
+                    {
+                        continue;
+                    }
+
+                    if (!FinalizeInvalidConditions(field, operation, invalidConditions, variables))
+                    {
+                        return false;
+                    }
+
+                    if (current.IsNullOrInvalidated)
+                    {
+                        return true;
+                    }
+                }
+
+                return true;
+
+            case JsonValueKind.Array:
+                foreach (var element in current.EnumerateArray())
+                {
+                    if (!FinalizeInvalidConditions(element, operation, invalidConditions, variables))
+                    {
+                        return false;
+                    }
+
+                    if (current.IsNullOrInvalidated)
+                    {
+                        return true;
+                    }
+                }
+
+                return true;
+
+            default:
+                return true;
+        }
+    }
+
+    private bool RejectInvalidCondition(
+        CompositeResultElement current,
+        Operation operation,
+        int conditionIndex,
+        IVariableValueCollection variables)
+    {
+        var (directive, variable) = operation.GetNullConditionVariable(conditionIndex, variables);
+        var error = ErrorHelper.NullConditionVariable(directive, variable);
+
+        if (current.IsRoot)
+        {
+            _store.AddError(_errorHandler.Handle(error));
+        }
+        else
+        {
+            ForwardError(error, current.Path);
+        }
+
+        if (current.IsRoot || _errorHandlingMode is ErrorHandlingMode.Propagate)
+        {
+            return !PropagateNullValues(current);
+        }
+
+        current.SetNullValue();
+        return true;
+    }
+
     public void FinalizeDeniedSelections(
         CompositeResultElement resultData,
         PolicyEvaluationResult policyResult)
