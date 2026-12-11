@@ -1,4 +1,4 @@
-using System.Collections.Immutable;
+using HotChocolate.Fusion.Definitions;
 using HotChocolate.Language;
 using HotChocolate.Types;
 using HotChocolate.Types.Mutable;
@@ -11,23 +11,35 @@ namespace HotChocolate.Fusion.Connectors;
 internal static class ConnectorTypeInjection
 {
     /// <summary>
-    /// Gets the built-in connector enum and input types that the source schema does not declare
-    /// itself.
+    /// Adds new instances of the built-in connector enum and input types that the source schema
+    /// does not declare itself, and binds new <c>@http</c> and <c>@httpSource</c> definitions to
+    /// them.
     /// </summary>
+    /// <param name="schema">
+    /// The schema that is about to be parsed.
+    /// </param>
     /// <param name="sourceSchemaText">
     /// The source schema text and its optional extensions.
     /// </param>
-    /// <returns>
-    /// The built-in types to add to the schema.
-    /// </returns>
-    public static ImmutableArray<ITypeDefinition> GetRequiredTypes(SourceSchemaText sourceSchemaText)
+    public static void AddTypes(MutableSchemaDefinition schema, SourceSchemaText sourceSchemaText)
     {
+        ArgumentNullException.ThrowIfNull(schema);
+
+        if (!schema.Types.TryGetType<MutableScalarTypeDefinition>(SpecScalarNames.String.Name, out var stringType))
+        {
+            stringType = BuiltIns.String.Create();
+        }
+
+        var httpMethodType = new HttpMethodMutableEnumTypeDefinition();
+        var httpHeaderInputType = new HttpHeaderInputMutableInputObjectTypeDefinition(stringType);
+        var connectorErrorsInputType = new ConnectorErrorsInputMutableInputObjectTypeDefinition(stringType);
+
+        ITypeDefinition[] connectorTypes = [httpMethodType, httpHeaderInputType, connectorErrorsInputType];
         var sourceText = sourceSchemaText.SourceText;
         var extensionsText = sourceSchemaText.ExtensionsSourceText;
         HashSet<string>? declared = null;
-        var required = ImmutableArray.CreateBuilder<ITypeDefinition>();
 
-        foreach (var type in FusionBuiltIns.ConnectorTypes)
+        foreach (var type in connectorTypes)
         {
             // Parsing is only needed when the text can declare the type.
             if (MentionsName(sourceText, extensionsText, type.Name))
@@ -40,10 +52,22 @@ internal static class ConnectorTypeInjection
                 }
             }
 
-            required.Add(type);
+            schema.Types.Add(type);
         }
 
-        return required.ToImmutable();
+        schema.DirectiveDefinitions.Remove(WellKnownDirectiveNames.Http);
+        schema.DirectiveDefinitions.Remove(WellKnownDirectiveNames.HttpSource);
+        schema.DirectiveDefinitions.Add(
+            new HttpMutableDirectiveDefinition(
+                stringType,
+                httpMethodType,
+                httpHeaderInputType,
+                connectorErrorsInputType));
+        schema.DirectiveDefinitions.Add(
+            new HttpSourceMutableDirectiveDefinition(
+                stringType,
+                httpHeaderInputType,
+                connectorErrorsInputType));
     }
 
     /// <summary>

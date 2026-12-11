@@ -44,10 +44,7 @@ internal sealed class SourceSchemaParser(
         schema.AddBuiltInFusionTypes();
         schema.AddBuiltInFusionDirectives();
 
-        foreach (var connectorType in ConnectorTypeInjection.GetRequiredTypes(sourceSchemaText))
-        {
-            schema.Types.Add(connectorType);
-        }
+        ConnectorTypeInjection.AddTypes(schema, sourceSchemaText);
 
         // Add canonical definitions for cost directives used without a source definition.
         var requiresInjectedDefinitions = GetRequiredDefinitionInjections(sourceSchemaText);
