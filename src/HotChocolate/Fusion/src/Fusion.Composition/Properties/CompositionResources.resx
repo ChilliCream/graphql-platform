@@ -835,12 +835,18 @@
     <value>The router context field '{0}' has more than one binding directive ({1}). A field can have at most one binding directive.</value>
   </data>
   <data name="LogEntryHelper_RouterContextFieldUnbound" xml:space="preserve">
-    <value>The router context field '{0}' has no binding directive. Only a field of a nested @routerContext type can omit it.</value>
+    <value>The router context field '{0}' has no binding directive. Only a field with a nested router context input type can omit it.</value>
   </data>
   <data name="LogEntryHelper_RouterContextInvalidGraphQL" xml:space="preserve">
     <value>The router context definitions contain invalid GraphQL: {0}</value>
   </data>
   <data name="LogEntryHelper_RouterContextPathInvalid" xml:space="preserve">
     <value>The path '{0}' of the @{1} directive on the router context field '{2}' is invalid. A path is '$' followed by '.name' segments, where a segment can be quoted, and must not contain functions, wildcards or indexes.</value>
+  </data>
+  <data name="LogEntryHelper_RouterContextNestedRoot" xml:space="preserve">
+    <value>The input type '{0}' in schema '{1}' is marked @routerContext but is used as the type of router context field '{2}'. Remove the marker.</value>
+  </data>
+  <data name="LogEntryHelper_RouterContextTypeShared" xml:space="preserve">
+    <value>The input type '{0}' in schema '{1}' is used by the router context and by the schema itself. Use a separate type for the router context.</value>
   </data>
 </root>

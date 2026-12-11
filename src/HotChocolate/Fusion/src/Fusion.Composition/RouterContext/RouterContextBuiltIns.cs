@@ -2,17 +2,19 @@ namespace HotChocolate.Fusion.RouterContext;
 
 internal static class RouterContextBuiltIns
 {
+    public const string RootName = "fusion__RouterContext";
+
     public const string DefaultSourceText =
-        """
-        input RouterContext @routerContext {
+        $$"""
+        input {{RootName}} @routerContext {
           http: HttpContext @fromHttpContext
         }
 
-        input HttpContext @routerContext {
+        input HttpContext {
           request: HttpRequest
         }
 
-        input HttpRequest @routerContext {
+        input HttpRequest {
           headers: HttpHeaders
         }
 
