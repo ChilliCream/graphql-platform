@@ -1250,4 +1250,135 @@ public sealed class FieldSelectionMapParserTests
         // assert
         node.MatchSnapshot();
     }
+
+    [Theory]
+    [InlineData("$(\"order\")", "$(\"order\")")]
+    [InlineData("{ kind: $(\"order\") id }", "{ kind: $(\"order\"), id }")]
+    [InlineData("{ __typename: $(\"DigitalOrder\") }", "{ __typename: $(\"DigitalOrder\") }")]
+    [InlineData("$(\"a,b\")->split(\",\")", "$(\"a,b\")->split(\",\")")]
+    [InlineData("$(1)", "$(1)")]
+    [InlineData("$(-1.5)", "$(-1.5)")]
+    [InlineData("$(true)", "$(true)")]
+    [InlineData("$(null)", "$(null)")]
+    [InlineData("$(ENUM)", "$(ENUM)")]
+    [InlineData("$([1, 2])", "$([1, 2])")]
+    [InlineData("$({ k: 1 })", "$({ k: 1 })")]
+    [InlineData("$ (\"x\")", "$(\"x\")")]
+    [InlineData("$(\"x\")->upper()->lower()", "$(\"x\")->upper()->lower()")]
+    [InlineData("$(\"x\").a", "$(\"x\").a")]
+    [InlineData("$(\"x\").{ a }", "$(\"x\").{ a }")]
+    [InlineData("$(\"x\")[a]", "$(\"x\")[a]")]
+    [InlineData("$(\"x\") | a", "$(\"x\") | a")]
+    [InlineData("a | $(\"x\")", "a | $(\"x\")")]
+    [InlineData("$ctx.value", "$ctx.value")]
+    [InlineData("$args.id", "$args.id")]
+    public void Parse_FixedValue_Valid(string sourceText, string expected)
+    {
+        // arrange & act
+        var result = new FieldSelectionMapParser(sourceText).Parse().Print(indented: false);
+
+        // assert
+        Assert.Equal(expected, result);
+    }
+
+    [Theory]
+    [InlineData("$()", "Unexpected token: RightParenthesis.")]
+    [InlineData("$(1, 2)", "Expected a `RightParenthesis`-token, but found a `IntValue`-token.")]
+    [InlineData("$(", "Unexpected token: EndOfFile.")]
+    [InlineData("$(\"x\"", "Expected a `RightParenthesis`-token, but found a `EndOfFile`-token.")]
+    [InlineData("$(a.b)", "Expected a `RightParenthesis`-token, but found a `Period`-token.")]
+    [InlineData("$(a->f())", "Expected a `RightParenthesis`-token, but found a `Arrow`-token.")]
+    [InlineData("$($(1))", "Unexpected token: Dollar.")]
+    [InlineData("\"order\"", "Unexpected token: StringValue.")]
+    [InlineData("{ kind: \"order\" }", "Unexpected token: StringValue.")]
+    [InlineData("$", "Expected a `Name`-token, but found a `EndOfFile`-token.")]
+    [InlineData("$(\"x\")->", "Expected a `Name`-token, but found a `EndOfFile`-token.")]
+    public void Parse_FixedValue_Invalid(string sourceText, string expectedMessage)
+    {
+        // arrange & act
+        void Act() => new FieldSelectionMapParser(sourceText).Parse();
+
+        // assert
+        Assert.Equal(
+            expectedMessage,
+            Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
+    }
+
+    [Fact]
+    public void Parse_FixedValue_ProducesLiteralValueSelection()
+    {
+        // arrange
+        var parser = new FieldSelectionMapParser("$(\"order\")");
+
+        // act
+        var node = Assert.IsType<LiteralValueSelectionNode>(parser.Parse());
+
+        // assert
+        Assert.Equal("order", Assert.IsType<StringValueNode>(node.Value).Value);
+    }
+
+    [Fact]
+    public void Parse_FixedValueCallChain_UsesLiteralAsReceiver()
+    {
+        // arrange
+        var parser = new FieldSelectionMapParser("$(\"a,b\")->split(\",\")");
+
+        // act
+        var call = Assert.IsType<FunctionCallNode>(parser.Parse());
+
+        // assert
+        Assert.Equal("split", call.Name.Value);
+        Assert.Equal("a,b", Assert.IsType<StringValueNode>(
+            Assert.IsType<LiteralValueSelectionNode>(call.Receiver).Value).Value);
+    }
+
+    [Fact]
+    public void Parse_FixedValueAsObjectField_ProducesLiteralValueSelection()
+    {
+        // arrange
+        var parser = new FieldSelectionMapParser("{ kind: $(\"order\") id }");
+
+        // act
+        var node = Assert.IsType<ObjectValueSelectionNode>(parser.Parse());
+
+        // assert
+        Assert.Equal(2, node.Fields.Length);
+        Assert.IsType<LiteralValueSelectionNode>(node.Fields[0].ValueSelection);
+        Assert.Null(node.Fields[1].ValueSelection);
+    }
+
+    [Fact]
+    public void Parse_FixedValueNodesCountAgainstNodeLimit_ThrowsSyntaxException()
+    {
+        // arrange & act
+        // "$(1)" needs four nodes, so a budget of three is exceeded
+        static void Act()
+        {
+            var parser = new FieldSelectionMapParser(
+                "$(1)",
+                new FieldSelectionMapParserOptions(maxAllowedNodes: 3));
+
+            parser.Parse();
+        }
+
+        // assert
+        Assert.Equal(
+            "Source text contains more than 3 nodes. Parsing aborted.",
+            Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
+    }
+
+    [Fact]
+    public void Parse_FixedValueWithinNodeLimit_Succeeds()
+    {
+        // arrange
+        var parser = new FieldSelectionMapParser(
+            "$(1)",
+            new FieldSelectionMapParserOptions(maxAllowedNodes: 4));
+
+        // act
+        var node = parser.Parse();
+
+        // assert
+        Assert.IsType<LiteralValueSelectionNode>(node);
+    }
 }

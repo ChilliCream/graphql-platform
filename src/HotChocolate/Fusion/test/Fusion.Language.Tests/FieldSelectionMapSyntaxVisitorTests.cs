@@ -225,4 +225,30 @@ public sealed class FieldSelectionMapSyntaxVisitorTests
             Leave FunctionCallPath
             """);
     }
+
+    [Fact]
+    public void VisitChildren_FixedValueCallChain_VisitsLiteralBeforeNameAndArguments()
+    {
+        // arrange
+        var node = new FieldSelectionMapParser("$(\"a\")->f(1)").Parse();
+        var visitor = new CollectingVisitor();
+
+        // act
+        visitor.Visit(node, null);
+
+        // assert
+        visitor.VisitLog.MatchInlineSnapshot(
+            """
+            Enter FunctionCall
+            Enter LiteralValueSelection
+            Enter StringValue
+            Leave StringValue
+            Leave LiteralValueSelection
+            Enter Name
+            Leave Name
+            Enter IntValue
+            Leave IntValue
+            Leave FunctionCall
+            """);
+    }
 }
