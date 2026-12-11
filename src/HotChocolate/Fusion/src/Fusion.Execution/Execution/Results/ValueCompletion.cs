@@ -1102,6 +1102,11 @@ internal sealed class ValueCompletion
         if (errorTrie?.FindFirstError() is { } nullErrorFromPath)
         {
             ForwardError(nullErrorFromPath, target.Path);
+
+            if (sourceValueKind is JsonValueKind.Null)
+            {
+                target.SetNullValue();
+            }
         }
         else
         {
