@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using HotChocolate.Fusion.Connectors;
 using HotChocolate.Language;
 using HotChocolate.Types;
 using HotChocolate.Types.Mutable;
@@ -130,6 +131,40 @@ internal static class LogEntryHelper
 
     private static string FormatSchemaNames(IEnumerable<string> schemaNames)
         => string.Join(", ", schemaNames.Select(static n => $"'{n}'"));
+
+    public static LogEntry ConnectorParentKeyMissing(
+        MutableOutputFieldDefinition field,
+        MutableComplexTypeDefinition type,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(LogEntryHelper_ConnectorParentKeyMissing, type.Name, field.Name, schema.Name)
+            .SetCode(LogEntryCodes.ConnectorParentKeyMissing)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(new SchemaCoordinate(type.Name, field.Name))
+            .SetTypeSystemMember(field)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry ConnectorSchemaNameConflict(
+        string generatedSchemaName,
+        ConnectorOriginMetadata origin,
+        string existingSchemaName)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_ConnectorSchemaNameConflict,
+                generatedSchemaName,
+                origin.TypeName,
+                origin.FieldName,
+                origin.SchemaName,
+                existingSchemaName)
+            .SetCode(LogEntryCodes.ConflictingSourceSchemaName)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(new SchemaCoordinate(origin.TypeName, origin.FieldName))
+            .Build();
+    }
 
     public static LogEntry ContextNameInvalid(
         Directive contextDirective,

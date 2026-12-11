@@ -944,6 +944,24 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The connector on &apos;{0}.{1}&apos; in schema &apos;{2}&apos; needs a key for &apos;{0}&apos;: require a field of &apos;{0}&apos; or declare a @lookup for it..
+        /// </summary>
+        internal static string LogEntryHelper_ConnectorParentKeyMissing {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ConnectorParentKeyMissing", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The source schema &apos;{0}&apos; generated for the connector on &apos;{1}.{2}&apos; in schema &apos;{3}&apos; conflicts with the source schema name &apos;{4}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_ConnectorSchemaNameConflict {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ConnectorSchemaNameConflict", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The @context directive on type &apos;{0}&apos; in schema &apos;{1}&apos; has the invalid name &apos;{2}&apos;. A context name must start with a letter and contain only letters and digits..
         /// </summary>
         internal static string LogEntryHelper_ContextNameInvalid {
