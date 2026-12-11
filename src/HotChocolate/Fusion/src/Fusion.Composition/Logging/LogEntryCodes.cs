@@ -16,6 +16,15 @@ public static class LogEntryCodes
     public const string ConnectorDirectiveRedefined = "CONNECTOR_DIRECTIVE_REDEFINED";
     public const string ConnectorTypeNameReserved = "CONNECTOR_TYPE_NAME_RESERVED";
     public const string ConnectorParentKeyMissing = "CONNECTOR_PARENT_KEY_MISSING";
+    public const string ConnectorSourceDuplicated = "CONNECTOR_SOURCE_DUPLICATED";
+    public const string ConnectorSourceUnknown = "CONNECTOR_SOURCE_UNKNOWN";
+    public const string ConnectorRouteNotAbsolute = "CONNECTOR_ROUTE_NOT_ABSOLUTE";
+    public const string ConnectorHeaderInvalid = "CONNECTOR_HEADER_INVALID";
+    public const string ConnectorFieldNotProvided = "CONNECTOR_FIELD_NOT_PROVIDED";
+    public const string ConnectorSubscriptionNotSupported = "CONNECTOR_SUBSCRIPTION_NOT_SUPPORTED";
+    public const string ConnectorSelectionProvidesFieldWithArguments = "CONNECTOR_SELECTION_PROVIDES_FIELD_WITH_ARGUMENTS";
+    public const string ConnectorOverrideFromConnectorSchema = "CONNECTOR_OVERRIDE_FROM_CONNECTOR_SCHEMA";
+    public const string ConnectorDirectiveMisplaced = "CONNECTOR_DIRECTIVE_MISPLACED";
     public const string ContextNameInvalid = "CONTEXT_NAME_INVALID";
     public const string ContextOnInterfaceObject = "CONTEXT_ON_INTERFACE_OBJECT";
     public const string CursorArgumentNotString = "CURSOR_ARGUMENT_NOT_STRING";

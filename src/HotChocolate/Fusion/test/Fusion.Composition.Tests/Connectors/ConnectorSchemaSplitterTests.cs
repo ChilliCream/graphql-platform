@@ -271,12 +271,12 @@ public sealed class ConnectorSchemaSplitterTests
             type Query {
                 userByEmail(address: String! @is(field: "email")): User
                     @lookup
-                    @http(route: "/users?email={$args.address}", selection: "{ email }")
+                    @http(route: "https://api.example.com/users?email={$args.address}", selection: "{ email }")
             }
 
             type User {
                 email: String!
-                avatar: String @http(route: "/avatar", selection: "url")
+                avatar: String @http(route: "https://api.example.com/avatar", selection: "url")
             }
             """);
 
@@ -299,8 +299,8 @@ public sealed class ConnectorSchemaSplitterTests
             type Query {
                 productById(id: ID!): Product
                     @lookup
-                    @http(route: "/products/{$args.id}", selection: "{ id name }")
-                    @http(route: "/legacy/products/{$args.id}", selection: "{ id }")
+                    @http(route: "https://api.example.com/products/{$args.id}", selection: "{ id name }")
+                    @http(route: "https://api.example.com/legacy/products/{$args.id}", selection: "{ id }")
             }
 
             type Product {
@@ -894,14 +894,14 @@ public sealed class ConnectorSchemaSplitterTests
             type Query {
                 userById(id: ID!): User
                     @lookup
-                    @http(route: "/users/{$args.id}", selection: "{ id address: { city street } }")
+                    @http(route: "https://api.example.com/users/{$args.id}", selection: "{ id address: { city street } }")
             }
 
             type User {
                 id: ID!
                 address: Address
                 shipping(city: String @require(field: "address.city")): Float
-                    @http(route: "/shipping/{$args.city}", selection: "price")
+                    @http(route: "https://api.example.com/shipping/{$args.city}", selection: "price")
             }
 
             type Address {
@@ -935,7 +935,10 @@ public sealed class ConnectorSchemaSplitterTests
               id: ID! @shareable
               address: Address @external
               shipping(city: String @require(field: "address.city")): Float
-                @http(route: "/shipping/{$args.city}", selection: "price")
+                @http(
+                  route: "https://api.example.com/shipping/{$args.city}"
+                  selection: "price"
+                )
             }
             """);
     }
@@ -1004,14 +1007,14 @@ public sealed class ConnectorSchemaSplitterTests
             type Query {
                 userById(id: ID!): User
                     @lookup
-                    @http(route: "/users/{$args.id}", selection: "{ id tier }")
+                    @http(route: "https://api.example.com/users/{$args.id}", selection: "{ id tier }")
             }
 
             type User {
                 id: ID!
                 tier: Tier
                 benefits(tier: Tier @require(field: "tier")): [String]
-                    @http(route: "/tiers/{$args.tier}/benefits", selection: "items")
+                    @http(route: "https://api.example.com/tiers/{$args.tier}/benefits", selection: "items")
             }
 
             enum Tier {
@@ -1047,7 +1050,10 @@ public sealed class ConnectorSchemaSplitterTests
             type User {
               tier: Tier @shareable
               benefits: [String]
-                @http(route: "/tiers/{$args.tier}/benefits", selection: "items")
+                @http(
+                  route: "https://api.example.com/tiers/{$args.tier}/benefits"
+                  selection: "items"
+                )
             }
             """);
     }
@@ -1063,14 +1069,14 @@ public sealed class ConnectorSchemaSplitterTests
             type Query {
                 userById(id: ID!): User
                     @lookup
-                    @http(route: "/users/{$args.id}", selection: "{ id roles }")
+                    @http(route: "https://api.example.com/users/{$args.id}", selection: "{ id roles }")
             }
 
             type User {
                 id: ID!
                 roles: [String!]
                 permissions(roles: [String!] @require(field: "roles")): [String]
-                    @http(route: "/permissions?roles={$args.roles}", selection: "items")
+                    @http(route: "https://api.example.com/permissions?roles={$args.roles}", selection: "items")
             }
             """);
 
@@ -1096,7 +1102,10 @@ public sealed class ConnectorSchemaSplitterTests
             type User {
               roles: [String!] @shareable
               permissions: [String]
-                @http(route: "/permissions?roles={$args.roles}", selection: "items")
+                @http(
+                  route: "https://api.example.com/permissions?roles={$args.roles}"
+                  selection: "items"
+                )
             }
             """);
     }
@@ -1112,7 +1121,7 @@ public sealed class ConnectorSchemaSplitterTests
             type Query {
                 userById(id: ID!): User
                     @lookup
-                    @http(route: "/users/{$args.id}", selection: "{ id address: { city street } }")
+                    @http(route: "https://api.example.com/users/{$args.id}", selection: "{ id address: { city street } }")
             }
 
             type User {
@@ -1122,7 +1131,7 @@ public sealed class ConnectorSchemaSplitterTests
                     userId: ID! @require(field: "id")
                     city: String @require(field: "address.city")
                 ): Float
-                    @http(route: "/users/{$args.userId}/shipping/{$args.city}", selection: "price")
+                    @http(route: "https://api.example.com/users/{$args.userId}/shipping/{$args.city}", selection: "price")
             }
 
             type Address {
@@ -1157,7 +1166,7 @@ public sealed class ConnectorSchemaSplitterTests
               address: Address @external
               shipping(city: String @require(field: "address.city")): Float
                 @http(
-                  route: "/users/{$args.userId}/shipping/{$args.city}"
+                  route: "https://api.example.com/users/{$args.userId}/shipping/{$args.city}"
                   selection: "price"
                 )
             }
