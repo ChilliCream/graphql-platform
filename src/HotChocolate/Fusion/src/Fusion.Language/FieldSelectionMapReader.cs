@@ -19,6 +19,8 @@ internal ref struct FieldSelectionMapReader
     private int _nextLineStart;
     private int _tokenCount;
 
+    internal bool ReachedEndDuringToken { get; private set; }
+
     public FieldSelectionMapReader(
         ReadOnlySpan<char> sourceText,
         int maxAllowedTokens = int.MaxValue)
@@ -522,6 +524,7 @@ internal ref struct FieldSelectionMapReader
     {
         if (Position + 1 >= _length)
         {
+            ReachedEndDuringToken = true;
             throw new FieldSelectionMapSyntaxException(this, InvalidNumber, CharConstants.Space);
         }
 
@@ -584,6 +587,7 @@ internal ref struct FieldSelectionMapReader
                 case CharConstants.Backslash:
                     if (Position + 1 >= _length)
                     {
+                        ReachedEndDuringToken = true;
                         throw new FieldSelectionMapSyntaxException(this, UnterminatedString);
                     }
 
@@ -614,6 +618,7 @@ internal ref struct FieldSelectionMapReader
             }
         }
 
+        ReachedEndDuringToken = true;
         throw new FieldSelectionMapSyntaxException(this, UnterminatedString);
     }
 
@@ -694,6 +699,7 @@ internal ref struct FieldSelectionMapReader
             }
         }
 
+        ReachedEndDuringToken = true;
         throw new FieldSelectionMapSyntaxException(this, UnterminatedString);
     }
 
