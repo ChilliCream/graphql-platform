@@ -60,11 +60,22 @@ internal sealed class RabbitMQPubSub : DefaultPubSub
     private async Task PublishAsync(string formattedTopic, string message, CancellationToken cancellationToken)
     {
         var body = Encoding.UTF8.GetBytes(message);
-        var channel = await _connection.GetChannelAsync(cancellationToken).ConfigureAwait(false);
 
         await _semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            var channel = await _connection.GetChannelAsync(cancellationToken).ConfigureAwait(false);
+
+            await channel.ExchangeDeclareAsync(
+                exchange: formattedTopic,
+                type: ExchangeType.Fanout,
+                durable: true,
+                autoDelete: false,
+                arguments: null,
+                passive: false,
+                noWait: true,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+
             await channel.BasicPublishAsync(
                 exchange: formattedTopic,
                 routingKey: string.Empty,
