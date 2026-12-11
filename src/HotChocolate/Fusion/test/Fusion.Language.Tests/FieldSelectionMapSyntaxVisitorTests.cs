@@ -122,7 +122,7 @@ public sealed class FieldSelectionMapSyntaxVisitorTests
     }
 
     [Fact]
-    public void VisitChildren_CoalesceValueSelection_VisitsBranchesInOrder()
+    public void Visit_Should_VisitCoalesceBranchesInOrder_When_CoalesceIsObjectFieldValue()
     {
         // arrange
         var node = new FieldSelectionMapParser("{ a: b ?? c ?? $(1) }").Parse();
