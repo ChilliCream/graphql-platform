@@ -36,7 +36,7 @@ public sealed class MappingTemplateParserTests
     }
 
     [Fact]
-    public void ParseTemplate_Should_KeepOrderedPartsAndTextVerbatim_WhenTemplateContainsExpressions()
+    public void ParseTemplate_Should_KeepOrderedPartsAndTextVerbatim_When_TemplateContainsExpressions()
     {
         // act
         var template = MappingTemplateParser.Parse("a\u0001{$args.x}/{$args.y}z");
@@ -50,7 +50,7 @@ public sealed class MappingTemplateParserTests
     }
 
     [Fact]
-    public void ParseTemplate_Should_HaveNoParts_WhenEmpty()
+    public void ParseTemplate_Should_HaveNoParts_When_Empty()
     {
         // act
         var template = MappingTemplateParser.Parse("");
@@ -60,7 +60,7 @@ public sealed class MappingTemplateParserTests
     }
 
     [Fact]
-    public void ParseTemplate_Should_PreserveLocations_WhenExpressionIsOnSecondLine()
+    public void ParseTemplate_Should_PreserveLocations_When_ExpressionIsOnSecondLine()
     {
         // act
         var template = MappingTemplateParser.Parse("a\r\nxx{$args.id}tail");
@@ -74,7 +74,7 @@ public sealed class MappingTemplateParserTests
     }
 
     [Fact]
-    public void ParseTemplate_Should_PreserveStringError_WhenStringContainsNewline()
+    public void ParseTemplate_Should_PreserveStringError_When_StringContainsNewline()
     {
         // act
         var error = Assert.Throws<FieldSelectionMapSyntaxException>(
@@ -89,7 +89,7 @@ public sealed class MappingTemplateParserTests
     [InlineData("$(\"abc")]
     [InlineData("$(\"abc\\")]
     [InlineData("$(\"\"\"abc")]
-    public void Parse_Should_PreserveStringError_WhenStringEndsAtEndOfInput(string source)
+    public void Parse_Should_PreserveStringError_When_StringEndsAtEndOfInput(string source)
     {
         // act
         var error = Assert.Throws<FieldSelectionMapSyntaxException>(() => FieldSelectionMapParser.Parse(source));
