@@ -574,4 +574,37 @@ public sealed class FieldSelectionMapSyntaxSerializerTests
         Assert.Equal(sourceText, _writer.ToString());
         Assert.Equal(sourceText, reparsed.Print(indented: false));
     }
+
+    [Fact]
+    public void Serialize_LiteralValueSelection_ReturnsExpectedString()
+    {
+        // arrange
+        var node = new LiteralValueSelectionNode(new StringValueNode("order"));
+
+        // act
+        _serializer.Serialize(node, _writer);
+
+        // assert
+        Assert.Equal("$(\"order\")", _writer.ToString());
+    }
+
+    [Theory]
+    [InlineData("$(\"order\")")]
+    [InlineData("$(1)")]
+    [InlineData("$(null)")]
+    [InlineData("$(\"a,b\")->split(\",\")")]
+    [InlineData("{ kind: $(\"order\"), id }")]
+    public void Serialize_ParsedFixedValue_RoundTrips(string sourceText)
+    {
+        // arrange
+        var node = new FieldSelectionMapParser(sourceText).Parse();
+
+        // act
+        _serializerNoIndent.Serialize(node, _writer);
+        var reparsed = new FieldSelectionMapParser(_writer.ToString()).Parse();
+
+        // assert
+        Assert.Equal(sourceText, _writer.ToString());
+        Assert.Equal(sourceText, reparsed.Print(indented: false));
+    }
 }
