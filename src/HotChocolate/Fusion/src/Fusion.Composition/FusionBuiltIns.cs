@@ -1,5 +1,4 @@
 using System.Collections.Frozen;
-using System.Collections.Immutable;
 using HotChocolate.Fusion.Definitions;
 using HotChocolate.Types;
 using HotChocolate.Types.Mutable;
@@ -19,6 +18,9 @@ internal static class FusionBuiltIns
 
     private static readonly MutableScalarTypeDefinition s_intType = BuiltIns.Int.Create();
 
+    // The three connector types and the definitions of @http and @httpSource that bind to them are
+    // templates for name lookups. They are never added to a schema; ConnectorTypeInjection creates
+    // per-schema instances.
     private static readonly MutableEnumTypeDefinition s_httpMethodType =
         new HttpMethodMutableEnumTypeDefinition();
 
@@ -66,17 +68,11 @@ internal static class FusionBuiltIns
         new HashSet<MutableScalarTypeDefinition>([s_fieldSelectionMapType, s_fieldSelectionSetType])
             .ToFrozenDictionary(s => s.Name);
 
-    /// <summary>
-    /// The enum and input types that the native connector directives reference.
-    /// </summary>
-    public static ImmutableArray<ITypeDefinition> ConnectorTypes { get; } =
-        [s_httpMethodType, s_httpHeaderInputType, s_connectorErrorsInputType];
-
     public static bool IsBuiltInConnectorType(ITypeDefinition type)
     {
-        return ReferenceEquals(type, s_httpMethodType)
-            || ReferenceEquals(type, s_httpHeaderInputType)
-            || ReferenceEquals(type, s_connectorErrorsInputType);
+        return type is HttpMethodMutableEnumTypeDefinition
+            or HttpHeaderInputMutableInputObjectTypeDefinition
+            or ConnectorErrorsInputMutableInputObjectTypeDefinition;
     }
 
     public static bool IsBuiltInSourceSchemaScalar(string typeName)

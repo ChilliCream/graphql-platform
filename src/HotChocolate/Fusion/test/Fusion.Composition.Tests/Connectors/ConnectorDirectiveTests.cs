@@ -130,6 +130,89 @@ public sealed class ConnectorDirectiveTests
     }
 
     [Fact]
+    public void Parse_Should_NotLeakTypeExtension_When_AnotherSchemaExtendsHttpMethod()
+    {
+        // arrange
+        var extending = new SourceSchemaText(
+            "Extending",
+            // lang=graphql
+            """
+            type Query {
+                a: String
+            }
+
+            extend enum HttpMethod @deprecated {
+                HEAD
+                OPTIONS
+            }
+            """);
+        var plain = new SourceSchemaText(
+            "Plain",
+            // lang=graphql
+            """
+            type Query {
+                a: String
+            }
+            """);
+
+        // act
+        new SourceSchemaParser(extending, new CompositionLog()).Parse();
+        var schema = new SourceSchemaParser(plain, new CompositionLog()).Parse().Value;
+
+        // assert
+        schema.Types["HttpMethod"].ToString().MatchInlineSnapshot(
+            """
+            enum HttpMethod {
+              GET
+              POST
+              PUT
+              PATCH
+              DELETE
+            }
+            """);
+    }
+
+    [Fact]
+    public void Parse_Should_NotLeakTypeExtension_When_AnotherSchemaExtendsHttpHeaderInput()
+    {
+        // arrange
+        var extending = new SourceSchemaText(
+            "Extending",
+            // lang=graphql
+            """
+            type Query {
+                a: String
+            }
+
+            extend input HttpHeaderInput {
+                extra: String
+            }
+            """);
+        var plain = new SourceSchemaText(
+            "Plain",
+            // lang=graphql
+            """
+            type Query {
+                a: String
+            }
+            """);
+
+        // act
+        new SourceSchemaParser(extending, new CompositionLog()).Parse();
+        var schema = new SourceSchemaParser(plain, new CompositionLog()).Parse().Value;
+
+        // assert
+        schema.Types["HttpHeaderInput"].ToString().MatchInlineSnapshot(
+            """
+            input HttpHeaderInput {
+              name: String!
+              value: String
+              from: String
+            }
+            """);
+    }
+
+    [Fact]
     public void Parse_Should_AddConnectorTypes_When_SchemaDoesNotDeclareThem()
     {
         // arrange
@@ -276,7 +359,16 @@ public sealed class ConnectorDirectiveTests
         // arrange
         var directives = new[] { "httpSource", "http", "map", "batch" }
             .Select(name => FusionBuiltIns.SourceSchemaDirectives[name].ToString());
-        var types = FusionBuiltIns.ConnectorTypes.Select(t => t.ToString());
+        var schema = new SourceSchemaParser(
+                new SourceSchemaText(
+                    "Rest",
+                    // lang=graphql
+                    "type Query { a: String }"),
+                new CompositionLog())
+            .Parse()
+            .Value;
+        var types = new[] { "HttpMethod", "HttpHeaderInput", "ConnectorErrorsInput" }
+            .Select(name => schema.Types[name].ToString());
 
         // act
         var definitions = string.Join("\n\n", directives.Concat(types));
