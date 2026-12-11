@@ -195,6 +195,82 @@ public sealed class ConnectorDirectiveTests
     }
 
     [Fact]
+    public void Compose_Should_Succeed_When_SchemaWithoutConnectorsDeclaresInputNamedLikeBuiltIn()
+    {
+        // arrange
+        SourceSchemaText[] schemas =
+        [
+            new SourceSchemaText(
+                "A",
+                // lang=graphql
+                """
+                type Query {
+                    a(i: HttpHeaderInput): String
+                }
+
+                input HttpHeaderInput {
+                    key: String!
+                }
+                """),
+            new SourceSchemaText(
+                "B",
+                // lang=graphql
+                """
+                type Query {
+                    b: String
+                }
+                """)
+        ];
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas(
+            schemas,
+            o => o.Merger.RemoveUnreferencedDefinitions = false);
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Assert.True(log.IsEmpty);
+    }
+
+    [Fact]
+    public void Compose_Should_Succeed_When_SchemaWithoutConnectorsDeclaresObjectNamedLikeBuiltIn()
+    {
+        // arrange
+        SourceSchemaText[] schemas =
+        [
+            new SourceSchemaText(
+                "A",
+                // lang=graphql
+                """
+                type Query {
+                    a: HttpMethod
+                }
+
+                type HttpMethod {
+                    x: String
+                }
+                """),
+            new SourceSchemaText(
+                "B",
+                // lang=graphql
+                """
+                type Query {
+                    b: String
+                }
+                """)
+        ];
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas(
+            schemas,
+            o => o.Merger.RemoveUnreferencedDefinitions = false);
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Assert.True(log.IsEmpty);
+    }
+
+    [Fact]
     public void Definitions_Should_MatchNativeConnectorDirectiveSurface_When_Registered()
     {
         // arrange
