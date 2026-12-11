@@ -195,6 +195,13 @@ internal sealed class SchemaComposer
             return validationResult;
         }
 
+        // The built-in connector types are not part of the composition, so connector schemas drop
+        // them once their own validation has run.
+        foreach (var schema in schemas)
+        {
+            ConnectorTypeInjection.RemoveTypes(schema);
+        }
+
         // Pre Merge Validation
         var preMergeValidationResult =
             new PreMergeValidator(schemas, CreatePreMergeRules(_schemaComposerOptions), _log)
