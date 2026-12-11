@@ -6,13 +6,10 @@ namespace HotChocolate.Fusion.Language;
 /// <summary>A mapping template and its ordered text and expression parts.</summary>
 public sealed class MappingTemplateNode
 {
-    internal MappingTemplateNode(Location location, ImmutableArray<object> parts)
+    internal MappingTemplateNode(ImmutableArray<object> parts)
     {
-        Location = location;
         Parts = parts;
     }
-
-    public Location Location { get; }
 
     public ImmutableArray<object> Parts { get; }
 

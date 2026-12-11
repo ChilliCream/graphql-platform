@@ -2,26 +2,41 @@ namespace HotChocolate.Fusion.Language;
 
 public sealed class MappingTemplateParserTests
 {
-    [Theory]
-    [InlineData("", "")]
-    [InlineData("/users", "/users")]
-    [InlineData("/users/{$args.id}", "/users/{$args.id}")]
-    [InlineData("/a/{$args.x}/b?c={$context.y->first()}", "/a/{$args.x}/b?c={$context.y->first()}")]
-    [InlineData("/users/{$args.userId}/orders?first={$context.pageSize}", "/users/{$args.userId}/orders?first={$context.pageSize}")]
-    [InlineData("{$args.o.{ a b }}", "{$args.o.{ a, b }}")]
-    [InlineData("x{$(\"}\")}y", "x{$(\"}\")}y")]
-    [InlineData("{$args.x ?? $args.y | $args.z}", "{$args.x ?? $args.y | $args.z}")]
-    public void ParseTemplate_Valid(string source, string expected)
+    [Fact]
+    public void ParseTemplate_Valid()
     {
+        // arrange
+        string[] sources =
+        [
+            "",
+            "/users",
+            "/users/{$args.id}",
+            "/a/{$args.x}/b?c={$context.y->first()}",
+            "/users/{$args.userId}/orders?first={$context.pageSize}",
+            "{$args.o.{ a b }}",
+            "x{$(\"}\")}y",
+            "{$args.x ?? $args.y | $args.z}"
+        ];
+
         // act
-        var template = MappingTemplateParser.Parse(source);
+        var printed = sources.Select(source => MappingTemplateParser.Parse(source).ToString()).ToArray();
 
         // assert
-        Assert.Equal(expected, template.ToString());
+        printed.MatchInlineSnapshots(
+        [
+            "",
+            "/users",
+            "/users/{$args.id}",
+            "/a/{$args.x}/b?c={$context.y->first()}",
+            "/users/{$args.userId}/orders?first={$context.pageSize}",
+            "{$args.o.{ a, b }}",
+            "x{$(\"}\")}y",
+            "{$args.x ?? $args.y | $args.z}"
+        ]);
     }
 
     [Fact]
-    public void ParseTemplate_Should_KeepOrderedPartsAndTextVerbatim()
+    public void ParseTemplate_Should_KeepOrderedPartsAndTextVerbatim_WhenTemplateContainsExpressions()
     {
         // act
         var template = MappingTemplateParser.Parse("a\u0001{$args.x}/{$args.y}z");
@@ -31,7 +46,7 @@ public sealed class MappingTemplateParserTests
             [typeof(TemplateTextNode), typeof(TemplateExpressionNode), typeof(TemplateTextNode),
                 typeof(TemplateExpressionNode), typeof(TemplateTextNode)],
             template.Parts.Select(part => part.GetType()));
-        Assert.Equal("a\u0001{$args.x}/{$args.y}z", template.ToString());
+        template.ToString().MatchInlineSnapshot("a\u0001{$args.x}/{$args.y}z");
     }
 
     [Fact]
@@ -45,7 +60,7 @@ public sealed class MappingTemplateParserTests
     }
 
     [Fact]
-    public void ParseTemplate_Valid_Should_PreserveLocationsOnSecondLine()
+    public void ParseTemplate_Should_PreserveLocations_WhenExpressionIsOnSecondLine()
     {
         // act
         var template = MappingTemplateParser.Parse("a\r\nxx{$args.id}tail");
@@ -55,13 +70,43 @@ public sealed class MappingTemplateParserTests
         Assert.Equal(new Location(5, 15, 2, 3), expression.Location);
         Assert.Equal(2, expression.Value.Location!.Line);
         Assert.Equal(4, expression.Value.Location!.Column);
-        Assert.Equal("a\r\nxx{$args.id}tail", template.ToString());
+        template.ToString().MatchInlineSnapshot("a\r\nxx{$args.id}tail");
+    }
+
+    [Fact]
+    public void ParseTemplate_Should_PreserveStringError_WhenStringContainsNewline()
+    {
+        // act
+        var error = Assert.Throws<FieldSelectionMapSyntaxException>(
+            () => MappingTemplateParser.Parse("prefix{$(\"abc\n"));
+
+        // assert
+        Assert.Equal("Unterminated string value.", error.Message);
+        Assert.Equal((13, 1, 10), (error.Position, error.Line, error.Column));
+    }
+
+    [Theory]
+    [InlineData("$(\"abc")]
+    [InlineData("$(\"abc\\")]
+    [InlineData("$(\"\"\"abc")]
+    public void Parse_Should_PreserveStringError_WhenStringEndsAtEndOfInput(string source)
+    {
+        // act
+        var error = Assert.Throws<FieldSelectionMapSyntaxException>(() => FieldSelectionMapParser.Parse(source));
+
+        // assert
+        Assert.Equal("Unterminated string value.", error.Message);
     }
 
     [Theory]
     [InlineData("/users/{$args.id", 7, 1, 8)]
     [InlineData("{}", 2, 1, 2)]
     [InlineData("a{$args.id}\nxx{$args.}", 22, 2, 10)]
+    [InlineData("prefix{$(\"abc", 6, 1, 7)]
+    [InlineData("prefix{$(\"abc\\", 6, 1, 7)]
+    [InlineData("prefix{$(\"\"\"abc", 6, 1, 7)]
+    [InlineData("prefix{$(1e+", 6, 1, 7)]
+    [InlineData("a\nxx{$(\"abc", 4, 2, 3)]
     public void ParseTemplate_Invalid(string source, int position, int line, int column)
     {
         // act
