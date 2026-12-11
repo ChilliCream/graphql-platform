@@ -32,6 +32,42 @@ public ref struct FieldSelectionMapParser
         _reader = new FieldSelectionMapReader(sourceText, options.MaxAllowedTokens);
     }
 
+    internal FieldSelectionMapParser(
+        ReadOnlySpan<char> sourceText,
+        int position,
+        int line,
+        int lineStart)
+    {
+        _options = FieldSelectionMapParserOptions.Default;
+        _reader = new FieldSelectionMapReader(sourceText, _options.MaxAllowedTokens, position, line, lineStart);
+    }
+
+    internal (IValueSelectionNode Node, int Position) ParseTemplateExpression()
+    {
+        var opening = _reader;
+        try
+        {
+            Expect(TokenKind.StartOfFile);
+            Expect(TokenKind.LeftBrace);
+            var node = ParseValueSelectionOrChoice();
+            if (_reader.TokenKind == TokenKind.EndOfFile)
+            {
+                throw new FieldSelectionMapSyntaxException(opening, "Unterminated template expression.");
+            }
+
+            if (_reader.TokenKind != TokenKind.RightBrace)
+            {
+                throw new FieldSelectionMapSyntaxException(_reader, InvalidToken, TokenKind.RightBrace, _reader.TokenKind);
+            }
+
+            return (node, _reader.Position);
+        }
+        catch (FieldSelectionMapSyntaxException) when (_reader.TokenKind == TokenKind.EndOfFile)
+        {
+            throw new FieldSelectionMapSyntaxException(opening, "Unterminated template expression.");
+        }
+    }
+
     public static IValueSelectionNode Parse(
         string sourceText,
         FieldSelectionMapParserOptions? options = null)
