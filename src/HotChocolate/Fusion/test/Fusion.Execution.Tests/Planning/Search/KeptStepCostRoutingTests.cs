@@ -160,10 +160,7 @@ public sealed class KeptStepCostRoutingTests(ITestOutputHelper output) : FusionT
             }
             """);
 
-        // act
-        var plan = PlanOperation(
-            schema,
-            """
+        const string operation = """
             query {
                 user(id: "1") {
                     name
@@ -174,11 +171,17 @@ public sealed class KeptStepCostRoutingTests(ITestOutputHelper output) : FusionT
                     }
                 }
             }
-            """,
-            KeptStepCostTests.CreateOptions());
+            """;
+        var baseline = PlanMeasures.Measure(PlanOperation(schema, operation));
+
+        // act
+        var plan = PlanOperation(schema, operation, KeptStepCostTests.CreateOptions());
 
         // assert
-        var accounts = Assert.IsType<OperationExecutionNode>(Assert.Single(plan.AllNodes));
+        var measures = PlanMeasures.Measure(plan);
+        Assert.True(measures.Operations <= baseline.Operations && measures.Depth <= baseline.Depth
+            && measures.RepeatedLookups <= baseline.RepeatedLookups, $"{measures} vs {baseline}");
+        var accounts = Assert.IsType<OperationExecutionNode>(plan.AllNodes.Single());
         var incremental = plan.IncrementalPlans.Single();
         var operations = incremental.AllNodes.Cast<OperationExecutionNode>().ToArray();
         Assert.Equal(["pricing", "profile"], operations.Select(node => node.SchemaName).Order(StringComparer.Ordinal));

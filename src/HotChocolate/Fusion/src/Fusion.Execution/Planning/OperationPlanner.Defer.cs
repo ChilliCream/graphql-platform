@@ -762,6 +762,20 @@ public sealed partial class OperationPlanner
 
                     if (newStepId is { } resolvedStepId)
                     {
+                        if (_options.CostKeptSteps
+                            && !hasParentContext
+                            && descriptor.Operation.Operation == OperationType.Query
+                            && stepsAfterPromotion[^1] is OperationPlanStep
+                            {
+                                Lookup: not null,
+                                Requirements.IsEmpty: false
+                            })
+                        {
+                            // Keep the provider chain local. Nested defers must see the key producers
+                            // that survive, not an intermediate key-only lookup that will be removed.
+                            return RemoveKeyOnlyLookupSteps(incrementalPlanSteps);
+                        }
+
                         scopeState.Steps = stepsAfterPromotion;
                         lifted.Add(new LiftedDeferRequirement(requirement, downstreamStepId, resolvedStepId));
 
