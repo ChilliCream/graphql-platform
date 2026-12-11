@@ -1,3 +1,4 @@
+using HotChocolate.Fusion.Options;
 using HotChocolate.Fusion.RouterContext;
 using HotChocolate.Language;
 using HotChocolate.Types.Mutable;
@@ -102,8 +103,7 @@ internal sealed partial class SourceSchemaMerger
                 return new DirectiveNode(DirectiveNames.FusionFromHttpContext);
 
             default:
-                throw new InvalidOperationException(
-                    $"The router context binding kind '{binding.Kind}' is invalid.");
+                throw ThrowHelper.UnexpectedRouterContextBindingKind(binding.Kind);
         }
     }
 }
