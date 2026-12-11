@@ -127,6 +127,47 @@ public sealed class LookupOrderReductionTests(ITestOutputHelper output) : Fusion
         Assert.Equal(reference.PathCost, reduced.PathCost);
     }
 
+    [Fact]
+    public void Plan_Should_KeepLookupAlternatives_When_AnAddedProviderChangesTheDirectLookup()
+    {
+        // arrange
+        var schema = CreateCompositeSchema(
+            """
+            enum fusion__Schema {
+              A @fusion__schema_metadata(name: "a")
+              C @fusion__schema_metadata(name: "c")
+              Z @fusion__schema_metadata(name: "z")
+            }
+
+            type Query @fusion__type(schema: Z) {
+              user: User @fusion__field(schema: Z)
+            }
+
+            type User
+              @fusion__type(schema: A)
+              @fusion__type(schema: C)
+              @fusion__type(schema: Z)
+              @fusion__lookup(schema: A, key: "id", field: "aById(id: ID!): User", map: ["id"], internal: true)
+              @fusion__lookup(schema: C, key: "sku", field: "cBySku(sku: String!): User", map: ["sku"], internal: true)
+              @fusion__lookup(schema: C, key: "email", field: "cByEmail(email: String!): User", map: ["email"], internal: true) {
+              id: ID! @fusion__field(schema: A) @fusion__field(schema: Z)
+              sku: String! @fusion__field(schema: Z)
+              email: String! @fusion__field(schema: A)
+              a: String @fusion__field(schema: A)
+              c: String @fusion__field(schema: C)
+            }
+            """);
+        const string operation = "{ user { a c } }";
+
+        // act
+        var (_, reference) = DependencyDepthTests.PlanWithCost(schema, operation, CreateOptions(reduceOrder: false));
+        var (_, reduced) = DependencyDepthTests.PlanWithCost(schema, operation, CreateOptions(reduceOrder: true));
+
+        // assert
+        Assert.Equal(34.5, reference.PathCost);
+        Assert.Equal(reference.PathCost, reduced.PathCost);
+    }
+
     private static OperationPlannerOptions CreateOptions(bool reduceOrder)
         => new()
         {
