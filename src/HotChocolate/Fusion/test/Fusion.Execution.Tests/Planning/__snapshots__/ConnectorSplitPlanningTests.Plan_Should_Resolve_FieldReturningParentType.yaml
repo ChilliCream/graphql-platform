@@ -1,0 +1,67 @@
+id: 0a8b7b192cf3418ffd89f134d07e1c1f812558473ee4de7624de811f16349512
+operation:
+  - document: |
+      {
+        userById(id: "1") {
+          name
+          manager {
+            name
+          }
+          id @fusion__requirement
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 2
+nodes:
+  - id: 1
+    type: Operation
+    schema: crm_Query_userById_0
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          userById(id: "1") {
+            name
+            id
+          }
+        }
+      hash: 3490fce4c9e8eb075950fd75c02cc55a312c7faf6bc03ee03d52b9c538f92af9
+      shortHash: 3490fce4
+      xxHash: 5662803410177925850
+    resultSelectionSet: >-
+      { userById }
+  - id: 2
+    type: Operation
+    schema: crm_User_manager_0
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_id: ID!) {
+          fusion__lookup_userById(id: $__fusion_1_id) {
+            manager {
+              name
+            }
+          }
+        }
+      hash: 924804e5f85ccbd15dbf55f4873bbd7fe5dd55501914340ec303482fd48f2498
+      shortHash: "924804e5"
+      xxHash: 15420336960925204874
+    lookupTypeName: User
+    resultSelectionSet: >-
+      { manager }
+    source: $.fusion__lookup_userById
+    target: $.userById
+    requirements:
+      - name: __fusion_1_id
+        type: ID!
+        path: $.userById
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
