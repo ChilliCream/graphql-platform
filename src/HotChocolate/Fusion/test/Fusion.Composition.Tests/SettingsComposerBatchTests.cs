@@ -435,7 +435,7 @@ public sealed class SettingsComposerBatchTests
     }
 
     [Fact]
-    public void TryRead_BatchSettings_Should_ReturnSchemaLevelOptions()
+    public void TryRead_BatchSettings_Should_ReturnVersionAndName_When_VersionIsSet()
     {
         // arrange
         using var settings = JsonDocument.Parse(
@@ -461,8 +461,62 @@ public sealed class SettingsComposerBatchTests
         Assert.True(success);
         Assert.Equal("crm", result.Settings.Name);
         Assert.Equal(new Version(1, 0, 0), result.Options.Version);
+    }
+
+    [Fact]
+    public void TryRead_BatchSettings_Should_ReturnParserAndPreprocessorOptions_When_Configured()
+    {
+        // arrange
+        using var settings = JsonDocument.Parse(
+            """
+            {
+              "version": "1.0.0",
+              "parser": { "enableSchemaValidation": false },
+              "preprocessor": { "inferShareable": true },
+              "satisfiability": {
+                "ignoredNonAccessibleFields": { "Query.items": ["Query.items.id"] }
+              },
+              "crm": {
+                "transports": { "http": { "url": "https://crm.example.com/api" } }
+              }
+            }
+            """);
+        var log = new CompositionLog();
+
+        // act
+        var success = SourceSchemaSettingsReader.TryRead("crm", settings, log, out var result);
+
+        // assert
+        Assert.True(success);
         Assert.False(result.Options.Parser.EnableSchemaValidation);
         Assert.True(result.Options.Preprocessor.InferShareable);
+    }
+
+    [Fact]
+    public void TryRead_BatchSettings_Should_ReturnSatisfiabilityOptions_When_Configured()
+    {
+        // arrange
+        using var settings = JsonDocument.Parse(
+            """
+            {
+              "version": "1.0.0",
+              "parser": { "enableSchemaValidation": false },
+              "preprocessor": { "inferShareable": true },
+              "satisfiability": {
+                "ignoredNonAccessibleFields": { "Query.items": ["Query.items.id"] }
+              },
+              "crm": {
+                "transports": { "http": { "url": "https://crm.example.com/api" } }
+              }
+            }
+            """);
+        var log = new CompositionLog();
+
+        // act
+        var success = SourceSchemaSettingsReader.TryRead("crm", settings, log, out var result);
+
+        // assert
+        Assert.True(success);
         Assert.Equal(
             ["Query.items.id"],
             Assert.Contains("Query.items", result.Settings.Satisfiability!.IgnoredNonAccessibleFields!));
