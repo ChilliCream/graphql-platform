@@ -3,6 +3,11 @@ namespace HotChocolate.Fusion.Logging;
 public static class LogEntryCodes
 {
     public const string AuthenticatedMismatch = "AUTHENTICATED_MISMATCH";
+    public const string BatchArgumentNotList = "BATCH_ARGUMENT_NOT_LIST";
+    public const string BatchLookupMissing = "BATCH_LOOKUP_MISSING";
+    public const string BatchMaxSizeInvalid = "BATCH_MAX_SIZE_INVALID";
+    public const string BatchNotInConnectorSchema = "BATCH_NOT_IN_CONNECTOR_SCHEMA";
+    public const string BatchResultNotList = "BATCH_RESULT_NOT_LIST";
     public const string PolicyDirectiveArgumentInvalid =
         "INVALID_POLICY_DIRECTIVE_ARGUMENT";
     public const string PolicyGroupCountExceeded = "POLICY_GROUP_COUNT_EXCEEDED";
