@@ -64,10 +64,10 @@ internal sealed class ExternalUnusedRule : IEventHandler<OutputFieldEvent>
             }
 
             // An @external field is also considered used when it is referenced by a
-            // @require field-selection map on the same source schema. This shares the
-            // exact collector used to preserve those externals during preprocessing.
+            // @require field-selection map on the same source schema, including a flat map
+            // that preprocessing does not preserve.
             if (!isUsed
-                && RemoveExternalFields.CollectRequireReferences(schema)
+                && RemoveExternalFields.CollectRequireReferences(schema, includeFlatMaps: true)
                     .Contains((type.Name, field.Name)))
             {
                 isUsed = true;
