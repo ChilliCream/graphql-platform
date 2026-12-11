@@ -887,36 +887,39 @@ public sealed class ConnectorSchemaSplitterTests
     public void Split_Should_KeepRequire_When_RequirementReadsNonLeafField()
     {
         // arrange
-        var schemas = ParseAndPreprocess(
-            new SourceSchemaText(
-                "crm",
-                // lang=graphql
-                """
-                type Query {
-                    userById(id: ID!): User
-                        @lookup
-                        @http(route: "/users/{$args.id}", selection: "{ id }")
-                }
+        var sourceSchemaText = new SourceSchemaText(
+            "crm",
+            // lang=graphql
+            """
+            type Query {
+                userById(id: ID!): User
+                    @lookup
+                    @http(route: "/users/{$args.id}", selection: "{ id address: { city street } }")
+            }
 
-                type User {
-                    id: ID!
-                    address: Address
-                    shipping(city: String @require(field: "address.city")): Float
-                        @http(route: "/shipping/{$args.city}", selection: "price")
-                }
+            type User {
+                id: ID!
+                address: Address
+                shipping(city: String @require(field: "address.city")): Float
+                    @http(route: "/shipping/{$args.city}", selection: "price")
+            }
 
-                type Address {
-                    city: String
-                    street: String
-                }
-                """));
+            type Address {
+                city: String
+                street: String
+            }
+            """);
 
         // act
-        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+        var splitResult = ConnectorSchemaSplitter.Split(
+            ParseAndPreprocess(sourceSchemaText),
+            new CompositionLog());
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
 
         // assert
+        Assert.True(log.IsEmpty);
         Assert.True(result.IsSuccess);
-        Print(result.Value.Single(s => s.Name == "crm_User_shipping_0")).MatchInlineSnapshot(
+        Print(splitResult.Value.Single(s => s.Name == "crm_User_shipping_0")).MatchInlineSnapshot(
             """
             # crm_User_shipping_0
 
@@ -933,6 +936,230 @@ public sealed class ConnectorSchemaSplitterTests
               address: Address @external
               shipping(city: String @require(field: "address.city")): Float
                 @http(route: "/shipping/{$args.city}", selection: "price")
+            }
+            """);
+    }
+
+    [Fact]
+    public void Split_Should_KeepRequire_When_RequirementReadsContextPath()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(
+            new SourceSchemaText(
+                "shop",
+                // lang=graphql
+                """
+                type Query {
+                    userById(id: ID!): User
+                        @lookup
+                        @http(route: "/users/{$args.id}", selection: "{ id currency }")
+                    productById(id: ID!): Product
+                        @lookup
+                        @http(route: "/products/{$args.id}", selection: "{ id }")
+                }
+
+                type User @context(name: "userContext") {
+                    id: ID!
+                    currency: String
+                }
+
+                type Product {
+                    id: ID!
+                    price(currency: String @require(field: "$userContext.currency")): Float
+                        @http(route: "/prices?currency={$args.currency}", selection: "amount")
+                }
+                """));
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Print(result.Value.Single(s => s.Name == "shop_Product_price_0")).MatchInlineSnapshot(
+            """
+            # shop_Product_price_0
+
+            type Product @key(fields: "id") {
+              id: ID! @shareable
+              price(currency: String @require(field: "$userContext.currency")): Float
+                @http(route: "/prices?currency={$args.currency}", selection: "amount")
+            }
+
+            type Query {
+              fusion__lookup_productById(id: ID! @is(field: "id")): Product
+                @internal
+                @lookup
+            }
+            """);
+    }
+
+    [Fact]
+    public void Split_Should_KeyLookupByEnumField_When_RequirementReadsEnumField()
+    {
+        // arrange
+        var sourceSchemaText = new SourceSchemaText(
+            "crm",
+            // lang=graphql
+            """
+            type Query {
+                userById(id: ID!): User
+                    @lookup
+                    @http(route: "/users/{$args.id}", selection: "{ id tier }")
+            }
+
+            type User {
+                id: ID!
+                tier: Tier
+                benefits(tier: Tier @require(field: "tier")): [String]
+                    @http(route: "/tiers/{$args.tier}/benefits", selection: "items")
+            }
+
+            enum Tier {
+                GOLD
+                SILVER
+            }
+            """);
+
+        // act
+        var splitResult = ConnectorSchemaSplitter.Split(
+            ParseAndPreprocess(sourceSchemaText),
+            new CompositionLog());
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
+
+        // assert
+        Assert.True(log.IsEmpty);
+        Assert.True(result.IsSuccess);
+        Print(splitResult.Value.Single(s => s.Name == "crm_User_benefits_0")).MatchInlineSnapshot(
+            """
+            # crm_User_benefits_0
+
+            type Query {
+              fusion__lookup_userByTier(tier: Tier @is(field: "tier")): User
+                @internal
+                @lookup
+            }
+
+            enum Tier {
+              GOLD
+              SILVER
+            }
+
+            type User {
+              tier: Tier @shareable
+              benefits: [String]
+                @http(route: "/tiers/{$args.tier}/benefits", selection: "items")
+            }
+            """);
+    }
+
+    [Fact]
+    public void Split_Should_KeyLookupByListField_When_RequirementReadsListField()
+    {
+        // arrange
+        var sourceSchemaText = new SourceSchemaText(
+            "crm",
+            // lang=graphql
+            """
+            type Query {
+                userById(id: ID!): User
+                    @lookup
+                    @http(route: "/users/{$args.id}", selection: "{ id roles }")
+            }
+
+            type User {
+                id: ID!
+                roles: [String!]
+                permissions(roles: [String!] @require(field: "roles")): [String]
+                    @http(route: "/permissions?roles={$args.roles}", selection: "items")
+            }
+            """);
+
+        // act
+        var splitResult = ConnectorSchemaSplitter.Split(
+            ParseAndPreprocess(sourceSchemaText),
+            new CompositionLog());
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
+
+        // assert
+        Assert.True(log.IsEmpty);
+        Assert.True(result.IsSuccess);
+        Print(splitResult.Value.Single(s => s.Name == "crm_User_permissions_0")).MatchInlineSnapshot(
+            """
+            # crm_User_permissions_0
+
+            type Query {
+              fusion__lookup_userByRoles(roles: [String!] @is(field: "roles")): User
+                @internal
+                @lookup
+            }
+
+            type User {
+              roles: [String!] @shareable
+              permissions: [String]
+                @http(route: "/permissions?roles={$args.roles}", selection: "items")
+            }
+            """);
+    }
+
+    [Fact]
+    public void Split_Should_LiftOnlyLeafRequirement_When_RequirementsAreMixed()
+    {
+        // arrange
+        var sourceSchemaText = new SourceSchemaText(
+            "crm",
+            // lang=graphql
+            """
+            type Query {
+                userById(id: ID!): User
+                    @lookup
+                    @http(route: "/users/{$args.id}", selection: "{ id address: { city street } }")
+            }
+
+            type User {
+                id: ID!
+                address: Address
+                shipping(
+                    userId: ID! @require(field: "id")
+                    city: String @require(field: "address.city")
+                ): Float
+                    @http(route: "/users/{$args.userId}/shipping/{$args.city}", selection: "price")
+            }
+
+            type Address {
+                city: String
+                street: String
+            }
+            """);
+
+        // act
+        var splitResult = ConnectorSchemaSplitter.Split(
+            ParseAndPreprocess(sourceSchemaText),
+            new CompositionLog());
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
+
+        // assert
+        Assert.True(log.IsEmpty);
+        Assert.True(result.IsSuccess);
+        Print(splitResult.Value.Single(s => s.Name == "crm_User_shipping_0")).MatchInlineSnapshot(
+            """
+            # crm_User_shipping_0
+
+            type Address {
+              city: String @external
+            }
+
+            type Query {
+              fusion__lookup_userById(id: ID! @is(field: "id")): User @internal @lookup
+            }
+
+            type User @key(fields: "id") {
+              id: ID! @shareable
+              address: Address @external
+              shipping(city: String @require(field: "address.city")): Float
+                @http(
+                  route: "/users/{$args.userId}/shipping/{$args.city}"
+                  selection: "price"
+                )
             }
             """);
     }
