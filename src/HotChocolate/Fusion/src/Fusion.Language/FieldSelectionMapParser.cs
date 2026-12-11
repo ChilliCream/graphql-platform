@@ -105,6 +105,9 @@ public ref struct FieldSelectionMapParser
                     case TokenKind.LeftSquareBracket:
                         listValueSelection = ParseListValueSelection();
                         break;
+
+                    case TokenKind.Arrow:
+                        return ParseFunctionCallChain(path, in start);
                 }
 
                 break;
@@ -141,6 +144,72 @@ public ref struct FieldSelectionMapParser
         }
 
         throw new FieldSelectionMapSyntaxException(_reader, "Unexpected value selection.");
+    }
+
+    private IValueSelectionNode ParseFunctionCallChain(PathNode path, in TokenInfo start)
+    {
+        IValueSelectionNode receiver = path;
+
+        while (true)
+        {
+            // ReSharper disable once SwitchStatementMissingSomeEnumCasesNoDefault
+            switch (_reader.TokenKind)
+            {
+                case TokenKind.Arrow:
+                    receiver = ParseFunctionCall(receiver, in start);
+                    break;
+
+                case TokenKind.Period when _reader.GetNextTokenKind() == TokenKind.LeftBrace:
+                    MoveNext(); // skip "."
+                    var objectValueSelection = ParseObjectValueSelection();
+
+                    return new FunctionCallObjectValueSelectionNode(
+                        CreateLocation(in start),
+                        receiver,
+                        objectValueSelection);
+
+                case TokenKind.Period:
+                    MoveNext(); // skip "."
+                    var pathSegment = ParsePathSegment();
+
+                    receiver = new FunctionCallPathNode(
+                        CreateLocation(in start),
+                        receiver,
+                        pathSegment);
+                    break;
+
+                case TokenKind.LeftSquareBracket:
+                    var listValueSelection = ParseListValueSelection();
+
+                    return new FunctionCallListValueSelectionNode(
+                        CreateLocation(in start),
+                        receiver,
+                        listValueSelection);
+
+                default:
+                    return receiver;
+            }
+        }
+    }
+
+    private FunctionCallNode ParseFunctionCall(IValueSelectionNode receiver, in TokenInfo start)
+    {
+        Expect(TokenKind.Arrow);
+
+        var name = ParseName();
+
+        Expect(TokenKind.LeftParenthesis);
+
+        var arguments = ImmutableArray.CreateBuilder<IValueNode>();
+
+        while (_reader.TokenKind != TokenKind.RightParenthesis)
+        {
+            arguments.Add(ParseValueLiteral());
+        }
+
+        Expect(TokenKind.RightParenthesis);
+
+        return new FunctionCallNode(CreateLocation(in start), receiver, name, arguments.ToImmutable());
     }
 
     private PathNode ParsePath()

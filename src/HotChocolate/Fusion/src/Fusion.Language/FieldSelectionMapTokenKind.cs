@@ -5,6 +5,9 @@ namespace HotChocolate.Fusion.Language;
 /// </summary>
 internal enum FieldSelectionMapTokenKind
 {
+    /// <summary>-&gt;</summary>
+    Arrow,
+
     /// <summary>A block string value token.</summary>
     BlockStringValue,
 
