@@ -76,6 +76,24 @@ public sealed class PostgresOutboxRepeatedRegistrationTests
     }
 
     [Fact]
+    public async Task UsePostgresOutbox_Should_FailValidation_When_MaxConcurrencyIsZero()
+    {
+        // arrange
+        await using var provider = BuildProvider(
+            ef => ef.UsePostgresOutbox(options => options.MaxConcurrency = 0),
+            ef => ef.UsePostgresOutbox());
+        var monitor = provider.GetRequiredService<IOptionsMonitor<PostgresOutboxOptions>>();
+
+        // act
+        var exception = Assert.Throws<OptionsValidationException>(() => monitor.Get(typeof(TestDbContext).FullName));
+
+        // assert
+        Assert.Equal(
+            "PostgresOutboxOptions.MaxConcurrency must be greater than zero.",
+            exception.Message);
+    }
+
+    [Fact]
     public async Task UsePostgresOutbox_Should_ApplySecondConfiguration_When_CalledTwiceForOneContext()
     {
         // arrange
