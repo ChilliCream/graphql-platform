@@ -301,6 +301,11 @@ internal sealed partial class SourceSchemaMerger
 
                     var @internal = sourceField.IsInternal;
 
+                    if (@internal)
+                    {
+                        AddFusionConnectorLookupDirectives(mergedType, sourceField, sourceSchema);
+                    }
+
                     foreach (var valueSelectionGroup in sourceField.GetValueSelectionGroups())
                     {
                         var keyArgument = sourceField.GetKeyFields(valueSelectionGroup, sourceSchema);

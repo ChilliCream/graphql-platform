@@ -315,4 +315,178 @@ public sealed class SourceSchemaMergerConnectorTests
             }
             """);
     }
+
+    [Fact]
+    public void Merge_ConnectorSchema_Should_WriteFusionHttpOnEntity_When_InternalLookupHasHttp()
+    {
+        // arrange
+        var sourceSchemaText = new SourceSchemaText(
+            "crm",
+            // lang=graphql
+            """
+            schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
+                query: Query
+            }
+
+            type Query {
+                me: User @http(source: "crm", route: "/me", selection: "{ id name }")
+                userById(id: ID!): User
+                    @lookup
+                    @internal
+                    @http(source: "crm", route: "/users/{$args.id}", selection: "{ id name }")
+            }
+
+            type User {
+                id: ID!
+                name: String
+            }
+            """);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
+
+        // assert
+        Assert.True(log.IsEmpty);
+        Assert.True(result.IsSuccess);
+        result.Value.ToString().MatchInlineSnapshot(
+            """
+            schema
+              @fusion__http_source(
+                schema: "crm"
+                name: "crm"
+                baseUrl: "https://crm.example.com"
+              ) {
+              query: Query
+            }
+
+            type Query
+              @fusion__type(schema: CRM_QUERY_ME_0)
+              @fusion__type(schema: CRM_QUERY_USER_BY_ID_0) {
+              me: User
+                @fusion__field(schema: CRM_QUERY_ME_0)
+                @fusion__http(
+                  schema: CRM_QUERY_ME_0
+                  source: "crm"
+                  method: "GET"
+                  route: "/me"
+                  selection: "{ id name }"
+                )
+            }
+
+            type User
+              @fusion__type(schema: CRM_QUERY_ME_0)
+              @fusion__type(schema: CRM_QUERY_USER_BY_ID_0)
+              @fusion__http(
+                schema: CRM_QUERY_USER_BY_ID_0
+                source: "crm"
+                method: "GET"
+                route: "/users/{$args.id}"
+                selection: "{ id name }"
+              )
+              @fusion__lookup(
+                schema: CRM_QUERY_USER_BY_ID_0
+                key: "id"
+                field: "userById(id: ID!): User"
+                map: ["id"]
+                path: null
+                internal: true
+              ) {
+              id: ID!
+                @fusion__field(schema: CRM_QUERY_ME_0)
+                @fusion__field(schema: CRM_QUERY_USER_BY_ID_0)
+              name: String
+                @fusion__field(schema: CRM_QUERY_ME_0)
+                @fusion__field(schema: CRM_QUERY_USER_BY_ID_0)
+            }
+            """);
+    }
+
+    [Fact]
+    public void Merge_ConnectorSchema_Should_WriteFusionHttpOnEntity_When_InternalBatchLookupHasHttp()
+    {
+        // arrange
+        var sourceSchemaText = new SourceSchemaText(
+            "crm",
+            // lang=graphql
+            """
+            schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
+                query: Query
+            }
+
+            type Query {
+                me: User @http(source: "crm", route: "/me", selection: "{ id name }")
+                usersById(ids: [ID!]! @is(field: "id")): [User]
+                    @lookup
+                    @batch(maxSize: 50)
+                    @internal
+                    @http(source: "crm", route: "/users?ids={$args.ids}", selection: "items[{ id name }]")
+            }
+
+            type User {
+                id: ID!
+                name: String
+            }
+            """);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
+
+        // assert
+        Assert.True(log.IsEmpty);
+        Assert.True(result.IsSuccess);
+        result.Value.ToString().MatchInlineSnapshot(
+            """
+            schema
+              @fusion__http_source(
+                schema: "crm"
+                name: "crm"
+                baseUrl: "https://crm.example.com"
+              ) {
+              query: Query
+            }
+
+            type Query
+              @fusion__type(schema: CRM_QUERY_ME_0)
+              @fusion__type(schema: CRM_QUERY_USERS_BY_ID_0) {
+              me: User
+                @fusion__field(schema: CRM_QUERY_ME_0)
+                @fusion__http(
+                  schema: CRM_QUERY_ME_0
+                  source: "crm"
+                  method: "GET"
+                  route: "/me"
+                  selection: "{ id name }"
+                )
+            }
+
+            type User
+              @fusion__type(schema: CRM_QUERY_ME_0)
+              @fusion__type(schema: CRM_QUERY_USERS_BY_ID_0)
+              @fusion__http(
+                schema: CRM_QUERY_USERS_BY_ID_0
+                source: "crm"
+                method: "GET"
+                route: "/users?ids={$args.ids}"
+                selection: "items[{ id name }]"
+                batchArgument: "ids"
+                batchMaxSize: 50
+                batchKey: "id"
+              )
+              @fusion__lookup(
+                schema: CRM_QUERY_USERS_BY_ID_0
+                key: "id"
+                field: "fusion__lookup_usersById(id: ID!): User"
+                map: ["id"]
+                path: null
+                internal: true
+              ) {
+              id: ID!
+                @fusion__field(schema: CRM_QUERY_ME_0)
+                @fusion__field(schema: CRM_QUERY_USERS_BY_ID_0)
+              name: String
+                @fusion__field(schema: CRM_QUERY_ME_0)
+                @fusion__field(schema: CRM_QUERY_USERS_BY_ID_0)
+            }
+            """);
+    }
 }

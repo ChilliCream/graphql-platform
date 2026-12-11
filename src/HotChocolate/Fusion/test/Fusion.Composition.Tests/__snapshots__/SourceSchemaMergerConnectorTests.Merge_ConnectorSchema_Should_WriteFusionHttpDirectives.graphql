@@ -221,7 +221,7 @@ directive @fusion__http(
   schema: fusion__Schema!
   selection: String!
   source: String
-) repeatable on FIELD_DEFINITION
+) repeatable on OBJECT | FIELD_DEFINITION | INTERFACE | UNION
 
 directive @fusion__http_source(
   baseUrl: String!

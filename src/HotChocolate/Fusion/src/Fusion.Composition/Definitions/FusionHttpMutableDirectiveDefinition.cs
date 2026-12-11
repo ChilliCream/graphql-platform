@@ -5,8 +5,8 @@ using DirectiveLocation = HotChocolate.Types.DirectiveLocation;
 namespace HotChocolate.Fusion.Definitions;
 
 /// <summary>
-/// The <c>@fusion__http</c> directive specifies the HTTP request that resolves a field in a
-/// generated connector source schema.
+/// The <c>@fusion__http</c> directive specifies the HTTP request that resolves a field, or an
+/// internal lookup of the type, in a generated connector source schema.
 /// </summary>
 internal sealed class FusionHttpMutableDirectiveDefinition : MutableDirectiveDefinition
 {
@@ -58,6 +58,10 @@ internal sealed class FusionHttpMutableDirectiveDefinition : MutableDirectiveDef
 
         IsRepeatable = true;
 
-        Locations = DirectiveLocation.FieldDefinition;
+        Locations =
+            DirectiveLocation.FieldDefinition
+            | DirectiveLocation.Object
+            | DirectiveLocation.Interface
+            | DirectiveLocation.Union;
     }
 }

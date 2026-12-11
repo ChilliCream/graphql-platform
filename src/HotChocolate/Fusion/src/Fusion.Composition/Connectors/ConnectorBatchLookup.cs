@@ -134,6 +134,12 @@ internal static class ConnectorBatchLookup
 
         if (field.Directives.ContainsName(WellKnownDirectiveNames.Internal))
         {
+            // The authored field is removed, so its requests move onto the generated lookup.
+            foreach (var httpDirective in field.Directives[Http])
+            {
+                lookup.Directives.Add(new Directive(httpDirective.Definition, httpDirective.Arguments));
+            }
+
             type.Fields.Remove(field);
         }
         else
