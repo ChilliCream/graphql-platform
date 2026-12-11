@@ -68,10 +68,11 @@ public sealed class StateDeduplicationTests(ITestOutputHelper output) : FusionTe
         var schema = ComposeSchema(schemas);
 
         // act
-        var plan = PlanOperation(schema, operation, CreateOptions(deduplicate: true));
+        var options = KeptStepCostTests.CreateOptions();
+        var (plan, cost) = DependencyDepthTests.PlanWithCost(schema, operation, options);
 
         // assert
-        output.WriteLine($"Shareable N = 12: {plan.ExpandedNodes} expanded nodes.");
+        output.WriteLine($"Shareable N = 12: {plan.ExpandedNodes} expanded nodes at cost {cost.PathCost:R}.");
         Assert.InRange(plan.ExpandedNodes, 1, 15_000);
     }
 

@@ -592,6 +592,17 @@ public sealed partial class OperationPlanner
         var emitPlannerEvents = budget.EmitPlannerEvents;
         var searchSpace = possiblePlans.Count;
         var expandedNodes = 0;
+        var keptStepBound = _options.CostKeptSteps
+            && !_options.DisableKeptStepCoverBound
+            && allowEntityReuseSplitting
+            && policyContext is null
+            && scoreDeferredCandidate is null
+            && _options.DepthWeight is >= 0 and < double.PositiveInfinity
+            && _options.OperationWeight is >= 0 and < double.PositiveInfinity
+            && _options.ExcessFanoutWeight is >= 0 and < double.PositiveInfinity
+            && possiblePlans.TryPeek(out var seed, out _)
+                ? KeptStepPruneBound.TryCreate(_schema, seed.OperationDefinition)
+                : null;
 
         // The seeded queue is checked before any plan is expanded.
         budget.EnsureQueueSize(operationId, searchSpace);
@@ -648,10 +659,12 @@ public sealed partial class OperationPlanner
 
             // Skip plans whose best-case cost exceeds the best complete plan.
             // Plans of equal cost continue to the tie-break.
-            // Deferred candidates can change the enclosing cost, so this bound cannot price them.
+            // Only the cover bound checks completed kept-step candidates. Its proof does not depend on pending work.
+            // Deferred candidates can change the enclosing cost, so neither bound can price them.
             if (scoreDeferredCandidate is null
-                && (!_options.CostKeptSteps || !backlog.IsEmpty)
-                && current.BestCaseCost > bestCompletePlanCost.PathCost)
+                && ((keptStepBound is not null && keptStepBound.Estimate(current) > bestCompletePlanCost.PathCost)
+                    || ((!_options.CostKeptSteps || !backlog.IsEmpty)
+                        && current.BestCaseCost > bestCompletePlanCost.PathCost)))
             {
                 continue;
             }
