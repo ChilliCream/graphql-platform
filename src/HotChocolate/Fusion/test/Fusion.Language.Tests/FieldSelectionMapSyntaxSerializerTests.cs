@@ -664,4 +664,23 @@ public sealed class FieldSelectionMapSyntaxSerializerTests
         Assert.Equal(sourceText, _writer.ToString());
         Assert.Equal(sourceText, reparsed.Print(indented: false));
     }
+
+    [Theory]
+    [InlineData("displayName ?? fullName ?? $(\"unknown\")")]
+    [InlineData("a ?? b | c ?? d")]
+    [InlineData("{ name: displayName ?? fullName, id }")]
+    [InlineData("a->f(1, 2) ?? b->g(x => x.c, $args.y)")]
+    public void Serialize_Should_RoundTrip_When_SourceHasCoalesce(string sourceText)
+    {
+        // arrange
+        var node = new FieldSelectionMapParser(sourceText).Parse();
+
+        // act
+        _serializerNoIndent.Serialize(node, _writer);
+        var reparsed = new FieldSelectionMapParser(_writer.ToString()).Parse();
+
+        // assert
+        Assert.Equal(sourceText, _writer.ToString());
+        Assert.Equal(sourceText, reparsed.Print(indented: false));
+    }
 }

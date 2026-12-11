@@ -17,6 +17,7 @@ internal static class CharConstants
     public const char Minus = '-';
     public const char Period = '.';
     public const char Pipe = '|';
+    public const char QuestionMark = '?';
     public const char Quote = '"';
     public const char Return = '\r';
     public const char RightAngleBracket = '>';

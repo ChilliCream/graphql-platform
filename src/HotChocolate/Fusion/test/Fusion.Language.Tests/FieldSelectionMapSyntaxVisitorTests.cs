@@ -121,6 +121,46 @@ public sealed class FieldSelectionMapSyntaxVisitorTests
             """);
     }
 
+    [Fact]
+    public void Visit_Should_VisitCoalesceBranchesInOrder_When_CoalesceIsObjectFieldValue()
+    {
+        // arrange
+        var node = new FieldSelectionMapParser("{ a: b ?? c ?? $(1) }").Parse();
+        var visitor = new CollectingVisitor();
+
+        // act
+        visitor.Visit(node, null);
+
+        // assert
+        visitor.VisitLog.MatchInlineSnapshot(
+            """
+            Enter ObjectValueSelection
+            Enter ObjectFieldSelection
+            Enter Name
+            Leave Name
+            Enter CoalesceValueSelection
+            Enter Path
+            Enter PathSegment
+            Enter Name
+            Leave Name
+            Leave PathSegment
+            Leave Path
+            Enter Path
+            Enter PathSegment
+            Enter Name
+            Leave Name
+            Leave PathSegment
+            Leave Path
+            Enter LiteralValueSelection
+            Enter IntValue
+            Leave IntValue
+            Leave LiteralValueSelection
+            Leave CoalesceValueSelection
+            Leave ObjectFieldSelection
+            Leave ObjectValueSelection
+            """);
+    }
+
     private sealed class NameCollectingVisitor() : FieldSelectionMapSyntaxVisitor<object?>(Continue)
     {
         public List<string> Names { get; } = [];
