@@ -94,6 +94,170 @@ public sealed class HttpSourceSchemaClientBufferedTests : SourceSchemaClientTest
     }
 
     [Fact]
+    public async Task ExecuteBufferedAsync_Should_FanOutSourceErrors_When_IndexlessResultHasNullData()
+    {
+        // arrange
+        await using var fixture = await SourceSchemaClientTestFixture.CreateAsync();
+        await using var client = CreateClient(
+            SourceSchemaClientCapabilities.Default,
+            JsonLines,
+            """{"variableIndex":1,"data":{"field":"b"}}""",
+            """{"data":null,"errors":[{"message":"broken"}]}""");
+        var context = fixture.CreateContext();
+        var request = CreateRequest(fixture.RootNode, variableCount: 3);
+
+        // act
+        var streamed = await ExecuteStreamedAsync(client, context, request);
+        var buffered = await ExecuteBufferedAsync(client, context, request);
+
+        // assert
+        Assert.Equal(streamed, buffered);
+        buffered.MatchInlineSnapshots(
+        [
+            """0 [1] {"field":"b"}""",
+            "0 [0] errors",
+            "0 [1] errors",
+            "0 [2] errors"
+        ]);
+    }
+
+    [Fact]
+    public async Task ExecuteBufferedAsync_Should_FailEveryVariableSet_When_IndexlessResultHasNeitherDataNorErrors()
+    {
+        // arrange
+        await using var fixture = await SourceSchemaClientTestFixture.CreateAsync();
+        await using var client = CreateClient(
+            SourceSchemaClientCapabilities.Default,
+            JsonLines,
+            """{"variableIndex":0,"data":{"field":"a"}}""",
+            "{}");
+        var context = fixture.CreateContext();
+        var request = CreateRequest(fixture.RootNode, variableCount: 3);
+
+        // act
+        var streamed = await ExecuteStreamedAsync(client, context, request);
+        var buffered = await ExecuteBufferedAsync(client, context, request);
+
+        // assert
+        Assert.Equal(streamed, buffered);
+        buffered.MatchInlineSnapshots(
+        [
+            """0 [0] {"field":"a"}""",
+            "InvalidOperationException: The batch response contains a result without a variableIndex."
+        ]);
+    }
+
+    [Fact]
+    public async Task ExecuteBufferedAsync_Should_FailEveryVariableSet_When_VariableIndexIsOutOfRange()
+    {
+        // arrange
+        await using var fixture = await SourceSchemaClientTestFixture.CreateAsync();
+        await using var client = CreateClient(
+            SourceSchemaClientCapabilities.Default,
+            JsonLines,
+            """{"variableIndex":0,"data":{"field":"a"}}""",
+            """{"variableIndex":8,"data":{"field":"b"}}""",
+            """{"variableIndex":2,"data":{"field":"c"}}""");
+        var context = fixture.CreateContext();
+        var request = CreateRequest(fixture.RootNode, variableCount: 3);
+
+        // act
+        var streamed = await ExecuteStreamedAsync(client, context, request);
+        var buffered = await ExecuteBufferedAsync(client, context, request);
+
+        // assert
+        Assert.Equal(streamed, buffered);
+        buffered.MatchInlineSnapshots(
+        [
+            """0 [0] {"field":"a"}""",
+            "InvalidOperationException: The batch response contains an out-of-range variableIndex '8'."
+        ]);
+    }
+
+    [Fact]
+    public async Task ExecuteBufferedAsync_Should_FailEveryVariableSet_When_VariableIndexIsRepeated()
+    {
+        // arrange
+        await using var fixture = await SourceSchemaClientTestFixture.CreateAsync();
+        await using var client = CreateClient(
+            SourceSchemaClientCapabilities.Default,
+            JsonLines,
+            """{"variableIndex":0,"data":{"field":"a"}}""",
+            """{"variableIndex":1,"data":{"field":"b"}}""",
+            """{"variableIndex":1,"data":{"field":"x"}}""",
+            """{"variableIndex":2,"data":{"field":"c"}}""");
+        var context = fixture.CreateContext();
+        var request = CreateRequest(fixture.RootNode, variableCount: 3);
+
+        // act
+        var streamed = await ExecuteStreamedAsync(client, context, request);
+        var buffered = await ExecuteBufferedAsync(client, context, request);
+
+        // assert
+        Assert.Equal(streamed, buffered);
+        buffered.MatchInlineSnapshots(
+        [
+            """0 [0] {"field":"a"}""",
+            """0 [1] {"field":"b"}""",
+            "InvalidOperationException: The batch response answers the variableIndex '1' more than once."
+        ]);
+    }
+
+    [Fact]
+    public async Task ExecuteBufferedAsync_Should_FailEveryVariableSet_When_DataResultHasNoVariableIndex()
+    {
+        // arrange
+        await using var fixture = await SourceSchemaClientTestFixture.CreateAsync();
+        await using var client = CreateClient(
+            SourceSchemaClientCapabilities.Default,
+            JsonLines,
+            """{"variableIndex":0,"data":{"field":"a"}}""",
+            """{"data":{"field":"b"}}""",
+            """{"variableIndex":2,"data":{"field":"c"}}""");
+        var context = fixture.CreateContext();
+        var request = CreateRequest(fixture.RootNode, variableCount: 3);
+
+        // act
+        var streamed = await ExecuteStreamedAsync(client, context, request);
+        var buffered = await ExecuteBufferedAsync(client, context, request);
+
+        // assert
+        Assert.Equal(streamed, buffered);
+        buffered.MatchInlineSnapshots(
+        [
+            """0 [0] {"field":"a"}""",
+            "InvalidOperationException: The batch response contains a result without a variableIndex."
+        ]);
+    }
+
+    [Fact]
+    public async Task ExecuteBufferedAsync_Should_FailEveryVariableSet_When_VariableSetIsUnanswered()
+    {
+        // arrange
+        await using var fixture = await SourceSchemaClientTestFixture.CreateAsync();
+        await using var client = CreateClient(
+            SourceSchemaClientCapabilities.Default,
+            JsonLines,
+            """{"variableIndex":0,"data":{"field":"a"}}""",
+            """{"variableIndex":2,"data":{"field":"c"}}""");
+        var context = fixture.CreateContext();
+        var request = CreateRequest(fixture.RootNode, variableCount: 3);
+
+        // act
+        var streamed = await ExecuteStreamedAsync(client, context, request);
+        var buffered = await ExecuteBufferedAsync(client, context, request);
+
+        // assert
+        Assert.Equal(streamed, buffered);
+        buffered.MatchInlineSnapshots(
+        [
+            """0 [0] {"field":"a"}""",
+            """0 [2] {"field":"c"}""",
+            "InvalidOperationException: The batch response does not answer the variableIndex '1'."
+        ]);
+    }
+
+    [Fact]
     public async Task ExecuteBufferedAsync_Should_FanOutErrorResult_When_OperationBatchReturnsTooManyResults()
     {
         // arrange
@@ -369,6 +533,33 @@ public sealed class HttpSourceSchemaClientBufferedTests : SourceSchemaClientTest
     }
 
     [Fact]
+    public async Task ExecuteBatchBufferedAsync_Should_MapResultToEveryRequest_When_IndexlessResultHasNullData()
+    {
+        // arrange
+        await using var fixture = await SourceSchemaClientTestFixture.CreateAsync();
+        await using var client = CreateClient(
+            SourceSchemaClientCapabilities.Default,
+            JsonLines,
+            """{"data":null,"errors":[{"message":"broken"}]}""");
+        var context = fixture.CreateContext();
+        var requests = ImmutableArray.Create(
+            CreateRequest(fixture.RootNode, variableCount: 0),
+            CreateRequest(fixture.RootNode, variableCount: 2));
+
+        // act
+        var streamed = await ExecuteBatchStreamedAsync(client, context, requests);
+        var buffered = await ExecuteBatchBufferedAsync(client, context, requests);
+
+        // assert
+        Assert.Equal(streamed, buffered);
+        buffered.MatchInlineSnapshots(
+        [
+            "0 root errors",
+            "1 [0] errors"
+        ]);
+    }
+
+    [Fact]
     public async Task ExecuteBatchBufferedAsync_Should_MapResultToEveryVariableSet_When_VariableIndexIsMissing()
     {
         // arrange
@@ -482,6 +673,64 @@ public sealed class HttpSourceSchemaClientBufferedTests : SourceSchemaClientTest
         [
             """0 root {"field":"a"}""",
             "InvalidOperationException: The batch response contains an invalid requestIndex '5'."
+        ]);
+    }
+
+    [Fact]
+    public async Task ExecuteBatchBufferedAsync_Should_FailTheBatch_When_RequestIndexIsRepeated()
+    {
+        // arrange
+        await using var fixture = await SourceSchemaClientTestFixture.CreateAsync();
+        await using var client = CreateClient(
+            SourceSchemaClientCapabilities.Default,
+            JsonLines,
+            """{"requestIndex":0,"data":{"field":"a"}}""",
+            """{"requestIndex":0,"data":{"field":"x"}}""",
+            """{"requestIndex":1,"data":{"field":"b"}}""");
+        var context = fixture.CreateContext();
+        var requests = ImmutableArray.Create(
+            CreateRequest(fixture.RootNode, variableCount: 0),
+            CreateRequest(fixture.RootNode, variableCount: 0));
+
+        // act
+        var streamed = await ExecuteBatchStreamedAsync(client, context, requests);
+        var buffered = await ExecuteBatchBufferedAsync(client, context, requests);
+
+        // assert
+        Assert.Equal(streamed, buffered);
+        buffered.MatchInlineSnapshots(
+        [
+            """0 root {"field":"a"}""",
+            "InvalidOperationException: The batch response answers the requestIndex '0' more than once."
+        ]);
+    }
+
+    [Fact]
+    public async Task ExecuteBatchBufferedAsync_Should_FailTheBatch_When_NestedVariableSetIsUnanswered()
+    {
+        // arrange
+        await using var fixture = await SourceSchemaClientTestFixture.CreateAsync();
+        await using var client = CreateClient(
+            SourceSchemaClientCapabilities.Default,
+            JsonLines,
+            """{"requestIndex":1,"data":{"field":"c"}}""",
+            """{"requestIndex":0,"variableIndex":1,"data":{"field":"b"}}""");
+        var context = fixture.CreateContext();
+        var requests = ImmutableArray.Create(
+            CreateRequest(fixture.RootNode, variableCount: 2),
+            CreateRequest(fixture.RootNode, variableCount: 0));
+
+        // act
+        var streamed = await ExecuteBatchStreamedAsync(client, context, requests);
+        var buffered = await ExecuteBatchBufferedAsync(client, context, requests);
+
+        // assert
+        Assert.Equal(streamed, buffered);
+        buffered.MatchInlineSnapshots(
+        [
+            """1 root {"field":"c"}""",
+            """0 [1] {"field":"b"}""",
+            "InvalidOperationException: The batch response does not answer the variableIndex '0'."
         ]);
     }
 

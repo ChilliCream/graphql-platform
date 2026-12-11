@@ -480,15 +480,79 @@ public sealed class AliasBatchRequestSelectionTests : FusionTestBase
             HttpRequestMessage request,
             CancellationToken cancellationToken)
         {
-            _bodies.Add(await request.Content!.ReadAsStringAsync(cancellationToken));
+            var body = await request.Content!.ReadAsStringAsync(cancellationToken);
+            _bodies.Add(body);
 
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent(
+                Content = CreateReply(body)
+            };
+        }
+
+        /// <summary>
+        /// Creates a valid reply to the body: one document for an alias batch or a classic body,
+        /// and one JSON Lines row per variable value set or operation of a batch.
+        /// </summary>
+        private static StringContent CreateReply(string body)
+        {
+            using var document = JsonDocument.Parse(body);
+            var root = document.RootElement;
+
+            if (root.ValueKind is JsonValueKind.Array)
+            {
+                var rows = new StringBuilder();
+                var requestIndex = 0;
+
+                foreach (var operation in root.EnumerateArray())
+                {
+                    AppendRows(rows, operation, $"\"requestIndex\":{requestIndex++},");
+                }
+
+                return new StringContent(rows.ToString(), Encoding.UTF8, "application/jsonl");
+            }
+
+            if (root.GetProperty("query").GetString()!.Contains("_Batch_", StringComparison.Ordinal))
+            {
+                return new StringContent(
                     """{"data":{"_0_fieldById":{"field":"A"},"_1_fieldById":{"field":"B"}}}""",
                     Encoding.UTF8,
-                    "application/json")
-            };
+                    "application/json");
+            }
+
+            if (root.TryGetProperty("variables", out var variables)
+                && variables.ValueKind is JsonValueKind.Array)
+            {
+                var rows = new StringBuilder();
+                AppendRows(rows, root, string.Empty);
+                return new StringContent(rows.ToString(), Encoding.UTF8, "application/jsonl");
+            }
+
+            return new StringContent(
+                """{"data":{"fieldById":{"field":"A"}}}""",
+                Encoding.UTF8,
+                "application/json");
+        }
+
+        /// <summary>
+        /// Appends one row per variable value set of the operation, or one row when it carries
+        /// a single variable value set.
+        /// </summary>
+        private static void AppendRows(StringBuilder rows, JsonElement operation, string requestIndex)
+        {
+            if (operation.TryGetProperty("variables", out var variables)
+                && variables.ValueKind is JsonValueKind.Array)
+            {
+                for (var i = 0; i < variables.GetArrayLength(); i++)
+                {
+                    rows.Append('{').Append(requestIndex).Append("\"variableIndex\":").Append(i).Append(',');
+                    rows.Append("\"data\":{\"fieldById\":{\"field\":\"A\"}}}\n");
+                }
+
+                return;
+            }
+
+            rows.Append('{').Append(requestIndex);
+            rows.Append("\"data\":{\"fieldById\":{\"field\":\"A\"}}}\n");
         }
     }
 }

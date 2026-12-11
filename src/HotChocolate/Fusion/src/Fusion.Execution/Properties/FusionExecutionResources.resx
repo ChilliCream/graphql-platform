@@ -72,6 +72,24 @@
   <data name="HttpSourceSchemaClient_VariableIndexOutOfRange" xml:space="preserve">
     <value>The batch response contains an out-of-range variableIndex '{0}'.</value>
   </data>
+  <data name="HttpSourceSchemaClient_RepeatedVariableIndex" xml:space="preserve">
+    <value>The batch response answers the variableIndex '{0}' more than once.</value>
+  </data>
+  <data name="HttpSourceSchemaClient_RepeatedRequestIndex" xml:space="preserve">
+    <value>The batch response answers the requestIndex '{0}' more than once.</value>
+  </data>
+  <data name="HttpSourceSchemaClient_UnansweredVariableIndex" xml:space="preserve">
+    <value>The batch response does not answer the variableIndex '{0}'.</value>
+  </data>
+  <data name="HttpSourceSchemaClient_UnansweredRequestIndex" xml:space="preserve">
+    <value>The batch response does not answer the requestIndex '{0}'.</value>
+  </data>
+  <data name="HttpSourceSchemaClient_MissingVariableIndex" xml:space="preserve">
+    <value>The batch response contains a result without a variableIndex.</value>
+  </data>
+  <data name="HttpSourceSchemaClient_MissingRequestIndex" xml:space="preserve">
+    <value>The batch response contains a result without a requestIndex.</value>
+  </data>
   <data name="HttpSourceSchemaClient_NoResultForNode" xml:space="preserve">
     <value>The batch response does not contain any result for node '{0}'.</value>
   </data>
