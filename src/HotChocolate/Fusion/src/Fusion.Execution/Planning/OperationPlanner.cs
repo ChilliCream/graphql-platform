@@ -1171,6 +1171,18 @@ public sealed partial class OperationPlanner
             depthUpdates,
             out var unresolvedRequirements);
 
+        if (workItem.LookupOrderSplit is { } split)
+        {
+            var firstLaterStepId = split.Steps.NextId();
+            if (unresolvedRequirements is not null
+                || !current.Backlog.HasSameItems(backlog)
+                || depthUpdates!.Count == 0
+                || depthUpdates.Exists(edge => edge.Provider >= firstLaterStepId))
+            {
+                possiblePlans.EnqueueOmittedLookupBranches(split, lookup.SchemaName);
+            }
+        }
+
         // A self-cyclic lookup can proceed only when an existing step supplies its key.
         // If requirement inlining leaves the identical selection unresolved, this direct
         // branch made no progress. The parent-path alternatives were enqueued separately.
@@ -3521,34 +3533,34 @@ public sealed partial class OperationPlanner
             switch (selection)
             {
                 case FieldNode { SelectionSet: not null } field:
-                {
-                    var result = FindSelectionSet(
-                        field.SelectionSet,
-                        index,
-                        targetSelectionSetId);
-
-                    if (result is not null)
                     {
-                        return result;
-                    }
+                        var result = FindSelectionSet(
+                            field.SelectionSet,
+                            index,
+                            targetSelectionSetId);
 
-                    break;
-                }
+                        if (result is not null)
+                        {
+                            return result;
+                        }
+
+                        break;
+                    }
 
                 case InlineFragmentNode inlineFragment:
-                {
-                    var result = FindSelectionSet(
-                        inlineFragment.SelectionSet,
-                        index,
-                        targetSelectionSetId);
-
-                    if (result is not null)
                     {
-                        return result;
-                    }
+                        var result = FindSelectionSet(
+                            inlineFragment.SelectionSet,
+                            index,
+                            targetSelectionSetId);
 
-                    break;
-                }
+                        if (result is not null)
+                        {
+                            return result;
+                        }
+
+                        break;
+                    }
             }
         }
 
