@@ -253,7 +253,7 @@ public sealed class FieldSelectionMapSyntaxVisitorTests
     }
 
     [Fact]
-    public void VisitChildren_LambdaArgument_VisitsParameterBeforeBody()
+    public void VisitChildren_Should_VisitParameterBeforeBody_When_ArgumentIsLambda()
     {
         // arrange
         var node = new FieldSelectionMapParser("a->f(x => x.b)").Parse();
@@ -293,7 +293,7 @@ public sealed class FieldSelectionMapSyntaxVisitorTests
     }
 
     [Fact]
-    public void VisitChildren_ExpressionListAndObjectArguments_VisitsAllMembers()
+    public void VisitChildren_Should_VisitAllMembers_When_ArgumentsAreExpressionListAndObject()
     {
         // arrange
         var node = new FieldSelectionMapParser("a->f([$args.x], { k: $args.y })").Parse();

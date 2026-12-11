@@ -675,7 +675,7 @@ public sealed class FieldSelectionMapReaderTests
     }
 
     [Fact]
-    public void Read_Lambda_ProducesFatArrowToken()
+    public void Read_Should_ProduceFatArrowToken_When_SourceContainsLambda()
     {
         // arrange
         var reader = new FieldSelectionMapReader("x =>x.a");
@@ -700,7 +700,7 @@ public sealed class FieldSelectionMapReaderTests
     }
 
     [Fact]
-    public void GetNextTokenKind_FatArrowFollowsName_ReturnsFatArrow()
+    public void GetNextTokenKind_Should_ReturnFatArrow_When_FatArrowFollowsName()
     {
         // arrange
         var reader = new FieldSelectionMapReader("x  => x");
@@ -716,7 +716,7 @@ public sealed class FieldSelectionMapReaderTests
     [Theory]
     [InlineData("x = y")]
     [InlineData("x =")]
-    public void Read_EqualsSignWithoutGreaterThan_ThrowsSyntaxException(string sourceText)
+    public void Read_Should_ThrowSyntaxException_When_EqualsSignHasNoGreaterThan(string sourceText)
     {
         // arrange & act
         void Act()

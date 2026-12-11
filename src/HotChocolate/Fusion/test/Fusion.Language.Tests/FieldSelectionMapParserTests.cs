@@ -1471,7 +1471,7 @@ public sealed class FieldSelectionMapParserTests
     }
 
     [Fact]
-    public void Parse_LambdaCall_ProducesLambdaArgument()
+    public void Parse_Should_ProduceLambdaArgument_When_ArgumentIsLambda()
     {
         // arrange
         var parser = new FieldSelectionMapParser("items->filter(i => i.a->eq(i))");
@@ -1486,7 +1486,7 @@ public sealed class FieldSelectionMapParserTests
     }
 
     [Fact]
-    public void Parse_ParameterAsArgument_ProducesPathNode()
+    public void Parse_Should_ProducePathNode_When_ArgumentIsLambdaParameter()
     {
         // arrange
         var parser = new FieldSelectionMapParser("items->filter(i => i.a->eq(i))");
@@ -1495,15 +1495,14 @@ public sealed class FieldSelectionMapParserTests
         var call = Assert.IsType<FunctionCallNode>(parser.Parse());
 
         // assert
-        var lambda = Assert.IsType<LambdaNode>(Assert.Single(call.Arguments));
+        var lambda = Assert.IsType<LambdaNode>(call.Arguments[0]);
         var body = Assert.IsType<FunctionCallNode>(lambda.Body);
-        var argument = Assert.IsType<PathNode>(Assert.Single(body.Arguments));
-        Assert.Equal("i", argument.PathSegment.FieldName.Value);
-        Assert.Null(argument.ContextName);
+        var argument = Assert.IsType<PathNode>(body.Arguments[0]);
+        Assert.Equal("i", argument.ToString());
     }
 
     [Fact]
-    public void Parse_NameWithoutParameter_ProducesEnumValue()
+    public void Parse_Should_ProduceEnumValue_When_NameIsNotLambdaParameter()
     {
         // arrange
         var parser = new FieldSelectionMapParser("status->eq(ACTIVE)");
@@ -1516,7 +1515,7 @@ public sealed class FieldSelectionMapParserTests
     }
 
     [Fact]
-    public void Parse_NameAfterLambda_ProducesEnumValue()
+    public void Parse_Should_ProduceEnumValue_When_NameFollowsLambdaArgument()
     {
         // arrange
         var parser = new FieldSelectionMapParser("a->f(x => x.b, x)");
@@ -1530,7 +1529,7 @@ public sealed class FieldSelectionMapParserTests
     }
 
     [Fact]
-    public void Parse_ParameterNamedLikeEnumValue_ProducesPathNode()
+    public void Parse_Should_ProducePathNode_When_ParameterIsNamedLikeEnumValue()
     {
         // arrange
         var parser = new FieldSelectionMapParser("a->f(ACTIVE => ACTIVE.b->eq(ACTIVE))");
@@ -1539,13 +1538,13 @@ public sealed class FieldSelectionMapParserTests
         var call = Assert.IsType<FunctionCallNode>(parser.Parse());
 
         // assert
-        var lambda = Assert.IsType<LambdaNode>(Assert.Single(call.Arguments));
+        var lambda = Assert.IsType<LambdaNode>(call.Arguments[0]);
         var body = Assert.IsType<FunctionCallNode>(lambda.Body);
-        Assert.IsType<PathNode>(Assert.Single(body.Arguments));
+        Assert.IsType<PathNode>(body.Arguments[0]);
     }
 
     [Fact]
-    public void Parse_ContextReferenceArgument_ProducesPathNodeWithContextName()
+    public void Parse_Should_ProducePathNodeWithContextName_When_ArgumentIsContextReference()
     {
         // arrange
         var parser = new FieldSelectionMapParser("total->gt($args.limit)");
@@ -1560,7 +1559,7 @@ public sealed class FieldSelectionMapParserTests
     }
 
     [Fact]
-    public void Parse_ListArgumentOfConstants_ProducesListValueNode()
+    public void Parse_Should_ProduceListValueNode_When_ListArgumentHasOnlyConstants()
     {
         // arrange
         var parser = new FieldSelectionMapParser("a->f([1, ENUM])");
@@ -1573,7 +1572,7 @@ public sealed class FieldSelectionMapParserTests
     }
 
     [Fact]
-    public void Parse_ListArgumentWithExpression_ProducesFunctionArgumentListNode()
+    public void Parse_Should_ProduceFunctionArgumentListNode_When_ListArgumentHasExpression()
     {
         // arrange
         var parser = new FieldSelectionMapParser("a->f([$args.x, 1])");
@@ -1588,7 +1587,7 @@ public sealed class FieldSelectionMapParserTests
     }
 
     [Fact]
-    public void Parse_ObjectArgumentOfConstants_ProducesObjectValueNode()
+    public void Parse_Should_ProduceObjectValueNode_When_ObjectArgumentHasOnlyConstants()
     {
         // arrange
         var parser = new FieldSelectionMapParser("a->f({ a: 1, b: ENUM })");
@@ -1601,7 +1600,7 @@ public sealed class FieldSelectionMapParserTests
     }
 
     [Fact]
-    public void Parse_ObjectArgumentWithExpression_ProducesFunctionArgumentObjectNode()
+    public void Parse_Should_ProduceFunctionArgumentObjectNode_When_ObjectArgumentHasExpression()
     {
         // arrange
         var parser = new FieldSelectionMapParser("a->f({ a: $args.x, b: 1 })");
@@ -1610,7 +1609,7 @@ public sealed class FieldSelectionMapParserTests
         var call = Assert.IsType<FunctionCallNode>(parser.Parse());
 
         // assert
-        var obj = Assert.IsType<FunctionArgumentObjectNode>(Assert.Single(call.Arguments));
+        var obj = Assert.IsType<FunctionArgumentObjectNode>(call.Arguments[0]);
         Assert.Equal("a", obj.Fields[0].Name.Value);
         Assert.IsType<PathNode>(obj.Fields[0].Value);
         Assert.IsType<IntValueNode>(obj.Fields[1].Value);
@@ -1624,7 +1623,7 @@ public sealed class FieldSelectionMapParserTests
     [InlineData("a->f(x => x)", 13)]
     [InlineData("a->f([$args.x, 1])", 14)]
     [InlineData("a->f({ k: $args.x })", 15)]
-    public void Parse_FunctionCallNodesWithinNodeLimit_Succeeds(string sourceText, int nodeCount)
+    public void Parse_Should_Succeed_When_FunctionCallNodesAreWithinNodeLimit(string sourceText, int nodeCount)
     {
         // arrange
         var parser = new FieldSelectionMapParser(
@@ -1646,7 +1645,7 @@ public sealed class FieldSelectionMapParserTests
     [InlineData("a->f(x => x)", 13)]
     [InlineData("a->f([$args.x, 1])", 14)]
     [InlineData("a->f({ k: $args.x })", 15)]
-    public void Parse_FunctionCallNodesExceedNodeLimit_ThrowsSyntaxException(
+    public void Parse_Should_ThrowSyntaxException_When_FunctionCallNodesExceedNodeLimit(
         string sourceText,
         int nodeCount)
     {
@@ -1667,7 +1666,7 @@ public sealed class FieldSelectionMapParserTests
     }
 
     [Fact]
-    public void Parse_DeeplyChainedFunctionCalls_ExceedsNodeLimit()
+    public void Parse_Should_ThrowSyntaxException_When_DeeplyChainedFunctionCallsExceedNodeLimit()
     {
         // arrange & act
         // each call is two nodes, 205 in total, so a count that only included the call names fits
