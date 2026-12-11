@@ -9,8 +9,7 @@ using ArgumentNames = HotChocolate.Fusion.WellKnownArgumentNames;
 namespace HotChocolate.Fusion.Connectors;
 
 /// <summary>
-/// Validates the rules of an authored connector schema that need the whole schema, so they must
-/// run before the schema is split into one source schema per connector.
+/// Validates an authored connector schema and reports each violation to the composition log.
 /// </summary>
 internal static class ConnectorSchemaValidator
 {
