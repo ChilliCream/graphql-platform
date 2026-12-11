@@ -20,11 +20,14 @@ internal static class WellKnownDirectiveNames
     public const string FusionField = "fusion__field";
     public const string FusionGatewayField = "fusion__gateway_field";
     public const string FusionImplements = "fusion__implements";
+    public const string FusionHttp = "fusion__http";
+    public const string FusionHttpSource = "fusion__http_source";
     public const string FusionInaccessible = "fusion__inaccessible";
     public const string FusionInputField = "fusion__inputField";
     public const string FusionInterfaceObject = "fusion__interfaceObject";
     public const string FusionListSize = "fusion__listSize";
     public const string FusionLookup = "fusion__lookup";
+    public const string FusionMap = "fusion__map";
     public const string FusionRequires = "fusion__requires";
     public const string FusionSchemaMetadata = "fusion__schema_metadata";
     public const string FusionEventStream = "fusion__eventStream";
