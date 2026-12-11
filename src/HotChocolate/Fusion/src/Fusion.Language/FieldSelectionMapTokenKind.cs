@@ -14,11 +14,17 @@ internal enum FieldSelectionMapTokenKind
     /// <summary>:</summary>
     Colon,
 
+    /// <summary>,</summary>
+    Comma,
+
     /// <summary>$</summary>
     Dollar,
 
     /// <summary>The end of file token.</summary>
     EndOfFile,
+
+    /// <summary>=&gt;</summary>
+    FatArrow,
 
     /// <summary>A float value token.</summary>
     FloatValue,
