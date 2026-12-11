@@ -145,6 +145,8 @@ public sealed class Operation : IOperation
     /// </summary>
     internal int IncludeConditionCount => _includeConditions.Count;
 
+    internal IncludeConditionCollection IncludeConditions => _includeConditions;
+
     /// <summary>
     /// Gets the number of distinct defer conditions of this operation.
     /// </summary>

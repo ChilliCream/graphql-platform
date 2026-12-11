@@ -350,6 +350,11 @@ public abstract class ExecutionNode : IOperationPlanNode, IEquatable<ExecutionNo
         {
             if (!variables.TryGetValue<BooleanValueNode>(condition.VariableName, out var booleanValueNode))
             {
+                if (variables.TryGetValue<NullValueNode>(condition.VariableName, out _))
+                {
+                    return false;
+                }
+
                 throw ThrowHelper.MissingBooleanVariable(condition.VariableName);
             }
 

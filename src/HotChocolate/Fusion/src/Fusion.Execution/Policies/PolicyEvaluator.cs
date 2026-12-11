@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using System.Security.Claims;
 using HotChocolate.Execution;
 using HotChocolate.Fusion.Diagnostics;
+using HotChocolate.Fusion.Execution;
 using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Fusion.Policies.Auditing;
 using HotChocolate.Fusion.Types;
@@ -606,7 +607,16 @@ internal sealed class PolicyEvaluator
 
         if (!flagsByOperation.TryGetValue(operation, out var flags))
         {
-            flags = operation.CreateIncludeConditionFlags(variables);
+            try
+            {
+                flags = operation.CreateIncludeConditionFlags(variables);
+            }
+            catch (NullConditionVariableException)
+            {
+                var sanitized = NullConditionVariableHandler.SanitizeVariables(operation, variables);
+                flags = operation.CreateIncludeConditionFlags(sanitized);
+            }
+
             flagsByOperation.Add(operation, flags);
         }
 
