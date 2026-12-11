@@ -1506,10 +1506,113 @@ public sealed class ConnectorSchemaSplitterTests
         Assert.Equal("User", Assert.IsType<MutableObjectTypeDefinition>(field.Type).Name);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Split_Should_RequireQueryReachability_When_ComparingBatchLookup(bool queryReachable)
+    {
+        // arrange
+        const string batchField = """
+            usersById(ids: [ID!]! @is(field: "id")): [User]
+                @lookup @batch @internal
+                @http(route: "https://crm.example.com/users?ids={$args.ids}", selection: "items[{ id name }]")
+            """;
+        var queryGroup = queryReachable ? "users: UserQueries @map(selection: \"{}\")" : "";
+        var batchType = queryReachable ? "UserQueries" : "Mutation";
+        var schemas = ParseAndPreprocess(new SourceSchemaText(
+            "crm",
+            $$"""
+            type Query {
+                userById(id: ID!): User
+                    @lookup
+                    @http(route: "https://crm.example.com/users/{$args.id}", selection: "{ id name }")
+                {{queryGroup}}
+            }
+
+            type {{batchType}} {
+                {{batchField}}
+            }
+
+            type User {
+                id: ID!
+                name: String
+            }
+            """));
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        var single = result.Value.Single(s => s.Name == "crm_Query_userById_0");
+        Assert.Equal(!queryReachable, single.QueryType!.Fields["userById"].Directives.ContainsName("lookup"));
+    }
+
+    [Fact]
+    public void Split_Should_PreserveNonNullReturnType_When_BatchLookupCoversPerEntityLookup()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(CreateLookupSchema(returnType: "User!"));
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        var single = result.Value.Single(s => s.Name == "crm_Query_userById_0");
+        single.QueryType!.Fields["userById"].ToString().MatchInlineSnapshot(
+            """
+            userById(userId: ID!): User!
+              @http(
+                source: "crm"
+                route: "/users/{$args.userId}"
+                selection: "{ id profile: { name } }"
+              )
+            """);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("@internal")]
+    public void Compose_Should_ReportInvalidIsFieldType_When_BatchLookupMatches(string internalDirective)
+    {
+        // arrange
+        var source = new SourceSchemaText(
+            "crm",
+            $$"""
+            type Query {
+                userById(id: ID! @is(field: 123)): User
+                    @lookup {{internalDirective}}
+                    @http(route: "https://crm.example.com/users/{$args.id}", selection: "{ id name }")
+                usersById(ids: [ID!]! @is(field: "id")): [User]
+                    @lookup @batch
+                    @http(route: "https://crm.example.com/users?ids={$args.ids}", selection: "items[{ id name }]")
+            }
+
+            type User {
+                id: ID!
+                name: String
+            }
+            """);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([source]);
+
+        // assert
+        Assert.True(result.IsFailure);
+        var error = Assert.Single(log);
+        Assert.Equal("IS_INVALID_FIELD_TYPE", error.Code);
+        Assert.Equal(
+            "The @is directive on argument 'Query.userById(id:)' in schema 'crm_Query_userById_0' "
+            + "must specify a string value for the 'field' argument.",
+            error.Message);
+    }
+
     private static SourceSchemaText CreateLookupSchema(
         string internalDirective = "",
         string batchProfileFields = "name nickname",
-        string batchKey = "id")
+        string batchKey = "id",
+        string returnType = "User")
         => new(
             "crm",
             $$"""
@@ -1518,7 +1621,7 @@ public sealed class ConnectorSchemaSplitterTests
             }
 
             type Query {
-                userById(userId: ID! @is(field: "id")): User
+                userById(userId: ID! @is(field: "id")): {{returnType}}
                     @lookup {{internalDirective}}
                     @http(source: "crm", route: "/users/{$args.userId}", selection: "{ id profile: { name } }")
                 usersById(ids: [ID!]! @is(field: "{{batchKey}}")): [User]
