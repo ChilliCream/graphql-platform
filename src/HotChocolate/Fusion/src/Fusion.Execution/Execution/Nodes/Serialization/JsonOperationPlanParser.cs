@@ -20,7 +20,9 @@ namespace HotChocolate.Fusion.Execution.Nodes.Serialization;
 /// object, including the original GraphQL operation, every execution node, the
 /// dependency graph that connects them, and the policy plan.
 /// </summary>
-public sealed class JsonOperationPlanParser : OperationPlanParser
+#pragma warning disable RCS1043 // The Nitro build can supply the other part.
+public sealed partial class JsonOperationPlanParser : OperationPlanParser
+#pragma warning restore RCS1043
 {
     private readonly OperationCompiler _operationCompiler;
     private readonly IPolicyResolver _policyResolver;
@@ -457,6 +459,16 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
         return _operationCompiler.Compile(id, hash, shortHash, operationDefinition);
     }
 
+#if NITRO
+    static partial void TryParseConnectorNode(
+        string? nodeType,
+        JsonElement nodeElement,
+        int id,
+        Operation operation,
+        FusionSchemaDefinition schema,
+        ref ExecutionNode? node);
+#endif
+
     private ImmutableArray<ExecutionNode> ParseNodes(JsonElement nodesElement, Operation operation)
     {
         // Phase 1: Read every JSON node element into a lightweight intermediate
@@ -499,6 +511,30 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
                     break;
 
                 default:
+#if NITRO
+                    ExecutionNode? connectorNode = null;
+                    TryParseConnectorNode(nodeType, nodeElement, id, operation, schema, ref connectorNode);
+
+                    if (connectorNode is not null)
+                    {
+                        var dependencies = TryParseDependencies(nodeElement, out var parentDependencies);
+
+                        if (parentDependencies is not null)
+                        {
+                            foreach (var parentId in parentDependencies)
+                            {
+                                connectorNode.AddParentDependency(parentId);
+                            }
+                        }
+
+                        parsedNodes.Add(new ParsedConnectorNodeInfo(connectorNode)
+                        {
+                            Id = id,
+                            Dependencies = dependencies
+                        });
+                        break;
+                    }
+#endif
                     throw new NotSupportedException($"Unsupported node type: {nodeType}");
             }
         }
@@ -1366,6 +1402,14 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
         public abstract (ExecutionNode Node, int[]? Dependencies, Dictionary<string, int>? Branches, int? Fallback)
             ToExecutionNodeTuple();
     }
+
+#if NITRO
+    private sealed class ParsedConnectorNodeInfo(ExecutionNode node) : ParsedNodeInfo
+    {
+        public override (ExecutionNode, int[]?, Dictionary<string, int>?, int?) ToExecutionNodeTuple()
+            => (node, Dependencies, null, null);
+    }
+#endif
 
     private abstract class ParsedOperationNodeInfo : ParsedNodeInfo
     {

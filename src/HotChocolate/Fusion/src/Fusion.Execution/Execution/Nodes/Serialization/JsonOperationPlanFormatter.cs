@@ -24,7 +24,9 @@ namespace HotChocolate.Fusion.Execution.Nodes.Serialization;
 /// Optional <see cref="JsonWriterOptions"/> to control JSON formatting.
 /// Defaults to compact (non-indented) output with relaxed encoding.
 /// </param>
-public sealed class JsonOperationPlanFormatter(JsonWriterOptions? options = null) : OperationPlanFormatter
+#pragma warning disable RCS1043 // The Nitro build can supply the other part.
+public sealed partial class JsonOperationPlanFormatter(JsonWriterOptions? options = null) : OperationPlanFormatter
+#pragma warning restore RCS1043
 {
     /// <summary>
     /// The version of the operation plan JSON format written by this formatter.
@@ -192,11 +194,25 @@ public sealed class JsonOperationPlanFormatter(JsonWriterOptions? options = null
                 case NodeFieldExecutionNode nodeExecutionNode:
                     WriteNodeFieldNode(jsonWriter, operation, nodeExecutionNode, nodeTrace);
                     break;
+
+#if NITRO
+                default:
+                    TryWriteConnectorNode(ref jsonWriter, operation, node, nodeTrace);
+                    break;
+#endif
             }
         }
 
         jsonWriter.WriteEndArray();
     }
+
+#if NITRO
+    static partial void TryWriteConnectorNode(
+        ref JsonWriter jsonWriter,
+        Operation operation,
+        ExecutionNode node,
+        ExecutionNodeTrace? trace);
+#endif
 
     private static void WriteDeliveryGroups(
         JsonWriter jsonWriter,

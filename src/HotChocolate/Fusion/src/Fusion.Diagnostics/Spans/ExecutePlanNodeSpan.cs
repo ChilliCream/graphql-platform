@@ -8,12 +8,14 @@ using static HotChocolate.Diagnostics.SemanticConventions;
 
 namespace HotChocolate.Diagnostics;
 
-internal sealed class ExecutePlanNodeSpan(
+#pragma warning disable RCS1043 // The Nitro build can supply the other part.
+internal sealed partial class ExecutePlanNodeSpan(
     Activity activity,
     OperationPlanContext context,
     ExecutionNode node,
     string? schemaName,
     FusionActivityEnricher enricher) : SpanBase(activity)
+#pragma warning restore RCS1043
 {
     internal static FrozenDictionary<ExecutionNodeType, string> KindValues { get; } =
         new Dictionary<ExecutionNodeType, string>
@@ -59,12 +61,28 @@ internal sealed class ExecutePlanNodeSpan(
             activity.SetTag(GraphQL.Operation.Step.Kind, kind);
         }
 
+#if NITRO
+        else
+        {
+            TryGetConnectorStepKind(node.Type, ref kind);
+
+            if (kind is not null)
+            {
+                activity.SetTag(GraphQL.Operation.Step.Kind, kind);
+            }
+        }
+#endif
+
         activity.SetTag(GraphQL.Operation.Step.Plan.Id, context.OperationPlan.Id);
 
         SetSourceSchemaTags(activity, node, schemaName);
 
         return new ExecutePlanNodeSpan(activity, context, node, schemaName, enricher);
     }
+
+#if NITRO
+    static partial void TryGetConnectorStepKind(ExecutionNodeType type, ref string? kind);
+#endif
 
     internal static void SetSourceSchemaTags(
         Activity activity,
