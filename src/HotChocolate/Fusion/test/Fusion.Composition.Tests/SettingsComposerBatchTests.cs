@@ -1,0 +1,457 @@
+using System.Buffers;
+using System.Text;
+using System.Text.Json;
+using HotChocolate.Fusion.Logging;
+
+namespace HotChocolate.Fusion;
+
+public sealed class SettingsComposerBatchTests
+{
+    [Fact]
+    public void Compose_BatchSettings_Should_WriteOneEntryPerSource()
+    {
+        // arrange
+        var settings = Parse(
+            """
+            {
+              "extensions": {
+                "chillicream": {
+                  "owner": "{{OWNER}}"
+                }
+              },
+              "environments": {
+                "Development": {
+                  "OWNER": "platform",
+                  "CRM_URL": "https://crm.dev.example.com/api",
+                  "BILLING_URL": "https://billing.dev.example.com/api"
+                }
+              },
+              "crm": {
+                "transports": {
+                  "http": {
+                    "url": "{{CRM_URL}}",
+                    "timeout": 5000,
+                    "maxConcurrentRequests": 10,
+                    "maxRequestsPerOperation": 3,
+                    "clientName": "crm-client"
+                  }
+                }
+              },
+              "billing": {
+                "transports": {
+                  "http": {
+                    "url": "{{BILLING_URL}}",
+                    "timeout": 30000,
+                    "maxConcurrentRequests": 50,
+                    "maxRequestsPerOperation": 8,
+                    "clientName": "billing-client"
+                  }
+                }
+              }
+            }
+            """);
+
+        // act
+        var result = Compose([settings], new CompositionLog());
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "sourceSchemas": {
+                "crm": {
+                  "transports": {
+                    "http": {
+                      "url": "https://crm.dev.example.com/api",
+                      "timeout": 5000,
+                      "maxConcurrentRequests": 10,
+                      "maxRequestsPerOperation": 3,
+                      "clientName": "crm-client"
+                    }
+                  },
+                  "extensions": {
+                    "chillicream": {
+                      "owner": "platform"
+                    }
+                  }
+                },
+                "billing": {
+                  "transports": {
+                    "http": {
+                      "url": "https://billing.dev.example.com/api",
+                      "timeout": 30000,
+                      "maxConcurrentRequests": 50,
+                      "maxRequestsPerOperation": 8,
+                      "clientName": "billing-client"
+                    }
+                  },
+                  "extensions": {
+                    "chillicream": {
+                      "owner": "platform"
+                    }
+                  }
+                }
+              }
+            }
+            """);
+    }
+
+    [Fact]
+    public void Compose_BatchSettings_Should_PassConfigThroughUnchanged_When_EntryDefinesConfig()
+    {
+        // arrange
+        var settings = Parse(
+            """
+            {
+              "environments": {
+                "Development": {
+                  "REGION": "eu"
+                }
+              },
+              "crm": {
+                "config": {
+                  "region": "{{REGION}}",
+                  "retries": 3
+                }
+              }
+            }
+            """);
+
+        // act
+        var result = Compose([settings], new CompositionLog());
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "sourceSchemas": {
+                "crm": {
+                  "config": {
+                    "region": "eu",
+                    "retries": 3
+                  }
+                }
+              }
+            }
+            """);
+    }
+
+    [Fact]
+    public void Compose_BatchSettings_Should_PreferEntryExtensions_When_SharedExtensionsOverlap()
+    {
+        // arrange
+        var settings = Parse(
+            """
+            {
+              "extensions": {
+                "chillicream": {
+                  "owner": "platform",
+                  "tier": "shared"
+                },
+                "vendor": {
+                  "mode": "shared"
+                }
+              },
+              "crm": {
+                "extensions": {
+                  "chillicream": {
+                    "tier": "crm"
+                  },
+                  "own": true
+                }
+              },
+              "billing": {}
+            }
+            """);
+
+        // act
+        var result = Compose([settings], new CompositionLog());
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "sourceSchemas": {
+                "crm": {
+                  "extensions": {
+                    "chillicream": {
+                      "owner": "platform",
+                      "tier": "crm"
+                    },
+                    "vendor": {
+                      "mode": "shared"
+                    },
+                    "own": true
+                  }
+                },
+                "billing": {
+                  "extensions": {
+                    "chillicream": {
+                      "owner": "platform",
+                      "tier": "shared"
+                    },
+                    "vendor": {
+                      "mode": "shared"
+                    }
+                  }
+                }
+              }
+            }
+            """);
+    }
+
+    [Fact]
+    public void Compose_BatchSettings_Should_WriteNoUrlAndNoWarning_When_EntryHasNoUrl()
+    {
+        // arrange
+        var settings = Parse(
+            """
+            {
+              "crm": {
+                "transports": {
+                  "http": {
+                    "timeout": 5000
+                  }
+                }
+              },
+              "billing": {
+                "transports": {
+                  "http": {
+                    "url": "https://billing.example.com/api",
+                    "devUrl": "http://localhost:5002/api"
+                  }
+                }
+              }
+            }
+            """);
+        var log = new CompositionLog();
+
+        // act
+        var result = Compose([settings], log, preferDevUrls: true);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "sourceSchemas": {
+                "crm": {
+                  "transports": {
+                    "http": {
+                      "timeout": 5000
+                    }
+                  }
+                },
+                "billing": {
+                  "transports": {
+                    "http": {
+                      "url": "http://localhost:5002/api"
+                    }
+                  }
+                }
+              }
+            }
+            """);
+        Assert.True(log.IsEmpty);
+    }
+
+    [Theory]
+    [InlineData("name", "5")]
+    [InlineData("transports", "{}")]
+    [InlineData("config", "{}")]
+    public void Compose_BatchSettings_Should_Throw_When_EntryNameIsReserved(string name, string value)
+    {
+        // arrange
+        var settings = Parse($$"""{ "crm": {}, "{{name}}": {{value}} }""");
+
+        // act
+        void Act() => Compose([settings], new CompositionLog());
+
+        // assert
+        var exception = Assert.Throws<InvalidOperationException>(Act);
+        Assert.Equal(
+            $"'{name}' cannot be used as an entry name in a batch settings file.",
+            exception.Message);
+    }
+
+    [Fact]
+    public void Compose_BatchSettings_Should_Throw_When_EntryIsDefinedInTwoDocuments()
+    {
+        // arrange
+        var first = Parse("""{ "crm": {}, "billing": {} }""");
+        var second = Parse("""{ "crm": {} }""");
+
+        // act
+        void Act() => Compose([first, second], new CompositionLog());
+
+        // assert
+        var exception = Assert.Throws<InvalidOperationException>(Act);
+        Assert.Equal("The settings entry 'crm' is defined more than once.", exception.Message);
+    }
+
+    [Fact]
+    public void Compose_BatchSettings_Should_Throw_When_EntryNameMatchesSingleConfigName()
+    {
+        // arrange
+        var single = Parse("""{ "name": "crm" }""");
+        var batch = Parse("""{ "crm": {} }""");
+
+        // act
+        void Act() => Compose([single, batch], new CompositionLog());
+
+        // assert
+        var exception = Assert.Throws<InvalidOperationException>(Act);
+        Assert.Equal("The settings entry 'crm' is defined more than once.", exception.Message);
+    }
+
+    [Fact]
+    public void Compose_BatchSettings_Should_Throw_When_EntryIsNotAnObject()
+    {
+        // arrange
+        var settings = Parse("""{ "crm": "https://crm.example.com" }""");
+
+        // act
+        void Act() => Compose([settings], new CompositionLog());
+
+        // assert
+        var exception = Assert.Throws<InvalidOperationException>(Act);
+        Assert.Equal("The settings entry 'crm' must be an object.", exception.Message);
+    }
+
+    [Fact]
+    public void Compose_Should_ComposeSingleAndBatchDocumentsTogether_When_BothFormsAreGiven()
+    {
+        // arrange
+        var single = Parse(
+            """
+            {
+              "name": "products",
+              "transports": {
+                "http": {
+                  "url": "https://products.example.com/graphql"
+                }
+              }
+            }
+            """);
+        var batch = Parse(
+            """
+            {
+              "crm": {
+                "transports": {
+                  "http": {
+                    "url": "https://crm.example.com/api"
+                  }
+                }
+              }
+            }
+            """);
+
+        // act
+        var result = Compose([single, batch], new CompositionLog());
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "sourceSchemas": {
+                "products": {
+                  "transports": {
+                    "http": {
+                      "url": "https://products.example.com/graphql"
+                    }
+                  }
+                },
+                "crm": {
+                  "transports": {
+                    "http": {
+                      "url": "https://crm.example.com/api"
+                    }
+                  }
+                }
+              }
+            }
+            """);
+    }
+
+    [Fact]
+    public void TryResolveVariables_Should_UseSharedEnvironments_When_SettingsAreBatch()
+    {
+        // arrange
+        var settings = Parse(
+            """
+            {
+              "environments": {
+                "Development": {
+                  "CRM_URL": "https://crm.dev.example.com"
+                }
+              },
+              "crm": {}
+            }
+            """);
+
+        // act
+        var resolved = SettingsComposer.TryResolveVariables(
+            "{{CRM_URL}}/api",
+            settings,
+            "Development",
+            out var value);
+
+        // assert
+        Assert.True(resolved);
+        Assert.Equal("https://crm.dev.example.com/api", value);
+    }
+
+    [Fact]
+    public void TryRead_Should_Succeed_When_SettingsAreBatch()
+    {
+        // arrange
+        using var settings = JsonDocument.Parse(
+            """
+            {
+              "extensions": {
+                "vendor": {
+                  "mode": "test"
+                }
+              },
+              "crm": {
+                "transports": {
+                  "http": {
+                    "url": "https://crm.example.com/api"
+                  }
+                }
+              }
+            }
+            """);
+        var log = new CompositionLog();
+
+        // act
+        var success = SourceSchemaSettingsReader.TryRead("crm", settings, log, out var result);
+
+        // assert
+        Assert.True(success);
+        Assert.Equal("crm", result.Settings.Name);
+        Assert.False(result.Options.IsApolloFederationV1);
+        Assert.Null(result.RuntimeSettings);
+        Assert.True(log.IsEmpty);
+    }
+
+    private static string Compose(
+        JsonElement[] sourceSchemaSettings,
+        CompositionLog compositionLog,
+        bool preferDevUrls = false)
+    {
+        var buffer = new ArrayBufferWriter<byte>();
+
+        new SettingsComposer().Compose(
+            buffer,
+            sourceSchemaSettings,
+            "Development",
+            new Dictionary<string, Uri>(),
+            preferDevUrls,
+            compositionLog);
+
+        return Encoding.UTF8.GetString(buffer.WrittenSpan);
+    }
+
+    private static JsonElement Parse(string json)
+        => JsonDocument.Parse(json).RootElement;
+}
