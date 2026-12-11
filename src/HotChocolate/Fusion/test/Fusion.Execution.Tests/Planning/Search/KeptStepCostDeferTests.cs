@@ -1,3 +1,4 @@
+using HotChocolate.Language;
 using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Fusion.Types;
 
@@ -5,6 +6,36 @@ namespace HotChocolate.Fusion.Planning.Search;
 
 public sealed class KeptStepCostDeferTests : FusionTestBase
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Plan_Should_FetchDeferredKeyAtItsResponsePath_When_AnAliasedSiblingUsesTheSameField(bool aliasFirst)
+    {
+        // arrange
+        var schema = ComposeProductSchema();
+        const string sibling = "other: product(id: \"2\") { name }";
+        const string anchor = "product(id: \"1\") { name ... @defer { reviews } }";
+        var operation = aliasFirst ? $"{{ {sibling} {anchor} }}" : $"{{ {anchor} {sibling} }}";
+
+        // act
+        var plan = PlanOperation(schema, operation, KeptStepCostTests.CreateOptions());
+
+        // assert
+        var provider = (OperationExecutionNode)plan.AllNodes.Single();
+        var lookup = plan.IncrementalPlans.Single().AllNodes.OfType<OperationExecutionNode>()
+            .Single(node => node.SchemaName == "b");
+        var fields = Utf8GraphQLParser.Parse(provider.Operation.Value.Span).Definitions
+            .OfType<OperationDefinitionNode>().Single().SelectionSet.Selections.Cast<FieldNode>()
+            .ToDictionary(field => (field.Alias ?? field.Name).Value);
+        Assert.Equal("a", provider.SchemaName);
+        Assert.Equal(provider.Id, lookup.ParentDependencies.ToArray().Single());
+        Assert.Equal("$.product", lookup.Requirements.ToArray().Single().Path.ToString());
+        Assert.Equal(["id", "name"], fields["product"].SelectionSet!.Selections.Cast<FieldNode>()
+            .Select(field => field.Name.Value).Order(StringComparer.Ordinal));
+        Assert.Equal(["name"], fields["other"].SelectionSet!.Selections.Cast<FieldNode>()
+            .Select(field => field.Name.Value));
+    }
+
     [Fact]
     public void Plan_Should_ScheduleDeferredKeyProvider_When_ForeignRequirement()
     {

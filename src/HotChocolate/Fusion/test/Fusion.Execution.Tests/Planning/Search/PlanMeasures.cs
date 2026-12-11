@@ -35,21 +35,24 @@ internal readonly record struct PlanMeasures(int Operations, int Depth, int Repe
                         AddFetch(operation, operation.Operation, operation.Source, [operation.Target], operation.Requirements);
                         break;
                     case ApolloOperationExecutionNode operation:
-                        AddFetch(operation, operation.Operation, operation.Source, [operation.Target], operation.Requirements);
+                        AddFetch(operation, operation.Operation, operation.Source, [operation.Target], operation.Requirements,
+                            operation.Lookup.EntityTypeName);
                         break;
                     case OperationBatchExecutionNode batch:
-                        AddMembers(batch, batch.Operations);
+                        AddMembers(batch, batch.Operations, []);
                         break;
                     case ApolloOperationBatchExecutionNode batch:
-                        AddMembers(batch, batch.Operations);
+                        AddMembers(batch, batch.Operations, batch.Lookups);
                         break;
                 }
             }
 
-            void AddMembers(ExecutionNode group, ReadOnlySpan<OperationDefinition> members)
+            void AddMembers(ExecutionNode group, ReadOnlySpan<OperationDefinition> members,
+                ReadOnlySpan<ApolloEntityLookup> lookups)
             {
-                foreach (var member in members)
+                for (var i = 0; i < members.Length; i++)
                 {
+                    var member = members[i];
                     Register(member, scope);
                     prerequisites[group].Add(member);
                     ReadOnlySpan<SelectionPath> targets = member switch
@@ -58,12 +61,20 @@ internal readonly record struct PlanMeasures(int Operations, int Depth, int Repe
                         BatchOperationDefinition batch => batch.Targets,
                         _ => []
                     };
-                    AddFetch(member, member.SourceText, member.Source, targets, member.Requirements);
+                    if (lookups.IsEmpty)
+                    {
+                        AddFetch(member, member.SourceText, member.Source, targets, member.Requirements);
+                    }
+                    else
+                    {
+                        AddFetch(member, lookups[i].Operation, member.Source, targets, member.Requirements,
+                            lookups[i].EntityTypeName);
+                    }
                 }
             }
 
             void AddFetch(IOperationPlanNode node, OperationSourceText text, SelectionPath source,
-                ReadOnlySpan<SelectionPath> targets, ReadOnlySpan<OperationRequirement> requirements)
+                ReadOnlySpan<SelectionPath> targets, ReadOnlySpan<OperationRequirement> requirements, string? entityType = null)
             {
                 var selections = Utf8GraphQLParser.Parse(text.Value.Span, ParserOptions.Trusted)
                     .Definitions.OfType<OperationDefinitionNode>().Single().SelectionSet;
@@ -72,7 +83,7 @@ internal readonly record struct PlanMeasures(int Operations, int Depth, int Repe
                 {
                     foreach (var result in LocateSource(selections, source, 0))
                     {
-                        CollectFields(result, target, null, writes, leavesOnly: false);
+                        CollectFields(result, target, null, writes, leavesOnly: false, entityType);
                     }
                 }
 
@@ -314,7 +325,7 @@ internal readonly record struct PlanMeasures(int Operations, int Depth, int Repe
     }
 
     private static void CollectFields(SelectionSetNode set, SelectionPath path, string? alias,
-        HashSet<SelectionPath> fields, bool leavesOnly)
+        HashSet<SelectionPath> fields, bool leavesOnly, string? entityType = null)
     {
         foreach (var selection in set.Selections)
         {
@@ -334,7 +345,9 @@ internal readonly record struct PlanMeasures(int Operations, int Depth, int Repe
 
                     break;
                 case InlineFragmentNode fragment:
-                    var narrowed = fragment.TypeCondition is { } type ? path.AppendFragment(type.Name.Value) : path;
+                    var narrowed = fragment.TypeCondition is { } type && type.Name.Value != entityType
+                        ? path.AppendFragment(type.Name.Value)
+                        : path;
                     CollectFields(fragment.SelectionSet, narrowed, alias, fields, leavesOnly);
                     break;
             }

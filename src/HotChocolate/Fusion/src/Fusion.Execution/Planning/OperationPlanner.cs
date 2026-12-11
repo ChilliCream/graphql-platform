@@ -400,12 +400,12 @@ public sealed partial class OperationPlanner
                     reservedRequirementIds,
                     policyContext,
                     budget,
-                    out var deferredCost,
+                    out var routedCost,
                     cancellationToken);
 
-                if (_options.CostKeptSteps)
+                if (routedCost is { } cost)
                 {
-                    searchCost = searchCost with { PathCost = searchCost.PathCost + deferredCost };
+                    searchCost = cost;
                 }
 
                 // Any parent-scope transformations applied while routing

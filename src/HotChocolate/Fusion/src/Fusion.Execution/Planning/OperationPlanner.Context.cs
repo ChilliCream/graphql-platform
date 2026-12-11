@@ -393,32 +393,32 @@ public sealed partial class OperationPlanner
                 return RewriteContextPath(path, contextAliases);
 
             case PathObjectValueSelectionNode pathObject:
-            {
-                var path = RewriteContextPath(pathObject.Path, contextAliases);
-                var value = RewriteContextAliases(pathObject.ObjectValueSelection, contextAliases);
+                {
+                    var path = RewriteContextPath(pathObject.Path, contextAliases);
+                    var value = RewriteContextAliases(pathObject.ObjectValueSelection, contextAliases);
 
-                return ReferenceEquals(path, pathObject.Path)
-                    && ReferenceEquals(value, pathObject.ObjectValueSelection)
-                    ? pathObject
-                    : new PathObjectValueSelectionNode(
-                        pathObject.Location,
-                        path,
-                        (ObjectValueSelectionNode)value);
-            }
+                    return ReferenceEquals(path, pathObject.Path)
+                        && ReferenceEquals(value, pathObject.ObjectValueSelection)
+                        ? pathObject
+                        : new PathObjectValueSelectionNode(
+                            pathObject.Location,
+                            path,
+                            (ObjectValueSelectionNode)value);
+                }
 
             case PathListValueSelectionNode pathList:
-            {
-                var path = RewriteContextPath(pathList.Path, contextAliases);
-                var value = RewriteContextAliases(pathList.ListValueSelection, contextAliases);
+                {
+                    var path = RewriteContextPath(pathList.Path, contextAliases);
+                    var value = RewriteContextAliases(pathList.ListValueSelection, contextAliases);
 
-                return ReferenceEquals(path, pathList.Path)
-                    && ReferenceEquals(value, pathList.ListValueSelection)
-                    ? pathList
-                    : new PathListValueSelectionNode(
-                        pathList.Location,
-                        path,
-                        (ListValueSelectionNode)value);
-            }
+                    return ReferenceEquals(path, pathList.Path)
+                        && ReferenceEquals(value, pathList.ListValueSelection)
+                        ? pathList
+                        : new PathListValueSelectionNode(
+                            pathList.Location,
+                            path,
+                            (ListValueSelectionNode)value);
+                }
 
             case ListValueSelectionNode list:
                 var element = RewriteContextAliases(list.ElementSelection, contextAliases);
@@ -428,63 +428,63 @@ public sealed partial class OperationPlanner
                     : new ListValueSelectionNode(list.Location, element);
 
             case ChoiceValueSelectionNode choice:
-            {
-                ImmutableArray<IValueSelectionNode>.Builder? branches = null;
-
-                for (var i = 0; i < choice.Branches.Length; i++)
                 {
-                    var branch = RewriteContextAliases(choice.Branches[i], contextAliases);
+                    ImmutableArray<IValueSelectionNode>.Builder? branches = null;
 
-                    if (branches is null && !ReferenceEquals(branch, choice.Branches[i]))
+                    for (var i = 0; i < choice.Branches.Length; i++)
                     {
-                        branches = ImmutableArray.CreateBuilder<IValueSelectionNode>(choice.Branches.Length);
-                        branches.AddRange(choice.Branches.Take(i));
+                        var branch = RewriteContextAliases(choice.Branches[i], contextAliases);
+
+                        if (branches is null && !ReferenceEquals(branch, choice.Branches[i]))
+                        {
+                            branches = ImmutableArray.CreateBuilder<IValueSelectionNode>(choice.Branches.Length);
+                            branches.AddRange(choice.Branches.Take(i));
+                        }
+
+                        branches?.Add(branch);
                     }
 
-                    branches?.Add(branch);
+                    return branches is null
+                        ? choice
+                        : new ChoiceValueSelectionNode(choice.Location, branches.ToImmutable());
                 }
-
-                return branches is null
-                    ? choice
-                    : new ChoiceValueSelectionNode(choice.Location, branches.ToImmutable());
-            }
 
             case ObjectValueSelectionNode objectValue:
-            {
-                ImmutableArray<ObjectFieldSelectionNode>.Builder? fields = null;
-
-                for (var i = 0; i < objectValue.Fields.Length; i++)
                 {
-                    var field = objectValue.Fields[i];
-                    var rewritten = field;
+                    ImmutableArray<ObjectFieldSelectionNode>.Builder? fields = null;
 
-                    if (field.ValueSelection is { } valueSelection)
+                    for (var i = 0; i < objectValue.Fields.Length; i++)
                     {
-                        var value = RewriteContextAliases(valueSelection, contextAliases);
+                        var field = objectValue.Fields[i];
+                        var rewritten = field;
 
-                        if (!ReferenceEquals(value, valueSelection))
+                        if (field.ValueSelection is { } valueSelection)
                         {
-                            rewritten = new ObjectFieldSelectionNode(
-                                field.Location,
-                                field.Name,
-                                field.Arguments,
-                                value);
+                            var value = RewriteContextAliases(valueSelection, contextAliases);
+
+                            if (!ReferenceEquals(value, valueSelection))
+                            {
+                                rewritten = new ObjectFieldSelectionNode(
+                                    field.Location,
+                                    field.Name,
+                                    field.Arguments,
+                                    value);
+                            }
                         }
+
+                        if (fields is null && !ReferenceEquals(rewritten, field))
+                        {
+                            fields = ImmutableArray.CreateBuilder<ObjectFieldSelectionNode>(objectValue.Fields.Length);
+                            fields.AddRange(objectValue.Fields.Take(i));
+                        }
+
+                        fields?.Add(rewritten);
                     }
 
-                    if (fields is null && !ReferenceEquals(rewritten, field))
-                    {
-                        fields = ImmutableArray.CreateBuilder<ObjectFieldSelectionNode>(objectValue.Fields.Length);
-                        fields.AddRange(objectValue.Fields.Take(i));
-                    }
-
-                    fields?.Add(rewritten);
+                    return fields is null
+                        ? objectValue
+                        : new ObjectValueSelectionNode(objectValue.Location, fields.ToImmutable());
                 }
-
-                return fields is null
-                    ? objectValue
-                    : new ObjectValueSelectionNode(objectValue.Location, fields.ToImmutable());
-            }
 
             default:
                 return node;
@@ -694,6 +694,7 @@ public sealed partial class OperationPlanner
                     _ => selections,
                     schemaName!,
                     scopeState,
+                    requiredKeyField: null,
                     out var parentStepId,
                     out _))
                 {

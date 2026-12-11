@@ -24,10 +24,10 @@ public sealed partial class OperationPlanner
         FrozenSet<uint> reservedRequirementIds,
         PolicyPlanContext? policyContext,
         PlanningBudget budget,
-        out double deferredCost,
+        out PlanSearchCost? routedCost,
         CancellationToken cancellationToken)
     {
-        deferredCost = 0;
+        routedCost = null;
         if (splitResult.IncrementalPlanDescriptors.IsEmpty)
         {
             return [];
@@ -66,7 +66,6 @@ public sealed partial class OperationPlanner
                 budget,
                 cancellationToken);
 
-            deferredCost += incrementalPlanResult.KeptCostDelta;
             var rewrittenIncrementalPlan = RouteIncrementalCandidate(
                 descriptor, incrementalPlanResult.Steps, contextGraph, allowAbsorption);
             if (rewrittenIncrementalPlan is null)
@@ -82,6 +81,11 @@ public sealed partial class OperationPlanner
                 registeredInternalOp);
 
             routingStates.Add(new DeferRoutingState(descriptor, i));
+        }
+
+        if (_options.CostKeptSteps)
+        {
+            routedCost = CostRoutedScopes(contextGraph, policyContext, cancellationToken);
         }
 
         return routingStates.ToImmutable();
@@ -269,7 +273,7 @@ public sealed partial class OperationPlanner
             // Nothing to fetch: the deferred operation selects no field that needs a source.
             if (node.Backlog.IsEmpty)
             {
-                return new DeferIncrementalPlanResult([], null, KeptCostDelta: 0);
+                return new DeferIncrementalPlanResult([], null);
             }
 
             foreach (var (schemaName, resolutionCost) in _schema.GetPossibleSchemas(selectionSet))
@@ -334,7 +338,7 @@ public sealed partial class OperationPlanner
                 // Nothing to fetch: the deferred operation selects no field that needs a source.
                 if (node.Backlog.IsEmpty)
                 {
-                    return new DeferIncrementalPlanResult([], null, KeptCostDelta: 0);
+                    return new DeferIncrementalPlanResult([], null);
                 }
 
                 foreach (var (schemaName, resolutionCost) in _schema.GetPossibleSchemas(mutationSelectionSet))
@@ -380,6 +384,9 @@ public sealed partial class OperationPlanner
             possiblePlans.Enqueue(node);
         }
 
+        var enclosingCost = _options.CostKeptSteps
+            ? CostRoutedScopes(contextGraph, policyContext, cancellationToken).PathCost
+            : 0;
         Exception? routingError = null;
         var plan = Plan(
             operationId + "#defer_" + incrementalPlanId,
@@ -411,8 +418,7 @@ public sealed partial class OperationPlanner
 
         return new DeferIncrementalPlanResult(
             plan.Value.Steps,
-            plan.Value.InternalOperationDefinition,
-            _options.CostKeptSteps ? plan.Value.SearchCost.PathCost : 0);
+            plan.Value.InternalOperationDefinition);
 
         PlanSearchCost? ScoreCandidate(PlanNode candidate)
         {
@@ -431,42 +437,16 @@ public sealed partial class OperationPlanner
                 return null;
             }
 
-            var previewPolicies = policyContext?.CreatePreview();
-            var cost = routedSteps is null
-                ? new PlanSearchCost(0, s_emptyStepDepths)
-                : CostSurvivingOperationSteps(
-                    routedSteps, candidate.InternalOperationDefinition, candidate.InternalOperationDefinition,
-                    previewPolicies, allowEntityReuseSplitting: false, isDeferredScope: true, cancellationToken);
-
-            var scope = contextGraph.GetParentContext(descriptor);
-            var updatedScope = preview.GetParentContext(previewDescriptor);
-            var enclosingCostDelta = 0.0;
-            while (true)
+            if (routedSteps is not null)
             {
-                if (!ReferenceEquals(scope, updatedScope))
-                {
-                    enclosingCostDelta += CostScope(updatedScope, previewPolicies)
-                        - CostScope(scope, policyContext?.CreatePreview());
-                }
-
-                if (contextGraph.GetEnclosingScope(scope) is not { } enclosingScope)
-                {
-                    break;
-                }
-
-                scope = enclosingScope;
-                updatedScope = preview.GetEnclosingScope(updatedScope)!;
+                var internalOperation = candidate.InternalOperationDefinition;
+                preview.RegisterDeferContext(
+                    previewDescriptor, routedSteps, SelectionSetIndexer.Create(internalOperation), internalOperation);
             }
 
-            return cost with { PathCost = cost.PathCost + enclosingCostDelta };
+            var cost = CostRoutedScopes(preview, policyContext, cancellationToken);
+            return cost with { PathCost = cost.PathCost - enclosingCost };
         }
-
-        double CostScope(ParentPlanContext scope, PolicyPlanContext? previewPolicies)
-            => CostSurvivingOperationSteps(
-                scope.ParentSteps, scope.ParentInternalOperation, scope.ParentInternalOperation,
-                previewPolicies, allowEntityReuseSplitting: false,
-                isDeferredScope: scope.Kind == ParentScope.EnclosingIncrementalPlan, cancellationToken).PathCost;
-
     }
 
     /// <summary>
@@ -728,6 +708,7 @@ public sealed partial class OperationPlanner
                         targetType => resolver.Rewrite(sourceRequirement.Map, targetType),
                         schemaHint,
                         scopeState,
+                        requiredKeyField: null,
                         out var parentStepId,
                         out var isPartiallyResolvable))
                     {
@@ -870,6 +851,7 @@ public sealed partial class OperationPlanner
                         targetType => resolver.Rewrite(requirement.Map, targetType),
                         candidateSchema!,
                         scopeState,
+                        requiredKeyField: null,
                         out var parentStepId,
                         out _))
                     {
@@ -1088,7 +1070,7 @@ public sealed partial class OperationPlanner
 
                     if (predecessors.Length == 0 && TryInlineDeferRequirementInScope(
                         requirement.Path, type => resolver.Rewrite(requirement.Map, type),
-                        bootstrap.SchemaName!, enclosing, out var providerId, out _))
+                        bootstrap.SchemaName!, enclosing, fieldName, out var providerId, out _))
                     {
                         lifted.Add(new LiftedDeferRequirement(requirement, consumerId, providerId));
                         moved++;
@@ -1107,7 +1089,7 @@ public sealed partial class OperationPlanner
                         var current = (OperationPlanStep)updated.ById(predecessor.Id)!;
                         var scope = new ScopeState([current], descriptor.Operation);
                         if (TryInlineDeferRequirementInScope(requirement.Path, type => resolver.Rewrite(requirement.Map, type),
-                            predecessor.SchemaName, scope, out _, out _))
+                            predecessor.SchemaName, scope, fieldName, out _, out _))
                         {
                             updated = updated.SetItem(updated.IndexOf(current), scope.Steps[0]);
                             localProvider = true;
@@ -1543,13 +1525,13 @@ public sealed partial class OperationPlanner
     /// Replaces the selection set at <paramref name="path"/> within <paramref name="operation"/>
     /// with <paramref name="replacement"/>.
     /// </summary>
-    private static OperationDefinitionNode ReplaceInternalSelectionSetAtPath(
+    private OperationDefinitionNode ReplaceInternalSelectionSetAtPath(
         OperationDefinitionNode operation,
         SelectionPath path,
         SelectionSetNode replacement)
         => operation.WithSelectionSet(ReplaceSelectionSetAtPath(operation.SelectionSet, path, 0, replacement));
 
-    private static SelectionSetNode ReplaceSelectionSetAtPath(
+    private SelectionSetNode ReplaceSelectionSetAtPath(
         SelectionSetNode current,
         SelectionPath path,
         int index,
@@ -1569,7 +1551,7 @@ public sealed partial class OperationPlanner
             if (!replaced
                 && segment.Kind == SelectionPathSegmentKind.Field
                 && selection is FieldNode { SelectionSet: { } fieldSelectionSet } field
-                && (field.Alias?.Value == segment.Name || field.Name.Value == segment.Name))
+                && MatchesDeferResponsePath(field, segment.Name))
             {
                 selections.Add(
                     field.WithSelectionSet(
@@ -1612,6 +1594,7 @@ public sealed partial class OperationPlanner
         Func<ITypeDefinition, SelectionSetNode> createSelections,
         string schemaName,
         ScopeState scopeState,
+        string? requiredKeyField,
         out int parentStepId,
         out bool isPartiallyResolvable)
     {
@@ -1696,6 +1679,15 @@ public sealed partial class OperationPlanner
                 SelectionSets = SelectionSetIndexer.CreateIdSet(updatedParentStep.Definition.SelectionSet, stepIndex)
             };
 
+            if (requiredKeyField is not null
+                && (!IsUnconditionalDeferStep(updatedParentStep)
+                    || !SelectsUnconditionalField(
+                        GetStepEntitySelectionSet(updatedParentStep), path,
+                        updatedParentStep.Target.Length, requiredKeyField)))
+            {
+                continue;
+            }
+
             scopeState.Steps = scopeState.Steps.SetItem(i, updatedParentStep);
 
             // Mirror the inline onto the enclosing scope's internal operation
@@ -1751,7 +1743,7 @@ public sealed partial class OperationPlanner
         }
     }
 
-    private static bool TryLocateInternalSelectionSetAtPath(
+    private bool TryLocateInternalSelectionSetAtPath(
         SelectionSetNode root,
         SelectionPath path,
         out SelectionSetNode targetSelectionSet)
@@ -1769,7 +1761,7 @@ public sealed partial class OperationPlanner
                     foreach (var selection in currentSet.Selections)
                     {
                         if (selection is FieldNode candidate
-                            && (candidate.Alias?.Value == segment.Name || candidate.Name.Value == segment.Name))
+                            && MatchesDeferResponsePath(candidate, segment.Name))
                         {
                             fieldNode = candidate;
                             break;
@@ -2417,7 +2409,7 @@ public sealed partial class OperationPlanner
                     foreach (var selection in currentSet.Selections)
                     {
                         if (selection is FieldNode candidate
-                            && (candidate.Alias?.Value == segment.Name || candidate.Name.Value == segment.Name))
+                            && MatchesDeferResponsePath(candidate, segment.Name))
                         {
                             fieldNode = candidate;
                             break;
@@ -2479,7 +2471,11 @@ public sealed partial class OperationPlanner
         return true;
     }
 
-    private static SelectionSetNode LocateSelectionSetAtPath(
+    private bool MatchesDeferResponsePath(FieldNode field, string responseName)
+        => (field.Alias?.Value ?? field.Name.Value) == responseName
+            || (!_options.CostKeptSteps && field.Name.Value == responseName);
+
+    private SelectionSetNode LocateSelectionSetAtPath(
         SelectionSetNode root,
         SelectionPath path,
         int startIndex)
@@ -2496,7 +2492,7 @@ public sealed partial class OperationPlanner
                     foreach (var selection in currentSet.Selections)
                     {
                         if (selection is FieldNode candidate
-                            && (candidate.Alias?.Value == segment.Name || candidate.Name.Value == segment.Name)
+                            && MatchesDeferResponsePath(candidate, segment.Name)
                             && candidate.SelectionSet is { } inner)
                         {
                             currentSet = inner;

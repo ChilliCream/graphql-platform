@@ -20,6 +20,8 @@ internal sealed class PlanContextGraph
         _rootContext = rootContext;
     }
 
+    public IEnumerable<ParentPlanContext> RegisteredDeferContexts => _enclosingContextByDescriptor.Values;
+
     public PlanContextGraph Fork()
     {
         var fork = new PlanContextGraph(_rootContext);

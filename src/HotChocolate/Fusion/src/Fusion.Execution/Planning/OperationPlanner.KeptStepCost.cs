@@ -20,6 +20,46 @@ public sealed partial class OperationPlanner
         bool isDeferredScope,
         CancellationToken cancellationToken)
     {
+        var graph = BuildKeptStepGraph(
+            planSteps, operation, internalOperation, policyContext, allowEntityReuseSplitting,
+            isDeferredScope, cancellationToken);
+        return CostKeptStepGraphs([new KeptStepScope(graph, ParentIndex: -1)]);
+    }
+
+    private PlanSearchCost CostRoutedScopes(
+        PlanContextGraph contextGraph,
+        PolicyPlanContext? policyContext,
+        CancellationToken cancellationToken)
+    {
+        var root = contextGraph.RootInternalOperation;
+        var scopes = new List<KeptStepScope>
+        {
+            new(BuildKeptStepGraph(contextGraph.RootSteps, root, root, policyContext?.CreatePreview(),
+                allowEntityReuseSplitting: false, isDeferredScope: false, cancellationToken), ParentIndex: -1)
+        };
+        var indices = new Dictionary<IncrementalPlanDescriptor, int>();
+        foreach (var scope in contextGraph.RegisteredDeferContexts)
+        {
+            indices.Add(scope.OwnerDescriptor!, scopes.Count);
+            scopes.Add(new KeptStepScope(
+                BuildKeptStepGraph(scope.ParentSteps, scope.ParentInternalOperation, scope.ParentInternalOperation,
+                    policyContext?.CreatePreview(), allowEntityReuseSplitting: false, isDeferredScope: true,
+                    cancellationToken),
+                scope.OwnerDescriptor!.Parent is { } parent ? indices[parent] : 0));
+        }
+
+        return CostKeptStepGraphs(scopes);
+    }
+
+    private ExecutionPlanBuildContext BuildKeptStepGraph(
+        ImmutableList<PlanStep> planSteps,
+        OperationDefinitionNode operation,
+        OperationDefinitionNode internalOperation,
+        PolicyPlanContext? policyContext,
+        bool allowEntityReuseSplitting,
+        bool isDeferredScope,
+        CancellationToken cancellationToken)
+    {
         PolicyMarker? marker = null;
         if (policyContext is not null)
         {
@@ -49,31 +89,40 @@ public sealed partial class OperationPlanner
             executionNode.Seal();
         }
 
-        var depths = new Dictionary<IOperationPlanNode, int>(ReferenceEqualityComparer.Instance);
-        var operationDepths = ImmutableDictionary.CreateBuilder<int, int>();
+        return graph;
+    }
+
+    private PlanSearchCost CostKeptStepGraphs(IReadOnlyList<KeptStepScope> scopes)
+    {
+        var depths = new Dictionary<(int ScopeIndex, IOperationPlanNode Node), int>();
+        var rootOperationDepths = ImmutableDictionary.CreateBuilder<int, int>();
         var operationsPerLevel = new Dictionary<int, int>();
+        var operationCount = 0;
         var maxDepth = 0;
-        foreach (var executionNode in graph.ExecutionNodes.Values)
+        for (var scopeIndex = 0; scopeIndex < scopes.Count; scopeIndex++)
         {
-            switch (executionNode)
+            foreach (var executionNode in scopes[scopeIndex].Graph.ExecutionNodes.Values)
             {
-                case OperationBatchExecutionNode batch:
-                    foreach (var operationMember in batch.Operations)
-                    {
-                        Count(operationMember);
-                    }
-                    break;
+                switch (executionNode)
+                {
+                    case OperationBatchExecutionNode batch:
+                        foreach (var member in batch.Operations)
+                        {
+                            Count(scopeIndex, member);
+                        }
+                        break;
 
-                case ApolloOperationBatchExecutionNode batch:
-                    foreach (var operationMember in batch.Operations)
-                    {
-                        Count(operationMember);
-                    }
-                    break;
+                    case ApolloOperationBatchExecutionNode batch:
+                        foreach (var member in batch.Operations)
+                        {
+                            Count(scopeIndex, member);
+                        }
+                        break;
 
-                case OperationExecutionNode or ApolloOperationExecutionNode or EventStreamExecutionNode:
-                    Count(executionNode);
-                    break;
+                    case OperationExecutionNode or ApolloOperationExecutionNode or EventStreamExecutionNode:
+                        Count(scopeIndex, executionNode);
+                        break;
+                }
             }
         }
 
@@ -85,55 +134,104 @@ public sealed partial class OperationPlanner
 
         return new PlanSearchCost(
             (maxDepth * _options.DepthWeight)
-            + (operationDepths.Count * _options.OperationWeight)
+            + (operationCount * _options.OperationWeight)
             + (excessFanout * _options.ExcessFanoutWeight),
-            operationDepths.ToImmutable());
+            rootOperationDepths.ToImmutable());
 
-        void Count(IOperationPlanNode operationNode)
+        void Count(int scopeIndex, IOperationPlanNode operationNode)
         {
-            var depth = GetDepth(operationNode);
-            operationDepths.Add(operationNode.Id, depth);
+            var depth = GetDepth(scopeIndex, operationNode);
+            if (scopeIndex == 0)
+            {
+                rootOperationDepths.Add(operationNode.Id, depth);
+            }
+
+            operationCount++;
             operationsPerLevel[depth] = operationsPerLevel.GetValueOrDefault(depth) + 1;
             maxDepth = Math.Max(maxDepth, depth);
         }
 
-        int GetDepth(IOperationPlanNode planNode)
+        int GetDepth(int scopeIndex, IOperationPlanNode planNode)
         {
-            if (depths.TryGetValue(planNode, out var depth))
+            var key = (scopeIndex, planNode);
+            if (depths.TryGetValue(key, out var depth))
             {
                 return depth;
             }
 
-            switch (planNode)
+            depth = planNode switch
             {
-                case OperationBatchExecutionNode batch:
-                    depth = GetMaxDepth(batch.Operations);
-                    break;
-                case ApolloOperationBatchExecutionNode batch:
-                    depth = GetMaxDepth(batch.Operations);
-                    break;
-                default:
-                    depth = GetMaxDepth(planNode.Dependencies);
-                    if (planNode is OperationDefinition or OperationExecutionNode
-                        or ApolloOperationExecutionNode or EventStreamExecutionNode)
+                OperationBatchExecutionNode batch => GetMaxDepth(scopeIndex, batch.Operations),
+                ApolloOperationBatchExecutionNode batch => GetMaxDepth(scopeIndex, batch.Operations),
+                _ => GetMaxDepth(scopeIndex, planNode.Dependencies)
+            };
+
+            var parentIndex = scopes[scopeIndex].ParentIndex;
+            if (parentIndex >= 0)
+            {
+                ReadOnlySpan<int> parentDependencies = planNode switch
+                {
+                    OperationDefinition definition => definition.ParentDependencies,
+                    ExecutionNode execution => execution.ParentDependencies,
+                    _ => []
+                };
+
+                foreach (var id in parentDependencies)
+                {
+                    if (FindParentNode(scopes[parentIndex].Graph, id) is { } provider)
                     {
-                        depth++;
+                        depth = Math.Max(depth, GetDepth(parentIndex, provider));
                     }
-                    break;
+                }
             }
 
-            depths.Add(planNode, depth);
+            if (planNode is OperationDefinition or OperationExecutionNode
+                or ApolloOperationExecutionNode or EventStreamExecutionNode)
+            {
+                depth++;
+            }
+
+            depths.Add(key, depth);
             return depth;
         }
 
-        int GetMaxDepth<T>(ReadOnlySpan<T> dependencies) where T : IOperationPlanNode
+        int GetMaxDepth<T>(int scopeIndex, ReadOnlySpan<T> dependencies) where T : IOperationPlanNode
         {
             var depth = 0;
             foreach (var dependency in dependencies)
             {
-                depth = Math.Max(depth, GetDepth(dependency));
+                depth = Math.Max(depth, GetDepth(scopeIndex, dependency));
             }
             return depth;
         }
     }
+
+    private static IOperationPlanNode? FindParentNode(ExecutionPlanBuildContext graph, int id)
+    {
+        if (graph.ExecutionNodes.TryGetValue(id, out var execution))
+        {
+            return execution;
+        }
+
+        foreach (var node in graph.ExecutionNodes.Values)
+        {
+            ReadOnlySpan<OperationDefinition> members = node switch
+            {
+                OperationBatchExecutionNode batch => batch.Operations,
+                ApolloOperationBatchExecutionNode batch => batch.Operations,
+                _ => []
+            };
+            foreach (var member in members)
+            {
+                if (member.Id == id)
+                {
+                    return member;
+                }
+            }
+        }
+
+        return graph.ExecutionNodes.GetValueOrDefault(ResolveRedirectedStepId(id, graph.RedirectedStepIds));
+    }
+
+    private readonly record struct KeptStepScope(ExecutionPlanBuildContext Graph, int ParentIndex);
 }

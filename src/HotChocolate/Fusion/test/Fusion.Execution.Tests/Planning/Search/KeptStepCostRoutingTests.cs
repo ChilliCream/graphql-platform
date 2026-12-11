@@ -91,6 +91,41 @@ public sealed class KeptStepCostRoutingTests(ITestOutputHelper output) : FusionT
     }
 
     [Fact]
+    public void Plan_Should_PriceSiblingDefersAtTheSameLevel_When_TheyShareOnlyTheRootProvider()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: a
+            type Query { user(id: ID!): User @lookup }
+            type User @key(fields: "id") { id: ID! name: String! }
+            """,
+            """
+            # name: b
+            type Query { userById(id: ID!): User @lookup @internal }
+            type User @key(fields: "id") { id: ID! email: String! }
+            """,
+            """
+            # name: c
+            type Query { userById(id: ID!): User @lookup @internal }
+            type User @key(fields: "id") { id: ID! score: Int! }
+            """);
+        const string operation = """
+            { user(id: "1") { name ... @defer(label: "email") { email } ... @defer(label: "score") { score } } }
+            """;
+
+        // act
+        var (plan, cost) = DependencyDepthTests.PlanWithCost(schema, operation, KeptStepCostTests.CreateOptions());
+
+        // assert
+        var root = plan.AllNodes.Single();
+        Assert.Equal(new PlanMeasures(3, 2, 0), PlanMeasures.Measure(plan));
+        Assert.Equal([root.Id, root.Id], plan.IncrementalPlans.Select(scope =>
+            scope.AllNodes.Single().ParentDependencies.ToArray().Single()));
+        Assert.Equal(34.5, cost.PathCost);
+    }
+
+    [Fact]
     public void Plan_Should_NotChargeIncrementalFetch_When_DescriptorIsAbsorbed()
     {
         // arrange
