@@ -36,8 +36,10 @@ internal static class SourceSchemaSettingsReader
             return false;
         }
 
-        var schemaSettings =
-            sourceSchemaSettings.Deserialize(SettingsJsonSerializerContext.Default.SourceSchemaSettings)!;
+        // a batch document has no name of its own and no settings that apply to the source schema.
+        var schemaSettings = BatchSourceSchemaSettings.IsBatch(sourceSchemaSettings.RootElement)
+            ? new SourceSchemaSettings { Name = sourceSchemaName }
+            : sourceSchemaSettings.Deserialize(SettingsJsonSerializerContext.Default.SourceSchemaSettings)!;
         var options = schemaSettings.ToOptions();
 
         options.IsApolloFederationV1 = version is ApolloFederationVersion.Version1;
