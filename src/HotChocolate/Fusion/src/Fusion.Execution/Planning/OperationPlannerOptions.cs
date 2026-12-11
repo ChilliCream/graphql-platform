@@ -39,6 +39,16 @@ public sealed class OperationPlannerOptions
         }
     }
 
+    internal bool DeduplicateStates
+    {
+        get;
+        set
+        {
+            ExpectMutableOptions();
+            field = value;
+        }
+    }
+
     internal bool PruneOnPathCostOnly
     {
         get;
