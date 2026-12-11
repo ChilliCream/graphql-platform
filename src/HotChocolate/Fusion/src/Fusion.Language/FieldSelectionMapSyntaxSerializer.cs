@@ -174,6 +174,76 @@ internal class FieldSelectionMapSyntaxSerializer(SyntaxSerializerOptions options
     }
 
     protected override ISyntaxVisitorAction Enter(
+        LambdaNode node,
+        ISyntaxWriter writer)
+    {
+        writer.Write(node.Parameter.Value);
+        writer.Write(" => ");
+        Visit(node.Body, writer);
+
+        return Skip;
+    }
+
+    protected override ISyntaxVisitorAction Enter(
+        FunctionArgumentListNode node,
+        ISyntaxWriter writer)
+    {
+        writer.Write(LeftSquareBracket);
+
+        if (node.Items.Length > 0)
+        {
+            Visit(node.Items[0], writer);
+
+            for (var i = 1; i < node.Items.Length; i++)
+            {
+                writer.Write(", ");
+                Visit(node.Items[i], writer);
+            }
+        }
+
+        writer.Write(RightSquareBracket);
+
+        return Skip;
+    }
+
+    protected override ISyntaxVisitorAction Enter(
+        FunctionArgumentObjectNode node,
+        ISyntaxWriter writer)
+    {
+        writer.Write(LeftBrace);
+
+        if (node.Fields.Length > 0)
+        {
+            writer.WriteSpace();
+
+            Visit(node.Fields[0], writer);
+
+            for (var i = 1; i < node.Fields.Length; i++)
+            {
+                writer.Write(", ");
+                Visit(node.Fields[i], writer);
+            }
+
+            writer.WriteSpace();
+        }
+
+        writer.Write(RightBrace);
+
+        return Skip;
+    }
+
+    protected override ISyntaxVisitorAction Enter(
+        FunctionArgumentObjectFieldNode node,
+        ISyntaxWriter writer)
+    {
+        writer.Write(node.Name.Value);
+        writer.Write($"{Colon} ");
+        Visit(node.Value, writer);
+
+        return Skip;
+    }
+
+    protected override ISyntaxVisitorAction Enter(
         ObjectValueSelectionNode node,
         ISyntaxWriter writer)
     {

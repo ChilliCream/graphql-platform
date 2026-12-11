@@ -576,6 +576,63 @@ public sealed class FieldSelectionMapSyntaxSerializerTests
     }
 
     [Fact]
+    public void Serialize_Lambda_ReturnsExpectedString()
+    {
+        // arrange
+        var lambda = new LambdaNode(
+            new NameNode("i"),
+            new PathNode(
+                new PathSegmentNode(new NameNode("i"), new PathSegmentNode(new NameNode("a")))));
+
+        // act
+        _serializer.Serialize(lambda, _writer);
+
+        // assert
+        Assert.Equal("i => i.a", _writer.ToString());
+    }
+
+    [Fact]
+    public void Serialize_FunctionArgumentListAndObject_ReturnsExpectedString()
+    {
+        // arrange
+        var path = new PathNode(
+            new NameNode("args"),
+            new PathSegmentNode(new NameNode("x")),
+            null);
+        var node = new FunctionArgumentListNode(
+            [
+                path,
+                new FunctionArgumentObjectNode(
+                    [new FunctionArgumentObjectFieldNode(new NameNode("k"), path)])
+            ]);
+
+        // act
+        _serializerNoIndent.Serialize(node, _writer);
+
+        // assert
+        Assert.Equal("[$args.x, { k: $args.x }]", _writer.ToString());
+    }
+
+    [Theory]
+    [InlineData("items->filter(i => i.status->eq(\"ACTIVE\"))")]
+    [InlineData("total->gt($args.limit)")]
+    [InlineData("orders->filter(o => o.lines->find(l => l.sku->eq(o.primarySku)))")]
+    [InlineData("a->f({ a: $args.x, b: [$args.y, 1] }, [1, ENUM])")]
+    public void Serialize_ParsedLambdaAndExpressionArguments_RoundTrips(string sourceText)
+    {
+        // arrange
+        var node = new FieldSelectionMapParser(sourceText).Parse();
+
+        // act
+        _serializerNoIndent.Serialize(node, _writer);
+        var reparsed = new FieldSelectionMapParser(_writer.ToString()).Parse();
+
+        // assert
+        Assert.Equal(sourceText, _writer.ToString());
+        Assert.Equal(sourceText, reparsed.Print(indented: false));
+    }
+
+    [Fact]
     public void Serialize_LiteralValueSelection_ReturnsExpectedString()
     {
         // arrange

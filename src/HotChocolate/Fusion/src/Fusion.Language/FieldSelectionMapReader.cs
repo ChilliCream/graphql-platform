@@ -135,6 +135,19 @@ internal ref struct FieldSelectionMapReader
             return true;
         }
 
+        if (code is CharConstants.EqualsSign
+            && Position + 1 < _length
+            && _sourceText[Position + 1] is CharConstants.RightAngleBracket)
+        {
+            Start = Position;
+            Position += 2;
+            End = Position;
+            Value = null;
+            TokenKind = TokenKind.FatArrow;
+
+            return true;
+        }
+
         if (code.IsDigitOrMinus())
         {
             ReadNumberToken(code);
@@ -206,6 +219,13 @@ internal ref struct FieldSelectionMapReader
             && _sourceText[position + 1] is CharConstants.RightAngleBracket)
         {
             return TokenKind.Arrow;
+        }
+
+        if (code is CharConstants.EqualsSign
+            && position + 1 < _length
+            && _sourceText[position + 1] is CharConstants.RightAngleBracket)
+        {
+            return TokenKind.FatArrow;
         }
 
         if (code.IsDigitOrMinus())
