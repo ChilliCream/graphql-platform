@@ -90,6 +90,14 @@ internal sealed class MappingPlaceValidator(
                 Visit(projection.ListValueSelection, text, Visit(projection.Path, text, contextType));
                 return null;
 
+            case FunctionCallObjectValueSelectionNode projection:
+                Visit(projection.ObjectValueSelection, text, Visit(projection.Receiver, text, contextType));
+                return null;
+
+            case FunctionCallListValueSelectionNode projection:
+                Visit(projection.ListValueSelection, text, Visit(projection.Receiver, text, contextType));
+                return null;
+
             case PathSegmentNode segment when place is MappingPlace.Is:
                 if (segment.TypeName is { } typeName)
                 {
