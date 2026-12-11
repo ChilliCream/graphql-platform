@@ -732,6 +732,48 @@ public sealed class ApolloMappingParserV04Tests
     }
 
     [Fact]
+    public void Parse_Should_Parse_When_NestingDepthIsAtTheLimit()
+    {
+        // arrange
+        var text = new string('[', 64) + new string(']', 64);
+
+        // act
+        var document = ApolloMappingParser.Parse(text, ConnectVersion.V04);
+
+        // assert
+        Assert.Equal(0, document.Location.Start);
+        Assert.Equal(128, document.Location.End);
+    }
+
+    [Fact]
+    public void Parse_Should_Throw_When_NestingDepthExceedsTheLimit()
+    {
+        // arrange
+        var text = new string('[', 65) + new string(']', 65);
+
+        // act
+        var exception = Assert.Throws<ApolloMappingSyntaxException>(
+            () => ApolloMappingParser.Parse(text, ConnectVersion.V04));
+
+        // assert
+        Assert.Equal("The mapping exceeds the maximum nesting depth of 64.", exception.Message);
+    }
+
+    [Fact]
+    public void Parse_Should_Throw_When_DeeplyNestedMappingWouldOverflowTheStack()
+    {
+        // arrange
+        var text = new string('[', 20000);
+
+        // act
+        var exception = Assert.Throws<ApolloMappingSyntaxException>(
+            () => ApolloMappingParser.Parse(text, ConnectVersion.V04));
+
+        // assert
+        Assert.Equal("The mapping exceeds the maximum nesting depth of 64.", exception.Message);
+    }
+
+    [Fact]
     public void Parse_Should_ThrowNotSupported_When_VersionIsNotV04()
     {
         // act
