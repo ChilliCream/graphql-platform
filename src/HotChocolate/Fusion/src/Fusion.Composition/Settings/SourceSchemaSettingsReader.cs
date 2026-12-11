@@ -55,7 +55,7 @@ internal static class SourceSchemaSettingsReader
     /// </summary>
     private static SourceSchemaSettings ReadBatchSettings(string sourceSchemaName, JsonElement batch)
     {
-        var settings = new JsonObject { ["name"] = sourceSchemaName };
+        var settings = new JsonObject { [BatchSourceSchemaSettings.NamePropertyName] = sourceSchemaName };
 
         foreach (var property in batch.EnumerateObject())
         {
