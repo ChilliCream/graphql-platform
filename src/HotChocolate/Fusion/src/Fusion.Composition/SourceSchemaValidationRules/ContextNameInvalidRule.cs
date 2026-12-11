@@ -50,7 +50,7 @@ internal sealed class ContextNameInvalidRule : IEventHandler<TypeEvent>
         }
     }
 
-    private static bool IsReservedName(string name)
+    internal static bool IsReservedName(string name)
         => name is "args" or "context" or "response";
 
     private static bool IsValidName(string name)

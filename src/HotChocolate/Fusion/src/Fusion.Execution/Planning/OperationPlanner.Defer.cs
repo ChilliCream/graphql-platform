@@ -581,7 +581,7 @@ public sealed partial class OperationPlanner
             {
                 // The enclosing scope already serves a requirement that only reads imported contexts.
                 if (GetImportedContextRoots(descriptor, requirement).Count > 0
-                    && !ReadsEntityData(requirement.Map))
+                    && ValueSelectionToSelectionSetRewriter.Rewrite([requirement.Map]).Selections.Count == 0)
                 {
                     continue;
                 }

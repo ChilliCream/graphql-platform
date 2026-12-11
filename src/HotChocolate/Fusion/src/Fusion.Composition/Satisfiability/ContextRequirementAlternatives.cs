@@ -1,4 +1,5 @@
 using HotChocolate.Fusion.Language;
+using HotChocolate.Fusion.SourceSchemaValidationRules;
 using SelectionMapPathNode = HotChocolate.Fusion.Language.PathNode;
 
 namespace HotChocolate.Fusion.Satisfiability;
@@ -58,6 +59,7 @@ internal static class ContextRequirementAlternatives
         string schemaName)
     {
         if (path.ContextName is not { } contextName
+            || ContextNameInvalidRule.IsReservedName(contextName.Value)
             || path.TypeName is not { } typeName
             || !contextScopes.TryGetValue(scope, schemaName, contextName.Value, out var value))
         {
