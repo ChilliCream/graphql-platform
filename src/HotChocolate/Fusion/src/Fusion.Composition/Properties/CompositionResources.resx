@@ -51,6 +51,30 @@
   <data name="ContextMutableDirectiveDefinition_Description" xml:space="preserve">
     <value>The @context directive declares that the values of a type set a named context.</value>
   </data>
+  <data name="FromEnvironmentVariableMutableDirectiveDefinition_Argument_Name_Description" xml:space="preserve">
+    <value>The name of the environment variable.</value>
+  </data>
+  <data name="FromEnvironmentVariableMutableDirectiveDefinition_Description" xml:space="preserve">
+    <value>The @fromEnvironmentVariable directive binds a router context field to an environment variable.</value>
+  </data>
+  <data name="FromHttpContextMutableDirectiveDefinition_Description" xml:space="preserve">
+    <value>The @fromHttpContext directive binds a router context field to the context of the incoming HTTP request.</value>
+  </data>
+  <data name="FromRouterContextMutableDirectiveDefinition_Argument_Path_Description" xml:space="preserve">
+    <value>The path of the router context value, starting with '$'.</value>
+  </data>
+  <data name="FromRouterContextMutableDirectiveDefinition_Description" xml:space="preserve">
+    <value>The @fromRouterContext directive binds a router context field to another value of the router context.</value>
+  </data>
+  <data name="FromSettingsMutableDirectiveDefinition_Argument_Path_Description" xml:space="preserve">
+    <value>The path of the settings value, starting with '$'.</value>
+  </data>
+  <data name="FromSettingsMutableDirectiveDefinition_Description" xml:space="preserve">
+    <value>The @fromSettings directive binds a router context field to a value of the settings.</value>
+  </data>
+  <data name="RouterContextMutableDirectiveDefinition_Description" xml:space="preserve">
+    <value>The @routerContext directive marks an input object type as part of the router context.</value>
+  </data>
   <data name="CostDirective_WeightArgument_Invalid" xml:space="preserve">
     <value>The @cost directive must have a 'weight' argument of type String.</value>
   </data>
@@ -65,6 +89,9 @@
   </data>
   <data name="ErrorHelper_PreMergeValidationFailed" xml:space="preserve">
     <value>Pre-merge validation failed.</value>
+  </data>
+  <data name="ErrorHelper_RouterContextCompositionFailed" xml:space="preserve">
+    <value>Router context composition failed.</value>
   </data>
   <data name="ErrorHelper_SatisfiabilityValidationFailed" xml:space="preserve">
     <value>Satisfiability validation failed.</value>
@@ -392,6 +419,9 @@
   </data>
   <data name="LogEntryHelper_ContextNameInvalid" xml:space="preserve">
     <value>The @context directive on type '{0}' in schema '{1}' has the invalid name '{2}'. A context name must start with a letter and contain only letters and digits.</value>
+  </data>
+  <data name="LogEntryHelper_ContextNameReserved" xml:space="preserve">
+    <value>The @context directive on type '{0}' in schema '{1}' has the reserved name '{2}'. The names 'args', 'context' and 'response' are reserved.</value>
   </data>
   <data name="LogEntryHelper_ContextOnInterfaceObject" xml:space="preserve">
     <value>The type '{0}' in schema '{1}' is annotated with @interfaceObject and must not be annotated with @context.</value>
@@ -857,5 +887,20 @@
   </data>
   <data name="LogEntryHelper_InputWithMissingOneOf" xml:space="preserve">
     <value>The input type '{0}' in schema '{1}' must be annotated with the '@oneOf` directive, since the same type has been annotated with it in schema '{2}'.</value>
+  </data>
+  <data name="LogEntryHelper_RouterContextFieldDeclaredTwice" xml:space="preserve">
+    <value>The router context field '{0}' is declared by '{1}' and '{2}'.</value>
+  </data>
+  <data name="LogEntryHelper_RouterContextFieldMultipleBindings" xml:space="preserve">
+    <value>The router context field '{0}' has more than one binding directive ({1}). A field can have at most one binding directive.</value>
+  </data>
+  <data name="LogEntryHelper_RouterContextFieldUnbound" xml:space="preserve">
+    <value>The router context field '{0}' has no binding directive. Only a field of a nested @routerContext type can omit it.</value>
+  </data>
+  <data name="LogEntryHelper_RouterContextInvalidGraphQL" xml:space="preserve">
+    <value>The router context definitions contain invalid GraphQL: {0}</value>
+  </data>
+  <data name="LogEntryHelper_RouterContextPathInvalid" xml:space="preserve">
+    <value>The path '{0}' of the @{1} directive on the router context field '{2}' is invalid. A path is '$' followed by '.name' segments, where a segment can be quoted, and must not contain functions, wildcards or indexes.</value>
   </data>
 </root>
