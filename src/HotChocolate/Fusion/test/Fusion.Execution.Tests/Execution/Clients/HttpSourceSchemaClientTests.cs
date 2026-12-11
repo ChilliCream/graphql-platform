@@ -380,7 +380,7 @@ public sealed class HttpSourceSchemaClientTests : SourceSchemaClientTestBase
     }
 
     [Fact]
-    public async Task SubscribeAsync_Should_YieldEvents_When_ResponseIsEventStream()
+    public async Task DisposeAsync_Should_DisposeResponse_When_SubscriptionWasRead()
     {
         // arrange
         await using var fixture = await SourceSchemaClientTestFixture.CreateAsync();
@@ -398,25 +398,21 @@ public sealed class HttpSourceSchemaClientTests : SourceSchemaClientTestBase
 
 
             """);
-        var events = new List<string>();
-
-        // act
-#pragma warning disable CS0618 // Type or member is obsolete
-        await foreach (var result in client.SubscribeAsync(
+        var subscription = await client.StartSubscriptionAsync(
             context,
             request,
+            TestContext.Current.CancellationToken);
+
+        await foreach (var result in subscription.ReadEventsAsync(
             TestContext.Current.CancellationToken))
-#pragma warning restore CS0618 // Type or member is obsolete
         {
-            events.Add(result.Data.GetRawText());
             result.Dispose();
         }
 
+        // act
+        await subscription.DisposeAsync();
+
         // assert
-        events.MatchInlineSnapshots(
-        [
-            """{"field":"a"}"""
-        ]);
         Assert.True(content.IsDisposed);
     }
 

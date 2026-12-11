@@ -1,4 +1,3 @@
-#pragma warning disable CS0618 // Type or member is obsolete
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -21,7 +20,7 @@ public sealed class NatsEventStreamBrokerTests
     }
 
     [Fact]
-    public async Task Subscribe_Should_DeliverPublishedMessage_When_SingleSubjectRoundTrips()
+    public async Task ReadEventsAsync_Should_DeliverPublishedMessage_When_SingleSubjectRoundTrips()
     {
         // arrange
         var subject = CreateSubject();
@@ -38,11 +37,14 @@ public sealed class NatsEventStreamBrokerTests
         await using var broker = factory.Create(null);
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
 
-        await using var enumerator = broker
-            .SubscribeAsync(EmptySubscriptionFieldContext.Instance, [subject], cursor: null, cts.Token)
+        await using var subscription = await broker.StartSubscriptionAsync(
+            EmptySubscriptionFieldContext.Instance,
+            [subject],
+            cursor: null,
+            cts.Token);
+        await using var enumerator = subscription
+            .ReadEventsAsync(cts.Token)
             .GetAsyncEnumerator(cts.Token);
-        var next = enumerator.MoveNextAsync().AsTask();
-        await Task.Delay(250, cts.Token);
 
         // act
         await using var pubConn = new NatsConnection(
@@ -50,14 +52,14 @@ public sealed class NatsEventStreamBrokerTests
         await pubConn.PublishAsync(subject, """{"id":1}"""u8.ToArray(), cancellationToken: cts.Token);
 
         // assert
-        Assert.True(await next);
+        Assert.True(await enumerator.MoveNextAsync());
         using var message = enumerator.Current;
         Assert.Equal("""{"id":1}""", Encoding.UTF8.GetString(message.Body));
         Assert.Equal(0, message.Cursor.Length);
     }
 
     [Fact]
-    public async Task Subscribe_Should_FanInPublishedMessages_When_MultipleSubjectsRoundTrip()
+    public async Task ReadEventsAsync_Should_FanInPublishedMessages_When_MultipleSubjectsRoundTrip()
     {
         // arrange
         var subjectA = CreateSubject();
@@ -80,11 +82,14 @@ public sealed class NatsEventStreamBrokerTests
         await using var broker = factory.Create(null);
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
 
-        await using var enumerator = broker
-            .SubscribeAsync(EmptySubscriptionFieldContext.Instance, [subjectA, subjectB], cursor: null, cts.Token)
+        await using var subscription = await broker.StartSubscriptionAsync(
+            EmptySubscriptionFieldContext.Instance,
+            [subjectA, subjectB],
+            cursor: null,
+            cts.Token);
+        await using var enumerator = subscription
+            .ReadEventsAsync(cts.Token)
             .GetAsyncEnumerator(cts.Token);
-        var first = enumerator.MoveNextAsync().AsTask();
-        await Task.Delay(250, cts.Token);
 
         // act
         await using var pubConn = new NatsConnection(
@@ -95,7 +100,7 @@ public sealed class NatsEventStreamBrokerTests
         // assert
         var bodies = new List<string>();
 
-        Assert.True(await first);
+        Assert.True(await enumerator.MoveNextAsync());
         using (var firstMessage = enumerator.Current)
         {
             bodies.Add(Encoding.UTF8.GetString(firstMessage.Body));
@@ -112,7 +117,7 @@ public sealed class NatsEventStreamBrokerTests
     }
 
     [Fact]
-    public async Task Subscribe_Should_Throw_When_CoreNatsReceivesCursor()
+    public async Task StartSubscriptionAsync_Should_Throw_When_CoreNatsReceivesCursor()
     {
         // arrange
         var subject = CreateSubject();
@@ -125,8 +130,8 @@ public sealed class NatsEventStreamBrokerTests
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
 
         // act
-        var exception = Assert.Throws<InvalidEventMessageCursorException>(() =>
-            broker.SubscribeAsync(
+        var exception = await Assert.ThrowsAsync<InvalidEventMessageCursorException>(
+            async () => await broker.StartSubscriptionAsync(
                 EmptySubscriptionFieldContext.Instance,
                 [subject],
                 cursor: "MQ==",
@@ -137,7 +142,7 @@ public sealed class NatsEventStreamBrokerTests
     }
 
     [Fact]
-    public async Task Subscribe_Should_Throw_When_CoreNatsSubjectContainsSpace()
+    public async Task StartSubscriptionAsync_Should_Throw_When_CoreNatsSubjectContainsSpace()
     {
         // arrange
         var subject = CreateSubject() + " x";
@@ -148,17 +153,14 @@ public sealed class NatsEventStreamBrokerTests
         var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
         await using var broker = factory.Create(null);
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        await using var enumerator = broker
-            .SubscribeAsync(
-                EmptySubscriptionFieldContext.Instance,
-                [subject],
-                cursor: null,
-                cts.Token)
-            .GetAsyncEnumerator(cts.Token);
 
         // act
         var exception = await Assert.ThrowsAsync<NatsException>(
-            async () => await enumerator.MoveNextAsync());
+            async () => await broker.StartSubscriptionAsync(
+                EmptySubscriptionFieldContext.Instance,
+                [subject],
+                cursor: null,
+                cts.Token));
 
         // assert
         Assert.Equal("Subject is invalid.", exception.Message);
@@ -188,7 +190,7 @@ public sealed class NatsEventStreamBrokerTests
     }
 
     [Fact]
-    public async Task Subscribe_Should_ThrowFixedCursorError_When_JetStreamCursorIsInvalid()
+    public async Task StartSubscriptionAsync_Should_ThrowFixedCursorError_When_JetStreamCursorIsInvalid()
     {
         // arrange
         var subject = CreateSubject();
@@ -208,8 +210,8 @@ public sealed class NatsEventStreamBrokerTests
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
 
         // act
-        var exception = Assert.Throws<InvalidEventMessageCursorException>(() =>
-            broker.SubscribeAsync(
+        var exception = await Assert.ThrowsAsync<InvalidEventMessageCursorException>(
+            async () => await broker.StartSubscriptionAsync(
                 EmptySubscriptionFieldContext.Instance,
                 [subject],
                 cursor: "not-base64",
@@ -220,7 +222,7 @@ public sealed class NatsEventStreamBrokerTests
     }
 
     [Fact]
-    public async Task Subscribe_Should_ResumeFromCursor_When_JetStreamCursorProvided()
+    public async Task ReadEventsAsync_Should_ResumeFromCursor_When_JetStreamCursorProvided()
     {
         // arrange
         var subjectA = CreateSubject();
@@ -248,26 +250,21 @@ public sealed class NatsEventStreamBrokerTests
         // phase 1: subscribe fresh, read the first event and capture its cursor.
         await using (var broker = factory.Create(null))
         {
-            await using var enumerator = broker
-                .SubscribeAsync(
-                    EmptySubscriptionFieldContext.Instance,
-                    [subjectA, subjectB],
-                    cursor: null,
-                    cts.Token)
-                .GetAsyncEnumerator(cts.Token);
-            var first = enumerator.MoveNextAsync().AsTask();
-            await WaitForConsumerAsync(
-                _natsResource.NatsConnectionString,
-                stream.Name,
-                expectedCount: 1,
+            await using var subscription = await broker.StartSubscriptionAsync(
+                EmptySubscriptionFieldContext.Instance,
+                [subjectA, subjectB],
+                cursor: null,
                 cts.Token);
+            await using var enumerator = subscription
+                .ReadEventsAsync(cts.Token)
+                .GetAsyncEnumerator(cts.Token);
             await PublishJetStreamAsync(
                 _natsResource.NatsConnectionString,
                 subjectA,
                 """{"id":1}"""u8.ToArray(),
                 cts.Token);
 
-            Assert.True(await first);
+            Assert.True(await enumerator.MoveNextAsync());
             using var firstMessage = enumerator.Current;
             Assert.Equal("""{"id":1}""", Encoding.UTF8.GetString(firstMessage.Body));
             capturedCursor = Encoding.UTF8.GetString(firstMessage.Cursor);
@@ -283,12 +280,13 @@ public sealed class NatsEventStreamBrokerTests
         // phase 2: resume from the captured cursor and recover the missed gap event.
         await using (var broker = factory.Create(null))
         {
-            await using var enumerator = broker
-                .SubscribeAsync(
-                    EmptySubscriptionFieldContext.Instance,
-                    [subjectA, subjectB],
-                    cursor: capturedCursor,
-                    cts.Token)
+            await using var subscription = await broker.StartSubscriptionAsync(
+                EmptySubscriptionFieldContext.Instance,
+                [subjectA, subjectB],
+                cursor: capturedCursor,
+                cts.Token);
+            await using var enumerator = subscription
+                .ReadEventsAsync(cts.Token)
                 .GetAsyncEnumerator(cts.Token);
 
             // assert
@@ -299,7 +297,7 @@ public sealed class NatsEventStreamBrokerTests
     }
 
     [Fact]
-    public async Task Subscribe_Should_OnlyDeliverNewEvents_When_FreshJetStreamSubscribe()
+    public async Task ReadEventsAsync_Should_OnlyDeliverNewEvents_When_FreshJetStreamSubscribe()
     {
         // arrange
         var subject = CreateSubject();
@@ -328,19 +326,14 @@ public sealed class NatsEventStreamBrokerTests
         await using var broker = factory.Create(null);
 
         // act
-        await using var enumerator = broker
-            .SubscribeAsync(
-                EmptySubscriptionFieldContext.Instance,
-                [subject],
-                cursor: null,
-                cts.Token)
-            .GetAsyncEnumerator(cts.Token);
-        var next = enumerator.MoveNextAsync().AsTask();
-        await WaitForConsumerAsync(
-            _natsResource.NatsConnectionString,
-            stream.Name,
-            expectedCount: 1,
+        await using var subscription = await broker.StartSubscriptionAsync(
+            EmptySubscriptionFieldContext.Instance,
+            [subject],
+            cursor: null,
             cts.Token);
+        await using var enumerator = subscription
+            .ReadEventsAsync(cts.Token)
+            .GetAsyncEnumerator(cts.Token);
         await PublishJetStreamAsync(
             _natsResource.NatsConnectionString,
             subject,
@@ -349,13 +342,13 @@ public sealed class NatsEventStreamBrokerTests
 
         // assert
         // the fresh subscription skips the retained history and only sees the new event.
-        Assert.True(await next);
+        Assert.True(await enumerator.MoveNextAsync());
         using var message = enumerator.Current;
         Assert.Equal("""{"id":2}""", Encoding.UTF8.GetString(message.Body));
     }
 
     [Fact]
-    public async Task Subscribe_Should_FanOutToAllSubscribers_When_MultipleConcurrentJetStreamSubscriptions()
+    public async Task ReadEventsAsync_Should_FanOutToAllSubscribers_When_MultipleConcurrentJetStreamSubscriptions()
     {
         // arrange
         var subject = CreateSubject();
@@ -376,27 +369,22 @@ public sealed class NatsEventStreamBrokerTests
         await using var brokerA = factory.Create(null);
         await using var brokerB = factory.Create(null);
 
-        await using var enumeratorA = brokerA
-            .SubscribeAsync(
-                EmptySubscriptionFieldContext.Instance,
-                [subject],
-                cursor: null,
-                cts.Token)
-            .GetAsyncEnumerator(cts.Token);
-        await using var enumeratorB = brokerB
-            .SubscribeAsync(
-                EmptySubscriptionFieldContext.Instance,
-                [subject],
-                cursor: null,
-                cts.Token)
-            .GetAsyncEnumerator(cts.Token);
-        var firstA = enumeratorA.MoveNextAsync().AsTask();
-        var firstB = enumeratorB.MoveNextAsync().AsTask();
-        await WaitForConsumerAsync(
-            _natsResource.NatsConnectionString,
-            stream.Name,
-            expectedCount: 2,
+        await using var subscriptionA = await brokerA.StartSubscriptionAsync(
+            EmptySubscriptionFieldContext.Instance,
+            [subject],
+            cursor: null,
             cts.Token);
+        await using var subscriptionB = await brokerB.StartSubscriptionAsync(
+            EmptySubscriptionFieldContext.Instance,
+            [subject],
+            cursor: null,
+            cts.Token);
+        await using var enumeratorA = subscriptionA
+            .ReadEventsAsync(cts.Token)
+            .GetAsyncEnumerator(cts.Token);
+        await using var enumeratorB = subscriptionB
+            .ReadEventsAsync(cts.Token)
+            .GetAsyncEnumerator(cts.Token);
 
         // act
         await PublishJetStreamAsync(
@@ -412,20 +400,19 @@ public sealed class NatsEventStreamBrokerTests
 
         // assert
         // both concurrent subscriptions receive the full event stream, not a load-balanced share.
-        var bodiesA = await ReadTwoBodiesAsync(enumeratorA, firstA);
-        var bodiesB = await ReadTwoBodiesAsync(enumeratorB, firstB);
+        var bodiesA = await ReadTwoBodiesAsync(enumeratorA);
+        var bodiesB = await ReadTwoBodiesAsync(enumeratorB);
 
         Assert.Equal(["""{"id":1}""", """{"id":2}"""], bodiesA);
         Assert.Equal(["""{"id":1}""", """{"id":2}"""], bodiesB);
     }
 
     private static async Task<List<string>> ReadTwoBodiesAsync(
-        IAsyncEnumerator<EventMessage> enumerator,
-        Task<bool> first)
+        IAsyncEnumerator<EventMessage> enumerator)
     {
         var bodies = new List<string>();
 
-        Assert.True(await first);
+        Assert.True(await enumerator.MoveNextAsync());
         using (var firstMessage = enumerator.Current)
         {
             bodies.Add(Encoding.UTF8.GetString(firstMessage.Body));
@@ -454,11 +441,15 @@ public sealed class NatsEventStreamBrokerTests
 
         await using (var broker = factory.Create(null))
         {
-            await using var enumerator = broker
-                .SubscribeAsync(EmptySubscriptionFieldContext.Instance, [subject], cursor: null, cts.Token)
+            await using var subscription = await broker.StartSubscriptionAsync(
+                EmptySubscriptionFieldContext.Instance,
+                [subject],
+                cursor: null,
+                cts.Token);
+            await using var enumerator = subscription
+                .ReadEventsAsync(cts.Token)
                 .GetAsyncEnumerator(cts.Token);
             var pending = enumerator.MoveNextAsync().AsTask();
-            await Task.Delay(250, cts.Token);
 
             await broker.DisposeAsync();
 
@@ -471,17 +462,20 @@ public sealed class NatsEventStreamBrokerTests
 
         await using (var broker = factory.Create(null))
         {
-            await using var enumerator = broker
-                .SubscribeAsync(EmptySubscriptionFieldContext.Instance, [subject], cursor: null, cts.Token)
+            await using var subscription = await broker.StartSubscriptionAsync(
+                EmptySubscriptionFieldContext.Instance,
+                [subject],
+                cursor: null,
+                cts.Token);
+            await using var enumerator = subscription
+                .ReadEventsAsync(cts.Token)
                 .GetAsyncEnumerator(cts.Token);
-            var next = enumerator.MoveNextAsync().AsTask();
-            await Task.Delay(250, cts.Token);
 
             await using var pubConn = new NatsConnection(
                 new NatsOpts { Url = _natsResource.NatsConnectionString });
             await pubConn.PublishAsync(subject, """{"id":4}"""u8.ToArray(), cancellationToken: cts.Token);
 
-            Assert.True(await next);
+            Assert.True(await enumerator.MoveNextAsync());
             using var message = enumerator.Current;
             Assert.Equal("""{"id":4}""", Encoding.UTF8.GetString(message.Body));
         }
@@ -757,34 +751,6 @@ public sealed class NatsEventStreamBrokerTests
         await using var connection = new NatsConnection(new NatsOpts { Url = url });
         var js = new NatsJSContext(connection);
         await js.PublishAsync(subject, body, cancellationToken: cancellationToken);
-    }
-
-    // A fresh JetStream subscription uses DeliverPolicy.New, so it only observes events published
-    // after its ephemeral consumer exists on the server. Waiting until the stream reports the
-    // expected consumer count makes "subscribe then publish" deterministic instead of racing a
-    // fixed delay. The consumer name is server-generated, so we poll by count, not by name.
-    private static async Task WaitForConsumerAsync(
-        string url,
-        string stream,
-        int expectedCount,
-        CancellationToken cancellationToken)
-    {
-        await using var connection = new NatsConnection(new NatsOpts { Url = url });
-        var js = new NatsJSContext(connection);
-
-        while (true)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            var info = await js.GetStreamAsync(stream, cancellationToken: cancellationToken);
-
-            if (info.Info.State.ConsumerCount >= expectedCount)
-            {
-                return;
-            }
-
-            await Task.Delay(25, cancellationToken);
-        }
     }
 
     private static string CreateSubject()

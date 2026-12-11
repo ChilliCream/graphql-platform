@@ -1,4 +1,3 @@
-#pragma warning disable CS0618 // Type or member is obsolete
 using System.Net;
 using System.Text;
 using System.Threading.Channels;
@@ -16,82 +15,7 @@ public sealed class AmazonSqsEventStreamBrokerTests(AmazonSqsFixture fixture)
     : IClassFixture<AmazonSqsFixture>
 {
     [Fact]
-    public async Task Subscribe_Should_DeliverPublishedEvent_When_SqsBrokerPublishes()
-    {
-        // arrange
-        var topic = CreateTopic();
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-        var topicArn = await fixture.CreateTopicAsync(topic, cts.Token);
-        var queues = Channel.CreateUnbounded<string>();
-        var services = CreateServices(
-            queues,
-            new Dictionary<string, string> { [topic] = topicArn },
-            throwOnChannel: true);
-        await using var provider = services.BuildServiceProvider();
-        var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
-        await using var broker = factory.Create("sqs");
-
-        await using var enumerator = broker
-            .SubscribeAsync(
-                EmptySubscriptionFieldContext.Instance,
-                [topic],
-                cursor: null,
-                cts.Token)
-            .GetAsyncEnumerator(cts.Token);
-        var next = enumerator.MoveNextAsync().AsTask();
-        await queues.Reader.ReadAsync(cts.Token);
-
-        // act
-        await fixture.PublishToTopicAsync(topicArn, """{"id":1}""", cts.Token);
-
-        // assert
-        Assert.True(await next);
-        using var message = enumerator.Current;
-        Assert.Equal("""{"id":1}""", Encoding.UTF8.GetString(message.Body));
-        Assert.Equal(0, message.Cursor.Length);
-    }
-
-    [Fact]
-    public async Task Subscribe_Should_MergeAllQueuesIntoOneStream_When_MultipleTopicsSubscribed()
-    {
-        // arrange
-        var topicA = CreateTopic();
-        var topicB = CreateTopic();
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-        var topicArnA = await fixture.CreateTopicAsync(topicA, cts.Token);
-        var topicArnB = await fixture.CreateTopicAsync(topicB, cts.Token);
-        var queues = Channel.CreateUnbounded<string>();
-        var services = CreateServices(
-            queues,
-            new Dictionary<string, string>
-            {
-                [topicA] = topicArnA,
-                [topicB] = topicArnB
-            });
-        await using var provider = services.BuildServiceProvider();
-        var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
-        await using var broker = factory.Create("sqs");
-
-        await using var enumerator = broker
-            .SubscribeAsync(
-                EmptySubscriptionFieldContext.Instance,
-                [topicA, topicB],
-                cursor: null,
-                cts.Token)
-            .GetAsyncEnumerator(cts.Token);
-        var events = ReadBodiesAsync(enumerator, count: 2);
-        await ReadQueueUrlsAsync(queues.Reader, count: 2, cts.Token);
-
-        // act
-        await fixture.PublishToTopicAsync(topicArnA, """{"id":1}""", cts.Token);
-        await fixture.PublishToTopicAsync(topicArnB, """{"id":2}""", cts.Token);
-
-        // assert
-        Assert.Equal(["""{"id":1}""", """{"id":2}"""], (await events).Order());
-    }
-
-    [Fact]
-    public async Task Subscribe_Should_DeliverEveryEventToEachSubscriber_When_TwoConcurrentSubscribers()
+    public async Task ReadEventsAsync_Should_DeliverEveryEventToEachSubscriber_When_TwoConcurrentSubscribers()
     {
         // arrange
         var topic = CreateTopic();
@@ -104,38 +28,45 @@ public sealed class AmazonSqsEventStreamBrokerTests(AmazonSqsFixture fixture)
         await using var brokerA = factory.Create("sqs");
         await using var brokerB = factory.Create("sqs");
 
-        await using var enumeratorA = brokerA
-            .SubscribeAsync(
-                EmptySubscriptionFieldContext.Instance,
-                [topic],
-                cursor: null,
-                cts.Token)
+        await using var subscriptionA = await brokerA.StartSubscriptionAsync(
+            EmptySubscriptionFieldContext.Instance,
+            [topic],
+            cursor: null,
+            cts.Token);
+        await using var subscriptionB = await brokerB.StartSubscriptionAsync(
+            EmptySubscriptionFieldContext.Instance,
+            [topic],
+            cursor: null,
+            cts.Token);
+        await using var enumeratorA = subscriptionA
+            .ReadEventsAsync(cts.Token)
             .GetAsyncEnumerator(cts.Token);
-        await using var enumeratorB = brokerB
-            .SubscribeAsync(
-                EmptySubscriptionFieldContext.Instance,
-                [topic],
-                cursor: null,
-                cts.Token)
+        await using var enumeratorB = subscriptionB
+            .ReadEventsAsync(cts.Token)
             .GetAsyncEnumerator(cts.Token);
-        var nextA = enumeratorA.MoveNextAsync().AsTask();
-        var nextB = enumeratorB.MoveNextAsync().AsTask();
-        await ReadQueueUrlsAsync(queues.Reader, count: 2, cts.Token);
 
         // act
         await fixture.PublishToTopicAsync(topicArn, """{"id":1}""", cts.Token);
 
         // assert
-        Assert.True(await nextA);
+        var hasMessageA = await enumeratorA
+            .MoveNextAsync()
+            .AsTask()
+            .WaitAsync(TimeSpan.FromSeconds(30), cts.Token);
+        Assert.True(hasMessageA);
         using var messageA = enumeratorA.Current;
-        Assert.True(await nextB);
+        var hasMessageB = await enumeratorB
+            .MoveNextAsync()
+            .AsTask()
+            .WaitAsync(TimeSpan.FromSeconds(30), cts.Token);
+        Assert.True(hasMessageB);
         using var messageB = enumeratorB.Current;
         Assert.Equal("""{"id":1}""", Encoding.UTF8.GetString(messageA.Body));
         Assert.Equal("""{"id":1}""", Encoding.UTF8.GetString(messageB.Body));
     }
 
     [Fact]
-    public async Task Subscribe_Should_ThrowInvalidCursor_When_CursorSupplied()
+    public async Task StartSubscriptionAsync_Should_ThrowInvalidCursor_When_CursorSupplied()
     {
         // arrange
         var topic = CreateTopic();
@@ -146,8 +77,8 @@ public sealed class AmazonSqsEventStreamBrokerTests(AmazonSqsFixture fixture)
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
 
         // act
-        var exception = Assert.Throws<InvalidEventMessageCursorException>(() =>
-            broker.SubscribeAsync(
+        var exception = await Assert.ThrowsAsync<InvalidEventMessageCursorException>(
+            async () => await broker.StartSubscriptionAsync(
                 EmptySubscriptionFieldContext.Instance,
                 [topic],
                 cursor: "anything",
@@ -158,7 +89,7 @@ public sealed class AmazonSqsEventStreamBrokerTests(AmazonSqsFixture fixture)
     }
 
     [Fact]
-    public async Task Subscribe_Should_CloseConsumerCleanly_When_CancellationRequested()
+    public async Task ReadEventsAsync_Should_CloseConsumerCleanly_When_CancellationRequested()
     {
         // arrange
         var topic = CreateTopic();
@@ -169,12 +100,13 @@ public sealed class AmazonSqsEventStreamBrokerTests(AmazonSqsFixture fixture)
         var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
         await using var broker = factory.Create("sqs");
 
-        await using var enumerator = broker
-            .SubscribeAsync(
-                EmptySubscriptionFieldContext.Instance,
-                [topic],
-                cursor: null,
-                cts.Token)
+        await using var subscription = await broker.StartSubscriptionAsync(
+            EmptySubscriptionFieldContext.Instance,
+            [topic],
+            cursor: null,
+            cts.Token);
+        await using var enumerator = subscription
+            .ReadEventsAsync(cts.Token)
             .GetAsyncEnumerator(cts.Token);
         var pending = enumerator.MoveNextAsync().AsTask();
         var queueUrl = await queues.Reader.ReadAsync(cts.Token);
@@ -185,8 +117,8 @@ public sealed class AmazonSqsEventStreamBrokerTests(AmazonSqsFixture fixture)
 
         // assert
         Assert.False(await pending);
-        Assert.Throws<ObjectDisposedException>(() =>
-            broker.SubscribeAsync(
+        await Assert.ThrowsAsync<ObjectDisposedException>(
+            async () => await broker.StartSubscriptionAsync(
                 EmptySubscriptionFieldContext.Instance,
                 [topic],
                 cursor: null,
@@ -227,12 +159,13 @@ public sealed class AmazonSqsEventStreamBrokerTests(AmazonSqsFixture fixture)
         var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
         await using var broker = factory.Create("sqs");
 
-        await using var enumerator = broker
-            .SubscribeAsync(
-                EmptySubscriptionFieldContext.Instance,
-                [topic],
-                cursor: null,
-                cts.Token)
+        await using var subscription = await broker.StartSubscriptionAsync(
+            EmptySubscriptionFieldContext.Instance,
+            [topic],
+            cursor: null,
+            cts.Token);
+        await using var enumerator = subscription
+            .ReadEventsAsync(cts.Token)
             .GetAsyncEnumerator(cts.Token);
         var pending = enumerator.MoveNextAsync().AsTask();
         await queues.Reader.ReadAsync(cts.Token);
@@ -877,21 +810,6 @@ public sealed class AmazonSqsEventStreamBrokerTests(AmazonSqsFixture fixture)
                 };
             });
         return services;
-    }
-
-    private static async Task<string[]> ReadQueueUrlsAsync(
-        ChannelReader<string> queueUrls,
-        int count,
-        CancellationToken cancellationToken)
-    {
-        var result = new string[count];
-
-        for (var i = 0; i < count; i++)
-        {
-            result[i] = await queueUrls.ReadAsync(cancellationToken);
-        }
-
-        return result;
     }
 
     private static async Task<string[]> ReadBodiesAsync(IAsyncEnumerator<EventMessage> enumerator, int count)

@@ -14,24 +14,26 @@ internal sealed class RedisEventStreamBroker(RedisEventStreamOptions options)
     private bool _ownsMultiplexer;
     private bool _disposed;
 
-    public IAsyncEnumerable<EventMessage> SubscribeAsync(
-        ISubscriptionFieldContext context,
-        string[] topics,
-        string? cursor,
-        CancellationToken cancellationToken)
-    {
-        ValidateRequest(context, topics, cursor);
-
-        return ReadSubscriptionAsync(topics, cancellationToken);
-    }
-
     public ValueTask<IEventStreamSubscription> StartSubscriptionAsync(
         ISubscriptionFieldContext context,
         string[] topics,
         string? cursor,
         CancellationToken cancellationToken)
     {
-        ValidateRequest(context, topics, cursor);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(topics);
+        ArgumentOutOfRangeException.ThrowIfZero(topics.Length);
+
+        for (var i = 0; i < topics.Length; i++)
+        {
+            ArgumentException.ThrowIfNullOrEmpty(topics[i]);
+        }
+
+        if (!string.IsNullOrEmpty(cursor))
+        {
+            throw new InvalidEventMessageCursorException();
+        }
 
         return StartAsync(topics, cancellationToken);
     }
@@ -80,21 +82,6 @@ internal sealed class RedisEventStreamBroker(RedisEventStreamOptions options)
         }
     }
 
-    private async IAsyncEnumerable<EventMessage> ReadSubscriptionAsync(
-        string[] topics,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
-    {
-        await using var subscription = await StartAsync(topics, cancellationToken)
-            .ConfigureAwait(false);
-
-        await foreach (var message in subscription
-            .ReadEventsAsync(cancellationToken)
-            .ConfigureAwait(false))
-        {
-            yield return message;
-        }
-    }
-
     private async ValueTask<IEventStreamSubscription> StartAsync(
         string[] topics,
         CancellationToken cancellationToken)
@@ -139,27 +126,6 @@ internal sealed class RedisEventStreamBroker(RedisEventStreamOptions options)
             }
 
             throw;
-        }
-    }
-
-    private void ValidateRequest(
-        ISubscriptionFieldContext context,
-        string[] topics,
-        string? cursor)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        ArgumentNullException.ThrowIfNull(context);
-        ArgumentNullException.ThrowIfNull(topics);
-        ArgumentOutOfRangeException.ThrowIfZero(topics.Length);
-
-        for (var i = 0; i < topics.Length; i++)
-        {
-            ArgumentException.ThrowIfNullOrEmpty(topics[i]);
-        }
-
-        if (!string.IsNullOrEmpty(cursor))
-        {
-            throw new InvalidEventMessageCursorException();
         }
     }
 

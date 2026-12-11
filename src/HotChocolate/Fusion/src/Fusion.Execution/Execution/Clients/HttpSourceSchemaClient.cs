@@ -238,32 +238,6 @@ public sealed partial class HttpSourceSchemaClient : ISourceSchemaClient
     }
 
     /// <inheritdoc />
-    [Obsolete("Use StartSubscriptionAsync. This member will be removed in Hot Chocolate 17.")]
-    public async IAsyncEnumerable<SourceSchemaResult> SubscribeAsync(
-        OperationPlanContext context,
-        SourceSchemaClientRequest request,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
-    {
-        var subscription = await StartSubscriptionAsync(context, request, cancellationToken)
-            .ConfigureAwait(false);
-
-        try
-        {
-            await foreach (var result in subscription
-                .ReadEventsAsync(cancellationToken)
-                .WithCancellation(cancellationToken)
-                .ConfigureAwait(false))
-            {
-                yield return result;
-            }
-        }
-        finally
-        {
-            await subscription.DisposeAsync().ConfigureAwait(false);
-        }
-    }
-
-    /// <inheritdoc />
     public async ValueTask<ISourceSchemaSubscription> StartSubscriptionAsync(
         OperationPlanContext context,
         SourceSchemaClientRequest request,

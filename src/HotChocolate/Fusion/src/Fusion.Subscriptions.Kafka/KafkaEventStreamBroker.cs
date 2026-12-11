@@ -20,28 +20,25 @@ internal sealed class KafkaEventStreamBroker(KafkaEventStreamOptions options)
     private readonly List<KafkaSubscription> _subscriptions = [];
     private bool _disposed;
 
-    public IAsyncEnumerable<EventMessage> SubscribeAsync(
-        ISubscriptionFieldContext context,
-        string[] topics,
-        string? cursor,
-        CancellationToken cancellationToken)
-    {
-        var resumeState = ValidateRequest(context, topics, cursor);
-
-        return ReadSubscriptionAsync(
-            topics,
-            resumeState,
-            context.RequiresCursor,
-            cancellationToken);
-    }
-
     public ValueTask<IEventStreamSubscription> StartSubscriptionAsync(
         ISubscriptionFieldContext context,
         string[] topics,
         string? cursor,
         CancellationToken cancellationToken)
     {
-        var resumeState = ValidateRequest(context, topics, cursor);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(topics);
+        ArgumentOutOfRangeException.ThrowIfZero(topics.Length);
+
+        for (var i = 0; i < topics.Length; i++)
+        {
+            ArgumentException.ThrowIfNullOrEmpty(topics[i]);
+        }
+
+        var resumeState = string.IsNullOrEmpty(cursor)
+            ? null
+            : KafkaCompositeCursorFormatter.Parse(cursor, topics);
 
         return StartAsync(topics, resumeState, context.RequiresCursor, cancellationToken);
     }
@@ -89,45 +86,6 @@ internal sealed class KafkaEventStreamBroker(KafkaEventStreamOptions options)
         failure?.Throw();
     }
 
-    private async IAsyncEnumerable<EventMessage> ReadSubscriptionAsync(
-        string[] topics,
-        KafkaResumeState? resumeState,
-        bool requiresCursor,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
-    {
-        IEventStreamSubscription? subscription = null;
-
-        try
-        {
-            subscription = await StartAsync(
-                topics,
-                resumeState,
-                requiresCursor,
-                cancellationToken)
-                .ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested
-            || _disposed)
-        {
-            // A subscription cancelled before it is established ends the stream.
-        }
-
-        if (subscription is null)
-        {
-            yield break;
-        }
-
-        await using (subscription.ConfigureAwait(false))
-        {
-            await foreach (var message in subscription
-                .ReadEventsAsync(cancellationToken)
-                .ConfigureAwait(false))
-            {
-                yield return message;
-            }
-        }
-    }
-
     private async ValueTask<IEventStreamSubscription> StartAsync(
         string[] topics,
         KafkaResumeState? resumeState,
@@ -162,26 +120,6 @@ internal sealed class KafkaEventStreamBroker(KafkaEventStreamOptions options)
 
             throw;
         }
-    }
-
-    private KafkaResumeState? ValidateRequest(
-        ISubscriptionFieldContext context,
-        string[] topics,
-        string? cursor)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        ArgumentNullException.ThrowIfNull(context);
-        ArgumentNullException.ThrowIfNull(topics);
-        ArgumentOutOfRangeException.ThrowIfZero(topics.Length);
-
-        for (var i = 0; i < topics.Length; i++)
-        {
-            ArgumentException.ThrowIfNullOrEmpty(topics[i]);
-        }
-
-        return string.IsNullOrEmpty(cursor)
-            ? null
-            : KafkaCompositeCursorFormatter.Parse(cursor, topics);
     }
 
     private void AddSubscription(KafkaSubscription subscription)

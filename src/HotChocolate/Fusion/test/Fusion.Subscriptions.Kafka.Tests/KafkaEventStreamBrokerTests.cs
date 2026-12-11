@@ -1,4 +1,3 @@
-#pragma warning disable CS0618 // Type or member is obsolete
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -19,7 +18,7 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
     }
 
     [Fact]
-    public async Task Subscribe_Should_DeliverPublishedMessage_When_SingleTopicRoundTrips()
+    public async Task ReadEventsAsync_Should_DeliverPublishedMessage_When_SingleTopicRoundTrips()
     {
         // arrange
         var topic = CreateTopic();
@@ -31,8 +30,13 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
         var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
         await using var broker = factory.Create(null);
 
-        await using var enumerator = broker
-            .SubscribeAsync(EmptySubscriptionFieldContext.Instance, [topic], cursor: null, cts.Token)
+        await using var subscription = await broker.StartSubscriptionAsync(
+            EmptySubscriptionFieldContext.Instance,
+            [topic],
+            cursor: null,
+            cts.Token);
+        await using var enumerator = subscription
+            .ReadEventsAsync(cts.Token)
             .GetAsyncEnumerator(cts.Token);
         var next = enumerator.MoveNextAsync().AsTask();
         await WaitForAssignmentsAsync(assignments.Reader, count: 1, cts.Token);
@@ -55,7 +59,7 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
     }
 
     [Fact]
-    public async Task Subscribe_Should_FanInPublishedMessages_When_MultipleTopicsRoundTrip()
+    public async Task ReadEventsAsync_Should_FanInPublishedMessages_When_MultipleTopicsRoundTrip()
     {
         // arrange
         var topicA = CreateTopic();
@@ -69,8 +73,13 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
         var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
         await using var broker = factory.Create(null);
 
-        await using var enumerator = broker
-            .SubscribeAsync(EmptySubscriptionFieldContext.Instance, [topicA, topicB], cursor: null, cts.Token)
+        await using var subscription = await broker.StartSubscriptionAsync(
+            EmptySubscriptionFieldContext.Instance,
+            [topicA, topicB],
+            cursor: null,
+            cts.Token);
+        await using var enumerator = subscription
+            .ReadEventsAsync(cts.Token)
             .GetAsyncEnumerator(cts.Token);
         var first = enumerator.MoveNextAsync().AsTask();
         await WaitForAssignmentsAsync(assignments.Reader, count: 1, cts.Token);
@@ -98,7 +107,7 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
     }
 
     [Fact]
-    public async Task Subscribe_Should_ThrowFixedCursorError_When_CursorIsInvalid()
+    public async Task StartSubscriptionAsync_Should_ThrowFixedCursorError_When_CursorIsInvalid()
     {
         // arrange
         var topic = CreateTopic();
@@ -110,8 +119,8 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
 
         // act
-        var exception = Assert.Throws<InvalidEventMessageCursorException>(() =>
-            broker.SubscribeAsync(
+        var exception = await Assert.ThrowsAsync<InvalidEventMessageCursorException>(
+            async () => await broker.StartSubscriptionAsync(
                 EmptySubscriptionFieldContext.Instance,
                 [topic],
                 cursor: "not-base64",
@@ -122,7 +131,7 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
     }
 
     [Fact]
-    public async Task Subscribe_Should_DeliverEveryEventToEverySubscriber_When_TwoSubscribersShareTopic()
+    public async Task ReadEventsAsync_Should_DeliverEveryEventToEverySubscriber_When_TwoSubscribersShareTopic()
     {
         // arrange
         const int count = 3;
@@ -137,11 +146,21 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
         await using var brokerA = factory.Create(null);
         await using var brokerB = factory.Create(null);
 
-        await using var enumeratorA = brokerA
-            .SubscribeAsync(EmptySubscriptionFieldContext.Instance, [topic], cursor: null, cts.Token)
+        await using var subscriptionA = await brokerA.StartSubscriptionAsync(
+            EmptySubscriptionFieldContext.Instance,
+            [topic],
+            cursor: null,
+            cts.Token);
+        await using var enumeratorA = subscriptionA
+            .ReadEventsAsync(cts.Token)
             .GetAsyncEnumerator(cts.Token);
-        await using var enumeratorB = brokerB
-            .SubscribeAsync(EmptySubscriptionFieldContext.Instance, [topic], cursor: null, cts.Token)
+        await using var subscriptionB = await brokerB.StartSubscriptionAsync(
+            EmptySubscriptionFieldContext.Instance,
+            [topic],
+            cursor: null,
+            cts.Token);
+        await using var enumeratorB = subscriptionB
+            .ReadEventsAsync(cts.Token)
             .GetAsyncEnumerator(cts.Token);
         var eventsA = ReadBodiesAsync(enumeratorA, count);
         var eventsB = ReadBodiesAsync(enumeratorB, count);
@@ -172,8 +191,13 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
 
         await using (var broker = factory.Create(null))
         {
-            await using var enumerator = broker
-                .SubscribeAsync(EmptySubscriptionFieldContext.Instance, [topic], cursor: null, cts.Token)
+            await using var subscription = await broker.StartSubscriptionAsync(
+                EmptySubscriptionFieldContext.Instance,
+                [topic],
+                cursor: null,
+                cts.Token);
+            await using var enumerator = subscription
+                .ReadEventsAsync(cts.Token)
                 .GetAsyncEnumerator(cts.Token);
             var pending = enumerator.MoveNextAsync().AsTask();
             await WaitForAssignmentsAsync(assignments.Reader, count: 1, cts.Token);
@@ -184,8 +208,13 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
 
         await using (var broker = factory.Create(null))
         {
-            await using var enumerator = broker
-                .SubscribeAsync(EmptySubscriptionFieldContext.Instance, [topic], cursor: null, cts.Token)
+            await using var subscription = await broker.StartSubscriptionAsync(
+                EmptySubscriptionFieldContext.Instance,
+                [topic],
+                cursor: null,
+                cts.Token);
+            await using var enumerator = subscription
+                .ReadEventsAsync(cts.Token)
                 .GetAsyncEnumerator(cts.Token);
             var next = enumerator.MoveNextAsync().AsTask();
             await WaitForAssignmentsAsync(assignments.Reader, count: 1, cts.Token);
@@ -201,7 +230,7 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
     }
 
     [Fact]
-    public async Task Subscribe_Should_ResumeSilentTopicLosslessly_When_MultiTopicCursorSeeded()
+    public async Task ReadEventsAsync_Should_ResumeSilentTopicLosslessly_When_MultiTopicCursorSeeded()
     {
         // arrange
         var topicA = CreateTopic();
@@ -225,12 +254,13 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
 
         await using (var broker = factory.Create(null))
         {
-            await using var enumerator = broker
-                .SubscribeAsync(
-                    EmptySubscriptionFieldContext.Instance,
-                    [topicA, topicB],
-                    cursor: null,
-                    cts.Token)
+            await using var subscription = await broker.StartSubscriptionAsync(
+                EmptySubscriptionFieldContext.Instance,
+                [topicA, topicB],
+                cursor: null,
+                cts.Token);
+            await using var enumerator = subscription
+                .ReadEventsAsync(cts.Token)
                 .GetAsyncEnumerator(cts.Token);
             var live = enumerator.MoveNextAsync().AsTask();
             // Both partitions must be assigned and seeded before the live event is produced,
@@ -255,12 +285,13 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
 
         await using (var broker = factory.Create(null))
         {
-            await using var enumerator = broker
-                .SubscribeAsync(
-                    EmptySubscriptionFieldContext.Instance,
-                    [topicA, topicB],
-                    cursor,
-                    cts.Token)
+            await using var subscription = await broker.StartSubscriptionAsync(
+                EmptySubscriptionFieldContext.Instance,
+                [topicA, topicB],
+                cursor,
+                cts.Token);
+            await using var enumerator = subscription
+                .ReadEventsAsync(cts.Token)
                 .GetAsyncEnumerator(cts.Token);
             resumed = await ReadBodiesAsync(enumerator, count: 2);
         }
@@ -270,7 +301,7 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
     }
 
     [Fact]
-    public async Task Subscribe_Should_SkipCursor_When_ContextDoesNotRequireCursor()
+    public async Task ReadEventsAsync_Should_SkipCursor_When_ContextDoesNotRequireCursor()
     {
         // arrange
         var topic = CreateTopic();
@@ -284,12 +315,13 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
         var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
         await using var broker = factory.Create(null);
 
-        await using var enumerator = broker
-            .SubscribeAsync(
-                EmptySubscriptionFieldContext.WithoutCursor,
-                [topic],
-                cursor: null,
-                cts.Token)
+        await using var subscription = await broker.StartSubscriptionAsync(
+            EmptySubscriptionFieldContext.WithoutCursor,
+            [topic],
+            cursor: null,
+            cts.Token);
+        await using var enumerator = subscription
+            .ReadEventsAsync(cts.Token)
             .GetAsyncEnumerator(cts.Token);
         var next = enumerator.MoveNextAsync().AsTask();
         await WaitForAssignmentsAsync(assignments.Reader, count: 1, cts.Token);
@@ -306,7 +338,7 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
     }
 
     [Fact]
-    public async Task Subscribe_Should_ResumeAfterCapturedEvent_When_SingleTopicCursorReused()
+    public async Task ReadEventsAsync_Should_ResumeAfterCapturedEvent_When_SingleTopicCursorReused()
     {
         // arrange
         var topic = CreateTopic();
@@ -321,8 +353,13 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
 
         await using (var broker = factory.Create(null))
         {
-            await using var enumerator = broker
-                .SubscribeAsync(EmptySubscriptionFieldContext.Instance, [topic], cursor: null, cts.Token)
+            await using var subscription = await broker.StartSubscriptionAsync(
+                EmptySubscriptionFieldContext.Instance,
+                [topic],
+                cursor: null,
+                cts.Token);
+            await using var enumerator = subscription
+                .ReadEventsAsync(cts.Token)
                 .GetAsyncEnumerator(cts.Token);
             var first = enumerator.MoveNextAsync().AsTask();
             await WaitForAssignmentsAsync(assignments.Reader, count: 1, cts.Token);
@@ -342,8 +379,13 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
 
         await using (var broker = factory.Create(null))
         {
-            await using var enumerator = broker
-                .SubscribeAsync(EmptySubscriptionFieldContext.Instance, [topic], cursor, cts.Token)
+            await using var subscription = await broker.StartSubscriptionAsync(
+                EmptySubscriptionFieldContext.Instance,
+                [topic],
+                cursor,
+                cts.Token);
+            await using var enumerator = subscription
+                .ReadEventsAsync(cts.Token)
                 .GetAsyncEnumerator(cts.Token);
             Assert.True(await enumerator.MoveNextAsync());
             using var message = enumerator.Current;
@@ -355,7 +397,7 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
     }
 
     [Fact]
-    public async Task Subscribe_Should_ReplayHistory_When_AutoOffsetResetIsEarliest()
+    public async Task ReadEventsAsync_Should_ReplayHistory_When_AutoOffsetResetIsEarliest()
     {
         // arrange
         var topic = CreateTopic();
@@ -376,8 +418,13 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
 
         await using (var broker = factory.Create(null))
         {
-            await using var enumerator = broker
-                .SubscribeAsync(EmptySubscriptionFieldContext.Instance, [topic], cursor: null, cts.Token)
+            await using var subscription = await broker.StartSubscriptionAsync(
+                EmptySubscriptionFieldContext.Instance,
+                [topic],
+                cursor: null,
+                cts.Token);
+            await using var enumerator = subscription
+                .ReadEventsAsync(cts.Token)
                 .GetAsyncEnumerator(cts.Token);
 
             Assert.True(await enumerator.MoveNextAsync());
@@ -400,8 +447,13 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
 
         await using (var broker = factory.Create(null))
         {
-            await using var enumerator = broker
-                .SubscribeAsync(EmptySubscriptionFieldContext.Instance, [topic], cursor, cts.Token)
+            await using var subscription = await broker.StartSubscriptionAsync(
+                EmptySubscriptionFieldContext.Instance,
+                [topic],
+                cursor,
+                cts.Token);
+            await using var enumerator = subscription
+                .ReadEventsAsync(cts.Token)
                 .GetAsyncEnumerator(cts.Token);
             resumed = await ReadBodiesAsync(enumerator, count: 1);
         }
@@ -412,7 +464,7 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
     }
 
     [Fact]
-    public async Task Subscribe_Should_HonorResumeButSuppressCursor_When_CursorNotRequired()
+    public async Task ReadEventsAsync_Should_HonorResumeButSuppressCursor_When_CursorNotRequired()
     {
         // arrange
         var topic = CreateTopic();
@@ -428,8 +480,13 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
 
         await using (var broker = factory.Create(null))
         {
-            await using var enumerator = broker
-                .SubscribeAsync(EmptySubscriptionFieldContext.Instance, [topic], cursor: null, cts.Token)
+            await using var subscription = await broker.StartSubscriptionAsync(
+                EmptySubscriptionFieldContext.Instance,
+                [topic],
+                cursor: null,
+                cts.Token);
+            await using var enumerator = subscription
+                .ReadEventsAsync(cts.Token)
                 .GetAsyncEnumerator(cts.Token);
             var first = enumerator.MoveNextAsync().AsTask();
             await WaitForPartitionCountAsync(assignments.Reader, count: 1, cts.Token);
@@ -446,8 +503,13 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
 
         // act
         await using var resumeBroker = factory.Create(null);
-        await using var resumeEnumerator = resumeBroker
-            .SubscribeAsync(EmptySubscriptionFieldContext.WithoutCursor, [topic], cursor, cts.Token)
+        await using var resumeSubscription = await resumeBroker.StartSubscriptionAsync(
+            EmptySubscriptionFieldContext.WithoutCursor,
+            [topic],
+            cursor,
+            cts.Token);
+        await using var resumeEnumerator = resumeSubscription
+            .ReadEventsAsync(cts.Token)
             .GetAsyncEnumerator(cts.Token);
 
         Assert.True(await resumeEnumerator.MoveNextAsync());
@@ -461,7 +523,7 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
     }
 
     [Fact]
-    public async Task Subscribe_Should_PreserveSilentPartition_When_ResumedAcrossMultipleHops()
+    public async Task ReadEventsAsync_Should_PreserveSilentPartition_When_ResumedAcrossMultipleHops()
     {
         // arrange
         var topicA = CreateTopic();
@@ -484,8 +546,13 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
 
         await using (var broker = factory.Create(null))
         {
-            await using var enumerator = broker
-                .SubscribeAsync(EmptySubscriptionFieldContext.Instance, [topicA, topicB], cursor: null, cts.Token)
+            await using var subscription = await broker.StartSubscriptionAsync(
+                EmptySubscriptionFieldContext.Instance,
+                [topicA, topicB],
+                cursor: null,
+                cts.Token);
+            await using var enumerator = subscription
+                .ReadEventsAsync(cts.Token)
                 .GetAsyncEnumerator(cts.Token);
             var live = enumerator.MoveNextAsync().AsTask();
             await WaitForPartitionCountAsync(assignments.Reader, count: 2, cts.Token);
@@ -504,8 +571,13 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
 
         await using (var broker = factory.Create(null))
         {
-            await using var enumerator = broker
-                .SubscribeAsync(EmptySubscriptionFieldContext.Instance, [topicA, topicB], firstCursor, cts.Token)
+            await using var subscription = await broker.StartSubscriptionAsync(
+                EmptySubscriptionFieldContext.Instance,
+                [topicA, topicB],
+                firstCursor,
+                cts.Token);
+            await using var enumerator = subscription
+                .ReadEventsAsync(cts.Token)
                 .GetAsyncEnumerator(cts.Token);
             var live = enumerator.MoveNextAsync().AsTask();
             await WaitForPartitionCountAsync(assignments.Reader, count: 2, cts.Token);
@@ -526,8 +598,13 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
 
         await using (var broker = factory.Create(null))
         {
-            await using var enumerator = broker
-                .SubscribeAsync(EmptySubscriptionFieldContext.Instance, [topicA, topicB], secondCursor, cts.Token)
+            await using var subscription = await broker.StartSubscriptionAsync(
+                EmptySubscriptionFieldContext.Instance,
+                [topicA, topicB],
+                secondCursor,
+                cts.Token);
+            await using var enumerator = subscription
+                .ReadEventsAsync(cts.Token)
                 .GetAsyncEnumerator(cts.Token);
             resumed = await ReadBodiesAsync(enumerator, count: 1);
         }
@@ -537,7 +614,7 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
     }
 
     [Fact]
-    public async Task Subscribe_Should_ResumeSilentPartitionsLosslessly_When_MultiPartitionCursorSeeded()
+    public async Task ReadEventsAsync_Should_ResumeSilentPartitionsLosslessly_When_MultiPartitionCursorSeeded()
     {
         // arrange
         var topic = CreateTopic();
@@ -562,8 +639,13 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
 
         await using (var broker = factory.Create(null))
         {
-            await using var enumerator = broker
-                .SubscribeAsync(EmptySubscriptionFieldContext.Instance, [topic], cursor: null, cts.Token)
+            await using var subscription = await broker.StartSubscriptionAsync(
+                EmptySubscriptionFieldContext.Instance,
+                [topic],
+                cursor: null,
+                cts.Token);
+            await using var enumerator = subscription
+                .ReadEventsAsync(cts.Token)
                 .GetAsyncEnumerator(cts.Token);
             var live = enumerator.MoveNextAsync().AsTask();
             // All three partitions must be assigned and seeded before the live event is produced,
@@ -590,8 +672,13 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
 
         await using (var broker = factory.Create(null))
         {
-            await using var enumerator = broker
-                .SubscribeAsync(EmptySubscriptionFieldContext.Instance, [topic], cursor, cts.Token)
+            await using var subscription = await broker.StartSubscriptionAsync(
+                EmptySubscriptionFieldContext.Instance,
+                [topic],
+                cursor,
+                cts.Token);
+            await using var enumerator = subscription
+                .ReadEventsAsync(cts.Token)
                 .GetAsyncEnumerator(cts.Token);
             resumed = await ReadBodiesAsync(enumerator, count: 3);
         }
@@ -603,7 +690,7 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
     }
 
     [Fact]
-    public async Task Subscribe_Should_DeliverGrownPartitionFromBeginning_When_ResumedAfterPartitionIncrease()
+    public async Task ReadEventsAsync_Should_DeliverGrownPartitionFromBeginning_When_ResumedAfterPartitionIncrease()
     {
         // arrange
         var topic = CreateTopic();
@@ -620,8 +707,13 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
 
         await using (var broker = factory.Create(null))
         {
-            await using var enumerator = broker
-                .SubscribeAsync(EmptySubscriptionFieldContext.Instance, [topic], cursor: null, cts.Token)
+            await using var subscription = await broker.StartSubscriptionAsync(
+                EmptySubscriptionFieldContext.Instance,
+                [topic],
+                cursor: null,
+                cts.Token);
+            await using var enumerator = subscription
+                .ReadEventsAsync(cts.Token)
                 .GetAsyncEnumerator(cts.Token);
             var live = enumerator.MoveNextAsync().AsTask();
             // The single partition must be assigned and seeded before the live event is produced, so
@@ -645,8 +737,13 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
 
         await using (var broker = factory.Create(null))
         {
-            await using var enumerator = broker
-                .SubscribeAsync(EmptySubscriptionFieldContext.Instance, [topic], cursor, cts.Token)
+            await using var subscription = await broker.StartSubscriptionAsync(
+                EmptySubscriptionFieldContext.Instance,
+                [topic],
+                cursor,
+                cts.Token);
+            await using var enumerator = subscription
+                .ReadEventsAsync(cts.Token)
                 .GetAsyncEnumerator(cts.Token);
             var gap = enumerator.MoveNextAsync().AsTask();
             // On resume the topic has grown to two partitions, so the assignment barrier must cover

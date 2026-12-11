@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text;
 using HotChocolate.Buffers;
@@ -321,12 +320,30 @@ public sealed class OperationExecutionNodeTests : FusionTestBase
             CancellationToken cancellationToken)
             => throw new NotSupportedException();
 
-        public abstract IAsyncEnumerable<SourceSchemaResult> SubscribeAsync(
+        public virtual ValueTask<ISourceSchemaSubscription> StartSubscriptionAsync(
             OperationPlanContext context,
             SourceSchemaClientRequest request,
-            CancellationToken cancellationToken);
+            CancellationToken cancellationToken)
+            => new(new TestSubscription(token => ReadEventsAsync(context, request, token)));
 
         public virtual ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+        protected virtual IAsyncEnumerable<SourceSchemaResult> ReadEventsAsync(
+            OperationPlanContext context,
+            SourceSchemaClientRequest request,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+    }
+
+    private sealed class TestSubscription(
+        Func<CancellationToken, IAsyncEnumerable<SourceSchemaResult>> readEvents)
+        : ISourceSchemaSubscription
+    {
+        public IAsyncEnumerable<SourceSchemaResult> ReadEventsAsync(
+            CancellationToken cancellationToken)
+            => readEvents(cancellationToken);
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
     private sealed class EmptyQueryClient : TestSubscriptionClient
@@ -339,12 +356,6 @@ public sealed class OperationExecutionNodeTests : FusionTestBase
             await Task.Yield();
             yield break;
         }
-
-        public override IAsyncEnumerable<SourceSchemaResult> SubscribeAsync(
-            OperationPlanContext context,
-            SourceSchemaClientRequest request,
-            CancellationToken cancellationToken)
-            => throw new NotSupportedException();
     }
 
     private sealed class YieldThenCancelQueryClient(
@@ -381,12 +392,6 @@ public sealed class OperationExecutionNodeTests : FusionTestBase
                 EnumeratorDisposed = true;
             }
         }
-
-        public override IAsyncEnumerable<SourceSchemaResult> SubscribeAsync(
-            OperationPlanContext context,
-            SourceSchemaClientRequest request,
-            CancellationToken cancellationToken)
-            => throw new NotSupportedException();
     }
 
     private sealed class ThrowingSubscriptionClient : TestSubscriptionClient
@@ -395,7 +400,7 @@ public sealed class OperationExecutionNodeTests : FusionTestBase
 
         public IReadOnlyList<IMemoryArena> MintedArenas => _mintedArenas;
 
-        public override async IAsyncEnumerable<SourceSchemaResult> SubscribeAsync(
+        protected override async IAsyncEnumerable<SourceSchemaResult> ReadEventsAsync(
             OperationPlanContext context,
             SourceSchemaClientRequest request,
             [EnumeratorCancellation] CancellationToken cancellationToken)
@@ -421,7 +426,7 @@ public sealed class OperationExecutionNodeTests : FusionTestBase
 
         public IReadOnlyList<IMemoryArena> MintedArenas => _mintedArenas;
 
-        public override async IAsyncEnumerable<SourceSchemaResult> SubscribeAsync(
+        protected override async IAsyncEnumerable<SourceSchemaResult> ReadEventsAsync(
             OperationPlanContext context,
             SourceSchemaClientRequest request,
             [EnumeratorCancellation] CancellationToken cancellationToken)
@@ -437,15 +442,9 @@ public sealed class OperationExecutionNodeTests : FusionTestBase
         }
     }
 
-    private sealed class RejectingSubscriptionClient : TestSubscriptionClient, ISourceSchemaClient
+    private sealed class RejectingSubscriptionClient : TestSubscriptionClient
     {
-        public override IAsyncEnumerable<SourceSchemaResult> SubscribeAsync(
-            OperationPlanContext context,
-            SourceSchemaClientRequest request,
-            CancellationToken cancellationToken)
-            => throw new UnreachableException();
-
-        public ValueTask<ISourceSchemaSubscription> StartSubscriptionAsync(
+        public override ValueTask<ISourceSchemaSubscription> StartSubscriptionAsync(
             OperationPlanContext context,
             SourceSchemaClientRequest request,
             CancellationToken cancellationToken)
@@ -465,7 +464,7 @@ public sealed class OperationExecutionNodeTests : FusionTestBase
 
     private sealed class SingleEventSubscriptionClient(string payload) : TestSubscriptionClient
     {
-        public override async IAsyncEnumerable<SourceSchemaResult> SubscribeAsync(
+        protected override async IAsyncEnumerable<SourceSchemaResult> ReadEventsAsync(
             OperationPlanContext context,
             SourceSchemaClientRequest request,
             [EnumeratorCancellation] CancellationToken cancellationToken)

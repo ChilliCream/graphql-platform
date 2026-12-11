@@ -315,26 +315,6 @@ public sealed class EventStreamBrokerReadFailureTests
         public void Complete()
             => _channel.Writer.TryComplete();
 
-        public async IAsyncEnumerable<EventMessage> SubscribeAsync(
-            ISubscriptionFieldContext context,
-            string[] topics,
-            string? cursor,
-            [EnumeratorCancellation] CancellationToken cancellationToken)
-        {
-            await using var subscription = await StartSubscriptionAsync(
-                context,
-                topics,
-                cursor,
-                cancellationToken);
-
-            await foreach (var message in subscription
-                .ReadEventsAsync(cancellationToken)
-                .WithCancellation(cancellationToken))
-            {
-                yield return message;
-            }
-        }
-
         public ValueTask<IEventStreamSubscription> StartSubscriptionAsync(
             ISubscriptionFieldContext context,
             string[] topics,
@@ -444,7 +424,7 @@ public sealed class EventStreamBrokerReadFailureTests
             CancellationToken cancellationToken)
             => throw new NotSupportedException();
 
-        public IAsyncEnumerable<SourceSchemaResult> SubscribeAsync(
+        public ValueTask<ISourceSchemaSubscription> StartSubscriptionAsync(
             OperationPlanContext context,
             SourceSchemaClientRequest request,
             CancellationToken cancellationToken)

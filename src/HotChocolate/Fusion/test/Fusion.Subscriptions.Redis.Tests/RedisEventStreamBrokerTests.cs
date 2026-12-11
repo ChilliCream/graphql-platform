@@ -1,8 +1,6 @@
-#pragma warning disable CS0618 // Type or member is obsolete
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
-using System.Threading.Channels;
 using HotChocolate.Language;
 using Microsoft.Extensions.DependencyInjection;
 using StackExchange.Redis;
@@ -12,116 +10,87 @@ namespace HotChocolate.Fusion.Subscriptions.Redis;
 public sealed class RedisEventStreamBrokerTests(RedisFixture fixture)
 {
     [Fact]
-    public async Task Subscribe_Should_DeliverPublishedEvent_When_RedisBrokerPublishes()
-    {
-        // arrange
-        fixture.SkipWhenUnavailable();
-        var channel = fixture.NextChannel();
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-        var ready = Channel.CreateUnbounded<bool>();
-        var services = CreateServices(ready);
-        await using var provider = services.BuildServiceProvider();
-        var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
-        await using var broker = factory.Create("redis");
-
-        await using var enumerator = broker
-            .SubscribeAsync(
-                EmptySubscriptionFieldContext.Instance,
-                [channel],
-                cursor: null,
-                cts.Token)
-            .GetAsyncEnumerator(cts.Token);
-        var next = enumerator.MoveNextAsync().AsTask();
-        await ready.Reader.ReadAsync(cts.Token);
-
-        // act
-        await fixture.PublishAsync(channel, """{"id":1}""", cts.Token);
-
-        // assert
-        Assert.True(await next);
-        using var message = enumerator.Current;
-        Assert.Equal("""{"id":1}""", Encoding.UTF8.GetString(message.Body));
-        Assert.Equal(0, message.Cursor.Length);
-    }
-
-    [Fact]
-    public async Task Subscribe_Should_MergeAllChannelsIntoOneStream_When_MultipleTopicsSubscribed()
+    public async Task ReadEventsAsync_Should_MergeAllChannelsIntoOneStream_When_MultipleTopicsSubscribed()
     {
         // arrange
         fixture.SkipWhenUnavailable();
         var channelA = fixture.NextChannel();
         var channelB = fixture.NextChannel();
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-        var ready = Channel.CreateUnbounded<bool>();
-        var services = CreateServices(ready);
+        var services = CreateServices();
         await using var provider = services.BuildServiceProvider();
         var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
         await using var broker = factory.Create("redis");
-
-        await using var enumerator = broker
-            .SubscribeAsync(
-                EmptySubscriptionFieldContext.Instance,
-                [channelA, channelB],
-                cursor: null,
-                cts.Token)
+        await using var subscription = await broker.StartSubscriptionAsync(
+            EmptySubscriptionFieldContext.Instance,
+            [channelA, channelB],
+            cursor: null,
+            cts.Token);
+        await using var enumerator = subscription
+            .ReadEventsAsync(cts.Token)
             .GetAsyncEnumerator(cts.Token);
-        var events = ReadBodiesAsync(enumerator, count: 2);
-        await WaitForReadyAsync(ready.Reader, count: 2, cts.Token);
 
         // act
         await fixture.PublishAsync(channelA, """{"id":1}""", cts.Token);
         await fixture.PublishAsync(channelB, """{"id":2}""", cts.Token);
 
         // assert
-        Assert.Equal(["""{"id":1}""", """{"id":2}"""], (await events).Order());
+        var events = await ReadBodiesAsync(enumerator, count: 2)
+            .WaitAsync(TimeSpan.FromSeconds(30), cts.Token);
+        Assert.Equal(["""{"id":1}""", """{"id":2}"""], events.Order());
     }
 
     [Fact]
-    public async Task Subscribe_Should_DeliverEveryEventToEachSubscriber_When_TwoConcurrentSubscribers()
+    public async Task ReadEventsAsync_Should_DeliverEveryEventToEachSubscriber_When_TwoConcurrentSubscribers()
     {
         // arrange
         fixture.SkipWhenUnavailable();
         var channel = fixture.NextChannel();
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-        var ready = Channel.CreateUnbounded<bool>();
-        var services = CreateServices(ready);
+        var services = CreateServices();
         await using var provider = services.BuildServiceProvider();
         var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
         await using var brokerA = factory.Create("redis");
         await using var brokerB = factory.Create("redis");
-
-        await using var enumeratorA = brokerA
-            .SubscribeAsync(
-                EmptySubscriptionFieldContext.Instance,
-                [channel],
-                cursor: null,
-                cts.Token)
+        await using var subscriptionA = await brokerA.StartSubscriptionAsync(
+            EmptySubscriptionFieldContext.Instance,
+            [channel],
+            cursor: null,
+            cts.Token);
+        await using var subscriptionB = await brokerB.StartSubscriptionAsync(
+            EmptySubscriptionFieldContext.Instance,
+            [channel],
+            cursor: null,
+            cts.Token);
+        await using var enumeratorA = subscriptionA
+            .ReadEventsAsync(cts.Token)
             .GetAsyncEnumerator(cts.Token);
-        await using var enumeratorB = brokerB
-            .SubscribeAsync(
-                EmptySubscriptionFieldContext.Instance,
-                [channel],
-                cursor: null,
-                cts.Token)
+        await using var enumeratorB = subscriptionB
+            .ReadEventsAsync(cts.Token)
             .GetAsyncEnumerator(cts.Token);
-        var nextA = enumeratorA.MoveNextAsync().AsTask();
-        var nextB = enumeratorB.MoveNextAsync().AsTask();
-        await WaitForReadyAsync(ready.Reader, count: 2, cts.Token);
 
         // act
         await fixture.PublishAsync(channel, """{"id":1}""", cts.Token);
 
         // assert
-        Assert.True(await nextA);
+        var hasMessageA = await enumeratorA
+            .MoveNextAsync()
+            .AsTask()
+            .WaitAsync(TimeSpan.FromSeconds(30), cts.Token);
+        Assert.True(hasMessageA);
         using var messageA = enumeratorA.Current;
-        Assert.True(await nextB);
+        var hasMessageB = await enumeratorB
+            .MoveNextAsync()
+            .AsTask()
+            .WaitAsync(TimeSpan.FromSeconds(30), cts.Token);
+        Assert.True(hasMessageB);
         using var messageB = enumeratorB.Current;
         Assert.Equal("""{"id":1}""", Encoding.UTF8.GetString(messageA.Body));
         Assert.Equal("""{"id":1}""", Encoding.UTF8.GetString(messageB.Body));
     }
 
     [Fact]
-    public async Task Subscribe_Should_ThrowInvalidCursor_When_CursorSupplied()
+    public async Task StartSubscriptionAsync_Should_ThrowInvalidCursor_When_CursorSupplied()
     {
         // arrange
         fixture.SkipWhenUnavailable();
@@ -133,8 +102,8 @@ public sealed class RedisEventStreamBrokerTests(RedisFixture fixture)
         await using var broker = factory.Create("redis");
 
         // act
-        var exception = Assert.Throws<InvalidEventMessageCursorException>(() =>
-            broker.SubscribeAsync(
+        var exception = await Assert.ThrowsAsync<InvalidEventMessageCursorException>(
+            async () => await broker.StartSubscriptionAsync(
                 EmptySubscriptionFieldContext.Instance,
                 [channel],
                 cursor: "anything",
@@ -145,27 +114,25 @@ public sealed class RedisEventStreamBrokerTests(RedisFixture fixture)
     }
 
     [Fact]
-    public async Task Subscribe_Should_CloseConsumerCleanly_When_CancellationRequested()
+    public async Task ReadEventsAsync_Should_CloseConsumerCleanly_When_CancellationRequested()
     {
         // arrange
         fixture.SkipWhenUnavailable();
         var channel = fixture.NextChannel();
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-        var ready = Channel.CreateUnbounded<bool>();
-        var services = CreateServices(ready);
+        var services = CreateServices();
         await using var provider = services.BuildServiceProvider();
         var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
         await using var broker = factory.Create("redis");
-
-        await using var enumerator = broker
-            .SubscribeAsync(
-                EmptySubscriptionFieldContext.Instance,
-                [channel],
-                cursor: null,
-                cts.Token)
+        await using var subscription = await broker.StartSubscriptionAsync(
+            EmptySubscriptionFieldContext.Instance,
+            [channel],
+            cursor: null,
+            cts.Token);
+        await using var enumerator = subscription
+            .ReadEventsAsync(cts.Token)
             .GetAsyncEnumerator(cts.Token);
         var pending = enumerator.MoveNextAsync().AsTask();
-        await ready.Reader.ReadAsync(cts.Token);
 
         // act
         await cts.CancelAsync();
@@ -173,8 +140,8 @@ public sealed class RedisEventStreamBrokerTests(RedisFixture fixture)
 
         // assert
         Assert.False(await pending);
-        Assert.Throws<ObjectDisposedException>(() =>
-            broker.SubscribeAsync(
+        await Assert.ThrowsAsync<ObjectDisposedException>(
+            async () => await broker.StartSubscriptionAsync(
                 EmptySubscriptionFieldContext.Instance,
                 [channel],
                 cursor: null,
@@ -314,20 +281,15 @@ public sealed class RedisEventStreamBrokerTests(RedisFixture fixture)
         Assert.True(hasMessage);
         using var message = enumerator.Current;
         Assert.Equal("""{"id":1}""", Encoding.UTF8.GetString(message.Body));
+        Assert.Equal(0, message.Cursor.Length);
     }
 
-    private ServiceCollection CreateServices(Channel<bool>? ready = null)
+    private ServiceCollection CreateServices()
     {
         var services = new ServiceCollection();
         services.AddRedisEventStreamBroker(
             "redis",
-            o =>
-            {
-                o.Configuration = fixture.ConnectionString;
-                o.OnReceiverReady = ready is null
-                    ? null
-                    : () => ready.Writer.TryWrite(true);
-            });
+            o => o.Configuration = fixture.ConnectionString);
         return services;
     }
 
@@ -346,17 +308,6 @@ public sealed class RedisEventStreamBrokerTests(RedisFixture fixture)
             SyncTimeout = 2000,
             AsyncTimeout = 2000
         };
-    }
-
-    private static async Task WaitForReadyAsync(
-        ChannelReader<bool> ready,
-        int count,
-        CancellationToken cancellationToken)
-    {
-        for (var i = 0; i < count; i++)
-        {
-            await ready.ReadAsync(cancellationToken);
-        }
     }
 
     private static async Task<string[]> ReadBodiesAsync(IAsyncEnumerator<EventMessage> enumerator, int count)

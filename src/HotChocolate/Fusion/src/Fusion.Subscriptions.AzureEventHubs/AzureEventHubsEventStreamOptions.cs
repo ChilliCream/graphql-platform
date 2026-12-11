@@ -121,8 +121,6 @@ public sealed class AzureEventHubsEventStreamOptions
 
     internal Action? OnReceiverReady { get; set; }
 
-    internal Action<IReadOnlyList<HubPartition>>? OnPartitionsSeeded { get; set; }
-
     public static Channel<EventMessage> CreateDefaultMessageChannel()
         => CreateBoundedMessageChannel(capacity: 5, BoundedChannelFullMode.Wait);
 

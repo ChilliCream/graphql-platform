@@ -25,26 +25,30 @@ internal sealed class NatsEventStreamBroker(NatsEventStreamOptions options)
             ? _connection.Opts.ConnectTimeout + requestTimeout
             : null;
 
-    public IAsyncEnumerable<EventMessage> SubscribeAsync(
-        ISubscriptionFieldContext context,
-        string[] topics,
-        string? cursor,
-        CancellationToken cancellationToken)
-    {
-        ValidateRequest(context, topics);
-        var startSequence = GetStartSequence(cursor);
-
-        return ReadSubscriptionAsync(topics, startSequence, cancellationToken);
-    }
-
     public ValueTask<IEventStreamSubscription> StartSubscriptionAsync(
         ISubscriptionFieldContext context,
         string[] topics,
         string? cursor,
         CancellationToken cancellationToken)
     {
-        ValidateRequest(context, topics);
-        var startSequence = GetStartSequence(cursor);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(topics);
+        ArgumentOutOfRangeException.ThrowIfZero(topics.Length);
+
+        for (var i = 0; i < topics.Length; i++)
+        {
+            ArgumentException.ThrowIfNullOrEmpty(topics[i]);
+        }
+
+        if (options.JetStream is null && !string.IsNullOrEmpty(cursor))
+        {
+            throw new InvalidEventMessageCursorException();
+        }
+
+        var startSequence = options.JetStream is null || string.IsNullOrEmpty(cursor)
+            ? default(ulong?)
+            : ParseJetStreamSequence(cursor);
 
         return StartAsync(topics, startSequence, cancellationToken);
     }
@@ -76,22 +80,6 @@ internal sealed class NatsEventStreamBroker(NatsEventStreamOptions options)
         }
 
         await _connection.DisposeAsync().ConfigureAwait(false);
-    }
-
-    private async IAsyncEnumerable<EventMessage> ReadSubscriptionAsync(
-        string[] topics,
-        ulong? startSequence,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
-    {
-        await using var subscription = await StartAsync(topics, startSequence, cancellationToken)
-            .ConfigureAwait(false);
-
-        await foreach (var message in subscription
-            .ReadEventsAsync(cancellationToken)
-            .ConfigureAwait(false))
-        {
-            yield return message;
-        }
     }
 
     private async ValueTask<IEventStreamSubscription> StartAsync(
@@ -127,36 +115,6 @@ internal sealed class NatsEventStreamBroker(NatsEventStreamOptions options)
 
             throw;
         }
-    }
-
-    private void ValidateRequest(ISubscriptionFieldContext context, string[] topics)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        ArgumentNullException.ThrowIfNull(context);
-        ArgumentNullException.ThrowIfNull(topics);
-        ArgumentOutOfRangeException.ThrowIfZero(topics.Length);
-
-        for (var i = 0; i < topics.Length; i++)
-        {
-            ArgumentException.ThrowIfNullOrEmpty(topics[i]);
-        }
-    }
-
-    private ulong? GetStartSequence(string? cursor)
-    {
-        if (options.JetStream is null)
-        {
-            if (!string.IsNullOrEmpty(cursor))
-            {
-                throw new InvalidEventMessageCursorException();
-            }
-
-            return null;
-        }
-
-        return string.IsNullOrEmpty(cursor)
-            ? null
-            : ParseJetStreamSequence(cursor);
     }
 
     private SubscriptionSession CreateSession(CancellationToken cancellationToken)

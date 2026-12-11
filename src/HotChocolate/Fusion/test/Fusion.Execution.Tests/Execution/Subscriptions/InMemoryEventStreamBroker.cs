@@ -8,26 +8,6 @@ public sealed class InMemoryEventStreamBroker(InMemoryEventStreamBrokerHub hub) 
     private readonly List<Subscription> _subscriptions = [];
     private bool _disposed;
 
-    public async IAsyncEnumerable<EventMessage> SubscribeAsync(
-        ISubscriptionFieldContext context,
-        string[] topics,
-        string? cursor,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
-    {
-        await using var subscription = await StartSubscriptionAsync(
-            context,
-            topics,
-            cursor,
-            cancellationToken);
-
-        await foreach (var message in subscription
-            .ReadEventsAsync(cancellationToken)
-            .WithCancellation(cancellationToken))
-        {
-            yield return message;
-        }
-    }
-
     public ValueTask<IEventStreamSubscription> StartSubscriptionAsync(
         ISubscriptionFieldContext context,
         string[] topics,

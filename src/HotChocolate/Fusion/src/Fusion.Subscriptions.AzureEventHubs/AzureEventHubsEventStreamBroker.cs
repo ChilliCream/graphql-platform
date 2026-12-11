@@ -17,28 +17,36 @@ internal sealed class AzureEventHubsEventStreamBroker(AzureEventHubsEventStreamO
     private readonly List<EventHubsSubscription> _subscriptions = [];
     private bool _disposed;
 
-    public IAsyncEnumerable<EventMessage> SubscribeAsync(
-        ISubscriptionFieldContext context,
-        string[] topics,
-        string? cursor,
-        CancellationToken cancellationToken)
-    {
-        var resumeState = ValidateRequest(context, topics, cursor);
-
-        return ReadSubscriptionAsync(
-            topics,
-            resumeState,
-            context.RequiresCursor,
-            cancellationToken);
-    }
-
     public ValueTask<IEventStreamSubscription> StartSubscriptionAsync(
         ISubscriptionFieldContext context,
         string[] topics,
         string? cursor,
         CancellationToken cancellationToken)
     {
-        var resumeState = ValidateRequest(context, topics, cursor);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(topics);
+        ArgumentOutOfRangeException.ThrowIfZero(topics.Length);
+
+        for (var i = 0; i < topics.Length; i++)
+        {
+            ArgumentException.ThrowIfNullOrEmpty(topics[i]);
+        }
+
+        if (!string.IsNullOrWhiteSpace(options.ConnectionString))
+        {
+            var properties = EventHubsConnectionStringProperties.Parse(options.ConnectionString);
+
+            if (!string.IsNullOrEmpty(properties.EventHubName) && topics.Length > 1)
+            {
+                throw new InvalidOperationException(
+                    "The entity-scoped Event Hubs connection string cannot be used with multiple topics.");
+            }
+        }
+
+        var resumeState = string.IsNullOrEmpty(cursor)
+            ? null
+            : AzureEventHubsCompositeCursorFormatter.Parse(cursor, topics);
 
         return StartAsync(topics, resumeState, context.RequiresCursor, cancellationToken);
     }
@@ -86,45 +94,6 @@ internal sealed class AzureEventHubsEventStreamBroker(AzureEventHubsEventStreamO
         failure?.Throw();
     }
 
-    private async IAsyncEnumerable<EventMessage> ReadSubscriptionAsync(
-        string[] topics,
-        AzureEventHubsResumeState? resumeState,
-        bool requiresCursor,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
-    {
-        IEventStreamSubscription? subscription = null;
-
-        try
-        {
-            subscription = await StartAsync(
-                topics,
-                resumeState,
-                requiresCursor,
-                cancellationToken)
-                .ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested
-            || _disposed)
-        {
-            // A subscription cancelled before it is established ends the stream.
-        }
-
-        if (subscription is null)
-        {
-            yield break;
-        }
-
-        await using (subscription.ConfigureAwait(false))
-        {
-            await foreach (var message in subscription
-                .ReadEventsAsync(cancellationToken)
-                .ConfigureAwait(false))
-            {
-                yield return message;
-            }
-        }
-    }
-
     private async ValueTask<IEventStreamSubscription> StartAsync(
         string[] topics,
         AzureEventHubsResumeState? resumeState,
@@ -156,37 +125,6 @@ internal sealed class AzureEventHubsEventStreamBroker(AzureEventHubsEventStreamO
 
             throw;
         }
-    }
-
-    private AzureEventHubsResumeState? ValidateRequest(
-        ISubscriptionFieldContext context,
-        string[] topics,
-        string? cursor)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        ArgumentNullException.ThrowIfNull(context);
-        ArgumentNullException.ThrowIfNull(topics);
-        ArgumentOutOfRangeException.ThrowIfZero(topics.Length);
-
-        for (var i = 0; i < topics.Length; i++)
-        {
-            ArgumentException.ThrowIfNullOrEmpty(topics[i]);
-        }
-
-        if (!string.IsNullOrWhiteSpace(options.ConnectionString))
-        {
-            var properties = EventHubsConnectionStringProperties.Parse(options.ConnectionString);
-
-            if (!string.IsNullOrEmpty(properties.EventHubName) && topics.Length > 1)
-            {
-                throw new InvalidOperationException(
-                    "The entity-scoped Event Hubs connection string cannot be used with multiple topics.");
-            }
-        }
-
-        return string.IsNullOrEmpty(cursor)
-            ? null
-            : AzureEventHubsCompositeCursorFormatter.Parse(cursor, topics);
     }
 
     private async Task RunAggregatorAsync(
@@ -1258,24 +1196,6 @@ internal sealed class AzureEventHubsEventStreamBroker(AzureEventHubsEventStreamO
     private static int GetBase64EncodedLength(int length)
         => (length + 2) / 3 * 4;
 
-    private static List<HubPartition> CreateSeededPartitionsList(
-        Dictionary<HubPartition, EventPosition> startPositions)
-    {
-        var partitions = new List<HubPartition>(startPositions.Keys);
-        partitions.Sort(static (left, right) =>
-        {
-            var hubComparison = StringComparer.Ordinal.Compare(left.Hub, right.Hub);
-
-            if (hubComparison != 0)
-            {
-                return hubComparison;
-            }
-
-            return StringComparer.Ordinal.Compare(left.PartitionId, right.PartitionId);
-        });
-        return partitions;
-    }
-
     private static void DisposeQueuedMessages(Channel<EventMessage> channel)
     {
         while (channel.Reader.TryRead(out var message))
@@ -1685,7 +1605,6 @@ internal sealed class AzureEventHubsEventStreamBroker(AzureEventHubsEventStreamO
                     Token)
                     .ConfigureAwait(false);
 
-            options.OnPartitionsSeeded?.Invoke(CreateSeededPartitionsList(startPositions));
             _seeded = new SeededState(cursorMap, startPositions, perHubKnownIds);
         }
 
