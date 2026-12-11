@@ -989,6 +989,24 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The @batch lookup &apos;{0}.{1}&apos; in schema &apos;{2}&apos; can only declare its key list argument. Read other values from $context..
+        /// </summary>
+        internal static string LogEntryHelper_ConnectorBatchArgumentsInvalid {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ConnectorBatchArgumentsInvalid", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The @batch lookup &apos;{0}.{1}&apos; in schema &apos;{2}&apos; must map its list argument &apos;{3}&apos; to a key with @is..
+        /// </summary>
+        internal static string LogEntryHelper_ConnectorBatchKeyMissing {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ConnectorBatchKeyMissing", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Schema &apos;{0}&apos; uses connectors and declares its own @{1} directive with a different signature. Rename the directive or remove the declaration..
         /// </summary>
         internal static string LogEntryHelper_ConnectorDirectiveRedefined {
