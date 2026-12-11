@@ -282,6 +282,74 @@ public sealed class ConnectorSchemaValidatorTests
     }
 
     [Fact]
+    public void Validate_Should_NotReportCoverage_When_SelectionCannotBeParsed()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(
+            new SourceSchemaText(
+                "crm",
+                // lang=graphql
+                """
+                schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
+                    query: Query
+                }
+
+                type Query {
+                    userById(id: ID!): User
+                        @lookup
+                        @http(source: "crm", route: "/users/{$args.id}", selection: "{ id name")
+                }
+
+                type User {
+                    id: ID!
+                    name: String
+                }
+                """));
+        var log = new CompositionLog();
+
+        // act
+        ConnectorSchemaValidator.Validate(schemas.Single(), schemas, log);
+
+        // assert
+        Assert.True(log.IsEmpty);
+    }
+
+    [Fact]
+    public void Validate_Should_NotReportCoverage_When_RequireMapCannotBeParsed()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(
+            new SourceSchemaText(
+                "crm",
+                // lang=graphql
+                """
+                schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
+                    query: Query
+                }
+
+                type Query {
+                    userById(id: ID!): User
+                        @lookup
+                        @http(source: "crm", route: "/users/{$args.id}", selection: "{ id }")
+                }
+
+                type User {
+                    id: ID!
+                    managerId: ID
+                    manager(managerId: ID @require(field: "managerId {")): User
+                        @http(source: "crm", route: "/users/{$args.managerId}", selection: "{ id }")
+                }
+                """));
+        var log = new CompositionLog();
+
+        // act
+        ConnectorSchemaValidator.Validate(schemas.Single(), schemas, log);
+
+        // assert
+        Assert.True(log.IsEmpty);
+    }
+
+    [Fact]
     public void Validate_Should_Fail_When_SchemaDefinesSubscriptionType()
     {
         // arrange
