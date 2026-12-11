@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Mocha.Outbox;
 using Mocha.Scheduling;
@@ -139,15 +140,57 @@ internal sealed class EntityFrameworkConsumerExecutionStrategy(Type contextType)
 
 internal sealed class EntityFrameworkTransactionConsumeMiddleware(Type contextType)
 {
+    private static readonly TimeSpan s_sendAfterCommitTimeout = TimeSpan.FromSeconds(30);
+
     public async ValueTask InvokeAsync(IConsumeContext context, ConsumerDelegate next)
     {
         var dbContext = (DbContext)context.Services.GetRequiredService(contextType);
+        var dispatcher = context.Services.GetKeyedService<IOutboxTransactionDispatcher>(contextType);
+        var state = dispatcher is null ? null : dbContext.GetInfrastructure().GetService<DbContextOutboxState>();
 
         var transaction = await dbContext.Database
             .BeginTransactionAsync(context.CancellationToken)
             .ConfigureAwait(false);
         await using var transactionDisposal = transaction.ConfigureAwait(false);
 
+        if (dispatcher is null || state is null)
+        {
+            await CommitAsync(context, next, transaction);
+            return;
+        }
+
+        var transactionId = transaction.TransactionId;
+
+        state.SuppressCommitSignal = true;
+
+        try
+        {
+            await CommitAsync(context, next, transaction);
+        }
+        catch (Exception)
+        {
+            // A commit that took effect before it failed still has messages for the processor.
+            SignalUnsignaledCommit(state, dbContext);
+            throw;
+        }
+        finally
+        {
+            state.SuppressCommitSignal = false;
+        }
+
+        if (state.HasUnsignaledCommit)
+        {
+            state.HasUnsignaledCommit = false;
+
+            await DispatchAfterCommitAsync(context, dispatcher, dbContext, transactionId);
+        }
+    }
+
+    private static async ValueTask CommitAsync(
+        IConsumeContext context,
+        ConsumerDelegate next,
+        IDbContextTransaction transaction)
+    {
         try
         {
             await next(context).ConfigureAwait(false);
@@ -158,6 +201,43 @@ internal sealed class EntityFrameworkTransactionConsumeMiddleware(Type contextTy
         {
             await transaction.RollbackAsync(context.CancellationToken).ConfigureAwait(false);
             throw;
+        }
+    }
+
+    private static void SignalUnsignaledCommit(DbContextOutboxState state, DbContext dbContext)
+    {
+        if (state.HasUnsignaledCommit)
+        {
+            state.HasUnsignaledCommit = false;
+            dbContext.GetMessagingServices().OutboxSignal?.Set();
+        }
+    }
+
+    private static async ValueTask DispatchAfterCommitAsync(
+        IConsumeContext context,
+        IOutboxTransactionDispatcher dispatcher,
+        DbContext dbContext,
+        Guid transactionId)
+    {
+        var sent = false;
+
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(context.CancellationToken);
+            timeout.CancelAfter(s_sendAfterCommitTimeout);
+
+            sent = await dispatcher.DispatchAsync(dbContext, transactionId, timeout.Token);
+        }
+        catch (Exception exception)
+        {
+            context.Services
+                .GetService<ILogger<EntityFrameworkTransactionConsumeMiddleware>>()
+                ?.OutboxSendAfterCommitFailed(exception);
+        }
+
+        if (!sent)
+        {
+            dbContext.GetMessagingServices().OutboxSignal?.Set();
         }
     }
 
