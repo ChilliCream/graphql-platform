@@ -349,6 +349,37 @@ public sealed class ConnectorSchemaValidatorTests
         Assert.True(log.IsEmpty);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Validate_Should_CountExtendedRequirementReads_AsCoveredFields(bool includeUnprovided)
+    {
+        // arrange
+        var unprovided = includeUnprovided ? "unprovided: Int" : "";
+        var schemas = ParseAndPreprocess(new SourceSchemaText("crm", $$"""
+            type Query {
+                user: User @http(route: "https://crm.example.com/user", selection: "{ id }")
+            }
+
+            type User {
+                id: ID!
+                ids: [Int]
+                fallback: Int
+                value(id: Int @require(field: "ids->first() ?? fallback")): Int
+                    @http(route: "https://crm.example.com/value/{$args.id}", selection: "value")
+                {{unprovided}}
+            }
+            """));
+        var log = new CompositionLog();
+
+        // act
+        var valid = ConnectorSchemaValidator.Validate(schemas.Single(), schemas, log);
+
+        // assert
+        Assert.Equal(!includeUnprovided, valid);
+        Assert.Equal(includeUnprovided ? ["User.unprovided"] : [], log.Select(e => e.Coordinate.ToString()));
+    }
+
     [Fact]
     public void Validate_Should_Fail_When_SchemaDefinesSubscriptionType()
     {

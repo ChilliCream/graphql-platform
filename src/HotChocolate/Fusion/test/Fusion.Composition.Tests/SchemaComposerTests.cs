@@ -31,6 +31,10 @@ public sealed class SchemaComposerTests
                 id: ID!
                 label(locale: String! @require(field: "{{map}}")): String!
             }
+
+            extend input RouterContext {
+                locale: String @fromEnvironmentVariable(name: "LOCALE")
+            }
             """);
         var composer = new SchemaComposer([source], new SchemaComposerOptions(), new CompositionLog());
 
@@ -387,13 +391,15 @@ public sealed class SchemaComposerTests
         [
             """
             {
-                "message": "The @is directive on argument 'Query.tenantById(tenant:)' in schema 'A' contains a context path. A context path is only allowed in the 'field' argument of the @require directive.",
-                "code": "IS_FIELDS_HAS_CONTEXT_PATH",
+                "message": "'$tenantContext' is not allowed in @is (A, Query.tenantById(tenant:), 1:1): a lookup map cannot read a context or variable.",
+                "code": "MAPPING_CONSTRUCT_NOT_ALLOWED",
                 "severity": "Error",
                 "coordinate": "Query.tenantById(tenant:)",
-                "member": "is",
                 "schema": "A",
-                "extensions": {}
+                "extensions": {
+                    "column": "1",
+                    "line": "1"
+                }
             }
             """
         ]);
