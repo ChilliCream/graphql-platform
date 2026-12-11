@@ -146,11 +146,13 @@ internal sealed record PlanNode
     /// The cost estimate compared with the best complete plan during pruning.
     /// </summary>
     public double BestCaseCost
-        => Options.PruneOnPathCostOnly
-            ? PathCost
-            : Options.UseExactPruneBound
-                ? PlannerCostEstimator.EstimatePruneCost(this)
-                : PathCost + RemainingCost;
+        => Options.CostKeptSteps
+            ? PlannerCostEstimator.EstimateKeptStepPruneCost(this)
+            : Options.PruneOnPathCostOnly
+                ? PathCost
+                : Options.UseExactPruneBound
+                    ? PlannerCostEstimator.EstimatePruneCost(this)
+                    : PathCost + RemainingCost;
 
     public string CreateOperationName(int stepId)
     {

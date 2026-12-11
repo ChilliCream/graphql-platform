@@ -354,7 +354,12 @@ public sealed partial class OperationPlanner
             possiblePlans.Enqueue(node);
         }
 
-        var plan = Plan(operationId + "#defer_" + incrementalPlanId, possiblePlans, budget, cancellationToken);
+        var plan = Plan(
+            operationId + "#defer_" + incrementalPlanId,
+            possiblePlans,
+            budget,
+            allowEntityReuseSplitting: false,
+            cancellationToken);
 
         if (!plan.HasValue)
         {

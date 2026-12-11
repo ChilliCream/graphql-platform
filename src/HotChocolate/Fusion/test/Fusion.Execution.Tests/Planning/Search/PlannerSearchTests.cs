@@ -30,6 +30,16 @@ public sealed class PlannerSearchTests(ITestOutputHelper output) : FusionTestBas
         AssertNoWorseThanBaseline(options);
     }
 
+    [Fact]
+    public void Fuzz_Should_NotExceedBaseline_When_CostingKeptSteps()
+    {
+        // arrange
+        var options = KeptStepCostTests.CreateOptions();
+
+        // act and assert
+        AssertNoWorseThanBaseline(options);
+    }
+
     internal void AssertNoWorseThanBaseline(OperationPlannerOptions options)
     {
         var lines = File.ReadAllLines(s_baselinePath);

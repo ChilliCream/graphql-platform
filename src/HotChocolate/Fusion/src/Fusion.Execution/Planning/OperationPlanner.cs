@@ -355,7 +355,7 @@ public sealed partial class OperationPlanner
                     }
 
                     // Now that we have seeded the possible plans we can start planning.
-                    var plan = Plan(id, possiblePlans, budget, cancellationToken);
+                    var plan = Plan(id, possiblePlans, budget, allowEntityReuseSplitting: deferSplit is null, cancellationToken);
 
                     if (!plan.HasValue)
                     {
@@ -573,6 +573,7 @@ public sealed partial class OperationPlanner
         string operationId,
         PlanQueue possiblePlans,
         PlanningBudget budget,
+        bool allowEntityReuseSplitting,
         CancellationToken cancellationToken)
     {
         var eventSource = PlannerEventSource.Log;
@@ -598,7 +599,9 @@ public sealed partial class OperationPlanner
             bestCompletePlan = null;
         }
 
-        var bestCompletePlanCost = bestCompletePlan?.PathCost ?? double.PositiveInfinity;
+        var bestCompletePlanCost = bestCompletePlan is null
+            ? new PlanSearchCost(double.PositiveInfinity, s_emptyStepDepths)
+            : GetCompleteCost(bestCompletePlan);
         var bestSurvivingStepCount = -1;
 
         while (possiblePlans.TryDequeue(out var current, out _))
@@ -629,7 +632,8 @@ public sealed partial class OperationPlanner
 
             // Skip plans whose best-case cost exceeds the best complete plan.
             // Plans of equal cost continue to the tie-break.
-            if (current.BestCaseCost > bestCompletePlanCost)
+            if ((!_options.CostKeptSteps || !backlog.IsEmpty)
+                && current.BestCaseCost > bestCompletePlanCost.PathCost)
             {
                 continue;
             }
@@ -644,10 +648,10 @@ public sealed partial class OperationPlanner
 
                 // We found a complete plan. Keep it if it is cheaper than the current best plan.
                 // If cost is the same, use a deterministic tie-break so results stay stable.
-                var completeCost = current.PathCost;
+                var completeCost = GetCompleteCost(current);
 
-                if (completeCost < bestCompletePlanCost
-                    || (completeCost.Equals(bestCompletePlanCost)
+                if (completeCost.PathCost < bestCompletePlanCost.PathCost
+                    || (completeCost.PathCost.Equals(bestCompletePlanCost.PathCost)
                         && bestCompletePlan is not null
                         && ComparePlansForTieBreak(current, bestCompletePlan, ref bestSurvivingStepCount) < 0))
                 {
@@ -725,7 +729,12 @@ public sealed partial class OperationPlanner
             searchSpace,
             expandedNodes,
             bestCompletePlan.OperationStepCount,
-            new PlanSearchCost(bestCompletePlan.PathCost, bestCompletePlan.OperationStepDepths));
+            bestCompletePlanCost);
+
+        PlanSearchCost GetCompleteCost(PlanNode node)
+            => _options.CostKeptSteps
+                ? CostSurvivingOperationSteps(node, allowEntityReuseSplitting, cancellationToken)
+                : new PlanSearchCost(node.PathCost, node.OperationStepDepths);
 
         static string FormatWorkItemName(WorkItem workItem)
             => workItem switch
@@ -1001,7 +1010,7 @@ public sealed partial class OperationPlanner
                 ResolutionCost = 0
             });
 
-        var plan = Plan(operationId, possiblePlans, budget, cancellationToken);
+        var plan = Plan(operationId, possiblePlans, budget, allowEntityReuseSplitting: false, cancellationToken);
 
         if (!plan.HasValue)
         {

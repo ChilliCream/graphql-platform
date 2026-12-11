@@ -49,6 +49,16 @@ public sealed class OperationPlannerOptions
         }
     }
 
+    internal bool CostKeptSteps
+    {
+        get;
+        set
+        {
+            ExpectMutableOptions();
+            field = value;
+        }
+    }
+
     internal bool PruneOnPathCostOnly
     {
         get;
