@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using HotChocolate.Execution;
 using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Fusion.Execution.Nodes.Serialization;
+using HotChocolate.Fusion.Types.Directives;
 using HotChocolate.Language;
 
 namespace HotChocolate.Fusion.Planning.Search;
@@ -75,9 +76,95 @@ public sealed class StateDeduplicationTests(ITestOutputHelper output) : FusionTe
     }
 
     [Fact]
+    public void Plan_Should_ExpandFewerNodes_When_ShareableLookupHasASiblingRootField()
+    {
+        // arrange
+        var (schemas, operation) = PlannerShapes.Shareable(12);
+        schemas[0] = schemas[0].Replace("type Query {", "type Query { health: String", StringComparison.Ordinal);
+        var schema = ComposeSchema(schemas);
+        operation = "{ health " + operation[1..];
+
+        // act
+        var (reference, referenceCost) = DependencyDepthTests.PlanWithCost(
+            schema, operation, CreateOptions(deduplicate: false));
+        var (deduplicated, deduplicatedCost) = DependencyDepthTests.PlanWithCost(
+            schema, operation, CreateOptions(deduplicate: true));
+
+        // assert
+        output.WriteLine($"Two root fields, N = 12: {reference.ExpandedNodes} to {deduplicated.ExpandedNodes} expansions.");
+        Assert.Equal(referenceCost.PathCost, deduplicatedCost.PathCost);
+        Assert.True(deduplicated.ExpandedNodes < reference.ExpandedNodes);
+    }
+
+    [Fact]
     public void Plan_Should_NotDeduplicate_When_NodeHasDeferAnchor()
     {
         // arrange
+        var (queue, node) = CreateKeyableNode();
+        var deferred = node with { DeferAnchorPath = SelectionPath.Root.AppendField("userById") };
+
+        // act
+        var (controlCount, deferredCount) = EnqueueTwice(queue, node, deferred);
+
+        // assert
+        Assert.Equal(1, controlCount);
+        Assert.Equal(2, deferredCount);
+    }
+
+    [Fact]
+    public void Plan_Should_NotDeduplicate_When_NodeHasEventStream()
+    {
+        // arrange
+        var (queue, node) = CreateKeyableNode();
+        var streaming = node with
+        {
+            EventStreamDirective = new EventStreamDirective(["users"], null, new SelectionSetNode([new FieldNode("id")]))
+        };
+
+        // act
+        var (controlCount, streamingCount) = EnqueueTwice(queue, node, streaming);
+
+        // assert
+        Assert.Equal(1, controlCount);
+        Assert.Equal(2, streamingCount);
+    }
+
+    [Fact]
+    public void Plan_Should_NotDeduplicate_When_StepHasCondition()
+    {
+        // arrange
+        var (queue, node) = CreateKeyableNode();
+        var root = (OperationPlanStep)node.Steps[0];
+        var conditional = node with
+        {
+            Steps = [root with { Conditions = [new ExecutionNodeCondition { VariableName = "show", PassingValue = true }] }]
+        };
+
+        // act
+        var (controlCount, conditionalCount) = EnqueueTwice(queue, node, conditional);
+
+        // assert
+        Assert.Equal(1, controlCount);
+        Assert.Equal(2, conditionalCount);
+    }
+
+    [Fact]
+    public void Plan_Should_NotDeduplicate_When_NodeHasRequirementAliases()
+    {
+        // arrange
+        var (queue, node) = CreateKeyableNode();
+        var aliased = node with { RequirementAliases = node.RequirementAliases.GetOrAdd(new FieldNode("id"), out _) };
+
+        // act
+        var (controlCount, aliasedCount) = EnqueueTwice(queue, node, aliased);
+
+        // assert
+        Assert.Equal(1, controlCount);
+        Assert.Equal(2, aliasedCount);
+    }
+
+    private static (PlanQueue Queue, PlanNode Node) CreateKeyableNode()
+    {
         var (schemas, _) = PlannerShapes.Shareable(3);
         var schema = ComposeSchema(schemas);
         var operation = Utf8GraphQLParser.Parse("""{ userById(id: "1") { name id } }""")
@@ -114,20 +201,18 @@ public sealed class StateDeduplicationTests(ITestOutputHelper output) : FusionTe
             OpsPerLevel = ImmutableDictionary<int, int>.Empty.Add(1, 1),
             ReservedRequirementIds = Array.Empty<uint>().ToFrozenSet()
         };
-        var deferred = node with { DeferAnchorPath = SelectionPath.Root.AppendField("userById") };
-        var queue = new PlanQueue(schema);
+        return (new PlanQueue(schema), node);
+    }
 
-        // act
-        queue.Enqueue(node);
-        queue.Enqueue(node);
-        var withNoAnchor = queue.Count;
+    private static (int ControlCount, int VariantCount) EnqueueTwice(PlanQueue queue, PlanNode control, PlanNode variant)
+    {
+        queue.Enqueue(control);
+        queue.Enqueue(control);
+        var controlCount = queue.Count;
         queue.Clear();
-        queue.Enqueue(deferred);
-        queue.Enqueue(deferred);
-
-        // assert
-        Assert.Equal(1, withNoAnchor);
-        Assert.Equal(2, queue.Count);
+        queue.Enqueue(variant);
+        queue.Enqueue(variant);
+        return (controlCount, queue.Count);
     }
 
     private static OperationPlannerOptions CreateOptions(bool deduplicate)
