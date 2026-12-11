@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Threading.Channels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.ObjectPool;
@@ -10,11 +11,15 @@ namespace Mocha.Outbox;
 
 /// <summary>
 /// Continuously polls the Postgres outbox table and dispatches pending messages through the messaging
-/// runtime, one transaction at a time and in the order they were written. A message that fails is dispatched
-/// again after a fixed delay until it is sent, and holds back the later messages of its transaction.
+/// runtime, sending up to <see cref="PostgresOutboxOptions.MaxConcurrency"/> transactions at the same time and
+/// the messages of one transaction one at a time in the order they were written. A message that fails is
+/// dispatched again after a fixed delay and holds back the later messages of its transaction.
 /// </summary>
 public sealed class PostgresOutboxProcessor
 {
+    private static readonly BoundedChannelOptions s_signalChannelOptions =
+        new(1) { FullMode = BoundedChannelFullMode.DropWrite };
+
     private readonly ILogger<PostgresOutboxProcessor> _logger;
     private readonly IServiceProvider _services;
     private readonly IMessagingRuntime _runtime;
@@ -68,48 +73,74 @@ public sealed class PostgresOutboxProcessor
     /// <param name="cancellationToken">A token that signals when the processor should stop.</param>
     public async Task ProcessAsync(CancellationToken cancellationToken)
     {
-        using var signalCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        using var stoppingCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var signals = Channel.CreateBounded<Signal>(s_signalChannelOptions);
+        await using var poll = new PollSchedule(signals.Writer, _options.PollingInterval);
+
+        var tasks = new Task[_options.MaxConcurrency + 1];
+        tasks[0] = ForwardSignalsAsync(signals.Writer, stoppingCts.Token);
+
+        for (var i = 1; i < tasks.Length; i++)
+        {
+            tasks[i] = WorkAsync(signals, poll, stoppingCts.Token);
+        }
+
+        // One worker looks for messages that were pending before the first signal.
+        signals.Writer.TryWrite(default);
 
         try
         {
-            var signaled = _signal.WaitAsync(signalCts.Token);
-
-            while (!cancellationToken.IsCancellationRequested)
-            {
-                var nextPollingInterval = await ProcessPendingAsync(cancellationToken);
-                var delay = _options.PollingInterval;
-
-                if (nextPollingInterval is { } interval && interval < delay)
-                {
-                    delay = interval;
-                    _logger.OutboxProcessorSleeping(delay);
-                }
-
-                using var delayCts = new CancellationTokenSource();
-                await Task.WhenAny(Task.Delay(delay, delayCts.Token), signaled);
-                delayCts.TryCancel();
-
-                if (signaled.IsCompleted)
-                {
-                    await signaled;
-                    signaled = _signal.WaitAsync(signalCts.Token);
-                }
-            }
+            // A task ends only when the processor stops or the task fails, and either stops every task.
+            await Task.WhenAny(tasks);
+            stoppingCts.TryCancel();
+            await Task.WhenAll(tasks);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
         }
-        finally
+    }
+
+    private async Task ForwardSignalsAsync(ChannelWriter<Signal> signals, CancellationToken cancellationToken)
+    {
+        while (!cancellationToken.IsCancellationRequested)
         {
-            signalCts.TryCancel();
+            await _signal.WaitAsync(cancellationToken);
+            signals.TryWrite(default);
         }
     }
 
-    private async ValueTask<TimeSpan?> ProcessPendingAsync(CancellationToken cancellationToken)
+    private async Task WorkAsync(Channel<Signal> signals, PollSchedule poll, CancellationToken cancellationToken)
+    {
+        await foreach (var _ in signals.Reader.ReadAllAsync(cancellationToken))
+        {
+            var nextPollingInterval = await ProcessPendingAsync(signals.Writer, cancellationToken);
+
+            // The next poll comes when the next message is due.
+            if (nextPollingInterval is { } interval && interval < _options.PollingInterval)
+            {
+                poll.NextIn(interval);
+            }
+        }
+    }
+
+    private async ValueTask<TimeSpan?> ProcessPendingAsync(
+        ChannelWriter<Signal> signals,
+        CancellationToken cancellationToken)
     {
         await using var scope = _services.CreateAsyncScope();
         await using var connection = _options.CreateConnection(scope.ServiceProvider);
-        await connection.OpenAsync(cancellationToken);
+
+        try
+        {
+            await connection.OpenAsync(cancellationToken);
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            // The worker skips this check and the next signal or poll looks again.
+            _logger.OutboxWorkerSkipped(ex);
+
+            return null;
+        }
 
         while (true)
         {
@@ -118,7 +149,7 @@ public sealed class PostgresOutboxProcessor
                 ActivityKind.Consumer,
                 new ActivityContext());
 
-            var result = await ProcessEventAsync(connection, cancellationToken);
+            var result = await ProcessEventAsync(connection, signals, cancellationToken);
 
             if (!result.WasProcessed)
             {
@@ -148,7 +179,10 @@ public sealed class PostgresOutboxProcessor
         return secondsUntilDue <= 0 ? _options.HeldMessagePollingInterval : TimeSpan.FromSeconds(secondsUntilDue);
     }
 
-    private async Task<EventResult> ProcessEventAsync(NpgsqlConnection connection, CancellationToken cancellationToken)
+    private async Task<EventResult> ProcessEventAsync(
+        NpgsqlConnection connection,
+        ChannelWriter<Signal> signals,
+        CancellationToken cancellationToken)
     {
         using var activity = OpenTelemetry.Source.StartActivity(
             "Process Message Outbox Event",
@@ -188,6 +222,9 @@ public sealed class PostgresOutboxProcessor
                         if (rows == 1)
                         {
                             transactionId = reader.IsDBNull(2) ? null : reader.GetGuid(2);
+
+                            // Another worker looks for the next transaction.
+                            signals.TryWrite(default);
                         }
 
                         var attempt = reader.GetInt32(3);
@@ -354,6 +391,37 @@ public sealed class PostgresOutboxProcessor
                 envelope?.DestinationAddress,
                 timesSent);
         }
+    }
+
+    /// <summary>
+    /// A request for one worker to look for pending messages.
+    /// </summary>
+    private readonly struct Signal;
+
+    /// <summary>
+    /// Signals a worker each polling interval, and once earlier when the next message is due sooner.
+    /// </summary>
+    private sealed class PollSchedule : IAsyncDisposable
+    {
+        private readonly Timer _timer;
+        private readonly TimeSpan _pollingInterval;
+
+        public PollSchedule(ChannelWriter<Signal> signals, TimeSpan pollingInterval)
+        {
+            _pollingInterval = pollingInterval;
+            _timer = new Timer(
+                static state => ((ChannelWriter<Signal>)state!).TryWrite(default),
+                signals,
+                pollingInterval,
+                pollingInterval);
+        }
+
+        /// <summary>
+        /// Replaces the pending poll with one after <paramref name="delay"/>.
+        /// </summary>
+        public void NextIn(TimeSpan delay) => _timer.Change(delay, _pollingInterval);
+
+        public ValueTask DisposeAsync() => _timer.DisposeAsync();
     }
 
     private readonly record struct EventResult(bool WasProcessed, TimeSpan? NextPollingInterval)
@@ -533,9 +601,6 @@ internal static partial class Logs
         "Could not resolve a dispatch endpoint for the destination {DestinationAddress} of message with ID {Id}. The message will be retried.")]
     public static partial void CouldNotDetermineDestination(this ILogger logger, Guid id, string? destinationAddress);
 
-    [LoggerMessage(4, LogLevel.Information, "Outbox processor is sleeping for {NextPollingInterval}.")]
-    public static partial void OutboxProcessorSleeping(this ILogger logger, TimeSpan nextPollingInterval);
-
     [LoggerMessage(5, LogLevel.Error, "An unexpected error occurred while processing outbox event")]
     public static partial void UnexpectedErrorWhileProcessingOutboxEvent(this ILogger logger, Exception exception);
 
@@ -566,6 +631,12 @@ internal static partial class Logs
         string? messageType,
         string? destinationAddress,
         int attempt);
+
+    [LoggerMessage(
+        10,
+        LogLevel.Warning,
+        "Outbox worker could not open a database connection and skipped this check.")]
+    public static partial void OutboxWorkerSkipped(this ILogger logger, Exception exception);
 }
 
 file static class Serializer
