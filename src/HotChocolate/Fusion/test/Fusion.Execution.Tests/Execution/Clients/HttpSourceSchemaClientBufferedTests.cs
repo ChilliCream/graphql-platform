@@ -649,6 +649,32 @@ public sealed class HttpSourceSchemaClientBufferedTests : SourceSchemaClientTest
     }
 
     [Fact]
+    public async Task ExecuteBufferedAsync_Should_MapArrayElementsInOrder_When_GraphQLResponseJsonBodyIsArray()
+    {
+        // arrange
+        await using var fixture = await SourceSchemaClientTestFixture.CreateAsync();
+        await using var client = CreateClient(
+            SourceSchemaClientCapabilities.RequestBatching,
+            "application/graphql-response+json",
+            """[{"data":{"field":"a"}},{"data":{"field":"b"}},{"data":{"field":"c"}}]""");
+        var context = fixture.CreateContext();
+        var requests = ImmutableArray.Create(
+            CreateRequest(fixture.RootNode, variableCount: 2),
+            CreateRequest(fixture.RootNode, variableCount: 0));
+
+        // act
+        var buffered = await ExecuteBatchBufferedAsync(client, context, requests);
+
+        // assert
+        buffered.MatchInlineSnapshots(
+        [
+            """0 [0] {"field":"a"}""",
+            """0 [1] {"field":"b"}""",
+            """1 root {"field":"c"}"""
+        ]);
+    }
+
+    [Fact]
     public async Task ExecuteBatchBufferedAsync_Should_DeliverPriorResultsThenThrow_When_RequestIndexIsOutOfRange()
     {
         // arrange
