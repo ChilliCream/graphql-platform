@@ -10,4 +10,10 @@ public static class ConnectorKindNames
     /// Apollo Federation subgraph protocol.
     /// </summary>
     public const string ApolloFederation = "ApolloFederation";
+
+    /// <summary>The connector kind for HTTP requests.</summary>
+    public const string Http = "Http";
+
+    /// <summary>The connector kind for mapped values.</summary>
+    public const string Map = "Map";
 }

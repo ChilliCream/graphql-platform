@@ -383,4 +383,79 @@ public sealed class FieldSelectionMapSyntaxNodeTests
         // assert
         Assert.Equal("true", result);
     }
+
+    [Fact]
+    public void ToString_Should_PrintChainedFallbacks_When_NodeIsCoalesce()
+    {
+        // arrange
+        var node = new CoalesceValueSelectionNode(
+        [
+            new PathNode(new PathSegmentNode(new NameNode("displayName"))),
+            new PathNode(new PathSegmentNode(new NameNode("fullName"))),
+            new LiteralValueSelectionNode(new StringValueNode("unknown"))
+        ]);
+
+        // act
+        var result = node.ToString();
+
+        // assert
+        Assert.Equal("displayName ?? fullName ?? $(\"unknown\")", result);
+    }
+
+    [Fact]
+    public void Constructor_Should_ThrowArgumentException_When_CoalesceHasSingleBranch()
+    {
+        // arrange & act
+        static void Act() => _ = new CoalesceValueSelectionNode(
+        [
+            new PathNode(new PathSegmentNode(new NameNode("a")))
+        ]);
+
+        // assert
+        Assert.Equal(
+            "A coalesce value selection must have at least two branches. (Parameter 'branches')",
+            Assert.Throws<ArgumentException>(Act).Message);
+    }
+
+    [Fact]
+    public void Constructor_Should_ThrowArgumentException_When_CoalesceBranchIsCoalesce()
+    {
+        // arrange & act
+        static void Act() => _ = new CoalesceValueSelectionNode(
+        [
+            new PathNode(new PathSegmentNode(new NameNode("a"))),
+            new CoalesceValueSelectionNode(
+            [
+                new PathNode(new PathSegmentNode(new NameNode("b"))),
+                new PathNode(new PathSegmentNode(new NameNode("c")))
+            ])
+        ]);
+
+        // assert
+        Assert.Equal(
+            "A coalesce value selection cannot contain a choice or another coalesce value selection. "
+            + "(Parameter 'branches')",
+            Assert.Throws<ArgumentException>(Act).Message);
+    }
+
+    [Fact]
+    public void Constructor_Should_ThrowArgumentException_When_CoalesceBranchIsChoice()
+    {
+        // arrange & act
+        static void Act() => _ = new CoalesceValueSelectionNode(
+        [
+            new PathNode(new PathSegmentNode(new NameNode("a"))),
+            new ChoiceValueSelectionNode(
+            [
+                new PathNode(new PathSegmentNode(new NameNode("b"))),
+                new PathNode(new PathSegmentNode(new NameNode("c")))
+            ])
+        ]);
+
+        // assert
+        Assert.Equal(
+            "A coalesce value selection cannot contain a choice or another coalesce value selection. "
+            + "(Parameter 'branches')",
+            Assert.Throws<ArgumentException>(Act).Message);
+    }
 }
