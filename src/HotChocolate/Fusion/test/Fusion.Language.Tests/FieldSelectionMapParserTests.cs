@@ -1113,4 +1113,128 @@ public sealed class FieldSelectionMapParserTests
             "Source text contains more than 10 nodes. Parsing aborted.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
+
+    [Theory]
+    [InlineData("ids->first()", "ids->first()")]
+    [InlineData("tags->joinNotNull(\",\")", "tags->joinNotNull(\",\")")]
+    [InlineData("price->mul(100)->toString()", "price->mul(100)->toString()")]
+    [InlineData("items->first().{ id }", "items->first().{ id }")]
+    [InlineData("{ userId: ids->first() }", "{ userId: ids->first() }")]
+    [InlineData("addresses->first().city", "addresses->first().city")]
+    [InlineData("addresses->first().city->upper()", "addresses->first().city->upper()")]
+    [InlineData("addresses->first().location.lat", "addresses->first().location.lat")]
+    [InlineData("matrix->first()[id]", "matrix->first()[id]")]
+    [InlineData("a.b.c->f()", "a.b.c->f()")]
+    [InlineData("$ctx.value->f()", "$ctx.value->f()")]
+    [InlineData("a->f() | b->g()", "a->f() | b->g()")]
+    [InlineData("a->f(1, 1.5, \"s\", true, null, ENUM, [1, 2], { k: 1 })", "a->f(1, 1.5, \"s\", true, null, ENUM, [1, 2], { k: 1 })")]
+    [InlineData("a->f(1 2)", "a->f(1, 2)")]
+    [InlineData("a->f(-1)", "a->f(-1)")]
+    [InlineData("a -> f() -> g()", "a->f()->g()")]
+    [InlineData("a\n->\nf()", "a->f()")]
+    public void Parse_FunctionCall_Valid(string sourceText, string expected)
+    {
+        // arrange & act
+        var result = new FieldSelectionMapParser(sourceText).Parse().Print(indented: false);
+
+        // assert
+        Assert.Equal(expected, result);
+    }
+
+    [Theory]
+    [InlineData("ids->first", "Expected a `LeftParenthesis`-token, but found a `EndOfFile`-token.")]
+    [InlineData("ids->", "Expected a `Name`-token, but found a `EndOfFile`-token.")]
+    [InlineData("ids->()", "Expected a `Name`-token, but found a `LeftParenthesis`-token.")]
+    [InlineData("ids->1()", "Expected a `Name`-token, but found a `IntValue`-token.")]
+    [InlineData("ids->first(", "Unexpected token: EndOfFile.")]
+    [InlineData("ids->first(a: 1)", "Unexpected token: Colon.")]
+    [InlineData("ids->first(a.b)", "Unexpected token: Period.")]
+    [InlineData("ids->first().", "Expected a `Name`-token, but found a `EndOfFile`-token.")]
+    [InlineData("ids->first()->", "Expected a `Name`-token, but found a `EndOfFile`-token.")]
+    [InlineData("ids- >first()", "Invalid number, expected a digit but got ` `.")]
+    [InlineData("->first()", "Unexpected token: Arrow.")]
+    [InlineData("{ ids->first() }", "Expected a `Name`-token, but found a `Arrow`-token.")]
+    public void Parse_FunctionCall_Invalid(string sourceText, string expectedMessage)
+    {
+        // arrange & act
+        void Act() => new FieldSelectionMapParser(sourceText).Parse();
+
+        // assert
+        Assert.Equal(
+            expectedMessage,
+            Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
+    }
+
+    [Fact]
+    public void Parse_FunctionCallChain_NestsCallsLeftToRight()
+    {
+        // arrange
+        var parser = new FieldSelectionMapParser("price->mul(100)->toString()");
+
+        // act
+        var outer = Assert.IsType<FunctionCallNode>(parser.Parse());
+
+        // assert
+        var inner = Assert.IsType<FunctionCallNode>(outer.Receiver);
+        Assert.Equal("toString", outer.Name.Value);
+        Assert.Empty(outer.Arguments);
+        Assert.Equal("mul", inner.Name.Value);
+        Assert.Equal("100", Assert.IsType<IntValueNode>(Assert.Single(inner.Arguments)).Value);
+        Assert.IsType<PathNode>(inner.Receiver);
+    }
+
+    [Fact]
+    public void Parse_FunctionCallFollowedByPathSegment_ProducesFunctionCallPath()
+    {
+        // arrange
+        var parser = new FieldSelectionMapParser("addresses->first().city");
+
+        // act
+        var node = Assert.IsType<FunctionCallPathNode>(parser.Parse());
+
+        // assert
+        Assert.Equal("city", node.PathSegment.FieldName.Value);
+        Assert.Equal("first", Assert.IsType<FunctionCallNode>(node.Receiver).Name.Value);
+    }
+
+    [Fact]
+    public void Parse_FunctionCallFollowedByObjectSelection_ProducesFunctionCallObjectValueSelection()
+    {
+        // arrange
+        var parser = new FieldSelectionMapParser("items->first().{ id }");
+
+        // act
+        var node = Assert.IsType<FunctionCallObjectValueSelectionNode>(parser.Parse());
+
+        // assert
+        Assert.Equal("id", Assert.Single(node.ObjectValueSelection.Fields).Name.Value);
+        Assert.IsType<FunctionCallNode>(node.Receiver);
+    }
+
+    [Fact]
+    public void Parse_FunctionCallFollowedByListSelection_ProducesFunctionCallListValueSelection()
+    {
+        // arrange
+        var parser = new FieldSelectionMapParser("matrix->first()[id]");
+
+        // act
+        var node = Assert.IsType<FunctionCallListValueSelectionNode>(parser.Parse());
+
+        // assert
+        Assert.Equal("[id]", node.ListValueSelection.ToString());
+        Assert.IsType<FunctionCallNode>(node.Receiver);
+    }
+
+    [Fact]
+    public void Parse_FunctionCall_MatchesSnapshot()
+    {
+        // arrange
+        var parser = new FieldSelectionMapParser("items->first(1, \"s\").city");
+
+        // act
+        var node = parser.Parse();
+
+        // assert
+        node.MatchSnapshot();
+    }
 }
