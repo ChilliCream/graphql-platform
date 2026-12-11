@@ -48,12 +48,13 @@ internal static class ConnectorSchemaValidator
 
         var sourceNames = ValidateSources(schema, Write);
         var provided = new HashSet<MutableOutputFieldDefinition>();
+        var allMapsParsed = true;
 
         foreach (var type in schema.Types.OfType<MutableObjectTypeDefinition>())
         {
             foreach (var field in type.Fields)
             {
-                ValidateConnectors(schema, field, sourceNames, provided, Write);
+                allMapsParsed &= ValidateConnectors(schema, field, sourceNames, provided, Write);
             }
         }
 
@@ -63,7 +64,13 @@ internal static class ConnectorSchemaValidator
         }
 
         ValidateDirectivePlacement(schema, Write);
-        ValidateCoverage(schema, provided, Write);
+
+        // Coverage is skipped when a selection, @require or @is map cannot be parsed.
+        if (allMapsParsed && TryGetKeyFields(schema, out var keyFields))
+        {
+            ValidateCoverage(schema, provided, keyFields, Write);
+        }
+
         ValidateOverrides(schema, allSchemas, Write);
 
         return errorCount == 0;
@@ -89,13 +96,15 @@ internal static class ConnectorSchemaValidator
         return sourceNames;
     }
 
-    private static void ValidateConnectors(
+    private static bool ValidateConnectors(
         MutableSchemaDefinition schema,
         MutableOutputFieldDefinition field,
         HashSet<string> sourceNames,
         HashSet<MutableOutputFieldDefinition> provided,
         Action<LogEntry> write)
     {
+        var isParsed = true;
+
         foreach (var directive in field.Directives)
         {
             if (directive.Name is not (Http or Map))
@@ -109,8 +118,10 @@ internal static class ConnectorSchemaValidator
                 ValidateHeaders(directive, field.Coordinate.ToString(), field.Coordinate, schema, write);
             }
 
-            ValidateSelection(schema, field, directive, provided, write);
+            isParsed &= ValidateSelection(schema, field, directive, provided, write);
         }
+
+        return isParsed;
     }
 
     private static void ValidateSourceReference(
@@ -193,28 +204,21 @@ internal static class ConnectorSchemaValidator
         }
     }
 
-    private static void ValidateSelection(
+    private static bool ValidateSelection(
         MutableSchemaDefinition schema,
         MutableOutputFieldDefinition field,
         Directive directive,
         HashSet<MutableOutputFieldDefinition> provided,
         Action<LogEntry> write)
     {
-        if (GetString(directive, ArgumentNames.Selection) is not { Length: > 0 } text
-            || !ConnectorSelectionReader.TryParse(text, out var selectionMap))
+        if (GetString(directive, ArgumentNames.Selection) is not { Length: > 0 } text)
         {
-            return;
+            return true;
         }
 
-        var providedByConnector = new List<MutableOutputFieldDefinition>();
+        var result = ConnectorSelectionReader.ReadProvidedFields(schema, text, field.Type.AsTypeDefinition());
 
-        ConnectorSelectionReader.CollectProvidedFields(
-            schema,
-            selectionMap,
-            field.Type.AsTypeDefinition(),
-            providedByConnector);
-
-        foreach (var providedField in providedByConnector)
+        foreach (var providedField in result.Fields.Select(f => f.Field).Distinct())
         {
             provided.Add(providedField);
 
@@ -223,6 +227,8 @@ internal static class ConnectorSchemaValidator
                 write(LogEntryHelper.ConnectorSelectionProvidesFieldWithArguments(directive, field, providedField, schema));
             }
         }
+
+        return result.IsParsed;
     }
 
     private static void ValidateDirectivePlacement(MutableSchemaDefinition schema, Action<LogEntry> write)
@@ -321,10 +327,9 @@ internal static class ConnectorSchemaValidator
     private static void ValidateCoverage(
         MutableSchemaDefinition schema,
         HashSet<MutableOutputFieldDefinition> provided,
+        HashSet<MutableOutputFieldDefinition> keyFields,
         Action<LogEntry> write)
     {
-        var keyFields = GetKeyFields(schema);
-
         foreach (var type in schema.Types.OfType<MutableObjectTypeDefinition>())
         {
             if (type == schema.SubscriptionType)
@@ -347,11 +352,15 @@ internal static class ConnectorSchemaValidator
 
     /// <summary>
     /// Gets the fields that a <c>@require</c> map reads on the parent type and that an
-    /// <c>@is</c> map reads on the type a field returns.
+    /// <c>@is</c> map reads on the type a field returns. Returns <c>false</c> when a map
+    /// cannot be parsed.
     /// </summary>
-    private static HashSet<MutableOutputFieldDefinition> GetKeyFields(MutableSchemaDefinition schema)
+    private static bool TryGetKeyFields(
+        MutableSchemaDefinition schema,
+        out HashSet<MutableOutputFieldDefinition> keyFields)
     {
-        var keyFields = new HashSet<MutableOutputFieldDefinition>();
+        keyFields = [];
+        var allMapsParsed = true;
 
         foreach (var type in schema.Types.OfType<MutableComplexTypeDefinition>())
         {
@@ -360,27 +369,39 @@ internal static class ConnectorSchemaValidator
                 foreach (var argument in field.Arguments)
                 {
                     if (argument.Directives.FirstOrDefault(Require) is { } require
-                        && GetString(require, ArgumentNames.Field) is { } requireMap
-                        && ConnectorSelectionReader.TryParse(requireMap, out var requireSelection))
+                        && GetString(require, ArgumentNames.Field) is { } requireMap)
                     {
-                        ConnectorSelectionReader.CollectReadFields(schema, requireSelection, type, keyFields);
+                        if (ConnectorSelectionReader.TryParse(requireMap, out var requireSelection, out _))
+                        {
+                            ConnectorSelectionReader.CollectReadFields(schema, requireSelection, type, keyFields);
+                        }
+                        else
+                        {
+                            allMapsParsed = false;
+                        }
                     }
 
                     if (argument.Directives.FirstOrDefault(Is) is { } isDirective
-                        && GetString(isDirective, ArgumentNames.Field) is { } isMap
-                        && ConnectorSelectionReader.TryParse(isMap, out var isSelection))
+                        && GetString(isDirective, ArgumentNames.Field) is { } isMap)
                     {
-                        ConnectorSelectionReader.CollectReadFields(
-                            schema,
-                            isSelection,
-                            field.Type.AsTypeDefinition(),
-                            keyFields);
+                        if (ConnectorSelectionReader.TryParse(isMap, out var isSelection, out _))
+                        {
+                            ConnectorSelectionReader.CollectReadFields(
+                                schema,
+                                isSelection,
+                                field.Type.AsTypeDefinition(),
+                                keyFields);
+                        }
+                        else
+                        {
+                            allMapsParsed = false;
+                        }
                     }
                 }
             }
         }
 
-        return keyFields;
+        return allMapsParsed;
     }
 
     private static void ValidateOverrides(
