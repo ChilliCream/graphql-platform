@@ -3,6 +3,32 @@ namespace HotChocolate.Fusion.Language;
 public sealed class FieldSelectionMapSyntaxVisitorTests
 {
     [Fact]
+    public void Visit_Should_VisitRootListElementsInOrder()
+    {
+        // arrange
+        var node = new FieldSelectionMapParser("[[id]]").Parse();
+        var visitor = new CollectingVisitor();
+
+        // act
+        visitor.Visit(node, null);
+
+        // assert
+        visitor.VisitLog.MatchInlineSnapshot(
+            """
+            Enter ListValueSelection
+            Enter ListValueSelection
+            Enter Path
+            Enter PathSegment
+            Enter Name
+            Leave Name
+            Leave PathSegment
+            Leave Path
+            Leave ListValueSelection
+            Leave ListValueSelection
+            """);
+    }
+
+    [Fact]
     public void VisitChildren_PathSegmentArguments_DescendsIntoArgumentValues()
     {
         // arrange
