@@ -1637,6 +1637,51 @@ public class ContextRequirementTests : FusionTestBase
     }
 
     [Fact]
+    public void Plan_Should_ReadTheProducerAlias_When_AFallbackContextFieldCollides()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query {
+                me: User
+                transactionById(id: ID!): Transaction @lookup @internal
+            }
+
+            type User @context(name: "userContext") {
+                userCurrency(region: String): Currency!
+                transactions: [Transaction!]!
+            }
+
+            type Currency {
+                isoCode: String!
+            }
+
+            type Transaction @key(fields: "id") {
+                id: ID!
+                amount(currency: String! @require(field: "$userContext.userCurrency.isoCode ?? $context.currency")): Int!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(schema, "{ me { userCurrency(region: \"EU\") { isoCode } transactions { amount } } }");
+
+        // assert
+        var nodes = plan.AllNodes.OfType<OperationExecutionNode>().ToArray();
+        var producer = Assert.Single(nodes, n => n.Requirements.IsEmpty);
+        var document = Utf8GraphQLParser.Parse(producer.Operation.Value.Span);
+        var operation = document.Definitions.OfType<OperationDefinitionNode>().Single();
+        var me = operation.SelectionSet.Selections.OfType<FieldNode>().Single(f => f.Name.Value == "me");
+        var fetched = Assert.Single(me.SelectionSet!.Selections.OfType<FieldNode>(),
+            f => f.Name.Value == "userCurrency" && f.Arguments.Count == 0 && f.Alias is not null);
+        var requirement = Assert.Single(nodes.SelectMany(n => n.GetRequirementsArray()),
+            r => r.Map is CoalesceValueSelectionNode);
+        var fallback = (CoalesceValueSelectionNode)requirement.Map;
+        var left = (PathNode)fallback.Branches[0];
+        Assert.Equal(fetched.Alias!.Value, left.PathSegment.FieldName.Value);
+        Assert.Equal("context", ((PathNode)fallback.Branches[1]).ContextName?.Value);
+    }
+
+    [Fact]
     public void Plan_Should_ReadTheAliasedContextField_When_AClientSiblingHasOtherArguments()
     {
         // arrange
@@ -2165,6 +2210,34 @@ public class ContextRequirementTests : FusionTestBase
 
         // assert
         MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ImportTheTenantRoot_When_TheDeferredAnchorReadsAMixedFallback()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query @context(name: "tenant") {
+                locale: String!
+                products: [Product!]!
+                productById(id: ID!): Product @lookup @internal
+            }
+
+            type Product @key(fields: "id") {
+                id: ID!
+                price(locale: String! @require(field: "$tenant.locale ?? $context.locale")): Int!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(schema, "{ products { id ... @defer { price } } }");
+
+        // assert
+        var incremental = Assert.Single(plan.IncrementalPlans);
+        var requirement = Assert.Single(incremental.Requirements, r => r.Map is CoalesceValueSelectionNode);
+        Assert.Equal("tenant", Assert.Single(requirement.ContextRoots).Name);
+        Assert.Equal("$.products", requirement.Path.ToString());
     }
 
     [Fact]

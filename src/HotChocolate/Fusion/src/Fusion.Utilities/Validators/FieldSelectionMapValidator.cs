@@ -92,8 +92,31 @@ public sealed class FieldSelectionMapValidator(
         IFieldSelectionMapSyntaxNode node,
         FieldSelectionMapValidatorContext context)
     {
-        if (GetPath(node)?.ContextName is { } name
-            && !ValueSelectionToSelectionSetRewriter.IsParentContext(name.Value))
+        if (GetPath(node) is { } path && (path.ContextName is { } name
+            ? !ValueSelectionToSelectionSetRewriter.IsParentContext(name.Value)
+            : context.OutputTypes.Count == 0))
+        {
+            var projection = node switch
+            {
+                PathObjectValueSelectionNode obj => (IValueSelectionNode)obj.ObjectValueSelection,
+                PathListValueSelectionNode list => list.ListValueSelection,
+                _ => null
+            };
+
+            if (projection is not null)
+            {
+                var opaqueContext = new FieldSelectionMapValidatorContext(context, null, null);
+                Visit(projection, opaqueContext);
+                context.Errors.AddRange(opaqueContext.Errors);
+                context.SelectedFields.UnionWith(opaqueContext.SelectedFields);
+            }
+
+            return Skip;
+        }
+
+        if (context.OutputTypes.Count == 0
+            && (node is PathSegmentNode
+                || node is ListValueSelectionNode && context.InputTypes.Peek().NullableType() is not ListType))
         {
             return Skip;
         }
@@ -578,7 +601,8 @@ public sealed class FieldSelectionMapValidator(
         }
 
         if (node.ValueSelection is null
-            && context.OutputTypes.Peek().NullableType() is IComplexTypeDefinition complexType)
+            && context.OutputTypes.TryPeek(out var outputType)
+            && outputType.NullableType() is IComplexTypeDefinition complexType)
         {
             if (!complexType.Fields.TryGetField(node.Name.Value, out var field))
             {
@@ -656,7 +680,11 @@ public sealed class FieldSelectionMapValidator(
         }
 
         context.InputTypes.Push(context.InputTypes.Peek().ElementType());
-        context.OutputTypes.Push(context.OutputTypes.Peek().ElementType());
+
+        if (context.OutputTypes.TryPeek(out var outputType))
+        {
+            context.OutputTypes.Push(outputType.ElementType());
+        }
 
         return Continue;
     }
@@ -678,7 +706,7 @@ public sealed class FieldSelectionMapValidator(
         FieldSelectionMapValidatorContext context)
     {
         context.InputTypes.Pop();
-        context.OutputTypes.Pop();
+        context.OutputTypes.TryPop(out _);
 
         return Continue;
     }
@@ -696,18 +724,22 @@ public sealed class FieldSelectionMapValidatorContext
         ContextTypes = contextTypes;
     }
 
-    // Creates the context that validates a context path rooted at a single context type.
+    // A null output type starts validation in an opaque projection.
     internal FieldSelectionMapValidatorContext(
         FieldSelectionMapValidatorContext parent,
-        ITypeDefinition contextType,
-        PathNode resolvedContextPath)
+        ITypeDefinition? contextType,
+        PathNode? resolvedContextPath)
     {
         foreach (var inputType in parent.InputTypes.Reverse())
         {
             InputTypes.Push(inputType);
         }
 
-        OutputTypes.Push(contextType);
+        if (contextType is not null)
+        {
+            OutputTypes.Push(contextType);
+        }
+
         ContextTypes = parent.ContextTypes;
         ResolvedContextPath = resolvedContextPath;
     }

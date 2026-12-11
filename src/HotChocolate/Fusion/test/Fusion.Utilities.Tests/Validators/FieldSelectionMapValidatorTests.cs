@@ -901,6 +901,52 @@ public sealed class FieldSelectionMapValidatorTests
         Assert.Equal(["The field 'locale' does not exist on the type 'Organization'."], errors);
     }
 
+    [Theory]
+    [InlineData("$context.payload.{ locale: unknownRouterField }", "SettingsInput")]
+    [InlineData("$context.payload[unknownRouterField]", "[String!]!")]
+    [InlineData("$context.payload.{ locale: $tenant.locale }", "SettingsInput")]
+    public void Validate_Should_AcceptOpaqueRouterFieldsAndValidContextReads_When_UsingRouterProjections(
+        string map,
+        string inputType)
+    {
+        // arrange
+        var contextTypes = ContextTypes(("tenant", ["User"]));
+
+        // act
+        var errors = ValidateContextPath(map, inputType, contextTypes);
+
+        // assert
+        Assert.Empty(errors);
+    }
+
+    [Theory]
+    [InlineData("$context.payload.{ locale: $tenant.missing }", "SettingsInput")]
+    [InlineData("$context.payload[$tenant.missing]", "[String!]!")]
+    public void Validate_Should_ReportMissingParentContextFields_When_UsingRouterProjections(string map, string inputType)
+    {
+        // arrange
+        var contextTypes = ContextTypes(("tenant", ["Tenant"]));
+
+        // act
+        var errors = ValidateContextPath(map, inputType, contextTypes);
+
+        // assert
+        Assert.Equal(["The field 'missing' does not exist on the type 'Tenant'."], errors);
+    }
+
+    [Fact]
+    public void Validate_Should_ReportContextTypeMismatch_When_AListProjectionHasADifferentDestinationType()
+    {
+        // arrange
+        var contextTypes = ContextTypes(("tenant", ["User"]));
+
+        // act
+        var errors = ValidateContextPath("$context.payload[$tenant.locale]", "[Float!]!", contextTypes);
+
+        // assert
+        Assert.Equal(["The field 'locale' is of type 'String!' instead of the expected input type 'Float!'."], errors);
+    }
+
     private static ImmutableArray<string> ValidateContextPath(
         string fieldSelectionMap,
         string inputTypeReference,
