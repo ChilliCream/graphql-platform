@@ -494,6 +494,7 @@ public sealed partial class OperationPlanner
         Dictionary<string, ImmutableArray<RequirementFieldAlias>> contextAliases)
     {
         if (path.ContextName is not { } contextName
+            || !ValueSelectionToSelectionSetRewriter.IsParentContext(contextName.Value)
             || !contextAliases.TryGetValue(contextName.Value, out var aliases))
         {
             return path;
@@ -554,6 +555,7 @@ public sealed partial class OperationPlanner
     private static void CollectContextNames(IFieldSelectionMapSyntaxNode node, List<string> names)
     {
         if (node is PathNode { ContextName: { } contextName }
+            && ValueSelectionToSelectionSetRewriter.IsParentContext(contextName.Value)
             && !names.Contains(contextName.Value, StringComparer.Ordinal))
         {
             names.Add(contextName.Value);

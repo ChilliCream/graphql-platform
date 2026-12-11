@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using HotChocolate.Fusion.Execution.Nodes;
+using HotChocolate.Fusion.Language;
 using HotChocolate.Fusion.Types;
 using HotChocolate.Language;
 
@@ -7,6 +8,37 @@ namespace HotChocolate.Fusion.Planning;
 
 public class ContextRequirementTests : FusionTestBase
 {
+    [Fact]
+    public void Plan_Should_UseOnlyTheParentContextRoot_When_MapMixesParentAndRouterContext()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query {
+                tenant: Tenant
+                orderById(id: ID!): Order @lookup @internal
+            }
+
+            type Tenant @context(name: "tenant") {
+                locale: String!
+                orders: [Order!]!
+            }
+
+            type Order @key(fields: "id") {
+                id: ID!
+                label(locale: String! @require(field: "$tenant.locale ?? $context.locale")): String!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(schema, "{ tenant { orders { label } } }");
+
+        // assert
+        var node = Assert.Single(plan.AllNodes.OfType<OperationExecutionNode>(), n => n.Requirements.Length > 0);
+        var requirement = Assert.Single(node.Requirements.ToArray(), r => r.Map is CoalesceValueSelectionNode);
+        Assert.Equal("tenant", Assert.Single(requirement.ContextRoots).Name);
+    }
+
     [Fact]
     public void Plan_Should_FetchContextAtTheRootAndLookUpTheField_When_ContextIsSetByTheParent()
     {

@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using HotChocolate.Fusion.Converters;
 using HotChocolate.Fusion.Language;
+using HotChocolate.Fusion.Rewriters;
 using HotChocolate.Language.Utilities;
 using HotChocolate.Types;
 using static HotChocolate.Fusion.FusionUtilitiesResources;
@@ -91,6 +92,12 @@ public sealed class FieldSelectionMapValidator(
         IFieldSelectionMapSyntaxNode node,
         FieldSelectionMapValidatorContext context)
     {
+        if (GetPath(node)?.ContextName is { } name
+            && !ValueSelectionToSelectionSetRewriter.IsParentContext(name.Value))
+        {
+            return Skip;
+        }
+
         if (TryGetContextPath(node, context) is { } contextPath
             && context.ContextTypes.TryGetValue(
                 contextPath.ContextName!.Value,
@@ -111,22 +118,26 @@ public sealed class FieldSelectionMapValidator(
         IFieldSelectionMapSyntaxNode node,
         FieldSelectionMapValidatorContext context)
     {
-        var path = node switch
-        {
-            PathNode pathNode
-                when !context.Nodes.TryPeek(out var parent)
-                    || parent is not (PathObjectValueSelectionNode or PathListValueSelectionNode)
-                => pathNode,
-            PathObjectValueSelectionNode pathObject => pathObject.Path,
-            PathListValueSelectionNode pathList => pathList.Path,
-            _ => null
-        };
+        var path = node is PathNode
+            && context.Nodes.TryPeek(out var parent)
+            && parent is PathObjectValueSelectionNode or PathListValueSelectionNode
+                ? null
+                : GetPath(node);
 
         return path is { ContextName: not null, TypeName: null }
             && !ReferenceEquals(path, context.ResolvedContextPath)
             ? path
             : null;
     }
+
+    private static PathNode? GetPath(IFieldSelectionMapSyntaxNode node)
+        => node switch
+        {
+            PathNode path => path,
+            PathObjectValueSelectionNode pathObject => pathObject.Path,
+            PathListValueSelectionNode pathList => pathList.Path,
+            _ => null
+        };
 
     private void ValidateForEachContextType(
         IFieldSelectionMapSyntaxNode node,

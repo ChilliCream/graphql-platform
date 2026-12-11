@@ -1,5 +1,7 @@
+using HotChocolate.Fusion.Language;
 using HotChocolate.Fusion.Logging;
 using HotChocolate.Fusion.Options;
+using HotChocolate.Fusion.SyntaxWalkers;
 using HotChocolate.Language;
 using HotChocolate.Types.Mutable;
 
@@ -7,6 +9,40 @@ namespace HotChocolate.Fusion;
 
 public sealed class SchemaComposerTests
 {
+    [Fact]
+    public void Compose_Should_ResolveOnlyParentContext_When_RequireMapMixesParentAndRouterContext()
+    {
+        // arrange
+        const string map = "$tenant.locale ?? $context.locale";
+        var source = new SourceSchemaText(
+            "A",
+            $$"""
+            type Query {
+                tenant: Tenant
+                orderById(id: ID!): Order @lookup @internal
+            }
+
+            type Tenant @context(name: "tenant") {
+                locale: String!
+                orders: [Order!]!
+            }
+
+            type Order @key(fields: "id") {
+                id: ID!
+                label(locale: String! @require(field: "{{map}}")): String!
+            }
+            """);
+        var composer = new SchemaComposer([source], new SchemaComposerOptions(), new CompositionLog());
+
+        // act
+        var result = composer.Compose();
+
+        // assert
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Errors[0].Message : null);
+        Assert.Equal(["tenant"], FieldSelectionMapContextNamesExtractor.Instance.Extract(
+            new FieldSelectionMapParser(map).Parse()));
+    }
+
     [Fact]
     public void Compose_Should_EmitExecutionMetadataDefinitions()
     {
