@@ -15,6 +15,7 @@ public ref struct FieldSelectionMapParser
     private FieldSelectionMapReader _reader;
     private int _parsedNodes;
     private List<string>? _lambdaParameters;
+    private bool _isCommaSignificant;
 
     public FieldSelectionMapParser(
         ReadOnlySpan<char> sourceText,
@@ -44,6 +45,7 @@ public ref struct FieldSelectionMapParser
     {
         _parsedNodes = 0;
         _lambdaParameters?.Clear();
+        _isCommaSignificant = false;
 
         Expect(TokenKind.StartOfFile);
 
@@ -99,6 +101,11 @@ public ref struct FieldSelectionMapParser
             case TokenKind.Name: // For a PathSegment.
             case TokenKind.LeftAngleBracket: // For a <TypeName>.
                 path = ParsePath();
+
+                if (EndsFunctionArgument())
+                {
+                    break;
+                }
 
                 // ReSharper disable once SwitchStatementMissingSomeEnumCasesNoDefault
                 switch (_reader.TokenKind)
@@ -165,17 +172,18 @@ public ref struct FieldSelectionMapParser
 
         IValueSelectionNode literal = new LiteralValueSelectionNode(CreateLocation(in literalStart), value);
 
-        return _reader.TokenKind
-            is TokenKind.Arrow
-            or TokenKind.Period
-            or TokenKind.LeftSquareBracket
+        return !EndsFunctionArgument()
+            && _reader.TokenKind
+                is TokenKind.Arrow
+                or TokenKind.Period
+                or TokenKind.LeftSquareBracket
             ? ParseFunctionCallChain(literal, in start)
             : literal;
     }
 
     private IValueSelectionNode ParseFunctionCallChain(IValueSelectionNode receiver, in TokenInfo start)
     {
-        while (true)
+        while (!EndsFunctionArgument())
         {
             // ReSharper disable once SwitchStatementMissingSomeEnumCasesNoDefault
             switch (_reader.TokenKind)
@@ -218,6 +226,8 @@ public ref struct FieldSelectionMapParser
                     return receiver;
             }
         }
+
+        return receiver;
     }
 
     private FunctionCallNode ParseFunctionCall(IValueSelectionNode receiver, in TokenInfo start)
@@ -231,11 +241,23 @@ public ref struct FieldSelectionMapParser
         Expect(TokenKind.LeftParenthesis);
 
         var arguments = ImmutableArray.CreateBuilder<IFunctionArgumentNode>();
+        var wasCommaSignificant = _isCommaSignificant;
+        _isCommaSignificant = true;
 
         while (_reader.TokenKind != TokenKind.RightParenthesis)
         {
             arguments.Add(ParseFunctionArgument());
+
+            if (_reader.TokenKind is not (TokenKind.RightParenthesis or TokenKind.EndOfFile)
+                && !_reader.IsPrecededByComma)
+            {
+                throw new FieldSelectionMapSyntaxException(
+                    _reader,
+                    ExpectedCommaBetweenFunctionArguments);
+            }
         }
+
+        _isCommaSignificant = wasCommaSignificant;
 
         Expect(TokenKind.RightParenthesis);
 
@@ -318,6 +340,8 @@ public ref struct FieldSelectionMapParser
 
         var items = ImmutableArray.CreateBuilder<IFunctionArgumentNode>();
         var isConstant = true;
+        var wasCommaSignificant = _isCommaSignificant;
+        _isCommaSignificant = false;
 
         while (_reader.TokenKind != TokenKind.RightSquareBracket)
         {
@@ -325,6 +349,8 @@ public ref struct FieldSelectionMapParser
             isConstant &= item is IValueNode;
             items.Add(item);
         }
+
+        _isCommaSignificant = wasCommaSignificant;
 
         Expect(TokenKind.RightSquareBracket);
 
@@ -353,6 +379,8 @@ public ref struct FieldSelectionMapParser
 
         var fields = ImmutableArray.CreateBuilder<FunctionArgumentObjectFieldNode>();
         var isConstant = true;
+        var wasCommaSignificant = _isCommaSignificant;
+        _isCommaSignificant = false;
 
         while (_reader.TokenKind != TokenKind.RightBrace)
         {
@@ -365,6 +393,8 @@ public ref struct FieldSelectionMapParser
             isConstant &= value is IValueNode;
             fields.Add(new FunctionArgumentObjectFieldNode(CreateLocation(in fieldStart), name, value));
         }
+
+        _isCommaSignificant = wasCommaSignificant;
 
         Expect(TokenKind.RightBrace);
 
@@ -384,6 +414,12 @@ public ref struct FieldSelectionMapParser
 
         return new ObjectValueNode(location, objectFields.ToImmutable());
     }
+
+    /// <summary>
+    /// Determines whether a comma ends the function call argument that is being parsed, so the
+    /// current token starts the next argument instead of continuing the current one.
+    /// </summary>
+    private readonly bool EndsFunctionArgument() => _isCommaSignificant && _reader.IsPrecededByComma;
 
     private readonly bool IsLambdaParameterInScope(ReadOnlySpan<char> name)
     {
@@ -458,7 +494,9 @@ public ref struct FieldSelectionMapParser
             Expect(TokenKind.Period);
             pathSegment = ParsePathSegment();
         }
-        else if (_reader.TokenKind == TokenKind.Period && _reader.GetNextTokenKind() != TokenKind.LeftBrace)
+        else if (_reader.TokenKind == TokenKind.Period
+            && !EndsFunctionArgument()
+            && _reader.GetNextTokenKind() != TokenKind.LeftBrace)
         {
             MoveNext(); // skip "."
             pathSegment = ParsePathSegment();
@@ -476,11 +514,15 @@ public ref struct FieldSelectionMapParser
         Expect(TokenKind.LeftBrace);
 
         var fields = ImmutableArray.CreateBuilder<ObjectFieldSelectionNode>();
+        var wasCommaSignificant = _isCommaSignificant;
+        _isCommaSignificant = false;
 
         while (_reader.TokenKind != TokenKind.RightBrace)
         {
             fields.Add(ParseObjectFieldSelection());
         }
+
+        _isCommaSignificant = wasCommaSignificant;
 
         Expect(TokenKind.RightBrace);
 
@@ -714,6 +756,8 @@ public ref struct FieldSelectionMapParser
 
         ListValueSelectionNode? selectedListValue = null;
         IValueSelectionNode? selectedValue = null;
+        var wasCommaSignificant = _isCommaSignificant;
+        _isCommaSignificant = false;
 
         if (_reader.TokenKind == TokenKind.LeftSquareBracket)
         {
@@ -723,6 +767,8 @@ public ref struct FieldSelectionMapParser
         {
             selectedValue = ParseValueSelectionOrChoice();
         }
+
+        _isCommaSignificant = wasCommaSignificant;
 
         Expect(TokenKind.RightSquareBracket);
 

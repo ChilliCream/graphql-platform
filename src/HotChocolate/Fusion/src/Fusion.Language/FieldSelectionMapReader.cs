@@ -69,6 +69,12 @@ internal ref struct FieldSelectionMapReader
     public int Column { get; private set; } = 1;
 
     /// <summary>
+    /// Gets a value indicating whether a comma separates the current syntax token from the
+    /// previous one.
+    /// </summary>
+    public bool IsPrecededByComma { get; private set; }
+
+    /// <summary>
     /// Gets the interpreted value of the non-punctuation token.
     /// </summary>
     public ReadOnlySpan<char> Value { get; private set; }
@@ -84,6 +90,7 @@ internal ref struct FieldSelectionMapReader
     /// </exception>
     public bool Read()
     {
+        IsPrecededByComma = false;
         SkipWhiteSpace();
         UpdateColumn();
 
@@ -292,6 +299,10 @@ internal ref struct FieldSelectionMapReader
                     break;
 
                 case CharConstants.Comma:
+                    IsPrecededByComma = true;
+                    ++Position;
+                    break;
+
                 case CharConstants.HorizontalTab:
                 case CharConstants.Space:
                     ++Position;
