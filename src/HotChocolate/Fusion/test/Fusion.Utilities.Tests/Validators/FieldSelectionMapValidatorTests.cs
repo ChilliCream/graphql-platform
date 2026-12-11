@@ -934,6 +934,21 @@ public sealed class FieldSelectionMapValidatorTests
         Assert.Equal(["The field 'missing' does not exist on the type 'Tenant'."], errors);
     }
 
+    [Theory]
+    [InlineData("[String!]!", null)]
+    [InlineData("String!", "Expected a list input type but found 'String!'.")]
+    public void Validate_Should_RequireAListDestination_When_ProjectingARouterList(string inputType, string? error)
+    {
+        // arrange
+        var contextTypes = ContextTypes(("tenant", ["User"]));
+
+        // act
+        var errors = ValidateContextPath("$context.payload[$tenant.locale]", inputType, contextTypes);
+
+        // assert
+        Assert.Equal(error is null ? [] : [error], errors);
+    }
+
     [Fact]
     public void Validate_Should_ReportContextTypeMismatch_When_AListProjectionHasADifferentDestinationType()
     {

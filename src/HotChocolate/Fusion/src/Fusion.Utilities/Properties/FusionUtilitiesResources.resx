@@ -39,6 +39,9 @@
   <data name="FieldSelectionMapValidator_ExpectedInputObjectType" xml:space="preserve">
     <value>Expected an input object type but found '{0}'.</value>
   </data>
+  <data name="FieldSelectionMapValidator_ExpectedListInputType" xml:space="preserve">
+    <value>Expected a list input type but found '{0}'.</value>
+  </data>
   <data name="FieldSelectionMapValidator_FieldDoesNotExistOnInputType" xml:space="preserve">
     <value>The field '{0}' does not exist on the input type '{1}'.</value>
   </data>

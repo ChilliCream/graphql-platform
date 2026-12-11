@@ -114,11 +114,24 @@ public sealed class FieldSelectionMapValidator(
             return Skip;
         }
 
-        if (context.OutputTypes.Count == 0
-            && (node is PathSegmentNode
-                || node is ListValueSelectionNode && context.InputTypes.Peek().NullableType() is not ListType))
+        if (context.OutputTypes.Count == 0)
         {
-            return Skip;
+            if (node is PathSegmentNode)
+            {
+                return Skip;
+            }
+
+            if (node is ListValueSelectionNode
+                && context.InputTypes.Peek() is { } inputType
+                && inputType.NullableType() is not ListType)
+            {
+                context.Errors.Add(
+                    string.Format(
+                        FieldSelectionMapValidator_ExpectedListInputType,
+                        inputType.ToTypeNode().ToString(indented: false)));
+
+                return Skip;
+            }
         }
 
         if (TryGetContextPath(node, context) is { } contextPath
