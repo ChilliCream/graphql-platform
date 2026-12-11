@@ -139,39 +139,24 @@ public class OperationPlannerCostModelTests : FusionTestBase
     }
 
     [Theory]
-    [InlineData(
-        1.5,
-        Skip = "Requires the admissible pruning bound, which lands together with the search-space reduction.")]
+    [InlineData(1.5)]
     [InlineData(10.0)]
-    public void RemainingCost_Should_NotExceedCompletionCost_When_OneOperationRemains(
-        double operationWeight)
+    public void PruneCost_Should_MatchCompletionCost_When_OneOperationRemains(double operationWeight)
     {
         // arrange
-        var options = new OperationPlannerOptions { OperationWeight = operationWeight };
-        var backlogCost = CreateBacklogCost(1);
+        var options = new OperationPlannerOptions { OperationWeight = operationWeight, UseExactPruneBound = true };
+        var pending = CreateNode(0, 0, 0, options) with { Backlog = CreateBacklog(1) };
         var completed = CreateNode(1, 1, 0, options);
 
         // act
-        var remainingCost = PlannerCostEstimator.EstimateRemainingCost(
-            options,
-            currentMaxDepth: 0,
-#if NET10_0_OR_GREATER
-            [],
-#else
-            ImmutableDictionary<int, int>.Empty,
-#endif
-            backlogCost);
+        var lowerBound = pending.BestCaseCost;
 
         // assert
-        Assert.True(
-            remainingCost <= completed.PathCost,
-            $"Remaining cost {remainingCost} exceeds completion cost {completed.PathCost}.");
+        Assert.Equal(completed.PathCost, lowerBound);
     }
 
     [Theory]
-    [InlineData(
-        1.5,
-        Skip = "Requires the admissible pruning bound, which lands together with the search-space reduction.")]
+    [InlineData(1.5)]
     [InlineData(10.0)]
     public void CreatePlan_Should_ChooseTwoRootFetches_When_GreedyCoverNeedsThree(
         double operationWeight)
@@ -203,7 +188,7 @@ public class OperationPlannerCostModelTests : FusionTestBase
                 f6: Int
             }
             """);
-        var options = new OperationPlannerOptions { OperationWeight = operationWeight };
+        var options = new OperationPlannerOptions { OperationWeight = operationWeight, UseExactPruneBound = operationWeight == 1.5 };
 
         // act
         var plan = PlanOperation(schema, "{ f1 f2 f3 f4 f5 f6 }", options);
@@ -479,6 +464,9 @@ public class OperationPlannerCostModelTests : FusionTestBase
     }
 
     private BacklogCost CreateBacklogCost(params int[] projectedDepths)
+        => CreateBacklog(projectedDepths).Cost;
+
+    private Backlog CreateBacklog(params int[] projectedDepths)
     {
         var schema = CreateCompositeSchema();
         var operationDefinition = Utf8GraphQLParser
@@ -493,7 +481,7 @@ public class OperationPlannerCostModelTests : FusionTestBase
             schema.QueryType,
             SelectionPath.Root);
 
-        var backlogCost = BacklogCost.Empty;
+        var backlog = Backlog.Empty;
 
         foreach (var depth in projectedDepths)
         {
@@ -510,9 +498,9 @@ public class OperationPlannerCostModelTests : FusionTestBase
                 ParentDepth = depth - 1
             };
 
-            backlogCost = PlannerCostEstimator.AddWorkItemCost(backlogCost, workItem);
+            backlog = backlog.Push(workItem);
         }
 
-        return backlogCost;
+        return backlog;
     }
 }
