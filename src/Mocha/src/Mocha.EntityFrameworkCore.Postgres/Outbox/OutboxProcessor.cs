@@ -17,6 +17,9 @@ namespace Mocha.Outbox;
 /// </summary>
 public sealed class PostgresOutboxProcessor
 {
+    private static readonly BoundedChannelOptions s_signalChannelOptions =
+        new(1) { FullMode = BoundedChannelFullMode.DropWrite };
+
     private readonly ILogger<PostgresOutboxProcessor> _logger;
     private readonly IServiceProvider _services;
     private readonly IMessagingRuntime _runtime;
@@ -71,24 +74,19 @@ public sealed class PostgresOutboxProcessor
     public async Task ProcessAsync(CancellationToken cancellationToken)
     {
         using var stoppingCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var wakes = Channel.CreateBounded<Wake>(
-            new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
-        await using var pollTimer = new Timer(
-            static state => ((ChannelWriter<Wake>)state!).TryWrite(default),
-            wakes.Writer,
-            _options.PollingInterval,
-            _options.PollingInterval);
+        var signals = Channel.CreateBounded<Signal>(s_signalChannelOptions);
+        await using var poll = new PollSchedule(signals.Writer, _options.PollingInterval);
 
         var tasks = new Task[_options.MaxConcurrency + 1];
-        tasks[0] = ForwardSignalsAsync(wakes.Writer, stoppingCts.Token);
+        tasks[0] = ForwardSignalsAsync(signals.Writer, stoppingCts.Token);
 
         for (var i = 1; i < tasks.Length; i++)
         {
-            tasks[i] = WorkAsync(wakes, pollTimer, stoppingCts.Token);
+            tasks[i] = WorkAsync(signals, poll, stoppingCts.Token);
         }
 
         // One worker looks for messages that were pending before the first signal.
-        wakes.Writer.TryWrite(default);
+        signals.Writer.TryWrite(default);
 
         try
         {
@@ -102,31 +100,31 @@ public sealed class PostgresOutboxProcessor
         }
     }
 
-    private async Task ForwardSignalsAsync(ChannelWriter<Wake> wakes, CancellationToken cancellationToken)
+    private async Task ForwardSignalsAsync(ChannelWriter<Signal> signals, CancellationToken cancellationToken)
     {
         while (!cancellationToken.IsCancellationRequested)
         {
             await _signal.WaitAsync(cancellationToken);
-            wakes.TryWrite(default);
+            signals.TryWrite(default);
         }
     }
 
-    private async Task WorkAsync(Channel<Wake> wakes, Timer pollTimer, CancellationToken cancellationToken)
+    private async Task WorkAsync(Channel<Signal> signals, PollSchedule poll, CancellationToken cancellationToken)
     {
-        await foreach (var _ in wakes.Reader.ReadAllAsync(cancellationToken))
+        await foreach (var _ in signals.Reader.ReadAllAsync(cancellationToken))
         {
-            var nextPollingInterval = await ProcessPendingAsync(wakes.Writer, cancellationToken);
+            var nextPollingInterval = await ProcessPendingAsync(signals.Writer, cancellationToken);
 
             // The next poll comes when the next message is due.
             if (nextPollingInterval is { } interval && interval < _options.PollingInterval)
             {
-                pollTimer.Change(interval, _options.PollingInterval);
+                poll.NextIn(interval);
             }
         }
     }
 
     private async ValueTask<TimeSpan?> ProcessPendingAsync(
-        ChannelWriter<Wake> wakes,
+        ChannelWriter<Signal> signals,
         CancellationToken cancellationToken)
     {
         await using var scope = _services.CreateAsyncScope();
@@ -138,7 +136,7 @@ public sealed class PostgresOutboxProcessor
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
-            // The worker skips this check and the next wake or poll looks again.
+            // The worker skips this check and the next signal or poll looks again.
             _logger.OutboxWorkerSkipped(ex);
 
             return null;
@@ -151,7 +149,7 @@ public sealed class PostgresOutboxProcessor
                 ActivityKind.Consumer,
                 new ActivityContext());
 
-            var result = await ProcessEventAsync(connection, wakes, cancellationToken);
+            var result = await ProcessEventAsync(connection, signals, cancellationToken);
 
             if (!result.WasProcessed)
             {
@@ -183,7 +181,7 @@ public sealed class PostgresOutboxProcessor
 
     private async Task<EventResult> ProcessEventAsync(
         NpgsqlConnection connection,
-        ChannelWriter<Wake> wakes,
+        ChannelWriter<Signal> signals,
         CancellationToken cancellationToken)
     {
         using var activity = OpenTelemetry.Source.StartActivity(
@@ -226,7 +224,7 @@ public sealed class PostgresOutboxProcessor
                             transactionId = reader.IsDBNull(2) ? null : reader.GetGuid(2);
 
                             // Another worker looks for the next transaction.
-                            wakes.TryWrite(default);
+                            signals.TryWrite(default);
                         }
 
                         var attempt = reader.GetInt32(3);
@@ -398,7 +396,33 @@ public sealed class PostgresOutboxProcessor
     /// <summary>
     /// A request for one worker to look for pending messages.
     /// </summary>
-    private readonly struct Wake;
+    private readonly struct Signal;
+
+    /// <summary>
+    /// Signals a worker each polling interval, and once earlier when the next message is due sooner.
+    /// </summary>
+    private sealed class PollSchedule : IAsyncDisposable
+    {
+        private readonly Timer _timer;
+        private readonly TimeSpan _pollingInterval;
+
+        public PollSchedule(ChannelWriter<Signal> signals, TimeSpan pollingInterval)
+        {
+            _pollingInterval = pollingInterval;
+            _timer = new Timer(
+                static state => ((ChannelWriter<Signal>)state!).TryWrite(default),
+                signals,
+                pollingInterval,
+                pollingInterval);
+        }
+
+        /// <summary>
+        /// Replaces the pending poll with one after <paramref name="delay"/>.
+        /// </summary>
+        public void NextIn(TimeSpan delay) => _timer.Change(delay, _pollingInterval);
+
+        public ValueTask DisposeAsync() => _timer.DisposeAsync();
+    }
 
     private readonly record struct EventResult(bool WasProcessed, TimeSpan? NextPollingInterval)
     {
