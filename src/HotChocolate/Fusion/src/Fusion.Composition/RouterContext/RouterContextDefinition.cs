@@ -21,7 +21,7 @@ internal sealed class RouterContextDefinition
     }
 
     /// <summary>
-    /// Gets the input object types of the router context, starting with <c>RouterContext</c>.
+    /// Gets the input object types of the router context, starting with the root.
     /// </summary>
     public ImmutableArray<RouterContextType> Types { get; }
 
@@ -31,9 +31,9 @@ internal sealed class RouterContextDefinition
     public ImmutableArray<string> ScalarNames { get; }
 
     /// <summary>
-    /// Gets the <c>RouterContext</c> root type.
+    /// Gets the composed root type.
     /// </summary>
-    public RouterContextType Root => _typesByName[WellKnownTypeNames.RouterContext];
+    public RouterContextType Root => Types[0];
 
     public bool TryGetType(string name, [NotNullWhen(true)] out RouterContextType? type)
         => _typesByName.TryGetValue(name, out type);
