@@ -913,6 +913,19 @@ public sealed partial class OperationPlanner
             }
         }
 
+        if (_options.CostKeptSteps)
+        {
+            if (rootScopeState is not null)
+            {
+                ValidatePromotedLookupKeys(rootScopeState);
+            }
+
+            foreach (var scopeState in enclosingScopeStates.Values)
+            {
+                ValidatePromotedLookupKeys(scopeState);
+            }
+        }
+
         // Publish scope updates before processing additional descriptors.
         if (rootScopeState is not null)
         {
@@ -1501,9 +1514,24 @@ public sealed partial class OperationPlanner
         ImmutableList<PlanStep> steps,
         OperationDefinitionNode internalOperation)
     {
+        public int InitialStepCount { get; } = steps.Count;
+
         public ImmutableList<PlanStep> Steps { get; set; } = steps;
 
         public OperationDefinitionNode InternalOperation { get; set; } = internalOperation;
+    }
+
+    private static void ValidatePromotedLookupKeys(ScopeState scope)
+    {
+        // Promotion appends steps to the enclosing scope without transferring their dependencies.
+        for (var i = scope.InitialStepCount; i < scope.Steps.Count; i++)
+        {
+            if (scope.Steps[i] is OperationPlanStep { Lookup: not null, Requirements.IsEmpty: false } step)
+            {
+                throw new InvalidOperationException(
+                    $"Promoted lookup on schema '{step.SchemaName}' at '{step.Target}' has no scheduled key provider.");
+            }
+        }
     }
 
     private static bool TryLocateInternalSelectionSetAtPath(

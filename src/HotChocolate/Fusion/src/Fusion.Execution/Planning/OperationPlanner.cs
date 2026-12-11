@@ -1288,6 +1288,18 @@ public sealed partial class OperationPlanner
 
         (var resolvable, var unresolvable, var fieldsWithRequirements, index) = _partitioner.Partition(input);
 
+        if (current.Options.CostKeptSteps
+            && workItem.Kind is OperationWorkItemKind.Root
+            && resolvable is { Selections.Count: 0 }
+            && fieldsWithRequirements.IsEmpty
+            && !unresolvable.IsEmpty
+            && unresolvable.Pop(out var pending).IsEmpty
+            && pending.SelectionSet.Path.Equals(workItem.SelectionSet.Path)
+            && SyntaxComparer.BySyntax.Equals(pending.SelectionSet.Node, workItem.SelectionSet.Node))
+        {
+            return;
+        }
+
         if (resolvable is not { Selections.Count: > 0 }
             && workItem.SourceSchemaNodePolicy is not null
             && !fieldsWithRequirements.IsEmpty)

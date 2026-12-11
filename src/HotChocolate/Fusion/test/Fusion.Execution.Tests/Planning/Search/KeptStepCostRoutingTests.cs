@@ -1,3 +1,5 @@
+using HotChocolate.Fusion.Execution.Nodes;
+
 namespace HotChocolate.Fusion.Planning.Search;
 
 public sealed class KeptStepCostRoutingTests(ITestOutputHelper output) : FusionTestBase
@@ -113,5 +115,122 @@ public sealed class KeptStepCostRoutingTests(ITestOutputHelper output) : FusionT
         Assert.Empty(plan.IncrementalPlans);
         Assert.Empty(plan.DeliveryGroups);
         Assert.Equal(16.5, cost.PathCost);
+    }
+
+    [Fact]
+    public void Plan_Should_KeepDeferredDependencyChain_When_PromotionWouldLoseItsKeyProvider()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: accounts
+            type Query {
+                user(id: ID!): User @lookup
+            }
+
+            type User @key(fields: "id") {
+                id: ID!
+                name: String!
+                currencyCode: String! @shareable
+            }
+            """,
+            """
+            # name: profile
+            type Query {
+                userById(id: ID!): User @lookup @internal
+            }
+
+            type User @key(fields: "id") {
+                id: ID!
+                bio: String!
+                currencyCode: String! @shareable
+                regionCode: String!
+            }
+            """,
+            """
+            # name: pricing
+            type Query {
+                userById(id: ID!): User @lookup @internal
+            }
+
+            type User @key(fields: "id") {
+                id: ID!
+                totalSpent(currency: String! @require(field: "currencyCode")): Float!
+                shippingFee(region: String! @require(field: "regionCode")): Float!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query {
+                user(id: "1") {
+                    name
+                    ... @defer {
+                        bio
+                        totalSpent
+                        shippingFee
+                    }
+                }
+            }
+            """,
+            KeptStepCostTests.CreateOptions());
+
+        // assert
+        var accounts = Assert.IsType<OperationExecutionNode>(Assert.Single(plan.AllNodes));
+        var incremental = plan.IncrementalPlans.Single();
+        var operations = incremental.AllNodes.Cast<OperationExecutionNode>().ToArray();
+        Assert.Equal(["pricing", "profile"], operations.Select(node => node.SchemaName).Order(StringComparer.Ordinal));
+        var profile = operations.Single(node => node.SchemaName == "profile");
+        var pricing = operations.Single(node => node.SchemaName == "pricing");
+        Assert.Equal(("accounts", accounts.Id), (accounts.SchemaName, profile.ParentDependencies.ToArray().Single()));
+        Assert.Same(profile, pricing.Dependencies.ToArray().Single());
+    }
+
+    [Theory]
+    [InlineData("{ featured { ... on Product { name } ... on Review { rating } } }")]
+    [InlineData("query($includeProduct: Boolean!, $includeReview: Boolean!) { featured { ... on Product @include(if: $includeProduct) { name } ... on Review @include(if: $includeReview) { rating } } }")]
+    [InlineData("query($includeReview: Boolean!) { featured { ... on Product { name } ... @include(if: $includeReview) { ... on Review { rating } } } }")]
+    public void Plan_Should_UseCoveringSchemaWithinBudget_When_NarrowingBranchMakesNoProgress(string operation)
+    {
+        // arrange
+        var schema = CreateCompositeSchema(
+            """
+            enum fusion__Schema { A B }
+
+            type Query @fusion__type(schema: B) @fusion__type(schema: A) {
+              featured: FeaturedItem
+                @fusion__field(schema: B, sourceType: "Product!")
+                @fusion__field(schema: A)
+            }
+
+            type Product @fusion__type(schema: B) @fusion__type(schema: A) {
+              id: ID! @fusion__field(schema: B) @fusion__field(schema: A)
+              name: String! @fusion__field(schema: B) @fusion__field(schema: A)
+            }
+
+            type Review @fusion__type(schema: A) {
+              id: ID! @fusion__field(schema: A)
+              rating: Int! @fusion__field(schema: A)
+            }
+
+            union FeaturedItem
+              @fusion__type(schema: A)
+              @fusion__unionMember(schema: A, member: "Product")
+              @fusion__unionMember(schema: A, member: "Review") = Product | Review
+            """);
+        var options = KeptStepCostTests.CreateOptions();
+        options.MaxExpandedNodes = 100;
+
+        // act
+        var plan = PlanOperation(schema, operation, options);
+
+        // assert
+        var measures = PlanMeasures.Measure(plan);
+        output.WriteLine($"{measures}, {plan.ExpandedNodes} expanded nodes.");
+        Assert.Equal(new PlanMeasures(1, 1, 0), measures);
+        Assert.Equal("A", Assert.IsType<OperationExecutionNode>(plan.AllNodes.Single()).SchemaName);
+        Assert.InRange(plan.ExpandedNodes, 1, 100);
     }
 }
