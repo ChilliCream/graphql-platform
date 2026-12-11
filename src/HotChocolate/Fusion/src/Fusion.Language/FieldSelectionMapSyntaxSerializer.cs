@@ -307,6 +307,21 @@ internal class FieldSelectionMapSyntaxSerializer(SyntaxSerializerOptions options
     }
 
     protected override ISyntaxVisitorAction Enter(
+        CoalesceValueSelectionNode node,
+        ISyntaxWriter writer)
+    {
+        Visit(node.Branches[0], writer);
+
+        for (var i = 1; i < node.Branches.Length; i++)
+        {
+            writer.Write(" ?? ");
+            Visit(node.Branches[i], writer);
+        }
+
+        return Skip;
+    }
+
+    protected override ISyntaxVisitorAction Enter(
         ArgumentNode node,
         ISyntaxWriter writer)
     {

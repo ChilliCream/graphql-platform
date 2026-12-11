@@ -53,6 +53,9 @@ internal enum FieldSelectionMapTokenKind
     /// <summary>|</summary>
     Pipe,
 
+    /// <summary>??</summary>
+    QuestionQuestion,
+
     /// <summary>&gt;</summary>
     RightAngleBracket,
 

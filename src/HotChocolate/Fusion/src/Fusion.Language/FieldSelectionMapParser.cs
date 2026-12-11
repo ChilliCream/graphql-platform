@@ -60,7 +60,7 @@ public ref struct FieldSelectionMapParser
     {
         var start = Start();
 
-        var first = ParseValueSelection();
+        var first = ParseCoalesce();
         ImmutableArray<IValueSelectionNode>.Builder? branches = null;
 
         while (_reader.TokenKind == TokenKind.Pipe)
@@ -72,7 +72,7 @@ public ref struct FieldSelectionMapParser
             }
 
             MoveNext(); // skip "|"
-            branches.Add(ParseValueSelection());
+            branches.Add(ParseCoalesce());
         }
 
         var location = CreateLocation(in start);
@@ -80,6 +80,32 @@ public ref struct FieldSelectionMapParser
         return branches is null
             ? first
             : new ChoiceValueSelectionNode(location, branches.ToImmutable());
+    }
+
+    private IValueSelectionNode ParseCoalesce()
+    {
+        var start = CurrentToken();
+
+        var first = ParseValueSelection();
+
+        if (_reader.TokenKind != TokenKind.QuestionQuestion)
+        {
+            return first;
+        }
+
+        // The node is only counted once the source text turns out to be a coalesce.
+        CountNode();
+
+        var branches = ImmutableArray.CreateBuilder<IValueSelectionNode>();
+        branches.Add(first);
+
+        while (_reader.TokenKind == TokenKind.QuestionQuestion)
+        {
+            MoveNext(); // skip "??"
+            branches.Add(ParseValueSelection());
+        }
+
+        return new CoalesceValueSelectionNode(CreateLocation(in start), branches.ToImmutable());
     }
 
     private IValueSelectionNode ParseValueSelection()
@@ -820,6 +846,12 @@ public ref struct FieldSelectionMapParser
     {
         CountNode();
 
+        return CurrentToken();
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private readonly TokenInfo CurrentToken()
+    {
         return _options.NoLocations
             ? default
             : new TokenInfo(_reader.Start, _reader.End, _reader.Line, _reader.Column);
