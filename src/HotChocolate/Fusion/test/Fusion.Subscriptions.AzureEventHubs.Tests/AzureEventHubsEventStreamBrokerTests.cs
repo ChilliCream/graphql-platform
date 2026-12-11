@@ -9,6 +9,7 @@ namespace HotChocolate.Fusion.Subscriptions.AzureEventHubs;
 public sealed class AzureEventHubsEventStreamBrokerTests
     : IClassFixture<AzureEventHubsFixture>
 {
+    private const string MissingHub = "hub-missing";
     private const string PartitionId = "0";
 
     private readonly AzureEventHubsFixture _fixture;
@@ -533,9 +534,292 @@ public sealed class AzureEventHubsEventStreamBrokerTests
         Assert.True(resumed.Cursor.IsEmpty);
     }
 
+    [Fact]
+    public async Task StartSubscriptionAsync_Should_Throw_When_HubIsMissing()
+    {
+        // arrange
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var (services, _) = CreateServices(
+            startFromEarliest: false,
+            o => o.SeedingQueryTimeout = TimeSpan.FromSeconds(1));
+        await using var provider = services.BuildServiceProvider();
+        var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
+        await using var broker = factory.Create("azure");
+
+        // act
+        var start = broker
+            .StartSubscriptionAsync(
+                EmptySubscriptionFieldContext.WithoutCursor,
+                [MissingHub],
+                cursor: null,
+                cts.Token)
+            .AsTask();
+
+        // assert
+        var exception = await Assert.ThrowsAsync<TimeoutException>(() => start);
+        Assert.Equal(
+            "The Azure Event Hubs subscription could not list the partitions of hub "
+            + $"'{MissingHub}' within the seeding query timeout.",
+            exception.Message);
+    }
+
+    [Fact]
+    public async Task StartSubscriptionAsync_Should_Throw_When_SeedingFails()
+    {
+        // arrange
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var (services, _) = CreateServices(
+            startFromEarliest: false,
+            o =>
+            {
+                o.SeedingQueryTimeout = TimeSpan.FromSeconds(1);
+                o.SeedingDeadline = TimeSpan.FromSeconds(1);
+            });
+        await using var provider = services.BuildServiceProvider();
+        var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
+        await using var broker = factory.Create("azure");
+
+        // act
+        var start = broker
+            .StartSubscriptionAsync(
+                EmptySubscriptionFieldContext.Instance,
+                [MissingHub],
+                cursor: null,
+                cts.Token)
+            .AsTask();
+
+        // assert
+        var exception = await Assert.ThrowsAsync<EventStreamSeedingException>(() => start);
+        Assert.Equal(
+            "The Azure Event Hubs subscription could not establish partition IDs for the "
+            + $"following hubs within the seeding deadline: '{MissingHub}'.",
+            exception.Message);
+    }
+
+    [Fact]
+    public async Task StartSubscriptionAsync_Should_Throw_When_CursorIsUnusable()
+    {
+        // arrange
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var (services, _) = CreateServices(startFromEarliest: true);
+        await using var provider = services.BuildServiceProvider();
+        var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
+        await using var broker = factory.Create("azure");
+        var map = new Dictionary<HubPartition, long>
+        {
+            [new HubPartition(_fixture.SinglePartitionHub, "99")] = 0
+        };
+        var raw = new byte[AzureEventHubsCompositeCursorFormatter.GetFormattedLength(map)];
+        AzureEventHubsCompositeCursorFormatter.Format(map, raw);
+        var cursor = Convert.ToBase64String(raw);
+
+        // act
+        var start = broker
+            .StartSubscriptionAsync(
+                EmptySubscriptionFieldContext.Instance,
+                [_fixture.SinglePartitionHub],
+                cursor,
+                cts.Token)
+            .AsTask();
+
+        // assert
+        var exception = await Assert.ThrowsAsync<InvalidEventMessageCursorException>(() => start);
+        Assert.Equal(InvalidEventMessageCursorException.DefaultMessage, exception.Message);
+    }
+
+    [Fact]
+    public async Task StartSubscriptionAsync_Should_DeliverPublishedMessage_When_Started()
+    {
+        // arrange
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var (services, _) = CreateServices(startFromEarliest: false);
+        await using var provider = services.BuildServiceProvider();
+        var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
+        await using var broker = factory.Create("azure");
+        await using var subscription = await broker.StartSubscriptionAsync(
+            EmptySubscriptionFieldContext.Instance,
+            [_fixture.SingleHub],
+            cursor: null,
+            cts.Token);
+        await using var enumerator = subscription
+            .ReadEventsAsync(cts.Token)
+            .GetAsyncEnumerator(cts.Token);
+
+        // act
+        await _fixture.PublishToPartitionAsync(
+            _fixture.SingleHub,
+            PartitionId,
+            """{"id":1}""",
+            cts.Token);
+        await _fixture.PublishToPartitionAsync(
+            _fixture.SingleHub,
+            "1",
+            """{"id":1}""",
+            cts.Token);
+
+        // assert
+        var hasMessage = await enumerator
+            .MoveNextAsync()
+            .AsTask()
+            .WaitAsync(TimeSpan.FromSeconds(30), cts.Token);
+        Assert.True(hasMessage);
+        using var message = enumerator.Current;
+        Assert.Equal("""{"id":1}""", Encoding.UTF8.GetString(message.Body));
+    }
+
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(false, 2)]
+    [InlineData(true, 1)]
+    [InlineData(true, 2)]
+    public async Task StartSubscriptionAsync_Should_Throw_When_TokenIsCancelled(
+        bool requiresCursor,
+        int hubCount)
+    {
+        // arrange
+        var (services, _) = CreateServices(startFromEarliest: true);
+        await using var provider = services.BuildServiceProvider();
+        var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
+        await using var broker = factory.Create("azure");
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+
+        // act
+        var start = broker
+            .StartSubscriptionAsync(
+                GetContext(requiresCursor),
+                GetHubs(hubCount),
+                cursor: null,
+                cts.Token)
+            .AsTask();
+
+        // assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => start);
+    }
+
+    [Fact]
+    public async Task StartSubscriptionAsync_Should_Throw_When_TokenIsCancelledDuringStart()
+    {
+        // arrange
+        var (services, _) = CreateServices(startFromEarliest: true);
+        await using var provider = services.BuildServiceProvider();
+        var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
+        await using var broker = factory.Create("azure");
+        using var cts = new CancellationTokenSource();
+
+        // act
+        var start = broker
+            .StartSubscriptionAsync(
+                EmptySubscriptionFieldContext.Instance,
+                [MissingHub],
+                cursor: null,
+                cts.Token)
+            .AsTask();
+        var pendingWhenCancelled = !start.IsCompleted;
+        await cts.CancelAsync();
+
+        // assert
+        Assert.True(pendingWhenCancelled);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => start);
+    }
+
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(false, 2)]
+    [InlineData(true, 1)]
+    [InlineData(true, 2)]
+    public async Task ReadEventsAsync_Should_Throw_When_StartedSubscriptionIsDisposed(
+        bool requiresCursor,
+        int hubCount)
+    {
+        // arrange
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var (services, _) = CreateServices(startFromEarliest: true);
+        await using var provider = services.BuildServiceProvider();
+        var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
+        await using var broker = factory.Create("azure");
+        var subscription = await broker.StartSubscriptionAsync(
+            GetContext(requiresCursor),
+            GetHubs(hubCount),
+            cursor: null,
+            cts.Token);
+
+        // act
+        await subscription.DisposeAsync();
+
+        // assert
+        await using var enumerator = subscription
+            .ReadEventsAsync(cts.Token)
+            .GetAsyncEnumerator(cts.Token);
+        await Assert.ThrowsAsync<ObjectDisposedException>(
+            () => enumerator.MoveNextAsync().AsTask());
+    }
+
+    [Fact]
+    public async Task ReadEventsAsync_Should_EndStream_When_SubscriptionIsDisposedDuringRead()
+    {
+        // arrange
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var (services, _) = CreateServices(startFromEarliest: true);
+        await using var provider = services.BuildServiceProvider();
+        var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
+        await using var broker = factory.Create("azure");
+        var subscription = await broker.StartSubscriptionAsync(
+            EmptySubscriptionFieldContext.WithoutCursor,
+            [_fixture.GatewayHub],
+            cursor: null,
+            cts.Token);
+        await using var enumerator = subscription
+            .ReadEventsAsync(cts.Token)
+            .GetAsyncEnumerator(cts.Token);
+        var pending = enumerator.MoveNextAsync().AsTask();
+
+        // act
+        await subscription.DisposeAsync();
+
+        // assert
+        Assert.False(await pending.WaitAsync(TimeSpan.FromSeconds(30), cts.Token));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ReadEventsAsync_Should_Throw_When_BrokerOfStartedSubscriptionIsDisposed(
+        bool requiresCursor)
+    {
+        // arrange
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var (services, _) = CreateServices(startFromEarliest: true);
+        await using var provider = services.BuildServiceProvider();
+        var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
+        var broker = factory.Create("azure");
+        var subscription = await broker.StartSubscriptionAsync(
+            GetContext(requiresCursor),
+            [_fixture.SingleHub],
+            cursor: null,
+            cts.Token);
+
+        // act
+        await broker.DisposeAsync();
+
+        // assert
+        await using var enumerator = subscription
+            .ReadEventsAsync(cts.Token)
+            .GetAsyncEnumerator(cts.Token);
+        await Assert.ThrowsAsync<ObjectDisposedException>(
+            () => enumerator.MoveNextAsync().AsTask());
+    }
+
     private (
         ServiceCollection Services,
         Channel<IReadOnlyList<HubPartition>> Seeded) CreateServices(bool startFromEarliest)
+        => CreateServices(startFromEarliest, configure: null);
+
+    private (
+        ServiceCollection Services,
+        Channel<IReadOnlyList<HubPartition>> Seeded) CreateServices(
+            bool startFromEarliest,
+            Action<AzureEventHubsEventStreamOptions>? configure)
     {
         var services = new ServiceCollection();
         var seeded = Channel.CreateUnbounded<IReadOnlyList<HubPartition>>();
@@ -554,9 +838,20 @@ public sealed class AzureEventHubsEventStreamBrokerTests
                     options.RetryOptions.TryTimeout = TimeSpan.FromSeconds(10);
                     return options;
                 };
+                configure?.Invoke(o);
             });
         return (services, seeded);
     }
+
+    private static EmptySubscriptionFieldContext GetContext(bool requiresCursor)
+        => requiresCursor
+            ? EmptySubscriptionFieldContext.Instance
+            : EmptySubscriptionFieldContext.WithoutCursor;
+
+    private string[] GetHubs(int hubCount)
+        => hubCount == 1
+            ? [_fixture.FanInHubA]
+            : [_fixture.FanInHubA, _fixture.FanInHubB];
 
     private static async Task WaitForSeededAsync(
         ChannelReader<IReadOnlyList<HubPartition>> seeded,
