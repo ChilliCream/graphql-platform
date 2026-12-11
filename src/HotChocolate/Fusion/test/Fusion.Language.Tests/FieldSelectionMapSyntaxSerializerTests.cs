@@ -576,7 +576,7 @@ public sealed class FieldSelectionMapSyntaxSerializerTests
     }
 
     [Fact]
-    public void Serialize_Lambda_ReturnsExpectedString()
+    public void Serialize_Should_ReturnExpectedString_When_NodeIsLambda()
     {
         // arrange
         var lambda = new LambdaNode(
@@ -592,7 +592,7 @@ public sealed class FieldSelectionMapSyntaxSerializerTests
     }
 
     [Fact]
-    public void Serialize_FunctionArgumentListAndObject_ReturnsExpectedString()
+    public void Serialize_Should_ReturnExpectedString_When_NodeIsFunctionArgumentListOrObject()
     {
         // arrange
         var path = new PathNode(
@@ -618,7 +618,7 @@ public sealed class FieldSelectionMapSyntaxSerializerTests
     [InlineData("total->gt($args.limit)")]
     [InlineData("orders->filter(o => o.lines->find(l => l.sku->eq(o.primarySku)))")]
     [InlineData("a->f({ a: $args.x, b: [$args.y, 1] }, [1, ENUM])")]
-    public void Serialize_ParsedLambdaAndExpressionArguments_RoundTrips(string sourceText)
+    public void Serialize_Should_RoundTrip_When_SourceHasLambdaAndExpressionArguments(string sourceText)
     {
         // arrange
         var node = new FieldSelectionMapParser(sourceText).Parse();
