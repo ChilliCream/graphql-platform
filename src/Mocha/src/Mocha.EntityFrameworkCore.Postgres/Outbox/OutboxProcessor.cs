@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -79,14 +78,13 @@ public sealed class PostgresOutboxProcessor
             wakes.Writer,
             _options.PollingInterval,
             _options.PollingInterval);
-        var busyCount = new StrongBox<int>();
 
         var tasks = new Task[_options.MaxConcurrency + 1];
         tasks[0] = ForwardSignalsAsync(wakes.Writer, stoppingCts.Token);
 
         for (var i = 1; i < tasks.Length; i++)
         {
-            tasks[i] = WorkAsync(wakes, pollTimer, busyCount, stoppingCts.Token);
+            tasks[i] = WorkAsync(wakes, pollTimer, stoppingCts.Token);
         }
 
         // One worker looks for messages that were pending before the first signal.
@@ -113,25 +111,11 @@ public sealed class PostgresOutboxProcessor
         }
     }
 
-    private async Task WorkAsync(
-        Channel<Wake> wakes,
-        Timer pollTimer,
-        StrongBox<int> busyCount,
-        CancellationToken cancellationToken)
+    private async Task WorkAsync(Channel<Wake> wakes, Timer pollTimer, CancellationToken cancellationToken)
     {
         await foreach (var _ in wakes.Reader.ReadAllAsync(cancellationToken))
         {
-            var isAdditional = Interlocked.Increment(ref busyCount.Value) > 1;
-            TimeSpan? nextPollingInterval;
-
-            try
-            {
-                nextPollingInterval = await ProcessPendingAsync(isAdditional, wakes.Writer, cancellationToken);
-            }
-            finally
-            {
-                Interlocked.Decrement(ref busyCount.Value);
-            }
+            var nextPollingInterval = await ProcessPendingAsync(wakes.Writer, cancellationToken);
 
             // The next poll comes when the next message is due.
             if (nextPollingInterval is { } interval && interval < _options.PollingInterval)
@@ -142,7 +126,6 @@ public sealed class PostgresOutboxProcessor
     }
 
     private async ValueTask<TimeSpan?> ProcessPendingAsync(
-        bool isAdditional,
         ChannelWriter<Wake> wakes,
         CancellationToken cancellationToken)
     {
@@ -153,10 +136,10 @@ public sealed class PostgresOutboxProcessor
         {
             await connection.OpenAsync(cancellationToken);
         }
-        catch (Exception ex) when (isAdditional && !cancellationToken.IsCancellationRequested)
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
-            // An additional worker goes idle and the busy workers continue.
-            _logger.AdditionalOutboxSenderSkipped(ex);
+            // The worker skips this check and the next wake or poll looks again.
+            _logger.OutboxWorkerSkipped(ex);
 
             return null;
         }
@@ -628,8 +611,8 @@ internal static partial class Logs
     [LoggerMessage(
         10,
         LogLevel.Warning,
-        "An additional outbox sender could not open a database connection and was skipped.")]
-    public static partial void AdditionalOutboxSenderSkipped(this ILogger logger, Exception exception);
+        "Outbox worker could not open a database connection and skipped this check.")]
+    public static partial void OutboxWorkerSkipped(this ILogger logger, Exception exception);
 }
 
 file static class Serializer

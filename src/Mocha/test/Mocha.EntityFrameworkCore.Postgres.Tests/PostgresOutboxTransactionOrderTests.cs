@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Mocha.EntityFrameworkCore.Postgres.Tests.Helpers;
 using Mocha.Middlewares;
 using Mocha.Outbox;
@@ -402,6 +403,49 @@ public sealed class PostgresOutboxTransactionOrderTests(PostgresFixture fixture)
         Assert.False(faulted);
     }
 
+    [Fact]
+    public async Task ProcessAsync_Should_SendMessage_When_OnlyWorkerCouldNotOpenConnection()
+    {
+        // arrange
+        // The pool holds one connection, which the test holds, and a worker waits one second for it.
+        var connectionString = await fixture.CreateDatabaseAsync();
+        var poolConnectionString = new NpgsqlConnectionStringBuilder(connectionString)
+        {
+            MaxPoolSize = 1,
+            Timeout = 1
+        }.ConnectionString;
+        var dispatch = new ScriptedDispatch(static attempt => attempt.SendAsync());
+        await using var provider = await CreateProviderAsync(
+            poolConnectionString,
+            dispatch,
+            static options => options.MaxConcurrency = 1);
+        await InsertTransactionAsync(connectionString, provider, Guid.NewGuid(), 0, 1);
+        var skips = new SkippedWorkerLoggerProvider();
+        provider.GetRequiredService<ILoggerFactory>().AddProvider(skips);
+        var signal = provider.GetRequiredKeyedService<IOutboxSignal>(typeof(TestDbContext));
+        var heldConnection = new NpgsqlConnection(poolConnectionString);
+        await heldConnection.OpenAsync(TestToken);
+        string? skipMessage;
+        long remaining;
+        bool faulted;
+
+        // act
+        await using (var processor = StartProcessor(provider))
+        {
+            skipMessage = await skips.Message.WaitAsync(s_timeout, TestToken);
+            await heldConnection.DisposeAsync();
+            signal.Set();
+            remaining = await MessageRows.WaitForOutboxCountAsync(connectionString, 0, s_timeout, TestToken);
+            faulted = processor.Processing.IsFaulted;
+        }
+
+        // assert
+        Assert.Equal("Outbox worker could not open a database connection and skipped this check.", skipMessage);
+        Assert.Equal(0, remaining);
+        Assert.False(faulted);
+        Assert.Equal(["0:0"], dispatch.Accepted);
+    }
+
     // A wait on a gate ends after five seconds so a test on code without the feature fails by assertion.
     private static async Task<bool> WaitOrFalseAsync(Task gate)
     {
@@ -525,6 +569,41 @@ public sealed class PostgresOutboxTransactionOrderTests(PostgresFixture fixture)
     }
 
     public sealed record SequencedEvent(string Name);
+
+    /// <summary>
+    /// Records the message of the first log entry for a worker that could not open a connection.
+    /// </summary>
+    private sealed class SkippedWorkerLoggerProvider : ILoggerProvider
+    {
+        private readonly TaskCompletionSource<string> _message =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task<string> Message => _message.Task;
+
+        public ILogger CreateLogger(string categoryName) => new SkippedWorkerLogger(_message);
+
+        public void Dispose() { }
+
+        private sealed class SkippedWorkerLogger(TaskCompletionSource<string> message) : ILogger
+        {
+            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+            public bool IsEnabled(LogLevel logLevel) => true;
+
+            public void Log<TState>(
+                LogLevel logLevel,
+                EventId eventId,
+                TState state,
+                Exception? exception,
+                Func<TState, Exception?, string> formatter)
+            {
+                if (eventId.Name == "OutboxWorkerSkipped")
+                {
+                    message.TrySetResult(formatter(state, exception));
+                }
+            }
+        }
+    }
 
     /// <summary>
     /// Stops the processor like a host does and waits until it has returned.
