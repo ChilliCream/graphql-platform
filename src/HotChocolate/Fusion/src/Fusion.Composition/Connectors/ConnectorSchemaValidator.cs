@@ -65,8 +65,7 @@ internal static class ConnectorSchemaValidator
 
         ValidateDirectivePlacement(schema, Write);
 
-        // Mapping syntax errors are reported elsewhere. Coverage cannot be decided without
-        // every selection and key map, so it is skipped for a schema with an unparsable one.
+        // Coverage is skipped when a selection, @require or @is map cannot be parsed.
         if (allMapsParsed && TryGetKeyFields(schema, out var keyFields))
         {
             ValidateCoverage(schema, provided, keyFields, Write);
