@@ -111,6 +111,16 @@ internal sealed class SchemaComposer
             return preprocessingResult.Errors;
         }
 
+        // Split Connector Schemas
+        var splitResult = ConnectorSchemaSplitter.Split(schemas, _log);
+
+        if (splitResult.IsFailure)
+        {
+            return splitResult.Errors;
+        }
+
+        schemas = splitResult.Value;
+
         var apolloFederationSchemaNames = schemas
             .Where(static schema =>
                 schema.Features.Get<ApolloFederation.ConnectorKindMetadata>()?.Kind

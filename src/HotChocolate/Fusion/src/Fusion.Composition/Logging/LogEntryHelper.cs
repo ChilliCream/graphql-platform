@@ -131,6 +131,21 @@ internal static class LogEntryHelper
     private static string FormatSchemaNames(IEnumerable<string> schemaNames)
         => string.Join(", ", schemaNames.Select(static n => $"'{n}'"));
 
+    public static LogEntry ConnectorParentKeyMissing(
+        MutableOutputFieldDefinition field,
+        MutableComplexTypeDefinition type,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(LogEntryHelper_ConnectorParentKeyMissing, type.Name, field.Name, schema.Name)
+            .SetCode(LogEntryCodes.ConnectorParentKeyMissing)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(new SchemaCoordinate(type.Name, field.Name))
+            .SetTypeSystemMember(field)
+            .SetSchema(schema)
+            .Build();
+    }
+
     public static LogEntry ContextNameInvalid(
         Directive contextDirective,
         ITypeDefinition type,
