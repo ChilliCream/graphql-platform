@@ -371,10 +371,11 @@ public sealed class ConnectorDirectiveTests
             .Select(name => schema.Types[name].ToString());
 
         // act
-        var definitions = string.Join("\n\n", directives.Concat(types));
+        var definitions = directives.Concat(types).ToList();
 
         // assert
-        definitions.MatchInlineSnapshot(
+        definitions.MatchInlineSnapshots(
+        [
             """
             directive @httpSource(
               name: String!
@@ -385,7 +386,8 @@ public sealed class ConnectorDirectiveTests
               isSuccess: String
               errors: ConnectorErrorsInput
             ) repeatable on SCHEMA
-
+            """,
+            """
             directive @http(
               source: String
               method: HttpMethod = GET
@@ -398,11 +400,14 @@ public sealed class ConnectorDirectiveTests
               isSuccess: String
               errors: ConnectorErrorsInput
             ) repeatable on FIELD_DEFINITION
-
+            """,
+            """
             directive @map(selection: String!) on FIELD_DEFINITION
-
+            """,
+            """
             directive @batch(maxSize: Int) on FIELD_DEFINITION
-
+            """,
+            """
             enum HttpMethod {
               GET
               POST
@@ -410,18 +415,21 @@ public sealed class ConnectorDirectiveTests
               PATCH
               DELETE
             }
-
+            """,
+            """
             input HttpHeaderInput {
               name: String!
               value: String
               from: String
             }
-
+            """,
+            """
             input ConnectorErrorsInput {
               message: String
               extensions: String
             }
-            """);
+            """
+        ]);
     }
 
     private static MutableSchemaDefinition ParseAndPreprocess(
