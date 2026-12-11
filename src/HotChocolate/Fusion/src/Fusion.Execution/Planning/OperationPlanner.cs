@@ -1433,27 +1433,10 @@ public sealed partial class OperationPlanner
             workItemSelectionSet.Id,
             selectionSet);
 
-        foreach (var (step, stepIndex, schemaName) in current.GetCandidateSteps(workItemSelectionSet.Id))
+        foreach (var (step, stepIndex, _) in current.GetCandidateSteps(workItemSelectionSet.Id))
         {
-            // A step can only carry a requirement that lives within the data it produces.
-            // Match the candidate's response scope so a requirement cannot be inlined into
-            // a step producing the same logical selection at a different path.
-            if (!step.Target.IsParentOfOrSame(workItemSelectionSet.Path))
-            {
-                continue;
-            }
-
-            // The lookup step inherits the dependents of the step that consumes its field, so
-            // a step that already depends on the consumer cannot provide the lookup's key.
-            if (consumerStep is not null && step.DependsOn(consumerStep, steps))
-            {
-                continue;
-            }
-
-            if (!processed.Add(schemaName)
-                || (!allowSourceSchemaReentry
-                    && lookup.SchemaName.Equals(schemaName)
-                    && !CanProvideRequirementLookupKey(step, consumerStep, steps)))
+            if (!IsEligibleLookupKeyProvider(
+                    step, workItemSelectionSet.Path, lookup, allowSourceSchemaReentry, consumerStep, steps, processed))
             {
                 continue;
             }
@@ -1476,17 +1459,8 @@ public sealed partial class OperationPlanner
                 break;
             }
 
-            var input = new SelectionSetPartitionerInput
-            {
-                SchemaName = schemaName,
-                SelectionSet = workItemSelectionSet with { Node = selectionSet },
-                SelectionSetIndex = index,
-                TreatSourceExternalAsUnresolvable = sourceSchemaNodePolicy is not null,
-                EntryKeyCoverage =
-                    step.Lookup is not null && workItemSelectionSet.Id == step.RootSelectionSetId
-                        ? step.Lookup.Requirements
-                        : null
-            };
+            var input = CreateLookupKeyPartitionerInput(
+                step, workItemSelectionSet with { Node = selectionSet }, index, sourceSchemaNodePolicy);
 
             var (resolvable, unresolvable, fieldsWithRequirements, _) = _partitioner.Partition(input);
 
@@ -1650,6 +1624,35 @@ public sealed partial class OperationPlanner
             InternalOperationDefinition = internalOperation
         };
     }
+
+    internal static bool IsEligibleLookupKeyProvider(
+        OperationPlanStep step,
+        SelectionPath path,
+        Lookup lookup,
+        bool allowSourceSchemaReentry,
+        OperationPlanStep? consumerStep,
+        ImmutableList<PlanStep> steps,
+        HashSet<string> processedSchemas)
+        => step.Target.IsParentOfOrSame(path)
+            && (consumerStep is null || !step.DependsOn(consumerStep, steps))
+            && processedSchemas.Add(step.SchemaName!)
+            && (allowSourceSchemaReentry
+                || !lookup.SchemaName.Equals(step.SchemaName)
+                || CanProvideRequirementLookupKey(step, consumerStep, steps));
+
+    internal static SelectionSetPartitionerInput CreateLookupKeyPartitionerInput(
+        OperationPlanStep step,
+        SelectionSet selectionSet,
+        ISelectionSetIndex index,
+        SourceSchemaNodePlanningPolicy? sourceSchemaNodePolicy)
+        => new()
+        {
+            SchemaName = step.SchemaName!,
+            SelectionSet = selectionSet,
+            SelectionSetIndex = index,
+            TreatSourceExternalAsUnresolvable = sourceSchemaNodePolicy is not null,
+            EntryKeyCoverage = selectionSet.Id == step.RootSelectionSetId ? step.Lookup?.Requirements : null
+        };
 
     /// <summary>
     /// Determines whether <paramref name="step"/> can provide the key of a lookup into its own
@@ -2447,9 +2450,7 @@ public sealed partial class OperationPlanner
         var stepId = current.Steps.NextId();
         var nodePlanStep = current.Steps.OfType<NodeFieldPlanStep>().LastOrDefault() ??
             throw new InvalidOperationException($"Expected to find a {nameof(NodeFieldPlanStep)} in the existing steps.");
-        var stepDepth = current.Options.UseDependencyDepth
-            ? GetOperationStepDepth(current, nodePlanStep.FallbackQuery.Id) + 1
-            : workItem.EstimatedDepth;
+        var stepDepth = workItem.EstimatedDepth;
         var index = current.SelectionSetIndex;
 
         var input = new SelectionSetPartitionerInput
@@ -2776,7 +2777,7 @@ public sealed partial class OperationPlanner
                 idArgumentValue,
                 nodeSelectionSet)
             {
-                ParentDepth = stepDepth,
+                ParentDepth = current.Options.UseDependencyDepth && !sourceSchemaResolution ? 0 : stepDepth,
                 SourceSchemaNodePolicy = sourceSchemaNodePolicy
             };
 
@@ -3976,7 +3977,7 @@ public sealed partial class OperationPlanner
             inlineInternal: true);
     }
 
-    private static void RegisterRequirementSelectionSets(
+    internal static void RegisterRequirementSelectionSets(
         SelectionSetNode selectionSet,
         SelectionSetIndexBuilder index)
     {
