@@ -29,5 +29,6 @@ public enum FieldSelectionMapSyntaxKind
     Lambda,
     FunctionArgumentList,
     FunctionArgumentObject,
-    FunctionArgumentObjectField
+    FunctionArgumentObjectField,
+    CoalesceValueSelection
 }

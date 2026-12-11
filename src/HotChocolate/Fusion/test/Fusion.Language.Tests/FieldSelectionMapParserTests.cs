@@ -1884,4 +1884,182 @@ public sealed class FieldSelectionMapParserTests
             "Source text contains more than 150 nodes. Parsing aborted.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
+
+    [Theory]
+    [InlineData("a ?? b")]
+    [InlineData("a ?? b ?? $(\"x\")")]
+    [InlineData("{ name: displayName ?? fullName }")]
+    [InlineData("a ?? b | c")]
+    [InlineData("a | b ?? c")]
+    [InlineData("a ?? b | c ?? d")]
+    [InlineData("{ name: displayName ?? fullName ?? $(\"unknown\"), id }")]
+    [InlineData("a.{ b } ?? c.{ d }")]
+    [InlineData("a[b ?? c]")]
+    [InlineData("a[b ?? c | d]")]
+    [InlineData("$ctx.a ?? <Book>.b")]
+    [InlineData("a->f() ?? b")]
+    [InlineData("a->f(1, 2) ?? b->g($args.x, $args.y) ?? $(\"x\")")]
+    [InlineData("{ a: x->f(1, 2) ?? y, b: z ?? $(1) }")]
+    [InlineData("$(\"a,b\") ?? $(\"c\")")]
+    public void Parse_Coalesce_Valid(string sourceText)
+    {
+        // arrange & act
+        var result = new FieldSelectionMapParser(sourceText).Parse().Print(indented: false);
+
+        // assert
+        Assert.Equal(sourceText, result);
+    }
+
+    [Theory]
+    [InlineData("a??b", "a ?? b")]
+    [InlineData("a ?? b,, ?? c", "a ?? b ?? c")]
+    [InlineData("{ a: b ?? c, d: e }", "{ a: b ?? c, d: e }")]
+    [InlineData("a->f(1,)??b", "a->f(1) ?? b")]
+    [InlineData("a->f(1 , 2 ,) ?? b", "a->f(1, 2) ?? b")]
+    public void Parse_Coalesce_CanonicalizesValue(string sourceText, string expected)
+    {
+        // arrange & act
+        var result = new FieldSelectionMapParser(sourceText).Parse().Print(indented: false);
+
+        // assert
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void Parse_Should_ProduceFlatCoalesce_When_FallbacksAreChained()
+    {
+        // arrange & act
+        var node = new FieldSelectionMapParser("a ?? b ?? c").Parse();
+
+        // assert
+        var coalesce = Assert.IsType<CoalesceValueSelectionNode>(node);
+        Assert.Equal(["a", "b", "c"], coalesce.Branches.Select(b => b.ToString()));
+    }
+
+    [Fact]
+    public void Parse_Should_BindCoalesceTighterThanChoice_When_BothOperatorsAreMixed()
+    {
+        // arrange & act
+        var node = new FieldSelectionMapParser("a ?? b | c | d ?? e").Parse();
+
+        // assert
+        var choice = Assert.IsType<ChoiceValueSelectionNode>(node);
+        Assert.Equal(["a ?? b", "c", "d ?? e"], choice.Branches.Select(b => b.ToString()));
+        Assert.Equal(
+            [
+                FieldSelectionMapSyntaxKind.CoalesceValueSelection,
+                FieldSelectionMapSyntaxKind.Path,
+                FieldSelectionMapSyntaxKind.CoalesceValueSelection
+            ],
+            choice.Branches.Select(b => b.Kind));
+    }
+
+    [Fact]
+    public void Parse_Should_KeepFunctionCallArgumentsAndCoalesceBranches_When_CallsHaveCommas()
+    {
+        // arrange & act
+        var node = new FieldSelectionMapParser("a->f(1, 2) ?? b->g(3, 4)").Parse();
+
+        // assert
+        var coalesce = Assert.IsType<CoalesceValueSelectionNode>(node);
+        var first = Assert.IsType<FunctionCallNode>(coalesce.Branches[0]);
+        var second = Assert.IsType<FunctionCallNode>(coalesce.Branches[1]);
+        Assert.Equal(2, first.Arguments.Length);
+        Assert.Equal(2, second.Arguments.Length);
+    }
+
+    [Theory]
+    [InlineData("a ??", "Unexpected token: EndOfFile.")]
+    [InlineData("?? a", "Unexpected token: QuestionQuestion.")]
+    [InlineData("a ?? ?? b", "Unexpected token: QuestionQuestion.")]
+    [InlineData("a ?? | b", "Unexpected token: Pipe.")]
+    [InlineData("a | ?? b", "Unexpected token: QuestionQuestion.")]
+    [InlineData("{ a: b ?? }", "Unexpected token: RightBrace.")]
+    [InlineData("a[b ??]", "Unexpected token: RightSquareBracket.")]
+    [InlineData("a->f() ??", "Unexpected token: EndOfFile.")]
+    [InlineData("a ?", "Unexpected character `?`.")]
+    [InlineData("a ? ? b", "Unexpected character `?`.")]
+    [InlineData("a ??? b", "Unexpected character `?`.")]
+    [InlineData("a ?! b", "Unexpected character `?`.")]
+    public void Parse_Coalesce_Invalid(string sourceText, string expectedMessage)
+    {
+        // arrange & act
+        void Act() => new FieldSelectionMapParser(sourceText).Parse();
+
+        // assert
+        Assert.Equal(
+            expectedMessage,
+            Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
+    }
+
+    [Theory]
+    [InlineData("a->f($args.x ?? $args.y)")]
+    [InlineData("a->f($args.x ?? $args.y, 1)")]
+    [InlineData("a->f(1 ?? 2)")]
+    [InlineData("a->f(x => x.b ?? x.c)")]
+    public void Parse_Should_ThrowExpectedComma_When_CoalesceAppearsInsideFunctionArguments(string sourceText)
+    {
+        // arrange & act
+        void Act() => new FieldSelectionMapParser(sourceText).Parse();
+
+        // assert
+        Assert.Equal(
+            "Expected ',' between function arguments.",
+            Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
+    }
+
+    [Theory]
+    [InlineData("a ?? b", 10)]
+    [InlineData("a ?? b ?? c", 14)]
+    [InlineData("a->f(1, 2) ?? b", 14)]
+    public void Parse_Should_Succeed_When_CoalesceNodesAreWithinNodeLimit(string sourceText, int nodeCount)
+    {
+        // arrange
+        var parser = new FieldSelectionMapParser(
+            sourceText,
+            new FieldSelectionMapParserOptions(maxAllowedNodes: nodeCount));
+
+        // act
+        var node = parser.Parse();
+
+        // assert
+        Assert.Equal(sourceText, node.Print(indented: false));
+    }
+
+    [Theory]
+    [InlineData("a ?? b", 10)]
+    [InlineData("a ?? b ?? c", 14)]
+    [InlineData("a->f(1, 2) ?? b", 14)]
+    public void Parse_Should_ThrowSyntaxException_When_CoalesceNodesExceedNodeLimit(
+        string sourceText,
+        int nodeCount)
+    {
+        // arrange & act
+        void Act()
+        {
+            var parser = new FieldSelectionMapParser(
+                sourceText,
+                new FieldSelectionMapParserOptions(maxAllowedNodes: nodeCount - 1));
+
+            parser.Parse();
+        }
+
+        // assert
+        Assert.Equal(
+            $"Source text contains more than {nodeCount - 1} nodes. Parsing aborted.",
+            Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
+    }
+
+    [Fact]
+    public void Parse_Should_SetCoalesceLocation_When_CoalesceIsParsed()
+    {
+        // arrange & act
+        var node = new FieldSelectionMapParser("{ a: b ?? c }").Parse();
+
+        // assert
+        var field = Assert.Single(Assert.IsType<ObjectValueSelectionNode>(node).Fields);
+        var coalesce = Assert.IsType<CoalesceValueSelectionNode>(field.ValueSelection);
+        Assert.Equal(5, coalesce.Location!.Start);
+        Assert.Equal(6, coalesce.Location.Column);
+    }
 }

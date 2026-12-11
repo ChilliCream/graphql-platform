@@ -74,6 +74,8 @@ public class FieldSelectionMapSyntaxVisitor<TContext>
                 => Enter((ObjectFieldSelectionNode)node, context),
             FieldSelectionMapSyntaxKind.ChoiceValueSelection
                 => Enter((ChoiceValueSelectionNode)node, context),
+            FieldSelectionMapSyntaxKind.CoalesceValueSelection
+                => Enter((CoalesceValueSelectionNode)node, context),
             FieldSelectionMapSyntaxKind.FunctionCall
                 => Enter((FunctionCallNode)node, context),
             FieldSelectionMapSyntaxKind.FunctionCallPath
@@ -207,6 +209,11 @@ public class FieldSelectionMapSyntaxVisitor<TContext>
         DefaultAction;
 
     protected virtual ISyntaxVisitorAction Enter(
+        CoalesceValueSelectionNode node,
+        TContext context) =>
+        DefaultAction;
+
+    protected virtual ISyntaxVisitorAction Enter(
         ArgumentNode node,
         TContext context) =>
         DefaultAction;
@@ -280,6 +287,8 @@ public class FieldSelectionMapSyntaxVisitor<TContext>
                 => Leave((ObjectFieldSelectionNode)node, context),
             FieldSelectionMapSyntaxKind.ChoiceValueSelection
                 => Leave((ChoiceValueSelectionNode)node, context),
+            FieldSelectionMapSyntaxKind.CoalesceValueSelection
+                => Leave((CoalesceValueSelectionNode)node, context),
             FieldSelectionMapSyntaxKind.FunctionCall
                 => Leave((FunctionCallNode)node, context),
             FieldSelectionMapSyntaxKind.FunctionCallPath
@@ -413,6 +422,11 @@ public class FieldSelectionMapSyntaxVisitor<TContext>
         DefaultAction;
 
     protected virtual ISyntaxVisitorAction Leave(
+        CoalesceValueSelectionNode node,
+        TContext context) =>
+        DefaultAction;
+
+    protected virtual ISyntaxVisitorAction Leave(
         ArgumentNode node,
         TContext context) =>
         DefaultAction;
@@ -512,6 +526,8 @@ public class FieldSelectionMapSyntaxVisitor<TContext>
                 => VisitChildren((ObjectFieldSelectionNode)node, context),
             FieldSelectionMapSyntaxKind.ChoiceValueSelection
                 => VisitChildren((ChoiceValueSelectionNode)node, context),
+            FieldSelectionMapSyntaxKind.CoalesceValueSelection
+                => VisitChildren((CoalesceValueSelectionNode)node, context),
             FieldSelectionMapSyntaxKind.FunctionCall
                 => VisitChildren((FunctionCallNode)node, context),
             FieldSelectionMapSyntaxKind.FunctionCallPath
@@ -847,6 +863,21 @@ public class FieldSelectionMapSyntaxVisitor<TContext>
 
     protected virtual ISyntaxVisitorAction VisitChildren(
         ChoiceValueSelectionNode node,
+        TContext context)
+    {
+        foreach (var branch in node.Branches)
+        {
+            if (Visit(branch, node, context).IsBreak())
+            {
+                return Break;
+            }
+        }
+
+        return DefaultAction;
+    }
+
+    protected virtual ISyntaxVisitorAction VisitChildren(
+        CoalesceValueSelectionNode node,
         TContext context)
     {
         foreach (var branch in node.Branches)
