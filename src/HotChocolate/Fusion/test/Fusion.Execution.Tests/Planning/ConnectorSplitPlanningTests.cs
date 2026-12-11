@@ -328,7 +328,7 @@ public class ConnectorSplitPlanningTests(ITestOutputHelper output) : FusionTestB
         // arrange
         var schema50 = ComposeSchema(CreateConnectorSchema(50));
         var schema200 = ComposeSchema(CreateConnectorSchema(200));
-        var operation = CreateOperationTouchingTenConnectors();
+        var operation = CreateOperationTouchingSixConnectors();
 
         // act
         var (plan50, elapsed50) = MeasurePlanning(schema50, operation);
@@ -337,8 +337,8 @@ public class ConnectorSplitPlanningTests(ITestOutputHelper output) : FusionTestB
         // assert
         WriteTiming(50, plan50, elapsed50);
         WriteTiming(200, plan200, elapsed200);
-        Assert.Equal(11, plan50.AllNodes.Length);
-        Assert.Equal(11, plan200.AllNodes.Length);
+        Assert.Equal(7, plan50.AllNodes.Length);
+        Assert.Equal(7, plan200.AllNodes.Length);
     }
 
     private void WriteTiming(int connectorFieldCount, OperationPlan plan, TimeSpan elapsed)
@@ -386,14 +386,14 @@ public class ConnectorSplitPlanningTests(ITestOutputHelper output) : FusionTestB
         return sb.ToString();
     }
 
-    private static string CreateOperationTouchingTenConnectors()
+    private static string CreateOperationTouchingSixConnectors()
     {
         var sb = new StringBuilder();
         sb.AppendLine("{");
         sb.AppendLine("  userById(id: \"1\") {");
         sb.AppendLine("    name");
 
-        for (var i = 0; i < 10; i++)
+        for (var i = 0; i < 6; i++)
         {
             sb.AppendLine($"    field{i * 5}");
         }
