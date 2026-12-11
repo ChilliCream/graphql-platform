@@ -207,8 +207,12 @@ public sealed class RouterContextComposerTests
     [Fact]
     public void RouterContext_Should_ComposeDefaultOnly_When_NoSourceSchemaContributes()
     {
-        // arrange & act
-        var (result, _) = Compose(new SchemaComposerOptions(), "type Query { ping: String }");
+        // arrange
+        var options = new SchemaComposerOptions();
+        const string schema = "type Query { ping: String }";
+
+        // act
+        var (result, _) = Compose(options, schema);
 
         // assert
         Assert.True(result.IsSuccess);
