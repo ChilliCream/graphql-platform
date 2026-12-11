@@ -1916,7 +1916,7 @@ public sealed class FieldSelectionMapParserTests
     [InlineData("{ a: b ?? c, d: e }", "{ a: b ?? c, d: e }")]
     [InlineData("a->f(1,)??b", "a->f(1) ?? b")]
     [InlineData("a->f(1 , 2 ,) ?? b", "a->f(1, 2) ?? b")]
-    public void Parse_Coalesce_CanonicalizesValue(string sourceText, string expected)
+    public void Parse_Should_CanonicalizeCoalesce_When_SourceHasExtraWhitespaceOrCommas(string sourceText, string expected)
     {
         // arrange & act
         var result = new FieldSelectionMapParser(sourceText).Parse().Print(indented: false);

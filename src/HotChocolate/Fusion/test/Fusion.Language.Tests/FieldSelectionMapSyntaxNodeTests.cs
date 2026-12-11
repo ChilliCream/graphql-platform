@@ -385,7 +385,7 @@ public sealed class FieldSelectionMapSyntaxNodeTests
     }
 
     [Fact]
-    public void ToString_CoalesceValueSelectionNode_ReturnsExpectedString()
+    public void ToString_Should_PrintChainedFallbacks_When_NodeIsCoalesce()
     {
         // arrange
         var node = new CoalesceValueSelectionNode(
@@ -403,7 +403,7 @@ public sealed class FieldSelectionMapSyntaxNodeTests
     }
 
     [Fact]
-    public void Create_CoalesceValueSelectionNodeSingleBranch_ThrowsArgumentException()
+    public void Constructor_Should_ThrowArgumentException_When_CoalesceHasSingleBranch()
     {
         // arrange & act
         static void Act() => _ = new CoalesceValueSelectionNode(
@@ -418,7 +418,7 @@ public sealed class FieldSelectionMapSyntaxNodeTests
     }
 
     [Fact]
-    public void Create_CoalesceValueSelectionNodeNestedCoalesce_ThrowsArgumentException()
+    public void Constructor_Should_ThrowArgumentException_When_CoalesceBranchIsCoalesce()
     {
         // arrange & act
         static void Act() => _ = new CoalesceValueSelectionNode(
@@ -439,7 +439,7 @@ public sealed class FieldSelectionMapSyntaxNodeTests
     }
 
     [Fact]
-    public void Create_CoalesceValueSelectionNodeChoiceBranch_ThrowsArgumentException()
+    public void Constructor_Should_ThrowArgumentException_When_CoalesceBranchIsChoice()
     {
         // arrange & act
         static void Act() => _ = new CoalesceValueSelectionNode(
