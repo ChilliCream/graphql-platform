@@ -1,0 +1,270 @@
+using System.Diagnostics.CodeAnalysis;
+using HotChocolate.Fusion.ApolloFederation;
+using HotChocolate.Fusion.Logging.Contracts;
+using HotChocolate.Language;
+using HotChocolate.Types;
+using HotChocolate.Types.Mutable;
+
+namespace HotChocolate.Fusion.ApolloConnect;
+
+/// <summary>
+/// The Apollo connect specification a schema links, with the names under which the schema spells
+/// the <c>@connect</c> and <c>@source</c> directives and the connect input types and scalars.
+/// </summary>
+internal sealed class ConnectLink
+{
+    internal const string UrlMarker = "specs.apollo.dev/connect/";
+
+    private const string DefaultNamespace = "connect";
+    private const string ConnectDirectiveName = "connect";
+    private const string SourceDirectiveName = "source";
+
+    private static readonly string[] s_typeNames =
+    [
+        "ConnectHTTP",
+        "SourceHTTP",
+        "HTTPHeaderMapping",
+        "ConnectBatch",
+        "ConnectorErrors",
+        "JSONSelection",
+        "URLTemplate",
+        "URLPathTemplate"
+    ];
+
+    private readonly HashSet<string> _connectNames = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _sourceNames = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _typeNames = new(StringComparer.Ordinal);
+
+    private ConnectLink(ConnectVersion version, string @namespace)
+    {
+        Version = version;
+
+        _connectNames.Add(@namespace);
+        _sourceNames.Add($"{@namespace}__{SourceDirectiveName}");
+
+        foreach (var name in s_typeNames)
+        {
+            _typeNames.Add(name);
+            _typeNames.Add($"{@namespace}__{name}");
+        }
+    }
+
+    /// <summary>
+    /// Gets the linked version, where <c>v0.1</c> is reported as <see cref="ConnectVersion.V02"/>.
+    /// </summary>
+    public ConnectVersion Version { get; }
+
+    /// <summary>
+    /// Gets every name under which the schema spells the <c>@connect</c> directive.
+    /// </summary>
+    public IReadOnlyCollection<string> ConnectNames => _connectNames;
+
+    /// <summary>
+    /// Gets every name under which the schema spells the <c>@source</c> directive.
+    /// </summary>
+    public IReadOnlyCollection<string> SourceNames => _sourceNames;
+
+    /// <summary>
+    /// Reads the connect <c>@link</c> of the schema. A link to an unsupported version writes an
+    /// error to the log.
+    /// </summary>
+    /// <param name="schema">
+    /// The schema whose <c>@link</c> directives are read.
+    /// </param>
+    /// <param name="log">
+    /// The composition log that receives the error for an unsupported version.
+    /// </param>
+    /// <param name="link">
+    /// The link, when the schema links a supported version of the connect specification.
+    /// </param>
+    /// <returns>
+    /// <c>true</c> when the schema links a supported version of the connect specification;
+    /// otherwise, <c>false</c>.
+    /// </returns>
+    public static bool TryRead(
+        MutableSchemaDefinition schema,
+        ICompositionLog log,
+        [NotNullWhen(true)] out ConnectLink? link)
+    {
+        ArgumentNullException.ThrowIfNull(schema);
+        ArgumentNullException.ThrowIfNull(log);
+
+        link = null;
+
+        foreach (var directive in schema.Directives[FederationDirectiveNames.Link])
+        {
+            if (!directive.Arguments.TryGetValue("url", out var urlValue)
+                || urlValue is not StringValueNode url)
+            {
+                continue;
+            }
+
+            var markerIndex = url.Value.IndexOf(UrlMarker, StringComparison.Ordinal);
+
+            if (markerIndex < 0)
+            {
+                continue;
+            }
+
+            var versionText = url.Value[(markerIndex + UrlMarker.Length)..];
+
+            if (!TryParseVersion(versionText, out var version))
+            {
+                log.Write(ConnectLogEntryHelper.VersionNotSupported(versionText, schema));
+                return false;
+            }
+
+            var @namespace =
+                directive.Arguments.TryGetValue("as", out var asValue)
+                && asValue is StringValueNode { Value.Length: > 0 } alias
+                    ? alias.Value
+                    : DefaultNamespace;
+
+            link = new ConnectLink(version, @namespace);
+
+            if (directive.Arguments.TryGetValue("import", out var importValue)
+                && importValue is ListValueNode imports)
+            {
+                foreach (var import in imports.Items)
+                {
+                    link.AddImport(import);
+                }
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Determines whether the name is a spelling of the <c>@connect</c> directive.
+    /// </summary>
+    public bool IsConnectName(string name)
+        => _connectNames.Contains(name);
+
+    /// <summary>
+    /// Determines whether the name is a spelling of the <c>@source</c> directive.
+    /// </summary>
+    public bool IsSourceName(string name)
+        => _sourceNames.Contains(name);
+
+    /// <summary>
+    /// Removes the definitions of the connect directives, input types and scalars from the
+    /// schema, without validating them.
+    /// </summary>
+    /// <param name="schema">
+    /// The schema to remove the definitions from.
+    /// </param>
+    public void RemoveDefinitions(MutableSchemaDefinition schema)
+    {
+        ArgumentNullException.ThrowIfNull(schema);
+
+        foreach (var name in _connectNames)
+        {
+            schema.DirectiveDefinitions.Remove(name);
+        }
+
+        foreach (var name in _sourceNames)
+        {
+            schema.DirectiveDefinitions.Remove(name);
+        }
+
+        foreach (var name in _typeNames)
+        {
+            if (schema.Types.TryGetType(name, out var type)
+                && type is MutableInputObjectTypeDefinition
+                    or MutableScalarTypeDefinition
+                    or MissingType)
+            {
+                schema.Types.Remove(name);
+            }
+        }
+    }
+
+    private static bool TryParseVersion(string text, out ConnectVersion version)
+    {
+        switch (text)
+        {
+            case "v0.1":
+            case "v0.2":
+                version = ConnectVersion.V02;
+                return true;
+
+            case "v0.3":
+                version = ConnectVersion.V03;
+                return true;
+
+            case "v0.4":
+                version = ConnectVersion.V04;
+                return true;
+
+            default:
+                version = default;
+                return false;
+        }
+    }
+
+    private void AddImport(IValueNode import)
+    {
+        string? name = null;
+        string? alias = null;
+
+        switch (import)
+        {
+            case StringValueNode importName:
+                name = importName.Value;
+                break;
+
+            case ObjectValueNode importObject:
+                foreach (var field in importObject.Fields)
+                {
+                    if (field.Value is not StringValueNode fieldValue)
+                    {
+                        continue;
+                    }
+
+                    switch (field.Name.Value)
+                    {
+                        case "name":
+                            name = fieldValue.Value;
+                            break;
+
+                        case "as":
+                            alias = fieldValue.Value;
+                            break;
+                    }
+                }
+
+                break;
+        }
+
+        if (name is null)
+        {
+            return;
+        }
+
+        if (name.StartsWith('@'))
+        {
+            var localName = (alias ?? name).TrimStart('@');
+
+            switch (name[1..])
+            {
+                case ConnectDirectiveName:
+                    _connectNames.Add(localName);
+                    break;
+
+                case SourceDirectiveName:
+                    _sourceNames.Add(localName);
+                    break;
+            }
+
+            return;
+        }
+
+        if (Array.IndexOf(s_typeNames, name) >= 0)
+        {
+            _typeNames.Add(alias ?? name);
+        }
+    }
+}
