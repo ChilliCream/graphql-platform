@@ -374,11 +374,15 @@ public sealed class ConnectorBatchLookupTests
             "crm",
             // lang=graphql
             """
+            schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
+                query: Query
+            }
+
             type Query {
                 usersByKey(keys: [UserKey!]! @is(field: "{ id region }")): [User]
                     @lookup
                     @batch(maxSize: 20)
-                    @http(route: "/users/search", selection: "items[{ id region name }]")
+                    @http(source: "crm", route: "/users/search", selection: "items[{ id region name }]")
             }
 
             type User {
@@ -528,10 +532,14 @@ public sealed class ConnectorBatchLookupTests
             "crm",
             // lang=graphql
             $$"""
+            schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
+                query: Query
+            }
+
             type Query {
                 usersById({{arguments}}): {{resultType}}
                     {{fieldDirectives}}
-                    @http(route: "/users", selection: "items[{ id }]")
+                    @http(source: "crm", route: "/users", selection: "items[{ id }]")
             }
 
             type User {
