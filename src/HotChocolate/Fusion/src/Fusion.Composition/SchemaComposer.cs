@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using HotChocolate.Fusion.Comparers;
+using HotChocolate.Fusion.Connectors;
 using HotChocolate.Fusion.Errors;
 using HotChocolate.Fusion.Extensions;
 using HotChocolate.Fusion.Features;
@@ -110,6 +111,33 @@ internal sealed class SchemaComposer
             return preprocessingResult.Errors;
         }
 
+        // Validate Connector Schemas
+        var connectorValidationFailed = false;
+
+        foreach (var schema in schemas)
+        {
+            if (ConnectorSchemaDetector.IsConnectorSchema(schema)
+                && !ConnectorSchemaValidator.Validate(schema, schemas, _log))
+            {
+                connectorValidationFailed = true;
+            }
+        }
+
+        if (connectorValidationFailed)
+        {
+            return ErrorHelper.SourceSchemaValidationFailed();
+        }
+
+        // Split Connector Schemas
+        var splitResult = ConnectorSchemaSplitter.Split(schemas, _log);
+
+        if (splitResult.IsFailure)
+        {
+            return splitResult.Errors;
+        }
+
+        schemas = splitResult.Value;
+
         var apolloFederationSchemaNames = schemas
             .Where(static schema =>
                 schema.Features.Get<ApolloFederation.ConnectorKindMetadata>()?.Kind
@@ -141,6 +169,13 @@ internal sealed class SchemaComposer
         if (enrichmentResult.IsFailure)
         {
             return enrichmentResult.Errors;
+        }
+
+        // Schemas without connectors do not use the built-in connector types, so they must not
+        // take part in validation or merging.
+        foreach (var schema in schemas)
+        {
+            ConnectorTypeInjection.RemoveUnusedTypes(schema);
         }
 
         // Prune unreachable definitions from each source schema before validation, so types
@@ -175,6 +210,13 @@ internal sealed class SchemaComposer
         if (validationResult.IsFailure)
         {
             return validationResult;
+        }
+
+        // The built-in connector types are not part of the composition, so connector schemas drop
+        // them once their own validation has run.
+        foreach (var schema in schemas)
+        {
+            ConnectorTypeInjection.RemoveTypes(schema);
         }
 
         // Pre Merge Validation
