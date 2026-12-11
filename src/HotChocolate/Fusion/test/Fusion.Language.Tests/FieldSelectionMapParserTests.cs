@@ -1166,7 +1166,22 @@ public sealed class FieldSelectionMapParserTests
     }
 
     [Fact]
-    public void Parse_FunctionCallChain_NestsCallsLeftToRight()
+    public void Parse_FunctionCallChain_ProducesLastCallAsOuterNode()
+    {
+        // arrange
+        var parser = new FieldSelectionMapParser("price->mul(100)->toString()");
+
+        // act
+        var outer = Assert.IsType<FunctionCallNode>(parser.Parse());
+
+        // assert
+        Assert.Equal("toString", outer.Name.Value);
+        Assert.Empty(outer.Arguments);
+        Assert.IsType<FunctionCallNode>(outer.Receiver);
+    }
+
+    [Fact]
+    public void Parse_FunctionCallChain_ProducesFirstCallAsInnerNode()
     {
         // arrange
         var parser = new FieldSelectionMapParser("price->mul(100)->toString()");
@@ -1176,8 +1191,6 @@ public sealed class FieldSelectionMapParserTests
 
         // assert
         var inner = Assert.IsType<FunctionCallNode>(outer.Receiver);
-        Assert.Equal("toString", outer.Name.Value);
-        Assert.Empty(outer.Arguments);
         Assert.Equal("mul", inner.Name.Value);
         Assert.Equal("100", Assert.IsType<IntValueNode>(Assert.Single(inner.Arguments)).Value);
         Assert.IsType<PathNode>(inner.Receiver);
