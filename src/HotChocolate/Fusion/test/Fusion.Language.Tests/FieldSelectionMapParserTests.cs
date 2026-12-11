@@ -1130,6 +1130,7 @@ public sealed class FieldSelectionMapParserTests
     [InlineData("a->f(1, 1.5, \"s\", true, null, ENUM, [1, 2], { k: 1 })", "a->f(1, 1.5, \"s\", true, null, ENUM, [1, 2], { k: 1 })")]
     [InlineData("a->f(1, 2,)", "a->f(1, 2)")]
     [InlineData("a->f(-1)", "a->f(-1)")]
+    [InlineData("a->f($args.x(a: 1, b: 2))", "a->f($args.x(a: 1, b: 2))")]
     [InlineData("a -> f() -> g()", "a->f()->g()")]
     [InlineData("a\n->\nf()", "a->f()")]
     public void Parse_FunctionCall_Valid(string sourceText, string expected)
@@ -1155,6 +1156,17 @@ public sealed class FieldSelectionMapParserTests
     [InlineData("ids- >first()", "Invalid number, expected a digit but got ` `.")]
     [InlineData("->first()", "Unexpected token: Arrow.")]
     [InlineData("{ ids->first() }", "Expected a `Name`-token, but found a `Arrow`-token.")]
+    [InlineData("a->f($args.x, (a: 1))", "Unexpected token: LeftParenthesis.")]
+    [InlineData("a->f($args.x, <T>.y)", "Unexpected token: LeftAngleBracket.")]
+    [InlineData("a->f($args, .x)", "Unexpected token: Period.")]
+    [InlineData("a->f($args.x<T>, .y)", "Unexpected token: Period.")]
+    [InlineData("a->f($args.x., y)", "Unexpected token: Name.")]
+    [InlineData("a->f($args.x->, g())", "Unexpected token: Name.")]
+    [InlineData("a->f($args.x->g, ())", "Unexpected token: LeftParenthesis.")]
+    [InlineData("a->f($, (1))", "Unexpected token: LeftParenthesis.")]
+    [InlineData("a->f($, args.x)", "Unexpected token: Name.")]
+    [InlineData("a->f($args.x<, T>.y)", "Unexpected token: Name.")]
+    [InlineData("a->f($args.x<T,>.y)", "Unexpected token: RightAngleBracket.")]
     public void Parse_FunctionCall_Invalid(string sourceText, string expectedMessage)
     {
         // arrange & act
@@ -1404,6 +1416,7 @@ public sealed class FieldSelectionMapParserTests
     [InlineData("a->f(x => x->eq(x))", "a->f(x => x->eq(x))")]
     [InlineData("a->f({ k: x => x.b })", "a->f({ k: x => x.b })")]
     [InlineData("a->f([x => x.b, 1])", "a->f([x => x.b, 1])")]
+    [InlineData("a->f([x, => x])", "a->f([x => x])")]
     [InlineData("{ ids: items->map(i => i.id) }", "{ ids: items->map(i => i.id) }")]
     public void Parse_Lambda_Valid(string sourceText, string expected)
     {
@@ -1432,6 +1445,9 @@ public sealed class FieldSelectionMapParserTests
     [InlineData("a->f(x => 1)", "Unexpected token: IntValue.")]
     [InlineData("a->f((x) => x)", "Unexpected token: LeftParenthesis.")]
     [InlineData("a->f(=> x)", "Unexpected token: FatArrow.")]
+    [InlineData("a->f(x, => x)", "Unexpected token: FatArrow.")]
+    [InlineData("a->f(x =>, x)", "Unexpected token: Name.")]
+    [InlineData("a->f(x => $args, .y)", "Unexpected token: Period.")]
     [InlineData("a->f(x = x)", "Unexpected character `=`.")]
     [InlineData("a->f(x => x.b)->g(x.c)", "Expected ',' between function arguments.")]
     [InlineData("a->f(x => x.b x => x.c)", "Expected ',' between function arguments.")]
