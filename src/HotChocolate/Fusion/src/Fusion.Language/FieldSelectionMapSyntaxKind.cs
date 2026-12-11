@@ -24,5 +24,6 @@ public enum FieldSelectionMapSyntaxKind
     FunctionCall,
     FunctionCallPath,
     FunctionCallObjectValueSelection,
-    FunctionCallListValueSelection
+    FunctionCallListValueSelection,
+    LiteralValueSelection
 }
