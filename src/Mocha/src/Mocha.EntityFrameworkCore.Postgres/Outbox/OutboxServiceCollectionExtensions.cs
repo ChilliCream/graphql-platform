@@ -58,11 +58,8 @@ public static class OutboxServiceCollectionExtensions
             return builder;
         }
 
-        builder.Services.AddOptions<PostgresOutboxOptions>(builder.Name)
-            .Validate(
-                options => options.PollingInterval > TimeSpan.Zero,
-                $"{nameof(PostgresOutboxOptions)}.{nameof(PostgresOutboxOptions.PollingInterval)} "
-                + "must be greater than zero.");
+        builder.Services.AddSingleton<IValidateOptions<PostgresOutboxOptions>>(
+            new PostgresOutboxOptionsValidator(builder.Name));
 
         builder
             .Services.AddOptions<PostgresTableInfo>(builder.Name)
@@ -89,7 +86,11 @@ public static class OutboxServiceCollectionExtensions
                 options.Queries = PostgresMessageOutboxQueries.From(tableInfo.Outbox);
             })
             .Configure<IOptionsMonitor<PostgresOutboxOptions>>((options, outboxOptions) =>
-                options.PollingInterval = outboxOptions.Get(builder.Name).PollingInterval);
+            {
+                var outbox = outboxOptions.Get(builder.Name);
+                options.PollingInterval = outbox.PollingInterval;
+                options.MaxConcurrency = outbox.MaxConcurrency;
+            });
 
         builder.Services.AddKeyedSingleton(contextType, (sp, _) =>
         {
@@ -198,5 +199,32 @@ public static class OutboxServiceCollectionExtensions
                 outbox.TransactionId = columnName;
             }
         }
+    }
+}
+
+file sealed class PostgresOutboxOptionsValidator(string? name) : IValidateOptions<PostgresOutboxOptions>
+{
+    public ValidateOptionsResult Validate(string? optionsName, PostgresOutboxOptions options)
+    {
+        if (name is not null && name != optionsName)
+        {
+            return ValidateOptionsResult.Skip;
+        }
+
+        if (options.PollingInterval <= TimeSpan.Zero)
+        {
+            return ValidateOptionsResult.Fail(
+                $"{nameof(PostgresOutboxOptions)}.{nameof(PostgresOutboxOptions.PollingInterval)} "
+                + "must be greater than zero.");
+        }
+
+        if (options.MaxConcurrency <= 0)
+        {
+            return ValidateOptionsResult.Fail(
+                $"{nameof(PostgresOutboxOptions)}.{nameof(PostgresOutboxOptions.MaxConcurrency)} "
+                + "must be greater than zero.");
+        }
+
+        return ValidateOptionsResult.Success;
     }
 }
