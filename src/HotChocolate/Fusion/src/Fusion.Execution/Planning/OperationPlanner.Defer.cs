@@ -500,6 +500,7 @@ public sealed partial class OperationPlanner
         var enclosingScopeStates = new Dictionary<IncrementalPlanDescriptor, ScopeState>();
         var lifted = new List<LiftedDeferRequirement>();
         var promotedIncrementalPlanStepIds = new HashSet<int>();
+        var promotedLookups = new List<(int OriginalStepId, int PromotedStepId, ScopeState Scope)>();
 
         ScopeState ScopeStateFor(ParentPlanContext scope)
         {
@@ -637,7 +638,10 @@ public sealed partial class OperationPlanner
                         out var parentStepId,
                         out var isPartiallyResolvable))
                     {
-                        lifted.Add(new LiftedDeferRequirement(requirement, downstreamStepId, parentStepId));
+                        lifted.Add(new LiftedDeferRequirement(requirement, downstreamStepId, parentStepId)
+                        {
+                            Scope = scopeState
+                        });
                         resolved = true;
                         break;
                     }
@@ -659,21 +663,33 @@ public sealed partial class OperationPlanner
 
                     // When no existing parent-scope step can supply the
                     // requirement, add a dedicated step to the enclosing scope.
-                    var (stepsAfterPromotion, newStepId, promotedIncrementalPlanStepId) =
-                        PlanCrossSubgraphDeferRequirement(
+                    if (PlanCrossSubgraphDeferRequirement(
                             sourceRequirement,
                             sourceStep ?? downstreamStep,
                             incrementalPlanSteps,
-                            scopeState.Steps);
-
-                    if (newStepId is { } resolvedStepId)
+                            scopeState.Steps.NextId()) is { } promotion)
                     {
-                        scopeState.Steps = stepsAfterPromotion;
-                        lifted.Add(new LiftedDeferRequirement(requirement, downstreamStepId, resolvedStepId));
-
-                        if (promotedIncrementalPlanStepId is { } pid)
+                        var (promotedStep, originalStepId) = promotion;
+                        scopeState.Steps = scopeState.Steps.Add(promotedStep);
+                        lifted.Add(new LiftedDeferRequirement(requirement, downstreamStepId, promotedStep.Id)
                         {
-                            promotedIncrementalPlanStepIds.Add(pid);
+                            Scope = scopeState
+                        });
+                        promotedIncrementalPlanStepIds.Add(originalStepId);
+
+                        if (promotedStep.Lookup is not null)
+                        {
+                            promotedLookups.Add((originalStepId, promotedStep.Id, scopeState));
+                        }
+
+                        if (TryLocateDeferRequirementTarget(
+                            promotedStep, sourceRequirement.Path, out _, out var targetType))
+                        {
+                            InlineDeferRequirementIntoInternalOperation(
+                                scopeState,
+                                sourceRequirement.Path,
+                                targetType,
+                                resolver.Rewrite(sourceRequirement.Map, targetType));
                         }
 
                         resolved = true;
@@ -816,6 +832,23 @@ public sealed partial class OperationPlanner
             foreach (var (key, requirement) in operationStep.Requirements)
             {
                 descriptor.Requirements.TryAdd(key, requirement);
+            }
+        }
+
+        // A requirement routed to the same scope as its promoted lookup is an execution dependency.
+        foreach (var (originalStepId, promotedStepId, scope) in promotedLookups)
+        {
+            foreach (var entry in lifted)
+            {
+                if (entry.DownstreamStepId == originalStepId
+                    && entry.Scope == scope
+                    && entry.ParentStepId != promotedStepId
+                    && scope.Steps.ById(entry.ParentStepId) is OperationPlanStep provider)
+                {
+                    scope.Steps = scope.Steps.Replace(
+                        provider,
+                        provider with { Dependents = provider.Dependents.Add(promotedStepId) });
+                }
             }
         }
 
@@ -1374,23 +1407,7 @@ public sealed partial class OperationPlanner
 
             scopeState.Steps = scopeState.Steps.SetItem(i, updatedParentStep);
 
-            // Mirror the inline onto the enclosing scope's internal operation
-            // so the compiled Operation (and the runtime composite result
-            // document bound to it) also carries the selection.
-            if (TryLocateInternalSelectionSetAtPath(
-                scopeState.InternalOperation.SelectionSet,
-                path,
-                out var internalTargetSelectionSet))
-            {
-                var overallIndex = SelectionSetIndexer.Create(scopeState.InternalOperation).ToBuilder();
-                var overallTargetId = overallIndex.GetId(internalTargetSelectionSet);
-                scopeState.InternalOperation = InlineSelectionsIntoOverallOperation(
-                    scopeState.InternalOperation,
-                    overallIndex,
-                    targetType,
-                    overallTargetId,
-                    injectionSelections);
-            }
+            InlineDeferRequirementIntoInternalOperation(scopeState, path, targetType, injectionSelections);
 
             parentStepId = parentStep.Id;
             return true;
@@ -1410,6 +1427,20 @@ public sealed partial class OperationPlanner
         public ImmutableList<PlanStep> Steps { get; set; } = steps;
 
         public OperationDefinitionNode InternalOperation { get; set; } = internalOperation;
+    }
+
+    private void InlineDeferRequirementIntoInternalOperation(
+        ScopeState scope,
+        SelectionPath path,
+        ITypeDefinition targetType,
+        SelectionSetNode selections)
+    {
+        if (TryLocateInternalSelectionSetAtPath(scope.InternalOperation.SelectionSet, path, out var target))
+        {
+            var index = SelectionSetIndexer.Create(scope.InternalOperation).ToBuilder();
+            scope.InternalOperation = InlineSelectionsIntoOverallOperation(
+                scope.InternalOperation, index, targetType, index.GetId(target), selections);
+        }
     }
 
     private static bool TryLocateInternalSelectionSetAtPath(
@@ -1481,25 +1512,20 @@ public sealed partial class OperationPlanner
     /// Creates a parent-scope step for a requirement that cannot be satisfied
     /// by an existing parent-scope step.
     /// </summary>
-    private (ImmutableList<PlanStep> UpdatedParentSteps, int? NewStepId, int? PromotedIncrementalPlanStepId)
+    private static (OperationPlanStep Step, int OriginalStepId)?
         PlanCrossSubgraphDeferRequirement(
             OperationRequirement requirement,
             OperationPlanStep consumingStep,
             ImmutableList<PlanStep> incrementalPlanSteps,
-            ImmutableList<PlanStep> parentSteps)
+            int newParentStepId)
     {
-        if (TryFindDeferRequirementProvider(incrementalPlanSteps, consumingStep, requirement) is not { } providerStep)
+        if (TryFindDeferRequirementProvider(incrementalPlanSteps, consumingStep, requirement) is not
+            { SchemaName: not null } providerStep)
         {
-            return (parentSteps, null, null);
-        }
-
-        if (providerStep.SchemaName is null)
-        {
-            return (parentSteps, null, null);
+            return null;
         }
 
         var index = SelectionSetIndexer.Create(providerStep.Definition);
-        var newParentStepId = parentSteps.NextId();
         var promotedStep = providerStep with
         {
             Id = newParentStepId,
@@ -1509,7 +1535,7 @@ public sealed partial class OperationPlanner
             RootSelectionSetId = index.GetId(providerStep.Definition.SelectionSet)
         };
 
-        return (parentSteps.Add(promotedStep), newParentStepId, providerStep.Id);
+        return (promotedStep, providerStep.Id);
     }
 
     /// <summary>
@@ -2248,7 +2274,10 @@ public sealed partial class OperationPlanner
     private readonly record struct LiftedDeferRequirement(
         OperationRequirement Requirement,
         int DownstreamStepId,
-        int ParentStepId);
+        int ParentStepId)
+    {
+        public ScopeState? Scope { get; init; }
+    }
 
     /// <summary>
     /// Builds execution nodes for an incremental plan's plan steps.
