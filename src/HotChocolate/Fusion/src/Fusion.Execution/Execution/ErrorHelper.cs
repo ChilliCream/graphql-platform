@@ -174,6 +174,14 @@ internal static class ErrorHelper
             Extensions = s_nonNullViolationExtensions
         };
 
+    public static IError RuntimeTypeNotResolved(Path path, string abstractTypeName)
+        => ErrorBuilder.New()
+            .SetMessage(string.Format(
+                FusionExecutionResources.ErrorHelper_RuntimeTypeNotResolved,
+                abstractTypeName))
+            .SetPath(path)
+            .Build();
+
     public static OperationResult AuthorizationRejected(
         SelectionDenial denial,
         bool isAttributed,

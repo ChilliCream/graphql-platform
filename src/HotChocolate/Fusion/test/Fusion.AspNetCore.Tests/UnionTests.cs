@@ -60,7 +60,7 @@ public class UnionTests : FusionTestBase
               },
               "errors": [
                 {
-                  "message": "Unexpected Execution Error",
+                  "message": "Cannot resolve the runtime type of the abstract type 'Post'.",
                   "path": [
                     "post"
                   ]

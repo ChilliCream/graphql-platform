@@ -192,6 +192,9 @@
   <data name="ErrorHelper_NonNullViolation" xml:space="preserve">
     <value>Cannot return null for non-nullable field.</value>
   </data>
+  <data name="ErrorHelper_RuntimeTypeNotResolved" xml:space="preserve">
+    <value>Cannot resolve the runtime type of the abstract type '{0}'.</value>
+  </data>
   <data name="ErrorHelper_AuthorizationFailed" xml:space="preserve">
     <value>The authorization of the request could not be evaluated.</value>
   </data>
