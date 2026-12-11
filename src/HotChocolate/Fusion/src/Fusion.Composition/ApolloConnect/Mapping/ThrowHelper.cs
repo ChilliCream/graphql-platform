@@ -1,0 +1,67 @@
+namespace HotChocolate.Fusion.ApolloConnect.Mapping;
+
+internal static class ThrowHelper
+{
+    public static NotSupportedException MappingVersionNotSupported(ConnectVersion version)
+        => new($"The mapping language of the connect version '{version}' is not supported.");
+
+    public static ApolloMappingSyntaxException UnterminatedString(
+        ApolloMappingReader reader,
+        int position)
+        => Create(reader, position, "The string is not terminated.");
+
+    public static ApolloMappingSyntaxException UnexpectedCharacter(
+        ApolloMappingReader reader,
+        int position)
+        => reader.IsEndAt(position)
+            ? Create(reader, position, "Unexpected end of the mapping.")
+            : Create(reader, position, $"Unexpected character '{reader.CharAt(position)}'.");
+
+    public static ApolloMappingSyntaxException Expected(
+        ApolloMappingReader reader,
+        int position,
+        string expected)
+        => Create(reader, position, $"Expected {expected}.");
+
+    public static ApolloMappingSyntaxException MixedOperators(
+        ApolloMappingReader reader,
+        int position)
+        => Create(
+            reader,
+            position,
+            "The operators '??' and '?!' cannot be mixed in one chain. Wrap one chain in '$( )'.");
+
+    public static ApolloMappingSyntaxException LiteralWithSelection(
+        ApolloMappingReader reader,
+        int position,
+        string literal)
+        => Create(
+            reader,
+            position,
+            $"{literal} cannot be followed by a selection set.");
+
+    public static ApolloMappingSyntaxException MixedSeparators(
+        ApolloMappingReader reader,
+        int position)
+        => Create(
+            reader,
+            position,
+            "The items of a selection must either all be separated by commas or none of them.");
+
+    public static ApolloMappingSyntaxException AnonymousSelectionNotAlone(
+        ApolloMappingReader reader,
+        int position)
+        => Create(
+            reader,
+            position,
+            "A path without an output name must be the only item of its selection.");
+
+    private static ApolloMappingSyntaxException Create(
+        ApolloMappingReader reader,
+        int position,
+        string message)
+    {
+        var (line, column) = reader.GetLineAndColumn(position);
+        return new ApolloMappingSyntaxException(message, position, line, column);
+    }
+}
