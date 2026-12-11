@@ -56,6 +56,27 @@ internal static class ThrowHelper
             position,
             "A path without an output name must be the only item of its selection.");
 
+    public static ApolloMappingSyntaxException SpreadRequiresV04(
+        ApolloMappingReader reader,
+        int position)
+        => Create(reader, position, "The spread '...' requires connect v0.4.");
+
+    public static ApolloMappingSyntaxException SingleKeyPathNotSupported(
+        ApolloMappingReader reader,
+        int position)
+        => Create(
+            reader,
+            position,
+            "A single key must be written as '$.key' outside of a selection before connect v0.3.");
+
+    public static ApolloMappingSyntaxException PathWithoutOutputName(
+        ApolloMappingReader reader,
+        int position)
+        => Create(
+            reader,
+            position,
+            "A path in a nested selection must start with an alias or end in a selection before connect v0.3.");
+
     public static ApolloMappingSyntaxException MaxDepthExceeded(
         ApolloMappingReader reader,
         int position,

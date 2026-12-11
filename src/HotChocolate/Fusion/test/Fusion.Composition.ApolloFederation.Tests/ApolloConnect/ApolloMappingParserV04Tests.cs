@@ -774,15 +774,15 @@ public sealed class ApolloMappingParserV04Tests
     }
 
     [Fact]
-    public void Parse_Should_ThrowNotSupported_When_VersionIsNotV04()
+    public void Parse_Should_ThrowNotSupported_When_VersionIsUnknown()
     {
         // act
         var exception = Assert.Throws<NotSupportedException>(
-            () => ApolloMappingParser.Parse("id", ConnectVersion.V03));
+            () => ApolloMappingParser.Parse("id", (ConnectVersion)42));
 
         // assert
         Assert.Equal(
-            "The mapping language of the connect version 'V03' is not supported.",
+            "The mapping language of the connect version '42' is not supported.",
             exception.Message);
     }
 }
