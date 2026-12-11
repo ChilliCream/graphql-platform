@@ -192,21 +192,35 @@ public sealed class FieldSelectionMapParserTests
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
-    [Theory]
-    [InlineData("[{ id name }]", "[{ id, name }]")]
-    [InlineData("[id]", "[id]")]
-    [InlineData("[[{ id }]]", "[[{ id }]]")]
-    [InlineData("[{ id }] | items[{ id }]", "[{ id }] | items[{ id }]")]
-    [InlineData("items[id] | [id]", "items[id] | [id]")]
-    [InlineData("[id] ?? items[id]", "[id] ?? items[id]")]
-    [InlineData("items[id] ?? [id] | [name]", "items[id] ?? [id] | [name]")]
-    public void Parse_RootList_Valid(string sourceText, string expected)
+    [Fact]
+    public void Parse_RootList_Valid()
     {
+        // arrange
+        string[] sources =
+        [
+            "[{ id name }]",
+            "[id]",
+            "[[{ id }]]",
+            "[{ id }] | items[{ id }]",
+            "items[id] | [id]",
+            "[id] ?? items[id]",
+            "items[id] ?? [id] | [name]"
+        ];
+
         // act
-        var node = new FieldSelectionMapParser(sourceText).Parse();
+        var printed = sources.Select(source => FieldSelectionMapParser.Parse(source).Print(indented: false)).ToArray();
 
         // assert
-        Assert.Equal(expected, node.Print(indented: false));
+        printed.MatchInlineSnapshots(
+        [
+            "[{ id, name }]",
+            "[id]",
+            "[[{ id }]]",
+            "[{ id }] | items[{ id }]",
+            "items[id] | [id]",
+            "[id] ?? items[id]",
+            "items[id] ?? [id] | [name]"
+        ]);
     }
 
     [Theory]
