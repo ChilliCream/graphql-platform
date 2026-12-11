@@ -36,9 +36,8 @@ internal static class SourceSchemaSettingsReader
             return false;
         }
 
-        // a batch document has no name of its own and no settings that apply to the source schema.
         var schemaSettings = BatchSourceSchemaSettings.IsBatch(sourceSchemaSettings.RootElement)
-            ? new SourceSchemaSettings { Name = sourceSchemaName }
+            ? ReadBatchSettings(sourceSchemaName, sourceSchemaSettings.RootElement)
             : sourceSchemaSettings.Deserialize(SettingsJsonSerializerContext.Default.SourceSchemaSettings)!;
         var options = schemaSettings.ToOptions();
 
@@ -48,6 +47,25 @@ internal static class SourceSchemaSettingsReader
             options,
             version is null ? null : RemoveApolloFederationSupport(sourceSchemaSettings));
         return true;
+    }
+
+    /// <summary>
+    /// Reads the schema-level options from the top level of a batch document. The batch has no
+    /// name of its own, so the source schema name is used.
+    /// </summary>
+    private static SourceSchemaSettings ReadBatchSettings(string sourceSchemaName, JsonElement batch)
+    {
+        var settings = new JsonObject { [BatchSourceSchemaSettings.NamePropertyName] = sourceSchemaName };
+
+        foreach (var property in batch.EnumerateObject())
+        {
+            if (BatchSourceSchemaSettings.IsSchemaLevelOption(property.Name))
+            {
+                settings[property.Name] = JsonNode.Parse(property.Value.GetRawText());
+            }
+        }
+
+        return settings.Deserialize(SettingsJsonSerializerContext.Default.SourceSchemaSettings)!;
     }
 
     private static JsonDocument RemoveApolloFederationSupport(JsonDocument sourceSchemaSettings)
