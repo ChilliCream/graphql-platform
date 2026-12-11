@@ -207,6 +207,46 @@ internal static class LogEntryHelper
             .Build();
     }
 
+    public static LogEntry ConnectorBatchArgumentsInvalid(
+        MutableOutputFieldDefinition field,
+        MutableComplexTypeDefinition type,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_ConnectorBatchArgumentsInvalid,
+                type.Name,
+                field.Name,
+                schema.Name)
+            .SetCode(LogEntryCodes.ConnectorBatchArgumentsInvalid)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(new SchemaCoordinate(type.Name, field.Name))
+            .SetTypeSystemMember(field)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry ConnectorBatchKeyMissing(
+        MutableInputFieldDefinition argument,
+        MutableOutputFieldDefinition field,
+        MutableComplexTypeDefinition type,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_ConnectorBatchKeyMissing,
+                type.Name,
+                field.Name,
+                schema.Name,
+                argument.Name)
+            .SetCode(LogEntryCodes.ConnectorBatchKeyMissing)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(new SchemaCoordinate(type.Name, field.Name, argument.Name))
+            .SetTypeSystemMember(argument)
+            .SetSchema(schema)
+            .Build();
+    }
+
     public static LogEntry ConnectorDirectiveRedefined(
         string directiveName,
         MutableSchemaDefinition schema)

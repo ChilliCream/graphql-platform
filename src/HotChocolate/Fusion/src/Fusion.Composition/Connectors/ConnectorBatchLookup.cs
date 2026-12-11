@@ -224,7 +224,27 @@ internal static class ConnectorBatchLookup
             return LogEntryHelper.BatchMaxSizeInvalid(field, type, schema);
         }
 
+        if (field.Arguments.Count != 1)
+        {
+            return LogEntryHelper.ConnectorBatchArgumentsInvalid(field, type, schema);
+        }
+
+        var argument = field.Arguments.AsEnumerable().Single();
+
+        if (!argument.Directives.ContainsName(Is) && !ReturnsTypeWithField(field, argument.Name))
+        {
+            return LogEntryHelper.ConnectorBatchKeyMissing(argument, field, type, schema);
+        }
+
         return null;
+    }
+
+    private static bool ReturnsTypeWithField(MutableOutputFieldDefinition field, string fieldName)
+    {
+        var elementType = ((ListType)field.Type.NullableType()).ElementType.AsTypeDefinition();
+
+        return elementType is IComplexTypeDefinition complexType
+            && complexType.Fields.ContainsName(fieldName);
     }
 
     private static List<(MutableComplexTypeDefinition Type, MutableOutputFieldDefinition Field)>
