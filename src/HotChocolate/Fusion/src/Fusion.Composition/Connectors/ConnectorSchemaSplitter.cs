@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using HotChocolate.Features;
 using HotChocolate.Fusion.ApolloFederation;
@@ -139,14 +138,14 @@ internal static class ConnectorSchemaSplitter
             plan.KeepField(occurrence.Type, occurrence.Field);
 
             if (occurrence.Directive.Arguments.TryGetValue(ArgumentNames.Selection, out var selection)
-                && selection is StringValueNode { Value: { Length: > 0 } selectionText }
-                && TryParseSelectionMap(selectionText, out var selectionMap))
+                && selection is StringValueNode { Value: { Length: > 0 } selectionText })
             {
-                CollectProvidedFields(
-                    selectionMap,
-                    occurrence.Field.Type.AsTypeDefinition(),
-                    plan,
-                    providedSelections);
+                var selectionResult = ConnectorSelectionReader.ReadProvidedFields(
+                    schema,
+                    selectionText,
+                    occurrence.Field.Type.AsTypeDefinition());
+
+                AddProvidedFields(selectionResult, plan, providedSelections);
             }
 
             string[] keyFieldNames = [];
@@ -543,82 +542,30 @@ internal static class ConnectorSchemaSplitter
         }
     }
 
-    private static bool TryParseSelectionMap(
-        string text,
-        [NotNullWhen(true)] out IValueSelectionNode? selectionMap)
-    {
-        try
-        {
-            selectionMap = FieldSelectionMapParser.Parse(text);
-            return true;
-        }
-        catch (FieldSelectionMapSyntaxException)
-        {
-            selectionMap = null;
-            return false;
-        }
-    }
-
     /// <summary>
-    /// Records the fields that the output shape of a selection map provides on the given type.
+    /// Keeps the fields that the selection of a connector provides and records them as a
+    /// selection set on the type the connected field returns.
     /// </summary>
-    private static void CollectProvidedFields(
-        IValueSelectionNode selection,
-        ITypeDefinition type,
+    private static void AddProvidedFields(
+        ConnectorSelectionResult selectionResult,
         SplitPlan plan,
         ProvidedSelectionSet selectionSet)
     {
-        switch (selection)
+        var providedFields = new Dictionary<ConnectorProvidedField, ProvidedField>(
+            ReferenceEqualityComparer.Instance);
+
+        foreach (var provided in selectionResult.Fields)
         {
-            case ObjectValueSelectionNode objectSelection:
-                foreach (var fieldSelection in objectSelection.Fields)
-                {
-                    foreach (var declaringType in plan.GetTypesWithFields(type))
-                    {
-                        if (!declaringType.Fields.TryGetField(fieldSelection.Name.Value, out var field))
-                        {
-                            continue;
-                        }
+            plan.KeepField(provided.DeclaringType, provided.Field);
 
-                        plan.KeepField(declaringType, field);
+            var parentSet = provided.Parent is null
+                ? selectionSet
+                : providedFields[provided.Parent].SelectionSet;
+            var target = provided.DeclaringType.Name == provided.Type.Name
+                ? parentSet
+                : parentSet.GetOrAddFragment(provided.DeclaringType.Name);
 
-                        var target = declaringType.Name == type.Name
-                            ? selectionSet
-                            : selectionSet.GetOrAddFragment(declaringType.Name);
-                        var providedField = target.GetOrAddField(declaringType, field);
-
-                        if (fieldSelection.ValueSelection is { } valueSelection)
-                        {
-                            CollectProvidedFields(
-                                valueSelection,
-                                field.Type.AsTypeDefinition(),
-                                plan,
-                                providedField.SelectionSet);
-                        }
-                    }
-                }
-
-                break;
-
-            case PathObjectValueSelectionNode pathObjectSelection:
-                CollectProvidedFields(pathObjectSelection.ObjectValueSelection, type, plan, selectionSet);
-                break;
-
-            case PathListValueSelectionNode pathListSelection:
-                CollectProvidedFields(pathListSelection.ListValueSelection, type, plan, selectionSet);
-                break;
-
-            case ListValueSelectionNode listSelection:
-                CollectProvidedFields(listSelection.ElementSelection, type, plan, selectionSet);
-                break;
-
-            case ChoiceValueSelectionNode choiceSelection:
-                foreach (var branch in choiceSelection.Branches)
-                {
-                    CollectProvidedFields(branch, type, plan, selectionSet);
-                }
-
-                break;
+            providedFields[provided] = target.GetOrAddField(provided.DeclaringType, provided.Field);
         }
     }
 
@@ -643,7 +590,7 @@ internal static class ConnectorSchemaSplitter
             if (argument.Directives.FirstOrDefault(Require) is not { } require
                 || !require.Arguments.TryGetValue(ArgumentNames.Field, out var value)
                 || value is not StringValueNode { Value: { Length: > 0 } map }
-                || !TryParseSelectionMap(map, out var selectionMap))
+                || !ConnectorSelectionReader.TryParse(map, out var selectionMap, out _))
             {
                 continue;
             }
@@ -737,7 +684,7 @@ internal static class ConnectorSchemaSplitter
 
     internal static string? GetPlainFieldName(string fieldSelectionMap)
     {
-        if (TryParseSelectionMap(fieldSelectionMap, out var selectionMap)
+        if (ConnectorSelectionReader.TryParse(fieldSelectionMap, out var selectionMap, out _)
             && selectionMap is PathNode
             {
                 ContextName: null,
@@ -1459,41 +1406,6 @@ internal static class ConnectorSchemaSplitter
 
         public bool IsArgumentRemoved(string argumentName)
             => _removedArguments.Contains(argumentName);
-
-        /// <summary>
-        /// Gets the type and, for an abstract type, its possible types, which an object
-        /// selection on the type provides fields for.
-        /// </summary>
-        public IEnumerable<MutableComplexTypeDefinition> GetTypesWithFields(ITypeDefinition type)
-        {
-            switch (type)
-            {
-                case MutableObjectTypeDefinition objectType:
-                    yield return objectType;
-                    break;
-
-                case MutableInterfaceTypeDefinition interfaceType:
-                    yield return interfaceType;
-
-                    foreach (var implementingType in schema.Types.OfType<MutableComplexTypeDefinition>())
-                    {
-                        if (implementingType.IsImplementing(interfaceType.Name))
-                        {
-                            yield return implementingType;
-                        }
-                    }
-
-                    break;
-
-                case MutableUnionTypeDefinition unionType:
-                    foreach (var memberType in unionType.Types)
-                    {
-                        yield return memberType;
-                    }
-
-                    break;
-            }
-        }
 
         /// <summary>
         /// Drops the kept fields that return a composite type without kept fields, then keeps
