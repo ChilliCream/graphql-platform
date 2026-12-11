@@ -5,9 +5,13 @@ namespace HotChocolate.Fusion;
 internal static class WellKnownArgumentNames
 {
     public const string AllowNonResolvableInterfaceObjects = "allowNonResolvableInterfaceObjects";
+    public const string Argument = "argument";
     public const string AssumedSize = "assumedSize";
     public const string Authenticated = "authenticated";
     public const string BaseUrl = "baseUrl";
+    public const string BatchArgument = "batchArgument";
+    public const string BatchKey = "batchKey";
+    public const string BatchMaxSize = "batchMaxSize";
     public const string Body = "body";
     public const string Broker = "broker";
     public const string CursorArgument = "cursorArgument";
@@ -33,6 +37,7 @@ internal static class WellKnownArgumentNames
     public const string IsSuccess = "isSuccess";
     public const string Key = "key";
     public const string Kind = "kind";
+    public const string Label = "label";
     public const string Map = "map";
     public const string MaxAge = "maxAge";
     public const string MaxFieldCost = "maxFieldCost";
@@ -45,6 +50,7 @@ internal static class WellKnownArgumentNames
     public const string Method = "method";
     public const string NodeResolution = "nodeResolution";
     public const string OpenWorldHint = "openWorldHint";
+    public const string Origin = "origin";
     public const string Partial = "partial";
     public const string Path = "path";
     public const string Pattern = "pattern";

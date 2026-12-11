@@ -41,13 +41,28 @@ public sealed class ConnectorBatchLookupTests
         Assert.True(result.IsSuccess);
         result.Value.ToString().MatchInlineSnapshot(
             """
-            schema {
+            schema
+              @fusion__http_source(
+                schema: "crm"
+                name: "crm"
+                baseUrl: "https://crm.example.com"
+              ) {
               query: Query
             }
 
             type Query @fusion__type(schema: CRM_QUERY_USERS_BY_ID_0) {
               usersById(ids: [ID!]! @fusion__inputField(schema: CRM_QUERY_USERS_BY_ID_0)): [User]
                 @fusion__field(schema: CRM_QUERY_USERS_BY_ID_0)
+                @fusion__http(
+                  schema: CRM_QUERY_USERS_BY_ID_0
+                  source: "crm"
+                  method: "GET"
+                  route: "/users?ids={$args.ids}"
+                  selection: "items[{ id name }]"
+                  batchArgument: "ids"
+                  batchMaxSize: 50
+                  batchKey: "id"
+                )
             }
 
             type User
@@ -107,7 +122,12 @@ public sealed class ConnectorBatchLookupTests
         Assert.True(result.IsSuccess);
         result.Value.ToString().MatchInlineSnapshot(
             """
-            schema {
+            schema
+              @fusion__http_source(
+                schema: "crm"
+                name: "crm"
+                baseUrl: "https://crm.example.com"
+              ) {
               query: Query
             }
 
@@ -115,7 +135,15 @@ public sealed class ConnectorBatchLookupTests
               @fusion__type(schema: CRM_QUERY_ME_0)
               @fusion__type(schema: CRM_QUERY_USERS_BY_ID_0)
               @fusion__type(schema: CRM_USER_ORDERS_0) {
-              me: User @fusion__field(schema: CRM_QUERY_ME_0)
+              me: User
+                @fusion__field(schema: CRM_QUERY_ME_0)
+                @fusion__http(
+                  schema: CRM_QUERY_ME_0
+                  source: "crm"
+                  method: "GET"
+                  route: "/me"
+                  selection: "{ id }"
+                )
             }
 
             type Order @fusion__type(schema: CRM_USER_ORDERS_0) {
@@ -147,7 +175,16 @@ public sealed class ConnectorBatchLookupTests
                 @fusion__field(schema: CRM_QUERY_USERS_BY_ID_0)
                 @fusion__field(schema: CRM_USER_ORDERS_0)
               name: String @fusion__field(schema: CRM_QUERY_USERS_BY_ID_0)
-              orders: [Order] @fusion__field(schema: CRM_USER_ORDERS_0)
+              orders: [Order]
+                @fusion__field(schema: CRM_USER_ORDERS_0)
+                @fusion__http(
+                  schema: CRM_USER_ORDERS_0
+                  source: "crm"
+                  method: "GET"
+                  route: "/users/{$args.userId}/orders"
+                  selection: "items[{ id }]"
+                  requirements: [{ argument: "userId", map: "id" }]
+                )
             }
             """);
     }

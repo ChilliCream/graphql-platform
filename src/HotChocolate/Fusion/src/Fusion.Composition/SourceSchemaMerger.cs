@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.Text;
 using HotChocolate.Fusion.ApolloFederation;
+using HotChocolate.Fusion.Connectors;
 using HotChocolate.Fusion.Definitions;
 using HotChocolate.Fusion.DirectiveMergers;
 using HotChocolate.Fusion.Directives;
@@ -49,6 +50,7 @@ internal sealed partial class SourceSchemaMerger
     private readonly FrozenDictionary<string, string> _schemaConstantNames;
     private readonly SourceSchemaMergerOptions _options;
     private readonly ShareableFieldRuntimeTypeRouting _shareableFieldRuntimeTypeRouting;
+    private readonly bool _hasConnectors;
     private readonly FrozenDictionary<string, ITypeDefinition> _fusionTypeDefinitions;
     private readonly FrozenDictionary<string, MutableDirectiveDefinition>
         _fusionDirectiveDefinitions;
@@ -75,6 +77,7 @@ internal sealed partial class SourceSchemaMerger
         _schemaConstantNames = schemas.ToFrozenDictionary(s => s.Name, s => ToConstantCase(s.Name));
         _options = options ?? new SourceSchemaMergerOptions();
         _shareableFieldRuntimeTypeRouting = shareableFieldRuntimeTypeRouting;
+        _hasConnectors = schemas.Any(static s => s.Features.Get<ConnectorOriginMetadata>() is not null);
         _fusionTypeDefinitions = CreateFusionTypeDefinitions();
         _fusionDirectiveDefinitions = CreateFusionDirectiveDefinitions();
         _directiveMergers =
@@ -132,6 +135,7 @@ internal sealed partial class SourceSchemaMerger
         ProjectInterfaceObjectFields(mergedSchema);
         SetOperationTypes(mergedSchema);
         AddFusionLookupDirectives(mergedSchema);
+        AddFusionHttpSourceDirectives(mergedSchema);
         AddNodeField(mergedSchema);
         PolicyInheritance.Apply(
             mergedSchema,
@@ -1012,6 +1016,7 @@ internal sealed partial class SourceSchemaMerger
 
                 AddFusionCostDirectives(outputField, memberDefinitions);
                 AddFusionFieldDirectives(outputField, fieldGroup);
+                AddFusionConnectorDirectives(outputField, fieldGroup);
                 AddFusionListSizeDirectives(outputField, memberDefinitions);
                 AddFusionRequiresDirectives(outputField, complexType, [.. fieldGroup]);
                 AddFusionEventStreamDirectives(outputField, fieldGroup);
@@ -2206,7 +2211,7 @@ internal sealed partial class SourceSchemaMerger
 
     private FrozenDictionary<string, ITypeDefinition> CreateFusionTypeDefinitions()
     {
-        return new Dictionary<string, ITypeDefinition>
+        var definitions = new Dictionary<string, ITypeDefinition>
         {
             // Scalar type definitions.
             {
@@ -2242,7 +2247,25 @@ internal sealed partial class SourceSchemaMerger
                 TypeNames.FusionShareableFieldRuntimeTypeRouting,
                 new FusionShareableFieldRuntimeTypeRoutingMutableEnumTypeDefinition()
             }
-        }.ToFrozenDictionary();
+        };
+
+        // The connector definitions are only part of an execution schema that has connectors.
+        if (_hasConnectors)
+        {
+            var stringType = BuiltIns.String.Create();
+
+            definitions.Add(
+                TypeNames.FusionConnectorErrors,
+                new FusionConnectorErrorsMutableInputObjectTypeDefinition(stringType));
+            definitions.Add(
+                TypeNames.FusionConnectorRequirement,
+                new FusionConnectorRequirementMutableInputObjectTypeDefinition(stringType));
+            definitions.Add(
+                TypeNames.FusionHttpHeader,
+                new FusionHttpHeaderMutableInputObjectTypeDefinition(stringType));
+        }
+
+        return definitions.ToFrozenDictionary();
     }
 
     private FrozenDictionary<string, MutableDirectiveDefinition> CreateFusionDirectiveDefinitions()
@@ -2269,7 +2292,7 @@ internal sealed partial class SourceSchemaMerger
         var floatType = BuiltIns.Float.Create();
         var intType = BuiltIns.Int.Create();
 
-        return new Dictionary<string, MutableDirectiveDefinition>
+        var definitions = new Dictionary<string, MutableDirectiveDefinition>
         {
             {
                 DirectiveNames.FusionPolicy,
@@ -2357,7 +2380,10 @@ internal sealed partial class SourceSchemaMerger
             },
             {
                 DirectiveNames.FusionSchemaMetadata,
-                new FusionSchemaMetadataMutableDirectiveDefinition(stringType, booleanType)
+                new FusionSchemaMetadataMutableDirectiveDefinition(
+                    stringType,
+                    booleanType,
+                    _hasConnectors)
             },
             {
                 DirectiveNames.FusionEventStream,
@@ -2374,7 +2400,43 @@ internal sealed partial class SourceSchemaMerger
                 DirectiveNames.FusionUnionMember,
                 new FusionUnionMemberMutableDirectiveDefinition(schemaEnumType, stringType)
             }
-        }.ToFrozenDictionary();
+        };
+
+        // The connector definitions are only part of an execution schema that has connectors.
+        if (_hasConnectors)
+        {
+            var httpHeaderType =
+                (MutableInputObjectTypeDefinition)_fusionTypeDefinitions[TypeNames.FusionHttpHeader];
+            var connectorErrorsType =
+                (MutableInputObjectTypeDefinition)_fusionTypeDefinitions[TypeNames.FusionConnectorErrors];
+            var connectorRequirementType =
+                (MutableInputObjectTypeDefinition)_fusionTypeDefinitions[
+                    TypeNames.FusionConnectorRequirement];
+
+            definitions.Add(
+                DirectiveNames.FusionHttp,
+                new FusionHttpMutableDirectiveDefinition(
+                    schemaEnumType,
+                    stringType,
+                    intType,
+                    httpHeaderType,
+                    connectorErrorsType,
+                    connectorRequirementType));
+            definitions.Add(
+                DirectiveNames.FusionHttpSource,
+                new FusionHttpSourceMutableDirectiveDefinition(
+                    stringType,
+                    httpHeaderType,
+                    connectorErrorsType));
+            definitions.Add(
+                DirectiveNames.FusionMap,
+                new FusionMapMutableDirectiveDefinition(
+                    schemaEnumType,
+                    stringType,
+                    connectorRequirementType));
+        }
+
+        return definitions.ToFrozenDictionary();
     }
 
     private void AddFusionDefinitions(MutableSchemaDefinition mergedSchema)
@@ -2520,6 +2582,16 @@ internal sealed partial class SourceSchemaMerger
                 if (arguments.All(static t => t.Name != ArgumentNames.Kind))
                 {
                     arguments.Add(new ArgumentAssignment(ArgumentNames.Kind, connectorKind.Kind));
+                }
+
+                if (schema.Features.Get<ConnectorOriginMetadata>() is { } origin
+                    && arguments.All(static t => t.Name != ArgumentNames.Origin))
+                {
+                    arguments.Add(new ArgumentAssignment(ArgumentNames.Origin, origin.SchemaName));
+                    arguments.Add(
+                        new ArgumentAssignment(
+                            ArgumentNames.Label,
+                            $"{origin.TypeName}.{origin.FieldName}#{origin.Index}"));
                 }
 
                 if (schema.Features.Get<ApolloFederationCompatibilityMetadata>()
