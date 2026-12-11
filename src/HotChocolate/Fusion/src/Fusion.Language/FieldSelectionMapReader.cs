@@ -69,18 +69,12 @@ internal ref struct FieldSelectionMapReader
     public int Column { get; private set; } = 1;
 
     /// <summary>
-    /// Gets a value indicating whether a comma separates the current syntax token from the
-    /// previous one.
-    /// </summary>
-    public bool IsPrecededByComma { get; private set; }
-
-    /// <summary>
     /// Gets the interpreted value of the non-punctuation token.
     /// </summary>
     public ReadOnlySpan<char> Value { get; private set; }
 
     /// <summary>
-    /// Reads the next syntax token.
+    /// Reads the next syntax token, skipping commas.
     /// </summary>
     /// <returns>
     /// Returns a boolean indicating if the read was successful.
@@ -88,10 +82,24 @@ internal ref struct FieldSelectionMapReader
     /// <exception cref="FieldSelectionMapSyntaxException">
     /// The source text contains an invalid syntax token.
     /// </exception>
-    public bool Read()
+    public bool Read() => Read(skipCommas: true);
+
+    /// <summary>
+    /// Reads the next syntax token.
+    /// </summary>
+    /// <param name="skipCommas">
+    /// <c>true</c> to skip commas; <c>false</c> to read a comma as a
+    /// <see cref="FieldSelectionMapTokenKind.Comma"/> token.
+    /// </param>
+    /// <returns>
+    /// Returns a boolean indicating if the read was successful.
+    /// </returns>
+    /// <exception cref="FieldSelectionMapSyntaxException">
+    /// The source text contains an invalid syntax token.
+    /// </exception>
+    public bool Read(bool skipCommas)
     {
-        IsPrecededByComma = false;
-        SkipWhiteSpace();
+        SkipWhiteSpace(skipCommas);
         UpdateColumn();
 
         if (IsEndOfSourceText())
@@ -104,6 +112,16 @@ internal ref struct FieldSelectionMapReader
             return false;
         }
 
+        var code = _sourceText[Position];
+
+        // A comma is a token, but it does not count toward the token limit.
+        if (code is CharConstants.Comma)
+        {
+            ReadPunctuatorToken(code);
+
+            return true;
+        }
+
         _tokenCount++;
 
         if (_tokenCount > _maxAllowedTokens)
@@ -112,8 +130,6 @@ internal ref struct FieldSelectionMapReader
                 this,
                 string.Format(MaxAllowedTokensExceeded, _maxAllowedTokens));
         }
-
-        var code = _sourceText[Position];
 
         if (code.IsPunctuator())
         {
@@ -183,20 +199,19 @@ internal ref struct FieldSelectionMapReader
     }
 
     /// <summary>
-    /// Peeks the kind of the next syntax token without consuming it.
+    /// Peeks the kind of the next syntax token without consuming it, skipping commas.
     /// </summary>
-    public readonly TokenKind GetNextTokenKind() => GetNextTokenKind(out _);
+    public readonly TokenKind GetNextTokenKind() => GetNextTokenKind(skipCommas: true);
 
     /// <summary>
     /// Peeks the kind of the next syntax token without consuming it.
     /// </summary>
-    /// <param name="isPrecededByComma">
-    /// <c>true</c> if a comma separates the next syntax token from the current one.
+    /// <param name="skipCommas">
+    /// <c>true</c> to peek past comma tokens; <c>false</c> to report a comma as a
+    /// <see cref="FieldSelectionMapTokenKind.Comma"/> token.
     /// </param>
-    public readonly TokenKind GetNextTokenKind(out bool isPrecededByComma)
+    public readonly TokenKind GetNextTokenKind(bool skipCommas)
     {
-        isPrecededByComma = false;
-
         if (Position >= _length)
         {
             return TokenKind.EndOfFile;
@@ -206,18 +221,13 @@ internal ref struct FieldSelectionMapReader
 
         // Skip insignificant characters.
         while (position < _length
-            && _sourceText[position]
+            && (_sourceText[position]
                 is CharConstants.Space
                 or CharConstants.LineFeed
                 or CharConstants.Return
                 or CharConstants.HorizontalTab
-                or CharConstants.Comma)
+                || (skipCommas && _sourceText[position] is CharConstants.Comma)))
         {
-            if (_sourceText[position] is CharConstants.Comma)
-            {
-                isPrecededByComma = true;
-            }
-
             position++;
         }
 
@@ -229,7 +239,7 @@ internal ref struct FieldSelectionMapReader
 
         var code = _sourceText[position];
 
-        if (code.IsPunctuator())
+        if (code is CharConstants.Comma || code.IsPunctuator())
         {
             return GetPunctuatorTokenKind(code);
         }
@@ -289,7 +299,7 @@ internal ref struct FieldSelectionMapReader
         return false;
     }
 
-    private void SkipWhiteSpace()
+    private void SkipWhiteSpace(bool skipCommas)
     {
         if (_nextNewLines > 0)
         {
@@ -316,13 +326,12 @@ internal ref struct FieldSelectionMapReader
                     NewLine();
                     break;
 
-                case CharConstants.Comma:
-                    IsPrecededByComma = true;
+                case CharConstants.HorizontalTab:
+                case CharConstants.Space:
                     ++Position;
                     break;
 
-                case CharConstants.HorizontalTab:
-                case CharConstants.Space:
+                case CharConstants.Comma when skipCommas:
                     ++Position;
                     break;
 
@@ -380,6 +389,7 @@ internal ref struct FieldSelectionMapReader
         return code switch
         {
             CharConstants.Colon => TokenKind.Colon,
+            CharConstants.Comma => TokenKind.Comma,
             CharConstants.Dollar => TokenKind.Dollar,
             CharConstants.LeftAngleBracket => TokenKind.LeftAngleBracket,
             CharConstants.LeftBrace => TokenKind.LeftBrace,

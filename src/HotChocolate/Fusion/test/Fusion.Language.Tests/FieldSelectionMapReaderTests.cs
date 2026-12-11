@@ -675,20 +675,55 @@ public sealed class FieldSelectionMapReaderTests
     }
 
     [Fact]
-    public void Read_Should_FlagTokensPrecededByComma_When_CommasSeparateTokens()
+    public void Read_Should_ProduceCommaTokens_When_CommasAreNotSkipped()
     {
         // arrange
         var reader = new FieldSelectionMapReader("a, b c,, d");
-        List<bool> flags = [];
+        List<FieldSelectionMapTokenKind> kinds = [];
 
         // act
-        while (reader.Read())
+        while (reader.Read(skipCommas: false))
         {
-            flags.Add(reader.IsPrecededByComma);
+            kinds.Add(reader.TokenKind);
         }
 
         // assert
-        Assert.Equal([false, true, false, true], flags);
+        Assert.Equal(
+            [
+                FieldSelectionMapTokenKind.Name,
+                FieldSelectionMapTokenKind.Comma,
+                FieldSelectionMapTokenKind.Name,
+                FieldSelectionMapTokenKind.Name,
+                FieldSelectionMapTokenKind.Comma,
+                FieldSelectionMapTokenKind.Comma,
+                FieldSelectionMapTokenKind.Name
+            ],
+            kinds);
+    }
+
+    [Fact]
+    public void Read_Should_NotCountCommasTowardTokenLimit_When_LimitIsSet()
+    {
+        // arrange
+        var reader = new FieldSelectionMapReader("a,,, b", maxAllowedTokens: 2);
+        List<FieldSelectionMapTokenKind> kinds = [];
+
+        // act
+        while (reader.Read(skipCommas: false))
+        {
+            kinds.Add(reader.TokenKind);
+        }
+
+        // assert
+        Assert.Equal(
+            [
+                FieldSelectionMapTokenKind.Name,
+                FieldSelectionMapTokenKind.Comma,
+                FieldSelectionMapTokenKind.Comma,
+                FieldSelectionMapTokenKind.Comma,
+                FieldSelectionMapTokenKind.Name
+            ],
+            kinds);
     }
 
     [Fact]
@@ -731,23 +766,24 @@ public sealed class FieldSelectionMapReaderTests
     }
 
     [Theory]
-    [InlineData("x  => x", false)]
-    [InlineData("x , => x", true)]
-    [InlineData("x ,, \n=> x", true)]
+    [InlineData("x  => x", false, nameof(FieldSelectionMapTokenKind.FatArrow))]
+    [InlineData("x , => x", false, nameof(FieldSelectionMapTokenKind.Comma))]
+    [InlineData("x , => x", true, nameof(FieldSelectionMapTokenKind.FatArrow))]
+    [InlineData("x ,, \n=> x", true, nameof(FieldSelectionMapTokenKind.FatArrow))]
     public void GetNextTokenKind_Should_ReportComma_When_CommaPrecedesNextToken(
         string sourceText,
-        bool expectedIsPrecededByComma)
+        bool skipCommas,
+        string expectedTokenKind)
     {
         // arrange
         var reader = new FieldSelectionMapReader(sourceText);
         reader.Read(); // x
 
         // act
-        var tokenKind = reader.GetNextTokenKind(out var isPrecededByComma);
+        var tokenKind = reader.GetNextTokenKind(skipCommas);
 
         // assert
-        Assert.Equal(FieldSelectionMapTokenKind.FatArrow, tokenKind);
-        Assert.Equal(expectedIsPrecededByComma, isPrecededByComma);
+        Assert.Equal(expectedTokenKind, tokenKind.ToString());
     }
 
     [Theory]
