@@ -202,7 +202,7 @@ public sealed class DependencyDepthTests : FusionTestBase
         OperationPlannerOptions options)
         => PlanWithCost(ComposeSchema(shape.Schemas), shape.Operation, options);
 
-    private static (OperationPlan Plan, OperationPlanner.PlanSearchCost Cost) PlanWithCost(
+    internal static (OperationPlan Plan, OperationPlanner.PlanSearchCost Cost) PlanWithCost(
         FusionSchemaDefinition schema,
         string operationText,
         OperationPlannerOptions options)

@@ -118,6 +118,19 @@ public sealed class PlannerSearchTests(ITestOutputHelper output) : FusionTestBas
         Assert.True(minimumExpandedNodes > 0);
     }
 
+    internal static IEnumerable<int> GetBaselineSeeds(int expansionLimit)
+    {
+        var lines = File.ReadAllLines(s_baselinePath);
+        for (var seed = 0; seed < SeedCount; seed++)
+        {
+            var baseline = BaselineRow.Parse(lines[seed + 1], seed);
+            if (baseline.Composed && baseline.Planned && baseline.ExpandedNodes <= expansionLimit)
+            {
+                yield return seed;
+            }
+        }
+    }
+
     private void WriteBaseline(OperationPlannerOptions options)
     {
         var lines = new string[SeedCount + 1];

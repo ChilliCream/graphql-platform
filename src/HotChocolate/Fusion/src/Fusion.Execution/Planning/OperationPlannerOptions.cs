@@ -19,6 +19,26 @@ public sealed class OperationPlannerOptions
         }
     }
 
+    internal bool UseExactPruneBound
+    {
+        get;
+        set
+        {
+            ExpectMutableOptions();
+            field = value;
+        }
+    }
+
+    internal bool PruneOnPathCostOnly
+    {
+        get;
+        set
+        {
+            ExpectMutableOptions();
+            field = value;
+        }
+    }
+
     /// <summary>
     /// Gets the default (read-only) planner options.
     /// </summary>
