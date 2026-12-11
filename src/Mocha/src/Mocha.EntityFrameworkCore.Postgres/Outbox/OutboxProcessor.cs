@@ -151,7 +151,6 @@ public sealed class PostgresOutboxProcessor
 
             var result = await ProcessEventAsync(
                 connection,
-                _options.Queries.ProcessEvent,
                 null,
                 signals,
                 cancellationToken);
@@ -199,7 +198,6 @@ public sealed class PostgresOutboxProcessor
             {
                 var result = await ProcessEventAsync(
                     connection,
-                    _options.Queries.ProcessTransactionEvent,
                     transactionId,
                     null,
                     cancellationToken);
@@ -223,7 +221,6 @@ public sealed class PostgresOutboxProcessor
 
     private async Task<EventResult> ProcessEventAsync(
         NpgsqlConnection connection,
-        string claimQuery,
         Guid? claimTransactionId,
         ChannelWriter<Signal>? signals,
         CancellationToken cancellationToken)
@@ -249,11 +246,15 @@ public sealed class PostgresOutboxProcessor
             await using (var command = connection.CreateCommand())
             {
                 command.Transaction = transaction;
-                command.CommandText = claimQuery;
 
                 if (claimTransactionId is { } claimedTransactionId)
                 {
+                    command.CommandText = _options.Queries.ProcessTransactionEvent;
                     command.Parameters.AddWithValue("@TransactionId", claimedTransactionId);
+                }
+                else
+                {
+                    command.CommandText = _options.Queries.ProcessEvent;
                 }
 
                 await command.PrepareAsync(cancellationToken);
