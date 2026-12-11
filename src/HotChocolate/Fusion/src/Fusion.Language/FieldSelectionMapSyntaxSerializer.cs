@@ -105,6 +105,145 @@ internal class FieldSelectionMapSyntaxSerializer(SyntaxSerializerOptions options
     }
 
     protected override ISyntaxVisitorAction Enter(
+        FunctionCallNode node,
+        ISyntaxWriter writer)
+    {
+        Visit(node.Receiver, writer);
+        writer.Write("->");
+        writer.Write(node.Name.Value);
+        writer.Write(LeftParenthesis);
+
+        if (node.Arguments.Length > 0)
+        {
+            Visit(node.Arguments[0], writer);
+
+            for (var i = 1; i < node.Arguments.Length; i++)
+            {
+                writer.Write(", ");
+                Visit(node.Arguments[i], writer);
+            }
+        }
+
+        writer.Write(RightParenthesis);
+
+        return Skip;
+    }
+
+    protected override ISyntaxVisitorAction Enter(
+        FunctionCallPathNode node,
+        ISyntaxWriter writer)
+    {
+        Visit(node.Receiver, writer);
+        writer.Write(Period);
+        Visit(node.PathSegment, writer);
+
+        return Skip;
+    }
+
+    protected override ISyntaxVisitorAction Enter(
+        FunctionCallObjectValueSelectionNode node,
+        ISyntaxWriter writer)
+    {
+        Visit(node.Receiver, writer);
+        writer.Write(Period);
+        Visit(node.ObjectValueSelection, writer);
+
+        return Skip;
+    }
+
+    protected override ISyntaxVisitorAction Enter(
+        FunctionCallListValueSelectionNode node,
+        ISyntaxWriter writer)
+    {
+        Visit(node.Receiver, writer);
+        Visit(node.ListValueSelection, writer);
+
+        return Skip;
+    }
+
+    protected override ISyntaxVisitorAction Enter(
+        LiteralValueSelectionNode node,
+        ISyntaxWriter writer)
+    {
+        writer.Write(Dollar);
+        writer.Write(LeftParenthesis);
+        Visit(node.Value, writer);
+        writer.Write(RightParenthesis);
+
+        return Skip;
+    }
+
+    protected override ISyntaxVisitorAction Enter(
+        LambdaNode node,
+        ISyntaxWriter writer)
+    {
+        writer.Write(node.Parameter.Value);
+        writer.Write(" => ");
+        Visit(node.Body, writer);
+
+        return Skip;
+    }
+
+    protected override ISyntaxVisitorAction Enter(
+        FunctionArgumentListNode node,
+        ISyntaxWriter writer)
+    {
+        writer.Write(LeftSquareBracket);
+
+        if (node.Items.Length > 0)
+        {
+            Visit(node.Items[0], writer);
+
+            for (var i = 1; i < node.Items.Length; i++)
+            {
+                writer.Write(", ");
+                Visit(node.Items[i], writer);
+            }
+        }
+
+        writer.Write(RightSquareBracket);
+
+        return Skip;
+    }
+
+    protected override ISyntaxVisitorAction Enter(
+        FunctionArgumentObjectNode node,
+        ISyntaxWriter writer)
+    {
+        writer.Write(LeftBrace);
+
+        if (node.Fields.Length > 0)
+        {
+            writer.WriteSpace();
+
+            Visit(node.Fields[0], writer);
+
+            for (var i = 1; i < node.Fields.Length; i++)
+            {
+                writer.Write(", ");
+                Visit(node.Fields[i], writer);
+            }
+
+            writer.WriteSpace();
+        }
+
+        writer.Write(RightBrace);
+
+        return Skip;
+    }
+
+    protected override ISyntaxVisitorAction Enter(
+        FunctionArgumentObjectFieldNode node,
+        ISyntaxWriter writer)
+    {
+        writer.Write(node.Name.Value);
+        writer.Write($"{Colon} ");
+        Visit(node.Value, writer);
+
+        return Skip;
+    }
+
+    protected override ISyntaxVisitorAction Enter(
         ObjectValueSelectionNode node,
         ISyntaxWriter writer)
     {
@@ -161,6 +300,21 @@ internal class FieldSelectionMapSyntaxSerializer(SyntaxSerializerOptions options
         for (var i = 1; i < node.Branches.Length; i++)
         {
             writer.Write($" {Pipe} ");
+            Visit(node.Branches[i], writer);
+        }
+
+        return Skip;
+    }
+
+    protected override ISyntaxVisitorAction Enter(
+        CoalesceValueSelectionNode node,
+        ISyntaxWriter writer)
+    {
+        Visit(node.Branches[0], writer);
+
+        for (var i = 1; i < node.Branches.Length; i++)
+        {
+            writer.Write(" ?? ");
             Visit(node.Branches[i], writer);
         }
 
