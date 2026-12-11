@@ -39,7 +39,7 @@ internal sealed class MappingPlaceValidator(
                 {
                     if (part is TemplateExpressionNode expression)
                     {
-                        Visit(expression.Value);
+                        Visit(expression.Value, text);
                     }
                 }
             }
@@ -49,7 +49,7 @@ internal sealed class MappingPlaceValidator(
             }
             else
             {
-                Visit(FieldSelectionMapParser.Parse(text));
+                Visit(FieldSelectionMapParser.Parse(text), text);
             }
         }
         catch (FieldSelectionMapSyntaxException ex)
@@ -62,13 +62,33 @@ internal sealed class MappingPlaceValidator(
 
     private bool _valid;
 
-    private void Visit(IFieldSelectionMapSyntaxNode node)
+    private string? Visit(IFieldSelectionMapSyntaxNode node, string text, string? contextType = null)
     {
+        string? resultType = null;
+
         switch (node)
         {
-            case PathNode { ContextName.Value: { } rootName } path:
-                ValidateRoot(path, rootName);
+            case PathNode path:
+                if (path.ContextName is { } root)
+                {
+                    ValidateRoot(path, root.Value);
+                    contextType = root.Value == "context" ? routerContext.Root.Name : null;
+                }
+
+                if (contextType is not null)
+                {
+                    resultType = ValidateContextPath(path.PathSegment, contextType);
+                }
+
                 break;
+
+            case PathObjectValueSelectionNode projection:
+                Visit(projection.ObjectValueSelection, text, Visit(projection.Path, text, contextType));
+                return null;
+
+            case PathListValueSelectionNode projection:
+                Visit(projection.ListValueSelection, text, Visit(projection.Path, text, contextType));
+                return null;
 
             case PathSegmentNode segment when place is MappingPlace.Is:
                 if (segment.TypeName is { } typeName)
@@ -79,8 +99,17 @@ internal sealed class MappingPlaceValidator(
                 ValidateArguments(segment.Arguments);
                 break;
 
-            case ObjectFieldSelectionNode field when place is MappingPlace.Is:
-                ValidateArguments(field.Arguments);
+            case ObjectFieldSelectionNode field:
+                if (field.ValueSelection is null && contextType is not null)
+                {
+                    ValidateContextField(contextType, field.Name.Value, field.Name.Location);
+                }
+
+                if (place is MappingPlace.Is)
+                {
+                    ValidateArguments(field.Arguments);
+                }
+
                 break;
 
             case FunctionCallNode call:
@@ -103,10 +132,16 @@ internal sealed class MappingPlaceValidator(
 
             case LambdaNode:
                 ValidateExtended("=>", "a lookup map cannot use lambdas", node.Location);
+                contextType = null;
                 break;
 
-            case CoalesceValueSelectionNode:
-                ValidateExtended("??", "a lookup map cannot use null coalescing", node.Location);
+            case CoalesceValueSelectionNode coalesce:
+                UsesExtendedSyntax = true;
+                if (place is MappingPlace.Is)
+                {
+                    ReportCoalesceOperators(coalesce, text);
+                }
+
                 break;
 
             case LiteralValueSelectionNode:
@@ -116,7 +151,43 @@ internal sealed class MappingPlaceValidator(
 
         foreach (var child in node.GetNodes())
         {
-            Visit(child);
+            Visit(child, text, contextType);
+        }
+
+        return resultType;
+    }
+
+    private void ReportCoalesceOperators(CoalesceValueSelectionNode node, string text)
+    {
+        for (var i = 1; i < node.Branches.Length; i++)
+        {
+            var left = node.Branches[i - 1].Location!;
+            var right = node.Branches[i].Location!;
+            // The separator is the last ?? before the next branch, even if the left branch contains one.
+            var betweenStarts = text.AsSpan(left.Start, right.Start - left.Start);
+            var offset = betweenStarts.LastIndexOf("??", StringComparison.Ordinal);
+            var line = left.Line;
+            var column = left.Column;
+
+            for (var j = 0; j < offset; j++)
+            {
+                if (betweenStarts[j] is '\r' or '\n')
+                {
+                    if (betweenStarts[j] == '\r' && betweenStarts[j + 1] == '\n')
+                    {
+                        j++;
+                    }
+
+                    line++;
+                    column = 1;
+                }
+                else
+                {
+                    column++;
+                }
+            }
+
+            Report("??", "a lookup map cannot use null coalescing", line, column, syntax: false);
         }
     }
 
@@ -157,7 +228,6 @@ internal sealed class MappingPlaceValidator(
 
             case "context":
                 UsesExtendedSyntax = true;
-                ValidateContextPath(path.PathSegment);
                 break;
 
             case "response":
@@ -190,28 +260,37 @@ internal sealed class MappingPlaceValidator(
         }
     }
 
-    private void ValidateContextPath(PathSegmentNode segment)
+    private string? ValidateContextPath(PathSegmentNode segment, string typeName)
     {
-        var type = (RouterContextType?)routerContext.Root;
+        var currentType = (string?)typeName;
 
-        for (var current = (PathSegmentNode?)segment; current is not null; current = current.PathSegment)
+        for (var current = (PathSegmentNode?)segment;
+            current is not null && currentType is not null;
+            current = current.PathSegment)
         {
-            var name = current.FieldName.Value;
-            var field = type?.Fields.FirstOrDefault(f => f.Name == name);
-            if (field is null)
-            {
-                Report(name, $"the router context has no field named '{name}' at this path", current.Location);
-                return;
-            }
-
-            var typeName = field.Type.NamedType().Name.Value;
-            if (typeName == "HttpHeaders")
-            {
-                return;
-            }
-
-            routerContext.TryGetType(typeName, out type);
+            currentType = ValidateContextField(currentType, current.FieldName.Value, current.Location);
         }
+
+        return currentType;
+    }
+
+    private string? ValidateContextField(string typeName, string name, MappingLocation? location)
+    {
+        if (typeName == "HttpHeaders")
+        {
+            return null;
+        }
+
+        var field = routerContext.TryGetType(typeName, out var type)
+            ? type.Fields.FirstOrDefault(f => f.Name == name)
+            : null;
+        if (field is null)
+        {
+            Report(name, $"the router context has no field named '{name}' at this path", location);
+            return null;
+        }
+
+        return field.Type.NamedType().Name.Value;
     }
 
     private void Report(string construct, string reason, MappingLocation? location)

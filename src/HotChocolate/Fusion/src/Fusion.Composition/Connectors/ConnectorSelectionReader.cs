@@ -1,5 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using HotChocolate.Fusion.Language;
+using HotChocolate.Fusion.Rewriters;
+using HotChocolate.Language;
 using HotChocolate.Types;
 using HotChocolate.Types.Mutable;
 
@@ -154,6 +156,44 @@ internal static class ConnectorSelectionReader
                 }
 
                 break;
+        }
+    }
+
+    public static void CollectRequirementFields(
+        MutableSchemaDefinition schema,
+        IValueSelectionNode requirement,
+        ITypeDefinition type,
+        HashSet<MutableOutputFieldDefinition> read)
+    {
+        CollectSelectionSet(ValueSelectionToSelectionSetRewriter.Rewrite([requirement]), type);
+
+        void CollectSelectionSet(SelectionSetNode selectionSet, ITypeDefinition currentType)
+        {
+            foreach (var selection in selectionSet.Selections)
+            {
+                switch (selection)
+                {
+                    case FieldNode fieldNode when currentType is MutableComplexTypeDefinition complexType
+                        && complexType.Fields.TryGetField(fieldNode.Name.Value, out var field):
+                        read.Add(field);
+
+                        if (fieldNode.SelectionSet is { } nested)
+                        {
+                            CollectSelectionSet(nested, field.Type.AsTypeDefinition());
+                        }
+
+                        break;
+
+                    case InlineFragmentNode { TypeCondition: null } fragment:
+                        CollectSelectionSet(fragment.SelectionSet, currentType);
+                        break;
+
+                    case InlineFragmentNode { TypeCondition: { } condition } fragment
+                        when schema.Types.TryGetType(condition.Name.Value, out var castType):
+                        CollectSelectionSet(fragment.SelectionSet, castType);
+                        break;
+                }
+            }
         }
     }
 

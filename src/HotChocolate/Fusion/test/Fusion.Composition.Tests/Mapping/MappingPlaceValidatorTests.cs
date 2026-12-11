@@ -32,6 +32,13 @@ public sealed class MappingPlaceValidatorTests
     [InlineData("id ?? $(1)", true, null)]
     [InlineData("$tenant.id", false, null)]
     [InlineData("$context.http.request.headers", true, null)]
+    [InlineData("$context.http.{ request }", true, null)]
+    [InlineData("$context.http.{ missing: request }", true, null)]
+    [InlineData("$context.http.request.headers.{ authorization }", true, null)]
+    [InlineData("$context.http.{ missing }", true, "'missing' is not allowed in @require (A, Query.field, 1:17): the router context has no field named 'missing' at this path.")]
+    [InlineData("$context.http.{ alias: missing }", true, "'missing' is not allowed in @require (A, Query.field, 1:24): the router context has no field named 'missing' at this path.")]
+    [InlineData("$context.http[{ alias: request }]", true, null)]
+    [InlineData("$context.http[{ alias: missing }]", true, "'missing' is not allowed in @require (A, Query.field, 1:24): the router context has no field named 'missing' at this path.")]
     [InlineData("$args.x", false, "'$args' is not allowed in @require (A, Query.field, 1:1): a requirement cannot read the field's own arguments.")]
     [InlineData("$context.missing", true, "'missing' is not allowed in @require (A, Query.field, 1:10): the router context has no field named 'missing' at this path.")]
     public void Validate_Require(string text, bool extended, string? message)
@@ -83,6 +90,30 @@ public sealed class MappingPlaceValidatorTests
         // assert
         Assert.Equal(message is null, valid);
         Assert.Equal(message is null ? [] : [message], log.Select(e => e.Message));
+    }
+
+    [Theory]
+    [InlineData("id\n?? fallback\n?? other", 2, 1, 3, 1)]
+    [InlineData("{ id: $(\"??\") ?? fallback }\r\n?? other", 1, 15, 2, 1)]
+    public void Validate_Should_ReportEachCoalescingOperator_AtItsPosition(
+        string text, int firstLine, int firstColumn, int secondLine, int secondColumn)
+    {
+        // arrange
+        var validator = CreateValidator(MappingPlace.Is, "@is", out var log);
+
+        // act
+        var valid = validator.Validate(text, template: false);
+
+        // assert
+        Assert.False(valid);
+        Assert.Equal(
+            [
+                $"'??' is not allowed in @is (A, Query.field, {firstLine}:{firstColumn}): a lookup map cannot use null coalescing.",
+                $"'??' is not allowed in @is (A, Query.field, {secondLine}:{secondColumn}): a lookup map cannot use null coalescing."
+            ],
+            log.Where(e => e.Message.StartsWith("'??'", StringComparison.Ordinal))
+                .Select(e => e.Message)
+                .Order(StringComparer.Ordinal));
     }
 
     [Fact]
