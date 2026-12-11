@@ -111,6 +111,23 @@ internal sealed class SchemaComposer
             return preprocessingResult.Errors;
         }
 
+        // Validate Connector Schemas
+        var connectorValidationFailed = false;
+
+        foreach (var schema in schemas)
+        {
+            if (ConnectorSchemaDetector.IsConnectorSchema(schema)
+                && !ConnectorSchemaValidator.Validate(schema, schemas, _log))
+            {
+                connectorValidationFailed = true;
+            }
+        }
+
+        if (connectorValidationFailed)
+        {
+            return ErrorHelper.SourceSchemaValidationFailed();
+        }
+
         // Split Connector Schemas
         var splitResult = ConnectorSchemaSplitter.Split(schemas, _log);
 
