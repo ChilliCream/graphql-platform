@@ -944,6 +944,51 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The @batch on &apos;{0}.{1}&apos; in schema &apos;{2}&apos; requires exactly one argument of a list type..
+        /// </summary>
+        internal static string LogEntryHelper_BatchArgumentNotList {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_BatchArgumentNotList", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The @batch on &apos;{0}.{1}&apos; in schema &apos;{2}&apos; requires the field to be a @lookup..
+        /// </summary>
+        internal static string LogEntryHelper_BatchLookupMissing {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_BatchLookupMissing", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The @batch maxSize on &apos;{0}.{1}&apos; in schema &apos;{2}&apos; must be greater than zero..
+        /// </summary>
+        internal static string LogEntryHelper_BatchMaxSizeInvalid {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_BatchMaxSizeInvalid", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The @batch on &apos;{0}.{1}&apos; in schema &apos;{2}&apos; is only supported in connector schemas..
+        /// </summary>
+        internal static string LogEntryHelper_BatchNotInConnectorSchema {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_BatchNotInConnectorSchema", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The @batch on &apos;{0}.{1}&apos; in schema &apos;{2}&apos; requires the field to return a list..
+        /// </summary>
+        internal static string LogEntryHelper_BatchResultNotList {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_BatchResultNotList", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Schema &apos;{0}&apos; uses connectors and declares its own @{1} directive with a different signature. Rename the directive or remove the declaration..
         /// </summary>
         internal static string LogEntryHelper_ConnectorDirectiveRedefined {
