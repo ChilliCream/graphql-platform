@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using HotChocolate.Language;
 using HotChocolate.Types;
+using HotChocolate.Types.Mutable;
 
 namespace HotChocolate.Fusion.Connectors;
 
@@ -43,6 +44,44 @@ internal static class ConnectorTypeInjection
         }
 
         return required.ToImmutable();
+    }
+
+    /// <summary>
+    /// Removes the built-in connector types from a schema that applies neither <c>@httpSource</c>
+    /// nor <c>@http</c>. Types the source schema declares itself are kept.
+    /// </summary>
+    /// <param name="schema">
+    /// The enriched source schema.
+    /// </param>
+    public static void RemoveUnusedTypes(MutableSchemaDefinition schema)
+    {
+        ArgumentNullException.ThrowIfNull(schema);
+
+        if (schema.Directives.ContainsName(WellKnownDirectiveNames.HttpSource))
+        {
+            return;
+        }
+
+        foreach (var type in schema.Types)
+        {
+            if (type is MutableComplexTypeDefinition complexType)
+            {
+                foreach (var field in complexType.Fields)
+                {
+                    if (field.Directives.ContainsName(WellKnownDirectiveNames.Http))
+                    {
+                        return;
+                    }
+                }
+            }
+        }
+
+        var typesToRemove = schema.Types.Where(FusionBuiltIns.IsBuiltInConnectorType).ToArray();
+
+        foreach (var type in typesToRemove)
+        {
+            schema.Types.Remove(type);
+        }
     }
 
     private static bool MentionsName(string sourceText, string? extensionsText, string name)
