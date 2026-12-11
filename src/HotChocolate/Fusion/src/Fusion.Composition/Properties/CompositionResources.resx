@@ -333,6 +333,9 @@
   <data name="LogEntryHelper_ConnectorParentKeyMissing" xml:space="preserve">
     <value>The connector on '{0}.{1}' in schema '{2}' needs a key for '{0}': require a field of '{0}' or declare a @lookup for it.</value>
   </data>
+  <data name="LogEntryHelper_ConnectorSchemaNameConflict" xml:space="preserve">
+    <value>The source schema '{0}' generated for the connector on '{1}.{2}' in schema '{3}' conflicts with the source schema name '{4}'.</value>
+  </data>
   <data name="LogEntryHelper_ContextNameInvalid" xml:space="preserve">
     <value>The @context directive on type '{0}' in schema '{1}' has the invalid name '{2}'. A context name must start with a letter and contain only letters and digits.</value>
   </data>

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using HotChocolate.Fusion.Connectors;
 using HotChocolate.Language;
 using HotChocolate.Types;
 using HotChocolate.Types.Mutable;
@@ -143,6 +144,25 @@ internal static class LogEntryHelper
             .SetCoordinate(new SchemaCoordinate(type.Name, field.Name))
             .SetTypeSystemMember(field)
             .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry ConnectorSchemaNameConflict(
+        string generatedSchemaName,
+        ConnectorOriginMetadata origin,
+        string existingSchemaName)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_ConnectorSchemaNameConflict,
+                generatedSchemaName,
+                origin.TypeName,
+                origin.FieldName,
+                origin.SchemaName,
+                existingSchemaName)
+            .SetCode(LogEntryCodes.ConflictingSourceSchemaName)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(new SchemaCoordinate(origin.TypeName, origin.FieldName))
             .Build();
     }
 
