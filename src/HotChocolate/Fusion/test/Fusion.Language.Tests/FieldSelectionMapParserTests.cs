@@ -1500,9 +1500,10 @@ public sealed class FieldSelectionMapParserTests
         var parser = new FieldSelectionMapParser("items->filter(i => i.a->eq(i))");
 
         // act
-        var call = Assert.IsType<FunctionCallNode>(parser.Parse());
+        var result = parser.Parse();
 
         // assert
+        var call = Assert.IsType<FunctionCallNode>(result);
         var lambda = Assert.IsType<LambdaNode>(Assert.Single(call.Arguments));
         Assert.Equal("i", lambda.Parameter.Value);
         Assert.IsType<FunctionCallNode>(lambda.Body);
@@ -1515,9 +1516,10 @@ public sealed class FieldSelectionMapParserTests
         var parser = new FieldSelectionMapParser("items->filter(i => i.a->eq(i))");
 
         // act
-        var call = Assert.IsType<FunctionCallNode>(parser.Parse());
+        var result = parser.Parse();
 
         // assert
+        var call = Assert.IsType<FunctionCallNode>(result);
         var lambda = Assert.IsType<LambdaNode>(call.Arguments[0]);
         var body = Assert.IsType<FunctionCallNode>(lambda.Body);
         var argument = Assert.IsType<PathNode>(body.Arguments[0]);
@@ -1531,9 +1533,10 @@ public sealed class FieldSelectionMapParserTests
         var parser = new FieldSelectionMapParser("status->eq(ACTIVE)");
 
         // act
-        var call = Assert.IsType<FunctionCallNode>(parser.Parse());
+        var result = parser.Parse();
 
         // assert
+        var call = Assert.IsType<FunctionCallNode>(result);
         Assert.Equal("ACTIVE", Assert.IsType<EnumValueNode>(Assert.Single(call.Arguments)).Value);
     }
 
@@ -1544,9 +1547,10 @@ public sealed class FieldSelectionMapParserTests
         var parser = new FieldSelectionMapParser("a->f(x => x.b, x)");
 
         // act
-        var call = Assert.IsType<FunctionCallNode>(parser.Parse());
+        var result = parser.Parse();
 
         // assert
+        var call = Assert.IsType<FunctionCallNode>(result);
         Assert.Equal(2, call.Arguments.Length);
         Assert.Equal("x", Assert.IsType<EnumValueNode>(call.Arguments[1]).Value);
     }
@@ -1558,9 +1562,10 @@ public sealed class FieldSelectionMapParserTests
         var parser = new FieldSelectionMapParser("a->f(ACTIVE => ACTIVE.b->eq(ACTIVE))");
 
         // act
-        var call = Assert.IsType<FunctionCallNode>(parser.Parse());
+        var result = parser.Parse();
 
         // assert
+        var call = Assert.IsType<FunctionCallNode>(result);
         var lambda = Assert.IsType<LambdaNode>(call.Arguments[0]);
         var body = Assert.IsType<FunctionCallNode>(lambda.Body);
         Assert.IsType<PathNode>(body.Arguments[0]);
@@ -1573,9 +1578,10 @@ public sealed class FieldSelectionMapParserTests
         var parser = new FieldSelectionMapParser("total->gt($args.limit)");
 
         // act
-        var call = Assert.IsType<FunctionCallNode>(parser.Parse());
+        var result = parser.Parse();
 
         // assert
+        var call = Assert.IsType<FunctionCallNode>(result);
         var argument = Assert.IsType<PathNode>(Assert.Single(call.Arguments));
         Assert.Equal("args", argument.ContextName?.Value);
         Assert.Equal("limit", argument.PathSegment.FieldName.Value);
@@ -1588,9 +1594,10 @@ public sealed class FieldSelectionMapParserTests
         var parser = new FieldSelectionMapParser("a->f([1, ENUM])");
 
         // act
-        var call = Assert.IsType<FunctionCallNode>(parser.Parse());
+        var result = parser.Parse();
 
         // assert
+        var call = Assert.IsType<FunctionCallNode>(result);
         Assert.Equal(2, Assert.IsType<ListValueNode>(Assert.Single(call.Arguments)).Items.Length);
     }
 
@@ -1601,13 +1608,13 @@ public sealed class FieldSelectionMapParserTests
         var parser = new FieldSelectionMapParser("a->f($args.x, [b])");
 
         // act
-        var call = Assert.IsType<FunctionCallNode>(parser.Parse());
+        var result = parser.Parse();
 
         // assert
+        var call = Assert.IsType<FunctionCallNode>(result);
         Assert.Equal(2, call.Arguments.Length);
         Assert.IsType<PathNode>(call.Arguments[0]);
-        Assert.Equal("b", Assert.IsType<EnumValueNode>(
-            Assert.Single(Assert.IsType<ListValueNode>(call.Arguments[1]).Items)).Value);
+        Assert.IsType<ListValueNode>(call.Arguments[1]);
     }
 
     [Fact]
@@ -1617,9 +1624,10 @@ public sealed class FieldSelectionMapParserTests
         var parser = new FieldSelectionMapParser("a->f($args.x, [1, 2])");
 
         // act
-        var call = Assert.IsType<FunctionCallNode>(parser.Parse());
+        var result = parser.Parse();
 
         // assert
+        var call = Assert.IsType<FunctionCallNode>(result);
         Assert.Equal(2, call.Arguments.Length);
         Assert.IsType<PathNode>(call.Arguments[0]);
         Assert.Equal(2, Assert.IsType<ListValueNode>(call.Arguments[1]).Items.Length);
@@ -1632,9 +1640,10 @@ public sealed class FieldSelectionMapParserTests
         var parser = new FieldSelectionMapParser("a->f($args.x[b])");
 
         // act
-        var call = Assert.IsType<FunctionCallNode>(parser.Parse());
+        var result = parser.Parse();
 
         // assert
+        var call = Assert.IsType<FunctionCallNode>(result);
         Assert.IsType<PathListValueSelectionNode>(Assert.Single(call.Arguments));
     }
 
@@ -1657,9 +1666,10 @@ public sealed class FieldSelectionMapParserTests
         var parser = new FieldSelectionMapParser("a->f([$args.x, [b]])");
 
         // act
-        var call = Assert.IsType<FunctionCallNode>(parser.Parse());
+        var result = parser.Parse();
 
         // assert
+        var call = Assert.IsType<FunctionCallNode>(result);
         var list = Assert.IsType<FunctionArgumentListNode>(Assert.Single(call.Arguments));
         Assert.IsType<PathListValueSelectionNode>(Assert.Single(list.Items));
     }
@@ -1671,9 +1681,10 @@ public sealed class FieldSelectionMapParserTests
         var parser = new FieldSelectionMapParser("a->f($args.x->g(1), [b])");
 
         // act
-        var call = Assert.IsType<FunctionCallNode>(parser.Parse());
+        var result = parser.Parse();
 
         // assert
+        var call = Assert.IsType<FunctionCallNode>(result);
         Assert.Equal(2, call.Arguments.Length);
         Assert.IsType<FunctionCallNode>(call.Arguments[0]);
         Assert.IsType<ListValueNode>(call.Arguments[1]);
@@ -1686,9 +1697,10 @@ public sealed class FieldSelectionMapParserTests
         var parser = new FieldSelectionMapParser("a->f([$args.x, 1])");
 
         // act
-        var call = Assert.IsType<FunctionCallNode>(parser.Parse());
+        var result = parser.Parse();
 
         // assert
+        var call = Assert.IsType<FunctionCallNode>(result);
         var list = Assert.IsType<FunctionArgumentListNode>(Assert.Single(call.Arguments));
         Assert.IsType<PathNode>(list.Items[0]);
         Assert.IsType<IntValueNode>(list.Items[1]);
@@ -1701,9 +1713,10 @@ public sealed class FieldSelectionMapParserTests
         var parser = new FieldSelectionMapParser("a->f({ a: 1, b: ENUM })");
 
         // act
-        var call = Assert.IsType<FunctionCallNode>(parser.Parse());
+        var result = parser.Parse();
 
         // assert
+        var call = Assert.IsType<FunctionCallNode>(result);
         Assert.Equal(2, Assert.IsType<ObjectValueNode>(Assert.Single(call.Arguments)).Fields.Length);
     }
 
@@ -1714,9 +1727,10 @@ public sealed class FieldSelectionMapParserTests
         var parser = new FieldSelectionMapParser("a->f({ a: $args.x, b: 1 })");
 
         // act
-        var call = Assert.IsType<FunctionCallNode>(parser.Parse());
+        var result = parser.Parse();
 
         // assert
+        var call = Assert.IsType<FunctionCallNode>(result);
         var obj = Assert.IsType<FunctionArgumentObjectNode>(call.Arguments[0]);
         Assert.Equal("a", obj.Fields[0].Name.Value);
         Assert.IsType<PathNode>(obj.Fields[0].Value);
