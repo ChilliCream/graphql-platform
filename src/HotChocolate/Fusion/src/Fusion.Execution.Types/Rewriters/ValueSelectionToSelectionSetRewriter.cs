@@ -1,8 +1,8 @@
 using System.Collections.Immutable;
-using HotChocolate.Fusion.Converters;
 using HotChocolate.Fusion.Language;
 using HotChocolate.Language;
 using HotChocolate.Types;
+using DependencyRewriter = HotChocolate.Fusion.Rewriters.ValueSelectionToSelectionSetRewriter;
 
 namespace HotChocolate.Fusion.Types.Rewriters;
 
@@ -122,12 +122,7 @@ public sealed class ValueSelectionToSelectionSetRewriter(
     {
         ArgumentNullException.ThrowIfNull(nodes);
 
-        Dictionary<string, List<ISelectionNode>>? contexts = null;
-
-        foreach (var node in nodes)
-        {
-            CollectContextPaths(node, ref contexts);
-        }
+        var contexts = DependencyRewriter.CollectContextSelections(nodes);
 
         if (contexts is null)
         {
@@ -148,91 +143,6 @@ public sealed class ValueSelectionToSelectionSetRewriter(
         return builder.ToImmutable();
     }
 
-    private static void CollectContextPaths(
-        IValueSelectionNode node,
-        ref Dictionary<string, List<ISelectionNode>>? contexts)
-    {
-        switch (node)
-        {
-            case PathNode { ContextName: { } contextName } path:
-                AddContextSelection(ref contexts, contextName.Value, VisitPath(path, null));
-                break;
-
-            case ChoiceValueSelectionNode choice:
-                foreach (var branch in choice.Branches)
-                {
-                    CollectContextPaths(branch, ref contexts);
-                }
-
-                break;
-
-            case ListValueSelectionNode list:
-                CollectContextPaths(list.ElementSelection, ref contexts);
-                break;
-
-            case PathListValueSelectionNode pathList:
-                if (pathList.Path.ContextName is { } listContextName)
-                {
-                    AddContextSelection(
-                        ref contexts,
-                        listContextName.Value,
-                        VisitPath(
-                            pathList.Path,
-                            Visit(pathList.ListValueSelection) ?? CreateTypeNameSelection()));
-                }
-
-                CollectContextPaths(pathList.ListValueSelection, ref contexts);
-                break;
-
-            case ObjectValueSelectionNode obj:
-                CollectContextPaths(obj, ref contexts);
-                break;
-
-            case PathObjectValueSelectionNode pathObj:
-                if (pathObj.Path.ContextName is { } objContextName)
-                {
-                    AddContextSelection(
-                        ref contexts,
-                        objContextName.Value,
-                        VisitPath(
-                            pathObj.Path,
-                            Visit(pathObj.ObjectValueSelection) ?? CreateTypeNameSelection()));
-                }
-
-                CollectContextPaths(pathObj.ObjectValueSelection, ref contexts);
-                break;
-        }
-    }
-
-    private static void AddContextSelection(
-        ref Dictionary<string, List<ISelectionNode>>? contexts,
-        string contextName,
-        ISelectionNode selection)
-    {
-        contexts ??= new Dictionary<string, List<ISelectionNode>>(StringComparer.Ordinal);
-
-        if (!contexts.TryGetValue(contextName, out var selections))
-        {
-            selections = [];
-            contexts.Add(contextName, selections);
-        }
-
-        selections.Add(selection);
-    }
-
-    private static void CollectContextPaths(
-        ObjectValueSelectionNode node,
-        ref Dictionary<string, List<ISelectionNode>>? contexts)
-    {
-        foreach (var field in node.Fields)
-        {
-            if (field.ValueSelection is not null)
-            {
-                CollectContextPaths(field.ValueSelection, ref contexts);
-            }
-        }
-    }
-
     private static void Flatten(ISelectionNode selection, List<ISelectionNode> selections)
     {
         // An inline fragment without a type condition only groups selections, so we inline its
@@ -251,164 +161,7 @@ public sealed class ValueSelectionToSelectionSetRewriter(
         selections.Add(selection);
     }
 
-    private static ISelectionNode? Visit(IValueSelectionNode node)
-    {
-        switch (node)
-        {
-            case ChoiceValueSelectionNode choice:
-                return Visit(choice);
+    internal static bool IsParentContext(string name) => DependencyRewriter.IsParentContext(name);
 
-            case PathNode pathNode:
-                return Visit(pathNode, null);
-
-            case ListValueSelectionNode list:
-                return Visit(list);
-
-            case PathListValueSelectionNode list:
-                return Visit(list);
-
-            case ObjectValueSelectionNode obj:
-                return Visit(obj);
-
-            case PathObjectValueSelectionNode obj:
-                return Visit(obj);
-
-            default:
-                throw new ArgumentOutOfRangeException(nameof(node));
-        }
-    }
-
-    private static ISelectionNode? Visit(ChoiceValueSelectionNode node)
-    {
-        var selections = new List<ISelectionNode>();
-
-        foreach (var brand in node.Branches)
-        {
-            if (Visit(brand) is { } selection)
-            {
-                selections.Add(selection);
-            }
-        }
-
-        if (selections.Count == 0)
-        {
-            return null;
-        }
-
-        return new InlineFragmentNode(null, null, [], new SelectionSetNode(selections));
-    }
-
-    private static FieldNode CreateTypeNameSelection()
-        => new(
-            new HotChocolate.Language.NameNode(IntrospectionFieldNames.TypeName),
-            null,
-            [],
-            [],
-            null);
-
-    private static ISelectionNode? Visit(PathNode path, ISelectionNode? selection)
-        => path.ContextName is null ? VisitPath(path, selection) : null;
-
-    private static ISelectionNode VisitPath(PathNode path, ISelectionNode? selection)
-    {
-        var pathSelection = Visit(path.PathSegment, selection);
-
-        if (path.TypeName is not null)
-        {
-            return new InlineFragmentNode(
-                null,
-                new NamedTypeNode(path.TypeName.Value),
-                [],
-                new SelectionSetNode([pathSelection]));
-        }
-
-        return pathSelection;
-    }
-
-    private static FieldNode Visit(PathSegmentNode pathSegment, ISelectionNode? selection)
-    {
-        var selectionSet =
-            CreateSelectionSetNode(
-                pathSegment.PathSegment is null
-                    ? selection
-                    : Visit(pathSegment.PathSegment, selection));
-
-        if (selectionSet is not null && pathSegment.TypeName is { } typeName)
-        {
-            selectionSet = new SelectionSetNode([
-                new InlineFragmentNode(
-                    null,
-                    new NamedTypeNode(typeName.Value),
-                    [],
-                    selectionSet)
-            ]);
-        }
-
-        return new FieldNode(
-            new HotChocolate.Language.NameNode(pathSegment.FieldName.Value),
-            null,
-            [],
-            FieldSelectionMapValueNodeConverter.Convert(pathSegment.Arguments),
-            selectionSet);
-
-        static SelectionSetNode? CreateSelectionSetNode(ISelectionNode? selection)
-            => selection is null ? null : new SelectionSetNode([selection]);
-    }
-
-    private static ISelectionNode? Visit(PathObjectValueSelectionNode node)
-    {
-        if (node.Path.ContextName is not null)
-        {
-            return null;
-        }
-
-        return VisitPath(
-            node.Path,
-            Visit(node.ObjectValueSelection) ?? CreateTypeNameSelection());
-    }
-
-    private static ISelectionNode? Visit(ObjectValueSelectionNode node)
-    {
-        var selections = new List<ISelectionNode>();
-
-        foreach (var field in node.Fields)
-        {
-            if (field.ValueSelection is null)
-            {
-                selections.Add(
-                    new FieldNode(
-                        new HotChocolate.Language.NameNode(field.Name.Value),
-                        null,
-                        [],
-                        FieldSelectionMapValueNodeConverter.Convert(field.Arguments),
-                        null));
-            }
-            else if (Visit(field.ValueSelection) is { } selection)
-            {
-                selections.Add(selection);
-            }
-        }
-
-        if (selections.Count == 0)
-        {
-            return null;
-        }
-
-        return new InlineFragmentNode(null, null, [], new SelectionSetNode(selections));
-    }
-
-    private static ISelectionNode? Visit(PathListValueSelectionNode node)
-    {
-        if (node.Path.ContextName is not null)
-        {
-            return null;
-        }
-
-        return VisitPath(
-            node.Path,
-            Visit(node.ListValueSelection) ?? CreateTypeNameSelection());
-    }
-
-    private static ISelectionNode? Visit(ListValueSelectionNode node)
-        => Visit(node.ElementSelection);
+    private static ISelectionNode? Visit(IValueSelectionNode node) => DependencyRewriter.Visit(node);
 }
