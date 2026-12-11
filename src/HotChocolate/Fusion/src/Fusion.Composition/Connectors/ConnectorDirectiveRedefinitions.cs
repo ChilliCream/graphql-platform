@@ -82,7 +82,8 @@ internal static class ConnectorDirectiveRedefinitions
 
     private static bool HasSameSignature(DirectiveDefinitionNode declared, DirectiveDefinitionNode builtIn)
     {
-        if (declared.Locations.Count != builtIn.Locations.Count
+        if (declared.IsRepeatable != builtIn.IsRepeatable
+            || declared.Locations.Count != builtIn.Locations.Count
             || declared.Arguments.Count != builtIn.Arguments.Count)
         {
             return false;
