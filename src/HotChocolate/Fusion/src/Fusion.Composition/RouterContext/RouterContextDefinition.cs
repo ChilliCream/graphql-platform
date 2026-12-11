@@ -13,10 +13,12 @@ internal sealed class RouterContextDefinition
 
     public RouterContextDefinition(
         ImmutableArray<RouterContextType> types,
-        ImmutableArray<string> scalarNames)
+        ImmutableArray<string> scalarNames,
+        bool isUsed)
     {
         Types = types;
         ScalarNames = scalarNames;
+        IsUsed = isUsed;
         _typesByName = types.ToImmutableDictionary(t => t.Name, StringComparer.Ordinal);
     }
 
@@ -29,6 +31,13 @@ internal sealed class RouterContextDefinition
     /// Gets the names of the scalar types the built-in default declares.
     /// </summary>
     public ImmutableArray<string> ScalarNames { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the router context is part of the execution schema. It is
+    /// when a field beyond the built-in default exists or a connector mapping references
+    /// <c>$context</c>.
+    /// </summary>
+    public bool IsUsed { get; }
 
     /// <summary>
     /// Gets the <c>RouterContext</c> root type.

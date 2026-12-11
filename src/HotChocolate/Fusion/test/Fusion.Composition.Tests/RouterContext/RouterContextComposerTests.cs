@@ -157,11 +157,12 @@ public sealed class RouterContextComposerTests
     }
 
     [Fact]
-    public void RouterContext_Should_NotAppearInMergedSchema()
+    public void RouterContext_Should_NotAppearInMergedSchema_When_FusionDefinitionsAreDisabled()
     {
         // arrange
         var options = new SchemaComposerOptions
         {
+            Merger = { AddFusionDefinitions = false },
             RouterContextSourceText =
                 """
                 input AuthContext @routerContext {
@@ -252,11 +253,11 @@ public sealed class RouterContextComposerTests
     }
 
     [Theory]
-    [InlineData("fromSettings", "$")]
     [InlineData("fromSettings", "tenant")]
     [InlineData("fromSettings", "$.tenant[0]")]
     [InlineData("fromRouterContext", "$.items.*")]
     [InlineData("fromRouterContext", "$..tenant")]
+    [InlineData("fromRouterContext", "$.'open")]
     public void RouterContext_Should_Fail_When_PathIsInvalid(string directive, string path)
     {
         // arrange & act
@@ -274,9 +275,9 @@ public sealed class RouterContextComposerTests
         Assert.True(result.IsFailure);
         Assert.Equal(
             $"The path '{path}' of the @{directive} directive on the router context field "
-            + "'RouterContext.tenant' is invalid. A path is '$' followed by '.name' segments, "
-            + "where a segment can be quoted, and must not contain functions, wildcards or "
-            + "indexes.",
+            + "'RouterContext.tenant' is invalid. A path is '$' optionally followed by '.name' "
+            + "segments, where a segment can be quoted with single or double quotes, and must "
+            + "not contain functions, wildcards or indexes.",
             log.Single().Message);
     }
 
@@ -285,7 +286,11 @@ public sealed class RouterContextComposerTests
     [InlineData("$.sourceSchemas.orders-api.url", true)]
     [InlineData("$.\"max orders\".limit", true)]
     [InlineData("$.\"quo\\\"te\\\\d\"", true)]
-    [InlineData("$", false)]
+    [InlineData("$", true)]
+    [InlineData("$.'max orders'.limit", true)]
+    [InlineData("$.'quo\\'te\\\\d'", true)]
+    [InlineData("$.'say \"hi\"'", true)]
+    [InlineData("$.\"it's\"", true)]
     [InlineData("", false)]
     [InlineData("tenant", false)]
     [InlineData("$tenant", false)]
@@ -301,6 +306,12 @@ public sealed class RouterContextComposerTests
     [InlineData("$.\"open", false)]
     [InlineData("$.\"bad\\escape\"", false)]
     [InlineData("$.\"quoted\"tail", false)]
+    [InlineData("$.''", false)]
+    [InlineData("$.'open", false)]
+    [InlineData("$.'bad\\escape'", false)]
+    [InlineData("$.'quoted'tail", false)]
+    [InlineData("$.\"mixed'", false)]
+    [InlineData("$.\"escaped\\'quote\"", false)]
     public void IsValid_Should_ValidatePath(string path, bool expected)
     {
         // arrange & act

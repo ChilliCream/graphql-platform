@@ -249,7 +249,8 @@ internal sealed class SchemaComposer
                 schemas,
                 sourceSchemaMergerOptions,
                 _schemaComposerOptions.ApolloFederationCompatibility
-                    .ShareableFieldRuntimeTypeRouting).Merge();
+                    .ShareableFieldRuntimeTypeRouting,
+                routerContextResult.Value).Merge();
 
         if (isMergeFailure)
         {
