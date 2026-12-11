@@ -323,6 +323,53 @@ public class ConnectorSplitPlanningTests(ITestOutputHelper output) : FusionTestB
     }
 
     [Fact]
+    public void Plan_Should_UsePerEntityLookup_When_ItProvidesAFieldTheBatchLookupLacks()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: crm
+            schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
+                query: Query
+            }
+
+            type Query {
+                userById(id: ID!): User
+                    @lookup
+                    @internal
+                    @http(source: "crm", route: "/users/{$args.id}", selection: "{ id name email }")
+                usersById(ids: [ID!]! @is(field: "id")): [User]
+                    @lookup
+                    @batch
+                    @internal
+                    @http(source: "crm", route: "/users?ids={$args.ids}", selection: "items[{ id name }]")
+            }
+
+            type User {
+                id: ID!
+                name: String
+                email: String
+            }
+            """,
+            """
+            # name: social
+            type Query {
+                topUsers: [User]
+            }
+
+            type User @key(fields: "id") {
+                id: ID!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(schema, "{ topUsers { email } }");
+
+        // assert
+        plan.AllNodes.Select(n => n.SchemaName!).MatchInlineSnapshots(["social", "crm_Query_userById_0"]);
+    }
+
+    [Fact]
     public void Plan_Should_Report_PlanningTime_For_50_And_200_Connectors()
     {
         // arrange
