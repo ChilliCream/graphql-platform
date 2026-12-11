@@ -37,6 +37,7 @@ internal static class CompositeSchemaBuilder
         var context = CreateTypes(name, schemaDocument, services, features, options, typeInterceptor);
         return CompleteTypes(
             context,
+            ConnectorMetadata.Parse(schemaDocument, context.SourceSchemaLookup),
             options,
             executionSettings.NodeResolution,
             executionSettings.ShareableFieldRuntimeTypeRouting,
@@ -586,6 +587,7 @@ internal static class CompositeSchemaBuilder
 
     private static FusionSchemaDefinition CompleteTypes(
         CompositeSchemaBuilderContext context,
+        ConnectorMetadata connectorMetadata,
         FusionSchemaOptions options,
         NodeResolution nodeResolution,
         ShareableFieldRuntimeTypeRouting shareableFieldRuntimeTypeRouting,
@@ -684,7 +686,8 @@ internal static class CompositeSchemaBuilder
             shareableFieldRuntimeTypeRouting,
             defaultListSize,
             features,
-            context.SourceSchemaLookup);
+            context.SourceSchemaLookup,
+            connectorMetadata);
 
         context.Interceptor.OnAfterCompleteSchema(context, schema);
         schema.Seal();
@@ -1339,49 +1342,30 @@ internal static class CompositeSchemaBuilder
 
         foreach (var sourceSchema in sourceSchemaDefinition.Values)
         {
-            var schemaName = GetSchemaName(sourceSchema);
-            var connectorKind = GetConnectorKind(sourceSchema);
-            var allowNonResolvableInterfaceObjects =
-                AllowsNonResolvableInterfaceObjects(sourceSchema);
+            var metadata = sourceSchema.Directives.FirstOrDefault(t =>
+                t.Name.Value.Equals(FusionBuiltIns.SchemaMetadata, StringComparison.Ordinal));
+            var key = sourceSchema.Name.Value;
             sourceSchemaBuilder.Add(
-                sourceSchema.Name.Value,
+                key,
                 new SourceSchemaInfo(
-                    sourceSchema.Name.Value,
-                    schemaName,
-                    connectorKind,
-                    allowNonResolvableInterfaceObjects));
+                    key,
+                    GetString(metadata, "name") ?? key,
+                    GetString(metadata, "kind"))
+                {
+                    Origin = GetString(metadata, "origin"),
+                    Label = GetString(metadata, "label"),
+                    AllowNonResolvableInterfaceObjects =
+                        GetValue(metadata, "allowNonResolvableInterfaceObjects") is BooleanValueNode { Value: true }
+                });
         }
 
         return sourceSchemaBuilder.ToImmutable();
 
-        static string GetSchemaName(EnumValueDefinitionNode sourceSchema)
-        {
-            var directive = sourceSchema.Directives.FirstOrDefault(t =>
-                t.Name.Value.Equals(FusionBuiltIns.SchemaMetadata, StringComparison.Ordinal));
-            var nameArg = directive?.Arguments.FirstOrDefault(t => t.Name.Value.Equals("name"));
-            return nameArg?.Value is StringValueNode nameValue ? nameValue.Value : sourceSchema.Name.Value;
-        }
+        static HotChocolate.Language.IValueNode? GetValue(DirectiveNode? metadata, string name)
+            => metadata?.Arguments.FirstOrDefault(t => t.Name.Value.Equals(name, StringComparison.Ordinal))?.Value;
 
-        static string? GetConnectorKind(EnumValueDefinitionNode sourceSchema)
-        {
-            var metadataDirective = sourceSchema.Directives.FirstOrDefault(t =>
-                t.Name.Value.Equals(FusionBuiltIns.SchemaMetadata, StringComparison.Ordinal));
-            var kindArg = metadataDirective?.Arguments.FirstOrDefault(t => t.Name.Value.Equals("kind"));
-
-            return kindArg?.Value is StringValueNode kindValue ? kindValue.Value : null;
-        }
-
-        static bool AllowsNonResolvableInterfaceObjects(EnumValueDefinitionNode sourceSchema)
-        {
-            var metadataDirective = sourceSchema.Directives.FirstOrDefault(t =>
-                t.Name.Value.Equals(FusionBuiltIns.SchemaMetadata, StringComparison.Ordinal));
-            var compatibilityArg = metadataDirective?.Arguments.FirstOrDefault(t =>
-                t.Name.Value.Equals(
-                    "allowNonResolvableInterfaceObjects",
-                    StringComparison.Ordinal));
-
-            return compatibilityArg?.Value is BooleanValueNode { Value: true };
-        }
+        static string? GetString(DirectiveNode? metadata, string name)
+            => (GetValue(metadata, name) as StringValueNode)?.Value;
     }
 
     private static FusionOptInFeatures CollectOptInFeatures(CompositeSchemaBuilderContext context)
