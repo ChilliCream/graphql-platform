@@ -140,7 +140,9 @@ internal sealed partial class SettingsComposer
 
         foreach (var entry in settings.EnumerateObject())
         {
-            if (BatchSourceSchemaSettings.IsSharedProperty(entry.Name))
+            // the schema-level options are no entries and do not reach the gateway settings.
+            if (BatchSourceSchemaSettings.IsSharedProperty(entry.Name)
+                || BatchSourceSchemaSettings.IsSchemaLevelOption(entry.Name))
             {
                 continue;
             }
@@ -153,6 +155,16 @@ internal sealed partial class SettingsComposer
             if (entry.Value.ValueKind is not JsonValueKind.Object)
             {
                 throw SettingsThrowHelper.BatchEntryMustBeObject(entry.Name);
+            }
+
+            foreach (var property in entry.Value.EnumerateObject())
+            {
+                if (BatchSourceSchemaSettings.IsSchemaLevelOption(property.Name))
+                {
+                    throw SettingsThrowHelper.SchemaLevelOptionInBatchEntry(
+                        property.Name,
+                        entry.Name);
+                }
             }
 
             if (!definedNames.Add(entry.Name))
