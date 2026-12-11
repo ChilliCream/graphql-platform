@@ -938,6 +938,97 @@ public sealed class ConnectorSchemaSplitterTests
     }
 
     [Fact]
+    public void Split_Should_DropAuthoredKey_When_GeneratedSchemaDoesNotKeepKeyFields()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(
+            new SourceSchemaText(
+                "crm",
+                // lang=graphql
+                """
+                type Query {
+                    userByEmail(email: String!): User
+                        @lookup
+                        @http(route: "/users?email={$args.email}", selection: "{ email name }")
+                }
+
+                type User {
+                    email: String!
+                    name: String
+                    accountId(email: String! @require(field: "email")): ID
+                        @http(route: "/accounts?email={$args.email}", selection: "id")
+                    orders(accountId: ID! @require(field: "accountId")): [Order]
+                        @http(route: "/accounts/{$args.accountId}/orders", selection: "items[{ id }]")
+                }
+
+                type Order {
+                    id: ID!
+                }
+                """));
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        result.Value.Select(Print).MatchInlineSnapshots(
+        [
+            """
+            # crm_Query_userByEmail_0
+
+            type Query {
+              userByEmail(email: String!): User
+                @lookup
+                @http(route: "/users?email={$args.email}", selection: "{ email name }")
+            }
+
+            type User @key(fields: "email") {
+              email: String! @shareable
+              name: String
+            }
+            """,
+            """
+            # crm_User_accountId_0
+
+            type Query {
+              fusion__lookup_userByEmail(email: String! @is(field: "email")): User
+                @internal
+                @lookup
+            }
+
+            type User @key(fields: "email") {
+              email: String! @shareable
+              accountId: ID
+                @http(route: "/accounts?email={$args.email}", selection: "id")
+                @shareable
+            }
+            """,
+            """
+            # crm_User_orders_0
+
+            type Order {
+              id: ID!
+            }
+
+            type Query {
+              fusion__lookup_userByAccountId(accountId: ID @is(field: "accountId")): User
+                @internal
+                @lookup
+            }
+
+            type User {
+              accountId: ID @shareable
+              orders: [Order]
+                @http(
+                  route: "/accounts/{$args.accountId}/orders"
+                  selection: "items[{ id }]"
+                )
+            }
+            """
+        ]);
+    }
+
+    [Fact]
     public void Split_Should_SkipConnector_When_SelectionProvidesNoField()
     {
         // arrange
