@@ -373,20 +373,22 @@ public sealed class ApolloMappingParserLegacyTests
     }
 
     [Theory]
-    [InlineData("V02", "id, name", 3)]
-    [InlineData("V03", "id, name", 3)]
-    [InlineData("V02", "x { a b, c }", 8)]
-    [InlineData("V03", "x { a b, c }", 8)]
+    [InlineData("V02", "id, name", 3, "Unexpected character ','.")]
+    [InlineData("V03", "id, name", 3, "Unexpected character ','.")]
+    [InlineData("V02", "x { a b, c }", 8, "Expected '}'.")]
+    [InlineData("V03", "x { a b, c }", 8, "Expected '}'.")]
     public void Parse_Should_Throw_When_ItemsAreSeparatedByCommas(
         string version,
         string text,
-        int column)
+        int column,
+        string message)
     {
         // act
         var exception = Assert.Throws<ApolloMappingSyntaxException>(
             () => ApolloMappingParser.Parse(text, Enum.Parse<ConnectVersion>(version)));
 
         // assert
+        Assert.Equal(message, exception.Message);
         Assert.Equal(column, exception.Column);
     }
 
@@ -489,22 +491,24 @@ public sealed class ApolloMappingParserLegacyTests
     }
 
     [Theory]
-    [InlineData("V02", "$({ a: 1 b: 2 })", 10)]
-    [InlineData("V03", "$({ a: 1 b: 2 })", 10)]
-    [InlineData("V02", "$({ a })", 7)]
-    [InlineData("V03", "$({ a })", 7)]
-    [InlineData("V02", "$({ , })", 5)]
-    [InlineData("V03", "$({ a: })", 8)]
+    [InlineData("V02", "$({ a: 1 b: 2 })", 10, "Expected ',' or '}'.")]
+    [InlineData("V03", "$({ a: 1 b: 2 })", 10, "Expected ',' or '}'.")]
+    [InlineData("V02", "$({ a })", 7, "Expected ':' after 'a'.")]
+    [InlineData("V03", "$({ a })", 7, "Expected ':' after 'a'.")]
+    [InlineData("V02", "$({ , })", 5, "Expected a property or '}'.")]
+    [InlineData("V03", "$({ a: })", 8, "Expected a value after 'a:'.")]
     public void Parse_Should_Throw_When_ObjectLiteralIsMalformed(
         string version,
         string text,
-        int column)
+        int column,
+        string message)
     {
         // act
         var exception = Assert.Throws<ApolloMappingSyntaxException>(
             () => ApolloMappingParser.Parse(text, Enum.Parse<ConnectVersion>(version)));
 
         // assert
+        Assert.Equal(message, exception.Message);
         Assert.Equal(column, exception.Column);
     }
 
