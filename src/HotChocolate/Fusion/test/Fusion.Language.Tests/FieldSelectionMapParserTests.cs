@@ -1128,7 +1128,7 @@ public sealed class FieldSelectionMapParserTests
     [InlineData("$ctx.value->f()", "$ctx.value->f()")]
     [InlineData("a->f() | b->g()", "a->f() | b->g()")]
     [InlineData("a->f(1, 1.5, \"s\", true, null, ENUM, [1, 2], { k: 1 })", "a->f(1, 1.5, \"s\", true, null, ENUM, [1, 2], { k: 1 })")]
-    [InlineData("a->f(1 2)", "a->f(1, 2)")]
+    [InlineData("a->f(1, 2,)", "a->f(1, 2)")]
     [InlineData("a->f(-1)", "a->f(-1)")]
     [InlineData("a -> f() -> g()", "a->f()->g()")]
     [InlineData("a\n->\nf()", "a->f()")]
@@ -1147,8 +1147,9 @@ public sealed class FieldSelectionMapParserTests
     [InlineData("ids->()", "Expected a `Name`-token, but found a `LeftParenthesis`-token.")]
     [InlineData("ids->1()", "Expected a `Name`-token, but found a `IntValue`-token.")]
     [InlineData("ids->first(", "Unexpected token: EndOfFile.")]
-    [InlineData("ids->first(a: 1)", "Unexpected token: Colon.")]
-    [InlineData("ids->first(a.b)", "Unexpected token: Period.")]
+    [InlineData("ids->first(a: 1)", "Expected ',' between function arguments.")]
+    [InlineData("ids->first(a.b)", "Expected ',' between function arguments.")]
+    [InlineData("ids->first(1 2)", "Expected ',' between function arguments.")]
     [InlineData("ids->first().", "Expected a `Name`-token, but found a `EndOfFile`-token.")]
     [InlineData("ids->first()->", "Expected a `Name`-token, but found a `EndOfFile`-token.")]
     [InlineData("ids- >first()", "Invalid number, expected a digit but got ` `.")]
@@ -1432,7 +1433,8 @@ public sealed class FieldSelectionMapParserTests
     [InlineData("a->f((x) => x)", "Unexpected token: LeftParenthesis.")]
     [InlineData("a->f(=> x)", "Unexpected token: FatArrow.")]
     [InlineData("a->f(x = x)", "Unexpected character `=`.")]
-    [InlineData("a->f(x => x.b)->g(x.c)", "Unexpected token: Period.")]
+    [InlineData("a->f(x => x.b)->g(x.c)", "Expected ',' between function arguments.")]
+    [InlineData("a->f(x => x.b x => x.c)", "Expected ',' between function arguments.")]
     [InlineData("x => x", "Expected a `EndOfFile`-token, but found a `FatArrow`-token.")]
     [InlineData("{ k: x => x }", "Expected a `Name`-token, but found a `FatArrow`-token.")]
     public void Parse_Lambda_Invalid(string sourceText, string expectedMessage)
@@ -1461,6 +1463,11 @@ public sealed class FieldSelectionMapParserTests
     [InlineData("a->f([$args.x, 1])", "a->f([$args.x, 1])")]
     [InlineData("a->f([[$args.x], [1]])", "a->f([[$args.x], [1]])")]
     [InlineData("a->f({ a: 1 }, [1, ENUM])", "a->f({ a: 1 }, [1, ENUM])")]
+    [InlineData("a->f($args.x, [b])", "a->f($args.x, [b])")]
+    [InlineData("a->f($args.x,)", "a->f($args.x)")]
+    [InlineData("a->f($args.x->g(1), [b])", "a->f($args.x->g(1), [b])")]
+    [InlineData("a->f(x => x.b, [c])", "a->f(x => x.b, [c])")]
+    [InlineData("a->f($args.x[b])", "a->f($args.x[b])")]
     public void Parse_ExpressionArgument_Valid(string sourceText, string expected)
     {
         // arrange & act
@@ -1569,6 +1576,91 @@ public sealed class FieldSelectionMapParserTests
 
         // assert
         Assert.Equal(2, Assert.IsType<ListValueNode>(Assert.Single(call.Arguments)).Items.Length);
+    }
+
+    [Fact]
+    public void Parse_Should_ProduceTwoArguments_When_CommaPrecedesListArgument()
+    {
+        // arrange
+        var parser = new FieldSelectionMapParser("a->f($args.x, [b])");
+
+        // act
+        var call = Assert.IsType<FunctionCallNode>(parser.Parse());
+
+        // assert
+        Assert.Equal(2, call.Arguments.Length);
+        Assert.IsType<PathNode>(call.Arguments[0]);
+        Assert.Equal("b", Assert.IsType<EnumValueNode>(
+            Assert.Single(Assert.IsType<ListValueNode>(call.Arguments[1]).Items)).Value);
+    }
+
+    [Fact]
+    public void Parse_Should_ProduceLiteralListArgument_When_CommaPrecedesLiteralList()
+    {
+        // arrange
+        var parser = new FieldSelectionMapParser("a->f($args.x, [1, 2])");
+
+        // act
+        var call = Assert.IsType<FunctionCallNode>(parser.Parse());
+
+        // assert
+        Assert.Equal(2, call.Arguments.Length);
+        Assert.IsType<PathNode>(call.Arguments[0]);
+        Assert.Equal(2, Assert.IsType<ListValueNode>(call.Arguments[1]).Items.Length);
+    }
+
+    [Fact]
+    public void Parse_Should_ProduceListSelection_When_NoCommaPrecedesBracket()
+    {
+        // arrange
+        var parser = new FieldSelectionMapParser("a->f($args.x[b])");
+
+        // act
+        var call = Assert.IsType<FunctionCallNode>(parser.Parse());
+
+        // assert
+        Assert.IsType<PathListValueSelectionNode>(Assert.Single(call.Arguments));
+    }
+
+    [Fact]
+    public void Parse_Should_ThrowSyntaxException_When_FunctionArgumentsAreNotSeparatedByComma()
+    {
+        // arrange & act
+        static void Act() => new FieldSelectionMapParser("a->f(1 2)").Parse();
+
+        // assert
+        Assert.Equal(
+            "Expected ',' between function arguments.",
+            Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
+    }
+
+    [Fact]
+    public void Parse_Should_ProduceListSelection_When_CommaPrecedesBracketInsideListArgument()
+    {
+        // arrange
+        var parser = new FieldSelectionMapParser("a->f([$args.x, [b]])");
+
+        // act
+        var call = Assert.IsType<FunctionCallNode>(parser.Parse());
+
+        // assert
+        var list = Assert.IsType<FunctionArgumentListNode>(Assert.Single(call.Arguments));
+        Assert.IsType<PathListValueSelectionNode>(Assert.Single(list.Items));
+    }
+
+    [Fact]
+    public void Parse_Should_ProduceTwoArguments_When_CommaPrecedesBracketAfterNestedCall()
+    {
+        // arrange
+        var parser = new FieldSelectionMapParser("a->f($args.x->g(1), [b])");
+
+        // act
+        var call = Assert.IsType<FunctionCallNode>(parser.Parse());
+
+        // assert
+        Assert.Equal(2, call.Arguments.Length);
+        Assert.IsType<FunctionCallNode>(call.Arguments[0]);
+        Assert.IsType<ListValueNode>(call.Arguments[1]);
     }
 
     [Fact]

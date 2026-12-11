@@ -87,6 +87,15 @@ namespace HotChocolate.Fusion.Language.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Expected &apos;,&apos; between function arguments..
+        /// </summary>
+        internal static string ExpectedCommaBetweenFunctionArguments {
+            get {
+                return ResourceManager.GetString("ExpectedCommaBetweenFunctionArguments", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Invalid character escape sequence: `\{0}`..
         /// </summary>
         internal static string InvalidCharacterEscapeSequence {
