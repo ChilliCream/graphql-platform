@@ -345,6 +345,12 @@
   <data name="LogEntryHelper_BatchResultNotList" xml:space="preserve">
     <value>The @batch on '{0}.{1}' in schema '{2}' requires the field to return a list.</value>
   </data>
+  <data name="LogEntryHelper_ConnectorBatchArgumentsInvalid" xml:space="preserve">
+    <value>The @batch lookup '{0}.{1}' in schema '{2}' can only declare its key list argument. Read other values from $context.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectorBatchKeyMissing" xml:space="preserve">
+    <value>The @batch lookup '{0}.{1}' in schema '{2}' must map its list argument '{3}' to a key with @is.</value>
+  </data>
   <data name="LogEntryHelper_ConnectorDirectiveRedefined" xml:space="preserve">
     <value>Schema '{0}' uses connectors and declares its own @{1} directive with a different signature. Rename the directive or remove the declaration.</value>
   </data>

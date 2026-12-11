@@ -496,6 +496,59 @@ public sealed class ConnectorBatchLookupTests
     }
 
     [Fact]
+    public void BatchLookup_Should_Fail_When_ListArgumentHasNoIs()
+    {
+        // arrange
+        var sourceSchemaText = CreateInvalidBatchSchema("@lookup @batch", "ids: [ID!]!", "[User]");
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
+
+        // assert
+        Assert.True(result.IsFailure);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.ConnectorBatchKeyMissing, entry.Code);
+        Assert.Equal(
+            "The @batch lookup 'Query.usersById' in schema 'crm' must map its list argument 'ids' to a key with @is.",
+            entry.Message);
+    }
+
+    [Fact]
+    public void BatchLookup_Should_Fail_When_FieldHasOtherArguments()
+    {
+        // arrange
+        var sourceSchemaText = CreateInvalidBatchSchema(
+            "@lookup @batch",
+            "tenant: ID!, ids: [ID!]! @is(field: \"id\")",
+            "[User]");
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
+
+        // assert
+        Assert.True(result.IsFailure);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.ConnectorBatchArgumentsInvalid, entry.Code);
+        Assert.Equal(
+            "The @batch lookup 'Query.usersById' in schema 'crm' can only declare its key list argument. Read other values from $context.",
+            entry.Message);
+    }
+
+    [Fact]
+    public void BatchLookup_Should_Compose_When_ListArgumentHasNoIsAndNamesKeyField()
+    {
+        // arrange
+        var sourceSchemaText = CreateInvalidBatchSchema("@lookup @batch", "id: [ID!]!", "[User]");
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
+
+        // assert
+        Assert.True(log.IsEmpty);
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
     public void BatchLookup_Should_Fail_When_SchemaIsNotConnectorSchema()
     {
         // arrange
