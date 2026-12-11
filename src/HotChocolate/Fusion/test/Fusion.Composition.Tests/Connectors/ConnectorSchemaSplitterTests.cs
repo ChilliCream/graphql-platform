@@ -360,7 +360,12 @@ public sealed class ConnectorSchemaSplitterTests
         Assert.True(result.IsSuccess);
         result.Value.ToString().MatchInlineSnapshot(
             """
-            schema {
+            schema
+              @fusion__http_source(
+                schema: "crm"
+                name: "crm"
+                baseUrl: "https://crm.example.com"
+              ) {
               query: Query
             }
 
@@ -369,6 +374,13 @@ public sealed class ConnectorSchemaSplitterTests
               @fusion__type(schema: CRM_USER_ORDERS_0) {
               userById(id: ID! @fusion__inputField(schema: CRM_QUERY_USER_BY_ID_0)): User
                 @fusion__field(schema: CRM_QUERY_USER_BY_ID_0)
+                @fusion__http(
+                  schema: CRM_QUERY_USER_BY_ID_0
+                  source: "crm"
+                  method: "GET"
+                  route: "/users/{$args.id}"
+                  selection: "{ id name }"
+                )
             }
 
             type Order @fusion__type(schema: CRM_USER_ORDERS_0) {
@@ -399,7 +411,16 @@ public sealed class ConnectorSchemaSplitterTests
                 @fusion__field(schema: CRM_QUERY_USER_BY_ID_0)
                 @fusion__field(schema: CRM_USER_ORDERS_0)
               name: String @fusion__field(schema: CRM_QUERY_USER_BY_ID_0)
-              orders: [Order] @fusion__field(schema: CRM_USER_ORDERS_0)
+              orders: [Order]
+                @fusion__field(schema: CRM_USER_ORDERS_0)
+                @fusion__http(
+                  schema: CRM_USER_ORDERS_0
+                  source: "crm"
+                  method: "GET"
+                  route: "/users/{$args.userId}/orders"
+                  selection: "items[{ id total: amount.value }]"
+                  requirements: [{ argument: "userId", map: "id" }]
+                )
             }
             """);
     }
@@ -543,7 +564,12 @@ public sealed class ConnectorSchemaSplitterTests
         Assert.True(result.IsSuccess);
         result.Value.ToString().MatchInlineSnapshot(
             """
-            schema {
+            schema
+              @fusion__http_source(
+                schema: "crm"
+                name: "crm"
+                baseUrl: "https://crm.example.com"
+              ) {
               query: Query
             }
 
@@ -553,6 +579,13 @@ public sealed class ConnectorSchemaSplitterTests
               @fusion__type(schema: CRM_USER_ORDERS_0) {
               userById(id: ID! @fusion__inputField(schema: CRM_QUERY_USER_BY_ID_0)): User
                 @fusion__field(schema: CRM_QUERY_USER_BY_ID_0)
+                @fusion__http(
+                  schema: CRM_QUERY_USER_BY_ID_0
+                  source: "crm"
+                  method: "GET"
+                  route: "/users/{$args.id}"
+                  selection: "{ id name }"
+                )
             }
 
             type Order @fusion__type(schema: CRM_USER_ORDERS_0) {
@@ -590,11 +623,28 @@ public sealed class ConnectorSchemaSplitterTests
               accountId: ID
                 @fusion__field(schema: CRM_USER_ACCOUNT_ID_0)
                 @fusion__field(schema: CRM_USER_ORDERS_0)
+                @fusion__http(
+                  schema: CRM_USER_ACCOUNT_ID_0
+                  source: "crm"
+                  method: "GET"
+                  route: "/users/{$args.userId}/account"
+                  selection: "id"
+                  requirements: [{ argument: "userId", map: "id" }]
+                )
               id: ID!
                 @fusion__field(schema: CRM_QUERY_USER_BY_ID_0)
                 @fusion__field(schema: CRM_USER_ACCOUNT_ID_0)
               name: String @fusion__field(schema: CRM_QUERY_USER_BY_ID_0)
-              orders: [Order] @fusion__field(schema: CRM_USER_ORDERS_0)
+              orders: [Order]
+                @fusion__field(schema: CRM_USER_ORDERS_0)
+                @fusion__http(
+                  schema: CRM_USER_ORDERS_0
+                  source: "crm"
+                  method: "GET"
+                  route: "/accounts/{$args.accountId}/orders"
+                  selection: "items[{ id }]"
+                  requirements: [{ argument: "accountId", map: "accountId" }]
+                )
             }
             """);
     }
