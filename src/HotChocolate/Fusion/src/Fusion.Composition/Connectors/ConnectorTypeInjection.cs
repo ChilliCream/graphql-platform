@@ -10,6 +10,13 @@ namespace HotChocolate.Fusion.Connectors;
 /// </summary>
 internal static class ConnectorTypeInjection
 {
+    private static readonly string[] s_reservedTypeNames =
+    [
+        WellKnownTypeNames.HttpMethod,
+        WellKnownTypeNames.HttpHeaderInput,
+        WellKnownTypeNames.ConnectorErrorsInput
+    ];
+
     /// <summary>
     /// Adds new instances of the built-in connector enum and input types that the source schema
     /// does not declare itself, and binds new <c>@http</c> and <c>@httpSource</c> definitions to
@@ -71,6 +78,35 @@ internal static class ConnectorTypeInjection
     }
 
     /// <summary>
+    /// Gets the names of the types the source schema declares itself under a name that the
+    /// built-in connector types reserve.
+    /// </summary>
+    /// <param name="schema">
+    /// The parsed source schema.
+    /// </param>
+    /// <returns>
+    /// The reserved names the schema declares, in a stable order.
+    /// </returns>
+    public static IReadOnlyList<string> GetDeclaredReservedTypeNames(MutableSchemaDefinition schema)
+    {
+        ArgumentNullException.ThrowIfNull(schema);
+
+        List<string>? declared = null;
+
+        foreach (var name in s_reservedTypeNames)
+        {
+            if (schema.Types.TryGetType(name, out var type)
+                && !FusionBuiltIns.IsBuiltInConnectorType(type))
+            {
+                declared ??= [];
+                declared.Add(name);
+            }
+        }
+
+        return declared ?? (IReadOnlyList<string>)[];
+    }
+
+    /// <summary>
     /// Removes the built-in connector types from a schema that applies neither <c>@httpSource</c>
     /// nor <c>@http</c>. Types the source schema declares itself are kept.
     /// </summary>
@@ -81,24 +117,25 @@ internal static class ConnectorTypeInjection
     {
         ArgumentNullException.ThrowIfNull(schema);
 
-        if (schema.Directives.ContainsName(WellKnownDirectiveNames.HttpSource))
+        if (ConnectorSchemaDetector.AppliesHttpDirectives(schema))
         {
             return;
         }
 
-        foreach (var type in schema.Types)
-        {
-            if (type is MutableComplexTypeDefinition complexType)
-            {
-                foreach (var field in complexType.Fields)
-                {
-                    if (field.Directives.ContainsName(WellKnownDirectiveNames.Http))
-                    {
-                        return;
-                    }
-                }
-            }
-        }
+        RemoveTypes(schema);
+    }
+
+    /// <summary>
+    /// Removes the built-in connector types from the schema, so they do not take part in
+    /// validation across source schemas. The directive applications that use them stay. Types the
+    /// source schema declares itself are kept.
+    /// </summary>
+    /// <param name="schema">
+    /// The validated source schema.
+    /// </param>
+    public static void RemoveTypes(MutableSchemaDefinition schema)
+    {
+        ArgumentNullException.ThrowIfNull(schema);
 
         var typesToRemove = schema.Types.Where(FusionBuiltIns.IsBuiltInConnectorType).ToArray();
 

@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using HotChocolate.Fusion.ApolloFederation;
 using HotChocolate.Fusion.Comparers;
+using HotChocolate.Fusion.Definitions;
 using HotChocolate.Fusion.Logging;
 using HotChocolate.Fusion.Options;
 using HotChocolate.Types.Mutable;
@@ -102,7 +103,63 @@ public sealed class ConnectorDirectiveTests
     }
 
     [Fact]
-    public void Parse_Should_KeepDeclaredType_When_SchemaDeclaresHttpMethod()
+    public void Parse_Should_KeepDeclaredType_When_SchemaWithoutConnectorsDeclaresHttpMethod()
+    {
+        // arrange
+        var sourceSchemaText = new SourceSchemaText(
+            "Products",
+            // lang=graphql
+            """
+            type Query {
+                a: HttpMethod
+            }
+
+            enum HttpMethod {
+                GET
+                HEAD
+            }
+            """);
+        var compositionLog = new CompositionLog();
+
+        // act
+        var schema = new SourceSchemaParser(sourceSchemaText, compositionLog).Parse().Value;
+
+        // assert
+        Assert.True(compositionLog.IsEmpty);
+        var method = Assert.IsAssignableFrom<MutableEnumTypeDefinition>(schema.Types["HttpMethod"]);
+        Assert.Equal(["GET", "HEAD"], method.Values.AsEnumerable().Select(v => v.Name));
+    }
+
+    [Theory]
+    [InlineData("HttpMethod", "enum HttpMethod { GET }")]
+    [InlineData("HttpHeaderInput", "input HttpHeaderInput { key: String! }")]
+    [InlineData("ConnectorErrorsInput", "type ConnectorErrorsInput { x: String }")]
+    public void Parse_Should_Fail_When_ConnectorSchemaDeclaresReservedTypeName(string name, string declaration)
+    {
+        // arrange
+        var sourceSchemaText = new SourceSchemaText(
+            "Rest",
+            $$"""
+            type Query {
+                a: String @http(route: "/a", selection: "$")
+            }
+
+            {{declaration}}
+            """);
+        var compositionLog = new CompositionLog();
+
+        // act
+        var result = new SourceSchemaParser(sourceSchemaText, compositionLog).Parse();
+
+        // assert
+        Assert.True(result.IsFailure);
+        var entry = Assert.Single(compositionLog);
+        Assert.Equal("CONNECTOR_TYPE_NAME_RESERVED", entry.Code);
+        Assert.Equal($"The type name '{name}' is reserved in schema 'Rest' because it uses connectors.", entry.Message);
+    }
+
+    [Fact]
+    public void Parse_Should_Fail_When_ConnectorSchemaDeclaresHttpMethod()
     {
         // arrange
         var sourceSchemaText = new SourceSchemaText(
@@ -121,12 +178,291 @@ public sealed class ConnectorDirectiveTests
         var compositionLog = new CompositionLog();
 
         // act
+        var result = new SourceSchemaParser(sourceSchemaText, compositionLog).Parse();
+
+        // assert
+        Assert.True(result.IsFailure);
+        var entry = Assert.Single(compositionLog);
+        Assert.Equal("CONNECTOR_TYPE_NAME_RESERVED", entry.Code);
+        Assert.Equal(
+            "The type name 'HttpMethod' is reserved in schema 'Rest' because it uses connectors.",
+            entry.Message);
+    }
+
+    [Fact]
+    public void Compose_Should_Succeed_When_OtherSchemaDeclaresHttpMethodEnum()
+    {
+        // arrange
+        SourceSchemaText[] schemas =
+        [
+            new SourceSchemaText(
+                "Rest",
+                // lang=graphql
+                """
+                schema @httpSource(name: "api", baseUrl: "https://example.com") {
+                    query: Query
+                }
+
+                type Query {
+                    a: String @http(route: "/a", method: POST, selection: "$")
+                }
+                """),
+            new SourceSchemaText(
+                "Other",
+                // lang=graphql
+                """
+                type Query {
+                    b: HttpMethod
+                }
+
+                enum HttpMethod {
+                    GET
+                    HEAD
+                }
+                """)
+        ];
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas(schemas);
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Assert.True(log.IsEmpty);
+        var method = Assert.IsAssignableFrom<MutableEnumTypeDefinition>(result.Value.Types["HttpMethod"]);
+        Assert.Equal(["GET", "HEAD"], method.Values.AsEnumerable().Select(v => v.Name));
+    }
+
+    [Fact]
+    public void Compose_Should_Succeed_When_OtherSchemaDeclaresHttpHeaderInputAndConnectorErrorsInput()
+    {
+        // arrange
+        SourceSchemaText[] schemas =
+        [
+            new SourceSchemaText(
+                "Rest",
+                // lang=graphql
+                """
+                schema @httpSource(name: "api", baseUrl: "https://example.com") {
+                    query: Query
+                }
+
+                type Query {
+                    a: String @http(route: "/a", selection: "$")
+                }
+                """),
+            new SourceSchemaText(
+                "Other",
+                // lang=graphql
+                """
+                type Query {
+                    b(h: HttpHeaderInput, e: ConnectorErrorsInput): String
+                }
+
+                input HttpHeaderInput {
+                    key: String!
+                }
+
+                input ConnectorErrorsInput {
+                    code: Int!
+                }
+                """)
+        ];
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas(schemas);
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Assert.True(log.IsEmpty);
+        var header = Assert.IsAssignableFrom<MutableInputObjectTypeDefinition>(result.Value.Types["HttpHeaderInput"]);
+        Assert.Equal(["key"], header.Fields.AsEnumerable().Select(f => f.Name));
+    }
+
+    [Fact]
+    public void Compose_Should_NotKeepConnectorTypes_When_UnreferencedDefinitionsAreKept()
+    {
+        // arrange
+        SourceSchemaText[] schemas =
+        [
+            new SourceSchemaText(
+                "Rest",
+                // lang=graphql
+                """
+                schema @httpSource(name: "api", baseUrl: "https://example.com") {
+                    query: Query
+                }
+
+                type Query {
+                    a: String @http(route: "/a", selection: "$")
+                }
+                """),
+            new SourceSchemaText(
+                "Other",
+                // lang=graphql
+                """
+                type Query {
+                    b: HttpMethod
+                }
+
+                enum HttpMethod {
+                    GET
+                    HEAD
+                }
+                """)
+        ];
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas(
+            schemas,
+            o => o.Merger.RemoveUnreferencedDefinitions = false);
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Assert.True(log.IsEmpty);
+        Assert.False(result.Value.Types.ContainsName("HttpHeaderInput"));
+        Assert.False(result.Value.Types.ContainsName("ConnectorErrorsInput"));
+    }
+
+    [Fact]
+    public void Parse_Should_KeepUserMapDirective_When_SignatureDiffers()
+    {
+        // arrange
+        var sourceSchemaText = new SourceSchemaText(
+            "Products",
+            // lang=graphql
+            """
+            directive @map(from: String, to: String) on FIELD_DEFINITION | OBJECT
+
+            type Query {
+                a: String @map(from: "x", to: "y")
+            }
+            """);
+        var compositionLog = new CompositionLog();
+
+        // act
+        var schema = ParseAndPreprocess(sourceSchemaText, compositionLog);
+
+        // assert
+        Assert.True(compositionLog.IsEmpty);
+        Assert.Null(schema.Features.Get<ConnectorKindMetadata>());
+        schema.DirectiveDefinitions["map"].ToString().MatchInlineSnapshot(
+            """
+            directive @map(from: String, to: String) on OBJECT | FIELD_DEFINITION
+            """);
+    }
+
+    [Fact]
+    public void Parse_Should_KeepUserBatchDirective_When_SignatureDiffers()
+    {
+        // arrange
+        var sourceSchemaText = new SourceSchemaText(
+            "Products",
+            // lang=graphql
+            """
+            directive @batch(size: Int!) on FIELD_DEFINITION
+
+            type Query {
+                a: String @batch(size: 10)
+            }
+            """);
+        var compositionLog = new CompositionLog();
+
+        // act
         var schema = new SourceSchemaParser(sourceSchemaText, compositionLog).Parse().Value;
 
         // assert
         Assert.True(compositionLog.IsEmpty);
-        var method = Assert.IsAssignableFrom<MutableEnumTypeDefinition>(schema.Types["HttpMethod"]);
-        Assert.Equal(["GET", "HEAD"], method.Values.AsEnumerable().Select(v => v.Name));
+        schema.DirectiveDefinitions["batch"].ToString().MatchInlineSnapshot(
+            """
+            directive @batch(size: Int!) on FIELD_DEFINITION
+            """);
+    }
+
+    [Fact]
+    public void Parse_Should_TreatIdenticalMapDeclarationAsBuiltIn_When_SchemaDeclaresIt()
+    {
+        // arrange
+        var sourceSchemaText = new SourceSchemaText(
+            "Rest",
+            // lang=graphql
+            """
+            directive @map(selection: String!) on FIELD_DEFINITION
+
+            type Query {
+                a: String @map(selection: "$.a")
+            }
+            """);
+        var compositionLog = new CompositionLog();
+
+        // act
+        var schema = ParseAndPreprocess(sourceSchemaText, compositionLog);
+
+        // assert
+        Assert.True(compositionLog.IsEmpty);
+        Assert.IsType<MapMutableDirectiveDefinition>(schema.DirectiveDefinitions["map"]);
+        Assert.Equal("Http", schema.Features.Get<ConnectorKindMetadata>()?.Kind);
+    }
+
+    [Fact]
+    public void Parse_Should_Fail_When_ConnectorSchemaRedefinesMap()
+    {
+        // arrange
+        var sourceSchemaText = new SourceSchemaText(
+            "Rest",
+            // lang=graphql
+            """
+            directive @map(from: String) on FIELD_DEFINITION
+
+            type Query {
+                a: String @http(route: "/a", selection: "$")
+            }
+            """);
+        var compositionLog = new CompositionLog();
+
+        // act
+        var result = new SourceSchemaParser(sourceSchemaText, compositionLog).Parse();
+
+        // assert
+        Assert.True(result.IsFailure);
+        var entry = Assert.Single(compositionLog);
+        Assert.Equal("CONNECTOR_DIRECTIVE_REDEFINED", entry.Code);
+        Assert.Equal(
+            "Schema 'Rest' uses connectors and declares its own @map directive with a different signature. "
+            + "Rename the directive or remove the declaration.",
+            entry.Message);
+    }
+
+    [Fact]
+    public void Parse_Should_Fail_When_HttpSourceSchemaRedefinesBatchInExtensions()
+    {
+        // arrange
+        var sourceSchemaText = new SourceSchemaText(
+            "Rest",
+            // lang=graphql
+            """
+            schema @httpSource(name: "api", baseUrl: "https://example.com") {
+                query: Query
+            }
+
+            type Query {
+                a: String
+            }
+            """,
+            // lang=graphql
+            "directive @batch(size: Int) on FIELD_DEFINITION");
+        var compositionLog = new CompositionLog();
+
+        // act
+        var result = new SourceSchemaParser(sourceSchemaText, compositionLog).Parse();
+
+        // assert
+        Assert.True(result.IsFailure);
+        var entry = Assert.Single(compositionLog);
+        Assert.Equal("CONNECTOR_DIRECTIVE_REDEFINED", entry.Code);
+        Assert.Equal(
+            "Schema 'Rest' uses connectors and declares its own @batch directive with a different signature. "
+            + "Rename the directive or remove the declaration.",
+            entry.Message);
     }
 
     [Fact]
