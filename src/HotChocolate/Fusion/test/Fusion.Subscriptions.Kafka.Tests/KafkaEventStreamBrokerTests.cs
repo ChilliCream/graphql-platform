@@ -1,4 +1,6 @@
 #pragma warning disable CS0618 // Type or member is obsolete
+using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using System.Threading.Channels;
 using Confluent.Kafka;
@@ -662,9 +664,284 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
         Assert.Equal(["""{"id":"p1-gap"}"""], resumed);
     }
 
+    [Fact]
+    public async Task StartSubscriptionAsync_Should_Throw_When_ClusterIsUnreachable()
+    {
+        // arrange
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var services = CreateUnreachableServices(
+            o =>
+            {
+                o.SeedingQueryTimeout = TimeSpan.FromSeconds(1);
+                o.SeedingDeadline = TimeSpan.FromSeconds(1);
+            });
+        await using var provider = services.BuildServiceProvider();
+        var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
+        await using var broker = factory.Create(null);
+
+        // act
+        var start = broker
+            .StartSubscriptionAsync(
+                EmptySubscriptionFieldContext.Instance,
+                [CreateTopic()],
+                cursor: null,
+                cts.Token)
+            .AsTask();
+
+        // assert
+        var exception = await Assert.ThrowsAsync<TimeoutException>(() => start);
+        Assert.Equal(
+            "The Kafka subscription could not describe its topics within the seeding deadline.",
+            exception.Message);
+    }
+
+    [Fact]
+    public async Task StartSubscriptionAsync_Should_Throw_When_ClusterIsUnreachableForPatternTopics()
+    {
+        // arrange
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var services = CreateUnreachableServices(
+            o =>
+            {
+                o.SeedingQueryTimeout = TimeSpan.FromSeconds(1);
+                o.SeedingDeadline = TimeSpan.FromSeconds(1);
+            });
+        await using var provider = services.BuildServiceProvider();
+        var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
+        await using var broker = factory.Create(null);
+
+        // act
+        var start = broker
+            .StartSubscriptionAsync(
+                EmptySubscriptionFieldContext.Instance,
+                ["^" + CreateTopic() + "-.*"],
+                cursor: null,
+                cts.Token)
+            .AsTask();
+
+        // assert
+        var exception = await Assert.ThrowsAsync<TimeoutException>(() => start);
+        Assert.Equal(
+            "The Kafka subscription could not describe its cluster within the seeding deadline.",
+            exception.Message);
+    }
+
+    [Fact]
+    public async Task StartSubscriptionAsync_Should_Start_When_TopicDoesNotExistYet()
+    {
+        // arrange
+        var topic = CreateTopic();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var assignments = Channel.CreateUnbounded<IReadOnlyList<TopicPartition>>();
+        var services = CreateServices(
+            assignments,
+            AutoOffsetReset.Earliest,
+            o => o.ConfigureConsumer = config =>
+            {
+                config.TopicMetadataRefreshIntervalMs = 200;
+                return config;
+            });
+        await using var provider = services.BuildServiceProvider();
+        var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
+        await using var broker = factory.Create(null);
+        await using var subscription = await broker.StartSubscriptionAsync(
+            EmptySubscriptionFieldContext.Instance,
+            [topic],
+            cursor: null,
+            cts.Token);
+        await using var enumerator = subscription
+            .ReadEventsAsync(cts.Token)
+            .GetAsyncEnumerator(cts.Token);
+        var next = enumerator.MoveNextAsync().AsTask();
+
+        // act
+        await _fixture.CreateTopicAsync(topic, cts.Token);
+        await ProduceAsync(topic, """{"id":1}"""u8.ToArray(), cts.Token);
+
+        // assert
+        Assert.True(await next.WaitAsync(TimeSpan.FromSeconds(30), cts.Token));
+        using var message = enumerator.Current;
+        Assert.Equal("""{"id":1}""", Encoding.UTF8.GetString(message.Body));
+    }
+
+    [Fact]
+    public async Task StartSubscriptionAsync_Should_Start_When_TopicIsPattern()
+    {
+        // arrange
+        var prefix = CreateTopic();
+        var topic = prefix + "-a";
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        await _fixture.CreateTopicAsync(topic, cts.Token);
+        var assignments = Channel.CreateUnbounded<IReadOnlyList<TopicPartition>>();
+        var services = CreateServices(assignments, AutoOffsetReset.Earliest);
+        await using var provider = services.BuildServiceProvider();
+        var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
+        await using var broker = factory.Create(null);
+        await ProduceAsync(topic, """{"id":1}"""u8.ToArray(), cts.Token);
+
+        // act
+        await using var subscription = await broker.StartSubscriptionAsync(
+            EmptySubscriptionFieldContext.Instance,
+            ["^" + prefix + "-.*"],
+            cursor: null,
+            cts.Token);
+        await using var enumerator = subscription
+            .ReadEventsAsync(cts.Token)
+            .GetAsyncEnumerator(cts.Token);
+
+        // assert
+        Assert.True(await enumerator
+            .MoveNextAsync()
+            .AsTask()
+            .WaitAsync(TimeSpan.FromSeconds(30), cts.Token));
+        using var message = enumerator.Current;
+        Assert.Equal("""{"id":1}""", Encoding.UTF8.GetString(message.Body));
+    }
+
+    [Fact]
+    public async Task StartSubscriptionAsync_Should_NotCreateTopic_When_TopicIsMissing()
+    {
+        // arrange
+        var topic = CreateTopic();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var assignments = Channel.CreateUnbounded<IReadOnlyList<TopicPartition>>();
+        var services = CreateServices(assignments);
+        await using var provider = services.BuildServiceProvider();
+        var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
+        await using var broker = factory.Create(null);
+
+        // act
+        await using var subscription = await broker.StartSubscriptionAsync(
+            EmptySubscriptionFieldContext.Instance,
+            [topic],
+            cursor: null,
+            cts.Token);
+
+        // assert
+        using var admin = new AdminClientBuilder(
+            new AdminClientConfig { BootstrapServers = _fixture.BootstrapServers })
+            .Build();
+        var topics = admin
+            .GetMetadata(TimeSpan.FromSeconds(10))
+            .Topics
+            .Select(t => t.Topic)
+            .Where(name => name == topic);
+        Assert.Empty(topics);
+    }
+
+    [Fact]
+    public async Task StartSubscriptionAsync_Should_Throw_When_TokenIsCancelled()
+    {
+        // arrange
+        var assignments = Channel.CreateUnbounded<IReadOnlyList<TopicPartition>>();
+        var services = CreateServices(assignments);
+        await using var provider = services.BuildServiceProvider();
+        var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
+        await using var broker = factory.Create(null);
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+
+        // act
+        var start = broker
+            .StartSubscriptionAsync(
+                EmptySubscriptionFieldContext.Instance,
+                [CreateTopic()],
+                cursor: null,
+                cts.Token)
+            .AsTask();
+
+        // assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => start);
+    }
+
+    [Fact]
+    public async Task StartSubscriptionAsync_Should_Throw_When_TokenIsCancelledDuringStart()
+    {
+        // arrange
+        var services = CreateUnreachableServices();
+        await using var provider = services.BuildServiceProvider();
+        var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
+        await using var broker = factory.Create(null);
+        using var cts = new CancellationTokenSource();
+
+        // act
+        var start = broker
+            .StartSubscriptionAsync(
+                EmptySubscriptionFieldContext.Instance,
+                [CreateTopic()],
+                cursor: null,
+                cts.Token)
+            .AsTask();
+        var pendingWhenCancelled = !start.IsCompleted;
+        await cts.CancelAsync();
+
+        // assert
+        Assert.True(pendingWhenCancelled);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => start);
+    }
+
+    [Fact]
+    public async Task ReadEventsAsync_Should_Throw_When_StartedSubscriptionIsDisposed()
+    {
+        // arrange
+        var topic = CreateTopic();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        await _fixture.CreateTopicAsync(topic, cts.Token);
+        var assignments = Channel.CreateUnbounded<IReadOnlyList<TopicPartition>>();
+        var services = CreateServices(assignments);
+        await using var provider = services.BuildServiceProvider();
+        var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
+        await using var broker = factory.Create(null);
+        var subscription = await broker.StartSubscriptionAsync(
+            EmptySubscriptionFieldContext.Instance,
+            [topic],
+            cursor: null,
+            cts.Token);
+
+        // act
+        await subscription.DisposeAsync();
+
+        // assert
+        await using var enumerator = subscription
+            .ReadEventsAsync(cts.Token)
+            .GetAsyncEnumerator(cts.Token);
+        await Assert.ThrowsAsync<ObjectDisposedException>(
+            () => enumerator.MoveNextAsync().AsTask());
+    }
+
+    [Fact]
+    public async Task ReadEventsAsync_Should_Throw_When_BrokerOfStartedSubscriptionIsDisposed()
+    {
+        // arrange
+        var topic = CreateTopic();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        await _fixture.CreateTopicAsync(topic, cts.Token);
+        var assignments = Channel.CreateUnbounded<IReadOnlyList<TopicPartition>>();
+        var services = CreateServices(assignments);
+        await using var provider = services.BuildServiceProvider();
+        var factory = provider.GetRequiredService<IEventStreamBrokerFactory>();
+        var broker = factory.Create(null);
+        var subscription = await broker.StartSubscriptionAsync(
+            EmptySubscriptionFieldContext.Instance,
+            [topic],
+            cursor: null,
+            cts.Token);
+
+        // act
+        await broker.DisposeAsync();
+
+        // assert
+        await using var enumerator = subscription
+            .ReadEventsAsync(cts.Token)
+            .GetAsyncEnumerator(cts.Token);
+        await Assert.ThrowsAsync<ObjectDisposedException>(
+            () => enumerator.MoveNextAsync().AsTask());
+    }
+
     private ServiceCollection CreateServices(
         Channel<IReadOnlyList<TopicPartition>> assignments,
-        AutoOffsetReset autoOffsetReset = AutoOffsetReset.Latest)
+        AutoOffsetReset autoOffsetReset = AutoOffsetReset.Latest,
+        Action<KafkaEventStreamOptions>? configure = null)
     {
         var services = new ServiceCollection();
         services.AddKafkaEventStreamBroker(
@@ -673,6 +950,30 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
                 o.BootstrapServers = _fixture.BootstrapServers;
                 o.AutoOffsetReset = autoOffsetReset;
                 o.OnPartitionsAssigned = partitions => assignments.Writer.TryWrite(partitions);
+                configure?.Invoke(o);
+            });
+        return services;
+    }
+
+    private static ServiceCollection CreateUnreachableServices(
+        Action<KafkaEventStreamOptions>? configure = null)
+    {
+        var listener = new TcpListener(IPAddress.Loopback, port: 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+
+        var services = new ServiceCollection();
+        services.AddKafkaEventStreamBroker(
+            configure: o =>
+            {
+                o.BootstrapServers = $"127.0.0.1:{port}";
+                o.ConfigureConsumer = config =>
+                {
+                    config.Set("log_level", "0");
+                    return config;
+                };
+                configure?.Invoke(o);
             });
         return services;
     }
