@@ -33,6 +33,7 @@ public static class LogEntryCodes
     public const string ConnectorOverrideFromConnectorSchema = "CONNECTOR_OVERRIDE_FROM_CONNECTOR_SCHEMA";
     public const string ConnectorDirectiveMisplaced = "CONNECTOR_DIRECTIVE_MISPLACED";
     public const string ContextNameInvalid = "CONTEXT_NAME_INVALID";
+    public const string ContextNameReserved = "CONTEXT_NAME_RESERVED";
     public const string ContextOnInterfaceObject = "CONTEXT_ON_INTERFACE_OBJECT";
     public const string CursorArgumentNotString = "CURSOR_ARGUMENT_NOT_STRING";
     public const string CursorArgumentRequiresCursorField = "CURSOR_ARGUMENT_REQUIRES_CURSOR_FIELD";
@@ -135,6 +136,12 @@ public static class LogEntryCodes
     public const string RootMutationUsed = "ROOT_MUTATION_USED";
     public const string RootQueryUsed = "ROOT_QUERY_USED";
     public const string RootSubscriptionUsed = "ROOT_SUBSCRIPTION_USED";
+    public const string RouterContextFieldDeclaredTwice = "ROUTER_CONTEXT_FIELD_DECLARED_TWICE";
+    public const string RouterContextFieldMultipleBindings = "ROUTER_CONTEXT_FIELD_MULTIPLE_BINDINGS";
+    public const string RouterContextFieldUnbound = "ROUTER_CONTEXT_FIELD_UNBOUND";
+    public const string RouterContextInvalidGraphQL = "ROUTER_CONTEXT_INVALID_GRAPHQL";
+    public const string RouterContextPathInvalid = "ROUTER_CONTEXT_PATH_INVALID";
+    public const string RouterContextTypeClash = "ROUTER_CONTEXT_TYPE_CLASH";
     public const string SourceSchemaDevUrlMissing = "SOURCE_SCHEMA_DEV_URL_MISSING";
     public const string SourceSchemaUrlVariableUnresolved = "SOURCE_SCHEMA_URL_VARIABLE_UNRESOLVED";
     public const string SpecifiedByUrlMismatch = "SPECIFIED_BY_URL_MISMATCH";

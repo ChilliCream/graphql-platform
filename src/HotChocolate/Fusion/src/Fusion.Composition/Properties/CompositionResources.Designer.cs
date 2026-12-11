@@ -159,6 +159,78 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The name of the environment variable..
+        /// </summary>
+        internal static string FromEnvironmentVariableMutableDirectiveDefinition_Argument_Name_Description {
+            get {
+                return ResourceManager.GetString("FromEnvironmentVariableMutableDirectiveDefinition_Argument_Name_Description", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The @fromEnvironmentVariable directive binds a router context field to an environment variable..
+        /// </summary>
+        internal static string FromEnvironmentVariableMutableDirectiveDefinition_Description {
+            get {
+                return ResourceManager.GetString("FromEnvironmentVariableMutableDirectiveDefinition_Description", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The @fromHttpContext directive binds a router context field to the context of the incoming HTTP request..
+        /// </summary>
+        internal static string FromHttpContextMutableDirectiveDefinition_Description {
+            get {
+                return ResourceManager.GetString("FromHttpContextMutableDirectiveDefinition_Description", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The path of the router context value, starting with &apos;$&apos;..
+        /// </summary>
+        internal static string FromRouterContextMutableDirectiveDefinition_Argument_Path_Description {
+            get {
+                return ResourceManager.GetString("FromRouterContextMutableDirectiveDefinition_Argument_Path_Description", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The @fromRouterContext directive binds a router context field to another value of the router context..
+        /// </summary>
+        internal static string FromRouterContextMutableDirectiveDefinition_Description {
+            get {
+                return ResourceManager.GetString("FromRouterContextMutableDirectiveDefinition_Description", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The path of the settings value, starting with &apos;$&apos;..
+        /// </summary>
+        internal static string FromSettingsMutableDirectiveDefinition_Argument_Path_Description {
+            get {
+                return ResourceManager.GetString("FromSettingsMutableDirectiveDefinition_Argument_Path_Description", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The @fromSettings directive binds a router context field to a value of the settings..
+        /// </summary>
+        internal static string FromSettingsMutableDirectiveDefinition_Description {
+            get {
+                return ResourceManager.GetString("FromSettingsMutableDirectiveDefinition_Description", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The @routerContext directive marks an input object type as part of the router context..
+        /// </summary>
+        internal static string RouterContextMutableDirectiveDefinition_Description {
+            get {
+                return ResourceManager.GetString("RouterContextMutableDirectiveDefinition_Description", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The @cost directive must have a &apos;weight&apos; argument of type String..
         /// </summary>
         internal static string CostDirective_WeightArgument_Invalid {
@@ -200,6 +272,15 @@ namespace HotChocolate.Fusion.Properties {
         internal static string ErrorHelper_PreMergeValidationFailed {
             get {
                 return ResourceManager.GetString("ErrorHelper_PreMergeValidationFailed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Router context composition failed..
+        /// </summary>
+        internal static string ErrorHelper_RouterContextCompositionFailed {
+            get {
+                return ResourceManager.GetString("ErrorHelper_RouterContextCompositionFailed", resourceCulture);
             }
         }
 
@@ -1129,6 +1210,15 @@ namespace HotChocolate.Fusion.Properties {
         internal static string LogEntryHelper_ContextNameInvalid {
             get {
                 return ResourceManager.GetString("LogEntryHelper_ContextNameInvalid", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The @context directive on type &apos;{0}&apos; in schema &apos;{1}&apos; has the reserved name &apos;{2}&apos;. The names &apos;args&apos;, &apos;context&apos; and &apos;response&apos; are reserved..
+        /// </summary>
+        internal static string LogEntryHelper_ContextNameReserved {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ContextNameReserved", resourceCulture);
             }
         }
 
@@ -2578,6 +2668,60 @@ namespace HotChocolate.Fusion.Properties {
         internal static string TypeDefinitionExtensions_TheSpecifiedTypeIsNotAnAbstractType {
             get {
                 return ResourceManager.GetString("TypeDefinitionExtensions_TheSpecifiedTypeIsNotAnAbstractType", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The router context field &apos;{0}&apos; is declared by &apos;{1}&apos; and &apos;{2}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_RouterContextFieldDeclaredTwice {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_RouterContextFieldDeclaredTwice", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The router context field &apos;{0}&apos; has more than one binding directive ({1}). A field can have at most one binding directive..
+        /// </summary>
+        internal static string LogEntryHelper_RouterContextFieldMultipleBindings {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_RouterContextFieldMultipleBindings", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The router context field &apos;{0}&apos; has no binding directive. Only a field of a nested @routerContext type can omit it..
+        /// </summary>
+        internal static string LogEntryHelper_RouterContextFieldUnbound {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_RouterContextFieldUnbound", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The router context definitions contain invalid GraphQL: {0}.
+        /// </summary>
+        internal static string LogEntryHelper_RouterContextInvalidGraphQL {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_RouterContextInvalidGraphQL", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The path &apos;{0}&apos; of the @{1} directive on the router context field &apos;{2}&apos; is invalid. A path is &apos;$&apos; optionally followed by &apos;.name&apos; segments, where a segment can be quoted with single or double quotes, and must not contain functions, wildcards or indexes..
+        /// </summary>
+        internal static string LogEntryHelper_RouterContextPathInvalid {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_RouterContextPathInvalid", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The type &apos;{0}&apos; is used by the router context and by the composite schema..
+        /// </summary>
+        internal static string LogEntryHelper_RouterContextTypeClash {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_RouterContextTypeClash", resourceCulture);
             }
         }
     }

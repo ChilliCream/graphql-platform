@@ -24,4 +24,10 @@ public sealed class SchemaComposerOptions
     /// Configuration options for validating the satisfiability of the composed schema.
     /// </summary>
     public SatisfiabilityOptions Satisfiability { get; init; } = new();
+
+    /// <summary>
+    /// The SDL of the router context definitions of the gateway, or <c>null</c> when the gateway
+    /// defines none.
+    /// </summary>
+    public string? RouterContextSourceText { get; init; }
 }
