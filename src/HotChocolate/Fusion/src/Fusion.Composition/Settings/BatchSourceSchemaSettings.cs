@@ -5,7 +5,8 @@ namespace HotChocolate.Fusion;
 /// <summary>
 /// Describes the batch form of a source schema settings file. A batch file holds named entries,
 /// each shaped like a single source schema settings file, next to the shared top-level
-/// <c>extensions</c> and <c>environments</c>.
+/// <c>extensions</c> and <c>environments</c> and the schema-level options of the source schema
+/// the file belongs to.
 /// </summary>
 internal static class BatchSourceSchemaSettings
 {
@@ -14,6 +15,10 @@ internal static class BatchSourceSchemaSettings
     public const string NamePropertyName = "name";
     public const string TransportsPropertyName = "transports";
     public const string ConfigPropertyName = "config";
+    public const string VersionPropertyName = "version";
+    public const string ParserPropertyName = "parser";
+    public const string PreprocessorPropertyName = "preprocessor";
+    public const string SatisfiabilityPropertyName = "satisfiability";
 
     /// <summary>
     /// Determines whether the settings document is a batch. A document with a top-level string
@@ -53,6 +58,16 @@ internal static class BatchSourceSchemaSettings
         => propertyName is ExtensionsPropertyName or EnvironmentsPropertyName;
 
     /// <summary>
+    /// Determines whether the name is a composition option of the source schema the batch file
+    /// belongs to instead of the name of an entry.
+    /// </summary>
+    public static bool IsSchemaLevelOption(string name)
+        => name is VersionPropertyName
+            or ParserPropertyName
+            or PreprocessorPropertyName
+            or SatisfiabilityPropertyName;
+
+    /// <summary>
     /// Determines whether the name cannot be used as the name of a batch entry.
     /// </summary>
     public static bool IsReservedName(string name)
@@ -60,5 +75,6 @@ internal static class BatchSourceSchemaSettings
             or EnvironmentsPropertyName
             or NamePropertyName
             or TransportsPropertyName
-            or ConfigPropertyName;
+            or ConfigPropertyName
+            || IsSchemaLevelOption(name);
 }

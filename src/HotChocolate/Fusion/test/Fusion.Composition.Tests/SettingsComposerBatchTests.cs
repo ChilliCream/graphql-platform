@@ -434,6 +434,115 @@ public sealed class SettingsComposerBatchTests
         Assert.True(log.IsEmpty);
     }
 
+    [Fact]
+    public void TryRead_BatchSettings_Should_ReturnSchemaLevelOptions()
+    {
+        // arrange
+        using var settings = JsonDocument.Parse(
+            """
+            {
+              "version": "1.0.0",
+              "parser": { "enableSchemaValidation": false },
+              "preprocessor": { "inferShareable": true },
+              "satisfiability": {
+                "ignoredNonAccessibleFields": { "Query.items": ["Query.items.id"] }
+              },
+              "crm": {
+                "transports": { "http": { "url": "https://crm.example.com/api" } }
+              }
+            }
+            """);
+        var log = new CompositionLog();
+
+        // act
+        var success = SourceSchemaSettingsReader.TryRead("crm", settings, log, out var result);
+
+        // assert
+        Assert.True(success);
+        Assert.Equal("crm", result.Settings.Name);
+        Assert.Equal(new Version(1, 0, 0), result.Options.Version);
+        Assert.False(result.Options.Parser.EnableSchemaValidation);
+        Assert.True(result.Options.Preprocessor.InferShareable);
+        Assert.Equal(
+            ["Query.items.id"],
+            Assert.Contains("Query.items", result.Settings.Satisfiability!.IgnoredNonAccessibleFields!));
+    }
+
+    [Fact]
+    public void Compose_BatchSettings_Should_NotTreatVersionAsEntry()
+    {
+        // arrange
+        var settings = Parse(
+            """
+            {
+              "version": "1.0.0",
+              "parser": { "enableSchemaValidation": false },
+              "preprocessor": { "inferShareable": true },
+              "satisfiability": {
+                "ignoredNonAccessibleFields": { "Query.items": ["Query.items.id"] }
+              },
+              "crm": {
+                "transports": { "http": { "url": "https://crm.example.com/api" } }
+              }
+            }
+            """);
+
+        // act
+        var result = Compose([settings], new CompositionLog());
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "sourceSchemas": {
+                "crm": {
+                  "transports": {
+                    "http": {
+                      "url": "https://crm.example.com/api"
+                    }
+                  }
+                }
+              }
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData("version", "\"1.0.0\"")]
+    [InlineData("parser", "{}")]
+    [InlineData("preprocessor", "{}")]
+    [InlineData("satisfiability", "{}")]
+    public void Compose_BatchSettings_Should_Throw_When_EntryDefinesSchemaLevelOption(
+        string name,
+        string value)
+    {
+        // arrange
+        var settings = Parse($$"""{ "crm": { "{{name}}": {{value}} } }""");
+
+        // act
+        void Act() => Compose([settings], new CompositionLog());
+
+        // assert
+        var exception = Assert.Throws<InvalidOperationException>(Act);
+        Assert.Equal(
+            $"'{name}' is a schema-level option and cannot be set in the settings entry 'crm'.",
+            exception.Message);
+    }
+
+    [Fact]
+    public void Compose_Should_ReportMissingName_When_DocumentHasOnlyReservedProperties()
+    {
+        // arrange
+        var settings = Parse("""{ "version": "1.0.0", "parser": {} }""");
+
+        // act
+        void Act() => Compose([settings], new CompositionLog());
+
+        // assert
+        var exception = Assert.Throws<InvalidOperationException>(Act);
+        Assert.Equal("Source schema missing required 'name' property", exception.Message);
+    }
+
     private static string Compose(
         JsonElement[] sourceSchemaSettings,
         CompositionLog compositionLog,
