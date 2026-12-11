@@ -20,6 +20,17 @@ internal sealed class PlanContextGraph
         _rootContext = rootContext;
     }
 
+    public PlanContextGraph Fork()
+    {
+        var fork = new PlanContextGraph(_rootContext);
+        foreach (var (descriptor, context) in _enclosingContextByDescriptor)
+        {
+            fork._enclosingContextByDescriptor.Add(descriptor, context);
+        }
+
+        return fork;
+    }
+
     /// <summary>
     /// Creates a new <see cref="PlanContextGraph"/> seeded with the root plan
     /// scope.

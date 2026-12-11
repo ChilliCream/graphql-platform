@@ -320,6 +320,7 @@ public sealed partial class OperationPlanner
                         id,
                         node,
                         subscriptionField,
+                        policyContext,
                         budget,
                         cancellationToken);
 
@@ -355,7 +356,9 @@ public sealed partial class OperationPlanner
                     }
 
                     // Now that we have seeded the possible plans we can start planning.
-                    var plan = Plan(id, possiblePlans, budget, allowEntityReuseSplitting: deferSplit is null, cancellationToken);
+                    var plan = Plan(
+                        id, possiblePlans, budget, deferSplit is null, policyContext,
+                        scoreDeferredCandidate: null, cancellationToken);
 
                     if (!plan.HasValue)
                     {
@@ -395,8 +398,15 @@ public sealed partial class OperationPlanner
                     deferSplit.Value,
                     deferContextGraph,
                     reservedRequirementIds,
+                    policyContext,
                     budget,
+                    out var deferredCost,
                     cancellationToken);
+
+                if (_options.CostKeptSteps)
+                {
+                    searchCost = searchCost with { PathCost = searchCost.PathCost + deferredCost };
+                }
 
                 // Any parent-scope transformations applied while routing
                 // defer requirements flow back into the root step list and
@@ -574,6 +584,8 @@ public sealed partial class OperationPlanner
         PlanQueue possiblePlans,
         PlanningBudget budget,
         bool allowEntityReuseSplitting,
+        PolicyPlanContext? policyContext,
+        Func<PlanNode, PlanSearchCost?>? scoreDeferredCandidate,
         CancellationToken cancellationToken)
     {
         var eventSource = PlannerEventSource.Log;
@@ -599,9 +611,13 @@ public sealed partial class OperationPlanner
             bestCompletePlan = null;
         }
 
-        var bestCompletePlanCost = bestCompletePlan is null
-            ? new PlanSearchCost(double.PositiveInfinity, s_emptyStepDepths)
-            : GetCompleteCost(bestCompletePlan);
+        var greedyCost = bestCompletePlan is null ? null : GetCompleteCost(bestCompletePlan);
+        if (greedyCost is null)
+        {
+            bestCompletePlan = null;
+        }
+
+        var bestCompletePlanCost = greedyCost ?? new PlanSearchCost(double.PositiveInfinity, s_emptyStepDepths);
         var bestSurvivingStepCount = -1;
 
         while (possiblePlans.TryDequeue(out var current, out _))
@@ -632,7 +648,9 @@ public sealed partial class OperationPlanner
 
             // Skip plans whose best-case cost exceeds the best complete plan.
             // Plans of equal cost continue to the tie-break.
-            if ((!_options.CostKeptSteps || !backlog.IsEmpty)
+            // Deferred candidates can change the enclosing cost, so this bound cannot price them.
+            if (scoreDeferredCandidate is null
+                && (!_options.CostKeptSteps || !backlog.IsEmpty)
                 && current.BestCaseCost > bestCompletePlanCost.PathCost)
             {
                 continue;
@@ -648,7 +666,10 @@ public sealed partial class OperationPlanner
 
                 // We found a complete plan. Keep it if it is cheaper than the current best plan.
                 // If cost is the same, use a deterministic tie-break so results stay stable.
-                var completeCost = GetCompleteCost(current);
+                if (GetCompleteCost(current) is not { } completeCost)
+                {
+                    continue;
+                }
 
                 if (completeCost.PathCost < bestCompletePlanCost.PathCost
                     || (completeCost.PathCost.Equals(bestCompletePlanCost.PathCost)
@@ -731,10 +752,14 @@ public sealed partial class OperationPlanner
             bestCompletePlan.OperationStepCount,
             bestCompletePlanCost);
 
-        PlanSearchCost GetCompleteCost(PlanNode node)
-            => _options.CostKeptSteps
-                ? CostSurvivingOperationSteps(node, allowEntityReuseSplitting, cancellationToken)
-                : new PlanSearchCost(node.PathCost, node.OperationStepDepths);
+        PlanSearchCost? GetCompleteCost(PlanNode node)
+            => scoreDeferredCandidate is not null
+                ? scoreDeferredCandidate(node)
+                : _options.CostKeptSteps
+                    ? CostSurvivingOperationSteps(
+                        node.Steps, node.OperationDefinition, node.InternalOperationDefinition,
+                        policyContext?.CreatePreview(), allowEntityReuseSplitting, isDeferredScope: false, cancellationToken)
+                    : new PlanSearchCost(node.PathCost, node.OperationStepDepths);
 
         static string FormatWorkItemName(WorkItem workItem)
             => workItem switch
@@ -998,6 +1023,7 @@ public sealed partial class OperationPlanner
         string operationId,
         PlanNode seed,
         SubscriptionField subscriptionField,
+        PolicyPlanContext? policyContext,
         PlanningBudget budget,
         CancellationToken cancellationToken)
     {
@@ -1010,7 +1036,9 @@ public sealed partial class OperationPlanner
                 ResolutionCost = 0
             });
 
-        var plan = Plan(operationId, possiblePlans, budget, allowEntityReuseSplitting: false, cancellationToken);
+        var plan = Plan(
+            operationId, possiblePlans, budget, allowEntityReuseSplitting: false,
+            policyContext, scoreDeferredCandidate: null, cancellationToken);
 
         if (!plan.HasValue)
         {
@@ -1157,7 +1185,7 @@ public sealed partial class OperationPlanner
         PlanNode current,
         Backlog backlog,
         PlanQueue possiblePlans)
-        => PlanSelections(workItem, current, null, backlog, possiblePlans, depthUpdates: null);
+        => PlanSelections(workItem, current, null, backlog, possiblePlans, depthUpdates: null, unresolvedLookupKey: null);
 
     private void PlanLookupSelections(
         OperationWorkItem workItem,
@@ -1204,13 +1232,20 @@ public sealed partial class OperationPlanner
             return;
         }
 
+        if (RepeatsUnresolvedLookupKey(
+            current, lookup, workItem.SelectionSet.Path, workItem.Conditions, workItem.Dependents, unresolvedRequirements))
+        {
+            return;
+        }
+
         PlanSelections(
             workItem,
             current,
             lookup,
             current.Backlog,
             possiblePlans,
-            depthUpdates);
+            depthUpdates,
+            unresolvedRequirements);
     }
 
     private void PlanSelections(
@@ -1219,7 +1254,8 @@ public sealed partial class OperationPlanner
         Lookup? lookup,
         Backlog backlog,
         PlanQueue possiblePlans,
-        List<(int Provider, int Dependent)>? depthUpdates)
+        List<(int Provider, int Dependent)>? depthUpdates,
+        SelectionSetNode? unresolvedLookupKey)
     {
         var stepId = current.Steps.NextId();
         var stepDepth = current.Options.UseDependencyDepth
@@ -1362,6 +1398,7 @@ public sealed partial class OperationPlanner
             Conditions = workItem.Conditions,
             Target = workItem.SelectionSet.Path,
             Source = source,
+            UnresolvedLookupKey = current.Options.CostKeptSteps ? unresolvedLookupKey : null,
             Lookup = lookup
         };
 
@@ -2011,6 +2048,7 @@ public sealed partial class OperationPlanner
                 out var existingStep,
                 out var existingStepIndex);
 
+        SelectionSetNode? unresolvedLookupKey = null;
         var depthUpdates = CreateDependencyDepthUpdates(current);
         if (!mergeWithExistingStep)
         {
@@ -2033,7 +2071,14 @@ public sealed partial class OperationPlanner
                 workItem.SourceSchemaNodePolicy,
                 currentStep,
                 depthUpdates,
-                out _);
+                out unresolvedLookupKey);
+
+            if (RepeatsUnresolvedLookupKey(
+                current, lookup, workItem.Selection.Path, workItem.Conditions, currentStep.Dependents, unresolvedLookupKey))
+            {
+                return;
+            }
+
             backlog = current.Backlog;
 
             if (current.Steps.ById(stepConsumer.StepId) is not OperationPlanStep updatedCurrentStep)
@@ -2349,6 +2394,7 @@ public sealed partial class OperationPlanner
             Conditions = workItem.Conditions,
             Target = workItem.Selection.Path,
             Source = source,
+            UnresolvedLookupKey = current.Options.CostKeptSteps ? unresolvedLookupKey : null,
             Lookup = lookup
         };
 
@@ -2384,6 +2430,43 @@ public sealed partial class OperationPlanner
         };
 
         EnqueueWithDependencyDepths(possiblePlans, next, depthUpdates, step);
+    }
+
+    private static bool RepeatsUnresolvedLookupKey(
+        PlanNode current,
+        Lookup lookup,
+        SelectionPath path,
+        ExecutionNodeCondition[] conditions,
+        ImmutableHashSet<int> dependents,
+        SelectionSetNode? unresolvedKey)
+    {
+        // A lookup that successfully inlined any of its key can advance the chain.
+        if (!current.Options.CostKeptSteps || unresolvedKey is null || dependents.IsEmpty
+            || !SyntaxComparer.BySyntax.Equals(unresolvedKey, lookup.Requirements))
+        {
+            return false;
+        }
+
+        var lookupStepId = current.Steps.NextId();
+        if (current.Steps.Any(step => step is OperationPlanStep provider && provider.Dependents.Contains(lookupStepId)))
+        {
+            return false;
+        }
+
+        foreach (var step in current.Steps)
+        {
+            if (step is OperationPlanStep { UnresolvedLookupKey: { } previousKey } previous
+                && ReferenceEquals(previous.Lookup, lookup)
+                && previous.Target.Equals(path)
+                && ConditionsEqual(previous.Conditions, conditions)
+                && SyntaxComparer.BySyntax.Equals(previousKey, unresolvedKey)
+                && IsOrDependsOnAny(previous, dependents, current.Steps))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool TryFindMergeableRequirementLookupStep(

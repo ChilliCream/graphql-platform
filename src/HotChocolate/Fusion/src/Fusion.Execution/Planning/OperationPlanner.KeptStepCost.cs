@@ -1,24 +1,47 @@
 using System.Collections.Immutable;
 using HotChocolate.Fusion.Execution.Nodes;
+using HotChocolate.Language;
+using HotChocolate.Language.Visitors;
+using Microsoft.Extensions.ObjectPool;
 
 namespace HotChocolate.Fusion.Planning;
 
 public sealed partial class OperationPlanner
 {
+    private static readonly DefaultObjectPool<OrderedDictionary<string, List<FieldSelectionNode>>>
+        s_previewFieldMaps = new(new FieldMapPooledObjectPolicy());
+
     private PlanSearchCost CostSurvivingOperationSteps(
-        PlanNode node,
+        ImmutableList<PlanStep> planSteps,
+        OperationDefinitionNode operation,
+        OperationDefinitionNode internalOperation,
+        PolicyPlanContext? policyContext,
         bool allowEntityReuseSplitting,
+        bool isDeferredScope,
         CancellationToken cancellationToken)
     {
-        var operation = node.OperationDefinition;
-        // Use the same empty/key-only removal and lookup merging as the execution tree.
-        var steps = TransformPlanSteps(node.Steps, operation, marker: null);
+        PolicyMarker? marker = null;
+        if (policyContext is not null)
+        {
+            var compiler = new OperationCompiler(
+                _schema, s_previewFieldMaps, _operationCompiler.MaxAllowedIncludeConditions,
+                _operationCompiler.MaxAllowedDeferConditions)
+            {
+                MaxElementId = _operationCompiler.MaxElementId
+            };
+            var compiled = compiler.Compile(
+                "preview", "preview", "preview",
+                AddTypeNameToAbstractSelections(internalOperation, _schema.GetOperationType(internalOperation.Operation)));
+            marker = PolicyMarker.TryCreate(_schema, policyContext, compiled);
+        }
+
+        var steps = TransformPlanSteps(planSteps, operation, marker);
         var graph = BuildExecutionGraph(
             steps,
-            operation.Operation,
-            operation.VariableDefinitions.Count > 0,
+            isDeferredScope ? OperationType.Query : operation.Operation,
+            operation.VariableDefinitions.Count > 0 || marker is { HasVariables: true },
             allowEntityReuseSplitting,
-            node.Steps.NextId(),
+            planSteps.NextId(),
             cancellationToken);
 
         foreach (var executionNode in graph.ExecutionNodes.Values)

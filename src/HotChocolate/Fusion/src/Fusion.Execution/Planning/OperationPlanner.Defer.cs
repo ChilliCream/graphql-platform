@@ -22,9 +22,12 @@ public sealed partial class OperationPlanner
         DeferSplitResult splitResult,
         PlanContextGraph contextGraph,
         FrozenSet<uint> reservedRequirementIds,
+        PolicyPlanContext? policyContext,
         PlanningBudget budget,
+        out double deferredCost,
         CancellationToken cancellationToken)
     {
+        deferredCost = 0;
         if (splitResult.IncrementalPlanDescriptors.IsEmpty)
         {
             return [];
@@ -51,55 +54,22 @@ public sealed partial class OperationPlanner
 
             var descriptor = splitResult.IncrementalPlanDescriptors[i];
 
-            var parentContext = contextGraph.GetParentContext(descriptor);
+            var allowAbsorption = !descriptorsWithChildren.Contains(descriptor);
             var incrementalPlanResult = PlanIncrementalPlan(
                 id,
                 descriptor,
                 i,
                 reservedRequirementIds,
+                contextGraph,
+                allowAbsorption,
+                policyContext,
                 budget,
                 cancellationToken);
 
-            var rewrittenIncrementalPlan = ApplyDeferRequirementsToParent(
-                descriptor,
-                incrementalPlanResult.Steps,
-                parentContext,
-                contextGraph);
-
-            // A mutation-typed step surviving ApplyDeferRequirementsToParent carries real
-            // deferred output of its own, meaning the only way to have produced it was to
-            // invoke the mutation's root field a second time inside this incremental plan.
-            if (descriptor.Operation.Operation != OperationType.Query)
-            {
-                foreach (var step in rewrittenIncrementalPlan)
-                {
-                    if (step is OperationPlanStep { Definition.Operation: OperationType.Mutation })
-                    {
-                        var anchorTypeName = TryLocateIncrementalPlanAnchor(
-                            descriptor.Operation,
-                            descriptor.Path,
-                            out _,
-                            out var anchorType)
-                                ? anchorType.Name
-                                : _schema.GetOperationType(descriptor.Operation.Operation).Name;
-
-                        throw new DeferredMutationLookupRequiredException(descriptor.Path, anchorTypeName);
-                    }
-                }
-            }
-
-            // When every field this descriptor would deliver incrementally is already
-            // available from the enclosing scope (the anchor's own key fields, or a field
-            // already fetched there as a requirement for an unrelated reason), the spec
-            // allows serving it in the initial payload instead: the fields are made
-            // visible on the enclosing step and no incremental plan is produced for this
-            // descriptor. Restricted to leaf descriptors; see descriptorsWithChildren.
-            if (!descriptorsWithChildren.Contains(descriptor)
-                && TryAbsorbFullyRedundantDefer(
-                    descriptor,
-                    rewrittenIncrementalPlan,
-                    contextGraph.GetParentContext(descriptor),
-                    contextGraph))
+            deferredCost += incrementalPlanResult.KeptCostDelta;
+            var rewrittenIncrementalPlan = RouteIncrementalCandidate(
+                descriptor, incrementalPlanResult.Steps, contextGraph, allowAbsorption);
+            if (rewrittenIncrementalPlan is null)
             {
                 continue;
             }
@@ -115,6 +85,59 @@ public sealed partial class OperationPlanner
         }
 
         return routingStates.ToImmutable();
+    }
+
+    private ImmutableList<PlanStep>? RouteIncrementalCandidate(
+        IncrementalPlanDescriptor descriptor,
+        ImmutableList<PlanStep> steps,
+        PlanContextGraph contextGraph,
+        bool allowAbsorption)
+    {
+        var rewrittenIncrementalPlan = ApplyDeferRequirementsToParent(
+            descriptor,
+            steps,
+            contextGraph.GetParentContext(descriptor),
+            contextGraph);
+
+        // A mutation-typed step surviving ApplyDeferRequirementsToParent carries real
+        // deferred output of its own, meaning the only way to have produced it was to
+        // invoke the mutation's root field a second time inside this incremental plan.
+        if (descriptor.Operation.Operation != OperationType.Query)
+        {
+            foreach (var step in rewrittenIncrementalPlan)
+            {
+                if (step is OperationPlanStep { Definition.Operation: OperationType.Mutation })
+                {
+                    var anchorTypeName = TryLocateIncrementalPlanAnchor(
+                        descriptor.Operation,
+                        descriptor.Path,
+                        out _,
+                        out var anchorType)
+                            ? anchorType.Name
+                            : _schema.GetOperationType(descriptor.Operation.Operation).Name;
+
+                    throw new DeferredMutationLookupRequiredException(descriptor.Path, anchorTypeName);
+                }
+            }
+        }
+
+        // When every field this descriptor would deliver incrementally is already
+        // available from the enclosing scope (the anchor's own key fields, or a field
+        // already fetched there as a requirement for an unrelated reason), the spec
+        // allows serving it in the initial payload instead: the fields are made
+        // visible on the enclosing step and no incremental plan is produced for this
+        // descriptor. Restricted to leaf descriptors; see descriptorsWithChildren.
+        if (allowAbsorption
+            && TryAbsorbFullyRedundantDefer(
+                descriptor,
+                rewrittenIncrementalPlan,
+                contextGraph.GetParentContext(descriptor),
+                contextGraph))
+        {
+            return null;
+        }
+
+        return rewrittenIncrementalPlan;
     }
 
     /// <summary>
@@ -204,6 +227,9 @@ public sealed partial class OperationPlanner
         IncrementalPlanDescriptor descriptor,
         int incrementalPlanId,
         FrozenSet<uint> reservedRequirementIds,
+        PlanContextGraph contextGraph,
+        bool allowAbsorption,
+        PolicyPlanContext? policyContext,
         PlanningBudget budget,
         CancellationToken cancellationToken)
     {
@@ -243,7 +269,7 @@ public sealed partial class OperationPlanner
             // Nothing to fetch: the deferred operation selects no field that needs a source.
             if (node.Backlog.IsEmpty)
             {
-                return new DeferIncrementalPlanResult([], null);
+                return new DeferIncrementalPlanResult([], null, KeptCostDelta: 0);
             }
 
             foreach (var (schemaName, resolutionCost) in _schema.GetPossibleSchemas(selectionSet))
@@ -308,7 +334,7 @@ public sealed partial class OperationPlanner
                 // Nothing to fetch: the deferred operation selects no field that needs a source.
                 if (node.Backlog.IsEmpty)
                 {
-                    return new DeferIncrementalPlanResult([], null);
+                    return new DeferIncrementalPlanResult([], null, KeptCostDelta: 0);
                 }
 
                 foreach (var (schemaName, resolutionCost) in _schema.GetPossibleSchemas(mutationSelectionSet))
@@ -354,15 +380,23 @@ public sealed partial class OperationPlanner
             possiblePlans.Enqueue(node);
         }
 
+        Exception? routingError = null;
         var plan = Plan(
             operationId + "#defer_" + incrementalPlanId,
             possiblePlans,
             budget,
             allowEntityReuseSplitting: false,
+            policyContext,
+            _options.CostKeptSteps ? ScoreCandidate : null,
             cancellationToken);
 
         if (!plan.HasValue)
         {
+            if (routingError is not null)
+            {
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(routingError);
+            }
+
             if (mutationAnchorType is not null)
             {
                 // The mutation root fetch could not resolve the deferred fields through any
@@ -377,7 +411,62 @@ public sealed partial class OperationPlanner
 
         return new DeferIncrementalPlanResult(
             plan.Value.Steps,
-            plan.Value.InternalOperationDefinition);
+            plan.Value.InternalOperationDefinition,
+            _options.CostKeptSteps ? plan.Value.SearchCost.PathCost : 0);
+
+        PlanSearchCost? ScoreCandidate(PlanNode candidate)
+        {
+            var preview = contextGraph.Fork();
+            var previewDescriptor = new IncrementalPlanDescriptor(
+                descriptor.DeliveryGroupSet, descriptor.Operation, descriptor.Path, descriptor.Parent);
+
+            ImmutableList<PlanStep>? routedSteps;
+            try
+            {
+                routedSteps = RouteIncrementalCandidate(previewDescriptor, candidate.Steps, preview, allowAbsorption);
+            }
+            catch (Exception error) when (error is InvalidOperationException or DeferredMutationLookupRequiredException)
+            {
+                routingError ??= error;
+                return null;
+            }
+
+            var previewPolicies = policyContext?.CreatePreview();
+            var cost = routedSteps is null
+                ? new PlanSearchCost(0, s_emptyStepDepths)
+                : CostSurvivingOperationSteps(
+                    routedSteps, candidate.InternalOperationDefinition, candidate.InternalOperationDefinition,
+                    previewPolicies, allowEntityReuseSplitting: false, isDeferredScope: true, cancellationToken);
+
+            var scope = contextGraph.GetParentContext(descriptor);
+            var updatedScope = preview.GetParentContext(previewDescriptor);
+            var enclosingCostDelta = 0.0;
+            while (true)
+            {
+                if (!ReferenceEquals(scope, updatedScope))
+                {
+                    enclosingCostDelta += CostScope(updatedScope, previewPolicies)
+                        - CostScope(scope, policyContext?.CreatePreview());
+                }
+
+                if (contextGraph.GetEnclosingScope(scope) is not { } enclosingScope)
+                {
+                    break;
+                }
+
+                scope = enclosingScope;
+                updatedScope = preview.GetEnclosingScope(updatedScope)!;
+            }
+
+            return cost with { PathCost = cost.PathCost + enclosingCostDelta };
+        }
+
+        double CostScope(ParentPlanContext scope, PolicyPlanContext? previewPolicies)
+            => CostSurvivingOperationSteps(
+                scope.ParentSteps, scope.ParentInternalOperation, scope.ParentInternalOperation,
+                previewPolicies, allowEntityReuseSplitting: false,
+                isDeferredScope: scope.Kind == ParentScope.EnclosingIncrementalPlan, cancellationToken).PathCost;
+
     }
 
     /// <summary>

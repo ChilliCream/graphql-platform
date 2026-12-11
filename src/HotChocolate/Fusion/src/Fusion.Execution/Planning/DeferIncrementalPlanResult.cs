@@ -13,6 +13,10 @@ namespace HotChocolate.Fusion.Planning;
 /// The <see cref="OperationDefinitionNode"/> for the incremental plan, or
 /// <c>null</c> when planning produced no operation.
 /// </param>
+/// <param name="KeptCostDelta">
+/// The cost of the routed incremental work and its changes to enclosing scopes, or zero when disabled.
+/// </param>
 internal readonly record struct DeferIncrementalPlanResult(
     ImmutableList<PlanStep> Steps,
-    OperationDefinitionNode? InternalOperationDefinition);
+    OperationDefinitionNode? InternalOperationDefinition,
+    double KeptCostDelta);
