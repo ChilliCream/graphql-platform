@@ -102,8 +102,7 @@ public sealed class SourceSchemaPreprocessorTests
 
         // act
         preprocessor.Preprocess();
-        schema.Types.Remove("FieldSelectionMap");
-        schema.Types.Remove("FieldSelectionSet");
+        RemoveBuiltInTypes(schema);
 
         // assert
         Assert.False(schema.DirectiveDefinitions.ContainsName("directive1"));
@@ -327,8 +326,7 @@ public sealed class SourceSchemaPreprocessorTests
         // Trim the Fusion built-in types and directive definitions the parser injects, so the
         // snapshot only shows the user-defined @keep and @tag definitions (and proves @drop is
         // gone). @keep and @tag are user-defined and therefore retained.
-        schema.Types.Remove("FieldSelectionMap");
-        schema.Types.Remove("FieldSelectionSet");
+        RemoveBuiltInTypes(schema);
         foreach (var builtInDirectiveName in FusionBuiltIns.SourceSchemaDirectives.Keys)
         {
             schema.DirectiveDefinitions.Remove(builtInDirectiveName);
@@ -408,8 +406,7 @@ public sealed class SourceSchemaPreprocessorTests
 
         // act
         preprocessor.Preprocess();
-        schema.Types.Remove("FieldSelectionMap");
-        schema.Types.Remove("FieldSelectionSet");
+        RemoveBuiltInTypes(schema);
         schema.DirectiveDefinitions.Clear();
 
         // assert
@@ -527,8 +524,7 @@ public sealed class SourceSchemaPreprocessorTests
 
         // act
         preprocessor.Preprocess();
-        schema.Types.Remove("FieldSelectionMap");
-        schema.Types.Remove("FieldSelectionSet");
+        RemoveBuiltInTypes(schema);
         schema.DirectiveDefinitions.Clear();
 
         // assert
@@ -642,8 +638,7 @@ public sealed class SourceSchemaPreprocessorTests
 
         // act
         preprocessor.Preprocess();
-        schema.Types.Remove("FieldSelectionMap");
-        schema.Types.Remove("FieldSelectionSet");
+        RemoveBuiltInTypes(schema);
         schema.DirectiveDefinitions.Clear();
 
         // assert
@@ -714,8 +709,7 @@ public sealed class SourceSchemaPreprocessorTests
 
         // act
         preprocessor.Preprocess();
-        schema.Types.Remove("FieldSelectionMap");
-        schema.Types.Remove("FieldSelectionSet");
+        RemoveBuiltInTypes(schema);
         schema.DirectiveDefinitions.Clear();
 
         // assert
@@ -776,8 +770,7 @@ public sealed class SourceSchemaPreprocessorTests
 
         // act
         preprocessor.Preprocess();
-        schema.Types.Remove("FieldSelectionMap");
-        schema.Types.Remove("FieldSelectionSet");
+        RemoveBuiltInTypes(schema);
         schema.DirectiveDefinitions.Clear();
 
         // assert
@@ -854,8 +847,7 @@ public sealed class SourceSchemaPreprocessorTests
 
         // act
         preprocessor.Preprocess();
-        schema.Types.Remove("FieldSelectionMap");
-        schema.Types.Remove("FieldSelectionSet");
+        RemoveBuiltInTypes(schema);
         schema.DirectiveDefinitions.Clear();
 
         // assert
@@ -1068,5 +1060,14 @@ public sealed class SourceSchemaPreprocessorTests
         // assert
         Assert.True(result.IsSuccess);
         Assert.All(compositionLog, logEntry => Assert.Equal("A", logEntry.Schema?.Name));
+    }
+
+    private static void RemoveBuiltInTypes(MutableSchemaDefinition schema)
+    {
+        schema.Types.Remove("FieldSelectionMap");
+        schema.Types.Remove("FieldSelectionSet");
+        schema.Types.Remove("HttpMethod");
+        schema.Types.Remove("HttpHeaderInput");
+        schema.Types.Remove("ConnectorErrorsInput");
     }
 }

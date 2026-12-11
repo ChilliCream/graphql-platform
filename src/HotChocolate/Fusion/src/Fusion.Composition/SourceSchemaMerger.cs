@@ -179,8 +179,11 @@ internal sealed partial class SourceSchemaMerger
             // determined. Its contributed fields are projected onto the interface and its
             // implementing types by ProjectInterfaceObjectFields. When every declaration of the name
             // is a stand-in, INTERFACE_OBJECT_NO_INTERFACE has already failed pre-merge.
+            // The built-in connector types are source schema definitions and are never merged.
             var consideredTypes = typeGroupArr
-                .Where(i => !IsInterfaceObjectStandIn(i.Type))
+                .Where(
+                    i => !IsInterfaceObjectStandIn(i.Type)
+                        && !FusionBuiltIns.IsBuiltInConnectorType(i.Type))
                 .ToImmutableArray();
 
             if (consideredTypes.Length == 0)

@@ -1,4 +1,5 @@
 using HotChocolate.Fusion.ApolloFederation;
+using HotChocolate.Fusion.Connectors;
 using HotChocolate.Fusion.Definitions;
 using HotChocolate.Fusion.Errors;
 using HotChocolate.Fusion.Extensions;
@@ -42,6 +43,8 @@ internal sealed class SourceSchemaParser(
         var schema = new MutableSchemaDefinition { Name = sourceSchemaText.Name };
         schema.AddBuiltInFusionTypes();
         schema.AddBuiltInFusionDirectives();
+
+        ConnectorTypeInjection.AddTypes(schema, sourceSchemaText);
 
         // Add canonical definitions for cost directives used without a source definition.
         var requiresInjectedDefinitions = GetRequiredDefinitionInjections(sourceSchemaText);
