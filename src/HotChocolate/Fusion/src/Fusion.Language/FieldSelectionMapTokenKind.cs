@@ -14,6 +14,9 @@ internal enum FieldSelectionMapTokenKind
     /// <summary>:</summary>
     Colon,
 
+    /// <summary>,</summary>
+    Comma,
+
     /// <summary>$</summary>
     Dollar,
 

@@ -1151,6 +1151,8 @@ public sealed class FieldSelectionMapParserTests
     [InlineData("ids->first(a: 1)", "Expected ',' between function arguments.")]
     [InlineData("ids->first(a.b)", "Expected ',' between function arguments.")]
     [InlineData("ids->first(1 2)", "Expected ',' between function arguments.")]
+    [InlineData("ids->first(1", "Expected a `RightParenthesis`-token, but found a `EndOfFile`-token.")]
+    [InlineData("ids->first(1,", "Unexpected token: EndOfFile.")]
     [InlineData("ids->first().", "Expected a `Name`-token, but found a `EndOfFile`-token.")]
     [InlineData("ids->first()->", "Expected a `Name`-token, but found a `EndOfFile`-token.")]
     [InlineData("ids- >first()", "Invalid number, expected a digit but got ` `.")]
@@ -1158,15 +1160,15 @@ public sealed class FieldSelectionMapParserTests
     [InlineData("{ ids->first() }", "Expected a `Name`-token, but found a `Arrow`-token.")]
     [InlineData("a->f($args.x, (a: 1))", "Unexpected token: LeftParenthesis.")]
     [InlineData("a->f($args.x, <T>.y)", "Unexpected token: LeftAngleBracket.")]
-    [InlineData("a->f($args, .x)", "Unexpected token: Period.")]
-    [InlineData("a->f($args.x<T>, .y)", "Unexpected token: Period.")]
-    [InlineData("a->f($args.x., y)", "Unexpected token: Name.")]
-    [InlineData("a->f($args.x->, g())", "Unexpected token: Name.")]
-    [InlineData("a->f($args.x->g, ())", "Unexpected token: LeftParenthesis.")]
-    [InlineData("a->f($, (1))", "Unexpected token: LeftParenthesis.")]
-    [InlineData("a->f($, args.x)", "Unexpected token: Name.")]
-    [InlineData("a->f($args.x<, T>.y)", "Unexpected token: Name.")]
-    [InlineData("a->f($args.x<T,>.y)", "Unexpected token: RightAngleBracket.")]
+    [InlineData("a->f($args, .x)", "Expected a `Period`-token, but found a `Comma`-token.")]
+    [InlineData("a->f($args.x<T>, .y)", "Expected a `Period`-token, but found a `Comma`-token.")]
+    [InlineData("a->f($args.x., y)", "Expected a `Name`-token, but found a `Comma`-token.")]
+    [InlineData("a->f($args.x->, g())", "Expected a `Name`-token, but found a `Comma`-token.")]
+    [InlineData("a->f($args.x->g, ())", "Expected a `LeftParenthesis`-token, but found a `Comma`-token.")]
+    [InlineData("a->f($, (1))", "Expected a `Name`-token, but found a `Comma`-token.")]
+    [InlineData("a->f($, args.x)", "Expected a `Name`-token, but found a `Comma`-token.")]
+    [InlineData("a->f($args.x<, T>.y)", "Expected a `Name`-token, but found a `Comma`-token.")]
+    [InlineData("a->f($args.x<T,>.y)", "Expected a `RightAngleBracket`-token, but found a `Comma`-token.")]
     public void Parse_FunctionCall_Invalid(string sourceText, string expectedMessage)
     {
         // arrange & act
@@ -1446,8 +1448,8 @@ public sealed class FieldSelectionMapParserTests
     [InlineData("a->f((x) => x)", "Unexpected token: LeftParenthesis.")]
     [InlineData("a->f(=> x)", "Unexpected token: FatArrow.")]
     [InlineData("a->f(x, => x)", "Unexpected token: FatArrow.")]
-    [InlineData("a->f(x =>, x)", "Unexpected token: Name.")]
-    [InlineData("a->f(x => $args, .y)", "Unexpected token: Period.")]
+    [InlineData("a->f(x =>, x)", "Unexpected token: Comma.")]
+    [InlineData("a->f(x => $args, .y)", "Expected a `Period`-token, but found a `Comma`-token.")]
     [InlineData("a->f(x = x)", "Unexpected character `=`.")]
     [InlineData("a->f(x => x.b)->g(x.c)", "Expected ',' between function arguments.")]
     [InlineData("a->f(x => x.b x => x.c)", "Expected ',' between function arguments.")]
@@ -1484,6 +1486,10 @@ public sealed class FieldSelectionMapParserTests
     [InlineData("a->f($args.x->g(1), [b])", "a->f($args.x->g(1), [b])")]
     [InlineData("a->f(x => x.b, [c])", "a->f(x => x.b, [c])")]
     [InlineData("a->f($args.x[b])", "a->f($args.x[b])")]
+    [InlineData("a->f($args.x, y => y.z)", "a->f($args.x, y => y.z)")]
+    [InlineData("a->f(x => x.b(c: 1, d: 2))", "a->f(x => x.b(c: 1, d: 2))")]
+    [InlineData("a->f(x => x.{ b, c })", "a->f(x => x.{ b, c })")]
+    [InlineData("a->f($([1, 2]), 3)", "a->f($([1, 2]), 3)")]
     public void Parse_ExpressionArgument_Valid(string sourceText, string expected)
     {
         // arrange & act
@@ -1735,6 +1741,76 @@ public sealed class FieldSelectionMapParserTests
         Assert.Equal("a", obj.Fields[0].Name.Value);
         Assert.IsType<PathNode>(obj.Fields[0].Value);
         Assert.IsType<IntValueNode>(obj.Fields[1].Value);
+    }
+
+    [Fact]
+    public void Parse_Should_ProduceTwoArguments_When_CommaPrecedesLambda()
+    {
+        // arrange
+        var parser = new FieldSelectionMapParser("a->f($args.x, y => y.z)");
+
+        // act
+        var result = parser.Parse();
+
+        // assert
+        var call = Assert.IsType<FunctionCallNode>(result);
+        Assert.Equal(2, call.Arguments.Length);
+        Assert.IsType<PathNode>(call.Arguments[0]);
+        Assert.IsType<LambdaNode>(call.Arguments[1]);
+    }
+
+    [Theory]
+    [InlineData("a->f(x, (a: 1))", "Unexpected token: LeftParenthesis.")]
+    [InlineData("a->f(x => x.b, (a: 1))", "Unexpected token: LeftParenthesis.")]
+    [InlineData("a->f(x => x.b, <T>.c)", "Unexpected token: LeftAngleBracket.")]
+    [InlineData("a->f($args.x., {a})", "Expected a `Name`-token, but found a `Comma`-token.")]
+    [InlineData("a->f($args.x, .{ b })", "Unexpected token: Period.")]
+    [InlineData("a->f($args.x, ->g())", "Unexpected token: Arrow.")]
+    [InlineData("a->f($args.x->g(), .b)", "Unexpected token: Period.")]
+    [InlineData("a->f($(1), .b)", "Unexpected token: Period.")]
+    public void Parse_Should_ThrowSyntaxException_When_CommaPrecedesArgumentContinuation(
+        string sourceText,
+        string expectedMessage)
+    {
+        // arrange & act
+        void Act() => new FieldSelectionMapParser(sourceText).Parse();
+
+        // assert
+        Assert.Equal(
+            expectedMessage,
+            Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
+    }
+
+    [Theory]
+    [InlineData("a->f(, 1)")]
+    [InlineData("a->f(1,,2)")]
+    [InlineData("a->f(,)")]
+    [InlineData("a->f(1,,)")]
+    public void Parse_Should_ThrowSyntaxException_When_FunctionArgumentIsEmpty(string sourceText)
+    {
+        // arrange & act
+        void Act() => new FieldSelectionMapParser(sourceText).Parse();
+
+        // assert
+        Assert.Equal(
+            "Unexpected token: Comma.",
+            Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
+    }
+
+    [Theory]
+    [InlineData("a->f(1 2)")]
+    [InlineData("a->f($args.x $args.y)")]
+    [InlineData("a->f(x => x.b y => y.c)")]
+    [InlineData("a->f([1] [2])")]
+    public void Parse_Should_ThrowExpectedComma_When_FunctionArgumentsAreNotSeparated(string sourceText)
+    {
+        // arrange & act
+        void Act() => new FieldSelectionMapParser(sourceText).Parse();
+
+        // assert
+        Assert.Equal(
+            "Expected ',' between function arguments.",
+            Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
     [Theory]
