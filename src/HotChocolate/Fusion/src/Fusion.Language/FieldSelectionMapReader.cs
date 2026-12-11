@@ -145,6 +145,19 @@ internal ref struct FieldSelectionMapReader
             return true;
         }
 
+        if (code is CharConstants.QuestionMark
+            && Position + 1 < _length
+            && _sourceText[Position + 1] is CharConstants.QuestionMark)
+        {
+            Start = Position;
+            Position += 2;
+            End = Position;
+            Value = null;
+            TokenKind = TokenKind.QuestionQuestion;
+
+            return true;
+        }
+
         if (code is CharConstants.Minus
             && Position + 1 < _length
             && _sourceText[Position + 1] is CharConstants.RightAngleBracket)
@@ -247,6 +260,13 @@ internal ref struct FieldSelectionMapReader
         if (code.IsLetterOrUnderscore())
         {
             return TokenKind.Name;
+        }
+
+        if (code is CharConstants.QuestionMark
+            && position + 1 < _length
+            && _sourceText[position + 1] is CharConstants.QuestionMark)
+        {
+            return TokenKind.QuestionQuestion;
         }
 
         if (code is CharConstants.Minus

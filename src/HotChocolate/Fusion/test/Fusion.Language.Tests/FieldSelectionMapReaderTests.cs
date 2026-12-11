@@ -806,4 +806,75 @@ public sealed class FieldSelectionMapReaderTests
             "Unexpected character `=`.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
+
+    [Fact]
+    public void Read_Should_ProduceQuestionQuestionToken_When_SourceContainsCoalesce()
+    {
+        // arrange
+        var reader = new FieldSelectionMapReader("a ??b??$(1)");
+        List<FieldSelectionMapTokenKind> kinds = [];
+
+        // act
+        while (reader.Read())
+        {
+            kinds.Add(reader.TokenKind);
+        }
+
+        // assert
+        Assert.Equal(
+            [
+                FieldSelectionMapTokenKind.Name,
+                FieldSelectionMapTokenKind.QuestionQuestion,
+                FieldSelectionMapTokenKind.Name,
+                FieldSelectionMapTokenKind.QuestionQuestion,
+                FieldSelectionMapTokenKind.Dollar,
+                FieldSelectionMapTokenKind.LeftParenthesis,
+                FieldSelectionMapTokenKind.IntValue,
+                FieldSelectionMapTokenKind.RightParenthesis
+            ],
+            kinds);
+    }
+
+    [Theory]
+    [InlineData("a ?? b", true, nameof(FieldSelectionMapTokenKind.QuestionQuestion))]
+    [InlineData("a ?? b", false, nameof(FieldSelectionMapTokenKind.QuestionQuestion))]
+    [InlineData("a , ?? b", true, nameof(FieldSelectionMapTokenKind.QuestionQuestion))]
+    [InlineData("a , ?? b", false, nameof(FieldSelectionMapTokenKind.Comma))]
+    public void GetNextTokenKind_Should_ReturnQuestionQuestion_When_CoalesceFollowsName(
+        string sourceText,
+        bool skipCommas,
+        string expectedTokenKind)
+    {
+        // arrange
+        var reader = new FieldSelectionMapReader(sourceText);
+        reader.Read(); // a
+
+        // act
+        var tokenKind = reader.GetNextTokenKind(skipCommas);
+
+        // assert
+        Assert.Equal(expectedTokenKind, tokenKind.ToString());
+    }
+
+    [Theory]
+    [InlineData("a ? b")]
+    [InlineData("a ?")]
+    [InlineData("a ?!")]
+    public void Read_Should_ThrowSyntaxException_When_QuestionMarkIsNotDoubled(string sourceText)
+    {
+        // arrange & act
+        void Act()
+        {
+            var reader = new FieldSelectionMapReader(sourceText);
+
+            while (reader.Read())
+            {
+            }
+        }
+
+        // assert
+        Assert.Equal(
+            "Unexpected character `?`.",
+            Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
+    }
 }
