@@ -173,7 +173,7 @@ internal static class ConnectorSchemaSplitter
             }
 
             var name = $"{schema.Name}_{occurrence.Type.Name}_{occurrence.Field.Name}_{occurrence.Index}";
-            var sourceText = CreateDocument(document, plan).ToString();
+            var sourceText = CreateDocument(schema, document, plan).ToString();
             var parsingResult = new SourceSchemaParser(new SourceSchemaText(name, sourceText), log).Parse();
 
             if (parsingResult.IsFailure)
@@ -694,7 +694,10 @@ internal static class ConnectorSchemaSplitter
         }
     }
 
-    private static DocumentNode CreateDocument(DocumentNode document, SplitPlan plan)
+    private static DocumentNode CreateDocument(
+        MutableSchemaDefinition schema,
+        DocumentNode document,
+        SplitPlan plan)
     {
         var definitions = new List<IDefinitionNode>();
 
@@ -723,14 +726,18 @@ internal static class ConnectorSchemaSplitter
                     definitions.Add(
                         objectType
                             .WithFields(FilterFields(objectType.Name.Value, objectType.Fields, plan))
-                            .WithInterfaces(FilterNamedTypes(objectType.Interfaces, plan)));
+                            .WithInterfaces(FilterNamedTypes(objectType.Interfaces, plan))
+                            .WithDirectives(
+                                FilterKeys(schema, objectType.Name.Value, objectType.Directives, plan)));
                     break;
 
                 case InterfaceTypeDefinitionNode interfaceType when plan.IsTypeKept(interfaceType.Name.Value):
                     definitions.Add(
                         interfaceType
                             .WithFields(FilterFields(interfaceType.Name.Value, interfaceType.Fields, plan))
-                            .WithInterfaces(FilterNamedTypes(interfaceType.Interfaces, plan)));
+                            .WithInterfaces(FilterNamedTypes(interfaceType.Interfaces, plan))
+                            .WithDirectives(
+                                FilterKeys(schema, interfaceType.Name.Value, interfaceType.Directives, plan)));
                     break;
 
                 case UnionTypeDefinitionNode unionType when plan.IsTypeKept(unionType.Name.Value):
@@ -819,6 +826,97 @@ internal static class ConnectorSchemaSplitter
         }
 
         return keptFields;
+    }
+
+    /// <summary>
+    /// Removes the <c>@key</c> directives whose fields are not all kept on the generated type.
+    /// </summary>
+    private static List<DirectiveNode> FilterKeys(
+        MutableSchemaDefinition schema,
+        string typeName,
+        IReadOnlyList<DirectiveNode> directives,
+        SplitPlan plan)
+    {
+        var keptDirectives = new List<DirectiveNode>(directives.Count);
+
+        foreach (var directive in directives)
+        {
+            if (directive.Name.Value == Key
+                && (directive.Arguments.FirstOrDefault(a => a.Name.Value == ArgumentNames.Fields)?.Value
+                        is not StringValueNode { Value: var fields }
+                    || !IsKeyKept(schema, typeName, fields, plan)))
+            {
+                continue;
+            }
+
+            keptDirectives.Add(directive);
+        }
+
+        return keptDirectives;
+    }
+
+    private static bool IsKeyKept(
+        MutableSchemaDefinition schema,
+        string typeName,
+        string fields,
+        SplitPlan plan)
+    {
+        SelectionSetNode selectionSet;
+
+        try
+        {
+            selectionSet = Utf8GraphQLParser.Syntax.ParseSelectionSet($"{{ {fields} }}");
+        }
+        catch (SyntaxException)
+        {
+            return false;
+        }
+
+        return IsSelectionSetKept(selectionSet, typeName);
+
+        bool IsSelectionSetKept(SelectionSetNode selections, string declaringTypeName)
+        {
+            foreach (var selection in selections.Selections)
+            {
+                switch (selection)
+                {
+                    case FieldNode field:
+                        if (!plan.IsFieldKept(declaringTypeName, field.Name.Value))
+                        {
+                            return false;
+                        }
+
+                        if (field.SelectionSet is not null
+                            && (!schema.Types.TryGetType<MutableComplexTypeDefinition>(
+                                    declaringTypeName,
+                                    out var complexType)
+                                || !complexType.Fields.TryGetField(field.Name.Value, out var fieldDefinition)
+                                || !IsSelectionSetKept(
+                                    field.SelectionSet,
+                                    fieldDefinition.Type.AsTypeDefinition().Name)))
+                        {
+                            return false;
+                        }
+
+                        break;
+
+                    case InlineFragmentNode fragment:
+                        if (!IsSelectionSetKept(
+                            fragment.SelectionSet,
+                            fragment.TypeCondition?.Name.Value ?? declaringTypeName))
+                        {
+                            return false;
+                        }
+
+                        break;
+
+                    default:
+                        return false;
+                }
+            }
+
+            return true;
+        }
     }
 
     private static List<NamedTypeNode> FilterNamedTypes(
