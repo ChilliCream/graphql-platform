@@ -35,6 +35,8 @@ internal readonly struct Backlog(
     /// </summary>
     public WorkItem Peek() => _items.Peek();
 
+    public bool HasSameItems(Backlog other) => ReferenceEquals(_items, other._items);
+
     /// <summary>
     /// Pushes a work item and updates cost tracking.
     /// </summary>
