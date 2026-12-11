@@ -61,7 +61,6 @@ public sealed partial class OperationPlanner
             return introspectionPlan;
         }
 
-        var ctx = new ExecutionPlanBuildContext(nextNodeId);
         var marker = policyContext is null
             ? null
             : PolicyMarker.TryCreate(_schema, policyContext, operation);
@@ -76,23 +75,13 @@ public sealed partial class OperationPlanner
             policyContext.AddRoot(marker);
         }
 
-        IndexDependencies(planSteps, ctx);
-        BuildExecutionNodes(planSteps, ctx, _schema, hasVariables, cancellationToken);
-        var splitForEntityReuse = _options.EnableEntityReuseSplitting
-            && operationDefinition.Operation is OperationType.Query
-            && deliveryGroups.IsDefaultOrEmpty
-            && incrementalPlans.IsDefaultOrEmpty;
-        var serialScopes = operationDefinition.Operation is OperationType.Mutation
-            ? CreateSerialScopes(planSteps, ctx)
-            : null;
-        MergeAndBatchOperations(
-            ctx,
-            _options.EnableRequestGrouping,
-            _options.MergePolicy,
-            splitForEntityReuse,
-            serialScopes,
-            _schema);
-        WireExecutionDependencies(ctx);
+        var ctx = BuildExecutionGraph(
+            planSteps,
+            operationDefinition.Operation,
+            hasVariables,
+            deliveryGroups.IsDefaultOrEmpty && incrementalPlans.IsDefaultOrEmpty,
+            nextNodeId,
+            cancellationToken);
 
         var rootNodes = planSteps
             .Select(t => ResolveRedirectedStepId(t.Id, ctx.RedirectedStepIds))
@@ -134,6 +123,34 @@ public sealed partial class OperationPlanner
         AssignIncrementalPlanAnchors(operationPlan, allNodes, incrementalPlans);
 
         return operationPlan;
+    }
+
+    private ExecutionPlanBuildContext BuildExecutionGraph(
+        ImmutableList<PlanStep> planSteps,
+        OperationType operationType,
+        bool hasVariables,
+        bool allowEntityReuseSplitting,
+        int nextNodeId,
+        CancellationToken cancellationToken)
+    {
+        var ctx = new ExecutionPlanBuildContext(nextNodeId);
+        IndexDependencies(planSteps, ctx);
+        BuildExecutionNodes(planSteps, ctx, _schema, hasVariables, cancellationToken);
+        var splitForEntityReuse = _options.EnableEntityReuseSplitting
+            && operationType is OperationType.Query
+            && allowEntityReuseSplitting;
+        var serialScopes = operationType is OperationType.Mutation
+            ? CreateSerialScopes(planSteps, ctx)
+            : null;
+        MergeAndBatchOperations(
+            ctx,
+            _options.EnableRequestGrouping,
+            _options.MergePolicy,
+            splitForEntityReuse,
+            serialScopes,
+            _schema);
+        WireExecutionDependencies(ctx);
+        return ctx;
     }
 
     /// <summary>

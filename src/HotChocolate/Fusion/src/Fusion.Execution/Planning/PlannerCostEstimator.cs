@@ -255,6 +255,58 @@ internal static class PlannerCostEstimator
             _ => 0
         };
 
+    public static double EstimateKeptStepPruneCost(PlanNode node)
+    {
+        var options = node.Options;
+        if (options.DepthWeight < 0 || options.OperationWeight < 0 || options.ExcessFanoutWeight < 0)
+        {
+            return double.NegativeInfinity;
+        }
+
+        // A root fetch with a data selection cannot become empty or key-only.
+        // The build can merge operations on one schema, but never across schemas.
+        var firstSchema = (string?)null;
+        HashSet<string>? additionalSchemas = null;
+        foreach (var step in node.Steps)
+        {
+            if (step is not OperationPlanStep { Lookup: null, SchemaName: { } schema, Target.IsRoot: true } root
+                || !HasDataField(root.Definition.SelectionSet))
+            {
+                continue;
+            }
+
+            firstSchema ??= schema;
+            if (!string.Equals(schema, firstSchema, StringComparison.Ordinal))
+            {
+                (additionalSchemas ??= new HashSet<string>(StringComparer.Ordinal)).Add(schema);
+            }
+        }
+
+        // Pending lookups and the existing dependency chain may shrink during the build.
+        return firstSchema is null
+            ? 0
+            : options.DepthWeight + (1 + (additionalSchemas?.Count ?? 0)) * options.OperationWeight;
+
+        static bool HasDataField(SelectionSetNode selectionSet)
+        {
+            foreach (var selection in selectionSet.Selections)
+            {
+                if (selection switch
+                    {
+                        FieldNode { SelectionSet: { } nested } => HasDataField(nested),
+                        FieldNode field => field.Name.Value != IntrospectionFieldNames.TypeName,
+                        InlineFragmentNode fragment => HasDataField(fragment.SelectionSet),
+                        _ => false
+                    })
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
     public static double EstimatePruneCost(PlanNode node)
     {
         if (node.Backlog.IsEmpty)
