@@ -32,6 +32,9 @@ using HotChocolate.Utilities;
 using HotChocolate.Validation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+#if !NITRO
+using Microsoft.Extensions.Logging;
+#endif
 using Microsoft.Extensions.ObjectPool;
 using Microsoft.Extensions.Options;
 using static System.Runtime.InteropServices.JsonMarshal;
@@ -215,6 +218,9 @@ internal sealed class FusionRequestExecutorManager
         try
         {
             var schema = CreateSchema(schemaName, configuration.Schema, schemaServices, features);
+#if !NITRO
+            GatewayConfigurationValidator.EnsureExecutable(schema, configuration.Schema);
+#endif
             _ = schemaServices.GetRequiredService<CostSchemaIndex>();
             var pipeline = CreatePipeline(setup, schema, schemaServices, requestOptions);
 
@@ -849,6 +855,14 @@ internal sealed class FusionRequestExecutorManager
                         break;
                     }
 
+#if !NITRO
+                    if (ex is UnsupportedGatewayConfigurationException)
+                    {
+                        _manager._applicationServices
+                            .GetService<ILogger<FusionRequestExecutorManager>>()?
+                            .LogError("{Reason}", ex.Message);
+                    }
+#endif
                     DiagnosticEvents.ExecutorUpdateFailed(Executor.Schema.Name, ex);
                     continue;
                 }
