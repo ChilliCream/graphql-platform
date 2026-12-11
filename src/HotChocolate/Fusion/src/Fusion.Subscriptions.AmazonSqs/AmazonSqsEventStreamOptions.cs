@@ -87,6 +87,13 @@ public sealed class AmazonSqsEventStreamOptions
     public int VisibilityTimeoutSeconds { get; set; } = 30;
 
     /// <summary>
+    /// Gets or sets how long the broker waits for a subscription's queues and SNS subscriptions to
+    /// be deleted when the subscription ends or fails to start.
+    /// <see cref="Timeout.InfiniteTimeSpan"/> waits without a bound.
+    /// </summary>
+    public TimeSpan TeardownTimeout { get; set; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>
     /// Gets or sets the prefix used for per-subscription queue names.
     /// </summary>
     /// <remarks>
@@ -104,7 +111,8 @@ public sealed class AmazonSqsEventStreamOptions
     /// from the SQS receive loop. The default channel buffers five messages and waits when full. It
     /// uses a single reader and multiple writers because multi-topic subscriptions run one pump per
     /// queue. Use <see cref="CreateBoundedMessageChannel"/> for bounded drop modes so dropped
-    /// <see cref="EventMessage"/> instances dispose their pooled buffers.
+    /// <see cref="EventMessage"/> instances dispose their pooled buffers. Messages received
+    /// before the first read count toward the channel's capacity.
     /// </remarks>
     public Func<Channel<EventMessage>> CreateMessageChannel
     {
