@@ -29,7 +29,7 @@ internal static class ConnectorSchemaSplitter
 {
     private const string HttpKind = "Http";
     private const string MapKind = "Map";
-    private const string LookupFieldPrefix = "fusion__lookup_";
+    internal const string LookupFieldPrefix = "fusion__lookup_";
 
     private static readonly SchemaFormatterOptions s_formatterOptions = new()
     {
@@ -67,6 +67,11 @@ internal static class ConnectorSchemaSplitter
         {
             if (schema.Features.Get<ConnectorKindMetadata>()?.Kind != HttpKind)
             {
+                if (!ConnectorBatchLookup.ValidateNotUsed(schema, log))
+                {
+                    hasErrors = true;
+                }
+
                 result.Add(schema);
                 schemaNames[StringUtilities.ToConstantCase(schema.Name)] = schema.Name;
                 continue;
@@ -112,12 +117,14 @@ internal static class ConnectorSchemaSplitter
         var document = SchemaFormatter.FormatAsDocument(schema, s_formatterOptions);
         var groupingFields = GetGroupingFields(schema);
         var groupingTypes = GetGroupingTypes(schema, groupingFields);
+        var invalidBatchFields = ConnectorBatchLookup.Validate(schema, log);
         var generatedSchemas = new List<MutableSchemaDefinition>();
-        var success = true;
+        var success = invalidBatchFields.Count == 0;
 
         foreach (var occurrence in GetConnectorOccurrences(schema))
         {
-            if (groupingFields.Contains(occurrence.Field))
+            if (groupingFields.Contains(occurrence.Field)
+                || invalidBatchFields.Contains(occurrence.Field))
             {
                 continue;
             }
@@ -198,6 +205,15 @@ internal static class ConnectorSchemaSplitter
                     occurrence.Field.Name,
                     occurrence.Index));
             generatedSchema.Features.Set(new ConnectorRequirementMetadata(requirements));
+
+            if (occurrence.Field.Directives.ContainsName(Batch))
+            {
+                generatedSchema.Features.Set(
+                    ConnectorBatchLookup.Rewrite(
+                        generatedSchema,
+                        occurrence.Type.Name,
+                        occurrence.Field.Name));
+            }
 
             generatedSchemas.Add(generatedSchema);
         }
@@ -572,7 +588,7 @@ internal static class ConnectorSchemaSplitter
         return keyFieldNames;
     }
 
-    private static string? GetPlainFieldName(string fieldSelectionMap)
+    internal static string? GetPlainFieldName(string fieldSelectionMap)
     {
         if (TryParseSelectionMap(fieldSelectionMap, out var selectionMap)
             && selectionMap is PathNode

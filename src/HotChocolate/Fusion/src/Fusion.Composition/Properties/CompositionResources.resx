@@ -330,6 +330,21 @@
   <data name="ListSizeDirective_SlicingArgumentsArgument_Invalid" xml:space="preserve">
     <value>The @listSize directive argument 'slicingArguments' must be of type [String].</value>
   </data>
+  <data name="LogEntryHelper_BatchArgumentNotList" xml:space="preserve">
+    <value>The @batch on '{0}.{1}' in schema '{2}' requires exactly one argument of a list type.</value>
+  </data>
+  <data name="LogEntryHelper_BatchLookupMissing" xml:space="preserve">
+    <value>The @batch on '{0}.{1}' in schema '{2}' requires the field to be a @lookup.</value>
+  </data>
+  <data name="LogEntryHelper_BatchMaxSizeInvalid" xml:space="preserve">
+    <value>The @batch maxSize on '{0}.{1}' in schema '{2}' must be greater than zero.</value>
+  </data>
+  <data name="LogEntryHelper_BatchNotInConnectorSchema" xml:space="preserve">
+    <value>The @batch on '{0}.{1}' in schema '{2}' is only supported in connector schemas.</value>
+  </data>
+  <data name="LogEntryHelper_BatchResultNotList" xml:space="preserve">
+    <value>The @batch on '{0}.{1}' in schema '{2}' requires the field to return a list.</value>
+  </data>
   <data name="LogEntryHelper_ConnectorDirectiveRedefined" xml:space="preserve">
     <value>Schema '{0}' uses connectors and declares its own @{1} directive with a different signature. Rename the directive or remove the declaration.</value>
   </data>
