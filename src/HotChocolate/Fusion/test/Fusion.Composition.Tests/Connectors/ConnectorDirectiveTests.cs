@@ -379,6 +379,34 @@ public sealed class ConnectorDirectiveTests
     }
 
     [Fact]
+    public void Parse_Should_KeepUserMapDirective_When_OnlyRepeatableDiffers()
+    {
+        // arrange
+        var sourceSchemaText = new SourceSchemaText(
+            "Rest",
+            // lang=graphql
+            """
+            directive @map(selection: String!) repeatable on FIELD_DEFINITION
+
+            type Query {
+                a: String @map(selection: "$.a")
+            }
+            """);
+        var compositionLog = new CompositionLog();
+
+        // act
+        var schema = ParseAndPreprocess(sourceSchemaText, compositionLog);
+
+        // assert
+        Assert.True(compositionLog.IsEmpty);
+        Assert.Null(schema.Features.Get<ConnectorKindMetadata>());
+        schema.DirectiveDefinitions["map"].ToString().MatchInlineSnapshot(
+            """
+            directive @map(selection: String!) repeatable on FIELD_DEFINITION
+            """);
+    }
+
+    [Fact]
     public void Parse_Should_TreatIdenticalMapDeclarationAsBuiltIn_When_SchemaDeclaresIt()
     {
         // arrange
