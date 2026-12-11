@@ -2090,6 +2090,33 @@ internal static class LogEntryHelper
             .Build();
     }
 
+    public static LogEntry RouterContextNestedRoot(
+        MutableInputObjectTypeDefinition type,
+        MutableInputFieldDefinition field,
+        ISchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(LogEntryHelper_RouterContextNestedRoot, type.Name, schema.Name, field.Coordinate)
+            .SetCode(LogEntryCodes.RouterContextNestedRoot)
+            .SetSeverity(LogSeverity.Error)
+            .SetTypeSystemMember(field)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry RouterContextTypeShared(
+        MutableInputObjectTypeDefinition type,
+        ISchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(LogEntryHelper_RouterContextTypeShared, type.Name, schema.Name)
+            .SetCode(LogEntryCodes.RouterContextTypeShared)
+            .SetSeverity(LogSeverity.Error)
+            .SetTypeSystemMember(type)
+            .SetSchema(schema)
+            .Build();
+    }
+
     public static LogEntry RouterContextPathInvalid(
         string path,
         Directive bindingDirective,

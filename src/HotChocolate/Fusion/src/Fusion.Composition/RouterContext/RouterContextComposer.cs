@@ -1,9 +1,11 @@
 using System.Collections.Immutable;
+using System.Globalization;
 using HotChocolate.Fusion.Errors;
 using HotChocolate.Fusion.Logging;
 using HotChocolate.Fusion.Logging.Contracts;
 using HotChocolate.Fusion.Results;
 using HotChocolate.Language;
+using HotChocolate.Types;
 using HotChocolate.Types.Mutable;
 using HotChocolate.Types.Mutable.Serialization;
 using static HotChocolate.Fusion.Logging.LogEntryHelper;
@@ -54,27 +56,34 @@ internal sealed class RouterContextComposer
             return ErrorHelper.RouterContextCompositionFailed();
         }
 
-        Collect(builtIn, RouterContextOwner.BuiltIn, contributions, remove: false);
+        MutableSchemaDefinition? gateway = null;
 
         if (!string.IsNullOrWhiteSpace(_gatewaySourceText))
         {
-            var gateway = ParseDefinitions("gateway", _gatewaySourceText);
+            gateway = ParseDefinitions("gateway", _gatewaySourceText);
 
             if (gateway is null)
             {
                 return ErrorHelper.RouterContextCompositionFailed();
             }
-
-            Collect(gateway, RouterContextOwner.Gateway, contributions, remove: false);
         }
 
-        foreach (var schema in _sourceSchemas)
+        var sourceSchemas = _sourceSchemas.ToArray();
+        var rootName = GetRootName(sourceSchemas, gateway);
+        Collect(builtIn, RouterContextOwner.BuiltIn, rootName, contributions, remove: false);
+
+        if (gateway is not null)
         {
-            Collect(schema, RouterContextOwner.SourceSchema(schema.Name), contributions, remove: true);
+            Collect(gateway, RouterContextOwner.Gateway, rootName, contributions, remove: false);
         }
 
-        var types = Merge(contributions, out var accepted);
-        ValidateUnboundFields(accepted, types);
+        foreach (var schema in sourceSchemas)
+        {
+            Collect(schema, RouterContextOwner.SourceSchema(schema.Name), rootName, contributions, remove: true);
+        }
+
+        var types = Merge(rootName, contributions, out var accepted);
+        ValidateUnboundFields(accepted);
 
         if (_log.HasErrors)
         {
@@ -89,6 +98,22 @@ internal sealed class RouterContextComposer
         return new RouterContextDefinition(
             [.. types.Values.Select(static t => t.ToType())],
             scalarNames);
+    }
+
+    private static string GetRootName(
+        MutableSchemaDefinition[] sourceSchemas,
+        MutableSchemaDefinition? gateway)
+    {
+        var name = RouterContextBuiltIns.RootName;
+
+        for (var suffix = 1;
+            gateway?.Types.ContainsName(name) == true || sourceSchemas.Any(s => s.Types.ContainsName(name));
+            suffix++)
+        {
+            name = RouterContextBuiltIns.RootName + suffix.ToString(CultureInfo.InvariantCulture);
+        }
+
+        return name;
     }
 
     private MutableSchemaDefinition? ParseDefinitions(string name, string sourceText)
@@ -123,34 +148,135 @@ internal sealed class RouterContextComposer
     private void Collect(
         MutableSchemaDefinition schema,
         RouterContextOwner owner,
+        string rootName,
         List<Contribution> contributions,
         bool remove)
     {
-        var routerContextTypes = schema.Types
+        var roots = schema.Types
             .OfType<MutableInputObjectTypeDefinition>()
-            .Where(static t => IsRouterContextType(t))
+            .Where(static t => t.Directives.ContainsName(DirectiveNames.RouterContext))
             .ToArray();
 
-        foreach (var type in routerContextTypes)
+        if (roots.Length == 0)
         {
+            return;
+        }
+
+        var contextTypes = new HashSet<MutableInputObjectTypeDefinition>(roots);
+        var nestedRoots = new HashSet<MutableInputObjectTypeDefinition>();
+        var pending = new Queue<MutableInputObjectTypeDefinition>(roots);
+
+        while (pending.TryDequeue(out var type))
+        {
+            foreach (var field in type.Fields.AsEnumerable())
+            {
+                if (field.Type.NamedType() is not MutableInputObjectTypeDefinition nested)
+                {
+                    continue;
+                }
+
+                if (nested.Directives.ContainsName(DirectiveNames.RouterContext))
+                {
+                    if (nestedRoots.Add(nested))
+                    {
+                        _log.Write(RouterContextNestedRoot(nested, field, schema));
+                    }
+                }
+                else if (contextTypes.Add(nested))
+                {
+                    pending.Enqueue(nested);
+                }
+            }
+        }
+
+        if (remove)
+        {
+            var sharedTypes = FindSharedTypes(schema, contextTypes);
+
+            foreach (var type in sharedTypes)
+            {
+                _log.Write(RouterContextTypeShared(type, schema));
+            }
+
+            if (sharedTypes.Count > 0)
+            {
+                return;
+            }
+        }
+
+        if (nestedRoots.Count > 0)
+        {
+            return;
+        }
+
+        foreach (var type in schema.Types.OfType<MutableInputObjectTypeDefinition>())
+        {
+            if (!contextTypes.Contains(type))
+            {
+                continue;
+            }
+
+            var typeName = type.Directives.ContainsName(DirectiveNames.RouterContext) ? rootName : type.Name;
+
             foreach (var field in type.Fields.AsEnumerable())
             {
                 if (TryGetBinding(field, owner, schema, out var binding))
                 {
-                    contributions.Add(new Contribution(type.Name, field, binding, owner, schema));
+                    contributions.Add(new Contribution(typeName, field, binding, owner, schema));
                 }
             }
+        }
 
-            if (remove)
+        if (remove)
+        {
+            foreach (var type in contextTypes)
             {
                 schema.Types.Remove(type);
             }
         }
     }
 
-    private static bool IsRouterContextType(MutableInputObjectTypeDefinition type)
-        => type.Name == WellKnownTypeNames.RouterContext
-            || type.Directives.ContainsName(DirectiveNames.RouterContext);
+    private static HashSet<MutableInputObjectTypeDefinition> FindSharedTypes(
+        MutableSchemaDefinition schema,
+        HashSet<MutableInputObjectTypeDefinition> contextTypes)
+    {
+        var sharedTypes = new HashSet<MutableInputObjectTypeDefinition>();
+
+        foreach (var type in schema.Types)
+        {
+            switch (type)
+            {
+                case MutableInputObjectTypeDefinition input when !contextTypes.Contains(input):
+                    CheckFields(input.Fields.AsEnumerable());
+                    break;
+                case MutableComplexTypeDefinition complex:
+                    foreach (var field in complex.Fields.AsEnumerable())
+                    {
+                        CheckFields(field.Arguments.AsEnumerable());
+                    }
+                    break;
+            }
+        }
+
+        foreach (var directive in schema.DirectiveDefinitions)
+        {
+            CheckFields(directive.Arguments.AsEnumerable());
+        }
+
+        return sharedTypes;
+
+        void CheckFields(IEnumerable<MutableInputFieldDefinition> fields)
+        {
+            foreach (var field in fields)
+            {
+                if (field.Type.NamedType() is MutableInputObjectTypeDefinition input
+                    && contextTypes.Contains(input))
+                {
+                    sharedTypes.Add(input);
+                }
+            }
+        }
+    }
 
     private bool TryGetBinding(
         MutableInputFieldDefinition field,
@@ -220,11 +346,15 @@ internal sealed class RouterContextComposer
     }
 
     private Dictionary<string, TypeBuilder> Merge(
+        string rootName,
         List<Contribution> contributions,
         out List<Contribution> accepted)
     {
         accepted = [];
-        var types = new Dictionary<string, TypeBuilder>(StringComparer.Ordinal);
+        var types = new Dictionary<string, TypeBuilder>(StringComparer.Ordinal)
+        {
+            { rootName, new TypeBuilder(rootName) }
+        };
 
         foreach (var contribution in contributions)
         {
@@ -258,15 +388,13 @@ internal sealed class RouterContextComposer
         return types;
     }
 
-    private void ValidateUnboundFields(
-        List<Contribution> contributions,
-        Dictionary<string, TypeBuilder> types)
+    private void ValidateUnboundFields(List<Contribution> contributions)
     {
         foreach (var contribution in contributions)
         {
             if (contribution.Binding is null
                 && contribution.Owner.Kind is not RouterContextOwnerKind.BuiltIn
-                && !types.ContainsKey(contribution.TypeNode.NamedType().Name.Value))
+                && contribution.Field.Type.NamedType() is not MutableInputObjectTypeDefinition)
             {
                 _log.Write(RouterContextFieldUnbound(contribution.Field, contribution.Schema));
             }

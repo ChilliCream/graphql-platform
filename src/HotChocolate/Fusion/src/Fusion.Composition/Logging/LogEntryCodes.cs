@@ -122,6 +122,8 @@ public static class LogEntryCodes
     public const string RouterContextFieldUnbound = "ROUTER_CONTEXT_FIELD_UNBOUND";
     public const string RouterContextInvalidGraphQL = "ROUTER_CONTEXT_INVALID_GRAPHQL";
     public const string RouterContextPathInvalid = "ROUTER_CONTEXT_PATH_INVALID";
+    public const string RouterContextNestedRoot = "ROUTER_CONTEXT_NESTED_ROOT";
+    public const string RouterContextTypeShared = "ROUTER_CONTEXT_TYPE_SHARED";
     public const string SourceSchemaDevUrlMissing = "SOURCE_SCHEMA_DEV_URL_MISSING";
     public const string SourceSchemaUrlVariableUnresolved = "SOURCE_SCHEMA_URL_VARIABLE_UNRESOLVED";
     public const string SpecifiedByUrlMismatch = "SPECIFIED_BY_URL_MISMATCH";
