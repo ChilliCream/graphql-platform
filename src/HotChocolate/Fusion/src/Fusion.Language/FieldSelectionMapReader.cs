@@ -33,6 +33,20 @@ internal ref struct FieldSelectionMapReader
         _maxAllowedTokens = maxAllowedTokens;
     }
 
+    internal FieldSelectionMapReader(
+        ReadOnlySpan<char> sourceText,
+        int maxAllowedTokens,
+        int position,
+        int line,
+        int lineStart)
+        : this(sourceText, maxAllowedTokens)
+    {
+        Position = position;
+        Line = line;
+        LineStart = lineStart;
+        Column = position - lineStart + 1;
+    }
+
     /// <summary>
     /// Gets the kind of the current syntax token.
     /// </summary>
