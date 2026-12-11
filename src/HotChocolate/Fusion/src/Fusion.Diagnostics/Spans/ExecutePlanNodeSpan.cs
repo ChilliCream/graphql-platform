@@ -8,22 +8,38 @@ using static HotChocolate.Diagnostics.SemanticConventions;
 
 namespace HotChocolate.Diagnostics;
 
-internal sealed class ExecutePlanNodeSpan(
+#pragma warning disable RCS1043 // The Nitro build can supply the other part.
+internal sealed partial class ExecutePlanNodeSpan(
     Activity activity,
     OperationPlanContext context,
     ExecutionNode node,
     string? schemaName,
     FusionActivityEnricher enricher) : SpanBase(activity)
+#pragma warning restore RCS1043
 {
-    internal static FrozenDictionary<ExecutionNodeType, string> KindValues { get; } =
-        new Dictionary<ExecutionNodeType, string>
+    internal static FrozenDictionary<ExecutionNodeType, string> KindValues { get; } = CreateKindValues();
+
+    private static FrozenDictionary<ExecutionNodeType, string> CreateKindValues()
+    {
+        var kinds = new Dictionary<ExecutionNodeType, string>
         {
             [ExecutionNodeType.Operation] = GraphQL.Operation.Step.KindValues.Operation,
             [ExecutionNodeType.OperationBatch] = GraphQL.Operation.Step.KindValues.OperationBatch,
             [ExecutionNodeType.EventStream] = GraphQL.Operation.Step.KindValues.EventStream,
             [ExecutionNodeType.Introspection] = GraphQL.Operation.Step.KindValues.Introspection,
             [ExecutionNodeType.Node] = GraphQL.Operation.Step.KindValues.Node
-        }.ToFrozenDictionary();
+        };
+
+#if NITRO
+        AddConnectorStepKinds(kinds);
+#endif
+
+        return kinds.ToFrozenDictionary();
+    }
+
+#if NITRO
+    static partial void AddConnectorStepKinds(Dictionary<ExecutionNodeType, string> kinds);
+#endif
 
     public static ExecutePlanNodeSpan? Start(
         ActivitySource source,

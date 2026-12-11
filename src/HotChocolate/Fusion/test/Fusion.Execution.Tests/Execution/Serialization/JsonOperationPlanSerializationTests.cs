@@ -68,6 +68,26 @@ public class JsonOperationPlanSerializationTests : FusionTestBase
         }
     }
 
+    [Fact]
+    public void Parse_Should_RejectAnUnsupportedNodeType_When_NoHookHandlesIt()
+    {
+        // arrange
+        var compositeSchema = CreateCompositeSchema();
+        var plan = PlanOperation(compositeSchema, "{ productBySlug(slug: \"1\") { id } }");
+        var formattedPlan = new JsonOperationPlanFormatter().Format(plan);
+        var planDocument = JsonNode.Parse(formattedPlan)!;
+        planDocument["nodes"]![0]!["type"] = "Unsupported";
+        var planBytes = Encoding.UTF8.GetBytes(planDocument.ToJsonString());
+        var parser = CreateParser(compositeSchema, TestPolicyResolver.Create());
+
+        // act
+        var exception = Record.Exception(() => parser.Parse(planBytes));
+
+        // assert
+        var unsupportedNode = Assert.IsType<NotSupportedException>(exception);
+        Assert.Equal("Unsupported node type: Unsupported", unsupportedNode.Message);
+    }
+
     private const string PolicyDirectives =
         """
         directive @authenticated on FIELD_DEFINITION | OBJECT | INTERFACE | ENUM | SCALAR
