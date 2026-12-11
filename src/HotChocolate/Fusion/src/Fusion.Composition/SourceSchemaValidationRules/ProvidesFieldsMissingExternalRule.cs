@@ -36,7 +36,7 @@ internal sealed class ProvidesFieldsMissingExternalRule : IEventHandler<OutputFi
             return;
         }
 
-        if (schema.Features.Get<ConnectorKindMetadata>()?.Kind == "ApolloFederation"
+        if (schema.Features.Get<ConnectorKindMetadata>()?.Kind is "ApolloFederation" or "Http" or "Map"
             && providesInfo.SelectionSet is { } selectionSet)
         {
             ValidateApolloFederationSelections(
