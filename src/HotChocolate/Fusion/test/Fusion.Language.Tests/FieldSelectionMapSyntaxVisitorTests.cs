@@ -121,6 +121,46 @@ public sealed class FieldSelectionMapSyntaxVisitorTests
             """);
     }
 
+    [Fact]
+    public void Visit_Should_VisitCoalesceBranchesInOrder_When_CoalesceIsObjectFieldValue()
+    {
+        // arrange
+        var node = new FieldSelectionMapParser("{ a: b ?? c ?? $(1) }").Parse();
+        var visitor = new CollectingVisitor();
+
+        // act
+        visitor.Visit(node, null);
+
+        // assert
+        visitor.VisitLog.MatchInlineSnapshot(
+            """
+            Enter ObjectValueSelection
+            Enter ObjectFieldSelection
+            Enter Name
+            Leave Name
+            Enter CoalesceValueSelection
+            Enter Path
+            Enter PathSegment
+            Enter Name
+            Leave Name
+            Leave PathSegment
+            Leave Path
+            Enter Path
+            Enter PathSegment
+            Enter Name
+            Leave Name
+            Leave PathSegment
+            Leave Path
+            Enter LiteralValueSelection
+            Enter IntValue
+            Leave IntValue
+            Leave LiteralValueSelection
+            Leave CoalesceValueSelection
+            Leave ObjectFieldSelection
+            Leave ObjectValueSelection
+            """);
+    }
+
     private sealed class NameCollectingVisitor() : FieldSelectionMapSyntaxVisitor<object?>(Continue)
     {
         public List<string> Names { get; } = [];
@@ -190,5 +230,128 @@ public sealed class FieldSelectionMapSyntaxVisitorTests
 
             return base.Leave(node, context);
         }
+    }
+
+    [Fact]
+    public void VisitChildren_FunctionCallChain_VisitsReceiverBeforeNameAndArguments()
+    {
+        // arrange
+        var node = new FieldSelectionMapParser("addresses->first(1).city").Parse();
+        var visitor = new CollectingVisitor();
+
+        // act
+        visitor.Visit(node, null);
+
+        // assert
+        visitor.VisitLog.MatchInlineSnapshot(
+            """
+            Enter FunctionCallPath
+            Enter FunctionCall
+            Enter Path
+            Enter PathSegment
+            Enter Name
+            Leave Name
+            Leave PathSegment
+            Leave Path
+            Enter Name
+            Leave Name
+            Enter IntValue
+            Leave IntValue
+            Leave FunctionCall
+            Enter PathSegment
+            Enter Name
+            Leave Name
+            Leave PathSegment
+            Leave FunctionCallPath
+            """);
+    }
+
+    [Fact]
+    public void VisitChildren_FixedValueCallChain_VisitsLiteralBeforeNameAndArguments()
+    {
+        // arrange
+        var node = new FieldSelectionMapParser("$(\"a\")->f(1)").Parse();
+        var visitor = new CollectingVisitor();
+
+        // act
+        visitor.Visit(node, null);
+
+        // assert
+        visitor.VisitLog.MatchInlineSnapshot(
+            """
+            Enter FunctionCall
+            Enter LiteralValueSelection
+            Enter StringValue
+            Leave StringValue
+            Leave LiteralValueSelection
+            Enter Name
+            Leave Name
+            Enter IntValue
+            Leave IntValue
+            Leave FunctionCall
+            """);
+    }
+
+    [Fact]
+    public void VisitChildren_Should_VisitParameterBeforeBody_When_ArgumentIsLambda()
+    {
+        // arrange
+        var node = new FieldSelectionMapParser("a->f(x => x.b)").Parse();
+        var visitor = new CollectingVisitor();
+
+        // act
+        visitor.Visit(node, null);
+
+        // assert
+        visitor.VisitLog.MatchInlineSnapshot(
+            """
+            Enter FunctionCall
+            Enter Path
+            Enter PathSegment
+            Enter Name
+            Leave Name
+            Leave PathSegment
+            Leave Path
+            Enter Name
+            Leave Name
+            Enter Lambda
+            Enter Name
+            Leave Name
+            Enter Path
+            Enter PathSegment
+            Enter Name
+            Leave Name
+            Enter PathSegment
+            Enter Name
+            Leave Name
+            Leave PathSegment
+            Leave PathSegment
+            Leave Path
+            Leave Lambda
+            Leave FunctionCall
+            """);
+    }
+
+    [Fact]
+    public void VisitChildren_Should_VisitAllMembers_When_ArgumentsAreExpressionListAndObject()
+    {
+        // arrange
+        var node = new FieldSelectionMapParser("a->f([$args.x], { k: $args.y })").Parse();
+        var visitor = new CollectingVisitor();
+
+        // act
+        visitor.Visit(node, null);
+
+        // assert
+        Assert.Equal(
+            [
+                FieldSelectionMapSyntaxKind.FunctionArgumentList,
+                FieldSelectionMapSyntaxKind.FunctionArgumentObject,
+                FieldSelectionMapSyntaxKind.FunctionArgumentObjectField
+            ],
+            visitor.EnteredKinds.Where(kind => kind is
+                FieldSelectionMapSyntaxKind.FunctionArgumentList
+                or FieldSelectionMapSyntaxKind.FunctionArgumentObject
+                or FieldSelectionMapSyntaxKind.FunctionArgumentObjectField));
     }
 }
