@@ -3858,6 +3858,8 @@ public sealed partial class OperationPlanner
 
         public static RequirementAliasRegistry Empty { get; } = new([]);
 
+        public bool IsEmpty => _entries.IsDefaultOrEmpty;
+
         public RequirementAliasRegistry GetOrAdd(FieldNode field, out string alias)
         {
             var entries = _entries;

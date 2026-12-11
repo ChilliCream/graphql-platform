@@ -25,6 +25,10 @@ public sealed class SelectionSetIndex : ISelectionSetIndex
         _nextId = nextId;
     }
 
+    internal uint NextId => _nextId;
+
+    internal bool HasBranchScopes => !_clonedToOriginalMap.IsEmpty || !_concreteBranchScopes.IsEmpty;
+
     public uint GetId(SelectionSetNode selectionSet)
         => _selectionSets[selectionSet];
 
