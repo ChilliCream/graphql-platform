@@ -87,6 +87,15 @@ namespace HotChocolate.Fusion.Language.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Expected &apos;,&apos; between function arguments..
+        /// </summary>
+        internal static string ExpectedCommaBetweenFunctionArguments {
+            get {
+                return ResourceManager.GetString("ExpectedCommaBetweenFunctionArguments", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Invalid character escape sequence: `\{0}`..
         /// </summary>
         internal static string InvalidCharacterEscapeSequence {
@@ -128,6 +137,24 @@ namespace HotChocolate.Fusion.Language.Properties {
         internal static string InvalidUnicodeEscapeSequence {
             get {
                 return ResourceManager.GetString("InvalidUnicodeEscapeSequence", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to A lambda body must start with a lambda parameter or `$`..
+        /// </summary>
+        internal static string LambdaBodyMustStartWithParameter {
+            get {
+                return ResourceManager.GetString("LambdaBodyMustStartWithParameter", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The lambda parameter &apos;{0}&apos; is already defined by an enclosing lambda..
+        /// </summary>
+        internal static string LambdaParameterAlreadyDefined {
+            get {
+                return ResourceManager.GetString("LambdaParameterAlreadyDefined", resourceCulture);
             }
         }
         

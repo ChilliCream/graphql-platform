@@ -537,4 +537,150 @@ public sealed class FieldSelectionMapSyntaxSerializerTests
         // assert
         Assert.Equal("\"\"\"\nline1\nline2\n\"\"\"", _writer.ToString());
     }
+
+    [Fact]
+    public void Serialize_FunctionCall_ReturnsExpectedString()
+    {
+        // arrange
+        var callNode = new FunctionCallNode(
+            new PathNode(new PathSegmentNode(new NameNode("tags"))),
+            new NameNode("joinNotNull"),
+            [new StringValueNode(",")]);
+
+        // act
+        _serializer.Serialize(callNode, _writer);
+
+        // assert
+        Assert.Equal("tags->joinNotNull(\",\")", _writer.ToString());
+    }
+
+    [Theory]
+    [InlineData("ids->first()")]
+    [InlineData("price->mul(100)->toString()")]
+    [InlineData("addresses->first().city->upper()")]
+    [InlineData("items->first().{ id }")]
+    [InlineData("matrix->first()[id]")]
+    [InlineData("{ userId: ids->first(), tags: tags->joinNotNull(\",\") }")]
+    public void Serialize_ParsedFunctionCall_RoundTrips(string sourceText)
+    {
+        // arrange
+        var node = new FieldSelectionMapParser(sourceText).Parse();
+
+        // act
+        _serializerNoIndent.Serialize(node, _writer);
+        var reparsed = new FieldSelectionMapParser(_writer.ToString()).Parse();
+
+        // assert
+        Assert.Equal(sourceText, _writer.ToString());
+        Assert.Equal(sourceText, reparsed.Print(indented: false));
+    }
+
+    [Fact]
+    public void Serialize_Should_ReturnExpectedString_When_NodeIsLambda()
+    {
+        // arrange
+        var lambda = new LambdaNode(
+            new NameNode("i"),
+            new PathNode(
+                new PathSegmentNode(new NameNode("i"), new PathSegmentNode(new NameNode("a")))));
+
+        // act
+        _serializer.Serialize(lambda, _writer);
+
+        // assert
+        Assert.Equal("i => i.a", _writer.ToString());
+    }
+
+    [Fact]
+    public void Serialize_Should_ReturnExpectedString_When_NodeIsFunctionArgumentListOrObject()
+    {
+        // arrange
+        var path = new PathNode(
+            new NameNode("args"),
+            new PathSegmentNode(new NameNode("x")),
+            null);
+        var node = new FunctionArgumentListNode(
+            [
+                path,
+                new FunctionArgumentObjectNode(
+                    [new FunctionArgumentObjectFieldNode(new NameNode("k"), path)])
+            ]);
+
+        // act
+        _serializerNoIndent.Serialize(node, _writer);
+
+        // assert
+        Assert.Equal("[$args.x, { k: $args.x }]", _writer.ToString());
+    }
+
+    [Theory]
+    [InlineData("items->filter(i => i.status->eq(\"ACTIVE\"))")]
+    [InlineData("total->gt($args.limit)")]
+    [InlineData("orders->filter(o => o.lines->find(l => l.sku->eq(o.primarySku)))")]
+    [InlineData("a->f({ a: $args.x, b: [$args.y, 1] }, [1, ENUM])")]
+    public void Serialize_Should_RoundTrip_When_SourceHasLambdaAndExpressionArguments(string sourceText)
+    {
+        // arrange
+        var node = new FieldSelectionMapParser(sourceText).Parse();
+
+        // act
+        _serializerNoIndent.Serialize(node, _writer);
+        var reparsed = new FieldSelectionMapParser(_writer.ToString()).Parse();
+
+        // assert
+        Assert.Equal(sourceText, _writer.ToString());
+        Assert.Equal(sourceText, reparsed.Print(indented: false));
+    }
+
+    [Fact]
+    public void Serialize_LiteralValueSelection_ReturnsExpectedString()
+    {
+        // arrange
+        var node = new LiteralValueSelectionNode(new StringValueNode("order"));
+
+        // act
+        _serializer.Serialize(node, _writer);
+
+        // assert
+        Assert.Equal("$(\"order\")", _writer.ToString());
+    }
+
+    [Theory]
+    [InlineData("$(\"order\")")]
+    [InlineData("$(1)")]
+    [InlineData("$(null)")]
+    [InlineData("$(\"a,b\")->split(\",\")")]
+    [InlineData("{ kind: $(\"order\"), id }")]
+    public void Serialize_ParsedFixedValue_RoundTrips(string sourceText)
+    {
+        // arrange
+        var node = new FieldSelectionMapParser(sourceText).Parse();
+
+        // act
+        _serializerNoIndent.Serialize(node, _writer);
+        var reparsed = new FieldSelectionMapParser(_writer.ToString()).Parse();
+
+        // assert
+        Assert.Equal(sourceText, _writer.ToString());
+        Assert.Equal(sourceText, reparsed.Print(indented: false));
+    }
+
+    [Theory]
+    [InlineData("displayName ?? fullName ?? $(\"unknown\")")]
+    [InlineData("a ?? b | c ?? d")]
+    [InlineData("{ name: displayName ?? fullName, id }")]
+    [InlineData("a->f(1, 2) ?? b->g(x => x.c, $args.y)")]
+    public void Serialize_Should_RoundTrip_When_SourceHasCoalesce(string sourceText)
+    {
+        // arrange
+        var node = new FieldSelectionMapParser(sourceText).Parse();
+
+        // act
+        _serializerNoIndent.Serialize(node, _writer);
+        var reparsed = new FieldSelectionMapParser(_writer.ToString()).Parse();
+
+        // assert
+        Assert.Equal(sourceText, _writer.ToString());
+        Assert.Equal(sourceText, reparsed.Print(indented: false));
+    }
 }
