@@ -22,6 +22,10 @@ internal static class FusionBuiltIns
             new ContextMutableDirectiveDefinition(s_stringType),
             new EventCursorMutableDirectiveDefinition(),
             new ExternalMutableDirectiveDefinition(),
+            new FromEnvironmentVariableMutableDirectiveDefinition(s_stringType),
+            new FromHttpContextMutableDirectiveDefinition(),
+            new FromRouterContextMutableDirectiveDefinition(s_stringType),
+            new FromSettingsMutableDirectiveDefinition(s_stringType),
             new ImplementMutableDirectiveDefinition(),
             new InaccessibleMutableDirectiveDefinition(),
             new InterfaceObjectMutableDirectiveDefinition(),
@@ -34,6 +38,7 @@ internal static class FusionBuiltIns
             new ProvidesMutableDirectiveDefinition(s_fieldSelectionSetType),
             new RequireMutableDirectiveDefinition(s_fieldSelectionMapType),
             new RequiresScopesMutableDirectiveDefinition(s_stringType),
+            new RouterContextMutableDirectiveDefinition(),
             new ShareableMutableDirectiveDefinition(),
             new EventStreamMutableDirectiveDefinition(s_fieldSelectionSetType, s_stringType)
         ]).ToFrozenDictionary(d => d.Name);
