@@ -627,6 +627,93 @@ public class VariableCoercionHelperTests : FusionTestBase
         Assert.Equal("123456789012345678901234567890", large.Value);
     }
 
+    [Theory]
+    [InlineData("1.0", "1")]
+    [InlineData("1e0", "1")]
+    [InlineData("-0.0", "0")]
+    [InlineData("100e-2", "1")]
+    [InlineData("1.50e1", "15")]
+    [InlineData("-12300e-2", "-123")]
+    [InlineData("2147483647", "2147483647")]
+    [InlineData("-2147483648", "-2147483648")]
+    [InlineData("2.147483647e9", "2147483647")]
+    public void TryCoerceVariableValues_Should_CoerceToInt_When_IntValueIsIntegralWithinRange(
+        string json,
+        string expected)
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query {
+              field(value: Int): String
+            }
+            """);
+        var variableDefinitions = new List<VariableDefinitionNode>
+        {
+            CreateVariableDefinition("value", new NamedTypeNode("Int"))
+        };
+        using var variableValues = JsonDocument.Parse("{\"value\": " + json + "}");
+
+        // act
+        var success = VariableCoercionHelper.TryCoerceVariableValues(
+            new MockFeatureProvider(),
+            schema,
+            variableDefinitions,
+            variableValues.RootElement,
+            ignoreAdditionalInputFields: false,
+            out var coercedVariableValues,
+            out var error);
+
+        // assert
+        Assert.True(success, error?.Message);
+        Assert.Null(error);
+        Assert.NotNull(coercedVariableValues);
+
+        var value = Assert.IsType<IntValueNode>(coercedVariableValues["value"].Value);
+        Assert.Equal(expected, value.Value);
+    }
+
+    [Theory]
+    [InlineData("1.5")]
+    [InlineData("2147483648")]
+    [InlineData("-2147483649")]
+    [InlineData("1e19")]
+    [InlineData("2147483648.0")]
+    public void TryCoerceVariableValues_Should_Fail_When_IntValueIsNotIntegralOrOutsideTheInt32Range(
+        string json)
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query {
+              field(value: Int): String
+            }
+            """);
+        var variableDefinitions = new List<VariableDefinitionNode>
+        {
+            CreateVariableDefinition("value", new NamedTypeNode("Int"))
+        };
+        using var variableValues = JsonDocument.Parse("{\"value\": " + json + "}");
+
+        // act
+        var success = VariableCoercionHelper.TryCoerceVariableValues(
+            new MockFeatureProvider(),
+            schema,
+            variableDefinitions,
+            variableValues.RootElement,
+            ignoreAdditionalInputFields: false,
+            out var coercedVariableValues,
+            out var error);
+
+        // assert
+        Assert.False(success);
+        Assert.Null(coercedVariableValues);
+        Assert.NotNull(error);
+        Assert.Equal(
+            $"The value `{json}` is not a valid value for the scalar type `Int`.",
+            error.Message);
+    }
+
     [Fact]
     public void TryCoerceVariableValues_Should_SkipUndefinedFields_When_AdditionalInputFieldsAreIgnored()
     {
