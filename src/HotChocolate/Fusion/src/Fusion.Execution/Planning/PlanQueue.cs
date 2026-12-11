@@ -19,6 +19,8 @@ namespace HotChocolate.Fusion.Planning;
 internal sealed class PlanQueue(FusionSchemaDefinition schema)
 {
     private readonly PriorityQueue<PlanNode, double> _queue = new();
+    private PlanStateKeyBuilder? _stateKeys;
+    private Dictionary<string, double>? _bestPathCosts;
     private bool? _hasProvides;
 
     /// <summary>
@@ -41,13 +43,32 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
     /// <summary>
     /// Removes all plan nodes from the queue.
     /// </summary>
-    public void Clear() => _queue.Clear();
+    public void Clear()
+    {
+        _queue.Clear();
+        _bestPathCosts?.Clear();
+    }
 
     /// <summary>
     /// Enqueues and scores a single plan node to this queue.
     /// </summary>
     public void Enqueue(PlanNode node)
-        => _queue.Enqueue(node, PlannerCostEstimator.ScoreNode(node, schema));
+    {
+        if (node.Options is { DeduplicateStates: true, UseDependencyDepth: true }
+            && (_stateKeys ??= new PlanStateKeyBuilder(schema)).Create(node) is { } key)
+        {
+            var costs = _bestPathCosts ??= new Dictionary<string, double>(StringComparer.Ordinal);
+            var pathCost = node.PathCost;
+            if (costs.TryGetValue(key, out var bestPathCost) && bestPathCost <= pathCost)
+            {
+                return;
+            }
+
+            costs[key] = pathCost;
+        }
+
+        _queue.Enqueue(node, PlannerCostEstimator.ScoreNode(node, schema));
+    }
 
     /// <summary>
     /// Expands a plan node's next work item into all possible branches
