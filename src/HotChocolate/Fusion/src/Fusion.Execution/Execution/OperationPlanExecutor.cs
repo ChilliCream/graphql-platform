@@ -67,6 +67,18 @@ internal static partial class OperationPlanExecutor
 
             return context.Complete();
         }
+        catch (NullConditionVariableException)
+        {
+            return await ExecuteWithNullConditionVariablesAsync(
+                context,
+                requestContext,
+                variables,
+                variableIndex,
+                policyResult,
+                operationPlan,
+                executionCts,
+                cancellationToken);
+        }
         finally
         {
             // Dispose the parent-token registration BEFORE returning the source for reuse so a
@@ -75,6 +87,56 @@ internal static partial class OperationPlanExecutor
             await cancellationRegistration.DisposeAsync();
             context.ReturnEngineCancellation();
         }
+    }
+
+    private static async Task<IExecutionResult> ExecuteWithNullConditionVariablesAsync(
+        OperationPlanContext context,
+        RequestContext requestContext,
+        IVariableValueCollection variables,
+        int variableIndex,
+        PolicyEvaluationResult policyResult,
+        OperationPlan operationPlan,
+        CancellationTokenSource executionCts,
+        CancellationToken cancellationToken)
+    {
+        var operation = operationPlan.Operation;
+        var sanitizedVariables = NullConditionVariableHandler.SanitizeVariables(operation, variables);
+
+        context.Initialize(
+            requestContext,
+            sanitizedVariables,
+            variableIndex,
+            policyResult,
+            operationPlan,
+            executionCts);
+
+        context.HasExecutionDeadline =
+            requestContext.Features.Get<ExecutionDeadline>()?.Covers(cancellationToken) is true;
+
+        context.Begin();
+
+        if (!NullConditionVariableHandler.HasRootInvalidCondition(operation, variables))
+        {
+            switch (operation.Definition.Operation)
+            {
+                case OperationType.Query:
+                    await ExecuteQueryAsync(context, operationPlan, executionCts.Token);
+                    break;
+
+                case OperationType.Mutation:
+                    await ExecuteMutationAsync(context, operationPlan, executionCts.Token);
+                    break;
+
+                default:
+                    throw new InvalidOperationException("Only queries and mutations can be executed.");
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+
+        context.FinalizeInvalidConditions(variables);
+
+        return context.Complete();
     }
 
     public static async Task<IExecutionResult> ExecuteWithDeferAsync(
@@ -181,6 +243,17 @@ internal static partial class OperationPlanExecutor
             stream.RegisterForCleanup(executionCts);
             return stream;
         }
+        catch (NullConditionVariableException)
+        {
+            return await ExecuteWithDeferAndNullConditionVariablesAsync(
+                rootContext!,
+                requestContext,
+                variables,
+                policyResult,
+                operationPlan,
+                executionCts,
+                cancellationToken);
+        }
         catch (Exception)
         {
             executionCts.Dispose();
@@ -190,6 +263,117 @@ internal static partial class OperationPlanExecutor
                 await rootContext.DisposeAsync();
             }
 
+            throw;
+        }
+    }
+
+    private static async Task<IExecutionResult> ExecuteWithDeferAndNullConditionVariablesAsync(
+        OperationPlanContext rootContext,
+        RequestContext requestContext,
+        IVariableValueCollection variables,
+        PolicyEvaluationResult policyResult,
+        OperationPlan operationPlan,
+        CancellationTokenSource executionCts,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var operation = operationPlan.Operation;
+            var sanitizedVariables = NullConditionVariableHandler.SanitizeVariables(operation, variables);
+
+            rootContext.Initialize(
+                requestContext,
+                sanitizedVariables,
+                variableIndex: -1,
+                policyResult,
+                operationPlan,
+                executionCts);
+
+            rootContext.Begin();
+
+            if (NullConditionVariableHandler.HasRootInvalidCondition(operation, variables))
+            {
+                rootContext.FinalizeInvalidConditions(variables);
+                var rootFailureResult = rootContext.Complete();
+                executionCts.Dispose();
+                await rootContext.DisposeAsync();
+                return rootFailureResult;
+            }
+
+            switch (operation.Definition.Operation)
+            {
+                case OperationType.Query:
+                    await ExecuteQueryAsync(rootContext, operationPlan, executionCts.Token);
+                    break;
+
+                case OperationType.Mutation:
+                    await ExecuteMutationAsync(rootContext, operationPlan, executionCts.Token);
+                    break;
+
+                default:
+                    throw new InvalidOperationException("Only queries and mutations can use @defer.");
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            rootContext.FinalizeInvalidConditions(variables);
+            var initialResult = rootContext.Complete(retainMemoryForDefer: true);
+
+            if (initialResult.Data.HasValue && initialResult.Data.Value.IsValueNull)
+            {
+                rootContext.TransferRetainedMemoryTo(initialResult);
+                executionCts.Dispose();
+                await rootContext.DisposeAsync();
+                return initialResult;
+            }
+
+            rootContext.ActivateIncrementalPlans(operationPlan, sanitizedVariables);
+            var activeDeliveryGroups = rootContext.ActiveDeliveryGroups;
+
+            var pendingResults = ImmutableList.CreateBuilder<PendingResult>();
+            foreach (var deliveryGroup in operationPlan.DeliveryGroups)
+            {
+                if (deliveryGroup.Parent is not null || !activeDeliveryGroups.IsSet(deliveryGroup.Id))
+                {
+                    continue;
+                }
+
+                pendingResults.Add(new PendingResult(
+                    deliveryGroup.Id,
+                    operationPlan.GetDeliveryPath(deliveryGroup.Id).PendingPath,
+                    deliveryGroup.Label));
+            }
+
+            initialResult.HasNext = pendingResults.Count > 0;
+            initialResult.Pending = pendingResults.ToImmutable();
+
+            if (pendingResults.Count == 0)
+            {
+                rootContext.TransferRetainedMemoryTo(initialResult);
+                executionCts.Dispose();
+                await rootContext.DisposeAsync();
+                return initialResult;
+            }
+
+            var stream = new ResponseStream(
+                () => CreateIncrementalStream(
+                    requestContext,
+                    sanitizedVariables,
+                    policyResult,
+                    operationPlan,
+                    initialResult,
+                    rootContext,
+                    cancellationToken),
+                ExecutionResultKind.DeferredResult);
+
+            stream.RegisterForCleanup(rootContext);
+            stream.RegisterForCleanup(executionCts);
+            return stream;
+        }
+        catch (Exception)
+        {
+            executionCts.Dispose();
+            await rootContext.DisposeAsync();
             throw;
         }
     }
@@ -951,6 +1135,16 @@ internal static partial class OperationPlanExecutor
             stream.RegisterForCleanup(executionCts);
             return stream;
         }
+        catch (NullConditionVariableException)
+        {
+            return await SubscribeWithNullConditionVariablesAsync(
+                context!,
+                root,
+                requestContext,
+                operationPlan,
+                executionCts,
+                cancellationToken);
+        }
         catch (Exception)
         {
             executionCts.Dispose();
@@ -965,6 +1159,88 @@ internal static partial class OperationPlanExecutor
                 await c.DisposeAsync();
             }
 
+            throw;
+        }
+    }
+
+    private static async Task<IExecutionResult> SubscribeWithNullConditionVariablesAsync(
+        OperationPlanContext context,
+        ExecutionNode root,
+        RequestContext requestContext,
+        OperationPlan operationPlan,
+        CancellationTokenSource executionCts,
+        CancellationToken cancellationToken)
+    {
+        CancellationTokenRegistration? cancellationRegistration = null;
+
+        try
+        {
+            var variables = requestContext.VariableValues[0];
+            var operation = operationPlan.Operation;
+            var sanitizedVariables = NullConditionVariableHandler.SanitizeVariables(operation, variables);
+
+            context.Initialize(
+                requestContext,
+                sanitizedVariables,
+                variableIndex: -1,
+                requestContext.GetPolicyEvaluationResult(0),
+                operationPlan,
+                executionCts);
+
+            if (NullConditionVariableHandler.HasRootInvalidCondition(operation, variables))
+            {
+                context.Begin();
+                context.FinalizeInvalidConditions(variables);
+                var result = context.Complete();
+                executionCts.Dispose();
+                await context.DisposeAsync();
+                return result;
+            }
+
+            var subscriptionResult = root switch
+            {
+                OperationExecutionNode subscriptionNode => subscriptionNode.Subscribe(context),
+                EventStreamExecutionNode eventStreamNode => eventStreamNode.Subscribe(context),
+                _ => throw new InvalidOperationException("The specified operation plan is not supported.")
+            };
+            var executionState = context.ExecutionState;
+
+            cancellationRegistration = executionCts.Token.Register(
+                static state => Unsafe.As<AsyncAutoResetEvent>(state)!.TryResetToIdle(),
+                executionState.Signal);
+
+            if (subscriptionResult.Status is not ExecutionStatus.Success)
+            {
+                throw new InvalidOperationException("We could not subscribe to the underlying source schema.");
+            }
+
+            requestContext.Memory?.Seal();
+
+            var subscriptionEnumerable = CreateResponseStream(
+                context,
+                root,
+                subscriptionResult,
+                requestContext.Schema.Services.GetService<ExecutionConcurrencyGate>(),
+                requestContext.Schema.GetRequestOptions().ExecutionTimeout,
+                executionCts.Token,
+                cancellationToken,
+                variables);
+
+            var stream = new ResponseStream(() => subscriptionEnumerable);
+            stream.RegisterForCleanup(context);
+            stream.RegisterForCleanup(executionCts);
+            return stream;
+        }
+        catch (Exception)
+        {
+            executionCts.Dispose();
+
+            if (cancellationRegistration is { } r)
+            {
+                await r.DisposeAsync();
+            }
+
+            await context.DisposeAsync();
             throw;
         }
     }
@@ -1115,7 +1391,8 @@ internal static partial class OperationPlanExecutor
         ExecutionConcurrencyGate? concurrencyGate,
         TimeSpan eventTimeout,
         [EnumeratorCancellation] CancellationToken executionCancellationToken,
-        CancellationToken requestCancellationToken)
+        CancellationToken requestCancellationToken,
+        IVariableValueCollection? originalVariables = null)
     {
         var plan = context.OperationPlan;
         var executionState = context.ExecutionState;
@@ -1241,6 +1518,11 @@ internal static partial class OperationPlanExecutor
                     if (!executionState.ProcessingCompletedEarly)
                     {
                         eventToken.ThrowIfCancellationRequested();
+                    }
+
+                    if (originalVariables is not null)
+                    {
+                        context.FinalizeInvalidConditions(originalVariables);
                     }
 
                     result = context.Complete(reusable: true);

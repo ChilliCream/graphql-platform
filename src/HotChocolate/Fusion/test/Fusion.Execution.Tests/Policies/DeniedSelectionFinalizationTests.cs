@@ -938,6 +938,39 @@ public class DeniedSelectionFinalizationTests : PolicyExecutionTestBase
             """);
     }
 
+    [Fact]
+    public async Task Complete_Should_ReportConditionError_When_SchemaHasPoliciesAndConditionVariableIsNull()
+    {
+        // arrange
+        var executor = await CreateErrorExecutorAsync(policies => policies.Allow("finance"));
+        var user = Authenticated(new Claim("scope", "read"));
+
+        // act
+        await using var result = await executor.ExecuteAsync(
+            CreateRequest("query($v: Boolean = true) { product { id name @include(if: $v) price } }", user)
+                .SetVariableValues("""{"v":null}""")
+                .Build(),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "Variable \"$v\" provided to non-null argument \"if\" of \"@include\" must not be null.",
+                  "path": [
+                    "product"
+                  ]
+                }
+              ],
+              "data": {
+                "product": null
+              }
+            }
+            """);
+    }
+
     private static Task<IRequestExecutor> CreateErrorExecutorAsync(
         Action<InMemoryPolicyBuilder>? policies = null)
         => CreateExecutorAsync(

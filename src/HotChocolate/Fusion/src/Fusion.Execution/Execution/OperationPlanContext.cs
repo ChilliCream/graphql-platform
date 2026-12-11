@@ -970,6 +970,9 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
         }
     }
 
+    internal void FinalizeInvalidConditions(IVariableValueCollection variables)
+        => _resultStore.FinalizeInvalidConditions(variables);
+
     internal OperationResult Complete(bool reusable = false, bool retainMemoryForDefer = false)
     {
         _resultStore.FinalizePocketedErrors();

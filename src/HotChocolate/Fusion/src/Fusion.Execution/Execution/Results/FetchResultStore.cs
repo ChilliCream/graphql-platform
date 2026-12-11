@@ -792,6 +792,25 @@ AddErrors_Next:
         }
     }
 
+    public void FinalizeInvalidConditions(IVariableValueCollection variables)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(variables);
+
+        lock (_lock)
+        {
+            _valueCompletion.FinalizePocketedErrors(_result.Data);
+            _valueCompletion.FinalizeInaccessibleRuntimeTypes(_result.Data);
+
+            NullConditionVariableHandler.FinalizeResult(
+                _result.Data,
+                [_operation.Definition.SelectionSet],
+                _operation,
+                variables,
+                _valueCompletion.RejectInvalidCondition);
+        }
+    }
+
     private bool SaveSafeResult(
         CompositeResultElement resultData,
         CompactPath path,

@@ -593,6 +593,26 @@ internal sealed class ValueCompletion
         return error is null || ApplyFieldError(field, selection, error, path);
     }
 
+    public bool RejectInvalidCondition(CompositeResultElement current, IError error)
+    {
+        if (current.IsRoot)
+        {
+            _store.AddError(_errorHandler.Handle(error));
+        }
+        else
+        {
+            ForwardError(error, current.Path);
+        }
+
+        if (current.IsRoot || _errorHandlingMode is ErrorHandlingMode.Propagate)
+        {
+            return !PropagateNullValues(current);
+        }
+
+        current.SetNullValue();
+        return true;
+    }
+
     private static void SetNullMarker(CompositeResultElement result)
     {
         var current = result;
