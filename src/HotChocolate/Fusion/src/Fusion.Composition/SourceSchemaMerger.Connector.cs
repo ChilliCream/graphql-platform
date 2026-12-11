@@ -80,6 +80,36 @@ internal sealed partial class SourceSchemaMerger
         }
     }
 
+    /// <summary>
+    /// Writes the <c>@http</c> directives of an internal lookup field of a generated connector
+    /// source schema as <c>@fusion__http</c> on the merged type that the lookup resolves.
+    /// </summary>
+    private void AddFusionConnectorLookupDirectives(
+        IMutableTypeDefinition mergedType,
+        MutableOutputFieldDefinition lookupField,
+        MutableSchemaDefinition sourceSchema)
+    {
+        if (sourceSchema.Features.Get<ConnectorOriginMetadata>() is null)
+        {
+            return;
+        }
+
+        var schemaArgument =
+            new ArgumentAssignment(
+                ArgumentNames.Schema,
+                new EnumValueNode(_schemaConstantNames[sourceSchema.Name]));
+        var requirements = CreateConnectorRequirements(sourceSchema);
+
+        foreach (var directive in lookupField.Directives)
+        {
+            if (directive.Name == DirectiveNames.Http)
+            {
+                mergedType.Directives.Add(
+                    CreateFusionHttpDirective(sourceSchema, schemaArgument, directive, requirements));
+            }
+        }
+    }
+
     private Directive CreateFusionHttpDirective(
         MutableSchemaDefinition sourceSchema,
         ArgumentAssignment schemaArgument,
