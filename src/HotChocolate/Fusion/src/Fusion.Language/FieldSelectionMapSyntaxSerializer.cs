@@ -162,6 +162,18 @@ internal class FieldSelectionMapSyntaxSerializer(SyntaxSerializerOptions options
     }
 
     protected override ISyntaxVisitorAction Enter(
+        LiteralValueSelectionNode node,
+        ISyntaxWriter writer)
+    {
+        writer.Write(Dollar);
+        writer.Write(LeftParenthesis);
+        Visit(node.Value, writer);
+        writer.Write(RightParenthesis);
+
+        return Skip;
+    }
+
+    protected override ISyntaxVisitorAction Enter(
         ObjectValueSelectionNode node,
         ISyntaxWriter writer)
     {

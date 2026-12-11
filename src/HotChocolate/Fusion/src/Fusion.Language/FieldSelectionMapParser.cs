@@ -89,6 +89,10 @@ public ref struct FieldSelectionMapParser
         // ReSharper disable once SwitchStatementHandlesSomeKnownEnumValuesWithDefault
         switch (_reader.TokenKind)
         {
+            case TokenKind.Dollar when _reader.GetNextTokenKind() == TokenKind.LeftParenthesis:
+                // For a fixed value.
+                return ParseFixedValueSelection(in start);
+
             case TokenKind.Dollar: // For a ContextReference.
             case TokenKind.Name: // For a PathSegment.
             case TokenKind.LeftAngleBracket: // For a <TypeName>.
@@ -146,10 +150,29 @@ public ref struct FieldSelectionMapParser
         throw new FieldSelectionMapSyntaxException(_reader, "Unexpected value selection.");
     }
 
-    private IValueSelectionNode ParseFunctionCallChain(PathNode path, in TokenInfo start)
+    private IValueSelectionNode ParseFixedValueSelection(in TokenInfo start)
     {
-        IValueSelectionNode receiver = path;
+        var literalStart = Start();
 
+        Expect(TokenKind.Dollar);
+        Expect(TokenKind.LeftParenthesis);
+
+        var value = ParseValueLiteral();
+
+        Expect(TokenKind.RightParenthesis);
+
+        IValueSelectionNode literal = new LiteralValueSelectionNode(CreateLocation(in literalStart), value);
+
+        return _reader.TokenKind
+            is TokenKind.Arrow
+            or TokenKind.Period
+            or TokenKind.LeftSquareBracket
+            ? ParseFunctionCallChain(literal, in start)
+            : literal;
+    }
+
+    private IValueSelectionNode ParseFunctionCallChain(IValueSelectionNode receiver, in TokenInfo start)
+    {
         while (true)
         {
             // ReSharper disable once SwitchStatementMissingSomeEnumCasesNoDefault

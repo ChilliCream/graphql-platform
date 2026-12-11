@@ -82,6 +82,8 @@ public class FieldSelectionMapSyntaxVisitor<TContext>
                 => Enter((FunctionCallObjectValueSelectionNode)node, context),
             FieldSelectionMapSyntaxKind.FunctionCallListValueSelection
                 => Enter((FunctionCallListValueSelectionNode)node, context),
+            FieldSelectionMapSyntaxKind.LiteralValueSelection
+                => Enter((LiteralValueSelectionNode)node, context),
             FieldSelectionMapSyntaxKind.Argument
                 => Enter((ArgumentNode)node, context),
             FieldSelectionMapSyntaxKind.ObjectField
@@ -153,6 +155,11 @@ public class FieldSelectionMapSyntaxVisitor<TContext>
 
     protected virtual ISyntaxVisitorAction Enter(
         FunctionCallListValueSelectionNode node,
+        TContext context) =>
+        DefaultAction;
+
+    protected virtual ISyntaxVisitorAction Enter(
+        LiteralValueSelectionNode node,
         TContext context) =>
         DefaultAction;
 
@@ -253,6 +260,8 @@ public class FieldSelectionMapSyntaxVisitor<TContext>
                 => Leave((FunctionCallObjectValueSelectionNode)node, context),
             FieldSelectionMapSyntaxKind.FunctionCallListValueSelection
                 => Leave((FunctionCallListValueSelectionNode)node, context),
+            FieldSelectionMapSyntaxKind.LiteralValueSelection
+                => Leave((LiteralValueSelectionNode)node, context),
             FieldSelectionMapSyntaxKind.Argument
                 => Leave((ArgumentNode)node, context),
             FieldSelectionMapSyntaxKind.ObjectField
@@ -324,6 +333,11 @@ public class FieldSelectionMapSyntaxVisitor<TContext>
 
     protected virtual ISyntaxVisitorAction Leave(
         FunctionCallListValueSelectionNode node,
+        TContext context) =>
+        DefaultAction;
+
+    protected virtual ISyntaxVisitorAction Leave(
+        LiteralValueSelectionNode node,
         TContext context) =>
         DefaultAction;
 
@@ -450,6 +464,8 @@ public class FieldSelectionMapSyntaxVisitor<TContext>
                 => VisitChildren((FunctionCallObjectValueSelectionNode)node, context),
             FieldSelectionMapSyntaxKind.FunctionCallListValueSelection
                 => VisitChildren((FunctionCallListValueSelectionNode)node, context),
+            FieldSelectionMapSyntaxKind.LiteralValueSelection
+                => VisitChildren((LiteralValueSelectionNode)node, context),
             FieldSelectionMapSyntaxKind.Argument
                 => VisitChildren((ArgumentNode)node, context),
             FieldSelectionMapSyntaxKind.ObjectField
@@ -641,6 +657,18 @@ public class FieldSelectionMapSyntaxVisitor<TContext>
         }
 
         if (Visit(node.ListValueSelection, node, context).IsBreak())
+        {
+            return Break;
+        }
+
+        return DefaultAction;
+    }
+
+    protected virtual ISyntaxVisitorAction VisitChildren(
+        LiteralValueSelectionNode node,
+        TContext context)
+    {
+        if (Visit(node.Value, node, context).IsBreak())
         {
             return Break;
         }
