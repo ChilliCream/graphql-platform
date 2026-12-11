@@ -144,13 +144,14 @@ internal sealed class SourceSchemaParser(
             }
         }
 
-        // Renamed and namespaced Apollo authorization directives are rewritten before validation
-        // so they bind to the Fusion definitions even when the subgraph does not declare them.
+        // Renamed and namespaced Apollo authorization and context directives are bound before
+        // validation so they resolve even when the subgraph does not declare them.
         if (!isApolloFederationV1
             && !_log.HasErrors
             && FederationSchemaTransformer.IsFederationSchema(schema))
         {
             TransformAuthDirectivesToFusion.Apply(schema);
+            TransformFromContextToRequire.BindUndeclaredDirectives(schema);
         }
 
         if (isApolloFederationV1

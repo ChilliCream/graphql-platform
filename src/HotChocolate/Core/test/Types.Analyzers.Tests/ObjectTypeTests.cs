@@ -1,3 +1,5 @@
+using CookieCrumble.Xunit3.Attributes;
+
 namespace HotChocolate.Types;
 
 public class ObjectTypeTests
@@ -903,6 +905,120 @@ public class ObjectTypeTests
     }
 
     [Fact]
+    [UseCulture("sv-SE")]
+    public async Task Generate_Should_WriteInvariantNumberDefaultValues_When_CultureUsesDecimalCommaAndMinusSign()
+    {
+        // arrange
+        const string source =
+            """
+            using HotChocolate;
+            using HotChocolate.Types;
+
+            namespace TestNamespace;
+
+            public sealed class Book
+            {
+                public int Id { get; set; }
+            }
+
+            [ObjectType<Book>]
+            public static partial class BookNode
+            {
+                public static string GetReviews(
+                    [Parent] Book book,
+                    double minRating = 0.5,
+                    decimal maxPrice = 12.5m,
+                    int offset = -1,
+                    long limit = -2)
+                    => "";
+            }
+            """;
+
+        // act
+        var snapshot = TestHelper.GetGeneratedSourceSnapshot(source);
+
+        // assert
+        await snapshot.MatchMarkdownAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task Generate_Should_EscapeDefaultValues_When_StringAndCharContainQuotesAndBackslashes()
+    {
+        // arrange
+        const string source =
+            """
+            using HotChocolate;
+            using HotChocolate.Types;
+
+            namespace TestNamespace;
+
+            public sealed class Book
+            {
+                public int Id { get; set; }
+            }
+
+            [ObjectType<Book>]
+            public static partial class BookNode
+            {
+                public static string GetReviews(
+                    [Parent] Book book,
+                    string search = "say \"hi\" C:\\books",
+                    char separator = '\'')
+                    => "";
+            }
+            """;
+
+        // act
+        var snapshot = TestHelper.GetGeneratedSourceSnapshot(source);
+
+        // assert
+        await snapshot.MatchMarkdownAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task Generate_Should_WriteDefaultValuesWithTypeSuffix_When_ArgumentsHaveNumericTypes()
+    {
+        // arrange
+        const string source =
+            """
+            using HotChocolate;
+            using HotChocolate.Types;
+
+            namespace TestNamespace;
+
+            public sealed class Book
+            {
+                public int Id { get; set; }
+            }
+
+            [ObjectType<Book>]
+            public static partial class BookNode
+            {
+                public static string GetValues(
+                    [Parent] Book book,
+                    double ratio = 1,
+                    float weight = 0.5f,
+                    decimal price = 10,
+                    long total = 5,
+                    ulong size = 5,
+                    uint count = 5,
+                    int offset = 5,
+                    short rank = 5,
+                    byte level = 5,
+                    long? limit = 5,
+                    float? scale = 1.5f)
+                    => "";
+            }
+            """;
+
+        // act
+        var snapshot = TestHelper.GetGeneratedSourceSnapshot(source);
+
+        // assert
+        await snapshot.MatchMarkdownAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public async Task Field_Nullable_Enum_Arguments_Nullability_Is_Honored_MatchesSnapshot()
     {
         await TestHelper.GetGeneratedSourceSnapshot(
@@ -1266,5 +1382,113 @@ public class ObjectTypeTests
                 public static Product GetProduct(int id) => new(id, "abc");
             }
             """).MatchMarkdownAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task Generate_Should_ReportTypeClassNested_When_TypeClassIsNestedInAnotherType()
+    {
+        // arrange
+        const string source =
+            """
+            using HotChocolate;
+            using HotChocolate.Types;
+
+            namespace TestNamespace;
+
+            public interface IEntity
+            {
+                int Id { get; }
+            }
+
+            public sealed class Book : IEntity
+            {
+                public int Id { get; set; }
+            }
+
+            public sealed class Author : IEntity
+            {
+                public int Id { get; set; }
+            }
+
+            public static class Books
+            {
+                [ObjectType<Book>]
+                public static partial class BookNode
+                {
+                    public static string GetTitle([Parent] Book book) => "";
+                }
+            }
+
+            public static class Authors
+            {
+                [ObjectType<Author>]
+                public static partial class AuthorNode
+                {
+                    public static string GetName([Parent] Author author) => "";
+                }
+            }
+
+            public static class Entities
+            {
+                [InterfaceType<IEntity>]
+                public static partial class EntityNode
+                {
+                    public static string GetKey([Parent] IEntity entity) => "";
+                }
+            }
+            """;
+
+        // act
+        var snapshot = TestHelper.GetGeneratedSourceSnapshot(source);
+
+        // assert
+        await snapshot.MatchMarkdownAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task Generate_Should_AddNameHashToFileNames_When_TypeNamesDifferOnlyInCase()
+    {
+        // arrange
+        const string source =
+            """
+            using HotChocolate;
+            using HotChocolate.Types;
+
+            namespace TestNamespace;
+
+            public sealed class Book
+            {
+                public int Id { get; set; }
+            }
+
+            public sealed class Author
+            {
+                public int Id { get; set; }
+            }
+
+            [ObjectType<Book>]
+            public static partial class BookNode
+            {
+                public static string GetTitle([Parent] Book book) => "";
+            }
+
+            [ObjectType<Book>]
+            public static partial class Booknode
+            {
+                public static string GetSubtitle([Parent] Book book) => "";
+            }
+
+            [ObjectType<Author>]
+            public static partial class AuthorNode
+            {
+                public static string GetName([Parent] Author author) => "";
+            }
+            """;
+
+        // act
+        var snapshot = TestHelper.GetGeneratedSourceSnapshot(source);
+
+        // assert
+        await snapshot.MatchMarkdownAsync(TestContext.Current.CancellationToken);
     }
 }

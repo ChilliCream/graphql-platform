@@ -105,6 +105,63 @@ internal class FieldSelectionMapSyntaxSerializer(SyntaxSerializerOptions options
     }
 
     protected override ISyntaxVisitorAction Enter(
+        FunctionCallNode node,
+        ISyntaxWriter writer)
+    {
+        Visit(node.Receiver, writer);
+        writer.Write("->");
+        writer.Write(node.Name.Value);
+        writer.Write(LeftParenthesis);
+
+        if (node.Arguments.Length > 0)
+        {
+            Visit(node.Arguments[0], writer);
+
+            for (var i = 1; i < node.Arguments.Length; i++)
+            {
+                writer.Write(", ");
+                Visit(node.Arguments[i], writer);
+            }
+        }
+
+        writer.Write(RightParenthesis);
+
+        return Skip;
+    }
+
+    protected override ISyntaxVisitorAction Enter(
+        FunctionCallPathNode node,
+        ISyntaxWriter writer)
+    {
+        Visit(node.Receiver, writer);
+        writer.Write(Period);
+        Visit(node.PathSegment, writer);
+
+        return Skip;
+    }
+
+    protected override ISyntaxVisitorAction Enter(
+        FunctionCallObjectValueSelectionNode node,
+        ISyntaxWriter writer)
+    {
+        Visit(node.Receiver, writer);
+        writer.Write(Period);
+        Visit(node.ObjectValueSelection, writer);
+
+        return Skip;
+    }
+
+    protected override ISyntaxVisitorAction Enter(
+        FunctionCallListValueSelectionNode node,
+        ISyntaxWriter writer)
+    {
+        Visit(node.Receiver, writer);
+        Visit(node.ListValueSelection, writer);
+
+        return Skip;
+    }
+
+    protected override ISyntaxVisitorAction Enter(
         ObjectValueSelectionNode node,
         ISyntaxWriter writer)
     {

@@ -48,13 +48,14 @@ internal sealed partial class SourceSchemaPreprocessor(
         {
             SourceExternalFieldMetadata.Capture(schema);
             TransformAuthDirectivesToFusion.Apply(schema);
-            RemoveFederationInfrastructure.Apply(schema);
+            var contextVocabulary = TransformFromContextToRequire.ResolveVocabulary(schema);
+            RemoveFederationInfrastructure.Apply(schema, contextVocabulary);
             GenerateLookupFields.Apply(schema);
             RewriteKeyDirectives.Apply(schema);
             MarkKeyFieldsShareable.Apply(schema, schemas);
             SynthesizeImplementDirectives.Apply(schema, schemas);
             TransformRequiresToRequire.Apply(schema);
-            TransformFromContextToRequire.Apply(schema);
+            TransformFromContextToRequire.Apply(schema, contextVocabulary);
             GenerateNodeLookup.Apply(schema);
             StampConnectorKind.Apply(schema);
         }

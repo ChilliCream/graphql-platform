@@ -842,18 +842,45 @@ public sealed class GraphQLHttpResponse : IDisposable
     /// <see cref="HttpResponseMessage"/>.
     /// </returns>
     public IAsyncEnumerable<OperationResult> ReadAsResultStreamAsync()
+        => ReadAsResultStreamAsync(Timeout.InfiniteTimeSpan);
+
+    /// <summary>
+    /// Reads the GraphQL response as a <see cref="IAsyncEnumerable{T}"/> of <see cref="OperationResult"/>.
+    /// </summary>
+    /// <param name="readTimeout">
+    /// The maximum time between two reads of data from a streaming response (Server-Sent Events or
+    /// JSON Lines). Keep-alive messages count as data. <see cref="Timeout.InfiniteTimeSpan"/> disables
+    /// the timeout. A finite value must be between one millisecond and <c>uint.MaxValue - 1</c>
+    /// milliseconds. Non-streaming responses are not affected.
+    /// </param>
+    /// <returns>
+    /// A <see cref="IAsyncEnumerable{T}"/> of <see cref="OperationResult"/> that represents the asynchronous
+    /// read operation to read the stream of <see cref="OperationResult"/>s from the underlying
+    /// <see cref="HttpResponseMessage"/>. When no data arrives within <paramref name="readTimeout"/>,
+    /// the enumeration fails with a <see cref="TimeoutException"/>.
+    /// </returns>
+    public IAsyncEnumerable<OperationResult> ReadAsResultStreamAsync(TimeSpan readTimeout)
     {
+        if (readTimeout != Timeout.InfiniteTimeSpan && !ReadTimeoutStream.IsValidTimeout(readTimeout))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(readTimeout),
+                readTimeout,
+                "The read timeout must be Timeout.InfiniteTimeSpan or between 1 millisecond "
+                + "and uint.MaxValue - 1 milliseconds.");
+        }
+
         var contentType = _message.Content.Headers.ContentType;
 
         if (contentType?.MediaType?.Equals(ContentType.EventStream, StringComparison.Ordinal) ?? false)
         {
-            return new SseReader(_message);
+            return new SseReader(_message, readTimeout);
         }
 
         if ((contentType?.MediaType?.Equals(ContentType.GraphQLJsonLine, StringComparison.Ordinal) ?? false)
             || (contentType?.MediaType?.Equals(ContentType.JsonLine, StringComparison.Ordinal) ?? false))
         {
-            return new JsonLinesReader(_message);
+            return new JsonLinesReader(_message, readTimeout);
         }
 
         // The server supports the newer graphql-response+json media type, and users are free
