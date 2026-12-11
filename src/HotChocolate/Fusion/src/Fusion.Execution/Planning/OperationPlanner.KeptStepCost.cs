@@ -32,13 +32,15 @@ public sealed partial class OperationPlanner
         CancellationToken cancellationToken)
     {
         var root = contextGraph.RootInternalOperation;
+        var incrementalScopes = contextGraph.RegisteredDeferContexts;
         var scopes = new List<KeptStepScope>
         {
             new(BuildKeptStepGraph(contextGraph.RootSteps, root, root, policyContext?.CreatePreview(),
-                allowEntityReuseSplitting: false, isDeferredScope: false, cancellationToken), ParentIndex: -1)
+                allowEntityReuseSplitting: !incrementalScopes.Any(), isDeferredScope: false,
+                cancellationToken), ParentIndex: -1)
         };
         var indices = new Dictionary<IncrementalPlanDescriptor, int>();
-        foreach (var scope in contextGraph.RegisteredDeferContexts)
+        foreach (var scope in incrementalScopes)
         {
             indices.Add(scope.OwnerDescriptor!, scopes.Count);
             scopes.Add(new KeptStepScope(

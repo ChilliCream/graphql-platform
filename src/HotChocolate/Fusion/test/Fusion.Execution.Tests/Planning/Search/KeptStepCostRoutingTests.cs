@@ -152,6 +152,58 @@ public sealed class KeptStepCostRoutingTests(ITestOutputHelper output) : FusionT
         Assert.Equal(16.5, cost.PathCost);
     }
 
+    [Theory]
+    [InlineData(true, 5, 67.5)]
+    [InlineData(false, 4, 66)]
+    public void Plan_Should_PriceRootSplitting_When_AllDeferredWorkIsAbsorbed(
+        bool enableSplitting,
+        int expectedOperations,
+        double expectedCost)
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: a
+            type Query { product: Product warehouse: Warehouse }
+            type Product @key(fields: "id") { id: ID! }
+            type Warehouse @key(fields: "id") { id: ID! }
+            """,
+            """
+            # name: b
+            type Query { warehouseById(id: ID! @is(field: "id")): Warehouse @lookup @internal }
+            type Warehouse @key(fields: "id") { id: ID! shelf: Shelf }
+            type Shelf @key(fields: "id") { id: ID! }
+            """,
+            """
+            # name: c
+            type Query { shelfById(id: ID! @is(field: "id")): Shelf @lookup @internal }
+            type Shelf @key(fields: "id") { id: ID! item: Product }
+            type Product @key(fields: "id") { id: ID! }
+            """,
+            """
+            # name: d
+            type Query { productById(id: ID! @is(field: "id")): Product @lookup @internal }
+            type Product @key(fields: "id") { id: ID! rating: Int! }
+            """);
+        const string operation = """
+            {
+              product { rating ... @defer { id } }
+              warehouse { shelf { item { rating } } }
+            }
+            """;
+        var options = KeptStepCostTests.CreateOptions();
+        options.EnableEntityReuseSplitting = enableSplitting;
+
+        // act
+        var (plan, cost) = DependencyDepthTests.PlanWithCost(schema, operation, options);
+
+        // assert
+        Assert.Empty(plan.DeliveryGroups);
+        Assert.Empty(plan.IncrementalPlans);
+        Assert.Equal(new PlanMeasures(expectedOperations, 4, 0), PlanMeasures.Measure(plan));
+        Assert.Equal(expectedCost, cost.PathCost);
+    }
+
     [Fact]
     public void Plan_Should_KeepDeferredDependencyChain_When_PromotionWouldLoseItsKeyProvider()
     {
