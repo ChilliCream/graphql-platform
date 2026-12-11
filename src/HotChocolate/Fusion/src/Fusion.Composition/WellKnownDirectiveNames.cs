@@ -11,6 +11,10 @@ internal static class WellKnownDirectiveNames
     public const string Cost = DirectiveNames.Cost.Name;
     public const string EventCursor = DirectiveNames.EventCursor.Name;
     public const string External = DirectiveNames.External.Name;
+    public const string FromEnvironmentVariable = "fromEnvironmentVariable";
+    public const string FromHttpContext = "fromHttpContext";
+    public const string FromRouterContext = "fromRouterContext";
+    public const string FromSettings = "fromSettings";
     public const string FusionPolicy = "fusion__policy";
     public const string FusionCost = "fusion__cost";
     public const string FusionContext = "fusion__context";
@@ -18,6 +22,10 @@ internal static class WellKnownDirectiveNames
     public const string FusionEnumValue = "fusion__enumValue";
     public const string FusionExecution = "fusion__execution";
     public const string FusionField = "fusion__field";
+    public const string FusionFromEnvironmentVariable = "fusion__from_environment_variable";
+    public const string FusionFromHttpContext = "fusion__from_http_context";
+    public const string FusionFromRouterContext = "fusion__from_router_context";
+    public const string FusionFromSettings = "fusion__from_settings";
     public const string FusionGatewayField = "fusion__gateway_field";
     public const string FusionImplements = "fusion__implements";
     public const string FusionHttp = "fusion__http";
@@ -54,6 +62,7 @@ internal static class WellKnownDirectiveNames
     public const string RequiresOptIn = DirectiveNames.RequiresOptIn.Name;
     public const string RequiresScopes = DirectiveNames.RequiresScopes.Name;
     public const string SerializeAs = DirectiveNames.SerializeAs.Name;
+    public const string RouterContext = "routerContext";
     public const string Shareable = DirectiveNames.Shareable.Name;
     public const string SpecifiedBy = DirectiveNames.SpecifiedBy.Name;
     public const string EventStream = DirectiveNames.EventStream.Name;

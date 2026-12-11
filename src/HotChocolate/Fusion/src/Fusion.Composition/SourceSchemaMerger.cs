@@ -13,6 +13,7 @@ using HotChocolate.Fusion.Language;
 using HotChocolate.Fusion.Options;
 using HotChocolate.Fusion.Results;
 using HotChocolate.Fusion.Rewriters;
+using HotChocolate.Fusion.RouterContext;
 using HotChocolate.Fusion.SchemaVisitors;
 using HotChocolate.Fusion.SyntaxRewriters;
 using HotChocolate.Language;
@@ -50,6 +51,7 @@ internal sealed partial class SourceSchemaMerger
     private readonly FrozenDictionary<string, string> _schemaConstantNames;
     private readonly SourceSchemaMergerOptions _options;
     private readonly ShareableFieldRuntimeTypeRouting _shareableFieldRuntimeTypeRouting;
+    private readonly RouterContextDefinition? _routerContext;
     private readonly bool _hasConnectors;
     private readonly FrozenDictionary<string, ITypeDefinition> _fusionTypeDefinitions;
     private readonly FrozenDictionary<string, MutableDirectiveDefinition>
@@ -72,11 +74,23 @@ internal sealed partial class SourceSchemaMerger
         ImmutableSortedSet<MutableSchemaDefinition> schemas,
         SourceSchemaMergerOptions? options,
         ShareableFieldRuntimeTypeRouting shareableFieldRuntimeTypeRouting)
+        : this(schemas, options, shareableFieldRuntimeTypeRouting, null)
+    {
+    }
+
+    public SourceSchemaMerger(
+        ImmutableSortedSet<MutableSchemaDefinition> schemas,
+        SourceSchemaMergerOptions? options,
+        ShareableFieldRuntimeTypeRouting shareableFieldRuntimeTypeRouting,
+        RouterContextDefinition? routerContext)
     {
         _schemas = schemas;
         _schemaConstantNames = schemas.ToFrozenDictionary(s => s.Name, s => ToConstantCase(s.Name));
         _options = options ?? new SourceSchemaMergerOptions();
         _shareableFieldRuntimeTypeRouting = shareableFieldRuntimeTypeRouting;
+        _routerContext = routerContext is { IsUsed: true } && _options.AddFusionDefinitions
+            ? routerContext
+            : null;
         _hasConnectors = schemas.Any(static s => s.Features.Get<ConnectorOriginMetadata>() is not null);
         _fusionTypeDefinitions = CreateFusionTypeDefinitions();
         _fusionDirectiveDefinitions = CreateFusionDirectiveDefinitions();
@@ -162,6 +176,7 @@ internal sealed partial class SourceSchemaMerger
         {
             AddFusionDefinitions(mergedSchema);
             LiftConnectorKindOntoSchemaMetadata(mergedSchema);
+            AddFusionRouterContext(mergedSchema);
         }
 
         return mergedSchema;
@@ -2406,6 +2421,24 @@ internal sealed partial class SourceSchemaMerger
                 new FusionUnionMemberMutableDirectiveDefinition(schemaEnumType, stringType)
             }
         };
+
+        // The router context definitions are only part of an execution schema that has a router
+        // context.
+        if (_routerContext is not null)
+        {
+            definitions.Add(
+                DirectiveNames.FusionFromEnvironmentVariable,
+                new FusionFromEnvironmentVariableMutableDirectiveDefinition(stringType));
+            definitions.Add(
+                DirectiveNames.FusionFromHttpContext,
+                new FusionFromHttpContextMutableDirectiveDefinition());
+            definitions.Add(
+                DirectiveNames.FusionFromRouterContext,
+                new FusionFromRouterContextMutableDirectiveDefinition(stringType));
+            definitions.Add(
+                DirectiveNames.FusionFromSettings,
+                new FusionFromSettingsMutableDirectiveDefinition(stringType));
+        }
 
         // The connector definitions are only part of an execution schema that has connectors.
         if (_hasConnectors)
