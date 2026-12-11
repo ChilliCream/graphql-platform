@@ -736,6 +736,15 @@ public sealed partial class OperationPlanner
                         break;
                     }
 
+                    if (_options.CostKeptSteps
+                        && ReferenceEquals(walkScope, parentContext)
+                        && TryFindSelectedDeferRequirement(scopeState, sourceRequirement) is { } selectedProviderId)
+                    {
+                        lifted.Add(new LiftedDeferRequirement(requirement, downstreamStepId, selectedProviderId));
+                        resolved = true;
+                        break;
+                    }
+
                     // A partially hostable requirement lifts nothing, so the incremental plan
                     // stays self-contained, unless it already relies on a context of the enclosing scope.
                     if (isPartiallyResolvable)
@@ -771,9 +780,7 @@ public sealed partial class OperationPlanner
                                 Requirements.IsEmpty: false
                             })
                         {
-                            // Keep the provider chain local. Nested defers must see the key producers
-                            // that survive, not an intermediate key-only lookup that will be removed.
-                            return RemoveKeyOnlyLookupSteps(incrementalPlanSteps);
+                            return ReuseDeferredBootstrap(descriptor, incrementalPlanSteps, parentContext, contextGraph);
                         }
 
                         scopeState.Steps = stepsAfterPromotion;
@@ -952,6 +959,202 @@ public sealed partial class OperationPlanner
         }
 
         return rewrittenIncrementalPlan;
+    }
+
+    private static bool IsUnconditionalDeferStep(OperationPlanStep step)
+        => step.Conditions.Length == 0
+            && (step.ConditionAlternatives.Length == 0 || step.ConditionAlternatives.Any(conditions => conditions.Length == 0));
+
+    private static int? TryFindSelectedDeferRequirement(ScopeState scope, OperationRequirement requirement)
+    {
+        if (GetSimpleDeferRequirementField(requirement) is not { } fieldName)
+        {
+            return null;
+        }
+
+        foreach (var step in scope.Steps.OfType<OperationPlanStep>())
+        {
+            if (IsUnconditionalDeferStep(step)
+                && step.Target.IsParentOfOrSame(requirement.Path)
+                && SelectsUnconditionalField(
+                    GetStepEntitySelectionSet(step), requirement.Path, step.Target.Length, fieldName))
+            {
+                return step.Id;
+            }
+        }
+
+        return null;
+    }
+
+    private static string? GetSimpleDeferRequirementField(OperationRequirement requirement)
+        => requirement is
+        {
+            InternalAlias: null,
+            ContextRoots.IsEmpty: true,
+            Map: HotChocolate.Fusion.Language.PathNode
+            {
+                ContextName: null,
+                TypeName: null,
+                PathSegment: { PathSegment: null, TypeName: null, Arguments.IsEmpty: true } segment
+            }
+        }
+            ? segment.FieldName.Value
+            : null;
+
+    private static bool SelectsUnconditionalField(
+        SelectionSetNode set,
+        SelectionPath path,
+        int index,
+        string fieldName)
+    {
+        if (index == path.Length)
+        {
+            return set.Selections.Any(selection => selection is FieldNode
+            { Alias: null, Arguments.Count: 0, SelectionSet: null } field
+                && field.Name.Value.Equals(fieldName, StringComparison.Ordinal) && IsUnconditionallySelected(field));
+        }
+
+        var segment = path[index];
+        foreach (var selection in set.Selections)
+        {
+            var child = selection switch
+            {
+                FieldNode { SelectionSet: { } inner } field when segment.Kind == SelectionPathSegmentKind.Field
+                    && (field.Alias ?? field.Name).Value == segment.Name && IsUnconditionallySelected(field) => inner,
+                InlineFragmentNode { Directives.Count: 0 } fragment when segment.Kind == SelectionPathSegmentKind.InlineFragment
+                    && fragment.TypeCondition?.Name.Value == segment.Name => fragment.SelectionSet,
+                _ => null
+            };
+            if (child is not null && SelectsUnconditionalField(child, path, index + 1, fieldName))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private ImmutableList<PlanStep> ReuseDeferredBootstrap(
+        IncrementalPlanDescriptor descriptor,
+        ImmutableList<PlanStep> incrementalPlanSteps,
+        ParentPlanContext parentContext,
+        PlanContextGraph contextGraph)
+    {
+        var localSteps = RemoveKeyOnlyLookupSteps(incrementalPlanSteps);
+        if (localSteps.Any(step => step is not OperationPlanStep))
+        {
+            return localSteps;
+        }
+
+        localSteps = RewriteIncrementalPlanAfterDeferRequirementRouting(localSteps, [], []);
+        var resolver = new ValueSelectionToSelectionSetRewriter(_schema);
+        foreach (var bootstrap in FindDeferRequirementProducers(localSteps, descriptor.Path))
+        {
+            if (!bootstrap.Target.IsRoot || bootstrap.Lookup is not null || !bootstrap.Requirements.IsEmpty
+                || !IsUnconditionalDeferStep(bootstrap))
+            {
+                continue;
+            }
+
+            var enclosing = new ScopeState(parentContext.ParentSteps, parentContext.ParentInternalOperation);
+            var updated = localSteps;
+            var lifted = new List<LiftedDeferRequirement>();
+            var success = true;
+            foreach (var consumerId in bootstrap.Dependents)
+            {
+                if (localSteps.ById(consumerId) is not OperationPlanStep consumer
+                    || consumer.Requirements.IsEmpty || !consumer.ParentDependencies.IsEmpty)
+                {
+                    success = false;
+                    break;
+                }
+
+                var predecessors = localSteps.OfType<OperationPlanStep>()
+                    .Where(step => step.Id != bootstrap.Id && step.Dependents.Contains(consumerId)).ToArray();
+                var moved = 0;
+                foreach (var requirement in consumer.Requirements.Values)
+                {
+                    if (TryFindDeferRequirementProvider(localSteps, consumer, requirement)?.Id != bootstrap.Id)
+                    {
+                        continue;
+                    }
+
+                    if (GetSimpleDeferRequirementField(requirement) is not { } fieldName
+                        || !SelectsUnconditionalField(bootstrap.Definition.SelectionSet, requirement.Path, 0, fieldName))
+                    {
+                        success = false;
+                        break;
+                    }
+
+                    if (predecessors.Length == 0 && TryInlineDeferRequirementInScope(
+                        requirement.Path, type => resolver.Rewrite(requirement.Map, type),
+                        bootstrap.SchemaName!, enclosing, out var providerId, out _))
+                    {
+                        lifted.Add(new LiftedDeferRequirement(requirement, consumerId, providerId));
+                        moved++;
+                        continue;
+                    }
+
+                    var localProvider = false;
+                    foreach (var predecessor in predecessors)
+                    {
+                        if (!IsUnconditionalDeferStep(predecessor)
+                            || predecessor.SchemaName is null)
+                        {
+                            continue;
+                        }
+
+                        var current = (OperationPlanStep)updated.ById(predecessor.Id)!;
+                        var scope = new ScopeState([current], descriptor.Operation);
+                        if (TryInlineDeferRequirementInScope(requirement.Path, type => resolver.Rewrite(requirement.Map, type),
+                            predecessor.SchemaName, scope, out _, out _))
+                        {
+                            updated = updated.SetItem(updated.IndexOf(current), scope.Steps[0]);
+                            localProvider = true;
+                            moved++;
+                            break;
+                        }
+                    }
+
+                    if (!localProvider)
+                    {
+                        success = false;
+                        break;
+                    }
+                }
+
+                if (!success || moved == 0 || (predecessors.Length == 0 && moved != consumer.Requirements.Count))
+                {
+                    success = false;
+                    break;
+                }
+            }
+
+            if (!success || lifted.Count == 0)
+            {
+                continue;
+            }
+
+            ValidatePromotedLookupKeys(enclosing);
+            if (parentContext.OwnerDescriptor is { } owner)
+            {
+                contextGraph.UpdateDeferContext(owner, enclosing.Steps, enclosing.InternalOperation);
+            }
+            else
+            {
+                contextGraph.UpdateRootSteps(enclosing.Steps);
+                contextGraph.UpdateRootInternalOperation(enclosing.InternalOperation);
+            }
+
+            foreach (var entry in lifted)
+            {
+                descriptor.Requirements.TryAdd(entry.Requirement.Key, entry.Requirement);
+            }
+
+            return RewriteIncrementalPlanAfterDeferRequirementRouting(updated, lifted, [bootstrap.Id]);
+        }
+
+        return localSteps;
     }
 
     /// <summary>

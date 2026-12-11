@@ -21,20 +21,19 @@ public sealed class KeptStepCostDeferTests : FusionTestBase
                 }
             }
             """;
-        var baseline = PlanMeasures.Measure(PlanOperation(schema, operation));
+        var defaultPlan = PlanOperation(schema, operation);
+        var baseline = PlanMeasures.Measure(defaultPlan);
 
         // act
         var plan = PlanOperation(schema, operation, KeptStepCostTests.CreateOptions());
 
         // assert
         var measures = PlanMeasures.Measure(plan);
-        Assert.True(measures.Operations <= baseline.Operations && measures.Depth <= baseline.Depth
-            && measures.RepeatedLookups <= baseline.RepeatedLookups, $"{measures} vs {baseline}");
         var deferred = Assert.Single(plan.IncrementalPlans);
-        var provider = Assert.IsType<OperationExecutionNode>(deferred.RootNodes.Single());
-        var lookup = deferred.AllNodes.OfType<OperationExecutionNode>().Single(node => node.SchemaName == "b");
-        Assert.Equal("a", provider.SchemaName);
-        Assert.Same(provider, lookup.Dependencies.ToArray().Single());
+        var provider = Assert.IsType<OperationExecutionNode>(plan.AllNodes.Single());
+        var lookup = Assert.IsType<OperationExecutionNode>(deferred.RootNodes.Single());
+        Assert.Equal(("a", "b", provider.Id), (provider.SchemaName, lookup.SchemaName, lookup.ParentDependencies.ToArray().Single()));
+        AssertMeasures(baseline, measures, new PlanMeasures(3, 3, 0));
     }
 
     [Fact]
@@ -102,23 +101,23 @@ public sealed class KeptStepCostDeferTests : FusionTestBase
                 }
             }
             """;
-        var baseline = PlanMeasures.Measure(PlanOperation(schema, operation));
+        var defaultPlan = PlanOperation(schema, operation);
+        var baseline = PlanMeasures.Measure(defaultPlan);
 
         // act
         var plan = PlanOperation(schema, operation, KeptStepCostTests.CreateOptions());
 
         // assert
         var measures = PlanMeasures.Measure(plan);
-        Assert.True(measures.Operations <= baseline.Operations && measures.Depth <= baseline.Depth
-            && measures.RepeatedLookups <= baseline.RepeatedLookups, $"{measures} vs {baseline}");
         var outer = plan.IncrementalPlans[0];
         var inner = plan.IncrementalPlans[1];
         var outerNodes = outer.AllNodes.OfType<OperationExecutionNode>().ToArray();
-        var provider = outerNodes.Single(node => node.SchemaName == "a");
+        var provider = Assert.IsType<OperationExecutionNode>(plan.AllNodes.Single());
         var lookup = outerNodes.Single(node => node.SchemaName == "b");
-        var summary = Assert.IsType<OperationExecutionNode>(Assert.Single(inner.AllNodes));
-        Assert.Equal(new[] { provider.Id, lookup.Id }.Order(), summary.ParentDependencies.ToArray().Order());
-        Assert.Same(provider, lookup.Dependencies.ToArray().Single());
+        var summary = Assert.IsType<OperationExecutionNode>(inner.AllNodes.Single());
+        Assert.Equal(lookup.Id, summary.ParentDependencies.ToArray().Single());
+        Assert.Equal(provider.Id, lookup.ParentDependencies.ToArray().Single());
+        AssertMeasures(baseline, measures, new PlanMeasures(4, 3, 1));
     }
 
     [Fact]
@@ -137,21 +136,31 @@ public sealed class KeptStepCostDeferTests : FusionTestBase
                 }
             }
             """;
-        var baseline = PlanMeasures.Measure(PlanOperation(schema, operation));
+        var defaultPlan = PlanOperation(schema, operation);
+        var baseline = PlanMeasures.Measure(defaultPlan);
 
         // act
         var plan = PlanOperation(schema, operation, KeptStepCostTests.CreateOptions());
 
         // assert
         var measures = PlanMeasures.Measure(plan);
-        Assert.True(measures.Operations <= baseline.Operations && measures.Depth <= baseline.Depth
-            && measures.RepeatedLookups <= baseline.RepeatedLookups, $"{measures} vs {baseline}");
         var deferred = Assert.Single(plan.IncrementalPlans);
         var nodes = deferred.AllNodes.OfType<OperationExecutionNode>().ToArray();
         var reviews = nodes.Single(node => node.SchemaName == "c");
-        Assert.Empty(deferred.Requirements);
         Assert.Empty(reviews.ParentDependencies.ToArray());
-        Assert.Equal(["a", "b"], reviews.Dependencies.ToArray().Cast<OperationExecutionNode>().Select(node => node.SchemaName).Order());
+        Assert.Same(nodes.Single(node => node.SchemaName == "b"), reviews.Dependencies.ToArray().Single());
+        var provider = plan.AllNodes.Cast<OperationExecutionNode>().Single();
+        Assert.Equal(("a", provider.Id), (provider.SchemaName,
+            nodes.Single(node => node.SchemaName == "b").ParentDependencies.ToArray().Single()));
+        AssertMeasures(baseline, measures, new PlanMeasures(3, 3, 0));
+    }
+
+    private static void AssertMeasures(PlanMeasures baseline, PlanMeasures actual, PlanMeasures expected)
+    {
+        Assert.Equal(expected, actual);
+        Assert.Equal(3, baseline.Depth);
+        Assert.True(actual.Operations <= baseline.Operations && actual.Depth <= baseline.Depth
+            && actual.RepeatedLookups <= baseline.RepeatedLookups, $"{actual} vs {baseline}");
     }
 
     private static FusionSchemaDefinition ComposeProductSchema()

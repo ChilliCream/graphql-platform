@@ -85,7 +85,7 @@ public sealed class KeptStepCostRoutingTests(ITestOutputHelper output) : FusionT
         var (plan, cost) = DependencyDepthTests.PlanWithCost(schema, operation, KeptStepCostTests.CreateOptions());
 
         // assert
-        Assert.Equal(new PlanMeasures(1, 1, 0), PlanMeasures.Measure(plan));
+        Assert.Equal(new PlanMeasures(2, 2, 0), PlanMeasures.Measure(plan));
         Assert.Single(Assert.Single(plan.IncrementalPlans).AllNodes);
         Assert.Equal(33, cost.PathCost);
     }
