@@ -1422,6 +1422,126 @@ public sealed class ConnectorSchemaSplitterTests
             entry.Message);
     }
 
+    [Fact]
+    public void Split_Should_RemoveLookup_When_BatchLookupCoversPerEntityLookup()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(CreateLookupSchema());
+        var log = new CompositionLog();
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, log);
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Assert.True(log.IsEmpty);
+        var single = result.Value.Single(s => s.Name == "crm_Query_userById_0");
+        single.QueryType!.Fields["userById"].ToString().MatchInlineSnapshot(
+            """
+            userById(userId: ID!): User
+              @http(
+                source: "crm"
+                route: "/users/{$args.userId}"
+                selection: "{ id profile: { name } }"
+              )
+            """);
+    }
+
+    [Fact]
+    public void Split_Should_GenerateNoSchema_When_CoveredLookupIsInternal()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(CreateLookupSchema(internalDirective: "@internal"));
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        result.Value.Select(s => s.Name).MatchInlineSnapshots(["crm_Query_usersById_0"]);
+    }
+
+    [Fact]
+    public void Split_Should_KeepLookup_When_PerEntityLookupProvidesMoreFields()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(CreateLookupSchema(batchProfileFields: "nickname"));
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        var single = result.Value.Single(s => s.Name == "crm_Query_userById_0");
+        Assert.True(single.QueryType!.Fields["userById"].Directives.ContainsName("lookup"));
+    }
+
+    [Fact]
+    public void Split_Should_KeepLookup_When_KeysDiffer()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(CreateLookupSchema(batchKey: "externalId"));
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        var single = result.Value.Single(s => s.Name == "crm_Query_userById_0");
+        Assert.True(single.QueryType!.Fields["userById"].Directives.ContainsName("lookup"));
+    }
+
+    [Fact]
+    public void Compose_Should_KeepPublicRootField_When_BatchLookupCoversPerEntityLookup()
+    {
+        // arrange
+        var source = CreateLookupSchema();
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([source]);
+
+        // assert
+        Assert.True(result.IsSuccess, string.Join(Environment.NewLine, log.Select(e => e.Message)));
+        var field = result.Value.QueryType!.Fields["userById"];
+        Assert.Equal("User", Assert.IsType<MutableObjectTypeDefinition>(field.Type).Name);
+    }
+
+    private static SourceSchemaText CreateLookupSchema(
+        string internalDirective = "",
+        string batchProfileFields = "name nickname",
+        string batchKey = "id")
+        => new(
+            "crm",
+            $$"""
+            schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
+                query: Query
+            }
+
+            type Query {
+                userById(userId: ID! @is(field: "id")): User
+                    @lookup {{internalDirective}}
+                    @http(source: "crm", route: "/users/{$args.userId}", selection: "{ id profile: { name } }")
+                usersById(ids: [ID!]! @is(field: "{{batchKey}}")): [User]
+                    @lookup @batch @internal
+                    @http(
+                        source: "crm"
+                        route: "/users?ids={$args.ids}"
+                        selection: "items[{ externalId id profile: { {{batchProfileFields}} } }]"
+                    )
+            }
+
+            type User {
+                id: ID!
+                externalId: ID!
+                profile: Profile
+            }
+
+            type Profile {
+                name: String
+                nickname: String
+            }
+            """);
+
     private static ImmutableSortedSet<MutableSchemaDefinition> ParseAndPreprocess(
         SourceSchemaText sourceSchemaText)
     {
