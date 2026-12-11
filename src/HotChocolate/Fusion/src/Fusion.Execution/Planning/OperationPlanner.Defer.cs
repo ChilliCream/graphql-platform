@@ -266,7 +266,7 @@ public sealed partial class OperationPlanner
             // CreateQueryPlanBase also uses for a root-anchored `node` selection. Reuse
             // that same path here instead of seeding a Lookup work item for the `Node`
             // interface, which the ordinary lookup machinery cannot serve.
-            var backlog = Backlog.Empty.Push(
+            var backlog = CreateBacklog().Push(
                 new NodeFieldWorkItem(new NodeField { Field = nodeFieldNode, ParentFragments = null }));
 
             node = CreateIncrementalPlanNode(
@@ -337,7 +337,7 @@ public sealed partial class OperationPlanner
                     anchorType,
                     descriptor.Path);
 
-                var backlog = Backlog.Empty.Push(new OperationWorkItem(OperationWorkItemKind.Lookup, anchorSet));
+                var backlog = CreateBacklog().Push(new OperationWorkItem(OperationWorkItemKind.Lookup, anchorSet));
 
                 node = CreateIncrementalPlanNode(
                     deferredOperation,
