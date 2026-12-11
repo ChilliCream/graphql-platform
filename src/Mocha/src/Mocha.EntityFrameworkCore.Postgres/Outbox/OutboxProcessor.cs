@@ -149,7 +149,12 @@ public sealed class PostgresOutboxProcessor
                 ActivityKind.Consumer,
                 new ActivityContext());
 
-            var result = await ProcessEventAsync(connection, signals, cancellationToken);
+            var result = await ProcessEventAsync(
+                connection,
+                _options.Queries.ProcessEvent,
+                null,
+                signals,
+                cancellationToken);
 
             if (!result.WasProcessed)
             {
@@ -179,9 +184,48 @@ public sealed class PostgresOutboxProcessor
         return secondsUntilDue <= 0 ? _options.HeldMessagePollingInterval : TimeSpan.FromSeconds(secondsUntilDue);
     }
 
+    /// <summary>
+    /// Sends the pending messages of one transaction in the order they were written. Returns <c>false</c> when
+    /// a send failed or the call was cancelled, and <c>true</c> otherwise.
+    /// </summary>
+    internal async Task<bool> DispatchTransactionAsync(
+        NpgsqlConnection connection,
+        Guid transactionId,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            while (true)
+            {
+                var result = await ProcessEventAsync(
+                    connection,
+                    _options.Queries.ProcessTransactionEvent,
+                    transactionId,
+                    null,
+                    cancellationToken);
+
+                if (result.SendFailed || cancellationToken.IsCancellationRequested)
+                {
+                    return false;
+                }
+
+                if (result.Rows < PostgresMessageOutboxQueries.BatchSize)
+                {
+                    return true;
+                }
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+    }
+
     private async Task<EventResult> ProcessEventAsync(
         NpgsqlConnection connection,
-        ChannelWriter<Signal> signals,
+        string claimQuery,
+        Guid? claimTransactionId,
+        ChannelWriter<Signal>? signals,
         CancellationToken cancellationToken)
     {
         using var activity = OpenTelemetry.Source.StartActivity(
@@ -205,7 +249,12 @@ public sealed class PostgresOutboxProcessor
             await using (var command = connection.CreateCommand())
             {
                 command.Transaction = transaction;
-                command.CommandText = _options.Queries.ProcessEvent;
+                command.CommandText = claimQuery;
+
+                if (claimTransactionId is { } claimedTransactionId)
+                {
+                    command.Parameters.AddWithValue("@TransactionId", claimedTransactionId);
+                }
 
                 await command.PrepareAsync(cancellationToken);
 
@@ -224,7 +273,7 @@ public sealed class PostgresOutboxProcessor
                             transactionId = reader.IsDBNull(2) ? null : reader.GetGuid(2);
 
                             // Another worker looks for the next transaction.
-                            signals.TryWrite(default);
+                            signals?.TryWrite(default);
                         }
 
                         var attempt = reader.GetInt32(3);
@@ -253,16 +302,23 @@ public sealed class PostgresOutboxProcessor
                 // The attempt counted for the first message is released.
                 await transaction.RollbackAsync(CancellationToken.None);
 
-                return EventResult.Processed;
+                return EventResult.Processed(rows, failed);
             }
 
             if (rows == 0)
             {
-                // The interval is read in the transaction of the claim, so that both see the same time.
-                var nextPollingInterval = await GetNextPollingIntervalAsync(connection, transaction, cancellationToken);
+                // The claim of one transaction has no polling interval.
+                TimeSpan? nextPollingInterval = null;
+
+                if (claimTransactionId is null)
+                {
+                    // The interval is read in the transaction of the claim, so that both see the same time.
+                    nextPollingInterval = await GetNextPollingIntervalAsync(connection, transaction, cancellationToken);
+                }
+
                 await CommitAsync(transaction);
 
-                return new EventResult(false, nextPollingInterval);
+                return new EventResult(false, nextPollingInterval, 0, false);
             }
 
             // Progress is kept on shutdown, so the completion statements ignore the cancellation token.
@@ -292,7 +348,7 @@ public sealed class PostgresOutboxProcessor
             // new due time are stored and the loop continues with the next transaction.
             await CommitAsync(transaction);
 
-            return EventResult.Processed;
+            return EventResult.Processed(rows, failed);
         }
         catch (Exception ex)
         {
@@ -424,9 +480,9 @@ public sealed class PostgresOutboxProcessor
         public ValueTask DisposeAsync() => _timer.DisposeAsync();
     }
 
-    private readonly record struct EventResult(bool WasProcessed, TimeSpan? NextPollingInterval)
+    private readonly record struct EventResult(bool WasProcessed, TimeSpan? NextPollingInterval, int Rows, bool SendFailed)
     {
-        public static EventResult Processed { get; } = new(true, null);
+        public static EventResult Processed(int rows, bool sendFailed) => new(true, null, rows, sendFailed);
     }
 
     private DispatchEndpoint? ResolveDispatchEndpoint(MessageEnvelope envelope)
