@@ -9,8 +9,11 @@ namespace HotChocolate.Fusion.ApolloConnect.Mapping;
 /// </summary>
 internal ref struct ApolloMappingParser
 {
+    private const int MaxAllowedDepth = 64;
+
     private readonly ConnectVersion _version;
     private ApolloMappingReader _reader;
+    private int _depth;
 
     private ApolloMappingParser(string text, ConnectVersion version)
     {
@@ -177,6 +180,7 @@ internal ref struct ApolloMappingParser
     private ApolloSelectionListNode ParseBracedSelectionList()
     {
         var start = _reader.Position;
+        EnterNesting(start);
         _reader.Position++; // skip "{"
 
         var list = ParseSelectionList(start);
@@ -188,7 +192,16 @@ internal ref struct ApolloMappingParser
         }
 
         _reader.Position++;
+        _depth--;
         return list with { Location = _reader.CreateLocation(start) };
+    }
+
+    private void EnterNesting(int position)
+    {
+        if (++_depth > MaxAllowedDepth)
+        {
+            throw ThrowHelper.MaxDepthExceeded(_reader, position, MaxAllowedDepth);
+        }
     }
 
     private IApolloSelectionNode? TryParseSelectionItem()
@@ -251,6 +264,14 @@ internal ref struct ApolloMappingParser
     }
 
     private IApolloExpressionNode? TryParseExpression()
+    {
+        EnterNesting(_reader.Position);
+        var expression = TryParseExpressionCore();
+        _depth--;
+        return expression;
+    }
+
+    private IApolloExpressionNode? TryParseExpressionCore()
     {
         var start = _reader.Position;
         var first = TryParsePrimary();

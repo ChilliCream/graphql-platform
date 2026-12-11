@@ -56,6 +56,15 @@ internal static class ThrowHelper
             position,
             "A path without an output name must be the only item of its selection.");
 
+    public static ApolloMappingSyntaxException MaxDepthExceeded(
+        ApolloMappingReader reader,
+        int position,
+        int maxDepth)
+        => Create(
+            reader,
+            position,
+            $"The mapping exceeds the maximum nesting depth of {maxDepth}.");
+
     private static ApolloMappingSyntaxException Create(
         ApolloMappingReader reader,
         int position,
