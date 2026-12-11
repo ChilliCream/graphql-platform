@@ -182,8 +182,21 @@ internal ref struct FieldSelectionMapReader
         throw new FieldSelectionMapSyntaxException(this, UnexpectedCharacter, code);
     }
 
-    public readonly TokenKind GetNextTokenKind()
+    /// <summary>
+    /// Peeks the kind of the next syntax token without consuming it.
+    /// </summary>
+    public readonly TokenKind GetNextTokenKind() => GetNextTokenKind(out _);
+
+    /// <summary>
+    /// Peeks the kind of the next syntax token without consuming it.
+    /// </summary>
+    /// <param name="isPrecededByComma">
+    /// <c>true</c> if a comma separates the next syntax token from the current one.
+    /// </param>
+    public readonly TokenKind GetNextTokenKind(out bool isPrecededByComma)
     {
+        isPrecededByComma = false;
+
         if (Position >= _length)
         {
             return TokenKind.EndOfFile;
@@ -200,6 +213,11 @@ internal ref struct FieldSelectionMapReader
                 or CharConstants.HorizontalTab
                 or CharConstants.Comma)
         {
+            if (_sourceText[position] is CharConstants.Comma)
+            {
+                isPrecededByComma = true;
+            }
+
             position++;
         }
 

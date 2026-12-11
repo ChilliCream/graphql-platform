@@ -731,6 +731,26 @@ public sealed class FieldSelectionMapReaderTests
     }
 
     [Theory]
+    [InlineData("x  => x", false)]
+    [InlineData("x , => x", true)]
+    [InlineData("x ,, \n=> x", true)]
+    public void GetNextTokenKind_Should_ReportComma_When_CommaPrecedesNextToken(
+        string sourceText,
+        bool expectedIsPrecededByComma)
+    {
+        // arrange
+        var reader = new FieldSelectionMapReader(sourceText);
+        reader.Read(); // x
+
+        // act
+        var tokenKind = reader.GetNextTokenKind(out var isPrecededByComma);
+
+        // assert
+        Assert.Equal(FieldSelectionMapTokenKind.FatArrow, tokenKind);
+        Assert.Equal(expectedIsPrecededByComma, isPrecededByComma);
+    }
+
+    [Theory]
     [InlineData("x = y")]
     [InlineData("x =")]
     public void Read_Should_ThrowSyntaxException_When_EqualsSignHasNoGreaterThan(string sourceText)
