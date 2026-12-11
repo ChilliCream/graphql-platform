@@ -10,7 +10,7 @@ public sealed class FunctionCallNode : IValueSelectionNode
     public FunctionCallNode(
         IValueSelectionNode receiver,
         NameNode name,
-        ImmutableArray<IValueNode> arguments)
+        ImmutableArray<IFunctionArgumentNode> arguments)
         : this(null, receiver, name, arguments)
     {
     }
@@ -19,7 +19,7 @@ public sealed class FunctionCallNode : IValueSelectionNode
         Location? location,
         IValueSelectionNode receiver,
         NameNode name,
-        ImmutableArray<IValueNode> arguments)
+        ImmutableArray<IFunctionArgumentNode> arguments)
     {
         ArgumentNullException.ThrowIfNull(receiver);
         ArgumentNullException.ThrowIfNull(name);
@@ -45,9 +45,9 @@ public sealed class FunctionCallNode : IValueSelectionNode
     public NameNode Name { get; }
 
     /// <summary>
-    /// Gets the literal arguments of the call.
+    /// Gets the arguments of the call.
     /// </summary>
-    public ImmutableArray<IValueNode> Arguments { get; }
+    public ImmutableArray<IFunctionArgumentNode> Arguments { get; }
 
     public IEnumerable<IFieldSelectionMapSyntaxNode> GetNodes()
     {

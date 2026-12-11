@@ -14,6 +14,7 @@ public ref struct FieldSelectionMapParser
 
     private FieldSelectionMapReader _reader;
     private int _parsedNodes;
+    private List<string>? _lambdaParameters;
 
     public FieldSelectionMapParser(
         ReadOnlySpan<char> sourceText,
@@ -42,6 +43,7 @@ public ref struct FieldSelectionMapParser
     public IValueSelectionNode Parse()
     {
         _parsedNodes = 0;
+        _lambdaParameters?.Clear();
 
         Expect(TokenKind.StartOfFile);
 
@@ -183,6 +185,7 @@ public ref struct FieldSelectionMapParser
                     break;
 
                 case TokenKind.Period when _reader.GetNextTokenKind() == TokenKind.LeftBrace:
+                    CountNode();
                     MoveNext(); // skip "."
                     var objectValueSelection = ParseObjectValueSelection();
 
@@ -192,6 +195,7 @@ public ref struct FieldSelectionMapParser
                         objectValueSelection);
 
                 case TokenKind.Period:
+                    CountNode();
                     MoveNext(); // skip "."
                     var pathSegment = ParsePathSegment();
 
@@ -202,6 +206,7 @@ public ref struct FieldSelectionMapParser
                     break;
 
                 case TokenKind.LeftSquareBracket:
+                    CountNode();
                     var listValueSelection = ParseListValueSelection();
 
                     return new FunctionCallListValueSelectionNode(
@@ -217,22 +222,185 @@ public ref struct FieldSelectionMapParser
 
     private FunctionCallNode ParseFunctionCall(IValueSelectionNode receiver, in TokenInfo start)
     {
+        CountNode();
+
         Expect(TokenKind.Arrow);
 
         var name = ParseName();
 
         Expect(TokenKind.LeftParenthesis);
 
-        var arguments = ImmutableArray.CreateBuilder<IValueNode>();
+        var arguments = ImmutableArray.CreateBuilder<IFunctionArgumentNode>();
 
         while (_reader.TokenKind != TokenKind.RightParenthesis)
         {
-            arguments.Add(ParseValueLiteral());
+            arguments.Add(ParseFunctionArgument());
         }
 
         Expect(TokenKind.RightParenthesis);
 
         return new FunctionCallNode(CreateLocation(in start), receiver, name, arguments.ToImmutable());
+    }
+
+    /// <summary>
+    /// Parses a function call argument by its first tokens. A name followed by <c>=&gt;</c> is a
+    /// lambda, a <c>$</c> or a name that is a lambda parameter in scope starts a value selection,
+    /// and anything else is a literal, so a name that is not a parameter is an enum value.
+    /// </summary>
+    private IFunctionArgumentNode ParseFunctionArgument()
+    {
+        // ReSharper disable once SwitchStatementHandlesSomeKnownEnumValuesWithDefault
+        switch (_reader.TokenKind)
+        {
+            case TokenKind.Name when _reader.GetNextTokenKind() == TokenKind.FatArrow:
+                return ParseLambda();
+
+            case TokenKind.Dollar:
+                return ParseValueSelection();
+
+            case TokenKind.Name when IsLambdaParameterInScope(_reader.Value):
+                return ParseValueSelection();
+
+            case TokenKind.LeftSquareBracket:
+                return ParseFunctionArgumentList();
+
+            case TokenKind.LeftBrace:
+                return ParseFunctionArgumentObject();
+
+            default:
+                return ParseValueLiteral();
+        }
+    }
+
+    private LambdaNode ParseLambda()
+    {
+        var start = Start();
+
+        if (IsLambdaParameterInScope(_reader.Value))
+        {
+            throw new FieldSelectionMapSyntaxException(
+                _reader,
+                LambdaParameterAlreadyDefined,
+                _reader.Value.ToString());
+        }
+
+        var parameter = ParseName();
+
+        Expect(TokenKind.FatArrow);
+
+        (_lambdaParameters ??= []).Add(parameter.Value);
+
+        var body = ParseLambdaBody();
+
+        _lambdaParameters.RemoveAt(_lambdaParameters.Count - 1);
+
+        return new LambdaNode(CreateLocation(in start), parameter, body);
+    }
+
+    private IValueSelectionNode ParseLambdaBody()
+    {
+        // The mapping's own input is not reachable inside a lambda, so the body has to start
+        // with a lambda parameter or a "$".
+        if (_reader.TokenKind is TokenKind.LeftBrace or TokenKind.LeftAngleBracket
+            || (_reader.TokenKind == TokenKind.Name && !IsLambdaParameterInScope(_reader.Value)))
+        {
+            throw new FieldSelectionMapSyntaxException(_reader, LambdaBodyMustStartWithParameter);
+        }
+
+        return ParseValueSelection();
+    }
+
+    private IFunctionArgumentNode ParseFunctionArgumentList()
+    {
+        var start = Start();
+
+        Expect(TokenKind.LeftSquareBracket);
+
+        var items = ImmutableArray.CreateBuilder<IFunctionArgumentNode>();
+        var isConstant = true;
+
+        while (_reader.TokenKind != TokenKind.RightSquareBracket)
+        {
+            var item = ParseFunctionArgument();
+            isConstant &= item is IValueNode;
+            items.Add(item);
+        }
+
+        Expect(TokenKind.RightSquareBracket);
+
+        var location = CreateLocation(in start);
+
+        if (!isConstant)
+        {
+            return new FunctionArgumentListNode(location, items.ToImmutable());
+        }
+
+        var values = ImmutableArray.CreateBuilder<IValueNode>(items.Count);
+
+        foreach (var item in items)
+        {
+            values.Add((IValueNode)item);
+        }
+
+        return new ListValueNode(location, values.ToImmutable());
+    }
+
+    private IFunctionArgumentNode ParseFunctionArgumentObject()
+    {
+        var start = Start();
+
+        Expect(TokenKind.LeftBrace);
+
+        var fields = ImmutableArray.CreateBuilder<FunctionArgumentObjectFieldNode>();
+        var isConstant = true;
+
+        while (_reader.TokenKind != TokenKind.RightBrace)
+        {
+            var fieldStart = Start();
+
+            var name = ParseName();
+            Expect(TokenKind.Colon);
+            var value = ParseFunctionArgument();
+
+            isConstant &= value is IValueNode;
+            fields.Add(new FunctionArgumentObjectFieldNode(CreateLocation(in fieldStart), name, value));
+        }
+
+        Expect(TokenKind.RightBrace);
+
+        var location = CreateLocation(in start);
+
+        if (!isConstant)
+        {
+            return new FunctionArgumentObjectNode(location, fields.ToImmutable());
+        }
+
+        var objectFields = ImmutableArray.CreateBuilder<ObjectFieldNode>(fields.Count);
+
+        foreach (var field in fields)
+        {
+            objectFields.Add(new ObjectFieldNode(field.Location, field.Name, (IValueNode)field.Value));
+        }
+
+        return new ObjectValueNode(location, objectFields.ToImmutable());
+    }
+
+    private readonly bool IsLambdaParameterInScope(ReadOnlySpan<char> name)
+    {
+        if (_lambdaParameters is null)
+        {
+            return false;
+        }
+
+        foreach (var parameter in _lambdaParameters)
+        {
+            if (name.SequenceEqual(parameter))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private PathNode ParsePath()
@@ -585,16 +753,22 @@ public ref struct FieldSelectionMapParser
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private TokenInfo Start()
     {
+        CountNode();
+
+        return _options.NoLocations
+            ? default
+            : new TokenInfo(_reader.Start, _reader.End, _reader.Line, _reader.Column);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void CountNode()
+    {
         if (++_parsedNodes > _options.MaxAllowedNodes)
         {
             throw new FieldSelectionMapSyntaxException(
                 _reader,
                 string.Format(MaxAllowedNodesExceeded, _options.MaxAllowedNodes));
         }
-
-        return _options.NoLocations
-            ? default
-            : new TokenInfo(_reader.Start, _reader.End, _reader.Line, _reader.Column);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

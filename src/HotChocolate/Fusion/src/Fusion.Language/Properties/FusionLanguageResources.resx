@@ -42,6 +42,12 @@
   <data name="InvalidUnicodeEscapeSequence" xml:space="preserve">
     <value>Invalid Unicode escape sequence.</value>
   </data>
+  <data name="LambdaBodyMustStartWithParameter" xml:space="preserve">
+    <value>A lambda body must start with a lambda parameter or `$`.</value>
+  </data>
+  <data name="LambdaParameterAlreadyDefined" xml:space="preserve">
+    <value>The lambda parameter '{0}' is already defined by an enclosing lambda.</value>
+  </data>
   <data name="MaxAllowedNodesExceeded" xml:space="preserve">
     <value>Source text contains more than {0} nodes. Parsing aborted.</value>
   </data>

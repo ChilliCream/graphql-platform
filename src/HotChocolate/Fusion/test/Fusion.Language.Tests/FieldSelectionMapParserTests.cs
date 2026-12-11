@@ -1381,4 +1381,310 @@ public sealed class FieldSelectionMapParserTests
         // assert
         Assert.IsType<LiteralValueSelectionNode>(node);
     }
+
+    [Theory]
+    [InlineData(
+        "items->filter(i => i.status->eq(\"ACTIVE\"))",
+        "items->filter(i => i.status->eq(\"ACTIVE\"))")]
+    [InlineData("total->gt($args.limit)", "total->gt($args.limit)")]
+    [InlineData(
+        "orders->filter(o => o.lines->find(l => l.sku->eq(o.primarySku)))",
+        "orders->filter(o => o.lines->find(l => l.sku->eq(o.primarySku)))")]
+    [InlineData("items->filter(i => i.a->eq(i))", "items->filter(i => i.a->eq(i))")]
+    [InlineData("a->f(x => x)", "a->f(x => x)")]
+    [InlineData("a->f(x=>x.b)", "a->f(x => x.b)")]
+    [InlineData("a->f(x\n=>\nx.b)", "a->f(x => x.b)")]
+    [InlineData("a->f(x => $args.limit)", "a->f(x => $args.limit)")]
+    [InlineData("a->f(x => $(1))", "a->f(x => $(1))")]
+    [InlineData("a->f(x => x.{ id })", "a->f(x => x.{ id })")]
+    [InlineData("a->f(x => x.b->g(y => y.c->eq(x.d)))", "a->f(x => x.b->g(y => y.c->eq(x.d)))")]
+    [InlineData("a->f(x => x.b, x => x.c)", "a->f(x => x.b, x => x.c)")]
+    [InlineData("a->f(x => x.b->eq(X))", "a->f(x => x.b->eq(X))")]
+    [InlineData("a->f(x => x->eq(x))", "a->f(x => x->eq(x))")]
+    [InlineData("a->f({ k: x => x.b })", "a->f({ k: x => x.b })")]
+    [InlineData("a->f([x => x.b, 1])", "a->f([x => x.b, 1])")]
+    [InlineData("{ ids: items->map(i => i.id) }", "{ ids: items->map(i => i.id) }")]
+    public void Parse_Lambda_Valid(string sourceText, string expected)
+    {
+        // arrange & act
+        var result = new FieldSelectionMapParser(sourceText).Parse().Print(indented: false);
+
+        // assert
+        Assert.Equal(expected, result);
+    }
+
+    [Theory]
+    [InlineData(
+        "a->f(x => x.b->g(x => x.c))",
+        "The lambda parameter 'x' is already defined by an enclosing lambda.")]
+    [InlineData(
+        "a->f(x => y.b)",
+        "A lambda body must start with a lambda parameter or `$`.")]
+    [InlineData(
+        "a->f(x => { b })",
+        "A lambda body must start with a lambda parameter or `$`.")]
+    [InlineData(
+        "a->f(x => <T>.b)",
+        "A lambda body must start with a lambda parameter or `$`.")]
+    [InlineData("a->f(x =>)", "Unexpected token: RightParenthesis.")]
+    [InlineData("a->f(x =>", "Unexpected token: EndOfFile.")]
+    [InlineData("a->f(x => 1)", "Unexpected token: IntValue.")]
+    [InlineData("a->f((x) => x)", "Unexpected token: LeftParenthesis.")]
+    [InlineData("a->f(=> x)", "Unexpected token: FatArrow.")]
+    [InlineData("a->f(x = x)", "Unexpected character `=`.")]
+    [InlineData("a->f(x => x.b)->g(x.c)", "Unexpected token: Period.")]
+    [InlineData("x => x", "Expected a `EndOfFile`-token, but found a `FatArrow`-token.")]
+    [InlineData("{ k: x => x }", "Expected a `Name`-token, but found a `FatArrow`-token.")]
+    public void Parse_Lambda_Invalid(string sourceText, string expectedMessage)
+    {
+        // arrange & act
+        void Act() => new FieldSelectionMapParser(sourceText).Parse();
+
+        // assert
+        Assert.Equal(
+            expectedMessage,
+            Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
+    }
+
+    [Theory]
+    [InlineData("total->gt($args.limit)", "total->gt($args.limit)")]
+    [InlineData("a->f($ctx.x.y)", "a->f($ctx.x.y)")]
+    [InlineData("a->f($args.x->upper())", "a->f($args.x->upper())")]
+    [InlineData("a->f($(1))", "a->f($(1))")]
+    [InlineData("a->f($(\"x\")->upper())", "a->f($(\"x\")->upper())")]
+    [InlineData("a->f($args.x, 1, $ctx.y)", "a->f($args.x, 1, $ctx.y)")]
+    [InlineData("status->eq(ACTIVE)", "status->eq(ACTIVE)")]
+    [InlineData("a->f(x)", "a->f(x)")]
+    [InlineData("a->f({ a: $args.x })", "a->f({ a: $args.x })")]
+    [InlineData("a->f({ a: $args.x, b: 1 })", "a->f({ a: $args.x, b: 1 })")]
+    [InlineData("a->f({ a: { b: $args.x } })", "a->f({ a: { b: $args.x } })")]
+    [InlineData("a->f([$args.x, 1])", "a->f([$args.x, 1])")]
+    [InlineData("a->f([[$args.x], [1]])", "a->f([[$args.x], [1]])")]
+    [InlineData("a->f({ a: 1 }, [1, ENUM])", "a->f({ a: 1 }, [1, ENUM])")]
+    public void Parse_ExpressionArgument_Valid(string sourceText, string expected)
+    {
+        // arrange & act
+        var result = new FieldSelectionMapParser(sourceText).Parse().Print(indented: false);
+
+        // assert
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void Parse_LambdaCall_ProducesLambdaArgument()
+    {
+        // arrange
+        var parser = new FieldSelectionMapParser("items->filter(i => i.a->eq(i))");
+
+        // act
+        var call = Assert.IsType<FunctionCallNode>(parser.Parse());
+
+        // assert
+        var lambda = Assert.IsType<LambdaNode>(Assert.Single(call.Arguments));
+        Assert.Equal("i", lambda.Parameter.Value);
+        Assert.IsType<FunctionCallNode>(lambda.Body);
+    }
+
+    [Fact]
+    public void Parse_ParameterAsArgument_ProducesPathNode()
+    {
+        // arrange
+        var parser = new FieldSelectionMapParser("items->filter(i => i.a->eq(i))");
+
+        // act
+        var call = Assert.IsType<FunctionCallNode>(parser.Parse());
+
+        // assert
+        var lambda = Assert.IsType<LambdaNode>(Assert.Single(call.Arguments));
+        var body = Assert.IsType<FunctionCallNode>(lambda.Body);
+        var argument = Assert.IsType<PathNode>(Assert.Single(body.Arguments));
+        Assert.Equal("i", argument.PathSegment.FieldName.Value);
+        Assert.Null(argument.ContextName);
+    }
+
+    [Fact]
+    public void Parse_NameWithoutParameter_ProducesEnumValue()
+    {
+        // arrange
+        var parser = new FieldSelectionMapParser("status->eq(ACTIVE)");
+
+        // act
+        var call = Assert.IsType<FunctionCallNode>(parser.Parse());
+
+        // assert
+        Assert.Equal("ACTIVE", Assert.IsType<EnumValueNode>(Assert.Single(call.Arguments)).Value);
+    }
+
+    [Fact]
+    public void Parse_NameAfterLambda_ProducesEnumValue()
+    {
+        // arrange
+        var parser = new FieldSelectionMapParser("a->f(x => x.b, x)");
+
+        // act
+        var call = Assert.IsType<FunctionCallNode>(parser.Parse());
+
+        // assert
+        Assert.Equal(2, call.Arguments.Length);
+        Assert.Equal("x", Assert.IsType<EnumValueNode>(call.Arguments[1]).Value);
+    }
+
+    [Fact]
+    public void Parse_ParameterNamedLikeEnumValue_ProducesPathNode()
+    {
+        // arrange
+        var parser = new FieldSelectionMapParser("a->f(ACTIVE => ACTIVE.b->eq(ACTIVE))");
+
+        // act
+        var call = Assert.IsType<FunctionCallNode>(parser.Parse());
+
+        // assert
+        var lambda = Assert.IsType<LambdaNode>(Assert.Single(call.Arguments));
+        var body = Assert.IsType<FunctionCallNode>(lambda.Body);
+        Assert.IsType<PathNode>(Assert.Single(body.Arguments));
+    }
+
+    [Fact]
+    public void Parse_ContextReferenceArgument_ProducesPathNodeWithContextName()
+    {
+        // arrange
+        var parser = new FieldSelectionMapParser("total->gt($args.limit)");
+
+        // act
+        var call = Assert.IsType<FunctionCallNode>(parser.Parse());
+
+        // assert
+        var argument = Assert.IsType<PathNode>(Assert.Single(call.Arguments));
+        Assert.Equal("args", argument.ContextName?.Value);
+        Assert.Equal("limit", argument.PathSegment.FieldName.Value);
+    }
+
+    [Fact]
+    public void Parse_ListArgumentOfConstants_ProducesListValueNode()
+    {
+        // arrange
+        var parser = new FieldSelectionMapParser("a->f([1, ENUM])");
+
+        // act
+        var call = Assert.IsType<FunctionCallNode>(parser.Parse());
+
+        // assert
+        Assert.Equal(2, Assert.IsType<ListValueNode>(Assert.Single(call.Arguments)).Items.Length);
+    }
+
+    [Fact]
+    public void Parse_ListArgumentWithExpression_ProducesFunctionArgumentListNode()
+    {
+        // arrange
+        var parser = new FieldSelectionMapParser("a->f([$args.x, 1])");
+
+        // act
+        var call = Assert.IsType<FunctionCallNode>(parser.Parse());
+
+        // assert
+        var list = Assert.IsType<FunctionArgumentListNode>(Assert.Single(call.Arguments));
+        Assert.IsType<PathNode>(list.Items[0]);
+        Assert.IsType<IntValueNode>(list.Items[1]);
+    }
+
+    [Fact]
+    public void Parse_ObjectArgumentOfConstants_ProducesObjectValueNode()
+    {
+        // arrange
+        var parser = new FieldSelectionMapParser("a->f({ a: 1, b: ENUM })");
+
+        // act
+        var call = Assert.IsType<FunctionCallNode>(parser.Parse());
+
+        // assert
+        Assert.Equal(2, Assert.IsType<ObjectValueNode>(Assert.Single(call.Arguments)).Fields.Length);
+    }
+
+    [Fact]
+    public void Parse_ObjectArgumentWithExpression_ProducesFunctionArgumentObjectNode()
+    {
+        // arrange
+        var parser = new FieldSelectionMapParser("a->f({ a: $args.x, b: 1 })");
+
+        // act
+        var call = Assert.IsType<FunctionCallNode>(parser.Parse());
+
+        // assert
+        var obj = Assert.IsType<FunctionArgumentObjectNode>(Assert.Single(call.Arguments));
+        Assert.Equal("a", obj.Fields[0].Name.Value);
+        Assert.IsType<PathNode>(obj.Fields[0].Value);
+        Assert.IsType<IntValueNode>(obj.Fields[1].Value);
+    }
+
+    [Theory]
+    [InlineData("a->f()->f()->f()", 11)]
+    [InlineData("a->f().b", 10)]
+    [InlineData("a->f().{ b }", 11)]
+    [InlineData("a->f()[b]", 14)]
+    [InlineData("a->f(x => x)", 13)]
+    [InlineData("a->f([$args.x, 1])", 14)]
+    [InlineData("a->f({ k: $args.x })", 15)]
+    public void Parse_FunctionCallNodesWithinNodeLimit_Succeeds(string sourceText, int nodeCount)
+    {
+        // arrange
+        var parser = new FieldSelectionMapParser(
+            sourceText,
+            new FieldSelectionMapParserOptions(maxAllowedNodes: nodeCount));
+
+        // act
+        var node = parser.Parse();
+
+        // assert
+        Assert.Equal(sourceText, node.Print(indented: false));
+    }
+
+    [Theory]
+    [InlineData("a->f()->f()->f()", 11)]
+    [InlineData("a->f().b", 10)]
+    [InlineData("a->f().{ b }", 11)]
+    [InlineData("a->f()[b]", 14)]
+    [InlineData("a->f(x => x)", 13)]
+    [InlineData("a->f([$args.x, 1])", 14)]
+    [InlineData("a->f({ k: $args.x })", 15)]
+    public void Parse_FunctionCallNodesExceedNodeLimit_ThrowsSyntaxException(
+        string sourceText,
+        int nodeCount)
+    {
+        // arrange & act
+        void Act()
+        {
+            var parser = new FieldSelectionMapParser(
+                sourceText,
+                new FieldSelectionMapParserOptions(maxAllowedNodes: nodeCount - 1));
+
+            parser.Parse();
+        }
+
+        // assert
+        Assert.Equal(
+            $"Source text contains more than {nodeCount - 1} nodes. Parsing aborted.",
+            Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
+    }
+
+    [Fact]
+    public void Parse_DeeplyChainedFunctionCalls_ExceedsNodeLimit()
+    {
+        // arrange & act
+        // each call is two nodes, 205 in total, so a count that only included the call names fits
+        var sourceText = "a" + string.Concat(Enumerable.Repeat("->f()", 100));
+
+        void Act()
+        {
+            var parser = new FieldSelectionMapParser(
+                sourceText,
+                new FieldSelectionMapParserOptions(maxAllowedNodes: 150));
+
+            parser.Parse();
+        }
+
+        // assert
+        Assert.Equal(
+            "Source text contains more than 150 nodes. Parsing aborted.",
+            Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
+    }
 }

@@ -673,4 +673,64 @@ public sealed class FieldSelectionMapReaderTests
             ],
             kinds);
     }
+
+    [Fact]
+    public void Read_Lambda_ProducesFatArrowToken()
+    {
+        // arrange
+        var reader = new FieldSelectionMapReader("x =>x.a");
+        List<FieldSelectionMapTokenKind> kinds = [];
+
+        // act
+        while (reader.Read())
+        {
+            kinds.Add(reader.TokenKind);
+        }
+
+        // assert
+        Assert.Equal(
+            [
+                FieldSelectionMapTokenKind.Name,
+                FieldSelectionMapTokenKind.FatArrow,
+                FieldSelectionMapTokenKind.Name,
+                FieldSelectionMapTokenKind.Period,
+                FieldSelectionMapTokenKind.Name
+            ],
+            kinds);
+    }
+
+    [Fact]
+    public void GetNextTokenKind_FatArrowFollowsName_ReturnsFatArrow()
+    {
+        // arrange
+        var reader = new FieldSelectionMapReader("x  => x");
+        reader.Read(); // x
+
+        // act
+        var tokenKind = reader.GetNextTokenKind();
+
+        // assert
+        Assert.Equal(FieldSelectionMapTokenKind.FatArrow, tokenKind);
+    }
+
+    [Theory]
+    [InlineData("x = y")]
+    [InlineData("x =")]
+    public void Read_EqualsSignWithoutGreaterThan_ThrowsSyntaxException(string sourceText)
+    {
+        // arrange & act
+        void Act()
+        {
+            var reader = new FieldSelectionMapReader(sourceText);
+
+            while (reader.Read())
+            {
+            }
+        }
+
+        // assert
+        Assert.Equal(
+            "Unexpected character `=`.",
+            Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
+    }
 }

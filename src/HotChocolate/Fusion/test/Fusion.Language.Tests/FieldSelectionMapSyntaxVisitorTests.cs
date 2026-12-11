@@ -251,4 +251,67 @@ public sealed class FieldSelectionMapSyntaxVisitorTests
             Leave FunctionCall
             """);
     }
+
+    [Fact]
+    public void VisitChildren_LambdaArgument_VisitsParameterBeforeBody()
+    {
+        // arrange
+        var node = new FieldSelectionMapParser("a->f(x => x.b)").Parse();
+        var visitor = new CollectingVisitor();
+
+        // act
+        visitor.Visit(node, null);
+
+        // assert
+        visitor.VisitLog.MatchInlineSnapshot(
+            """
+            Enter FunctionCall
+            Enter Path
+            Enter PathSegment
+            Enter Name
+            Leave Name
+            Leave PathSegment
+            Leave Path
+            Enter Name
+            Leave Name
+            Enter Lambda
+            Enter Name
+            Leave Name
+            Enter Path
+            Enter PathSegment
+            Enter Name
+            Leave Name
+            Enter PathSegment
+            Enter Name
+            Leave Name
+            Leave PathSegment
+            Leave PathSegment
+            Leave Path
+            Leave Lambda
+            Leave FunctionCall
+            """);
+    }
+
+    [Fact]
+    public void VisitChildren_ExpressionListAndObjectArguments_VisitsAllMembers()
+    {
+        // arrange
+        var node = new FieldSelectionMapParser("a->f([$args.x], { k: $args.y })").Parse();
+        var visitor = new CollectingVisitor();
+
+        // act
+        visitor.Visit(node, null);
+
+        // assert
+        Assert.Equal(
+            [
+                FieldSelectionMapSyntaxKind.FunctionArgumentList,
+                FieldSelectionMapSyntaxKind.FunctionArgumentObject,
+                FieldSelectionMapSyntaxKind.FunctionArgumentObjectField
+            ],
+            visitor.EnteredKinds.Where(kind => kind is
+                FieldSelectionMapSyntaxKind.FunctionArgumentList
+                or FieldSelectionMapSyntaxKind.FunctionArgumentObject
+                or FieldSelectionMapSyntaxKind.FunctionArgumentObjectField));
+    }
 }
