@@ -1200,6 +1200,7 @@ public sealed class FusionValidateCommandTests(NitroCommandFixture fixture) : Fu
             ## Composition log
 
             ❌ [ERR] The @require directive on argument 'Query.field(arg:)' in schema 'products' contains invalid syntax in the 'field' argument. (REQUIRE_INVALID_SYNTAX)
+               Fix: Rewrite the 'field' argument of @require on 'Query.field(arg:)' in schema 'products' as a valid field selection map, for example @require(field: "id").
             """);
         Assert.Equal(1, result.ExitCode);
     }

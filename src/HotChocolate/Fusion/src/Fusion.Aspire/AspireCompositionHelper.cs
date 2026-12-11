@@ -73,13 +73,17 @@ internal static class AspireCompositionHelper
 
         foreach (var entry in compositionLog)
         {
+            var message = entry.Resolution is null
+                ? entry.Message
+                : $"{entry.Message} Fix: {entry.Resolution}";
+
             if (entry.Severity is LogSeverity.Warning)
             {
-                logger.LogWarning("{Message}", entry.Message);
+                logger.LogWarning("{Message}", message);
                 continue;
             }
 
-            output.AppendLine(entry.Message);
+            output.AppendLine(message);
         }
 
         if (result.IsFailure)

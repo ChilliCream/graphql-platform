@@ -899,11 +899,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Add @authenticated to &apos;{0}&apos; in the source schemas {1} to make the requirement explicit..
+        /// </summary>
+        internal static string LogEntryHelper_AuthenticatedMismatch_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_AuthenticatedMismatch_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The &apos;{1}&apos; argument of the @{0} directive on &apos;{2}&apos; in schema &apos;{3}&apos; must be a non-blank string or a non-empty list of non-blank strings and non-empty lists of non-blank strings, but has the value {4}..
         /// </summary>
         internal static string LogEntryHelper_PolicyDirectiveArgumentInvalid {
             get {
                 return ResourceManager.GetString("LogEntryHelper_PolicyDirectiveArgumentInvalid", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Pass a string such as &quot;read&quot;, a list of alternatives such as [&quot;read&quot;, &quot;write&quot;], or a list of groups such as [[&quot;read&quot;, &quot;write&quot;]] to the &apos;{0}&apos; argument..
+        /// </summary>
+        internal static string LogEntryHelper_PolicyDirectiveArgumentInvalid_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_PolicyDirectiveArgumentInvalid_Resolution", resourceCulture);
             }
         }
 
@@ -917,11 +935,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Reduce the number of alternative groups that the source schemas declare for the {0} requirement of &apos;{1}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_PolicyGroupCountExceeded_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_PolicyGroupCountExceeded_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The member &apos;{0}&apos; requires a policy through interface inheritance, but no source schema annotated it. The requirement comes from {1} in the source schemas {2}..
         /// </summary>
         internal static string LogEntryHelper_PolicyInherited {
             get {
                 return ResourceManager.GetString("LogEntryHelper_PolicyInherited", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Annotate &apos;{0}&apos; with the inherited requirement to make the intent explicit, or review the requirement in the source schemas {1}..
+        /// </summary>
+        internal static string LogEntryHelper_PolicyInherited_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_PolicyInherited_Resolution", resourceCulture);
             }
         }
 
@@ -935,11 +971,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Move @{0} from the type &apos;{1}&apos; to its fields in schema &apos;{2}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_PolicyOnInterfaceObject_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_PolicyOnInterfaceObject_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The field &apos;{0}&apos; depends on &apos;{1}&apos; through &apos;{2}&apos; in schema &apos;{3}&apos;, but does not declare all policy requirements of &apos;{1}&apos;. Not covered: {4}..
         /// </summary>
         internal static string LogEntryHelper_PolicyTransitiveRequirementsMissing {
             get {
                 return ResourceManager.GetString("LogEntryHelper_PolicyTransitiveRequirementsMissing", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Declare the missing requirements on &apos;{0}&apos; in schema &apos;{1}&apos; so that they cover every requirement of &apos;{2}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_PolicyTransitiveRequirementsMissing_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_PolicyTransitiveRequirementsMissing_Resolution", resourceCulture);
             }
         }
 
@@ -953,6 +1007,15 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Rename the context of type &apos;{0}&apos; in schema &apos;{1}&apos; to a name that starts with a letter and contains only letters and digits, for example &apos;userContext&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_ContextNameInvalid_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ContextNameInvalid_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The type &apos;{0}&apos; in schema &apos;{1}&apos; is annotated with @interfaceObject and must not be annotated with @context..
         /// </summary>
         internal static string LogEntryHelper_ContextOnInterfaceObject {
@@ -962,11 +1025,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Remove @context from the type &apos;{0}&apos; in schema &apos;{1}&apos;, or declare it on the interface &apos;{0}&apos; in the source schema that defines the interface..
+        /// </summary>
+        internal static string LogEntryHelper_ContextOnInterfaceObject_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ContextOnInterfaceObject_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The built-in scalar type &apos;{0}&apos; in schema &apos;{1}&apos; is not accessible..
         /// </summary>
         internal static string LogEntryHelper_DisallowedInaccessibleBuiltInScalar {
             get {
                 return ResourceManager.GetString("LogEntryHelper_DisallowedInaccessibleBuiltInScalar", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Remove @inaccessible from &apos;{0}&apos; in schema &apos;{1}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_DisallowedInaccessible_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_DisallowedInaccessible_Resolution", resourceCulture);
             }
         }
 
@@ -1016,11 +1097,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Make at least one value of the enum type &apos;{0}&apos; accessible, or remove the type from the source schemas..
+        /// </summary>
+        internal static string LogEntryHelper_EmptyMergedEnumType_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_EmptyMergedEnumType_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The merged input object type &apos;{0}&apos; is empty..
         /// </summary>
         internal static string LogEntryHelper_EmptyMergedInputObjectType {
             get {
                 return ResourceManager.GetString("LogEntryHelper_EmptyMergedInputObjectType", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Make at least one field of the input object type &apos;{0}&apos; accessible, or remove the type from the source schemas..
+        /// </summary>
+        internal static string LogEntryHelper_EmptyMergedInputObjectType_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_EmptyMergedInputObjectType_Resolution", resourceCulture);
             }
         }
 
@@ -1034,11 +1133,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Make at least one field of the interface type &apos;{0}&apos; accessible, or remove the type from the source schemas..
+        /// </summary>
+        internal static string LogEntryHelper_EmptyMergedInterfaceType_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_EmptyMergedInterfaceType_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The merged object type &apos;{0}&apos; is empty..
         /// </summary>
         internal static string LogEntryHelper_EmptyMergedObjectType {
             get {
                 return ResourceManager.GetString("LogEntryHelper_EmptyMergedObjectType", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Make at least one field of the object type &apos;{0}&apos; accessible, or remove the type from the source schemas..
+        /// </summary>
+        internal static string LogEntryHelper_EmptyMergedObjectType_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_EmptyMergedObjectType_Resolution", resourceCulture);
             }
         }
 
@@ -1052,11 +1169,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Make at least one member type of the union type &apos;{0}&apos; accessible, or remove the type from the source schemas..
+        /// </summary>
+        internal static string LogEntryHelper_EmptyMergedUnionType_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_EmptyMergedUnionType_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The default value of &apos;{0}&apos; references the inaccessible enum value &apos;{1}&apos;..
         /// </summary>
         internal static string LogEntryHelper_EnumTypeDefaultValueInaccessible {
             get {
                 return ResourceManager.GetString("LogEntryHelper_EnumTypeDefaultValueInaccessible", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Change the default value of &apos;{0}&apos; to an accessible enum value, or remove @inaccessible from &apos;{1}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_EnumTypeDefaultValueInaccessible_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_EnumTypeDefaultValueInaccessible_Resolution", resourceCulture);
             }
         }
 
@@ -1070,11 +1205,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Add the value &apos;{0}&apos; to the enum type &apos;{1}&apos; in schema &apos;{2}&apos;, or remove it from the other source schemas, so that all of them define the same values..
+        /// </summary>
+        internal static string LogEntryHelper_EnumValuesMismatch_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_EnumValuesMismatch_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The default value &apos;{0}&apos; of external argument &apos;{1}&apos; in schema &apos;{2}&apos; differs from the default value of &apos;{3}&apos; in schema &apos;{4}&apos;..
         /// </summary>
         internal static string LogEntryHelper_ExternalArgumentDefaultMismatch {
             get {
                 return ResourceManager.GetString("LogEntryHelper_ExternalArgumentDefaultMismatch", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Use the same default value for &apos;{0}&apos; in schema &apos;{1}&apos; and in schema &apos;{2}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_ExternalArgumentDefaultMismatch_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ExternalArgumentDefaultMismatch_Resolution", resourceCulture);
             }
         }
 
@@ -1088,11 +1241,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Add the argument &apos;{0}&apos; to the external field &apos;{1}&apos; in schema &apos;{2}&apos;, with the type that it has in the source schema that resolves the field..
+        /// </summary>
+        internal static string LogEntryHelper_ExternalArgumentMissing_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ExternalArgumentMissing_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The argument &apos;{0}&apos; on external field &apos;{1}&apos; in schema &apos;{2}&apos; has a different type ({3}) than it does in schema &apos;{4}&apos; ({5})..
         /// </summary>
         internal static string LogEntryHelper_ExternalArgumentTypeMismatch {
             get {
                 return ResourceManager.GetString("LogEntryHelper_ExternalArgumentTypeMismatch", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Change the type of the argument &apos;{0}&apos; on &apos;{1}&apos; in schema &apos;{2}&apos; to &apos;{3}&apos;, the type that it has in schema &apos;{4}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_ExternalArgumentTypeMismatch_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ExternalArgumentTypeMismatch_Resolution", resourceCulture);
             }
         }
 
@@ -1106,11 +1277,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Define &apos;{0}&apos; without @external in the source schema that resolves it, or remove @external from the field in schema &apos;{1}&apos; if that schema resolves it..
+        /// </summary>
+        internal static string LogEntryHelper_ExternalMissingOnBase_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ExternalMissingOnBase_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The interface field &apos;{0}&apos; in schema &apos;{1}&apos; must not be marked as external..
         /// </summary>
         internal static string LogEntryHelper_ExternalOnInterface {
             get {
                 return ResourceManager.GetString("LogEntryHelper_ExternalOnInterface", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Remove @external from the interface field &apos;{0}&apos; in schema &apos;{1}&apos;. To mark an implementation as external, apply @external to the field on the implementing object type..
+        /// </summary>
+        internal static string LogEntryHelper_ExternalOnInterface_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ExternalOnInterface_Resolution", resourceCulture);
             }
         }
 
@@ -1124,11 +1313,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Keep only one of the two directives on &apos;{0}&apos; in schema &apos;{1}&apos;: @external if another source schema resolves the field, @override if schema &apos;{1}&apos; takes it over..
+        /// </summary>
+        internal static string LogEntryHelper_ExternalOverrideCollision_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ExternalOverrideCollision_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The external field &apos;{0}&apos; in schema &apos;{1}&apos; must not be annotated with the @provides directive..
         /// </summary>
         internal static string LogEntryHelper_ExternalProvidesCollision {
             get {
                 return ResourceManager.GetString("LogEntryHelper_ExternalProvidesCollision", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Remove either @external or @provides from &apos;{0}&apos; in schema &apos;{1}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_ExternalProvidesCollision_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ExternalProvidesCollision_Resolution", resourceCulture);
             }
         }
 
@@ -1142,11 +1349,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Remove @require from the arguments of &apos;{0}&apos; in schema &apos;{1}&apos;, or remove @external from the field if schema &apos;{1}&apos; resolves it..
+        /// </summary>
+        internal static string LogEntryHelper_ExternalRequireCollision_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ExternalRequireCollision_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The external field &apos;{0}&apos; in schema &apos;{1}&apos; has a different type ({2}) than it does in schema &apos;{3}&apos; ({4})..
         /// </summary>
         internal static string LogEntryHelper_ExternalTypeMismatch {
             get {
                 return ResourceManager.GetString("LogEntryHelper_ExternalTypeMismatch", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Change the type of &apos;{0}&apos; in schema &apos;{1}&apos; to &apos;{2}&apos;, the type that it has in schema &apos;{3}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_ExternalTypeMismatch_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ExternalTypeMismatch_Resolution", resourceCulture);
             }
         }
 
@@ -1160,11 +1385,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Remove the external field &apos;{0}&apos; from schema &apos;{1}&apos;, or reference it from a @provides directive in that schema..
+        /// </summary>
+        internal static string LogEntryHelper_ExternalUnused_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ExternalUnused_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The @eventCursor argument &apos;{0}&apos; in schema &apos;{1}&apos; must be of type String..
         /// </summary>
         internal static string LogEntryHelper_EventCursorArgumentNotString {
             get {
                 return ResourceManager.GetString("LogEntryHelper_EventCursorArgumentNotString", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Change the type of the argument &apos;{0}&apos; in schema &apos;{1}&apos; to String..
+        /// </summary>
+        internal static string LogEntryHelper_EventCursorArgumentNotString_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_EventCursorArgumentNotString_Resolution", resourceCulture);
             }
         }
 
@@ -1178,11 +1421,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Mark a String field of the event payload type of &apos;{0}&apos; in schema &apos;{1}&apos; with @eventCursor, or remove @eventCursor from the argument..
+        /// </summary>
+        internal static string LogEntryHelper_EventCursorArgumentRequiresCursorField_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_EventCursorArgumentRequiresCursorField_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The @eventCursor field &apos;{0}&apos; in schema &apos;{1}&apos; must be of type String..
         /// </summary>
         internal static string LogEntryHelper_EventCursorFieldNotString {
             get {
                 return ResourceManager.GetString("LogEntryHelper_EventCursorFieldNotString", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Change the type of the field &apos;{0}&apos; in schema &apos;{1}&apos; to String..
+        /// </summary>
+        internal static string LogEntryHelper_EventCursorFieldNotString_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_EventCursorFieldNotString_Resolution", resourceCulture);
             }
         }
 
@@ -1196,6 +1457,15 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Remove @eventCursor from &apos;{0}&apos; in schema &apos;{1}&apos;, or use it only on an argument or a payload field of a subscription field that is marked with @eventStream..
+        /// </summary>
+        internal static string LogEntryHelper_EventCursorMarkerOnNonSubscriptionField_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_EventCursorMarkerOnNonSubscriptionField_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The argument &apos;{0}&apos; has a different type shape in schema &apos;{1}&apos; than it does in schema &apos;{2}&apos;..
         /// </summary>
         internal static string LogEntryHelper_FieldArgumentTypesNotMergeable {
@@ -1205,11 +1475,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Declare the argument &apos;{0}&apos; with the same type in schema &apos;{1}&apos; and in schema &apos;{2}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_FieldArgumentTypesNotMergeable_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_FieldArgumentTypesNotMergeable_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The argument &apos;{0}&apos; is not defined in schema &apos;{1}&apos; and is removed from the composite schema...
         /// </summary>
         internal static string LogEntryHelper_FieldArgumentNotShared {
             get {
                 return ResourceManager.GetString("LogEntryHelper_FieldArgumentNotShared", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Add the argument &apos;{0}&apos; to the field in schema &apos;{1}&apos; to keep it in the composite schema..
+        /// </summary>
+        internal static string LogEntryHelper_FieldArgumentNotShared_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_FieldArgumentNotShared_Resolution", resourceCulture);
             }
         }
         
@@ -1223,11 +1511,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Add the argument &apos;{0}&apos; to the field in schema &apos;{1}&apos;, or make it optional in the source schemas that require it..
+        /// </summary>
+        internal static string LogEntryHelper_FieldWithMissingRequiredArgument_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_FieldWithMissingRequiredArgument_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The field &apos;{0}&apos; implementing interface field &apos;{1}&apos; is inaccessible in the composed schema..
         /// </summary>
         internal static string LogEntryHelper_ImplementedByInaccessible {
             get {
                 return ResourceManager.GetString("LogEntryHelper_ImplementedByInaccessible", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Remove @inaccessible from &apos;{0}&apos;, or mark the interface field &apos;{1}&apos; as @inaccessible as well..
+        /// </summary>
+        internal static string LogEntryHelper_ImplementedByInaccessible_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ImplementedByInaccessible_Resolution", resourceCulture);
             }
         }
 
@@ -1241,11 +1547,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Use the same default value for &apos;{0}&apos; in schema &apos;{1}&apos; and in schema &apos;{2}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_InputFieldDefaultMismatch_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_InputFieldDefaultMismatch_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The input field &apos;{0}&apos; is not defined in schema &apos;{1}&apos; and is removed from the composite schema...
         /// </summary>
         internal static string LogEntryHelper_InputFieldNotShared {
             get {
                 return ResourceManager.GetString("LogEntryHelper_InputFieldNotShared", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Add the input field &apos;{0}&apos; to schema &apos;{1}&apos; to keep it in the composite schema..
+        /// </summary>
+        internal static string LogEntryHelper_InputFieldNotShared_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_InputFieldNotShared_Resolution", resourceCulture);
             }
         }
         
@@ -1259,11 +1583,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Declare the input field &apos;{0}&apos; with the same type in schema &apos;{1}&apos; and in schema &apos;{2}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_InputFieldTypesNotMergeable_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_InputFieldTypesNotMergeable_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The input type &apos;{0}&apos; in schema &apos;{1}&apos; must be annotated with the &apos;@oneOf` directive, since the same type has been annotated with it in schema &apos;{2}&apos;..
         /// </summary>
         internal static string LogEntryHelper_InputWithMissingOneOf {
             get {
                 return ResourceManager.GetString("LogEntryHelper_InputWithMissingOneOf", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Add @oneOf to the input type &apos;{0}&apos; in schema &apos;{1}&apos;, or remove it from the input type in schema &apos;{2}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_InputWithMissingOneOf_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_InputWithMissingOneOf_Resolution", resourceCulture);
             }
         }
 
@@ -1277,11 +1619,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Add the field &apos;{0}&apos; to the input type &apos;{1}&apos; in schema &apos;{2}&apos;, with the type that it has in the other source schemas..
+        /// </summary>
+        internal static string LogEntryHelper_InputWithMissingRequiredFields_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_InputWithMissingRequiredFields_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The merged object type &apos;{0}&apos; must implement the field &apos;{1}&apos; on interface &apos;{2}&apos;..
         /// </summary>
         internal static string LogEntryHelper_InterfaceFieldNoImplementation {
             get {
                 return ResourceManager.GetString("LogEntryHelper_InterfaceFieldNoImplementation", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Add the field &apos;{0}&apos; to the object type &apos;{1}&apos; in a source schema, or remove &apos;{2}&apos; from the interfaces that &apos;{1}&apos; implements..
+        /// </summary>
+        internal static string LogEntryHelper_InterfaceFieldNoImplementation_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_InterfaceFieldNoImplementation_Resolution", resourceCulture);
             }
         }
 
@@ -1295,11 +1655,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Remove @implement from &apos;{0}&apos; in schema &apos;{1}&apos;, or contribute a default for the field through an @interfaceObject type..
+        /// </summary>
+        internal static string LogEntryHelper_ImplementWithoutDefault_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ImplementWithoutDefault_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The field &apos;{0}&apos; provided by schema &apos;{1}&apos; replaces the default implementation contributed to interface &apos;{2}&apos;. Mark it with @implement to keep this implementation, or remove it to adopt the default..
         /// </summary>
         internal static string LogEntryHelper_InterfaceObjectFieldRequiresImplement {
             get {
                 return ResourceManager.GetString("LogEntryHelper_InterfaceObjectFieldRequiresImplement", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Add @implement to &apos;{0}&apos; in schema &apos;{1}&apos; to keep its own implementation, or remove the field to use the default..
+        /// </summary>
+        internal static string LogEntryHelper_InterfaceObjectFieldRequiresImplement_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_InterfaceObjectFieldRequiresImplement_Resolution", resourceCulture);
             }
         }
 
@@ -1313,11 +1691,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Change the key of &apos;{0}&apos; in schema &apos;{1}&apos; to a key that the interface &apos;{0}&apos; declares..
+        /// </summary>
+        internal static string LogEntryHelper_InterfaceObjectKeyMismatch_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_InterfaceObjectKeyMismatch_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The @interfaceObject stand-in &apos;{0}&apos; in schema &apos;{1}&apos; must declare at least one @key directive..
         /// </summary>
         internal static string LogEntryHelper_InterfaceObjectKeyMissing {
             get {
                 return ResourceManager.GetString("LogEntryHelper_InterfaceObjectKeyMissing", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Add a @key to &apos;{0}&apos; in schema &apos;{1}&apos; that matches a key of the interface &apos;{0}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_InterfaceObjectKeyMissing_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_InterfaceObjectKeyMissing_Resolution", resourceCulture);
             }
         }
 
@@ -1331,11 +1727,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Define &apos;{0}&apos; as an interface in a source schema, or remove @interfaceObject from the type &apos;{0}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_InterfaceObjectNoInterface_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_InterfaceObjectNoInterface_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The field &apos;{0}&apos; in schema &apos;{1}&apos; must be shareable..
         /// </summary>
         internal static string LogEntryHelper_InvalidFieldSharing {
             get {
                 return ResourceManager.GetString("LogEntryHelper_InvalidFieldSharing", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Add @shareable to &apos;{0}&apos;, or to its type, in every source schema that defines the field. If only one source schema should resolve the field, remove it from the other source schemas..
+        /// </summary>
+        internal static string LogEntryHelper_InvalidFieldSharing_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_InvalidFieldSharing_Resolution", resourceCulture);
             }
         }
 
@@ -1349,11 +1763,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Mark the field &apos;{0}&apos; as @shareable on every @interfaceObject type that contributes it, or remove the default from all but one interface..
+        /// </summary>
+        internal static string LogEntryHelper_InvalidProjectedFieldSharing_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_InvalidProjectedFieldSharing_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The &apos;costPlanCacheSize&apos; composition setting must be a positive integer ({0})..
         /// </summary>
         internal static string LogEntryHelper_InvalidCostPlanCacheSizeSetting {
             get {
                 return ResourceManager.GetString("LogEntryHelper_InvalidCostPlanCacheSizeSetting", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Set &apos;costPlanCacheSize&apos; in the composition settings to a positive integer..
+        /// </summary>
+        internal static string LogEntryHelper_InvalidCostPlanCacheSizeSetting_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_InvalidCostPlanCacheSizeSetting_Resolution", resourceCulture);
             }
         }
 
@@ -1367,11 +1799,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Set &apos;maxFieldCost&apos; in the composition settings to a non-negative finite number..
+        /// </summary>
+        internal static string LogEntryHelper_InvalidMaxFieldCostSetting_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_InvalidMaxFieldCostSetting_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The &apos;maxResponseSize&apos; composition setting must be a non-negative finite number ({0})..
         /// </summary>
         internal static string LogEntryHelper_InvalidMaxResponseSizeSetting {
             get {
                 return ResourceManager.GetString("LogEntryHelper_InvalidMaxResponseSizeSetting", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Set &apos;maxResponseSize&apos; in the composition settings to a non-negative finite number..
+        /// </summary>
+        internal static string LogEntryHelper_InvalidMaxResponseSizeSetting_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_InvalidMaxResponseSizeSetting_Resolution", resourceCulture);
             }
         }
 
@@ -1385,11 +1835,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Set &apos;maxTypeCost&apos; in the composition settings to a non-negative finite number..
+        /// </summary>
+        internal static string LogEntryHelper_InvalidMaxTypeCostSetting_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_InvalidMaxTypeCostSetting_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The &apos;defaultListSize&apos; composition setting must be a non-negative integer no larger than 2147483647 ({0})..
         /// </summary>
         internal static string LogEntryHelper_InvalidDefaultListSizeSettingRange {
             get {
                 return ResourceManager.GetString("LogEntryHelper_InvalidDefaultListSizeSettingRange", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Set &apos;defaultListSize&apos; in the composition settings to an integer between 0 and 2147483647..
+        /// </summary>
+        internal static string LogEntryHelper_InvalidDefaultListSizeSetting_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_InvalidDefaultListSizeSetting_Resolution", resourceCulture);
             }
         }
 
@@ -1412,11 +1880,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Fix the GraphQL syntax error in the SDL of schema &apos;{0}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_InvalidGraphQL_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_InvalidGraphQL_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Invalid GraphQL in source schema extensions. Exception message: {0}..
         /// </summary>
         internal static string LogEntryHelper_InvalidGraphQLInExtensions {
             get {
                 return ResourceManager.GetString("LogEntryHelper_InvalidGraphQLInExtensions", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Fix the GraphQL syntax error in the schema extensions of schema &apos;{0}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_InvalidGraphQLInExtensions_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_InvalidGraphQLInExtensions_Resolution", resourceCulture);
             }
         }
 
@@ -1430,11 +1916,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Set the argument &apos;{0}&apos; of @listSize on &apos;{1}&apos; in schema &apos;{2}&apos; to zero or a positive integer..
+        /// </summary>
+        internal static string LogEntryHelper_InvalidListSizeArgumentNegativeValue_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_InvalidListSizeArgumentNegativeValue_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The argument &apos;{0}&apos; of the @listSize directive on field &apos;{1}&apos; in schema &apos;{2}&apos; has an invalid value ({3})..
         /// </summary>
         internal static string LogEntryHelper_InvalidListSizeArgumentType {
             get {
                 return ResourceManager.GetString("LogEntryHelper_InvalidListSizeArgumentType", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Pass a value of the declared type to the argument &apos;{0}&apos; of @listSize on &apos;{1}&apos; in schema &apos;{2}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_InvalidListSizeArgumentType_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_InvalidListSizeArgumentType_Resolution", resourceCulture);
             }
         }
 
@@ -1448,11 +1952,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Change the source schemas so that the merged types, default values and deprecations agree..
+        /// </summary>
+        internal static string LogEntryHelper_InvalidMergedGraphQL_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_InvalidMergedGraphQL_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The field &apos;{0}&apos; in schema &apos;{1}&apos; must not be marked as shareable..
         /// </summary>
         internal static string LogEntryHelper_InvalidShareableUsage {
             get {
                 return ResourceManager.GetString("LogEntryHelper_InvalidShareableUsage", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Remove @shareable from &apos;{0}&apos; in schema &apos;{1}&apos;. Only fields of object types can be shareable..
+        /// </summary>
+        internal static string LogEntryHelper_InvalidShareableUsage_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_InvalidShareableUsage_Resolution", resourceCulture);
             }
         }
 
@@ -1466,11 +1988,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Use the same @eventStream source for &apos;{0}&apos; in every source schema that defines the field..
+        /// </summary>
+        internal static string LogEntryHelper_MultipleEventStreamSources_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_MultipleEventStreamSources_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The @eventStream field &apos;{0}&apos; in schema &apos;{1}&apos; must not declare more than one @eventCursor argument..
         /// </summary>
         internal static string LogEntryHelper_MultipleCursorArguments {
             get {
                 return ResourceManager.GetString("LogEntryHelper_MultipleCursorArguments", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Keep @eventCursor on one argument of &apos;{0}&apos; in schema &apos;{1}&apos; and remove it from the others..
+        /// </summary>
+        internal static string LogEntryHelper_MultipleCursorArguments_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_MultipleCursorArguments_Resolution", resourceCulture);
             }
         }
 
@@ -1484,11 +2024,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Add at least one topic to the &apos;topics&apos; argument of @eventStream on &apos;{0}&apos; in schema &apos;{1}&apos;, or omit the argument to derive the topics..
+        /// </summary>
+        internal static string LogEntryHelper_EventStreamTopicsEmpty_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_EventStreamTopicsEmpty_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The @eventStream directive on field &apos;{0}&apos; in schema &apos;{1}&apos; selects an abstract type but its message does not include &apos;__typename&apos; at that level, which is required to resolve the concrete type at runtime..
         /// </summary>
         internal static string LogEntryHelper_EventStreamMessageAbstractTypeRequiresTypeName {
             get {
                 return ResourceManager.GetString("LogEntryHelper_EventStreamMessageAbstractTypeRequiresTypeName", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Add &apos;__typename&apos; to the message selection of @eventStream on &apos;{0}&apos; in schema &apos;{1}&apos;, at the level that selects the abstract type..
+        /// </summary>
+        internal static string LogEntryHelper_EventStreamMessageAbstractTypeRequiresTypeName_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_EventStreamMessageAbstractTypeRequiresTypeName_Resolution", resourceCulture);
             }
         }
 
@@ -1502,11 +2060,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Keep @eventCursor on one field of the return type of &apos;{0}&apos; in schema &apos;{1}&apos; and remove it from the others..
+        /// </summary>
+        internal static string LogEntryHelper_MultipleCursorFields_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_MultipleCursorFields_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The @is directive on argument &apos;{0}&apos; in schema &apos;{1}&apos; contains a context path. A context path is only allowed in the &apos;field&apos; argument of the @require directive..
         /// </summary>
         internal static string LogEntryHelper_IsFieldsHasContextPath {
             get {
                 return ResourceManager.GetString("LogEntryHelper_IsFieldsHasContextPath", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Remove the context path from the &apos;field&apos; argument of @is on &apos;{0}&apos; in schema &apos;{1}&apos;, or read the value with @require instead..
+        /// </summary>
+        internal static string LogEntryHelper_IsFieldsHasContextPath_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_IsFieldsHasContextPath_Resolution", resourceCulture);
             }
         }
 
@@ -1520,11 +2096,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Change the &apos;field&apos; argument of @is on &apos;{0}&apos; in schema &apos;{1}&apos; so that it selects fields that the returned type defines..
+        /// </summary>
+        internal static string LogEntryHelper_IsInvalidFields_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_IsInvalidFields_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The @is directive on argument &apos;{0}&apos; in schema &apos;{1}&apos; must specify a string value for the &apos;field&apos; argument..
         /// </summary>
         internal static string LogEntryHelper_IsInvalidFieldType {
             get {
                 return ResourceManager.GetString("LogEntryHelper_IsInvalidFieldType", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Pass the &apos;field&apos; argument of @is on &apos;{0}&apos; in schema &apos;{1}&apos; as a string, for example @is(field: &quot;id&quot;)..
+        /// </summary>
+        internal static string LogEntryHelper_IsInvalidFieldType_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_IsInvalidFieldType_Resolution", resourceCulture);
             }
         }
 
@@ -1538,11 +2132,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Rewrite the &apos;field&apos; argument of @is on &apos;{0}&apos; in schema &apos;{1}&apos; as a valid field selection map, for example @is(field: &quot;id&quot;)..
+        /// </summary>
+        internal static string LogEntryHelper_IsInvalidSyntax_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_IsInvalidSyntax_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The @is directive on argument &apos;{0}&apos; in schema &apos;{1}&apos; is invalid because the declaring field is not a lookup field..
         /// </summary>
         internal static string LogEntryHelper_IsInvalidUsage {
             get {
                 return ResourceManager.GetString("LogEntryHelper_IsInvalidUsage", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Mark the field that declares &apos;{0}&apos; in schema &apos;{1}&apos; with @lookup, or remove @is from the argument..
+        /// </summary>
+        internal static string LogEntryHelper_IsInvalidUsage_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_IsInvalidUsage_Resolution", resourceCulture);
             }
         }
 
@@ -1556,6 +2168,15 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Remove the directive applications from the &apos;fields&apos; argument of @key on type &apos;{0}&apos; in schema &apos;{1}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_KeyDirectiveInFieldsArgument_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_KeyDirectiveInFieldsArgument_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to A @key directive on type &apos;{0}&apos; in schema &apos;{1}&apos; references field &apos;{2}&apos;, which must not be a list, interface, or union type..
         /// </summary>
         internal static string LogEntryHelper_KeyFieldsSelectInvalidType {
@@ -1565,11 +2186,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Remove &apos;{0}&apos; from the &apos;fields&apos; argument of @key on type &apos;{1}&apos; in schema &apos;{2}&apos;, or select a scalar, enum or object field instead..
+        /// </summary>
+        internal static string LogEntryHelper_KeyFieldsSelectInvalidType_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_KeyFieldsSelectInvalidType_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to A @key directive on type &apos;{0}&apos; in schema &apos;{1}&apos; specifies invalid arguments. {2}.
         /// </summary>
         internal static string LogEntryHelper_KeyInvalidArguments {
             get {
                 return ResourceManager.GetString("LogEntryHelper_KeyInvalidArguments", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Remove or correct the field arguments in the &apos;fields&apos; argument of @key on type &apos;{0}&apos; in schema &apos;{1}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_KeyInvalidArguments_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_KeyInvalidArguments_Resolution", resourceCulture);
             }
         }
         
@@ -1583,11 +2222,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Add the missing fields to type &apos;{0}&apos; in schema &apos;{1}&apos;, or change the &apos;fields&apos; argument of @key so that it selects fields that the type defines..
+        /// </summary>
+        internal static string LogEntryHelper_KeyInvalidFields_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_KeyInvalidFields_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to A @key directive on type &apos;{0}&apos; in schema &apos;{1}&apos; must specify a string value for the &apos;fields&apos; argument..
         /// </summary>
         internal static string LogEntryHelper_KeyInvalidFieldsType {
             get {
                 return ResourceManager.GetString("LogEntryHelper_KeyInvalidFieldsType", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Pass the &apos;fields&apos; argument of @key on type &apos;{0}&apos; in schema &apos;{1}&apos; as a string, for example @key(fields: &quot;id&quot;)..
+        /// </summary>
+        internal static string LogEntryHelper_KeyInvalidFieldsType_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_KeyInvalidFieldsType_Resolution", resourceCulture);
             }
         }
 
@@ -1601,11 +2258,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Rewrite the &apos;fields&apos; argument of @key on type &apos;{0}&apos; in schema &apos;{1}&apos; as a valid selection set, for example @key(fields: &quot;id&quot;)..
+        /// </summary>
+        internal static string LogEntryHelper_KeyInvalidSyntax_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_KeyInvalidSyntax_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The lookup field &apos;{0}&apos; in schema &apos;{1}&apos; must declare at least one argument..
         /// </summary>
         internal static string LogEntryHelper_LookupMustHaveArguments {
             get {
                 return ResourceManager.GetString("LogEntryHelper_LookupMustHaveArguments", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Add an argument for the key of the returned entity to &apos;{0}&apos; in schema &apos;{1}&apos;, or remove @lookup from the field..
+        /// </summary>
+        internal static string LogEntryHelper_LookupMustHaveArguments_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_LookupMustHaveArguments_Resolution", resourceCulture);
             }
         }
 
@@ -1619,11 +2294,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Change &apos;{0}&apos; in schema &apos;{1}&apos; to return a single nullable entity, or remove @lookup from the field..
+        /// </summary>
+        internal static string LogEntryHelper_LookupReturnsList_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_LookupReturnsList_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The lookup field &apos;{0}&apos; in schema &apos;{1}&apos; should return a nullable type..
         /// </summary>
         internal static string LogEntryHelper_LookupReturnsNonNullableType {
             get {
                 return ResourceManager.GetString("LogEntryHelper_LookupReturnsNonNullableType", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Change the return type of &apos;{0}&apos; in schema &apos;{1}&apos; to a nullable type..
+        /// </summary>
+        internal static string LogEntryHelper_LookupReturnsNonNullableType_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_LookupReturnsNonNullableType_Resolution", resourceCulture);
             }
         }
 
@@ -1637,11 +2330,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Remove @inaccessible from &apos;{0}&apos; in schema &apos;{1}&apos;, or make the input field nullable..
+        /// </summary>
+        internal static string LogEntryHelper_NonNullInputFieldIsInaccessible_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_NonNullInputFieldIsInaccessible_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The merged query type has no accessible fields..
         /// </summary>
         internal static string LogEntryHelper_NoQueries {
             get {
                 return ResourceManager.GetString("LogEntryHelper_NoQueries", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Add at least one accessible field to the Query type of a source schema, or remove @inaccessible from the query fields that clients should see..
+        /// </summary>
+        internal static string LogEntryHelper_NoQueries_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_NoQueries_Resolution", resourceCulture);
             }
         }
 
@@ -1655,11 +2366,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Declare the opt-in feature &apos;{0}&apos; with the same stability in schema &apos;{1}&apos; and in schema &apos;{2}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_OptInFeatureStabilityMismatch_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_OptInFeatureStabilityMismatch_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The output field &apos;{0}&apos; has a different type shape in schema &apos;{1}&apos; than it does in schema &apos;{2}&apos;..
         /// </summary>
         internal static string LogEntryHelper_OutputFieldTypesNotMergeable {
             get {
                 return ResourceManager.GetString("LogEntryHelper_OutputFieldTypesNotMergeable", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Change the type of &apos;{0}&apos; in schema &apos;{1}&apos; ({2}) or in schema &apos;{3}&apos; ({4}) so that both source schemas declare the same type..
+        /// </summary>
+        internal static string LogEntryHelper_OutputFieldTypesNotMergeable_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_OutputFieldTypesNotMergeable_Resolution", resourceCulture);
             }
         }
 
@@ -1673,11 +2402,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Set the &apos;from&apos; argument of @override on &apos;{0}&apos; in schema &apos;{1}&apos; to the name of the source schema that the field moves from, or remove @override..
+        /// </summary>
+        internal static string LogEntryHelper_OverrideFromSelf_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_OverrideFromSelf_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The interface field &apos;{0}&apos; in schema &apos;{1}&apos; must not be annotated with the @override directive..
         /// </summary>
         internal static string LogEntryHelper_OverrideOnInterface {
             get {
                 return ResourceManager.GetString("LogEntryHelper_OverrideOnInterface", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Remove @override from the interface field &apos;{0}&apos; in schema &apos;{1}&apos; and apply it to the field on the implementing object types instead..
+        /// </summary>
+        internal static string LogEntryHelper_OverrideOnInterface_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_OverrideOnInterface_Resolution", resourceCulture);
             }
         }
 
@@ -1691,11 +2438,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Remove the directive applications from the &apos;fields&apos; argument of @provides on &apos;{0}&apos; in schema &apos;{1}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_ProvidesDirectiveInFieldsArgument_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ProvidesDirectiveInFieldsArgument_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The @provides directive on field &apos;{0}&apos; in schema &apos;{1}&apos; references field &apos;{2}&apos;, which must not have arguments..
         /// </summary>
         internal static string LogEntryHelper_ProvidesFieldsHasArguments {
             get {
                 return ResourceManager.GetString("LogEntryHelper_ProvidesFieldsHasArguments", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Remove &apos;{0}&apos; from the &apos;fields&apos; argument of @provides on &apos;{1}&apos; in schema &apos;{2}&apos;, or select a field without arguments..
+        /// </summary>
+        internal static string LogEntryHelper_ProvidesFieldsHasArguments_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ProvidesFieldsHasArguments_Resolution", resourceCulture);
             }
         }
 
@@ -1709,11 +2474,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Mark &apos;{0}&apos; as @external in schema &apos;{1}&apos;, or remove it from the &apos;fields&apos; argument of @provides on &apos;{2}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_ProvidesFieldsMissingExternal_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ProvidesFieldsMissingExternal_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The @provides directive on field &apos;{0}&apos; in schema &apos;{1}&apos; specifies an invalid field selection..
         /// </summary>
         internal static string LogEntryHelper_ProvidesInvalidFields {
             get {
                 return ResourceManager.GetString("LogEntryHelper_ProvidesInvalidFields", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Change the &apos;fields&apos; argument of @provides on &apos;{0}&apos; in schema &apos;{1}&apos; so that it selects fields that the return type defines..
+        /// </summary>
+        internal static string LogEntryHelper_ProvidesInvalidFields_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ProvidesInvalidFields_Resolution", resourceCulture);
             }
         }
 
@@ -1727,11 +2510,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Pass the &apos;fields&apos; argument of @provides on &apos;{0}&apos; in schema &apos;{1}&apos; as a string, for example @provides(fields: &quot;name&quot;)..
+        /// </summary>
+        internal static string LogEntryHelper_ProvidesInvalidFieldsType_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ProvidesInvalidFieldsType_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The @provides directive on field &apos;{0}&apos; in schema &apos;{1}&apos; contains invalid syntax in the &apos;fields&apos; argument..
         /// </summary>
         internal static string LogEntryHelper_ProvidesInvalidSyntax {
             get {
                 return ResourceManager.GetString("LogEntryHelper_ProvidesInvalidSyntax", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Rewrite the &apos;fields&apos; argument of @provides on &apos;{0}&apos; in schema &apos;{1}&apos; as a valid selection set, for example @provides(fields: &quot;name&quot;)..
+        /// </summary>
+        internal static string LogEntryHelper_ProvidesInvalidSyntax_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ProvidesInvalidSyntax_Resolution", resourceCulture);
             }
         }
 
@@ -1745,11 +2546,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Remove @provides from &apos;{0}&apos; in schema &apos;{1}&apos;, or change the field to return an object, interface or union type..
+        /// </summary>
+        internal static string LogEntryHelper_ProvidesOnNonCompositeField_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ProvidesOnNonCompositeField_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The @eventStream directive on field &apos;{0}&apos; in schema &apos;{1}&apos; specifies an invalid message selection..
         /// </summary>
         internal static string LogEntryHelper_EventStreamMessageInvalidFields {
             get {
                 return ResourceManager.GetString("LogEntryHelper_EventStreamMessageInvalidFields", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Correct the message selection of @eventStream on &apos;{0}&apos; in schema &apos;{1}&apos; so that every selected field exists..
+        /// </summary>
+        internal static string LogEntryHelper_EventStreamMessageInvalidFields_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_EventStreamMessageInvalidFields_Resolution", resourceCulture);
             }
         }
 
@@ -1763,11 +2582,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Remove @inaccessible from the root query type in schema &apos;{0}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_QueryRootTypeInaccessible_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_QueryRootTypeInaccessible_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The merged field &apos;{0}&apos; in type &apos;{1}&apos; cannot reference the deprecated type &apos;{2}&apos;. Either deprecate the field or change its return type..
         /// </summary>
         internal static string LogEntryHelper_ReferenceToDeprecatedType {
             get {
                 return ResourceManager.GetString("LogEntryHelper_ReferenceToDeprecatedType", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Deprecate the field &apos;{0}.{1}&apos; as well, or change its return type to a type that is not deprecated..
+        /// </summary>
+        internal static string LogEntryHelper_ReferenceToDeprecatedType_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ReferenceToDeprecatedType_Resolution", resourceCulture);
             }
         }
 
@@ -1781,11 +2618,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Remove @inaccessible from the type &apos;{0}&apos;, or change the type of the argument &apos;{1}&apos; on &apos;{2}&apos; to an accessible type..
+        /// </summary>
+        internal static string LogEntryHelper_ReferenceToInaccessibleTypeFromFieldArgument_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ReferenceToInaccessibleTypeFromFieldArgument_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The merged input field &apos;{0}&apos; in type &apos;{1}&apos; cannot reference the inaccessible type &apos;{2}&apos;..
         /// </summary>
         internal static string LogEntryHelper_ReferenceToInaccessibleTypeFromInputField {
             get {
                 return ResourceManager.GetString("LogEntryHelper_ReferenceToInaccessibleTypeFromInputField", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Remove @inaccessible from the type &apos;{0}&apos;, or change the type of the input field &apos;{1}.{2}&apos; to an accessible type..
+        /// </summary>
+        internal static string LogEntryHelper_ReferenceToInaccessibleTypeFromInputField_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ReferenceToInaccessibleTypeFromInputField_Resolution", resourceCulture);
             }
         }
 
@@ -1799,11 +2654,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Remove @inaccessible from the type &apos;{0}&apos;, or mark the field &apos;{1}.{2}&apos; as @inaccessible as well..
+        /// </summary>
+        internal static string LogEntryHelper_ReferenceToInaccessibleTypeFromOutputField_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ReferenceToInaccessibleTypeFromOutputField_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The merged field &apos;{0}&apos; in type &apos;{1}&apos; cannot reference the internal type &apos;{2}&apos;..
         /// </summary>
         internal static string LogEntryHelper_ReferenceToInternalType {
             get {
                 return ResourceManager.GetString("LogEntryHelper_ReferenceToInternalType", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Mark the field &apos;{0}.{1}&apos; as @internal as well, or change its return type to a type that is not internal..
+        /// </summary>
+        internal static string LogEntryHelper_ReferenceToInternalType_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ReferenceToInternalType_Resolution", resourceCulture);
             }
         }
 
@@ -1817,11 +2690,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Remove the default value from the argument &apos;{0}&apos; in schema &apos;{1}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_RequireContextDefaultValue_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_RequireContextDefaultValue_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The @require directive on argument &apos;{0}&apos; in schema &apos;{1}&apos; references the context &apos;{2}&apos;, which is not set by any type in the schema..
         /// </summary>
         internal static string LogEntryHelper_RequireContextNotSet {
             get {
                 return ResourceManager.GetString("LogEntryHelper_RequireContextNotSet", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Add @context(name: &quot;{0}&quot;) to the type in schema &apos;{1}&apos; that provides the value, or correct the context name in @require on &apos;{2}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_RequireContextNotSet_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_RequireContextNotSet_Resolution", resourceCulture);
             }
         }
 
@@ -1835,11 +2726,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Remove the context path from @require on &apos;{0}&apos; in schema &apos;{1}&apos;, or move the requirement to a field that is not part of an interface..
+        /// </summary>
+        internal static string LogEntryHelper_RequireContextOnInterface_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_RequireContextOnInterface_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The @require directive on argument &apos;{0}&apos; in schema &apos;{1}&apos; specifies an invalid field selection against the composed schema..
         /// </summary>
         internal static string LogEntryHelper_RequireInvalidFields {
             get {
                 return ResourceManager.GetString("LogEntryHelper_RequireInvalidFields", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Change the &apos;field&apos; argument of @require on &apos;{0}&apos; in schema &apos;{1}&apos; so that it selects fields of the declaring type that another source schema resolves..
+        /// </summary>
+        internal static string LogEntryHelper_RequireInvalidFields_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_RequireInvalidFields_Resolution", resourceCulture);
             }
         }
 
@@ -1853,11 +2762,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Pass the &apos;field&apos; argument of @require on &apos;{0}&apos; in schema &apos;{1}&apos; as a string, for example @require(field: &quot;id&quot;)..
+        /// </summary>
+        internal static string LogEntryHelper_RequireInvalidFieldType_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_RequireInvalidFieldType_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The @require directive on argument &apos;{0}&apos; in schema &apos;{1}&apos; contains invalid syntax in the &apos;field&apos; argument..
         /// </summary>
         internal static string LogEntryHelper_RequireInvalidSyntax {
             get {
                 return ResourceManager.GetString("LogEntryHelper_RequireInvalidSyntax", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Rewrite the &apos;field&apos; argument of @require on &apos;{0}&apos; in schema &apos;{1}&apos; as a valid field selection map, for example @require(field: &quot;id&quot;)..
+        /// </summary>
+        internal static string LogEntryHelper_RequireInvalidSyntax_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_RequireInvalidSyntax_Resolution", resourceCulture);
             }
         }
 
@@ -1871,11 +2798,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Rename the root mutation type in schema &apos;{0}&apos; to &apos;Mutation&apos;. No other type may use that name..
+        /// </summary>
+        internal static string LogEntryHelper_RootMutationUsed_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_RootMutationUsed_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The root query type in schema &apos;{0}&apos; must be named &apos;Query&apos;..
         /// </summary>
         internal static string LogEntryHelper_RootQueryUsed {
             get {
                 return ResourceManager.GetString("LogEntryHelper_RootQueryUsed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Rename the root query type in schema &apos;{0}&apos; to &apos;Query&apos;. No other type may use that name..
+        /// </summary>
+        internal static string LogEntryHelper_RootQueryUsed_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_RootQueryUsed_Resolution", resourceCulture);
             }
         }
 
@@ -1889,11 +2834,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Rename the root subscription type in schema &apos;{0}&apos; to &apos;Subscription&apos;. No other type may use that name..
+        /// </summary>
+        internal static string LogEntryHelper_RootSubscriptionUsed_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_RootSubscriptionUsed_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The scalar type &apos;{0}&apos; has a different specified-by URL in schema &apos;{1}&apos; ({2}) than it does in schema &apos;{3}&apos; ({4})..
         /// </summary>
         internal static string LogEntryHelper_SpecifiedByUrlMismatch {
             get {
                 return ResourceManager.GetString("LogEntryHelper_SpecifiedByUrlMismatch", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Use the same @specifiedBy URL for the scalar type &apos;{0}&apos; in schema &apos;{1}&apos; and in schema &apos;{2}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_SpecifiedByUrlMismatch_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_SpecifiedByUrlMismatch_Resolution", resourceCulture);
             }
         }
 
@@ -1907,11 +2870,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Define &apos;{0}&apos; with the same kind in schema &apos;{1}&apos; and in schema &apos;{2}&apos;, or rename the type in one of them..
+        /// </summary>
+        internal static string LogEntryHelper_TypeKindMismatch_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_TypeKindMismatch_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The field &apos;{0}&apos; in schema &apos;{1}&apos; cannot be resolved, because the type &apos;{2}&apos; is not reachable from the root types of schema &apos;{1}&apos; and no other schema resolves the field..
         /// </summary>
         internal static string LogEntryHelper_UnreachableSourceField {
             get {
                 return ResourceManager.GetString("LogEntryHelper_UnreachableSourceField", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Add a lookup or a field that returns &apos;{0}&apos; to schema &apos;{1}&apos;, or remove &apos;{2}&apos; from that schema..
+        /// </summary>
+        internal static string LogEntryHelper_UnreachableSourceField_Resolution {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_UnreachableSourceField_Resolution", resourceCulture);
             }
         }
 
@@ -2222,6 +3203,15 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Add a lookup for &apos;{0}&apos; that returns the possible type(s) {1} to a source schema that defines them..
+        /// </summary>
+        internal static string SatisfiabilityValidator_InterfaceObjectNoCoveringLookup_Resolution {
+            get {
+                return ResourceManager.GetString("SatisfiabilityValidator_InterfaceObjectNoCoveringLookup_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Source schema &apos;{0}&apos; contributes fields to &apos;{1}&apos; but provides no lookup to resolve them..
         /// </summary>
         internal static string SatisfiabilityValidator_InterfaceObjectNoLookup {
@@ -2231,11 +3221,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Add a lookup for &apos;{0}&apos; to source schema &apos;{1}&apos;..
+        /// </summary>
+        internal static string SatisfiabilityValidator_InterfaceObjectNoLookup_Resolution {
+            get {
+                return ResourceManager.GetString("SatisfiabilityValidator_InterfaceObjectNoLookup_Resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Type &apos;{0}&apos; implements the &apos;Node&apos; interface, but no source schema provides a non-internal &apos;Query.node&lt;Node&gt;&apos; lookup field for this type..
         /// </summary>
         internal static string SatisfiabilityValidator_NodeTypeHasNoNodeLookup {
             get {
                 return ResourceManager.GetString("SatisfiabilityValidator_NodeTypeHasNoNodeLookup", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Add a non-internal &apos;node(id: ID!): Node&apos; lookup field to the Query type of a source schema that can resolve &apos;{0}&apos;..
+        /// </summary>
+        internal static string SatisfiabilityValidator_NodeTypeHasNoNodeLookup_Resolution {
+            get {
+                return ResourceManager.GetString("SatisfiabilityValidator_NodeTypeHasNoNodeLookup_Resolution", resourceCulture);
             }
         }
 
@@ -2272,6 +3280,15 @@ namespace HotChocolate.Fusion.Properties {
         internal static string SatisfiabilityValidator_UnableToAccessField {
             get {
                 return ResourceManager.GetString("SatisfiabilityValidator_UnableToAccessField", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Add a lookup for the type that declares &apos;{0}&apos; to the source schema that defines the field, or align the keys of that type across the source schemas. The nested entries name the step that failed..
+        /// </summary>
+        internal static string SatisfiabilityValidator_UnableToAccessField_Resolution {
+            get {
+                return ResourceManager.GetString("SatisfiabilityValidator_UnableToAccessField_Resolution", resourceCulture);
             }
         }
 

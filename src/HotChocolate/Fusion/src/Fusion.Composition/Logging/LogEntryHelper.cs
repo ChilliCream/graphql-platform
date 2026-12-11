@@ -25,6 +25,10 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Warning)
             .SetCoordinate(coordinate)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_AuthenticatedMismatch_Resolution,
+                coordinate,
+                FormatSchemaNames(unmarkedSchemaNames))
             .Build();
     }
 
@@ -47,6 +51,9 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetCoordinate(coordinate)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_PolicyDirectiveArgumentInvalid_Resolution,
+                argumentName)
             .Build();
     }
 
@@ -68,6 +75,10 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Warning)
             .SetCoordinate(coordinate)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_PolicyGroupCountExceeded_Resolution,
+                requirement,
+                coordinate)
             .Build();
     }
 
@@ -85,6 +96,10 @@ internal static class LogEntryHelper
             .SetCode(LogEntryCodes.PolicyInherited)
             .SetSeverity(LogSeverity.Warning)
             .SetCoordinate(coordinate)
+            .SetResolution(
+                LogEntryHelper_PolicyInherited_Resolution,
+                coordinate,
+                FormatSchemaNames(schemaNames))
             .Build();
     }
 
@@ -103,6 +118,11 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(standIn)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_PolicyOnInterfaceObject_Resolution,
+                directiveName,
+                standIn.Name,
+                schema.Name)
             .Build();
     }
 
@@ -125,6 +145,11 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetCoordinate(requiringCoordinate)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_PolicyTransitiveRequirementsMissing_Resolution,
+                requiringCoordinate,
+                schema.Name,
+                dependencyCoordinate)
             .Build();
     }
 
@@ -146,6 +171,10 @@ internal static class LogEntryHelper
             .SetCoordinate(coordinate)
             .SetTypeSystemMember(contextDirective)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_ContextNameInvalid_Resolution,
+                type.Name,
+                schema.Name)
             .Build();
     }
 
@@ -161,6 +190,10 @@ internal static class LogEntryHelper
             .SetCoordinate(standIn.Coordinate)
             .SetTypeSystemMember(contextDirective)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_ContextOnInterfaceObject_Resolution,
+                standIn.Name,
+                schema.Name)
             .Build();
     }
 
@@ -177,6 +210,10 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(scalar)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_DisallowedInaccessible_Resolution,
+                scalar.Name,
+                schema.Name)
             .Build();
     }
 
@@ -193,6 +230,10 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(type)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_DisallowedInaccessible_Resolution,
+                type.Name,
+                schema.Name)
             .Build();
     }
 
@@ -209,6 +250,10 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(field)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_DisallowedInaccessible_Resolution,
+                field.Coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -225,6 +270,10 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(argument)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_DisallowedInaccessible_Resolution,
+                argument.Coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -241,6 +290,10 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(argument)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_DisallowedInaccessible_Resolution,
+                argument.Coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -254,6 +307,9 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(enumType)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_EmptyMergedEnumType_Resolution,
+                enumType.Name)
             .Build();
     }
 
@@ -267,6 +323,9 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(inputObjectType)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_EmptyMergedInputObjectType_Resolution,
+                inputObjectType.Name)
             .Build();
     }
 
@@ -280,6 +339,9 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(interfaceType)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_EmptyMergedInterfaceType_Resolution,
+                interfaceType.Name)
             .Build();
     }
 
@@ -293,6 +355,9 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(objectType)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_EmptyMergedObjectType_Resolution,
+                objectType.Name)
             .Build();
     }
 
@@ -306,6 +371,9 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(unionType)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_EmptyMergedUnionType_Resolution,
+                unionType.Name)
             .Build();
     }
 
@@ -322,6 +390,10 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(argument)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_EventCursorArgumentNotString_Resolution,
+                argument.Coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -338,6 +410,10 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(field)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_EventCursorArgumentRequiresCursorField_Resolution,
+                field.Coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -354,6 +430,10 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(field)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_EventCursorFieldNotString_Resolution,
+                field.Coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -370,6 +450,10 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(argument)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_EventCursorMarkerOnNonSubscriptionField_Resolution,
+                argument.Coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -386,6 +470,10 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(field)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_EventCursorMarkerOnNonSubscriptionField_Resolution,
+                field.Coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -403,6 +491,10 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(inputField)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_EnumTypeDefaultValueInaccessible_Resolution,
+                inputField.Coordinate,
+                inaccessibleCoordinate)
             .Build();
     }
 
@@ -421,6 +513,11 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(enumType)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_EnumValuesMismatch_Resolution,
+                enumValue,
+                enumType.Name,
+                schema.Name)
             .Build();
     }
 
@@ -443,6 +540,11 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(externalArgument)
             .SetSchema(externalSchema)
+            .SetResolution(
+                LogEntryHelper_ExternalArgumentDefaultMismatch_Resolution,
+                externalArgument.Coordinate,
+                externalSchema.Name,
+                schemaName)
             .Build();
     }
 
@@ -461,6 +563,11 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(externalField)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_ExternalArgumentMissing_Resolution,
+                argumentName,
+                externalField.Coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -484,6 +591,13 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(externalArgument)
             .SetSchema(externalSchema)
+            .SetResolution(
+                LogEntryHelper_ExternalArgumentTypeMismatch_Resolution,
+                externalArgument.Name,
+                externalFieldCoordinate,
+                externalSchema.Name,
+                otherArgumentType.ToTypeNode().ToString(indented: false),
+                otherSchemaName)
             .Build();
     }
 
@@ -500,6 +614,10 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(externalField)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_ExternalMissingOnBase_Resolution,
+                externalField.Coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -516,6 +634,10 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(externalField)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_ExternalOnInterface_Resolution,
+                externalField.Coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -532,6 +654,10 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(externalField)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_ExternalOverrideCollision_Resolution,
+                externalField.Coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -548,6 +674,10 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(externalField)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_ExternalProvidesCollision_Resolution,
+                externalField.Coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -564,6 +694,10 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(externalField)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_ExternalRequireCollision_Resolution,
+                externalField.Coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -585,6 +719,12 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(externalField)
             .SetSchema(externalSchema)
+            .SetResolution(
+                LogEntryHelper_ExternalTypeMismatch_Resolution,
+                externalField.Coordinate,
+                externalSchema.Name,
+                otherFieldType.ToTypeNode().ToString(indented: false),
+                otherSchemaName)
             .Build();
     }
 
@@ -601,6 +741,10 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(externalField)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_ExternalUnused_Resolution,
+                externalField.Coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -619,6 +763,11 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(argument)
             .SetSchema(schemaA)
+            .SetResolution(
+                LogEntryHelper_FieldArgumentTypesNotMergeable_Resolution,
+                argument.Coordinate,
+                schemaA.Name,
+                schemaB.Name)
             .Build();
     }
 
@@ -640,6 +789,10 @@ internal static class LogEntryHelper
             .SetCoordinate(coordinate)
             .SetTypeSystemMember(field)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_FieldArgumentNotShared_Resolution,
+                coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -661,6 +814,10 @@ internal static class LogEntryHelper
             .SetCoordinate(coordinate)
             .SetTypeSystemMember(field)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_FieldWithMissingRequiredArgument_Resolution,
+                coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -678,6 +835,10 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(field)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_ImplementedByInaccessible_Resolution,
+                field.Coordinate,
+                interfaceField.Coordinate)
             .Build();
     }
 
@@ -700,6 +861,11 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(field)
             .SetSchema(schemaA)
+            .SetResolution(
+                LogEntryHelper_InputFieldDefaultMismatch_Resolution,
+                field.Coordinate,
+                schemaA.Name,
+                schemaB.Name)
             .Build();
     }
 
@@ -720,6 +886,10 @@ internal static class LogEntryHelper
             .SetCoordinate(coordinate)
             .SetTypeSystemMember(inputType)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_InputFieldNotShared_Resolution,
+                coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -738,6 +908,11 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(field)
             .SetSchema(schemaA)
+            .SetResolution(
+                LogEntryHelper_InputFieldTypesNotMergeable_Resolution,
+                field.Coordinate,
+                schemaA.Name,
+                schemaB.Name)
             .Build();
     }
 
@@ -756,6 +931,11 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(inputType)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_InputWithMissingRequiredFields_Resolution,
+                requiredFieldName,
+                inputType.Name,
+                schema.Name)
             .Build();
     }
 
@@ -774,6 +954,11 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(inputType)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_InputWithMissingOneOf_Resolution,
+                inputType.Name,
+                schema.Name,
+                schemaWhereOneOfIsDefined.Name)
             .Build();
     }
 
@@ -793,6 +978,11 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(objectType)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_InterfaceFieldNoImplementation_Resolution,
+                fieldName,
+                objectType.Name,
+                interfaceName)
             .Build();
     }
 
@@ -810,6 +1000,10 @@ internal static class LogEntryHelper
             .SetCode(LogEntryCodes.InterfaceObjectFieldRequiresImplement)
             .SetSeverity(LogSeverity.Error)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_InterfaceObjectFieldRequiresImplement_Resolution,
+                fieldName,
+                schema.Name)
             .Build();
     }
 
@@ -826,6 +1020,10 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(field)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_ImplementWithoutDefault_Resolution,
+                field.Coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -844,6 +1042,9 @@ internal static class LogEntryHelper
             .SetCode(LogEntryCodes.InvalidProjectedFieldSharing)
             .SetSeverity(LogSeverity.Error)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_InvalidProjectedFieldSharing_Resolution,
+                fieldName)
             .Build();
     }
 
@@ -862,6 +1063,10 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(standIn)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_InterfaceObjectKeyMismatch_Resolution,
+                standIn.Name,
+                schema.Name)
             .Build();
     }
 
@@ -878,6 +1083,10 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(standIn)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_InterfaceObjectKeyMissing_Resolution,
+                standIn.Name,
+                schema.Name)
             .Build();
     }
 
@@ -892,6 +1101,9 @@ internal static class LogEntryHelper
             .SetCode(LogEntryCodes.InterfaceObjectNoInterface)
             .SetSeverity(LogSeverity.Error)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_InterfaceObjectNoInterface_Resolution,
+                typeName)
             .Build();
     }
 
@@ -904,6 +1116,7 @@ internal static class LogEntryHelper
             .SetMessage(LogEntryHelper_InvalidDefaultListSizeSettingRange, value)
             .SetCode(LogEntryCodes.InvalidDefaultListSizeSetting)
             .SetSeverity(LogSeverity.Error)
+            .SetResolution(LogEntryHelper_InvalidDefaultListSizeSetting_Resolution)
             .Build();
     }
 
@@ -917,6 +1130,7 @@ internal static class LogEntryHelper
             .SetMessage(LogEntryHelper_InvalidDefaultListSizeSettingRange, rawValue)
             .SetCode(LogEntryCodes.InvalidDefaultListSizeSetting)
             .SetSeverity(LogSeverity.Error)
+            .SetResolution(LogEntryHelper_InvalidDefaultListSizeSetting_Resolution)
             .Build();
     }
 
@@ -930,6 +1144,7 @@ internal static class LogEntryHelper
             .SetMessage(LogEntryHelper_InvalidDefaultListSizeSettingType, rawValue)
             .SetCode(LogEntryCodes.InvalidDefaultListSizeSetting)
             .SetSeverity(LogSeverity.Error)
+            .SetResolution(LogEntryHelper_InvalidDefaultListSizeSetting_Resolution)
             .Build();
     }
 
@@ -942,6 +1157,7 @@ internal static class LogEntryHelper
             .SetMessage(LogEntryHelper_InvalidCostPlanCacheSizeSetting, rawValue)
             .SetCode(LogEntryCodes.InvalidCostPlanCacheSizeSetting)
             .SetSeverity(LogSeverity.Error)
+            .SetResolution(LogEntryHelper_InvalidCostPlanCacheSizeSetting_Resolution)
             .Build();
     }
 
@@ -954,6 +1170,7 @@ internal static class LogEntryHelper
             .SetMessage(LogEntryHelper_InvalidMaxFieldCostSetting, rawValue)
             .SetCode(LogEntryCodes.InvalidMaxFieldCostSetting)
             .SetSeverity(LogSeverity.Error)
+            .SetResolution(LogEntryHelper_InvalidMaxFieldCostSetting_Resolution)
             .Build();
     }
 
@@ -966,6 +1183,7 @@ internal static class LogEntryHelper
             .SetMessage(LogEntryHelper_InvalidMaxResponseSizeSetting, rawValue)
             .SetCode(LogEntryCodes.InvalidMaxResponseSizeSetting)
             .SetSeverity(LogSeverity.Error)
+            .SetResolution(LogEntryHelper_InvalidMaxResponseSizeSetting_Resolution)
             .Build();
     }
 
@@ -978,6 +1196,7 @@ internal static class LogEntryHelper
             .SetMessage(LogEntryHelper_InvalidMaxTypeCostSetting, rawValue)
             .SetCode(LogEntryCodes.InvalidMaxTypeCostSetting)
             .SetSeverity(LogSeverity.Error)
+            .SetResolution(LogEntryHelper_InvalidMaxTypeCostSetting_Resolution)
             .Build();
     }
 
@@ -994,6 +1213,9 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(field)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_InvalidFieldSharing_Resolution,
+                field.Coordinate)
             .Build();
     }
 
@@ -1011,6 +1233,11 @@ internal static class LogEntryHelper
             .SetCode(LogEntryCodes.InvalidGraphQL)
             .SetSeverity(LogSeverity.Error)
             .SetSchema(schema)
+            .SetResolution(
+                inExtensions
+                    ? LogEntryHelper_InvalidGraphQLInExtensions_Resolution
+                    : LogEntryHelper_InvalidGraphQL_Resolution,
+                schema.Name)
             .Build();
     }
 
@@ -1031,6 +1258,11 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(field)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_InvalidListSizeArgumentNegativeValue_Resolution,
+                argumentName,
+                field.Coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -1051,6 +1283,11 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(field)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_InvalidListSizeArgumentType_Resolution,
+                argumentName,
+                field.Coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -1074,6 +1311,7 @@ internal static class LogEntryHelper
                         "schemaValidation",
                         validationLogEntry.Extensions.SetItem("code", validationLogEntry.Code))
                     .Add("specifiedBy", specifiedBy))
+            .SetResolution(LogEntryHelper_InvalidMergedGraphQL_Resolution)
             .Build();
     }
 
@@ -1090,6 +1328,10 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(field)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_InvalidShareableUsage_Resolution,
+                field.Coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -1106,6 +1348,9 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(field)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_MultipleEventStreamSources_Resolution,
+                field.Coordinate)
             .Build();
     }
 
@@ -1122,6 +1367,10 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(field)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_MultipleCursorArguments_Resolution,
+                field.Coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -1138,6 +1387,10 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(field)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_EventStreamTopicsEmpty_Resolution,
+                field.Coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -1154,6 +1407,10 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(field)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_EventStreamMessageAbstractTypeRequiresTypeName_Resolution,
+                field.Coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -1170,6 +1427,10 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(field)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_MultipleCursorFields_Resolution,
+                field.Coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -1187,6 +1448,10 @@ internal static class LogEntryHelper
             .SetCoordinate(coordinate)
             .SetTypeSystemMember(isDirective)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_IsFieldsHasContextPath_Resolution,
+                coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -1207,6 +1472,10 @@ internal static class LogEntryHelper
             .SetSchema(sourceSchema)
             .SetExtension("errors", errors)
             .SetExtensionsFormatter(ErrorFormatter)
+            .SetResolution(
+                LogEntryHelper_IsInvalidFields_Resolution,
+                coordinate,
+                sourceSchema.Name)
             .Build();
     }
 
@@ -1224,6 +1493,10 @@ internal static class LogEntryHelper
             .SetCoordinate(coordinate)
             .SetTypeSystemMember(isDirective)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_IsInvalidFieldType_Resolution,
+                coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -1241,6 +1514,10 @@ internal static class LogEntryHelper
             .SetCoordinate(coordinate)
             .SetTypeSystemMember(isDirective)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_IsInvalidSyntax_Resolution,
+                coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -1258,6 +1535,10 @@ internal static class LogEntryHelper
             .SetCoordinate(coordinate)
             .SetTypeSystemMember(isDirective)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_IsInvalidUsage_Resolution,
+                coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -1278,6 +1559,10 @@ internal static class LogEntryHelper
             .SetCoordinate(type.Coordinate)
             .SetTypeSystemMember(keyDirective)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_KeyDirectiveInFieldsArgument_Resolution,
+                type.Name,
+                schema.Name)
             .Build();
     }
 
@@ -1298,6 +1583,11 @@ internal static class LogEntryHelper
             .SetCoordinate(type.Coordinate)
             .SetTypeSystemMember(keyDirective)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_KeyFieldsSelectInvalidType_Resolution,
+                keyField.Coordinate,
+                type.Name,
+                schema.Name)
             .Build();
     }
 
@@ -1318,6 +1608,10 @@ internal static class LogEntryHelper
             .SetCoordinate(type.Coordinate)
             .SetTypeSystemMember(keyDirective)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_KeyInvalidArguments_Resolution,
+                type.Name,
+                schema.Name)
             .Build();
     }
 
@@ -1336,6 +1630,10 @@ internal static class LogEntryHelper
             .SetSchema(schema)
             .SetExtension("errors", errors)
             .SetExtensionsFormatter(ErrorFormatter)
+            .SetResolution(
+                LogEntryHelper_KeyInvalidFields_Resolution,
+                type.Name,
+                schema.Name)
             .Build();
     }
 
@@ -1353,6 +1651,10 @@ internal static class LogEntryHelper
             .SetCoordinate(coordinate)
             .SetTypeSystemMember(keyDirective)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_KeyInvalidFieldsType_Resolution,
+                type.Name,
+                schema.Name)
             .Build();
     }
 
@@ -1371,6 +1673,10 @@ internal static class LogEntryHelper
             .SetCoordinate(type.Coordinate)
             .SetTypeSystemMember(keyDirective)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_KeyInvalidSyntax_Resolution,
+                type.Name,
+                schema.Name)
             .Build();
     }
 
@@ -1387,6 +1693,10 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(field)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_LookupMustHaveArguments_Resolution,
+                field.Coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -1403,6 +1713,10 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(field)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_LookupReturnsList_Resolution,
+                field.Coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -1419,6 +1733,10 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Warning)
             .SetTypeSystemMember(field)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_LookupReturnsNonNullableType_Resolution,
+                field.Coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -1437,6 +1755,10 @@ internal static class LogEntryHelper
             .SetCoordinate(coordinate)
             .SetTypeSystemMember(inputField)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_NonNullInputFieldIsInaccessible_Resolution,
+                coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -1450,6 +1772,7 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(queryType)
             .SetSchema(schema)
+            .SetResolution(LogEntryHelper_NoQueries_Resolution)
             .Build();
     }
 
@@ -1471,12 +1794,18 @@ internal static class LogEntryHelper
             .SetCode(LogEntryCodes.OptInFeatureStabilityMismatch)
             .SetSeverity(LogSeverity.Error)
             .SetSchema(schemaA)
+            .SetResolution(
+                LogEntryHelper_OptInFeatureStabilityMismatch_Resolution,
+                feature,
+                schemaA.Name,
+                schemaB.Name)
             .Build();
     }
 
     public static LogEntry OutputFieldTypesNotMergeable(
         MutableOutputFieldDefinition field,
         MutableSchemaDefinition schemaA,
+        MutableOutputFieldDefinition otherField,
         MutableSchemaDefinition schemaB)
     {
         return LogEntryBuilder.New()
@@ -1489,6 +1818,13 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(field)
             .SetSchema(schemaA)
+            .SetResolution(
+                LogEntryHelper_OutputFieldTypesNotMergeable_Resolution,
+                field.Coordinate,
+                schemaA.Name,
+                field.Type.ToTypeNode().ToString(indented: false),
+                schemaB.Name,
+                otherField.Type.ToTypeNode().ToString(indented: false))
             .Build();
     }
 
@@ -1506,6 +1842,10 @@ internal static class LogEntryHelper
             .SetCoordinate(coordinate)
             .SetTypeSystemMember(overrideDirective)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_OverrideFromSelf_Resolution,
+                coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -1522,6 +1862,10 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(field)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_OverrideOnInterface_Resolution,
+                field.Coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -1544,6 +1888,10 @@ internal static class LogEntryHelper
             .SetCoordinate(coordinate)
             .SetTypeSystemMember(providesDirective)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_ProvidesDirectiveInFieldsArgument_Resolution,
+                coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -1566,6 +1914,11 @@ internal static class LogEntryHelper
             .SetCoordinate(coordinate)
             .SetTypeSystemMember(providesDirective)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_ProvidesFieldsHasArguments_Resolution,
+                providedField.Coordinate,
+                coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -1588,6 +1941,11 @@ internal static class LogEntryHelper
             .SetCoordinate(coordinate)
             .SetTypeSystemMember(providesDirective)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_ProvidesFieldsMissingExternal_Resolution,
+                providedField.Coordinate,
+                schema.Name,
+                coordinate)
             .Build();
     }
 
@@ -1608,6 +1966,10 @@ internal static class LogEntryHelper
             .SetSchema(schema)
             .SetExtension("errors", errors)
             .SetExtensionsFormatter(ErrorFormatter)
+            .SetResolution(
+                LogEntryHelper_ProvidesInvalidFields_Resolution,
+                coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -1628,6 +1990,10 @@ internal static class LogEntryHelper
             .SetCoordinate(coordinate)
             .SetTypeSystemMember(providesDirective)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_ProvidesInvalidFieldsType_Resolution,
+                coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -1645,6 +2011,10 @@ internal static class LogEntryHelper
             .SetCoordinate(coordinate)
             .SetTypeSystemMember(providesDirective)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_ProvidesInvalidSyntax_Resolution,
+                coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -1661,6 +2031,10 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(field)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_ProvidesOnNonCompositeField_Resolution,
+                field.Coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -1680,6 +2054,10 @@ internal static class LogEntryHelper
             .SetSchema(schema)
             .SetExtension("errors", errors)
             .SetExtensionsFormatter(ErrorFormatter)
+            .SetResolution(
+                LogEntryHelper_EventStreamMessageInvalidFields_Resolution,
+                coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -1693,6 +2071,9 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(type)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_QueryRootTypeInaccessible_Resolution,
+                schema.Name)
             .Build();
     }
 
@@ -1712,6 +2093,10 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(outputField)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_ReferenceToDeprecatedType_Resolution,
+                typeName,
+                outputField.Name)
             .Build();
     }
 
@@ -1731,6 +2116,11 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(argument)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_ReferenceToInaccessibleTypeFromFieldArgument_Resolution,
+                referencedTypeName,
+                argument.Name,
+                field.Coordinate)
             .Build();
     }
 
@@ -1750,6 +2140,11 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(inputField)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_ReferenceToInaccessibleTypeFromInputField_Resolution,
+                referencedTypeName,
+                typeName,
+                inputField.Name)
             .Build();
     }
 
@@ -1769,6 +2164,11 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(outputField)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_ReferenceToInaccessibleTypeFromOutputField_Resolution,
+                referencedTypeName,
+                typeName,
+                outputField.Name)
             .Build();
     }
 
@@ -1788,6 +2188,10 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(outputField)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_ReferenceToInternalType_Resolution,
+                typeName,
+                outputField.Name)
             .Build();
     }
 
@@ -1808,6 +2212,10 @@ internal static class LogEntryHelper
             .SetCoordinate(coordinate)
             .SetTypeSystemMember(requireDirective)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_RequireContextDefaultValue_Resolution,
+                coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -1830,6 +2238,11 @@ internal static class LogEntryHelper
             .SetCoordinate(coordinate)
             .SetTypeSystemMember(requireDirective)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_RequireContextNotSet_Resolution,
+                contextName,
+                schema.Name,
+                coordinate)
             .Build();
     }
 
@@ -1850,6 +2263,10 @@ internal static class LogEntryHelper
             .SetCoordinate(coordinate)
             .SetTypeSystemMember(requireDirective)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_RequireContextOnInterface_Resolution,
+                coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -1873,6 +2290,10 @@ internal static class LogEntryHelper
             .SetSchema(sourceSchema)
             .SetExtension("errors", errors)
             .SetExtensionsFormatter(ErrorFormatter)
+            .SetResolution(
+                LogEntryHelper_RequireInvalidFields_Resolution,
+                coordinate,
+                sourceSchema.Name)
             .Build();
     }
 
@@ -1890,6 +2311,10 @@ internal static class LogEntryHelper
             .SetCoordinate(coordinate)
             .SetTypeSystemMember(requireDirective)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_RequireInvalidFieldType_Resolution,
+                coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -1907,6 +2332,10 @@ internal static class LogEntryHelper
             .SetCoordinate(coordinate)
             .SetTypeSystemMember(requireDirective)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_RequireInvalidSyntax_Resolution,
+                coordinate,
+                schema.Name)
             .Build();
     }
 
@@ -1918,6 +2347,9 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(schema)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_RootMutationUsed_Resolution,
+                schema.Name)
             .Build();
     }
 
@@ -1929,6 +2361,9 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(schema)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_RootQueryUsed_Resolution,
+                schema.Name)
             .Build();
     }
 
@@ -1940,6 +2375,9 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(schema)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_RootSubscriptionUsed_Resolution,
+                schema.Name)
             .Build();
     }
 
@@ -1962,6 +2400,11 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Warning)
             .SetTypeSystemMember(scalarType)
             .SetSchema(schemaA)
+            .SetResolution(
+                LogEntryHelper_SpecifiedByUrlMismatch_Resolution,
+                scalarType.Name,
+                schemaA.Name,
+                schemaB.Name)
             .Build();
     }
 
@@ -1984,6 +2427,11 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(type)
             .SetSchema(schemaA)
+            .SetResolution(
+                LogEntryHelper_TypeKindMismatch_Resolution,
+                type.Name,
+                schemaA.Name,
+                schemaB.Name)
             .Build();
     }
 
@@ -2002,6 +2450,11 @@ internal static class LogEntryHelper
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(field)
             .SetSchema(schema)
+            .SetResolution(
+                LogEntryHelper_UnreachableSourceField_Resolution,
+                type.Name,
+                schema.Name,
+                field.Coordinate)
             .Build();
     }
 
