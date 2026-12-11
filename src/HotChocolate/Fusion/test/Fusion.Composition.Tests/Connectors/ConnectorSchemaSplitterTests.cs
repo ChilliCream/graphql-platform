@@ -92,6 +92,37 @@ public sealed class ConnectorSchemaSplitterTests
     }
 
     [Fact]
+    public void Split_Should_ProvideFields_When_ListFieldUsesRootList()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(
+            new SourceSchemaText(
+                "crm",
+                // lang=graphql
+                """
+                type Query {
+                    users: [User!]! @http(route: "https://crm.example.com/users", selection: "[{ id name }]")
+                }
+
+                type User {
+                    id: ID!
+                    name: String
+                    email: String
+                }
+                """));
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        var schema = Assert.Single(result.Value);
+        Assert.Equal("[User!]!", schema.QueryType!.Fields["users"].Type.ToString());
+        var user = Assert.IsType<MutableObjectTypeDefinition>(schema.Types["User"]);
+        Assert.Equal(["id", "name"], user.Fields.AsEnumerable().Select(f => f.Name));
+    }
+
+    [Fact]
     public void Split_Should_RecordKindAndOrigin_When_FieldHasRepeatedConnectors()
     {
         // arrange

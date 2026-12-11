@@ -49,7 +49,7 @@ internal sealed class MappingPlaceValidator(
             }
             else
             {
-                Visit(FieldSelectionMapParser.Parse(text), text);
+                Visit(FieldSelectionMapParser.Parse(text), text, atMappingRoot: true);
             }
         }
         catch (FieldSelectionMapSyntaxException ex)
@@ -62,12 +62,20 @@ internal sealed class MappingPlaceValidator(
 
     private bool _valid;
 
-    private string? Visit(IFieldSelectionMapSyntaxNode node, string text, string? contextType = null)
+    private string? Visit(
+        IFieldSelectionMapSyntaxNode node,
+        string text,
+        string? contextType = null,
+        bool atMappingRoot = false)
     {
         string? resultType = null;
 
         switch (node)
         {
+            case ListValueSelectionNode when atMappingRoot && place is MappingPlace.Is or MappingPlace.Require:
+                Report("root list", "root lists are only allowed in connector request and response mappings", node.Location);
+                return null;
+
             case PathNode path:
                 if (path.ContextName is { } root)
                 {
@@ -157,9 +165,11 @@ internal sealed class MappingPlaceValidator(
                 break;
         }
 
+        var childAtMappingRoot = atMappingRoot && node is ChoiceValueSelectionNode or CoalesceValueSelectionNode;
+
         foreach (var child in node.GetNodes())
         {
-            Visit(child, text, contextType);
+            Visit(child, text, contextType, childAtMappingRoot);
         }
 
         return resultType;
