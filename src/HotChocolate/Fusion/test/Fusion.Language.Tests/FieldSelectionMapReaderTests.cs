@@ -675,6 +675,23 @@ public sealed class FieldSelectionMapReaderTests
     }
 
     [Fact]
+    public void Read_Should_FlagTokensPrecededByComma_When_CommasSeparateTokens()
+    {
+        // arrange
+        var reader = new FieldSelectionMapReader("a, b c,, d");
+        List<bool> flags = [];
+
+        // act
+        while (reader.Read())
+        {
+            flags.Add(reader.IsPrecededByComma);
+        }
+
+        // assert
+        Assert.Equal([false, true, false, true], flags);
+    }
+
+    [Fact]
     public void Read_Should_ProduceFatArrowToken_When_SourceContainsLambda()
     {
         // arrange

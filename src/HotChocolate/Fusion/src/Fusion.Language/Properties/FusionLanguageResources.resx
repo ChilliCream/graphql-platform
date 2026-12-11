@@ -27,6 +27,9 @@
   <data name="DisallowedNameCharacterAfterNumber" xml:space="preserve">
     <value>Unexpected character `{0}` following a number.</value>
   </data>
+  <data name="ExpectedCommaBetweenFunctionArguments" xml:space="preserve">
+    <value>Expected ',' between function arguments.</value>
+  </data>
   <data name="InvalidCharacterEscapeSequence" xml:space="preserve">
     <value>Invalid character escape sequence: `\{0}`.</value>
   </data>
