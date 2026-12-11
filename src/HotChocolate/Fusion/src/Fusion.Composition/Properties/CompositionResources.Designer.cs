@@ -980,6 +980,87 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The source &apos;{0}&apos; is declared more than once in schema &apos;{1}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_ConnectorSourceDuplicated {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ConnectorSourceDuplicated", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The connector on &apos;{0}&apos; in schema &apos;{1}&apos; references the unknown source &apos;{2}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_ConnectorSourceUnknown {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ConnectorSourceUnknown", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The connector on &apos;{0}&apos; in schema &apos;{1}&apos; has no source, so its route must be an absolute http or https URL..
+        /// </summary>
+        internal static string LogEntryHelper_ConnectorRouteNotAbsolute {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ConnectorRouteNotAbsolute", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The header &apos;{0}&apos; on &apos;{1}&apos; in schema &apos;{2}&apos; must set exactly one of &apos;value&apos; or &apos;from&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_ConnectorHeaderInvalid {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ConnectorHeaderInvalid", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to No connector provides the field &apos;{0}.{1}&apos; in schema &apos;{2}&apos;. Add @http or @map to it, or list it in the selection of a connector that returns &apos;{0}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_ConnectorFieldNotProvided {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ConnectorFieldNotProvided", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Schema &apos;{0}&apos; uses connectors and cannot define a Subscription type..
+        /// </summary>
+        internal static string LogEntryHelper_ConnectorSubscriptionNotSupported {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ConnectorSubscriptionNotSupported", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The selection of the connector on &apos;{0}&apos; in schema &apos;{1}&apos; provides &apos;{2}&apos;, which declares arguments. A connector cannot provide a field with arguments..
+        /// </summary>
+        internal static string LogEntryHelper_ConnectorSelectionProvidesFieldWithArguments {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ConnectorSelectionProvidesFieldWithArguments", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The @override on &apos;{0}&apos; in schema &apos;{1}&apos; names the connector schema &apos;{2}&apos;. Overriding from a connector schema is not supported..
+        /// </summary>
+        internal static string LogEntryHelper_ConnectorOverrideFromConnectorSchema {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ConnectorOverrideFromConnectorSchema", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The @{0} directive on &apos;{1}&apos; in schema &apos;{2}&apos; is not on a field of an object type. Connector directives can only be applied to fields of object types..
+        /// </summary>
+        internal static string LogEntryHelper_ConnectorDirectiveMisplaced {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ConnectorDirectiveMisplaced", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The @context directive on type &apos;{0}&apos; in schema &apos;{1}&apos; has the invalid name &apos;{2}&apos;. A context name must start with a letter and contain only letters and digits..
         /// </summary>
         internal static string LogEntryHelper_ContextNameInvalid {
