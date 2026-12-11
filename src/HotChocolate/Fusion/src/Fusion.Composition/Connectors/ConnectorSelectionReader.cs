@@ -212,6 +212,22 @@ internal static class ConnectorSelectionReader
                 }
 
                 break;
+
+            case CoalesceValueSelectionNode coalesce:
+                foreach (var branch in coalesce.Branches)
+                {
+                    CollectProvidedFields(schema, branch, type, parent, provided);
+                }
+
+                break;
+
+            case FunctionCallObjectValueSelectionNode callObject:
+                CollectProvidedFields(schema, callObject.ObjectValueSelection, type, parent, provided);
+                break;
+
+            case FunctionCallListValueSelectionNode callList:
+                CollectProvidedFields(schema, callList.ListValueSelection, type, parent, provided);
+                break;
         }
     }
 
