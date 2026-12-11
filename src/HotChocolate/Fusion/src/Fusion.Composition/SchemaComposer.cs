@@ -297,6 +297,13 @@ internal sealed class SchemaComposer
             return satisfiabilityResult;
         }
 
+        if (schemas.Any(static schema =>
+            schema.Features.Get<ApolloFederation.ConnectorKindMetadata>()?.Kind is "Http" or "Map"
+                || schema.Features.Get<RequiresNitroRouter>() is not null))
+        {
+            mergedSchema.Features.Set(RequiresNitroRouter.Instance);
+        }
+
         return mergedSchema;
     }
 
