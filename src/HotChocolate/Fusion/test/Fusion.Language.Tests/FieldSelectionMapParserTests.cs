@@ -1265,6 +1265,9 @@ public sealed class FieldSelectionMapParserTests
     [InlineData("$({ k: 1 })", "$({ k: 1 })")]
     [InlineData("$ (\"x\")", "$(\"x\")")]
     [InlineData("$(\"x\")->upper()->lower()", "$(\"x\")->upper()->lower()")]
+    [InlineData("$(\"x\").a", "$(\"x\").a")]
+    [InlineData("$(\"x\").{ a }", "$(\"x\").{ a }")]
+    [InlineData("$(\"x\")[a]", "$(\"x\")[a]")]
     [InlineData("$(\"x\") | a", "$(\"x\") | a")]
     [InlineData("a | $(\"x\")", "a | $(\"x\")")]
     [InlineData("$ctx.value", "$ctx.value")]
@@ -1348,8 +1351,7 @@ public sealed class FieldSelectionMapParserTests
     public void Parse_FixedValueNodesCountAgainstNodeLimit_ThrowsSyntaxException()
     {
         // arrange & act
-        // "$(1)" needs four nodes: the value selection, the fixed value, its literal and the
-        // outer choice, so a budget of three is exceeded.
+        // "$(1)" needs four nodes, so a budget of three is exceeded
         static void Act()
         {
             var parser = new FieldSelectionMapParser(
