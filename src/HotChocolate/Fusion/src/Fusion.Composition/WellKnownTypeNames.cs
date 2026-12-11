@@ -3,6 +3,7 @@ namespace HotChocolate.Fusion;
 internal static class WellKnownTypeNames
 {
     public const string CacheControlScope = "CacheControlScope";
+    public const string ConnectorErrorsInput = "ConnectorErrorsInput";
     public const string FieldSelectionMap = "FieldSelectionMap";
     public const string FieldSelectionSet = "FieldSelectionSet";
     public const string FusionFieldDefinition = "fusion__FieldDefinition";
@@ -14,6 +15,8 @@ internal static class WellKnownTypeNames
     public const string FusionSchema = "fusion__Schema";
     public const string FusionShareableFieldRuntimeTypeRouting =
         "fusion__ShareableFieldRuntimeTypeRouting";
+    public const string HttpHeaderInput = "HttpHeaderInput";
+    public const string HttpMethod = "HttpMethod";
     public const string ID = "ID";
     public const string Mutation = "Mutation";
     public const string Node = "Node";
