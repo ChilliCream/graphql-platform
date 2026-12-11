@@ -1,0 +1,106 @@
+{
+  "Kind": "FunctionCallPath",
+  "Location": {
+    "Start": 0,
+    "End": 25,
+    "Line": 1,
+    "Column": 1
+  },
+  "Receiver": {
+    "Kind": "FunctionCall",
+    "Location": {
+      "Start": 0,
+      "End": 21,
+      "Line": 1,
+      "Column": 1
+    },
+    "Receiver": {
+      "Kind": "Path",
+      "Location": {
+        "Start": 0,
+        "End": 7,
+        "Line": 1,
+        "Column": 1
+      },
+      "ContextName": null,
+      "PathSegment": {
+        "Kind": "PathSegment",
+        "Location": {
+          "Start": 0,
+          "End": 7,
+          "Line": 1,
+          "Column": 1
+        },
+        "FieldName": {
+          "Kind": "Name",
+          "Location": {
+            "Start": 0,
+            "End": 7,
+            "Line": 1,
+            "Column": 1
+          },
+          "Value": "items"
+        },
+        "Arguments": [],
+        "TypeName": null,
+        "PathSegment": null
+      },
+      "TypeName": null
+    },
+    "Name": {
+      "Kind": "Name",
+      "Location": {
+        "Start": 7,
+        "End": 13,
+        "Line": 1,
+        "Column": 8
+      },
+      "Value": "first"
+    },
+    "Arguments": [
+      {
+        "Kind": "IntValue",
+        "Location": {
+          "Start": 13,
+          "End": 19,
+          "Line": 1,
+          "Column": 14
+        },
+        "Value": "1"
+      },
+      {
+        "Kind": "StringValue",
+        "Location": {
+          "Start": 16,
+          "End": 20,
+          "Line": 1,
+          "Column": 17
+        },
+        "Value": "s",
+        "Block": false
+      }
+    ]
+  },
+  "PathSegment": {
+    "Kind": "PathSegment",
+    "Location": {
+      "Start": 21,
+      "End": 25,
+      "Line": 1,
+      "Column": 22
+    },
+    "FieldName": {
+      "Kind": "Name",
+      "Location": {
+        "Start": 21,
+        "End": 25,
+        "Line": 1,
+        "Column": 22
+      },
+      "Value": "city"
+    },
+    "Arguments": [],
+    "TypeName": null,
+    "PathSegment": null
+  }
+}

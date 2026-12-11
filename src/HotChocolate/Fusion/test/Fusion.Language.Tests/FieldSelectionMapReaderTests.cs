@@ -647,4 +647,30 @@ public sealed class FieldSelectionMapReaderTests
         // assert
         Assert.Equal(FieldSelectionMapTokenKind.Name, tokenKind);
     }
+
+    [Fact]
+    public void Read_FunctionCall_ProducesArrowToken()
+    {
+        // arrange
+        var reader = new FieldSelectionMapReader("a ->f(-1)");
+        List<FieldSelectionMapTokenKind> kinds = [];
+
+        // act
+        while (reader.Read())
+        {
+            kinds.Add(reader.TokenKind);
+        }
+
+        // assert
+        Assert.Equal(
+            [
+                FieldSelectionMapTokenKind.Name,
+                FieldSelectionMapTokenKind.Arrow,
+                FieldSelectionMapTokenKind.Name,
+                FieldSelectionMapTokenKind.LeftParenthesis,
+                FieldSelectionMapTokenKind.IntValue,
+                FieldSelectionMapTokenKind.RightParenthesis
+            ],
+            kinds);
+    }
 }

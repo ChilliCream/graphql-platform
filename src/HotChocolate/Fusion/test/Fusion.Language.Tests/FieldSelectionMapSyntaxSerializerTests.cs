@@ -537,4 +537,41 @@ public sealed class FieldSelectionMapSyntaxSerializerTests
         // assert
         Assert.Equal("\"\"\"\nline1\nline2\n\"\"\"", _writer.ToString());
     }
+
+    [Fact]
+    public void Serialize_FunctionCall_ReturnsExpectedString()
+    {
+        // arrange
+        var callNode = new FunctionCallNode(
+            new PathNode(new PathSegmentNode(new NameNode("tags"))),
+            new NameNode("joinNotNull"),
+            [new StringValueNode(",")]);
+
+        // act
+        _serializer.Serialize(callNode, _writer);
+
+        // assert
+        Assert.Equal("tags->joinNotNull(\",\")", _writer.ToString());
+    }
+
+    [Theory]
+    [InlineData("ids->first()")]
+    [InlineData("price->mul(100)->toString()")]
+    [InlineData("addresses->first().city->upper()")]
+    [InlineData("items->first().{ id }")]
+    [InlineData("matrix->first()[id]")]
+    [InlineData("{ userId: ids->first(), tags: tags->joinNotNull(\",\") }")]
+    public void Serialize_ParsedFunctionCall_RoundTrips(string sourceText)
+    {
+        // arrange
+        var node = new FieldSelectionMapParser(sourceText).Parse();
+
+        // act
+        _serializerNoIndent.Serialize(node, _writer);
+        var reparsed = new FieldSelectionMapParser(_writer.ToString()).Parse();
+
+        // assert
+        Assert.Equal(sourceText, _writer.ToString());
+        Assert.Equal(sourceText, reparsed.Print(indented: false));
+    }
 }

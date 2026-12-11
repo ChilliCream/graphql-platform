@@ -191,4 +191,38 @@ public sealed class FieldSelectionMapSyntaxVisitorTests
             return base.Leave(node, context);
         }
     }
+
+    [Fact]
+    public void VisitChildren_FunctionCallChain_VisitsReceiverBeforeNameAndArguments()
+    {
+        // arrange
+        var node = new FieldSelectionMapParser("addresses->first(1).city").Parse();
+        var visitor = new CollectingVisitor();
+
+        // act
+        visitor.Visit(node, null);
+
+        // assert
+        visitor.VisitLog.MatchInlineSnapshot(
+            """
+            Enter FunctionCallPath
+            Enter FunctionCall
+            Enter Path
+            Enter PathSegment
+            Enter Name
+            Leave Name
+            Leave PathSegment
+            Leave Path
+            Enter Name
+            Leave Name
+            Enter IntValue
+            Leave IntValue
+            Leave FunctionCall
+            Enter PathSegment
+            Enter Name
+            Leave Name
+            Leave PathSegment
+            Leave FunctionCallPath
+            """);
+    }
 }
