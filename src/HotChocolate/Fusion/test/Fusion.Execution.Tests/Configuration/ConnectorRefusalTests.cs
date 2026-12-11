@@ -131,6 +131,41 @@ public sealed class ConnectorRefusalTests : FusionTestBase
     }
 
     [Theory]
+    [InlineData("", "@fusion__inaccessible")]
+    [InlineData("@fusion__inaccessible", "")]
+    public async Task Load_Should_Fail_When_InaccessibleMemberUsesRouterMapping(
+        string typeDirective,
+        string fieldDirective)
+    {
+        // arrange
+        await using var services = new ServiceCollection()
+            .AddGraphQLGateway()
+            .AddInMemoryConfiguration(Utf8GraphQLParser.Parse(
+                $$"""
+                enum fusion__Schema { CATALOG @fusion__schema_metadata(name: "catalog") }
+                type Query { ready: Boolean @fusion__field(schema: CATALOG) }
+                type Item {{typeDirective}} {
+                  id: ID @fusion__field(schema: CATALOG)
+                  label: String {{fieldDirective}} @fusion__field(schema: CATALOG)
+                    @fusion__requires(schema: CATALOG, field: "label(input: String): String", map: ["$context.tenant"])
+                }
+                """))
+            .Services
+            .BuildServiceProvider();
+        var manager = services.GetRequiredService<IRequestExecutorProvider>();
+
+        // act
+        var error = await Assert.ThrowsAsync<UnsupportedGatewayConfigurationException>(
+            () => manager.GetExecutorAsync(cancellationToken: TestContext.Current.CancellationToken).AsTask());
+
+        // assert
+        Assert.Equal(
+            "The requirement on 'Item.label' in source schema 'catalog' uses mapping functions or the router context, "
+            + "which require Nitro Router. This gateway cannot execute the configuration.",
+            error.Message);
+    }
+
+    [Theory]
     [InlineData("id")]
     [InlineData("$tenant.id")]
     public async Task Load_Should_Succeed_When_RequirementUsesSupportedMapping(string map)

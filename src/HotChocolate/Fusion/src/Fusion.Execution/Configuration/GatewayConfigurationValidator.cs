@@ -26,9 +26,9 @@ internal static class GatewayConfigurationValidator
             }
         }
 
-        foreach (var type in schema.Types.OfType<FusionComplexTypeDefinition>())
+        foreach (var type in schema.Types.AsEnumerable(allowInaccessibleFields: true).OfType<FusionComplexTypeDefinition>())
         {
-            foreach (var field in type.Fields)
+            foreach (var field in type.Fields.AsEnumerable(allowInaccessibleFields: true))
             {
                 foreach (var source in field.Sources)
                 {
