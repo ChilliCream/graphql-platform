@@ -228,6 +228,34 @@ public sealed class ConnectorDefinitionTests
         Assert.Equal($"Invalid `{argument}` mapping on @{directive} at `Query.value`: {message}", invalid.Message);
     }
 
+    [Fact]
+    public void Create_Should_ExposeOnlyReachableInaccessibleScalars_When_SchemaHasRouterContext()
+    {
+        // arrange
+        const string schemaText = """
+            enum fusion__Schema { CRM }
+            type Query { value: HttpVisible }
+            input RouterContext @fusion__inaccessible { http: HttpContext @fusion__from_http_context }
+            input HttpContext @fusion__inaccessible { request: HttpRequest }
+            input HttpRequest @fusion__inaccessible { headers: HttpHeaders, visible: HttpVisible }
+            scalar HttpHeaders @fusion__inaccessible
+            scalar HttpUnrelated @fusion__inaccessible
+            scalar HttpVisible
+            """;
+
+        // act
+        var schema = Create(schemaText);
+        var context = schema.RouterContext!;
+        var visibleScalars = schema.Types.OfType<FusionScalarTypeDefinition>()
+            .Select(type => type.Name)
+            .Where(name => name.StartsWith("Http", StringComparison.Ordinal));
+
+        // assert
+        var scalar = Assert.Single(context.ScalarTypes);
+        Assert.Equal(("HttpHeaders", "HttpHeaders"), (scalar.Key, scalar.Value.Name.Value));
+        Assert.Equal(["HttpVisible"], visibleScalars);
+    }
+
     private static FusionSchemaDefinition Create(string schemaText)
         => FusionSchemaDefinition.Create(Utf8GraphQLParser.Parse(schemaText));
 }

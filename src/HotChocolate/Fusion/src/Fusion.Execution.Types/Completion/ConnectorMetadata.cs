@@ -98,7 +98,12 @@ internal sealed record ConnectorMetadata(
             return null;
         }
 
+        var scalars = document.Definitions
+            .OfType<ScalarTypeDefinitionNode>()
+            .Where(type => type.Directives.Any(d => d.Name.Value == FusionBuiltIns.Inaccessible))
+            .ToDictionary(type => type.Name.Value, StringComparer.Ordinal);
         var reachable = ImmutableDictionary.CreateBuilder<string, InputObjectTypeDefinitionNode>(StringComparer.Ordinal);
+        var reachableScalars = ImmutableDictionary.CreateBuilder<string, ScalarTypeDefinitionNode>(StringComparer.Ordinal);
         var pending = new Stack<InputObjectTypeDefinitionNode>();
         pending.Push(root);
 
@@ -111,13 +116,21 @@ internal sealed record ConnectorMetadata(
 
             foreach (var field in current.Fields)
             {
-                if (types.TryGetValue(field.Type.NamedType().Name.Value, out var next))
+                var name = field.Type.NamedType().Name.Value;
+                if (types.TryGetValue(name, out var next))
                 {
                     pending.Push(next);
+                }
+                else if (scalars.TryGetValue(name, out var scalar))
+                {
+                    reachableScalars.TryAdd(name, scalar);
                 }
             }
         }
 
-        return new RouterContextDefinition(root, reachable.ToImmutable());
+        return new RouterContextDefinition(root, reachable.ToImmutable())
+        {
+            ScalarTypes = reachableScalars.ToImmutable()
+        };
     }
 }

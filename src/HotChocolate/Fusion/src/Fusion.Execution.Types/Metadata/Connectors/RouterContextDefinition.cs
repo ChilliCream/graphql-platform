@@ -9,4 +9,9 @@ namespace HotChocolate.Fusion.Types.Metadata;
 /// </summary>
 public sealed record RouterContextDefinition(
     InputObjectTypeDefinitionNode RootType,
-    ImmutableDictionary<string, InputObjectTypeDefinitionNode> InputTypes);
+    ImmutableDictionary<string, InputObjectTypeDefinitionNode> InputTypes)
+{
+    /// <summary>Gets the inaccessible scalar definitions referenced by the context's input fields.</summary>
+    public ImmutableDictionary<string, ScalarTypeDefinitionNode> ScalarTypes { get; init; } =
+        ImmutableDictionary.Create<string, ScalarTypeDefinitionNode>(StringComparer.Ordinal);
+}
