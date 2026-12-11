@@ -330,6 +330,12 @@
   <data name="ListSizeDirective_SlicingArgumentsArgument_Invalid" xml:space="preserve">
     <value>The @listSize directive argument 'slicingArguments' must be of type [String].</value>
   </data>
+  <data name="LogEntryHelper_ConnectorDirectiveRedefined" xml:space="preserve">
+    <value>Schema '{0}' uses connectors and declares its own @{1} directive with a different signature. Rename the directive or remove the declaration.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectorTypeNameReserved" xml:space="preserve">
+    <value>The type name '{0}' is reserved in schema '{1}' because it uses connectors.</value>
+  </data>
   <data name="LogEntryHelper_ConnectorParentKeyMissing" xml:space="preserve">
     <value>The connector on '{0}.{1}' in schema '{2}' needs a key for '{0}': require a field of '{0}' or declare a @lookup for it.</value>
   </data>

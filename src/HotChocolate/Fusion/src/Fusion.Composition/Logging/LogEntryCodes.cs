@@ -13,6 +13,8 @@ public static class LogEntryCodes
     public const string ConflictingApolloFederationVersion =
         "CONFLICTING_APOLLO_FEDERATION_VERSION";
     public const string ConflictingSourceSchemaName = "CONFLICTING_SOURCE_SCHEMA_NAME";
+    public const string ConnectorDirectiveRedefined = "CONNECTOR_DIRECTIVE_REDEFINED";
+    public const string ConnectorTypeNameReserved = "CONNECTOR_TYPE_NAME_RESERVED";
     public const string ConnectorParentKeyMissing = "CONNECTOR_PARENT_KEY_MISSING";
     public const string ContextNameInvalid = "CONTEXT_NAME_INVALID";
     public const string ContextOnInterfaceObject = "CONTEXT_ON_INTERFACE_OBJECT";

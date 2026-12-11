@@ -944,11 +944,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Schema &apos;{0}&apos; uses connectors and declares its own @{1} directive with a different signature. Rename the directive or remove the declaration..
+        /// </summary>
+        internal static string LogEntryHelper_ConnectorDirectiveRedefined {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ConnectorDirectiveRedefined", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The connector on &apos;{0}.{1}&apos; in schema &apos;{2}&apos; needs a key for &apos;{0}&apos;: require a field of &apos;{0}&apos; or declare a @lookup for it..
         /// </summary>
         internal static string LogEntryHelper_ConnectorParentKeyMissing {
             get {
                 return ResourceManager.GetString("LogEntryHelper_ConnectorParentKeyMissing", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The type name &apos;{0}&apos; is reserved in schema &apos;{1}&apos; because it uses connectors..
+        /// </summary>
+        internal static string LogEntryHelper_ConnectorTypeNameReserved {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ConnectorTypeNameReserved", resourceCulture);
             }
         }
 
