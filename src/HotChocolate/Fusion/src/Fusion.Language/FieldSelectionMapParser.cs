@@ -62,7 +62,8 @@ public ref struct FieldSelectionMapParser
 
             return (node, _reader.Position);
         }
-        catch (FieldSelectionMapSyntaxException) when (_reader.TokenKind == TokenKind.EndOfFile)
+        catch (FieldSelectionMapSyntaxException) when (
+            _reader.TokenKind == TokenKind.EndOfFile || _reader.ReachedEndDuringToken)
         {
             throw new FieldSelectionMapSyntaxException(opening, "Unterminated template expression.");
         }

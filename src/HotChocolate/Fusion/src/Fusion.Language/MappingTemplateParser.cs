@@ -43,7 +43,7 @@ public static class MappingTemplateParser
             Advance(next);
         }
 
-        return new MappingTemplateNode(new Location(0, sourceText.Length, 1, 1), parts.ToImmutable());
+        return new MappingTemplateNode(parts.ToImmutable());
 
         void Advance(int end)
         {
