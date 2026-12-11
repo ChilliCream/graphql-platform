@@ -17,15 +17,29 @@ internal sealed partial class ExecutePlanNodeSpan(
     FusionActivityEnricher enricher) : SpanBase(activity)
 #pragma warning restore RCS1043
 {
-    internal static FrozenDictionary<ExecutionNodeType, string> KindValues { get; } =
-        new Dictionary<ExecutionNodeType, string>
+    internal static FrozenDictionary<ExecutionNodeType, string> KindValues { get; } = CreateKindValues();
+
+    private static FrozenDictionary<ExecutionNodeType, string> CreateKindValues()
+    {
+        var kinds = new Dictionary<ExecutionNodeType, string>
         {
             [ExecutionNodeType.Operation] = GraphQL.Operation.Step.KindValues.Operation,
             [ExecutionNodeType.OperationBatch] = GraphQL.Operation.Step.KindValues.OperationBatch,
             [ExecutionNodeType.EventStream] = GraphQL.Operation.Step.KindValues.EventStream,
             [ExecutionNodeType.Introspection] = GraphQL.Operation.Step.KindValues.Introspection,
             [ExecutionNodeType.Node] = GraphQL.Operation.Step.KindValues.Node
-        }.ToFrozenDictionary();
+        };
+
+#if NITRO
+        AddConnectorStepKinds(kinds);
+#endif
+
+        return kinds.ToFrozenDictionary();
+    }
+
+#if NITRO
+    static partial void AddConnectorStepKinds(Dictionary<ExecutionNodeType, string> kinds);
+#endif
 
     public static ExecutePlanNodeSpan? Start(
         ActivitySource source,
@@ -61,28 +75,12 @@ internal sealed partial class ExecutePlanNodeSpan(
             activity.SetTag(GraphQL.Operation.Step.Kind, kind);
         }
 
-#if NITRO
-        else
-        {
-            TryGetConnectorStepKind(node.Type, ref kind);
-
-            if (kind is not null)
-            {
-                activity.SetTag(GraphQL.Operation.Step.Kind, kind);
-            }
-        }
-#endif
-
         activity.SetTag(GraphQL.Operation.Step.Plan.Id, context.OperationPlan.Id);
 
         SetSourceSchemaTags(activity, node, schemaName);
 
         return new ExecutePlanNodeSpan(activity, context, node, schemaName, enricher);
     }
-
-#if NITRO
-    static partial void TryGetConnectorStepKind(ExecutionNodeType type, ref string? kind);
-#endif
 
     internal static void SetSourceSchemaTags(
         Activity activity,
