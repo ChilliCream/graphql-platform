@@ -29,6 +29,11 @@
     <PackageReference Include="NATS.Client.JetStream" />
   </ItemGroup>
 
+  <ItemGroup Condition="'$(TargetFramework)' == 'net9.0' or '$(TargetFramework)' == 'net10.0' or '$(TargetFramework)' == 'net11.0'">
+    <!-- Dependency of Microsoft.AspNetCore.Authentication.JwtBearer. Pinned to secure version. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" VersionOverride="10.0.16" />
+  </ItemGroup>
+
   <ItemGroup>
     <None Update="$(MSBuildProjectDirectory)\__resources__\*.*">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
