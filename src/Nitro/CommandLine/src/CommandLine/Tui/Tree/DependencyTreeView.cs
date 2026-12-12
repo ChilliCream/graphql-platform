@@ -19,7 +19,7 @@ internal sealed class DependencyTreeView : ITuiMode
     private readonly Stack<string> _breadcrumbs = new();
     private readonly Viewport _viewport = new(0, 0);
 
-    private Dictionary<string, TaskItem> _tasksById = new();
+    private Dictionary<string, TaskItem> _tasksById = [];
     private IReadOnlyList<TaskDependency> _edges = [];
     private IReadOnlyList<TreeNodeRow> _rows = [];
     private string _rootId;

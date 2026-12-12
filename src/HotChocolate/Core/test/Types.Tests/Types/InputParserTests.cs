@@ -980,7 +980,7 @@ public class InputParserTests
 #else
         private readonly object _lock = new();
 #endif
-        internal SortedDictionary<string, IDictionary<string, object?>?> Arguments { get; } = new();
+        internal SortedDictionary<string, IDictionary<string, object?>?> Arguments { get; } = [];
 
         internal string? ResolveWith(IDictionary<string, object?> args)
         {

@@ -1394,7 +1394,7 @@ public class FusionActivityServerDiagnosticListenerTests : FusionTestBase
 
     private sealed class OperationStorage : IOperationDocumentStorage
     {
-        private readonly Dictionary<string, OperationDocument> _cache = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, OperationDocument> _cache = [with(StringComparer.Ordinal)];
 
         public ValueTask<IOperationDocument?> TryReadAsync(
             OperationDocumentId documentId,

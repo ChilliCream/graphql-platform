@@ -66,7 +66,7 @@ public sealed class MessagingGenerator : IIncrementalGenerator
         }
 
         s_predicate = filterBuilder.Build();
-        s_inspectorLookup = new Dictionary<SyntaxKind, ImmutableArray<ISyntaxInspector>>();
+        s_inspectorLookup = [];
 
         foreach (var kvp in inspectorLookup)
         {
@@ -94,7 +94,7 @@ public sealed class MessagingGenerator : IIncrementalGenerator
         }
 
         s_callSitePredicate = callSiteFilterBuilder.Build();
-        s_callSiteInspectorLookup = new Dictionary<SyntaxKind, ImmutableArray<ISyntaxInspector>>();
+        s_callSiteInspectorLookup = [];
 
         foreach (var kvp in callSiteInspectorLookup)
         {
@@ -604,7 +604,7 @@ public sealed class MessagingGenerator : IIncrementalGenerator
         {
             if (!handlersByMessageType.TryGetValue(handler.MessageTypeName, out var list))
             {
-                list = new List<MessagingHandlerInfo>();
+                list = [];
                 handlersByMessageType[handler.MessageTypeName] = list;
             }
 

@@ -18,5 +18,5 @@ internal sealed record ClaudeHooksSidecarFile(
     public IReadOnlyDictionary<string, ClaudeHooksSidecarEntry> EntriesFor(string settingsFilePath)
         => Files.TryGetValue(settingsFilePath, out var events)
             ? events
-            : new Dictionary<string, ClaudeHooksSidecarEntry>();
+            : [];
 }

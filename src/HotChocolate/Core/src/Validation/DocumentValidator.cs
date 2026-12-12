@@ -18,7 +18,7 @@ public sealed class DocumentValidator
     private readonly IDocumentValidatorRule[] _nonCacheableRules;
     // Documents for which every non-cacheable rule reported a request independent result, with their schema.
     private readonly ConditionalWeakTable<DocumentNode, WeakReference<ISchemaDefinition>> _requestIndependentDocuments =
-        new();
+        [];
     private WeakReference<ISchemaDefinition>? _schemaReference;
     private volatile bool _hasRequestIndependentDocuments;
     private readonly int _maxAllowedErrors;

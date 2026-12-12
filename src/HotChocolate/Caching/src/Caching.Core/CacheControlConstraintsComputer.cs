@@ -289,7 +289,7 @@ internal static class CacheControlConstraintsComputer
 
             if (directiveVary is { Length: > 0 })
             {
-                constraints.Vary ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                constraints.Vary ??= [with(StringComparer.OrdinalIgnoreCase)];
 
                 foreach (var value in directiveVary)
                 {

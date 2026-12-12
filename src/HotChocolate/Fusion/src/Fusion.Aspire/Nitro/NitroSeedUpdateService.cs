@@ -199,7 +199,7 @@ internal sealed class NitroSeedUpdateService
     {
         if (!_notifiedVersions.TryGetValue(gatewayName, out var identities))
         {
-            identities = new HashSet<string>(StringComparer.Ordinal);
+            identities = [with(StringComparer.Ordinal)];
             _notifiedVersions.Add(gatewayName, identities);
         }
 

@@ -53,7 +53,7 @@ internal sealed class NitroStageSnapshot
                 {
                     if (!clientVersions.TryGetValue(publishedClientId, out var versions))
                     {
-                        versions = new HashSet<string>(StringComparer.Ordinal);
+                        versions = [with(StringComparer.Ordinal)];
                         clientVersions.Add(publishedClientId, versions);
                     }
 

@@ -369,7 +369,7 @@ internal sealed class ConditionTreeBuilder
 
     private bool TryPathForBranches(Condition start, List<BranchCondition> branches, out List<PathStep> path)
     {
-        path = new List<PathStep>(branches.Count);
+        path = [with(branches.Count)];
         var condition = start;
 
         foreach (var branch in branches)

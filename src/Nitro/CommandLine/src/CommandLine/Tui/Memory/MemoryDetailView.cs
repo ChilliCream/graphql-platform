@@ -102,9 +102,11 @@ internal sealed class MemoryDetailView
 
     private static IReadOnlyList<string> BuildJournalLines(MemoryJournalEntry entry, int width)
     {
-        var lines = new List<string> { $"Created: {MemoryDates.Format(entry.CreatedAt)} by {entry.CreatedBy}" };
-
-        lines.Add(string.Empty);
+        var lines = new List<string>
+        {
+            $"Created: {MemoryDates.Format(entry.CreatedAt)} by {entry.CreatedBy}",
+            string.Empty
+        };
         lines.AddRange(TaskDetailSections.WrapText(entry.Body, width));
 
         return lines;

@@ -48,8 +48,8 @@ public partial class DocumentAnalyzer
         var operationDocuments =
             CreateOperationDocuments(_documents, _schema, _enableCovariantFieldMerging);
         List<OperationModel> operations = [];
-        Dictionary<string, LeafTypeModel> leafTypes = new(StringComparer.Ordinal);
-        Dictionary<string, InputObjectTypeModel> inputObjectType = new(StringComparer.Ordinal);
+        Dictionary<string, LeafTypeModel> leafTypes = [with(StringComparer.Ordinal)];
+        Dictionary<string, InputObjectTypeModel> inputObjectType = [with(StringComparer.Ordinal)];
         Dictionary<SelectionSetInfo, SelectionSetNode> selectionSets = [];
 
         foreach (var operation in operationDocuments.Operations.Values)

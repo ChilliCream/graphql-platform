@@ -44,5 +44,5 @@ internal sealed class IncrementalPlanDescriptor(
     /// the enclosing scope's result. Entries are keyed by requirement name.
     /// </summary>
     public SortedDictionary<string, OperationRequirement> Requirements { get; } =
-        new(StringComparer.Ordinal);
+        [with(StringComparer.Ordinal)];
 }

@@ -415,7 +415,7 @@ public static class VariableRewriter
 
             if (!string.Equals(_firstVariable, variableName, StringComparison.Ordinal))
             {
-                _otherVariables ??= new HashSet<string>(StringComparer.Ordinal);
+                _otherVariables ??= [with(StringComparer.Ordinal)];
 
                 if (_otherVariables.Add(variableName))
                 {

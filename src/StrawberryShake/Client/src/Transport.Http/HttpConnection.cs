@@ -142,7 +142,7 @@ public class HttpConnection : IHttpConnection
             // to just have lists here, but in case we have a dictionary this should also just work.
             if (value is IEnumerable<KeyValuePair<string, object?>> items)
             {
-                copy ??= new Dictionary<string, object?>(variables);
+                copy ??= [with(variables)];
 
                 value = MapVariables(new Dictionary<string, object?>(items));
             }

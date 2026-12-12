@@ -565,7 +565,7 @@ public class PersistedOperationTests(TestServerFactory serverFactory)
     private sealed class OperationStorage : IOperationDocumentStorage
     {
         private readonly Dictionary<string, OperationDocument> _cache =
-            new(StringComparer.Ordinal);
+            [with(StringComparer.Ordinal)];
 
         public IReadOnlyCollection<string> Keys => _cache.Keys;
 

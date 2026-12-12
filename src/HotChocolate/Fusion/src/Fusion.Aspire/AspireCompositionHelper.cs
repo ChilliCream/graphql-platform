@@ -127,7 +127,7 @@ internal static class AspireCompositionHelper
         ILogger logger,
         out Dictionary<string, LocalSourceSchema> localSourceSchemas)
     {
-        localSourceSchemas = new Dictionary<string, LocalSourceSchema>(StringComparer.Ordinal);
+        localSourceSchemas = [with(StringComparer.Ordinal)];
         var success = true;
 
         foreach (var sourceSchema in sourceSchemas)

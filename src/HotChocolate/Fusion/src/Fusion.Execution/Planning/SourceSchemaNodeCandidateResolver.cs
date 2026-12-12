@@ -21,7 +21,7 @@ internal sealed class SourceSchemaNodeCandidateResolver(FusionSchemaDefinition s
             {
                 if (!candidatesByType.TryGetValue(typeName, out var candidates))
                 {
-                    candidates = new HashSet<string>(StringComparer.Ordinal);
+                    candidates = [with(StringComparer.Ordinal)];
                     candidatesByType.Add(typeName, candidates);
                 }
 

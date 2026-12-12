@@ -92,7 +92,7 @@ public sealed class FeatureCollection : IFeatureCollection
                 return;
             }
 
-            _features ??= new Dictionary<Type, object>(_initialCapacity);
+            _features ??= [with(_initialCapacity)];
             _features[key] = value;
             _containerRevision++;
         }

@@ -393,7 +393,7 @@ public class ObjectTypeInspector : ISyntaxInspector
             }
 
             subscribeSourceNames ??= [];
-            subscribeWithLookup ??= new Dictionary<IMethodSymbol, string>(SymbolEqualityComparer.Default);
+            subscribeWithLookup ??= [with(SymbolEqualityComparer.Default)];
             subscribeSourceNames.Add(with);
             subscribeWithLookup[method] = with;
         }

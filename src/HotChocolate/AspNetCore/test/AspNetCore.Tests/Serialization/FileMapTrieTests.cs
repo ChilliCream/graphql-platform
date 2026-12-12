@@ -47,7 +47,7 @@ public sealed class FileMapTrieTests
     public void Parse_Should_ReturnEmptyTrie_When_MapIsEmpty()
     {
         // arrange
-        Dictionary<string, string[]> map = new();
+        Dictionary<string, string[]> map = [];
 
         // act
         var trie = FileMapTrie.Parse(map);

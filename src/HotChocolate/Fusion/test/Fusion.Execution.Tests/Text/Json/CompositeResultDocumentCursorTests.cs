@@ -368,7 +368,7 @@ public class CompositeResultDocumentCursorTests
     // 0x800 sets the lowest id bit a reader on a shifted layout would mistake for the token type,
     // 0x8000 is the first id a 15 bit field loses, and the maximum sets the sign bit.
     public static TheoryData<int> SourceDocumentIds()
-        => new() { 0x800, 0x8000, CompositeResultDocument.DbRow.MaxSourceDocumentId };
+        => [0x800, 0x8000, CompositeResultDocument.DbRow.MaxSourceDocumentId];
 
     [Theory]
     [MemberData(nameof(SourceDocumentIds))]

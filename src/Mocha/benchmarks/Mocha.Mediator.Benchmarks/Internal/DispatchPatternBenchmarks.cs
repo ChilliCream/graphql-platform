@@ -105,7 +105,7 @@ public class DispatchPatternBenchmarks
             (typeof(Msg18), s_handler), (typeof(Msg19), s_handler)
         };
 
-        _dictionary = new Dictionary<Type, Func<object, Guid>>(entries.Length);
+        _dictionary = [with(entries.Length)];
         foreach (var (type, handler) in entries)
         {
             _dictionary[type] = handler;
