@@ -21,7 +21,8 @@ internal static class MessageHelper
         }
 
         using var arrayWriter = new PooledArrayWriter();
-        await using var jsonWriter = new Utf8JsonWriter(arrayWriter, JsonOptionDefaults.WriterOptions);
+        var jsonWriter = new Utf8JsonWriter(arrayWriter, JsonOptionDefaults.WriterOptions);
+        await using var jsonWriterDisposal = jsonWriter.ConfigureAwait(false);
         jsonWriter.WriteStartObject();
         jsonWriter.WriteString(Utf8MessageProperties.TypeProp, Utf8Messages.ConnectionInitialize);
 
@@ -44,7 +45,8 @@ internal static class MessageHelper
         CancellationToken ct)
     {
         using var arrayWriter = new PooledArrayWriter();
-        await using var jsonWriter = new Utf8JsonWriter(arrayWriter, JsonOptionDefaults.WriterOptions);
+        var jsonWriter = new Utf8JsonWriter(arrayWriter, JsonOptionDefaults.WriterOptions);
+        await using var jsonWriterDisposal = jsonWriter.ConfigureAwait(false);
 
         jsonWriter.WriteStartObject();
         jsonWriter.WriteString(Utf8MessageProperties.IdProp, operationSessionId);
@@ -66,7 +68,8 @@ internal static class MessageHelper
         CancellationToken ct)
     {
         using var arrayWriter = new PooledArrayWriter();
-        await using var jsonWriter = new Utf8JsonWriter(arrayWriter, JsonOptionDefaults.WriterOptions);
+        var jsonWriter = new Utf8JsonWriter(arrayWriter, JsonOptionDefaults.WriterOptions);
+        await using var jsonWriterDisposal = jsonWriter.ConfigureAwait(false);
 
         jsonWriter.WriteStartObject();
         jsonWriter.WriteString(Utf8MessageProperties.IdProp, operationSessionId);
@@ -87,7 +90,8 @@ internal static class MessageHelper
         CancellationToken ct)
     {
         using var arrayWriter = new PooledArrayWriter();
-        await using var jsonWriter = new Utf8JsonWriter(arrayWriter, JsonOptionDefaults.WriterOptions);
+        var jsonWriter = new Utf8JsonWriter(arrayWriter, JsonOptionDefaults.WriterOptions);
+        await using var jsonWriterDisposal = jsonWriter.ConfigureAwait(false);
         jsonWriter.WriteStartObject();
         jsonWriter.WriteString(Utf8MessageProperties.IdProp, operationSessionId);
         jsonWriter.WriteString(Utf8MessageProperties.TypeProp, Utf8Messages.Complete);
@@ -102,7 +106,8 @@ internal static class MessageHelper
         CancellationToken ct)
     {
         using var arrayWriter = new PooledArrayWriter();
-        await using var jsonWriter = new Utf8JsonWriter(arrayWriter, JsonOptionDefaults.WriterOptions);
+        var jsonWriter = new Utf8JsonWriter(arrayWriter, JsonOptionDefaults.WriterOptions);
+        await using var jsonWriterDisposal = jsonWriter.ConfigureAwait(false);
         jsonWriter.WriteStartObject();
         jsonWriter.WriteString(Utf8MessageProperties.TypeProp, Utf8Messages.Pong);
         jsonWriter.WriteEndObject();

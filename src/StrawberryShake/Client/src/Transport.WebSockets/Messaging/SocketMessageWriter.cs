@@ -52,7 +52,7 @@ public sealed class SocketMessageWriter
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
-        await Writer.DisposeAsync();
+        await Writer.DisposeAsync().ConfigureAwait(false);
         base.Dispose(true);
     }
 

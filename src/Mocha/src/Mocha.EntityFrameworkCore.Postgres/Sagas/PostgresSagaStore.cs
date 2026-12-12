@@ -52,7 +52,9 @@ internal sealed class PostgresSagaStore(DbContext context, PostgresSagaStoreQuer
             return NoOpSagaTransaction.Instance;
         }
 
-        var currentTransaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        var currentTransaction = await context.Database
+            .BeginTransactionAsync(cancellationToken)
+            .ConfigureAwait(false);
 
         return new EfCoreSagaTransaction(currentTransaction);
     }
@@ -78,7 +80,7 @@ internal sealed class PostgresSagaStore(DbContext context, PostgresSagaStoreQuer
 
         if (connection.State != System.Data.ConnectionState.Open)
         {
-            await connection.OpenAsync(cancellationToken);
+            await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
         }
 
         var jsonData = SerializeState(saga, state);
@@ -88,7 +90,8 @@ internal sealed class PostgresSagaStore(DbContext context, PostgresSagaStoreQuer
 
         if (!_versions.TryGetValue(key, out var version))
         {
-            await using var cmd = connection.CreateCommand();
+            var cmd = connection.CreateCommand();
+            await using var cmdDisposal = cmd.ConfigureAwait(false);
             cmd.CommandText = queries.InsertState;
             cmd.Transaction = transaction;
             cmd.Parameters.AddWithValue("@id", state.Id);
@@ -97,11 +100,11 @@ internal sealed class PostgresSagaStore(DbContext context, PostgresSagaStoreQuer
             cmd.Parameters.AddWithValue("@createdAt", now);
             cmd.Parameters.AddWithValue("@updatedAt", now);
             cmd.Parameters.AddWithValue("@version", newVersion);
-            await cmd.PrepareAsync(cancellationToken);
+            await cmd.PrepareAsync(cancellationToken).ConfigureAwait(false);
 
             try
             {
-                await cmd.ExecuteNonQueryAsync(cancellationToken);
+                await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }
             catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
             {
@@ -114,7 +117,8 @@ internal sealed class PostgresSagaStore(DbContext context, PostgresSagaStoreQuer
         }
         else
         {
-            await using var cmd = connection.CreateCommand();
+            var cmd = connection.CreateCommand();
+            await using var cmdDisposal = cmd.ConfigureAwait(false);
             cmd.CommandText = queries.UpdateState;
             cmd.Transaction = transaction;
             cmd.Parameters.Add(new NpgsqlParameter("@state", NpgsqlDbType.Json) { Value = jsonData });
@@ -123,9 +127,11 @@ internal sealed class PostgresSagaStore(DbContext context, PostgresSagaStoreQuer
             cmd.Parameters.AddWithValue("@id", state.Id);
             cmd.Parameters.AddWithValue("@sagaName", saga.Name);
             cmd.Parameters.AddWithValue("@oldVersion", version);
-            await cmd.PrepareAsync(cancellationToken);
+            await cmd.PrepareAsync(cancellationToken).ConfigureAwait(false);
 
-            var rowsAffected = await cmd.ExecuteNonQueryAsync(cancellationToken);
+            var rowsAffected = await cmd
+                .ExecuteNonQueryAsync(cancellationToken)
+                .ConfigureAwait(false);
             if (rowsAffected == 0)
             {
                 throw new DbUpdateConcurrencyException("The saga state was modified by another process.");
@@ -149,16 +155,17 @@ internal sealed class PostgresSagaStore(DbContext context, PostgresSagaStoreQuer
 
         if (connection.State != System.Data.ConnectionState.Open)
         {
-            await connection.OpenAsync(cancellationToken);
+            await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        await using var cmd = connection.CreateCommand();
+        var cmd = connection.CreateCommand();
+        await using var cmdDisposal = cmd.ConfigureAwait(false);
         cmd.CommandText = queries.DeleteState;
         cmd.Parameters.AddWithValue("@id", id);
         cmd.Parameters.AddWithValue("@sagaName", saga.Name);
-        await cmd.PrepareAsync(cancellationToken);
+        await cmd.PrepareAsync(cancellationToken).ConfigureAwait(false);
 
-        await cmd.ExecuteNonQueryAsync(cancellationToken);
+        await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         _versions.TryRemove(new SagaStateKey(saga.Name, id), out _);
     }
 
@@ -179,18 +186,20 @@ internal sealed class PostgresSagaStore(DbContext context, PostgresSagaStoreQuer
 
         if (connection.State != System.Data.ConnectionState.Open)
         {
-            await connection.OpenAsync(cancellationToken);
+            await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        await using var cmd = connection.CreateCommand();
+        var cmd = connection.CreateCommand();
+        await using var cmdDisposal = cmd.ConfigureAwait(false);
         cmd.CommandText = queries.SelectState;
         cmd.Transaction = transaction;
         cmd.Parameters.AddWithValue("@id", id);
         cmd.Parameters.AddWithValue("@sagaName", saga.Name);
-        await cmd.PrepareAsync(cancellationToken);
+        await cmd.PrepareAsync(cancellationToken).ConfigureAwait(false);
 
-        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
-        if (!await reader.ReadAsync(cancellationToken))
+        var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        await using var readerDisposal = reader.ConfigureAwait(false);
+        if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
             return default;
         }

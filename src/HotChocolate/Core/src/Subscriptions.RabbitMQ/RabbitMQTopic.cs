@@ -133,7 +133,7 @@ internal sealed class RabbitMQTopic<TMessage> : DefaultTopic<TMessage>
                 return;
             }
 
-            await _unsubscribe();
+            await _unsubscribe().ConfigureAwait(false);
             _disposed = true;
         }
     }

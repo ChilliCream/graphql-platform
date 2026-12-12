@@ -22,7 +22,7 @@ internal sealed class AzureServiceBusParsingMiddleware
 
         context.SetEnvelope(envelope);
 
-        await next(context);
+        await next(context).ConfigureAwait(false);
     }
 
     private static readonly AzureServiceBusParsingMiddleware s_instance = new();

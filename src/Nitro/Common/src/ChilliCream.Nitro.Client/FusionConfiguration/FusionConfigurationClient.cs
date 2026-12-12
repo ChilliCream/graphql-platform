@@ -43,7 +43,9 @@ internal sealed class FusionConfigurationClient(
                 : null
         };
 
-        var result = await apiClient.BeginFusionConfigurationPublish.ExecuteAsync(input, cancellationToken);
+        var result = await apiClient.BeginFusionConfigurationPublish
+            .ExecuteAsync(input, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).BeginFusionConfigurationPublish;
     }
@@ -54,19 +56,26 @@ internal sealed class FusionConfigurationClient(
             [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         using var stopSignal = new ReplaySubject<Unit>(1);
-        await using var _ = cancellationToken.Register(stopSignal);
+        var registration = cancellationToken.Register(stopSignal);
 
-        var subscription = apiClient.OnFusionConfigurationPublishingTaskChanged
-            .Watch(requestId, ExecutionStrategy.NetworkOnly)
-            .TakeUntil(stopSignal);
-
-        // The cancellation token is intentionally not passed to ToAsyncEnumerable() to avoid
-        // an OperationCanceledException. Cancellation is handled via the stop signal above,
-        // which completes the sequence cleanly.
-        await foreach (var @event in subscription.ToAsyncEnumerable())
+        try
         {
-            var data = OperationResultHelper.EnsureData(@event);
-            yield return data.OnFusionConfigurationPublishingTaskChanged;
+            var subscription = apiClient.OnFusionConfigurationPublishingTaskChanged
+                .Watch(requestId, ExecutionStrategy.NetworkOnly)
+                .TakeUntil(stopSignal);
+
+            // The cancellation token is intentionally not passed to ToAsyncEnumerable() to avoid
+            // an OperationCanceledException. Cancellation is handled via the stop signal above,
+            // which completes the sequence cleanly.
+            await foreach (var @event in subscription.ToAsyncEnumerable().ConfigureAwait(false))
+            {
+                var data = OperationResultHelper.EnsureData(@event);
+                yield return data.OnFusionConfigurationPublishingTaskChanged;
+            }
+        }
+        finally
+        {
+            await registration.DisposeAsync().ConfigureAwait(false);
         }
     }
 
@@ -75,7 +84,9 @@ internal sealed class FusionConfigurationClient(
         CancellationToken cancellationToken)
     {
         var input = new StartFusionConfigurationCompositionInput { RequestId = requestId };
-        var result = await apiClient.StartFusionConfigurationPublish.ExecuteAsync(input, cancellationToken);
+        var result = await apiClient.StartFusionConfigurationPublish
+            .ExecuteAsync(input, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).StartFusionConfigurationComposition;
     }
@@ -85,7 +96,9 @@ internal sealed class FusionConfigurationClient(
         CancellationToken cancellationToken)
     {
         var input = new CancelFusionConfigurationCompositionInput { RequestId = requestId };
-        var result = await apiClient.CancelFusionConfigurationPublish.ExecuteAsync(input, cancellationToken);
+        var result = await apiClient.CancelFusionConfigurationPublish
+            .ExecuteAsync(input, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).CancelFusionConfigurationComposition;
     }
@@ -101,7 +114,9 @@ internal sealed class FusionConfigurationClient(
             Configuration = new Upload(stream, "gateway.far")
         };
 
-        var result = await apiClient.CommitFusionConfigurationPublish.ExecuteAsync(input, cancellationToken);
+        var result = await apiClient.CommitFusionConfigurationPublish
+            .ExecuteAsync(input, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).CommitFusionConfigurationPublish;
     }
@@ -117,7 +132,9 @@ internal sealed class FusionConfigurationClient(
             Configuration = new Upload(stream, "gateway.fgp")
         };
 
-        var result = await apiClient.ValidateFusionConfigurationPublish.ExecuteAsync(input, cancellationToken);
+        var result = await apiClient.ValidateFusionConfigurationPublish
+            .ExecuteAsync(input, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).ValidateFusionConfigurationComposition;
     }
@@ -137,7 +154,9 @@ internal sealed class FusionConfigurationClient(
             Source = SourceMetadataMapper.Map(source)
         };
 
-        var result = await apiClient.ValidateFusionConfiguration.ExecuteAsync(input, cancellationToken);
+        var result = await apiClient.ValidateFusionConfiguration
+            .ExecuteAsync(input, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).ValidateFusionConfiguration;
     }
@@ -148,19 +167,26 @@ internal sealed class FusionConfigurationClient(
             [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         using var stopSignal = new ReplaySubject<Unit>(1);
-        await using var _ = cancellationToken.Register(stopSignal);
+        var registration = cancellationToken.Register(stopSignal);
 
-        var subscription = apiClient.OnFusionConfigurationValidationUpdated
-            .Watch(requestId, ExecutionStrategy.NetworkOnly)
-            .TakeUntil(stopSignal);
-
-        // The cancellation token is intentionally not passed to ToAsyncEnumerable() to avoid
-        // an OperationCanceledException. Cancellation is handled via the stop signal above,
-        // which completes the sequence cleanly.
-        await foreach (var @event in subscription.ToAsyncEnumerable())
+        try
         {
-            var data = OperationResultHelper.EnsureData(@event);
-            yield return data.OnFusionConfigurationValidationUpdate;
+            var subscription = apiClient.OnFusionConfigurationValidationUpdated
+                .Watch(requestId, ExecutionStrategy.NetworkOnly)
+                .TakeUntil(stopSignal);
+
+            // The cancellation token is intentionally not passed to ToAsyncEnumerable() to avoid
+            // an OperationCanceledException. Cancellation is handled via the stop signal above,
+            // which completes the sequence cleanly.
+            await foreach (var @event in subscription.ToAsyncEnumerable().ConfigureAwait(false))
+            {
+                var data = OperationResultHelper.EnsureData(@event);
+                yield return data.OnFusionConfigurationValidationUpdate;
+            }
+        }
+        finally
+        {
+            await registration.DisposeAsync().ConfigureAwait(false);
         }
     }
 
@@ -179,7 +205,9 @@ internal sealed class FusionConfigurationClient(
             Source = SourceMetadataMapper.Map(source)
         };
 
-        var result = await apiClient.UploadFusionSubgraph.ExecuteAsync(input, cancellationToken);
+        var result = await apiClient.UploadFusionSubgraph
+            .ExecuteAsync(input, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).UploadFusionSubgraph;
     }
@@ -192,7 +220,9 @@ internal sealed class FusionConfigurationClient(
     {
         using var httpClient = httpClientFactory.CreateClient(ApiClient.ClientName);
         var request = CreateDownloadSourceSchemaVersionRequest(apiId, sourceSchemaName, sourceSchemaVersion);
-        using var response = await httpClient.SendAsync(request, cancellationToken);
+        using var response = await httpClient
+            .SendAsync(request, cancellationToken)
+            .ConfigureAwait(false);
 
         if (response.StatusCode is HttpStatusCode.NotFound)
         {
@@ -211,7 +241,7 @@ internal sealed class FusionConfigurationClient(
         }
 
         var memoryStream = new MemoryStream();
-        await response.Content.CopyToAsync(memoryStream, cancellationToken);
+        await response.Content.CopyToAsync(memoryStream, cancellationToken).ConfigureAwait(false);
         memoryStream.Position = 0;
         return memoryStream;
     }
@@ -226,7 +256,9 @@ internal sealed class FusionConfigurationClient(
         var request = CreateDownloadLatestFusionArchiveRequest(apiId, stageName, archiveVersion, archiveFormat);
 
         using var httpClient = httpClientFactory.CreateClient(ApiClient.ClientName);
-        using var response = await httpClient.SendAsync(request, cancellationToken);
+        using var response = await httpClient
+            .SendAsync(request, cancellationToken)
+            .ConfigureAwait(false);
 
         if (response.StatusCode is HttpStatusCode.NotFound)
         {
@@ -245,7 +277,7 @@ internal sealed class FusionConfigurationClient(
         }
 
         var memoryStream = new MemoryStream();
-        await response.Content.CopyToAsync(memoryStream, cancellationToken);
+        await response.Content.CopyToAsync(memoryStream, cancellationToken).ConfigureAwait(false);
         memoryStream.Position = 0;
         return memoryStream;
     }
@@ -255,7 +287,9 @@ internal sealed class FusionConfigurationClient(
         string stageName,
         CancellationToken cancellationToken)
     {
-        var result = await apiClient.FusionStageCompositionSettings.ExecuteAsync(apiId, stageName, cancellationToken);
+        var result = await apiClient.FusionStageCompositionSettings
+            .ExecuteAsync(apiId, stageName, cancellationToken)
+            .ConfigureAwait(false);
 
         var data = OperationResultHelper.EnsureData(result);
 

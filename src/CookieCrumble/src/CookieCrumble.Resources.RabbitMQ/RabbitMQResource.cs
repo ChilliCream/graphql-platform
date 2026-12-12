@@ -18,7 +18,7 @@ public class RabbitMQResource : ContainerResource<RabbitMqContainer>
     public async Task<string> InvokeCommandAsync(IEnumerable<string> command)
     {
         var arguments = command.ToArray();
-        var result = await Container.ExecAsync(arguments);
+        var result = await Container.ExecAsync(arguments).ConfigureAwait(false);
 
         if (result.ExitCode != 0)
         {

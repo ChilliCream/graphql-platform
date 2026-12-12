@@ -221,7 +221,9 @@ internal sealed class GatewaySchemaValidationWorker
     {
         try
         {
-            await foreach (var request in _requests.Reader.ReadAllAsync(_stoppingToken))
+            await foreach (var request in _requests.Reader
+                .ReadAllAsync(_stoppingToken)
+                .ConfigureAwait(false))
             {
                 using var activeCancellation =
                     CancellationTokenSource.CreateLinkedTokenSource(_stoppingToken);
@@ -239,7 +241,8 @@ internal sealed class GatewaySchemaValidationWorker
                 NitroSchemaValidationReport report;
                 try
                 {
-                    report = await _validateAsync(request.Request, activeCancellation.Token);
+                    report = await _validateAsync(request.Request, activeCancellation.Token)
+                        .ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (activeCancellation.IsCancellationRequested)
                 {

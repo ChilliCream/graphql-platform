@@ -104,7 +104,7 @@ internal sealed class NitroSeedUpdateMonitor
         bool enabled,
         CancellationToken cancellationToken)
     {
-        await _compositionGate.WaitAsync(cancellationToken);
+        await _compositionGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             _coordinator.SetAutoUpdate(_gatewayName, enabled);
@@ -122,7 +122,7 @@ internal sealed class NitroSeedUpdateMonitor
             bool success;
             try
             {
-                success = await _recomposeAsync(adoption, cancellationToken);
+                success = await _recomposeAsync(adoption, cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -173,7 +173,7 @@ internal sealed class NitroSeedUpdateMonitor
         {
             var producer = ProduceUpdatesAsync(stoppingToken);
             var consumer = ConsumeUpdatesAsync(stoppingToken);
-            await Task.WhenAll(producer, consumer);
+            await Task.WhenAll(producer, consumer).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
@@ -196,22 +196,25 @@ internal sealed class NitroSeedUpdateMonitor
             while (!stoppingToken.IsCancellationRequested)
             {
                 var firstAttempt = true;
-                await _reconnectPipeline.ExecuteAsync(
-                    async cancellationToken =>
-                    {
-                        if (firstAttempt && delayBeforeFirstAttempt)
+                await _reconnectPipeline
+                    .ExecuteAsync(
+                        async cancellationToken =>
                         {
-                            firstAttempt = false;
-                            throw new NitroStageReconnectException();
-                        }
+                            if (firstAttempt && delayBeforeFirstAttempt)
+                            {
+                                firstAttempt = false;
+                                throw new NitroStageReconnectException();
+                            }
 
-                        firstAttempt = false;
-                        if (!await RunConnectionCycleAsync(cancellationToken))
-                        {
-                            throw new NitroStageReconnectException();
-                        }
-                    },
-                    stoppingToken);
+                            firstAttempt = false;
+                            if (!await RunConnectionCycleAsync(cancellationToken)
+                                .ConfigureAwait(false))
+                            {
+                                throw new NitroStageReconnectException();
+                            }
+                        },
+                        stoppingToken)
+                    .ConfigureAwait(false);
 
                 // A connected SSE stream ended. Backend-initiated disconnects are normal, but
                 // the next connection still waits for the initial reconnect delay. Starting a
@@ -230,10 +233,9 @@ internal sealed class NitroSeedUpdateMonitor
         NitroStageSubscription? subscription = null;
         try
         {
-            subscription = await _coordinator.SubscribeToStageAsync(
-                _apiId,
-                _logger,
-                cancellationToken);
+            subscription = await _coordinator
+                .SubscribeToStageAsync(_apiId, _logger, cancellationToken)
+                .ConfigureAwait(false);
             _degraded = false;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -262,10 +264,9 @@ internal sealed class NitroSeedUpdateMonitor
         {
             // The subscription is established before this query. Events remain buffered until
             // enumeration starts, which closes the query-to-subscription publication race.
-            snapshot = await _coordinator.GetLatestStageSnapshotAsync(
-                _apiId,
-                _logger,
-                cancellationToken);
+            snapshot = await _coordinator
+                .GetLatestStageSnapshotAsync(_apiId, _logger, cancellationToken)
+                .ConfigureAwait(false);
             if (snapshot is not null)
             {
                 _updates.Writer.TryWrite(snapshot);
@@ -289,11 +290,13 @@ internal sealed class NitroSeedUpdateMonitor
             fusionConfigurationId: null,
             new Dictionary<string, HashSet<string>>(StringComparer.Ordinal));
 
-        await using (subscription)
+        await using (subscription.ConfigureAwait(false))
         {
             try
             {
-                await foreach (var change in subscription.ReadChangesAsync(cancellationToken))
+                await foreach (var change in subscription
+                    .ReadChangesAsync(cancellationToken)
+                    .ConfigureAwait(false))
                 {
                     snapshot = snapshot.Apply(change);
                     _updates.Writer.TryWrite(snapshot);
@@ -317,11 +320,11 @@ internal sealed class NitroSeedUpdateMonitor
 
     private async Task ConsumeUpdatesAsync(CancellationToken stoppingToken)
     {
-        while (await _updates.Reader.WaitToReadAsync(stoppingToken))
+        while (await _updates.Reader.WaitToReadAsync(stoppingToken).ConfigureAwait(false))
         {
             // Waiting for the composition gate before reading leaves the channel's one slot
             // available to coalesce every stage change that arrives during a composition.
-            await _compositionGate.WaitAsync(stoppingToken);
+            await _compositionGate.WaitAsync(stoppingToken).ConfigureAwait(false);
             try
             {
                 if (!_updates.Reader.TryRead(out var update)
@@ -333,7 +336,7 @@ internal sealed class NitroSeedUpdateMonitor
                     continue;
                 }
 
-                if (await ProcessUpdateAsync(update, stoppingToken))
+                if (await ProcessUpdateAsync(update, stoppingToken).ConfigureAwait(false))
                 {
                     _lastProcessedIdentity = update.Identity;
                 }
@@ -357,13 +360,15 @@ internal sealed class NitroSeedUpdateMonitor
         NitroStageSnapshot update,
         CancellationToken cancellationToken)
     {
-        var refresh = await _coordinator.DownloadFreshSeedAsync(
-            _gatewayName,
-            _apiId,
-            update.Identity,
-            _logger,
-            suppressProviderLogs: true,
-            cancellationToken);
+        var refresh = await _coordinator
+            .DownloadFreshSeedAsync(
+                _gatewayName,
+                _apiId,
+                update.Identity,
+                _logger,
+                suppressProviderLogs: true,
+                cancellationToken)
+            .ConfigureAwait(false);
 
         if (refresh.Candidate is not { } candidate)
         {
@@ -408,7 +413,7 @@ internal sealed class NitroSeedUpdateMonitor
         bool success;
         try
         {
-            success = await _recomposeAsync(adoption, cancellationToken);
+            success = await _recomposeAsync(adoption, cancellationToken).ConfigureAwait(false);
         }
         catch
         {

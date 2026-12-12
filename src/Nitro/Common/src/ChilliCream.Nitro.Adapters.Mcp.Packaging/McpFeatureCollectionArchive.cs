@@ -126,14 +126,15 @@ public sealed class McpFeatureCollectionArchive : IDisposable
 
         Exception? exception = null;
 
-        await using var stream = _session.OpenWrite(FileNames.ArchiveMetadata);
+        var stream = _session.OpenWrite(FileNames.ArchiveMetadata);
+        await using var streamDisposal = stream.ConfigureAwait(false);
 
         var writer = PipeWriter.Create(stream);
 
         try
         {
             ArchiveMetadataSerializer.Format(metadata, writer);
-            await writer.FlushAsync(cancellationToken);
+            await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
             _metadata = metadata;
         }
         catch (Exception ex)
@@ -143,7 +144,7 @@ public sealed class McpFeatureCollectionArchive : IDisposable
         }
         finally
         {
-            await writer.CompleteAsync(exception);
+            await writer.CompleteAsync(exception).ConfigureAwait(false);
         }
     }
 
@@ -164,7 +165,9 @@ public sealed class McpFeatureCollectionArchive : IDisposable
             return _metadata;
         }
 
-        if (!await _session.ExistsAsync(FileNames.ArchiveMetadata, FileKind.Metadata, cancellationToken))
+        if (!await _session
+            .ExistsAsync(FileNames.ArchiveMetadata, FileKind.Metadata, cancellationToken)
+            .ConfigureAwait(false))
         {
             return null;
         }
@@ -173,11 +176,11 @@ public sealed class McpFeatureCollectionArchive : IDisposable
 
         try
         {
-            await using var stream = await _session.OpenReadAsync(
-                FileNames.ArchiveMetadata,
-                FileKind.Metadata,
-                cancellationToken);
-            await stream.CopyToAsync(buffer, cancellationToken);
+            var stream = await _session
+                .OpenReadAsync(FileNames.ArchiveMetadata, FileKind.Metadata, cancellationToken)
+                .ConfigureAwait(false);
+            await using var streamDisposal = stream.ConfigureAwait(false);
+            await stream.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
             var metadata = ArchiveMetadataSerializer.Parse(buffer.WrittenMemory);
             _metadata = metadata;
             return metadata;
@@ -207,7 +210,7 @@ public sealed class McpFeatureCollectionArchive : IDisposable
 
         EnsureMutable();
 
-        var metadata = await GetArchiveMetadataAsync(cancellationToken);
+        var metadata = await GetArchiveMetadataAsync(cancellationToken).ConfigureAwait(false);
 
         if (metadata is null)
         {
@@ -221,15 +224,17 @@ public sealed class McpFeatureCollectionArchive : IDisposable
                 $"A prompt with the name '{name}' already exists in the archive.");
         }
 
-        await using (var stream = _session.OpenWrite(FileNames.GetPromptSettingsPath(name)))
+        var stream = _session.OpenWrite(FileNames.GetPromptSettingsPath(name));
+        await using (stream.ConfigureAwait(false))
         {
-            await using var jsonWriter = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true });
+            var jsonWriter = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true });
+            await using var jsonWriterDisposal = jsonWriter.ConfigureAwait(false);
             settings.WriteTo(jsonWriter);
-            await jsonWriter.FlushAsync(cancellationToken);
+            await jsonWriter.FlushAsync(cancellationToken).ConfigureAwait(false);
         }
 
         _metadata = metadata with { Prompts = metadata.Prompts.Add(name) };
-        await SetArchiveMetadataAsync(_metadata, cancellationToken);
+        await SetArchiveMetadataAsync(_metadata, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -245,7 +250,7 @@ public sealed class McpFeatureCollectionArchive : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        var metadata = await GetArchiveMetadataAsync(cancellationToken);
+        var metadata = await GetArchiveMetadataAsync(cancellationToken).ConfigureAwait(false);
 
         if (metadata?.Prompts.Contains(name) != true)
         {
@@ -259,11 +264,13 @@ public sealed class McpFeatureCollectionArchive : IDisposable
             return null;
         }
 
-        await using var settingsStream = await _session.OpenReadAsync(
-            settingsPath,
-            FileKind.Settings,
-            cancellationToken);
-        var settings = await JsonDocument.ParseAsync(settingsStream, cancellationToken: cancellationToken);
+        var settingsStream = await _session
+            .OpenReadAsync(settingsPath, FileKind.Settings, cancellationToken)
+            .ConfigureAwait(false);
+        await using var settingsStreamDisposal = settingsStream.ConfigureAwait(false);
+        var settings = await JsonDocument
+            .ParseAsync(settingsStream, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
 
         return new McpPrompt(settings);
     }
@@ -297,7 +304,7 @@ public sealed class McpFeatureCollectionArchive : IDisposable
 
         EnsureMutable();
 
-        var metadata = await GetArchiveMetadataAsync(cancellationToken);
+        var metadata = await GetArchiveMetadataAsync(cancellationToken).ConfigureAwait(false);
 
         if (metadata is null)
         {
@@ -311,27 +318,33 @@ public sealed class McpFeatureCollectionArchive : IDisposable
                 $"A tool with the name '{name}' already exists in the archive.");
         }
 
-        await using (var stream = _session.OpenWrite(FileNames.GetToolDocumentPath(name)))
+        var documentStream = _session.OpenWrite(FileNames.GetToolDocumentPath(name));
+        await using (documentStream.ConfigureAwait(false))
         {
-            await stream.WriteAsync(document, cancellationToken);
+            await documentStream.WriteAsync(document, cancellationToken).ConfigureAwait(false);
         }
 
         if (settings is not null)
         {
-            await using var stream = _session.OpenWrite(FileNames.GetToolSettingsPath(name));
-            await using var jsonWriter = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true });
+            var settingsStream = _session.OpenWrite(FileNames.GetToolSettingsPath(name));
+            await using var settingsStreamDisposal = settingsStream.ConfigureAwait(false);
+            var jsonWriter = new Utf8JsonWriter(
+                settingsStream,
+                new JsonWriterOptions { Indented = true });
+            await using var jsonWriterDisposal = jsonWriter.ConfigureAwait(false);
             settings.WriteTo(jsonWriter);
-            await jsonWriter.FlushAsync(cancellationToken);
+            await jsonWriter.FlushAsync(cancellationToken).ConfigureAwait(false);
         }
 
         if (view is not null)
         {
-            await using var stream = _session.OpenWrite(FileNames.GetToolViewPath(name));
-            await stream.WriteAsync(view.Value, cancellationToken);
+            var viewStream = _session.OpenWrite(FileNames.GetToolViewPath(name));
+            await using var viewStreamDisposal = viewStream.ConfigureAwait(false);
+            await viewStream.WriteAsync(view.Value, cancellationToken).ConfigureAwait(false);
         }
 
         _metadata = metadata with { Tools = metadata.Tools.Add(name) };
-        await SetArchiveMetadataAsync(_metadata, cancellationToken);
+        await SetArchiveMetadataAsync(_metadata, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -353,7 +366,7 @@ public sealed class McpFeatureCollectionArchive : IDisposable
 
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        var metadata = await GetArchiveMetadataAsync(cancellationToken);
+        var metadata = await GetArchiveMetadataAsync(cancellationToken).ConfigureAwait(false);
 
         if (metadata?.Tools.Contains(name) != true)
         {
@@ -372,11 +385,11 @@ public sealed class McpFeatureCollectionArchive : IDisposable
         try
         {
             // Document.
-            await using var documentStream = await _session.OpenReadAsync(
-                documentPath,
-                FileKind.Document,
-                cancellationToken);
-            await documentStream.CopyToAsync(buffer, cancellationToken);
+            var documentStream = await _session
+                .OpenReadAsync(documentPath, FileKind.Document, cancellationToken)
+                .ConfigureAwait(false);
+            await using var documentStreamDisposal = documentStream.ConfigureAwait(false);
+            await documentStream.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
             var document = buffer.WrittenMemory.ToArray();
             buffer.Clear();
 
@@ -386,11 +399,13 @@ public sealed class McpFeatureCollectionArchive : IDisposable
 
             if (_session.Exists(settingsPath))
             {
-                await using var settingsStream = await _session.OpenReadAsync(
-                    settingsPath,
-                    FileKind.Settings,
-                    cancellationToken);
-                settings = await JsonDocument.ParseAsync(settingsStream, cancellationToken: cancellationToken);
+                var settingsStream = await _session
+                    .OpenReadAsync(settingsPath, FileKind.Settings, cancellationToken)
+                    .ConfigureAwait(false);
+                await using var settingsStreamDisposal = settingsStream.ConfigureAwait(false);
+                settings = await JsonDocument
+                    .ParseAsync(settingsStream, cancellationToken: cancellationToken)
+                    .ConfigureAwait(false);
             }
 
             // View.
@@ -399,11 +414,11 @@ public sealed class McpFeatureCollectionArchive : IDisposable
 
             if (_session.Exists(viewPath))
             {
-                await using var viewStream = await _session.OpenReadAsync(
-                    viewPath,
-                    FileKind.View,
-                    cancellationToken);
-                await viewStream.CopyToAsync(buffer, cancellationToken);
+                var viewStream = await _session
+                    .OpenReadAsync(viewPath, FileKind.View, cancellationToken)
+                    .ConfigureAwait(false);
+                await using var viewStreamDisposal = viewStream.ConfigureAwait(false);
+                await viewStream.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
                 view = buffer.WrittenMemory.ToArray();
                 buffer.Clear();
             }
@@ -469,9 +484,9 @@ public sealed class McpFeatureCollectionArchive : IDisposable
 
         if (_session.HasUncommittedChanges)
         {
-            await _session.CommitAsync(cancellationToken);
+            await _session.CommitAsync(cancellationToken).ConfigureAwait(false);
 #if NET10_0_OR_GREATER
-            await _archive.DisposeAsync();
+            await _archive.DisposeAsync().ConfigureAwait(false);
 #else
             _archive.Dispose();
 #endif
@@ -533,7 +548,7 @@ file static class Extensions
         do
         {
             var memory = buffer.GetMemory(bufferSize);
-            bytesRead = await stream.ReadAsync(memory, cancellationToken);
+            bytesRead = await stream.ReadAsync(memory, cancellationToken).ConfigureAwait(false);
             if (bytesRead > 0)
             {
                 buffer.Advance(bytesRead);

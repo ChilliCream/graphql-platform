@@ -73,7 +73,7 @@ internal sealed class ExportCommand : Command
 
             if (schemaNames.IsEmpty)
             {
-                await output.WriteLineAsync("No schemas registered.");
+                await output.WriteLineAsync("No schemas registered.").ConfigureAwait(false);
                 return;
             }
 
@@ -82,17 +82,16 @@ internal sealed class ExportCommand : Command
                 : schemaNames[0];
         }
 
-        var executor = await provider.GetExecutorAsync(schemaName, cancellationToken);
+        var executor = await provider
+            .GetExecutorAsync(schemaName, cancellationToken)
+            .ConfigureAwait(false);
         outputFile ??= new FileInfo(System.IO.Path.Combine(Environment.CurrentDirectory, "schema.graphqls"));
-        var result = await SchemaFileExporter.Export(
-            outputFile.FullName,
-            executor,
-            semanticNonNull,
-            specVersion,
-            cancellationToken);
+        var result = await SchemaFileExporter
+            .Export(outputFile.FullName, executor, semanticNonNull, specVersion, cancellationToken)
+            .ConfigureAwait(false);
 
-        await output.WriteLineAsync("Exported Files:");
-        await output.WriteLineAsync($"- {result.SchemaFileName}");
-        await output.WriteLineAsync($"- {result.SettingsFileName}");
+        await output.WriteLineAsync("Exported Files:").ConfigureAwait(false);
+        await output.WriteLineAsync($"- {result.SchemaFileName}").ConfigureAwait(false);
+        await output.WriteLineAsync($"- {result.SettingsFileName}").ConfigureAwait(false);
     }
 }

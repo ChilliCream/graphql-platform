@@ -8,11 +8,9 @@ internal sealed class ApisClient(IApiClient apiClient) : IApisClient
         int? first,
         CancellationToken cancellationToken)
     {
-        var result = await apiClient.ListApiCommandQuery.ExecuteAsync(
-            workspaceId,
-            after,
-            first,
-            cancellationToken);
+        var result = await apiClient.ListApiCommandQuery
+            .ExecuteAsync(workspaceId, after, first, cancellationToken)
+            .ConfigureAwait(false);
 
         var data = OperationResultHelper.EnsureData(result);
         var connection = data.WorkspaceById?.Apis;
@@ -30,11 +28,9 @@ internal sealed class ApisClient(IApiClient apiClient) : IApisClient
         int? first,
         CancellationToken cancellationToken)
     {
-        var result = await apiClient.SelectApiPromptQuery.ExecuteAsync(
-            workspaceId,
-            after,
-            first,
-            cancellationToken);
+        var result = await apiClient.SelectApiPromptQuery
+            .ExecuteAsync(workspaceId, after, first, cancellationToken)
+            .ConfigureAwait(false);
 
         var data = OperationResultHelper.EnsureData(result);
         var connection = data.WorkspaceById?.Apis;
@@ -53,12 +49,9 @@ internal sealed class ApisClient(IApiClient apiClient) : IApisClient
         ApiKind? kind,
         CancellationToken cancellationToken)
     {
-        var result = await apiClient.CreateApiCommandMutation.ExecuteAsync(
-            workspaceId,
-            path,
-            name,
-            kind,
-            cancellationToken);
+        var result = await apiClient.CreateApiCommandMutation
+            .ExecuteAsync(workspaceId, path, name, kind, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).PushWorkspaceChanges;
     }
@@ -67,7 +60,9 @@ internal sealed class ApisClient(IApiClient apiClient) : IApisClient
         string apiId,
         CancellationToken cancellationToken)
     {
-        var result = await apiClient.DeleteApiCommandQuery.ExecuteAsync(apiId, cancellationToken);
+        var result = await apiClient.DeleteApiCommandQuery
+            .ExecuteAsync(apiId, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).Node;
     }
@@ -76,7 +71,9 @@ internal sealed class ApisClient(IApiClient apiClient) : IApisClient
         string apiId,
         CancellationToken cancellationToken)
     {
-        var result = await apiClient.DeleteApiCommandMutation.ExecuteAsync(apiId, cancellationToken);
+        var result = await apiClient.DeleteApiCommandMutation
+            .ExecuteAsync(apiId, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).DeleteApiById;
     }
@@ -85,7 +82,9 @@ internal sealed class ApisClient(IApiClient apiClient) : IApisClient
         string apiId,
         CancellationToken cancellationToken)
     {
-        var result = await apiClient.ShowApiCommandQuery.ExecuteAsync(apiId, cancellationToken);
+        var result = await apiClient.ShowApiCommandQuery
+            .ExecuteAsync(apiId, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).Node;
     }
@@ -109,7 +108,9 @@ internal sealed class ApisClient(IApiClient apiClient) : IApisClient
             }
         };
 
-        var result = await apiClient.SetApiSettingsCommandMutation.ExecuteAsync(input, cancellationToken);
+        var result = await apiClient.SetApiSettingsCommandMutation
+            .ExecuteAsync(input, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).UpdateApiSettings;
     }

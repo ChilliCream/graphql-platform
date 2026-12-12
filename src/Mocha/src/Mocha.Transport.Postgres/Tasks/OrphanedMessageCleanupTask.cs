@@ -22,8 +22,10 @@ internal sealed class OrphanedMessageCleanupTask(
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
         var naming = SchemaOptions;
-        await using var connection = await ConnectionManager.OpenConnectionAsync(ct);
-        await using var command = connection.CreateCommand();
+        var connection = await ConnectionManager.OpenConnectionAsync(ct).ConfigureAwait(false);
+        await using var connectionDisposal = connection.ConfigureAwait(false);
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
 
         command.CommandText =
             $"""
@@ -44,6 +46,6 @@ internal sealed class OrphanedMessageCleanupTask(
 
         command.Parameters.AddWithValue("lockTimeout", s_lockTimeout);
 
-        await command.ExecuteNonQueryAsync(ct);
+        await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 }

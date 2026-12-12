@@ -130,10 +130,11 @@ public sealed partial class BatchDispatcher : IBatchDispatcher
                 }
 
                 await EvaluateAndDispatchAsync(
-                    backlog,
-                    _dispatchTasks,
-                    _inFlightDispatches,
-                    stoppingToken);
+                        backlog,
+                        _dispatchTasks,
+                        _inFlightDispatches,
+                        stoppingToken)
+                    .ConfigureAwait(false);
             }
 
             // Dispatches that completed before the coordinator stopped are still reported.
@@ -230,7 +231,7 @@ public sealed partial class BatchDispatcher : IBatchDispatcher
             var noDispatchStreakUs = TicksToUs(Stopwatch.GetTimestamp() - noDispatchSince);
             if (noDispatchStreakUs > escalationThresholdUs)
             {
-                await Task.Delay(1, stoppingToken);
+                await Task.Delay(1, stoppingToken).ConfigureAwait(false);
             }
         }
     }

@@ -22,7 +22,7 @@ public sealed class ReplyReceiveMiddleware(ReplyConsumer consumer)
 
         feature.Consumers.Add(consumer);
 
-        await next(context);
+        await next(context).ConfigureAwait(false);
     }
 
     /// <summary>

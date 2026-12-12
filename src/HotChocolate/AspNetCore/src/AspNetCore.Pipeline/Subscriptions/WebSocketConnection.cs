@@ -77,16 +77,20 @@ internal sealed class WebSocketConnection : ISocketConnection
         {
             if (TryGetProtocolHandler(requestedProtocol, out var protocolHandler))
             {
-                _webSocket = await webSocketManager.AcceptWebSocketAsync(protocolHandler.Name);
+                _webSocket = await webSocketManager
+                    .AcceptWebSocketAsync(protocolHandler.Name)
+                    .ConfigureAwait(false);
                 return protocolHandler;
             }
         }
 
-        using var socket = await webSocketManager.AcceptWebSocketAsync();
-        await socket.CloseOutputAsync(
-            WebSocketCloseStatus.ProtocolError,
-            $"Expected the {GraphQL_Transport_WS} or {GraphQL_WS} protocol.",
-            CancellationToken.None);
+        using var socket = await webSocketManager.AcceptWebSocketAsync().ConfigureAwait(false);
+        await socket
+            .CloseOutputAsync(
+                WebSocketCloseStatus.ProtocolError,
+                $"Expected the {GraphQL_Transport_WS} or {GraphQL_WS} protocol.",
+                CancellationToken.None)
+            .ConfigureAwait(false);
         _webSocket = null;
         return null;
     }
@@ -129,7 +133,9 @@ internal sealed class WebSocketConnection : ISocketConnection
                 }
 
                 var memory = writer.GetMemory(BufferSize);
-                socketResult = await webSocket.ReceiveAsync(memory, cancellationToken);
+                socketResult = await webSocket
+                    .ReceiveAsync(memory, cancellationToken)
+                    .ConfigureAwait(false);
                 writer.Advance(socketResult.Count);
                 size += socketResult.Count;
 
@@ -140,7 +146,7 @@ internal sealed class WebSocketConnection : ISocketConnection
                 // so a single oversized message would otherwise be buffered in full.
                 if (size > _maxAllowedMessageSize)
                 {
-                    await CloseMessageTooBigAsync(cancellationToken);
+                    await CloseMessageTooBigAsync(cancellationToken).ConfigureAwait(false);
                     return false;
                 }
             } while (!socketResult.EndOfMessage);
@@ -168,11 +174,8 @@ internal sealed class WebSocketConnection : ISocketConnection
 
         try
         {
-            await SendCloseFrameAsync(
-                webSocket,
-                MapCloseStatus(reason),
-                message,
-                cancellationToken);
+            await SendCloseFrameAsync(webSocket, MapCloseStatus(reason), message, cancellationToken)
+                .ConfigureAwait(false);
         }
         catch
         {
@@ -199,10 +202,11 @@ internal sealed class WebSocketConnection : ISocketConnection
         try
         {
             await SendCloseFrameAsync(
-                webSocket,
-                (WebSocketCloseStatus)reason,
-                message,
-                cancellationToken);
+                    webSocket,
+                    (WebSocketCloseStatus)reason,
+                    message,
+                    cancellationToken)
+                .ConfigureAwait(false);
         }
         catch
         {
@@ -220,9 +224,10 @@ internal sealed class WebSocketConnection : ISocketConnection
         closeCts.CancelAfter(s_closeTimeout);
 
         await CloseAsync(
-            WebSocketConnection_MessageTooBig,
-            ConnectionCloseReason.MessageTooBig,
-            closeCts.Token);
+                WebSocketConnection_MessageTooBig,
+                ConnectionCloseReason.MessageTooBig,
+                closeCts.Token)
+            .ConfigureAwait(false);
     }
 
     // A Close frame still needs to be sent while the socket is Open, or while the

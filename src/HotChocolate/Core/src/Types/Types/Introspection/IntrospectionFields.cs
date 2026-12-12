@@ -115,12 +115,14 @@ internal static class IntrospectionFields
 
             try
             {
-                return await provider.SearchAsync(
-                    query,
-                    first,
-                    after.HasValue ? after.Value : null,
-                    minScore.HasValue ? minScore.Value : null,
-                    ctx.RequestAborted);
+                return await provider
+                    .SearchAsync(
+                        query,
+                        first,
+                        after.HasValue ? after.Value : null,
+                        minScore.HasValue ? minScore.Value : null,
+                        ctx.RequestAborted)
+                    .ConfigureAwait(false);
             }
             catch (InvalidSearchCursorException)
             {

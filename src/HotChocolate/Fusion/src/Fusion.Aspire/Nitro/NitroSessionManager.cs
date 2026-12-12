@@ -45,18 +45,18 @@ internal sealed class NitroSessionManager
     {
         ArgumentNullException.ThrowIfNull(logger);
 
-        var current = await _sessionReader.ReadAsync(cancellationToken);
+        var current = await _sessionReader.ReadAsync(cancellationToken).ConfigureAwait(false);
         if (!RequiresRefresh(current))
         {
             return current;
         }
 
-        await _refreshGate.WaitAsync(cancellationToken);
+        await _refreshGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             // Another Aspire operation or the Nitro CLI may have refreshed the file while this
             // operation waited for the gate.
-            current = await _sessionReader.ReadAsync(cancellationToken);
+            current = await _sessionReader.ReadAsync(cancellationToken).ConfigureAwait(false);
             if (!RequiresRefresh(current))
             {
                 return current;
@@ -72,11 +72,13 @@ internal sealed class NitroSessionManager
             NitroTokenRefreshResult refreshed;
             try
             {
-                refreshed = await _refreshClient.RefreshAsync(
-                    identityServer!,
-                    clientId!,
-                    tokens.RefreshToken!,
-                    cancellationToken);
+                refreshed = await _refreshClient
+                    .RefreshAsync(
+                        identityServer!,
+                        clientId!,
+                        tokens.RefreshToken!,
+                        cancellationToken)
+                    .ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -118,7 +120,7 @@ internal sealed class NitroSessionManager
 
             try
             {
-                await _sessionReader.WriteAsync(session, cancellationToken);
+                await _sessionReader.WriteAsync(session, cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {

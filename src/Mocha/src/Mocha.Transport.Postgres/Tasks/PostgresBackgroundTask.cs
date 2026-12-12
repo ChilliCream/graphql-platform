@@ -78,14 +78,14 @@ internal abstract class PostgresBackgroundTask(
     {
         if (_cts is not null)
         {
-            await _cts.CancelAsync();
+            await _cts.CancelAsync().ConfigureAwait(false);
         }
 
         if (_runningTask is not null)
         {
             try
             {
-                await _runningTask.WaitAsync(TimeSpan.FromSeconds(5));
+                await _runningTask.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
             }
             catch (TimeoutException)
             {

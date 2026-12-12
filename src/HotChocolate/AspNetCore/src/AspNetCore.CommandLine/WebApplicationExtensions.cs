@@ -21,7 +21,7 @@ public static class HostBuilderExtensions
     public static async Task<int> RunWithGraphQLCommandsAsync(
         this IHostBuilder builder,
         string[] args)
-        => await builder.Build().RunWithGraphQLCommandsAsync(args);
+        => await builder.Build().RunWithGraphQLCommandsAsync(args).ConfigureAwait(false);
 
     /// <summary>
     /// Extension method to run GraphQL commands on <see cref="IHostBuilder"/> with the provided
@@ -56,10 +56,10 @@ public static class HostBuilderExtensions
     {
         if (args.IsGraphQLCommand())
         {
-            return await new App(host).InvokeAsync(args);
+            return await new App(host).InvokeAsync(args).ConfigureAwait(false);
         }
 
-        await host.RunAsync();
+        await host.RunAsync().ConfigureAwait(false);
 
         return 0;
     }

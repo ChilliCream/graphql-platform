@@ -143,7 +143,7 @@ public sealed class MessagingRuntime(
 
         foreach (var transport in transports)
         {
-            await transport.StartAsync(this, cancellationToken);
+            await transport.StartAsync(this, cancellationToken).ConfigureAwait(false);
         }
 
         IsStarted = true;
@@ -169,7 +169,7 @@ public sealed class MessagingRuntime(
 
             try
             {
-                await transport.StopAsync(this, cancellationToken);
+                await transport.StopAsync(this, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
@@ -199,7 +199,7 @@ public sealed class MessagingRuntime(
 
         try
         {
-            await StopAsync(new CancellationToken(canceled: true));
+            await StopAsync(new CancellationToken(canceled: true)).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -217,7 +217,7 @@ public sealed class MessagingRuntime(
         {
             try
             {
-                await consumer.DisposeAsync();
+                await consumer.DisposeAsync().ConfigureAwait(false);
             }
             catch (Exception ex)
             {
@@ -229,7 +229,7 @@ public sealed class MessagingRuntime(
         {
             try
             {
-                await transport.DisposeAsync();
+                await transport.DisposeAsync().ConfigureAwait(false);
             }
             catch (Exception ex)
             {

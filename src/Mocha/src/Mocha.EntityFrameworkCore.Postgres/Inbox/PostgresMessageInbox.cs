@@ -51,13 +51,14 @@ internal sealed class PostgresMessageInbox : IMessageInbox, IDisposable
         string consumerType,
         CancellationToken cancellationToken)
     {
-        await _semaphore.WaitAsync(cancellationToken);
+        await _semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
 
         try
         {
-            await EnsureConnectionOpenAsync(cancellationToken);
+            await EnsureConnectionOpenAsync(cancellationToken).ConfigureAwait(false);
 
-            await using var command = new NpgsqlCommand(_queries.Exists, _connection);
+            var command = new NpgsqlCommand(_queries.Exists, _connection);
+            await using var commandDisposal = command.ConfigureAwait(false);
 
             var activeTransaction = _dbContext.GetActiveTransaction();
 
@@ -69,9 +70,9 @@ internal sealed class PostgresMessageInbox : IMessageInbox, IDisposable
             command.Parameters.AddWithValue("message_id", messageId);
             command.Parameters.AddWithValue("consumer_type", consumerType);
 
-            await command.PrepareAsync(cancellationToken);
+            await command.PrepareAsync(cancellationToken).ConfigureAwait(false);
 
-            var result = await command.ExecuteScalarAsync(cancellationToken);
+            var result = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
 
             return result is not null && (bool)result;
         }
@@ -87,13 +88,14 @@ internal sealed class PostgresMessageInbox : IMessageInbox, IDisposable
         string consumerType,
         CancellationToken cancellationToken)
     {
-        await _semaphore.WaitAsync(cancellationToken);
+        await _semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
 
         try
         {
-            await EnsureConnectionOpenAsync(cancellationToken);
+            await EnsureConnectionOpenAsync(cancellationToken).ConfigureAwait(false);
 
-            await using var command = new NpgsqlCommand(_queries.TryClaim, _connection);
+            var command = new NpgsqlCommand(_queries.TryClaim, _connection);
+            await using var commandDisposal = command.ConfigureAwait(false);
 
             var activeTransaction = _dbContext.GetActiveTransaction();
 
@@ -106,9 +108,11 @@ internal sealed class PostgresMessageInbox : IMessageInbox, IDisposable
             command.Parameters.AddWithValue("consumer_type", consumerType);
             command.Parameters.AddWithValue("message_type", envelope.MessageType ?? string.Empty);
 
-            await command.PrepareAsync(cancellationToken);
+            await command.PrepareAsync(cancellationToken).ConfigureAwait(false);
 
-            var rowsAffected = await command.ExecuteNonQueryAsync(cancellationToken);
+            var rowsAffected = await command
+                .ExecuteNonQueryAsync(cancellationToken)
+                .ConfigureAwait(false);
 
             return rowsAffected > 0;
         }
@@ -124,13 +128,14 @@ internal sealed class PostgresMessageInbox : IMessageInbox, IDisposable
         string consumerType,
         CancellationToken cancellationToken)
     {
-        await _semaphore.WaitAsync(cancellationToken);
+        await _semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
 
         try
         {
-            await EnsureConnectionOpenAsync(cancellationToken);
+            await EnsureConnectionOpenAsync(cancellationToken).ConfigureAwait(false);
 
-            await using var command = new NpgsqlCommand(_queries.Insert, _connection);
+            var command = new NpgsqlCommand(_queries.Insert, _connection);
+            await using var commandDisposal = command.ConfigureAwait(false);
 
             var activeTransaction = _dbContext.GetActiveTransaction();
 
@@ -143,8 +148,8 @@ internal sealed class PostgresMessageInbox : IMessageInbox, IDisposable
             command.Parameters.AddWithValue("consumer_type", consumerType);
             command.Parameters.AddWithValue("message_type", envelope.MessageType ?? string.Empty);
 
-            await command.PrepareAsync(cancellationToken);
-            await command.ExecuteNonQueryAsync(cancellationToken);
+            await command.PrepareAsync(cancellationToken).ConfigureAwait(false);
+            await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -157,13 +162,14 @@ internal sealed class PostgresMessageInbox : IMessageInbox, IDisposable
         TimeSpan maxAge,
         CancellationToken cancellationToken)
     {
-        await _semaphore.WaitAsync(cancellationToken);
+        await _semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
 
         try
         {
-            await EnsureConnectionOpenAsync(cancellationToken);
+            await EnsureConnectionOpenAsync(cancellationToken).ConfigureAwait(false);
 
-            await using var command = new NpgsqlCommand(_queries.Cleanup, _connection);
+            var command = new NpgsqlCommand(_queries.Cleanup, _connection);
+            await using var commandDisposal = command.ConfigureAwait(false);
 
             var activeTransaction = _dbContext.GetActiveTransaction();
 
@@ -174,9 +180,9 @@ internal sealed class PostgresMessageInbox : IMessageInbox, IDisposable
 
             command.Parameters.AddWithValue("cutoff", _timeProvider.GetUtcNow().UtcDateTime - maxAge);
 
-            await command.PrepareAsync(cancellationToken);
+            await command.PrepareAsync(cancellationToken).ConfigureAwait(false);
 
-            return await command.ExecuteNonQueryAsync(cancellationToken);
+            return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -194,12 +200,12 @@ internal sealed class PostgresMessageInbox : IMessageInbox, IDisposable
     {
         if (_connection.State == System.Data.ConnectionState.Broken)
         {
-            await _connection.CloseAsync();
+            await _connection.CloseAsync().ConfigureAwait(false);
         }
 
         if (_connection.State != System.Data.ConnectionState.Open)
         {
-            await _connection.OpenAsync(cancellationToken);
+            await _connection.OpenAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 

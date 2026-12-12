@@ -54,7 +54,8 @@ internal sealed class DefaultHttpRequestParser : IHttpRequestParser
     {
         try
         {
-            var result = await ReadFullBodyAsync(requestBody, cancellationToken);
+            var result = await ReadFullBodyAsync(requestBody, cancellationToken)
+                .ConfigureAwait(false);
 
             // After the loop, the final ReadAsync has not yet been advanced. The pipe
             // contract requires every successful ReadAsync to be followed by an AdvanceTo,
@@ -114,7 +115,8 @@ internal sealed class DefaultHttpRequestParser : IHttpRequestParser
 
         try
         {
-            var result = await ReadFullBodyAsync(requestBody, cancellationToken);
+            var result = await ReadFullBodyAsync(requestBody, cancellationToken)
+                .ConfigureAwait(false);
 
             // After the loop, the final ReadAsync has not yet been advanced. The pipe
             // contract requires every successful ReadAsync to be followed by an AdvanceTo,
@@ -168,7 +170,7 @@ internal sealed class DefaultHttpRequestParser : IHttpRequestParser
 
             try
             {
-                result = await requestBody.ReadAsync(cancellationToken);
+                result = await requestBody.ReadAsync(cancellationToken).ConfigureAwait(false);
             }
             catch (BadHttpRequestException exception)
                 when (exception.StatusCode == StatusCodes.Status413PayloadTooLarge)

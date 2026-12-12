@@ -101,7 +101,9 @@ public sealed class ExecutorSession
         requestBuilder.SetFlags(flags);
         requestBuilder.SetServices(context.RequestServices);
 
-        await _requestInterceptor.OnCreateAsync(context, _executor, requestBuilder, context.RequestAborted);
+        await _requestInterceptor
+            .OnCreateAsync(context, _executor, requestBuilder, context.RequestAborted)
+            .ConfigureAwait(false);
 
         var operationRequest = requestBuilder.Build();
 
@@ -126,7 +128,9 @@ public sealed class ExecutorSession
             }
         }
 
-        return await _executor.ExecuteAsync(operationRequest, context.RequestAborted);
+        return await _executor
+            .ExecuteAsync(operationRequest, context.RequestAborted)
+            .ConfigureAwait(false);
     }
 
     [Obsolete("Use the overload that takes GraphQLServerOptions.")]
@@ -147,14 +151,18 @@ public sealed class ExecutorSession
             requestBuilder.SetFlags(flags);
             requestBuilder.SetServices(context.RequestServices);
 
-            await _requestInterceptor.OnCreateAsync(context, _executor, requestBuilder, context.RequestAborted);
+            await _requestInterceptor
+                .OnCreateAsync(context, _executor, requestBuilder, context.RequestAborted)
+                .ConfigureAwait(false);
 
             requestBatch[i] = requestBuilder.Build();
         }
 
-        return await _executor.ExecuteBatchAsync(
-            new OperationRequestBatch(requestBatch, services: context.RequestServices),
-            cancellationToken: context.RequestAborted);
+        return await _executor
+            .ExecuteBatchAsync(
+                new OperationRequestBatch(requestBatch, services: context.RequestServices),
+                cancellationToken: context.RequestAborted)
+            .ConfigureAwait(false);
     }
 
     public async Task<IResponseStream> ExecuteOperationBatchAsync(
@@ -177,7 +185,9 @@ public sealed class ExecutorSession
             requestBuilder.SetFlags(flags);
             requestBuilder.SetServices(context.RequestServices);
 
-            await _requestInterceptor.OnCreateAsync(context, _executor, requestBuilder, context.RequestAborted);
+            await _requestInterceptor
+                .OnCreateAsync(context, _executor, requestBuilder, context.RequestAborted)
+                .ConfigureAwait(false);
 
             requestBatch[i] = requestBuilder.Build();
 
@@ -190,9 +200,11 @@ public sealed class ExecutorSession
             }
         }
 
-        return await _executor.ExecuteBatchAsync(
-            new OperationRequestBatch(requestBatch, services: context.RequestServices),
-            cancellationToken: context.RequestAborted);
+        return await _executor
+            .ExecuteBatchAsync(
+                new OperationRequestBatch(requestBatch, services: context.RequestServices),
+                cancellationToken: context.RequestAborted)
+            .ConfigureAwait(false);
     }
 
     public async Task<IResponseStream> ExecuteBatchAsync(
@@ -213,7 +225,9 @@ public sealed class ExecutorSession
             requestBuilder.SetFlags(flags);
             requestBuilder.SetServices(context.RequestServices);
 
-            await _requestInterceptor.OnCreateAsync(context, _executor, requestBuilder, context.RequestAborted);
+            await _requestInterceptor
+                .OnCreateAsync(context, _executor, requestBuilder, context.RequestAborted)
+                .ConfigureAwait(false);
 
             requestBatch[i] = requestBuilder.Build();
 
@@ -226,9 +240,11 @@ public sealed class ExecutorSession
             }
         }
 
-        return await _executor.ExecuteBatchAsync(
-            new OperationRequestBatch(requestBatch, services: context.RequestServices),
-            cancellationToken: context.RequestAborted);
+        return await _executor
+            .ExecuteBatchAsync(
+                new OperationRequestBatch(requestBatch, services: context.RequestServices),
+                cancellationToken: context.RequestAborted)
+            .ConfigureAwait(false);
     }
 
     private void ThrowIfBatchSizeExceeded(int batchSize, GraphQLServerOptions options)
@@ -257,7 +273,9 @@ public sealed class ExecutorSession
         PipeReader requestBody,
         CancellationToken cancellationToken)
     {
-        var requests = await _requestParser.ParseRequestAsync(requestBody, _skipDocumentBody, cancellationToken);
+        var requests = await _requestParser
+            .ParseRequestAsync(requestBody, _skipDocumentBody, cancellationToken)
+            .ConfigureAwait(false);
         ValidateParsedRequests(requests);
         return requests;
     }
@@ -268,8 +286,14 @@ public sealed class ExecutorSession
         PipeReader requestBody,
         CancellationToken cancellationToken)
     {
-        var request = await _requestParser.ParsePersistedOperationRequestAsync(
-            documentId, operationName, requestBody, _skipDocumentBody, cancellationToken);
+        var request = await _requestParser
+            .ParsePersistedOperationRequestAsync(
+                documentId,
+                operationName,
+                requestBody,
+                _skipDocumentBody,
+                cancellationToken)
+            .ConfigureAwait(false);
         ValidateParsedRequest(request);
         return request;
     }
@@ -380,31 +404,30 @@ public sealed class ExecutorSession
 
     public async Task WriteSchemaAsync(
         HttpContext context)
-        => await WriteSchemaAsync(context, null);
+        => await WriteSchemaAsync(context, null).ConfigureAwait(false);
 
     public async Task WriteSchemaAsync(
         HttpContext context,
         GraphQLSpecVersion? specVersion)
-        => await _responseFormatter.FormatAsync(
-            context.Response,
-            Schema,
-            Version,
-            specVersion,
-            context.RequestAborted);
+        => await _responseFormatter
+            .FormatAsync(context.Response, Schema, Version, specVersion, context.RequestAborted)
+            .ConfigureAwait(false);
 
     public async Task WriteSemanticNonNullSchemaAsync(
         HttpContext context)
-        => await WriteSemanticNonNullSchemaAsync(context, null);
+        => await WriteSemanticNonNullSchemaAsync(context, null).ConfigureAwait(false);
 
     public async Task WriteSemanticNonNullSchemaAsync(
         HttpContext context,
         GraphQLSpecVersion? specVersion)
-        => await _responseFormatter.FormatSemanticNonNullSchemaAsync(
-            context.Response,
-            Schema,
-            Version,
-            specVersion,
-            context.RequestAborted);
+        => await _responseFormatter
+            .FormatSemanticNonNullSchemaAsync(
+                context.Response,
+                Schema,
+                Version,
+                specVersion,
+                context.RequestAborted)
+            .ConfigureAwait(false);
 
     public RequestFlags CreateRequestFlags(AcceptMediaType[] acceptMediaTypes)
         => _responseFormatter.CreateRequestFlags(acceptMediaTypes);

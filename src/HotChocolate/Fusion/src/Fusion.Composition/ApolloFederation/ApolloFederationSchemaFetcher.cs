@@ -24,10 +24,9 @@ internal static class ApolloFederationSchemaFetcher
             Content = new StringContent(RequestBody, Encoding.UTF8, "application/json")
         };
 
-        var response = await client.SendAsync(
-            request,
-            HttpCompletionOption.ResponseHeadersRead,
-            cancellationToken);
+        var response = await client
+            .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+            .ConfigureAwait(false);
 
         using (response)
         {
@@ -42,10 +41,9 @@ internal static class ApolloFederationSchemaFetcher
                     response.StatusCode);
             }
 
-            var responseBody = await SchemaHttpResponseReader.ReadAsStringAsync(
-                response.Content,
-                sourceSchemaName,
-                cancellationToken);
+            var responseBody = await SchemaHttpResponseReader
+                .ReadAsStringAsync(response.Content, sourceSchemaName, cancellationToken)
+                .ConfigureAwait(false);
 
             if (string.IsNullOrWhiteSpace(responseBody))
             {

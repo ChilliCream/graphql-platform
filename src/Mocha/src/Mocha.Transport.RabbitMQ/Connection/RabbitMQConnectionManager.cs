@@ -79,7 +79,10 @@ internal sealed class RabbitMQConnectionManager(
         while (true)
         {
             // A state that was left while the caller waited gives no connection, and the next state is asked.
-            if (await Volatile.Read(ref _state).GetConnectionAsync(this, cancellationToken) is { } connection)
+            if (await Volatile
+                .Read(ref _state)
+                .GetConnectionAsync(this, cancellationToken)
+                .ConfigureAwait(false) is { } connection)
             {
                 return connection;
             }
@@ -93,7 +96,10 @@ internal sealed class RabbitMQConnectionManager(
     /// </summary>
     public async Task StartAsync(CancellationToken cancellationToken)
     {
-        while (!await Volatile.Read(ref _state).StartAsync(this, cancellationToken))
+        while (!await Volatile
+            .Read(ref _state)
+            .StartAsync(this, cancellationToken)
+            .ConfigureAwait(false))
         {
             // The state was left while the caller waited, so the next state is asked.
         }
@@ -107,7 +113,7 @@ internal sealed class RabbitMQConnectionManager(
 
     private async Task<(IConnection Connection, Alarm Alarm)> ConnectOnceAsync(CancellationToken cancellationToken)
     {
-        var connection = await connectionFactory(cancellationToken);
+        var connection = await connectionFactory(cancellationToken).ConfigureAwait(false);
         var alarm = new Alarm();
         try
         {
@@ -136,7 +142,9 @@ internal sealed class RabbitMQConnectionManager(
             };
 
             // The client does not end a request with the token once the request is sent.
-            await setUpConnectionAsync(connection, cancellationToken).WaitOrAbandonAsync(cancellationToken);
+            await setUpConnectionAsync(connection, cancellationToken)
+                .WaitOrAbandonAsync(cancellationToken)
+                .ConfigureAwait(false);
 
             if (!connection.IsOpen)
             {
@@ -147,7 +155,7 @@ internal sealed class RabbitMQConnectionManager(
         }
         catch
         {
-            await CloseConnectionAsync(connection);
+            await CloseConnectionAsync(connection).ConfigureAwait(false);
             throw;
         }
     }
@@ -208,7 +216,10 @@ internal sealed class RabbitMQConnectionManager(
         try
         {
             // The client does not end the request with the token once the request is sent.
-            return await connection.CreateChannelAsync(options, openCts.Token).WaitOrAbandonAsync(openCts.Token);
+            return await connection
+                .CreateChannelAsync(options, openCts.Token)
+                .WaitOrAbandonAsync(openCts.Token)
+                .ConfigureAwait(false);
         }
         catch (Exception) when (_disposeCts.IsCancellationRequested)
         {
@@ -248,7 +259,7 @@ internal sealed class RabbitMQConnectionManager(
         var opening = OpenChannelAsync(connection, options, timeout);
         try
         {
-            return await opening.WaitAsync(cancellationToken);
+            return await opening.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -280,7 +291,7 @@ internal sealed class RabbitMQConnectionManager(
         {
             if (connection.IsOpen)
             {
-                await connection.AbortAsync(_options.CloseTimeout);
+                await connection.AbortAsync(_options.CloseTimeout).ConfigureAwait(false);
             }
         }
         catch (Exception ex)
@@ -291,7 +302,11 @@ internal sealed class RabbitMQConnectionManager(
         try
         {
             // Disposing a connection whose broker stopped answering can take as long as the client's own timeouts.
-            await connection.DisposeAsync().AsTask().WaitAsync(_options.CloseTimeout);
+            await connection
+                .DisposeAsync()
+                .AsTask()
+                .WaitAsync(_options.CloseTimeout)
+                .ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -313,7 +328,7 @@ internal sealed class RabbitMQConnectionManager(
 
         try
         {
-            await closing.WaitAsync(_options.CloseTimeout);
+            await closing.WaitAsync(_options.CloseTimeout).ConfigureAwait(false);
         }
         catch (TimeoutException)
         {
@@ -337,10 +352,10 @@ internal sealed class RabbitMQConnectionManager(
     {
         // Yields first, so the caller's lock is not held while the cancellation callbacks run.
         await Task.Yield();
-        await _disposeCts.CancelAsync();
+        await _disposeCts.CancelAsync().ConfigureAwait(false);
 
         var last = Interlocked.Exchange(ref _state, new Disposed());
-        await last.DisposeAsync(this);
+        await last.DisposeAsync(this).ConfigureAwait(false);
 
         _logger.ConnectionStopped();
     }
@@ -400,7 +415,7 @@ internal sealed class RabbitMQConnectionManager(
             RabbitMQConnectionManager manager,
             CancellationToken cancellationToken)
         {
-            await Ready.Task.WaitAsync(cancellationToken);
+            await Ready.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
 
             // The state was left when the connection became ready, and the next state owns the connection.
             return null;
@@ -503,13 +518,15 @@ internal sealed class RabbitMQConnectionManager(
                 {
                     manager._logger.ConnectionAttemptStarted(attempt);
 
-                    var (connection, alarm) = await manager.ConnectOnceAsync(attemptCts.Token);
+                    var (connection, alarm) = await manager
+                        .ConnectOnceAsync(attemptCts.Token)
+                        .ConfigureAwait(false);
 
                     if (!manager.TryEnter(this, new Connected(connection, alarm)))
                     {
                         // The manager was disposed while the attempt ran. Disposal cancelled the routine's
                         // token before it replaced the state, so this ends the routine.
-                        await manager.CloseConnectionAsync(connection);
+                        await manager.CloseConnectionAsync(connection).ConfigureAwait(false);
                         loopToken.ThrowIfCancellationRequested();
                         return;
                     }
@@ -547,18 +564,18 @@ internal sealed class RabbitMQConnectionManager(
 
                     manager._logger.ConnectionAttemptFailed(failure, attempt, elapsed, delay);
 
-                    await Task.Delay(delay, manager._timeProvider, loopToken);
+                    await Task.Delay(delay, manager._timeProvider, loopToken).ConfigureAwait(false);
                 }
             }
         }
 
         public override async Task DisposeAsync(RabbitMQConnectionManager manager)
         {
-            await base.DisposeAsync(manager);
+            await base.DisposeAsync(manager).ConfigureAwait(false);
 
             try
             {
-                await Run(manager);
+                await Run(manager).ConfigureAwait(false);
             }
             catch
             {
@@ -578,7 +595,7 @@ internal sealed class RabbitMQConnectionManager(
         {
             try
             {
-                await Run(manager).WaitAsync(cancellationToken);
+                await Run(manager).WaitAsync(cancellationToken).ConfigureAwait(false);
                 return true;
             }
             catch (OperationCanceledException)
@@ -592,7 +609,7 @@ internal sealed class RabbitMQConnectionManager(
         {
             try
             {
-                await ConnectAsync(manager);
+                await ConnectAsync(manager).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
@@ -713,7 +730,9 @@ internal sealed class RabbitMQConnectionManager(
             var startTimeout = manager._options.StartTimeout;
             try
             {
-                await Ready.Task.WaitAsync(startTimeout, manager._timeProvider, cancellationToken);
+                await Ready.Task
+                    .WaitAsync(startTimeout, manager._timeProvider, cancellationToken)
+                    .ConfigureAwait(false);
                 return true;
             }
             catch (TimeoutException ex)
@@ -726,8 +745,8 @@ internal sealed class RabbitMQConnectionManager(
         {
             // The lost connection is closed first, so the broker has released what belongs to it, such as an
             // exclusive queue. Disposing it also stops the client's own automatic recovery.
-            await manager.CloseConnectionAsync(lostConnection);
-            await ConnectAsync(manager);
+            await manager.CloseConnectionAsync(lostConnection).ConfigureAwait(false);
+            await ConnectAsync(manager).ConfigureAwait(false);
         }
     }
 

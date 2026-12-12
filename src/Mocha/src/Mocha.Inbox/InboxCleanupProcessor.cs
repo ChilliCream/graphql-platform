@@ -29,36 +29,48 @@ internal sealed class InboxCleanupProcessor(
         {
             try
             {
-                await Task.Delay(inboxOptions.CleanupInterval, _timeProvider, cancellationToken);
-                await using var scope = provider.CreateAsyncScope();
-                using var activity = OpenTelemetry.Source.StartActivity(
-                    "Inbox Cleanup",
-                    ActivityKind.Internal,
-                    // No parent context since this runs in the background independently of message processing
-                    // activities
-                    parentContext: new ActivityContext());
+                await Task
+                    .Delay(inboxOptions.CleanupInterval, _timeProvider, cancellationToken)
+                    .ConfigureAwait(false);
+                var scope = provider.CreateAsyncScope();
 
-                var inbox = scope.ServiceProvider.GetRequiredService<IMessageInbox>();
-
-                var startTime = Stopwatch.GetTimestamp();
-                var totalDeleted = 0;
-
-                int deleted;
-                do
+                try
                 {
-                    deleted = await inbox.CleanupAsync(inboxOptions.RetentionPeriod, cancellationToken);
+                    using var activity = OpenTelemetry.Source.StartActivity(
+                        "Inbox Cleanup",
+                        ActivityKind.Internal,
+                        // No parent context since this runs in the background independently of
+                        // message processing activities
+                        parentContext: new ActivityContext());
 
-                    totalDeleted += deleted;
-                } while (deleted > 0 && !cancellationToken.IsCancellationRequested);
+                    var inbox = scope.ServiceProvider.GetRequiredService<IMessageInbox>();
 
-                var elapsed = Stopwatch.GetElapsedTime(startTime);
+                    var startTime = Stopwatch.GetTimestamp();
+                    var totalDeleted = 0;
 
-                activity?.SetTag("inbox.cleanup.deleted_count", totalDeleted);
-                activity?.SetTag("inbox.cleanup.duration_ms", elapsed.TotalMilliseconds);
+                    int deleted;
+                    do
+                    {
+                        deleted = await inbox
+                            .CleanupAsync(inboxOptions.RetentionPeriod, cancellationToken)
+                            .ConfigureAwait(false);
 
-                if (totalDeleted > 0)
+                        totalDeleted += deleted;
+                    } while (deleted > 0 && !cancellationToken.IsCancellationRequested);
+
+                    var elapsed = Stopwatch.GetElapsedTime(startTime);
+
+                    activity?.SetTag("inbox.cleanup.deleted_count", totalDeleted);
+                    activity?.SetTag("inbox.cleanup.duration_ms", elapsed.TotalMilliseconds);
+
+                    if (totalDeleted > 0)
+                    {
+                        logger.InboxCleanupCompleted(totalDeleted, elapsed);
+                    }
+                }
+                finally
                 {
-                    logger.InboxCleanupCompleted(totalDeleted, elapsed);
+                    await scope.DisposeAsync().ConfigureAwait(false);
                 }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

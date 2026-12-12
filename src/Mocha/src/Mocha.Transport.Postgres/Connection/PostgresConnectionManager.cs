@@ -35,7 +35,7 @@ public sealed class PostgresConnectionManager : IAsyncDisposable
     /// </summary>
     public async Task<NpgsqlConnection> OpenConnectionAsync(CancellationToken cancellationToken)
     {
-        return await _dataSource.OpenConnectionAsync(cancellationToken);
+        return await _dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -49,8 +49,11 @@ public sealed class PostgresConnectionManager : IAsyncDisposable
             return;
         }
 
-        await using var connection = await OpenConnectionAsync(cancellationToken);
-        await PostgresTransportSchema.MigrateAsync(connection, _schemaOptions, cancellationToken);
+        var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var connectionDisposal = connection.ConfigureAwait(false);
+        await PostgresTransportSchema
+            .MigrateAsync(connection, _schemaOptions, cancellationToken)
+            .ConfigureAwait(false);
         _isMigrated = true;
 
         _logger.SchemaMigrated();
@@ -67,13 +70,15 @@ public sealed class PostgresConnectionManager : IAsyncDisposable
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
 
-            await using var connection = await _dataSource.OpenConnectionAsync(cts.Token);
+            var connection = await _dataSource.OpenConnectionAsync(cts.Token).ConfigureAwait(false);
+            await using var connectionDisposal = connection.ConfigureAwait(false);
 
-            await using var command = connection.CreateCommand();
+            var command = connection.CreateCommand();
+            await using var commandDisposal = command.ConfigureAwait(false);
             command.CommandText = "SELECT 1";
             command.CommandTimeout = 5;
 
-            await command.ExecuteScalarAsync(cts.Token);
+            await command.ExecuteScalarAsync(cts.Token).ConfigureAwait(false);
 
             return true;
         }
@@ -86,7 +91,7 @@ public sealed class PostgresConnectionManager : IAsyncDisposable
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
-        await _dataSource.DisposeAsync();
+        await _dataSource.DisposeAsync().ConfigureAwait(false);
     }
 }
 

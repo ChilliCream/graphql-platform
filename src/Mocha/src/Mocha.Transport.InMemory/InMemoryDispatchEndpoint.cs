@@ -102,7 +102,7 @@ public sealed class InMemoryDispatchEndpoint(InMemoryMessagingTransport transpor
             throw new InvalidOperationException("Resource not found");
         }
 
-        await resource.SendAsync(envelope, cancellationToken);
+        await resource.SendAsync(envelope, cancellationToken).ConfigureAwait(false);
     }
 
     protected override void OnComplete(

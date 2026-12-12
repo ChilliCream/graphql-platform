@@ -88,7 +88,7 @@ public sealed class AzureServiceBusMessagingTransport : MessagingTransport
         {
             if (topic.AutoProvision ?? autoProvision)
             {
-                await topic.ProvisionAsync(ClientManager, cancellationToken);
+                await topic.ProvisionAsync(ClientManager, cancellationToken).ConfigureAwait(false);
             }
         }
 
@@ -97,14 +97,16 @@ public sealed class AzureServiceBusMessagingTransport : MessagingTransport
 
         foreach (var queue in _topology.Queues)
         {
-            await ProvisionQueueAsync(queue);
+            await ProvisionQueueAsync(queue).ConfigureAwait(false);
         }
 
         foreach (var subscription in _topology.Subscriptions)
         {
             if (subscription.AutoProvision ?? autoProvision)
             {
-                await subscription.ProvisionAsync(ClientManager, cancellationToken);
+                await subscription
+                    .ProvisionAsync(ClientManager, cancellationToken)
+                    .ConfigureAwait(false);
             }
         }
 
@@ -121,14 +123,15 @@ public sealed class AzureServiceBusMessagingTransport : MessagingTransport
                     $"Azure Service Bus queue forwarding contains a cycle involving '{queue.Name}'.");
             }
 
-            await ProvisionDependencyAsync(queue.ForwardTo);
-            await ProvisionDependencyAsync(queue.ForwardDeadLetteredMessagesTo);
+            await ProvisionDependencyAsync(queue.ForwardTo).ConfigureAwait(false);
+            await ProvisionDependencyAsync(queue.ForwardDeadLetteredMessagesTo)
+                .ConfigureAwait(false);
 
             visitingQueues.Remove(queue.Name);
 
             if (queue.AutoProvision ?? autoProvision)
             {
-                await queue.ProvisionAsync(ClientManager, cancellationToken);
+                await queue.ProvisionAsync(ClientManager, cancellationToken).ConfigureAwait(false);
             }
 
             provisionedQueues.Add(queue.Name);
@@ -144,7 +147,7 @@ public sealed class AzureServiceBusMessagingTransport : MessagingTransport
             var dependency = _topology.Queues.FirstOrDefault(q => q.Name == entityName);
             if (dependency is not null)
             {
-                await ProvisionQueueAsync(dependency);
+                await ProvisionQueueAsync(dependency).ConfigureAwait(false);
             }
         }
     }
@@ -344,7 +347,7 @@ public sealed class AzureServiceBusMessagingTransport : MessagingTransport
         // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
         if (ClientManager is not null)
         {
-            await ClientManager.DisposeAsync();
+            await ClientManager.DisposeAsync().ConfigureAwait(false);
         }
     }
 }

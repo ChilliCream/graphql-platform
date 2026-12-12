@@ -13,11 +13,11 @@ public sealed class ConcurrencyLimiterMiddleware(int maxConcurrency) : IDisposab
 
     public async ValueTask InvokeAsync(IReceiveContext context, ReceiveDelegate next)
     {
-        await _semaphore.WaitAsync(context.CancellationToken);
+        await _semaphore.WaitAsync(context.CancellationToken).ConfigureAwait(false);
 
         try
         {
-            await next(context);
+            await next(context).ConfigureAwait(false);
         }
         finally
         {

@@ -64,7 +64,7 @@ internal sealed class OperationPolicyMiddleware
 
         if (variableSets.IsDefaultOrEmpty)
         {
-            await next(context);
+            await next(context).ConfigureAwait(false);
             return;
         }
 
@@ -81,7 +81,8 @@ internal sealed class OperationPolicyMiddleware
 
         if (expiry <= _timeProvider.GetUtcNow())
         {
-            await RefuseExpiredAsync(context, trail, user, plan, variableSets);
+            await RefuseExpiredAsync(context, trail, user, plan, variableSets)
+                .ConfigureAwait(false);
             return;
         }
 
@@ -95,18 +96,20 @@ internal sealed class OperationPolicyMiddleware
 
             try
             {
-                policyResult = await _evaluator.EvaluateAsync(
-                    context,
-                    user,
-                    plan,
-                    variableSets[i],
-                    scope,
-                    i,
-                    context.RequestAborted);
+                policyResult = await _evaluator
+                    .EvaluateAsync(
+                        context,
+                        user,
+                        plan,
+                        variableSets[i],
+                        scope,
+                        i,
+                        context.RequestAborted)
+                    .ConfigureAwait(false);
             }
             catch (Exception ex) when (PolicyEvaluator.IsFault(ex, context.RequestAborted))
             {
-                await _evaluator.CommitFaultedScopeAsync(context, scope, ex);
+                await _evaluator.CommitFaultedScopeAsync(context, scope, ex).ConfigureAwait(false);
 
                 if (ex is PolicyNotResolvedException)
                 {
@@ -123,11 +126,11 @@ internal sealed class OperationPolicyMiddleware
                 throw;
             }
 
-            await scope.CommitAsync(context.RequestAborted);
+            await scope.CommitAsync(context.RequestAborted).ConfigureAwait(false);
 
             if (policyResult.TryGetRejection(_options.RejectRequestOn, out var denial))
             {
-                await RejectAsync(context, denial);
+                await RejectAsync(context, denial).ConfigureAwait(false);
                 return;
             }
 
@@ -145,7 +148,7 @@ internal sealed class OperationPolicyMiddleware
             if (isSubscription
                 && policyResult.TryGetDenial(plan.Operation.RootSelectionSet.Selections[0], out var rootDenial))
             {
-                await RejectAsync(context, rootDenial);
+                await RejectAsync(context, rootDenial).ConfigureAwait(false);
                 return;
             }
 
@@ -188,7 +191,7 @@ internal sealed class OperationPolicyMiddleware
             context.SetPolicyEvaluationResults(ImmutableCollectionsMarshal.AsImmutableArray(policyResults));
         }
 
-        await next(context);
+        await next(context).ConfigureAwait(false);
 
         if (expiry is { } end
             && subscriptionScope is not null
@@ -222,10 +225,12 @@ internal sealed class OperationPolicyMiddleware
                 plan,
                 variableSets[i],
                 PolicyEvaluator.UnauthenticatedReason);
-            await scope.CommitAsync(context.RequestAborted);
+            await scope.CommitAsync(context.RequestAborted).ConfigureAwait(false);
         }
 
-        var challenge = await _schemeResolver.GetChallengeAsync(context.RequestAborted);
+        var challenge = await _schemeResolver
+            .GetChallengeAsync(context.RequestAborted)
+            .ConfigureAwait(false);
         var result = ErrorHelper.TokenExpired(challenge);
 
         _diagnosticEvents.RequestError(context, result.Errors[0]);
@@ -265,7 +270,7 @@ internal sealed class OperationPolicyMiddleware
     private async ValueTask RejectAsync(RequestContext context, SelectionDenial denial)
     {
         var challenge = denial.Kind is PolicyDenialKind.Unauthenticated
-            ? await _schemeResolver.GetChallengeAsync(context.RequestAborted)
+            ? await _schemeResolver.GetChallengeAsync(context.RequestAborted).ConfigureAwait(false)
             : null;
 
         var result = ErrorHelper.AuthorizationRejected(denial, _options.EnableAttribution, challenge);

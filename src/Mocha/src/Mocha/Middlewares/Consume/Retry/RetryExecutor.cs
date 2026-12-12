@@ -36,7 +36,7 @@ internal static class RetryExecutor
 
             try
             {
-                await action(state);
+                await action(state).ConfigureAwait(false);
                 return;
             }
             catch (Exception ex) when (!cancellationToken.IsCancellationRequested)

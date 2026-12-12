@@ -198,7 +198,9 @@ public sealed class AzureServiceBusSubscription
 
         try
         {
-            await clientManager.CreateSubscriptionAsync(options, cancellationToken);
+            await clientManager
+                .CreateSubscriptionAsync(options, cancellationToken)
+                .ConfigureAwait(false);
         }
         catch (ServiceBusException ex) when (ex.Reason == ServiceBusFailureReason.MessagingEntityAlreadyExists)
         {
@@ -215,7 +217,9 @@ public sealed class AzureServiceBusSubscription
     {
         try
         {
-            await clientManager.DeleteSubscriptionAsync(Source.Name, Name, cancellationToken);
+            await clientManager
+                .DeleteSubscriptionAsync(Source.Name, Name, cancellationToken)
+                .ConfigureAwait(false);
         }
         catch (ServiceBusException ex) when (ex.Reason == ServiceBusFailureReason.MessagingEntityNotFound)
         {

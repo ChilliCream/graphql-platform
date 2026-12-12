@@ -53,7 +53,7 @@ internal sealed class LengthLimitedReadStream(
         Memory<byte> buffer,
         CancellationToken cancellationToken = default)
     {
-        var read = await innerStream.ReadAsync(buffer, cancellationToken);
+        var read = await innerStream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
         CountBytesRead(read);
 
         return read;

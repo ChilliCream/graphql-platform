@@ -21,10 +21,12 @@ public sealed class ReceiveCircuitBreakerMiddleware(
         {
             try
             {
-                await resiliencePipeline.ExecuteAsync(
-                    static (state, _) => state.next(state.context),
-                    (context, next),
-                    context.CancellationToken);
+                await resiliencePipeline
+                    .ExecuteAsync(
+                        static (state, _) => state.next(state.context),
+                        (context, next),
+                        context.CancellationToken)
+                    .ConfigureAwait(false);
 
                 return;
             }
@@ -36,7 +38,12 @@ public sealed class ReceiveCircuitBreakerMiddleware(
                     ? (long)breakDuration.TotalMilliseconds
                     : totalMilliseconds;
 
-                await Task.Delay(TimeSpan.FromMilliseconds(totalMilliseconds), timeProvider, context.CancellationToken);
+                await Task
+                    .Delay(
+                        TimeSpan.FromMilliseconds(totalMilliseconds),
+                        timeProvider,
+                        context.CancellationToken)
+                    .ConfigureAwait(false);
             }
         }
     }

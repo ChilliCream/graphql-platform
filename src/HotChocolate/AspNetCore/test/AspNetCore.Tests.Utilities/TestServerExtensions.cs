@@ -14,19 +14,19 @@ public static class TestServerExtensions
         string path = "/graphql",
         bool includeQueryPlan = false)
     {
-        var response =
-            await SendPostRequestAsync(
+        var response = await SendPostRequestAsync(
                 testServer,
                 JsonConvert.SerializeObject(request),
                 path,
-                includeQueryPlan);
+                includeQueryPlan)
+            .ConfigureAwait(false);
 
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
             return new ClientQueryResult { StatusCode = HttpStatusCode.NotFound };
         }
 
-        var json = await response.Content.ReadAsStringAsync();
+        var json = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
         var result = JsonConvert.DeserializeObject<ClientQueryResult>(json)!;
         result.StatusCode = response.StatusCode;
         result.ContentType = response.Content.Headers.ContentType!.ToString();
@@ -38,32 +38,33 @@ public static class TestServerExtensions
         IReadOnlyList<ClientQueryRequest> request,
         string path = "/graphql")
     {
-        var response =
-            await SendPostRequestAsync(
+        var response = await SendPostRequestAsync(
                 testServer,
                 JsonConvert.SerializeObject(request),
-                path);
+                path)
+            .ConfigureAwait(false);
 
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
             return new[] { new ClientQueryResult { StatusCode = HttpStatusCode.NotFound } };
         }
 
-        var stream = await response.Content.ReadAsStreamAsync();
+        var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
         var reader = new MultipartReader("-", stream);
         var result = new List<ClientQueryResult>();
         MultipartSection? section;
 
         do
         {
-            section = await reader.ReadNextSectionAsync();
+            section = await reader.ReadNextSectionAsync().ConfigureAwait(false);
 
             if (section is not null)
             {
-                await using (section.Body)
+                await using (section.Body.ConfigureAwait(false))
                 {
-                    await using var mem = new MemoryStream();
-                    await section.Body.CopyToAsync(mem);
+                    var mem = new MemoryStream();
+                    await using var memDisposal = mem.ConfigureAwait(false);
+                    await section.Body.CopyToAsync(mem).ConfigureAwait(false);
 
                     var item =
                         JsonConvert.DeserializeObject<ClientQueryResult>(
@@ -86,36 +87,37 @@ public static class TestServerExtensions
         Func<string, string>? createOperationParameter = null)
     {
         createOperationParameter ??= s => "batchOperations=[" + s + "]";
-        var response =
-            await SendPostRequestAsync(
+        var response = await SendPostRequestAsync(
                 testServer,
                 JsonConvert.SerializeObject(request),
-                path + "?" + createOperationParameter(operationNames));
+                path + "?" + createOperationParameter(operationNames))
+            .ConfigureAwait(false);
 
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
             return new[] { new ClientQueryResult { StatusCode = HttpStatusCode.NotFound } };
         }
 
-        var json = await response.Content.ReadAsStringAsync();
+        var json = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
 
         try
         {
-            var stream = await response.Content.ReadAsStreamAsync();
+            var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
             var reader = new MultipartReader("-", stream);
             var result = new List<ClientQueryResult>();
             MultipartSection? section;
 
             do
             {
-                section = await reader.ReadNextSectionAsync();
+                section = await reader.ReadNextSectionAsync().ConfigureAwait(false);
 
                 if (section is not null)
                 {
-                    await using (section.Body)
+                    await using (section.Body.ConfigureAwait(false))
                     {
-                        await using var mem = new MemoryStream();
-                        await section.Body.CopyToAsync(mem);
+                        var mem = new MemoryStream();
+                        await using var memDisposal = mem.ConfigureAwait(false);
+                        await section.Body.CopyToAsync(mem).ConfigureAwait(false);
 
                         var item =
                             JsonConvert.DeserializeObject<ClientQueryResult>(
@@ -143,18 +145,15 @@ public static class TestServerExtensions
         string requestJson,
         string path = "/graphql")
     {
-        var response =
-            await SendPostRequestAsync(
-                testServer,
-                requestJson,
-                path);
+        var response = await SendPostRequestAsync(testServer, requestJson, path)
+            .ConfigureAwait(false);
 
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
             return new ClientQueryResult { StatusCode = HttpStatusCode.NotFound };
         }
 
-        var json = await response.Content.ReadAsStringAsync();
+        var json = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
         var result = JsonConvert.DeserializeObject<ClientQueryResult>(json)!;
         result.StatusCode = response.StatusCode;
         result.ContentType = response.Content.Headers.ContentType?.ToString();
@@ -166,18 +165,15 @@ public static class TestServerExtensions
         MultipartFormDataContent content,
         string path = "/graphql")
     {
-        var response =
-            await SendMultipartRequestAsync(
-                testServer,
-                content,
-                path);
+        var response = await SendMultipartRequestAsync(testServer, content, path)
+            .ConfigureAwait(false);
 
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
             return new ClientQueryResult { StatusCode = HttpStatusCode.NotFound };
         }
 
-        var json = await response.Content.ReadAsStringAsync();
+        var json = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
         var result = JsonConvert.DeserializeObject<ClientQueryResult>(json)!;
         result.StatusCode = response.StatusCode;
         result.ContentType = response.Content.Headers.ContentType?.ToString();
@@ -189,11 +185,11 @@ public static class TestServerExtensions
         ClientQueryRequest request,
         string path = "/graphql")
     {
-        var response =
-            await SendPostRequestAsync(
+        var response = await SendPostRequestAsync(
                 testServer,
                 JsonConvert.SerializeObject(request),
-                path);
+                path)
+            .ConfigureAwait(false);
 
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
@@ -204,7 +200,7 @@ public static class TestServerExtensions
         {
             StatusCode = response.StatusCode,
             ContentType = response.Content.Headers.ContentType!.ToString(),
-            Content = await response.Content.ReadAsStringAsync()
+            Content = await response.Content.ReadAsStringAsync().ConfigureAwait(false)
         };
     }
 
@@ -213,11 +209,11 @@ public static class TestServerExtensions
         ClientQueryRequest request,
         string path = "/graphql")
     {
-        var response =
-            await SendPostRequestAsync(
+        var response = await SendPostRequestAsync(
                 testServer,
                 JsonConvert.SerializeObject(request),
-                path);
+                path)
+            .ConfigureAwait(false);
 
         return response;
     }
@@ -227,14 +223,18 @@ public static class TestServerExtensions
         ClientQueryRequest request,
         string path = "/graphql")
     {
-        var response = await SendGetRequestAsync(testServer, request.ToString().Replace("+", "%2B"), path);
+        var response = await SendGetRequestAsync(
+                testServer,
+                request.ToString().Replace("+", "%2B"),
+                path)
+            .ConfigureAwait(false);
 
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
             return new ClientQueryResult { StatusCode = HttpStatusCode.NotFound };
         }
 
-        var json = await response.Content.ReadAsStringAsync();
+        var json = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
         var result = JsonConvert.DeserializeObject<ClientQueryResult>(json)!;
         result.StatusCode = response.StatusCode;
         result.ContentType = response.Content.Headers.ContentType?.ToString();
@@ -247,18 +247,18 @@ public static class TestServerExtensions
         string hash,
         string path = "/graphql")
     {
-        var response =
-            await SendGetRequestAsync(
+        var response = await SendGetRequestAsync(
                 testServer,
                 $"extensions={{\"persistedQuery\":{{\"version\":1,\"{hashName}\":\"{hash}\"}}}}",
-                path);
+                path)
+            .ConfigureAwait(false);
 
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
             return new ClientQueryResult { StatusCode = HttpStatusCode.NotFound };
         }
 
-        var json = await response.Content.ReadAsStringAsync();
+        var json = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
         var result = JsonConvert.DeserializeObject<ClientQueryResult>(json)!;
         result.StatusCode = response.StatusCode;
         result.ContentType = response.Content.Headers.ContentType?.ToString();
@@ -272,20 +272,20 @@ public static class TestServerExtensions
         string hash,
         string path = "/graphql")
     {
-        var response =
-            await SendGetRequestAsync(
+        var response = await SendGetRequestAsync(
                 testServer,
                 $"query={query}&"
                 + "extensions={\"persistedQuery\":{\"version\":1,"
                 + $"\"{hashName}\":\"{hash}\"}}}}",
-                path);
+                path)
+            .ConfigureAwait(false);
 
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
             return new ClientQueryResult { StatusCode = HttpStatusCode.NotFound };
         }
 
-        var json = await response.Content.ReadAsStringAsync();
+        var json = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
         var result = JsonConvert.DeserializeObject<ClientQueryResult>(json)!;
         result.StatusCode = response.StatusCode;
         result.ContentType = response.Content.Headers.ContentType?.ToString();

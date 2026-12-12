@@ -23,7 +23,9 @@ public sealed class HttpGetMiddleware : MiddlewareBase
         // GraphQL request carried over HEAD is answered on the same terms as over GET.
         if (context.Request.IsGetOrHeadMethod())
         {
-            var session = await Executor.GetOrCreateSessionAsync(context.RequestAborted);
+            var session = await Executor
+                .GetOrCreateSessionAsync(context.RequestAborted)
+                .ConfigureAwait(false);
             var options = GetOptions(context);
 
             if (options.EnableGetRequests
@@ -47,7 +49,7 @@ public sealed class HttpGetMiddleware : MiddlewareBase
             {
                 using (session.DiagnosticEvents.ExecuteHttpRequest(context, HttpRequestKind.HttpGet))
                 {
-                    await HandleRequestAsync(context, session, options);
+                    await HandleRequestAsync(context, session, options).ConfigureAwait(false);
                 }
 
                 return;
@@ -56,7 +58,7 @@ public sealed class HttpGetMiddleware : MiddlewareBase
 
         // if the request is not a get request or if the content type is not correct
         // we will just invoke the next middleware and do nothing.
-        await NextAsync(context);
+        await NextAsync(context).ConfigureAwait(false);
     }
 
     private static async Task HandleRequestAsync(
@@ -98,12 +100,9 @@ public sealed class HttpGetMiddleware : MiddlewareBase
 
         // next we will execute the request.
         var executionResult =
-            await MiddlewareHelper.ExecuteRequestAsync(
-                request,
-                requestFlags,
-                options,
-                context,
-                session);
+            await MiddlewareHelper
+                .ExecuteRequestAsync(request, requestFlags, options, context, session)
+                .ConfigureAwait(false);
         statusCode = executionResult.StatusCode;
         result = executionResult.Result;
 
@@ -113,11 +112,8 @@ public sealed class HttpGetMiddleware : MiddlewareBase
         }
 
 HANDLE_RESULT:
-        await MiddlewareHelper.WriteResultAsync(
-            result!,
-            acceptMediaTypes,
-            statusCode,
-            context,
-            session);
+        await MiddlewareHelper
+            .WriteResultAsync(result!, acceptMediaTypes, statusCode, context, session)
+            .ConfigureAwait(false);
     }
 }

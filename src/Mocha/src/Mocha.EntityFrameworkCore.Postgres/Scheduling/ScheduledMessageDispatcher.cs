@@ -72,23 +72,29 @@ public sealed class ScheduledMessageDispatcher
         {
             try
             {
-                var result = await ProcessPendingAsync(cancellationToken);
+                var result = await ProcessPendingAsync(cancellationToken).ConfigureAwait(false);
 
                 if (result.Status is MessageStatus.DispatchFailed)
                 {
                     // A signal does not end the pause, so that a transport that is down is not called
                     // for every message that is scheduled meanwhile.
-                    await Task.Delay(_options.FailurePause, _timeProvider, cancellationToken);
+                    await Task
+                        .Delay(_options.FailurePause, _timeProvider, cancellationToken)
+                        .ConfigureAwait(false);
                 }
                 else if (result.NextWakeTime is { } nextWakeTime)
                 {
                     _logger.SchedulerSleepingUntil(nextWakeTime);
-                    await _signal.WaitUntilAsync(nextWakeTime, cancellationToken);
+                    await _signal
+                        .WaitUntilAsync(nextWakeTime, cancellationToken)
+                        .ConfigureAwait(false);
                 }
                 else
                 {
                     // No scheduled messages - sleep until notified.
-                    await _signal.WaitUntilAsync(DateTimeOffset.MaxValue, cancellationToken);
+                    await _signal
+                        .WaitUntilAsync(DateTimeOffset.MaxValue, cancellationToken)
+                        .ConfigureAwait(false);
                 }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -100,20 +106,30 @@ public sealed class ScheduledMessageDispatcher
 
     private async ValueTask<MessageResult> ProcessPendingAsync(CancellationToken cancellationToken)
     {
-        await using var scope = _services.CreateAsyncScope();
-        await using var connection = _options.CreateConnection(scope.ServiceProvider);
-        await connection.OpenAsync(cancellationToken);
+        var scope = _services.CreateAsyncScope();
 
-        while (true)
+        try
         {
-            var result = await ProcessMessageAsync(connection, cancellationToken);
+            var connection = _options.CreateConnection(scope.ServiceProvider);
+            await using var connectionDisposal = connection.ConfigureAwait(false);
+            await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
 
-            if (result.Status is not MessageStatus.Processed)
+            while (true)
             {
-                return result;
-            }
+                var result = await ProcessMessageAsync(connection, cancellationToken)
+                    .ConfigureAwait(false);
 
-            cancellationToken.ThrowIfCancellationRequested();
+                if (result.Status is not MessageStatus.Processed)
+                {
+                    return result;
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+        }
+        finally
+        {
+            await scope.DisposeAsync().ConfigureAwait(false);
         }
     }
 
@@ -122,12 +138,15 @@ public sealed class ScheduledMessageDispatcher
         NpgsqlTransaction transaction,
         CancellationToken cancellationToken)
     {
-        await using var command = connection.CreateCommand();
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
         command.Transaction = transaction;
         command.CommandText = _options.Queries.NextWakeInterval;
-        await command.PrepareAsync(cancellationToken);
+        await command.PrepareAsync(cancellationToken).ConfigureAwait(false);
 
-        if (await command.ExecuteScalarAsync(cancellationToken) is not double secondsUntilDue)
+        if (await command
+            .ExecuteScalarAsync(cancellationToken)
+            .ConfigureAwait(false) is not double secondsUntilDue)
         {
             return null;
         }
@@ -154,21 +173,28 @@ public sealed class ScheduledMessageDispatcher
             ActivityKind.Producer,
             new ActivityContext());
 
-        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        var transaction = await connection
+            .BeginTransactionAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await using var transactionDisposal = transaction.ConfigureAwait(false);
 
         try
         {
-            await using var command = connection.CreateCommand();
+            var command = connection.CreateCommand();
+            await using var commandDisposal = command.ConfigureAwait(false);
             command.Transaction = transaction;
             command.CommandText = _options.Queries.ProcessMessage;
 
-            await command.PrepareAsync(cancellationToken);
+            await command.PrepareAsync(cancellationToken).ConfigureAwait(false);
 
             try
             {
-                await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+                var reader = await command
+                    .ExecuteReaderAsync(cancellationToken)
+                    .ConfigureAwait(false);
+                await using var readerDisposal = reader.ConfigureAwait(false);
 
-                if (await reader.ReadAsync(cancellationToken))
+                if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
                 {
                     var id = reader.GetGuid(0);
                     var envelope = Serializer.ReadMessageEnvelopeSafe(reader, 1, _logger);
@@ -196,19 +222,27 @@ public sealed class ScheduledMessageDispatcher
 
                     try
                     {
-                        await SendAsync(envelope, endpoint, cancellationToken);
+                        await SendAsync(envelope, endpoint, cancellationToken)
+                            .ConfigureAwait(false);
 
-                        await reader.CloseAsync();
+                        await reader.CloseAsync().ConfigureAwait(false);
 
-                        await DeleteMessageAsync(connection, id, transaction, cancellationToken);
+                        await DeleteMessageAsync(connection, id, transaction, cancellationToken)
+                            .ConfigureAwait(false);
                     }
                     catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
                     {
                         _logger.ScheduledMessageDispatchFailed(id, ex);
 
-                        await reader.CloseAsync();
+                        await reader.CloseAsync().ConfigureAwait(false);
 
-                        await UpdateLastErrorAsync(connection, id, ex, transaction, cancellationToken);
+                        await UpdateLastErrorAsync(
+                                connection,
+                                id,
+                                ex,
+                                transaction,
+                                cancellationToken)
+                            .ConfigureAwait(false);
 
                         LogIfRepeatedlyFailed(id, envelope, timesSent);
 
@@ -220,18 +254,19 @@ public sealed class ScheduledMessageDispatcher
                 else
                 {
                     // The wake time is read in the transaction of the claim, so that both see the same time.
-                    await reader.CloseAsync();
+                    await reader.CloseAsync().ConfigureAwait(false);
 
                     return new MessageResult(
                         MessageStatus.NoneDue,
-                        await GetNextWakeTimeAsync(connection, transaction, cancellationToken));
+                        await GetNextWakeTimeAsync(connection, transaction, cancellationToken)
+                            .ConfigureAwait(false));
                 }
             }
             finally
             {
                 try
                 {
-                    await transaction.CommitAsync(cancellationToken);
+                    await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
                 }
                 catch
                 {
@@ -240,7 +275,9 @@ public sealed class ScheduledMessageDispatcher
                     // with times_sent incremented - safe, just causes a retry.
                     try
                     {
-                        await transaction.RollbackAsync(CancellationToken.None);
+                        await transaction
+                            .RollbackAsync(CancellationToken.None)
+                            .ConfigureAwait(false);
                     }
                     catch
                     {
@@ -357,14 +394,26 @@ public sealed class ScheduledMessageDispatcher
         var context = _contextPool.Get();
         try
         {
-            await using var scope = _services.CreateAsyncScope();
+            var scope = _services.CreateAsyncScope();
 
-            var messageType = _runtime.GetMessageType(envelope.MessageType);
-            context.Initialize(scope.ServiceProvider, endpoint, _runtime, messageType, cancellationToken);
+            try
+            {
+                var messageType = _runtime.GetMessageType(envelope.MessageType);
+                context.Initialize(
+                    scope.ServiceProvider,
+                    endpoint,
+                    _runtime,
+                    messageType,
+                    cancellationToken);
 
-            context.Envelope = envelope;
+                context.Envelope = envelope;
 
-            await endpoint.DispatchInternalAsync(context);
+                await endpoint.DispatchInternalAsync(context).ConfigureAwait(false);
+            }
+            finally
+            {
+                await scope.DisposeAsync().ConfigureAwait(false);
+            }
         }
         catch (Exception ex)
         {
@@ -385,15 +434,16 @@ public sealed class ScheduledMessageDispatcher
         NpgsqlTransaction transaction,
         CancellationToken cancellationToken)
     {
-        await using var command = connection.CreateCommand();
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
         command.CommandText = _options.Queries.DeleteMessage;
         command.Connection = connection;
         command.Transaction = transaction;
         command.Parameters.AddWithValue("@id", eventId);
 
-        await command.PrepareAsync(cancellationToken);
+        await command.PrepareAsync(cancellationToken).ConfigureAwait(false);
 
-        await command.ExecuteNonQueryAsync(cancellationToken);
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private async Task UpdateLastErrorAsync(
@@ -410,16 +460,17 @@ public sealed class ScheduledMessageDispatcher
                 exceptionType = exception.GetType().FullName
             });
 
-        await using var command = connection.CreateCommand();
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
         command.CommandText = _options.Queries.UpdateLastError;
         command.Connection = connection;
         command.Transaction = transaction;
         command.Parameters.AddWithValue("@id", id);
         command.Parameters.AddWithValue("@last_error", NpgsqlDbType.Jsonb, errorJson);
 
-        await command.PrepareAsync(cancellationToken);
+        await command.PrepareAsync(cancellationToken).ConfigureAwait(false);
 
-        await command.ExecuteNonQueryAsync(cancellationToken);
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 }
 

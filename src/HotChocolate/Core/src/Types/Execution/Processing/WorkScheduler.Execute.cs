@@ -16,7 +16,7 @@ internal sealed partial class WorkScheduler : IObserver<BatchDispatchEventArgs>
 
         try
         {
-            await ExecuteInternalAsync(_buffer);
+            await ExecuteInternalAsync(_buffer).ConfigureAwait(false);
         }
         finally
         {

@@ -15,10 +15,9 @@ internal static class DefaultSchemaFetcher
         ArgumentNullException.ThrowIfNull(endpoint);
 
         using var request = new HttpRequestMessage(HttpMethod.Get, endpoint);
-        using var response = await client.SendAsync(
-            request,
-            HttpCompletionOption.ResponseHeadersRead,
-            cancellationToken);
+        using var response = await client
+            .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+            .ConfigureAwait(false);
 
         if (!response.IsSuccessStatusCode)
         {
@@ -31,10 +30,9 @@ internal static class DefaultSchemaFetcher
                 response.StatusCode);
         }
 
-        var sourceText = await SchemaHttpResponseReader.ReadAsStringAsync(
-            response.Content,
-            sourceSchemaName,
-            cancellationToken);
+        var sourceText = await SchemaHttpResponseReader
+            .ReadAsStringAsync(response.Content, sourceSchemaName, cancellationToken)
+            .ConfigureAwait(false);
 
         if (string.IsNullOrWhiteSpace(sourceText))
         {

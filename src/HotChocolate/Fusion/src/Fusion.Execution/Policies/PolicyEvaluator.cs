@@ -165,7 +165,9 @@ internal sealed class PolicyEvaluator
 
                 try
                 {
-                    await group.Policy.EvaluateAsync(policyContext, cancellationToken);
+                    await group.Policy
+                        .EvaluateAsync(policyContext, cancellationToken)
+                        .ConfigureAwait(false);
                 }
                 catch (PolicyNotResolvedException ex)
                 {
@@ -236,7 +238,7 @@ internal sealed class PolicyEvaluator
 
         try
         {
-            await scope.CommitAsync(context.RequestAborted);
+            await scope.CommitAsync(context.RequestAborted).ConfigureAwait(false);
         }
         catch (Exception commitFailure)
         {

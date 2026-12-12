@@ -22,7 +22,7 @@ public sealed class BatchMessageRecorder
     {
         for (var i = 0; i < expectedCount; i++)
         {
-            if (!await _semaphore.WaitAsync(timeout))
+            if (!await _semaphore.WaitAsync(timeout).ConfigureAwait(false))
             {
                 return false;
             }

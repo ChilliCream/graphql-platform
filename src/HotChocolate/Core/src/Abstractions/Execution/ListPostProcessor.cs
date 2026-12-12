@@ -17,21 +17,27 @@ public sealed class ListPostProcessor<T> : IResolverResultPostProcessor
         switch (result)
         {
             case IAsyncEnumerable<T> asyncEnumerable:
-                return await Executable.From(asyncEnumerable).ToListAsync(cancellationToken);
+                return await Executable
+                    .From(asyncEnumerable)
+                    .ToListAsync(cancellationToken)
+                    .ConfigureAwait(false);
 
             case IQueryable<T> queryable:
-                return await Executable.From(queryable).ToListAsync(cancellationToken);
+                return await Executable
+                    .From(queryable)
+                    .ToListAsync(cancellationToken)
+                    .ConfigureAwait(false);
 
             case IExecutable<T> executable:
                 try
                 {
-                    return await executable.ToListAsync(cancellationToken);
+                    return await executable.ToListAsync(cancellationToken).ConfigureAwait(false);
                 }
                 finally
                 {
                     if (result is IAsyncDisposable asyncDisposable)
                     {
-                        await asyncDisposable.DisposeAsync();
+                        await asyncDisposable.DisposeAsync().ConfigureAwait(false);
                     }
                     else if (result is IDisposable disposable)
                     {
@@ -42,13 +48,13 @@ public sealed class ListPostProcessor<T> : IResolverResultPostProcessor
             case IExecutable executable:
                 try
                 {
-                    return await executable.ToListAsync(cancellationToken);
+                    return await executable.ToListAsync(cancellationToken).ConfigureAwait(false);
                 }
                 finally
                 {
                     if (result is IAsyncDisposable asyncDisposable)
                     {
-                        await asyncDisposable.DisposeAsync();
+                        await asyncDisposable.DisposeAsync().ConfigureAwait(false);
                     }
                     else if (result is IDisposable disposable)
                     {
@@ -105,7 +111,9 @@ public sealed class ListPostProcessor<T> : IResolverResultPostProcessor
     {
         try
         {
-            await foreach (var item in executable.ToAsyncEnumerable(cancellationToken))
+            await foreach (var item in executable
+                .ToAsyncEnumerable(cancellationToken)
+                .ConfigureAwait(false))
             {
                 yield return item;
             }
@@ -115,7 +123,7 @@ public sealed class ListPostProcessor<T> : IResolverResultPostProcessor
             switch (result)
             {
                 case IAsyncDisposable asyncDisposable:
-                    await asyncDisposable.DisposeAsync();
+                    await asyncDisposable.DisposeAsync().ConfigureAwait(false);
                     break;
 
                 case IDisposable disposable:

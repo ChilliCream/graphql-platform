@@ -61,7 +61,7 @@ internal sealed class SessionPool(ISocketClientFactory socketClientFactory) : IS
         {
             foreach (var connection in _sessions.Values)
             {
-                await connection.Session.DisposeAsync();
+                await connection.Session.DisposeAsync().ConfigureAwait(false);
             }
 
             _sessions.Clear();
@@ -121,7 +121,7 @@ internal sealed class SessionPool(ISocketClientFactory socketClientFactory) : IS
         }
         finally
         {
-            await session.DisposeAsync();
+            await session.DisposeAsync().ConfigureAwait(false);
         }
     }
 
@@ -178,7 +178,7 @@ internal sealed class SessionPool(ISocketClientFactory socketClientFactory) : IS
 
         public async ValueTask DisposeAsync()
         {
-            await pool.ReturnAsync(session);
+            await pool.ReturnAsync(session).ConfigureAwait(false);
         }
     }
 }

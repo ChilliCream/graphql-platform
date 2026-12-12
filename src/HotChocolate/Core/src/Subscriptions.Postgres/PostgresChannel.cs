@@ -33,8 +33,8 @@ internal sealed class PostgresChannel : IAsyncDisposable
     {
         if (!_initialized)
         {
-            await _connection.Initialize(cancellationToken);
-            await _writer.Initialize(cancellationToken);
+            await _connection.Initialize(cancellationToken).ConfigureAwait(false);
+            await _writer.Initialize(cancellationToken).ConfigureAwait(false);
             _initialized = true;
         }
     }
@@ -60,15 +60,15 @@ internal sealed class PostgresChannel : IAsyncDisposable
         PostgresMessageEnvelope message,
         CancellationToken cancellationToken)
     {
-        await EnsureInitialized(cancellationToken);
+        await EnsureInitialized(cancellationToken).ConfigureAwait(false);
 
-        await _writer.SendAsync(message, cancellationToken);
+        await _writer.SendAsync(message, cancellationToken).ConfigureAwait(false);
     }
 
     public async ValueTask DisposeAsync()
     {
-        await _writer.DisposeAsync();
-        await _connection.DisposeAsync();
+        await _writer.DisposeAsync().ConfigureAwait(false);
+        await _connection.DisposeAsync().ConfigureAwait(false);
     }
 
     private async ValueTask OnConnect(CancellationToken cancellationToken = default)
@@ -77,7 +77,7 @@ internal sealed class PostgresChannel : IAsyncDisposable
             throw new InvalidOperationException("Connection was not yet initialized.");
 
         _subscription = new ChannelSubscription(_channelName, connection, OnNotification);
-        await _subscription.ConnectAsync(cancellationToken);
+        await _subscription.ConnectAsync(cancellationToken).ConfigureAwait(false);
 
         _waitOnNotificationTask = new ContinuousTask(connection.WaitAsync, TimeProvider.System);
 
@@ -90,12 +90,12 @@ internal sealed class PostgresChannel : IAsyncDisposable
         // command
         if (_waitOnNotificationTask is not null)
         {
-            await _waitOnNotificationTask.DisposeAsync();
+            await _waitOnNotificationTask.DisposeAsync().ConfigureAwait(false);
         }
 
         if (_subscription is not null)
         {
-            await _subscription.DisposeAsync();
+            await _subscription.DisposeAsync().ConfigureAwait(false);
         }
 
         _diagnosticEvents.ProviderInfo(PostgresChannel_Disconnected);
@@ -162,9 +162,10 @@ internal sealed class PostgresChannel : IAsyncDisposable
         {
             _connection.Notification += _handler;
 
-            await using var command = _connection.CreateCommand();
+            var command = _connection.CreateCommand();
+            await using var commandDisposal = command.ConfigureAwait(false);
             command.CommandText = $"""LISTEN "{_channelName}" """;
-            await command.ExecuteNonQueryAsync(cancellationToken);
+            await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
         public async ValueTask DisposeAsync()
@@ -173,9 +174,10 @@ internal sealed class PostgresChannel : IAsyncDisposable
             {
                 _connection.Notification -= _handler;
 
-                await using var command = _connection.CreateCommand();
+                var command = _connection.CreateCommand();
+                await using var commandDisposal = command.ConfigureAwait(false);
                 command.CommandText = $"""UNLISTEN "{_channelName}" """;
-                await command.ExecuteNonQueryAsync();
+                await command.ExecuteNonQueryAsync().ConfigureAwait(false);
             }
             catch
             {

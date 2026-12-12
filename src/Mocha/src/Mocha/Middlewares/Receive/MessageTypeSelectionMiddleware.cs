@@ -44,7 +44,7 @@ internal sealed class MessageTypeSelectionMiddleware(IMessageTypeRegistry regist
             }
         }
 
-        await next(context);
+        await next(context).ConfigureAwait(false);
     }
 
     public static ReceiveMiddlewareConfiguration Create()
