@@ -1,11 +1,9 @@
-using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Mocha.EntityFrameworkCore.Postgres.Tests.Helpers;
-using Mocha.Middlewares;
 using Mocha.Outbox;
-using Mocha.Transport.InMemory;
 using Npgsql;
+using static Mocha.EntityFrameworkCore.Postgres.Tests.Helpers.SequencedOutbox;
 
 namespace Mocha.EntityFrameworkCore.Postgres.Tests;
 
@@ -493,72 +491,6 @@ public sealed class PostgresOutboxTransactionOrderTests(PostgresFixture fixture)
         while (Interlocked.CompareExchange(ref location, value, current) != current);
     }
 
-    /// <summary>
-    /// Inserts <paramref name="count"/> due rows that share <paramref name="transactionId"/> and returns their
-    /// identifiers in insert order. The message id of each row is <c>{transaction}:{index}</c>.
-    /// </summary>
-    private static async Task<List<Guid>> InsertTransactionAsync(
-        string connectionString,
-        IServiceProvider provider,
-        Guid? transactionId,
-        int transaction,
-        int count)
-    {
-        var ids = new List<Guid>(count);
-
-        for (var index = 0; index < count; index++)
-        {
-            ids.Add(
-                await MessageRows.InsertOutboxAsync(
-                    connectionString,
-                    CreateEnvelope(provider, $"{transaction}:{index}"),
-                    transactionId,
-                    0,
-                    TimeSpan.Zero,
-                    TestToken));
-        }
-
-        return ids;
-    }
-
-    private static MessageEnvelope CreateEnvelope(IServiceProvider provider, string messageId)
-    {
-        var runtime = provider.GetRequiredService<IMessagingRuntime>();
-        var type = runtime.GetMessageType(typeof(SequencedEvent));
-        return new MessageEnvelope
-        {
-            MessageId = messageId,
-            MessageType = type.Identity,
-            ContentType = MessageContentType.Json.Value,
-            DestinationAddress = runtime.GetPublishEndpoint(type).Address.ToString(),
-            Body = JsonSerializer.SerializeToUtf8Bytes(new SequencedEvent(messageId))
-        };
-    }
-
-    private static async Task<ServiceProvider> CreateProviderAsync(
-        string connectionString,
-        ScriptedDispatch dispatch,
-        Action<PostgresOutboxOptions> configure)
-    {
-        var services = new ServiceCollection();
-        services.AddDbContext<TestDbContext>(o => o.UseTestNpgsql(connectionString));
-        var builder = services.AddMessageBus();
-        builder.AddEntityFramework<TestDbContext>(ef => ef.UsePostgresOutbox(configure));
-        builder.AddInMemory(t =>
-        {
-            t.DeclareQueue("sequenced");
-            t.DispatchEndpoint("sequenced").ToQueue("sequenced").Publish<SequencedEvent>();
-        });
-
-        var provider = services.BuildServiceProvider();
-        var runtime = (MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>();
-        await runtime.StartAsync(TestToken);
-        dispatch.InterceptPublishEndpoint<SequencedEvent>(runtime);
-        await using var scope = provider.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<TestDbContext>().Database.EnsureCreatedAsync(TestToken);
-        return provider;
-    }
-
     private static RunningProcessor StartProcessor(IServiceProvider provider)
     {
         var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
@@ -567,8 +499,6 @@ public sealed class PostgresOutboxTransactionOrderTests(PostgresFixture fixture)
             .ProcessAsync(cancellation.Token);
         return new RunningProcessor(processing, cancellation);
     }
-
-    public sealed record SequencedEvent(string Name);
 
     /// <summary>
     /// Records the message of the first log entry for a worker that could not open a connection.
