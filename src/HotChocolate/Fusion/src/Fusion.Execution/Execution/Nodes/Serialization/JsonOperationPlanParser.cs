@@ -20,9 +20,11 @@ namespace HotChocolate.Fusion.Execution.Nodes.Serialization;
 /// object, including the original GraphQL operation, every execution node, the
 /// dependency graph that connects them, and the policy plan.
 /// </summary>
-#pragma warning disable RCS1043 // The Nitro build can supply the other part.
+#if NITRO
 public sealed partial class JsonOperationPlanParser : OperationPlanParser
-#pragma warning restore RCS1043
+#else
+public sealed class JsonOperationPlanParser : OperationPlanParser
+#endif
 {
     private readonly OperationCompiler _operationCompiler;
     private readonly IPolicyResolver _policyResolver;

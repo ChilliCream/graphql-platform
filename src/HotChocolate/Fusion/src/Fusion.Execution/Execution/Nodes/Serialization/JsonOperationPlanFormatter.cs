@@ -24,9 +24,11 @@ namespace HotChocolate.Fusion.Execution.Nodes.Serialization;
 /// Optional <see cref="JsonWriterOptions"/> to control JSON formatting.
 /// Defaults to compact (non-indented) output with relaxed encoding.
 /// </param>
-#pragma warning disable RCS1043 // The Nitro build can supply the other part.
+#if NITRO
 public sealed partial class JsonOperationPlanFormatter(JsonWriterOptions? options = null) : OperationPlanFormatter
-#pragma warning restore RCS1043
+#else
+public sealed class JsonOperationPlanFormatter(JsonWriterOptions? options = null) : OperationPlanFormatter
+#endif
 {
     /// <summary>
     /// The version of the operation plan JSON format written by this formatter.

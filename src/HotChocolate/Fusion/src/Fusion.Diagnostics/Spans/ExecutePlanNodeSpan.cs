@@ -8,14 +8,16 @@ using static HotChocolate.Diagnostics.SemanticConventions;
 
 namespace HotChocolate.Diagnostics;
 
-#pragma warning disable RCS1043 // The Nitro build can supply the other part.
+#if NITRO
 internal sealed partial class ExecutePlanNodeSpan(
+#else
+internal sealed class ExecutePlanNodeSpan(
+#endif
     Activity activity,
     OperationPlanContext context,
     ExecutionNode node,
     string? schemaName,
     FusionActivityEnricher enricher) : SpanBase(activity)
-#pragma warning restore RCS1043
 {
     internal static FrozenDictionary<ExecutionNodeType, string> KindValues { get; } = CreateKindValues();
 
