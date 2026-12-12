@@ -40,23 +40,29 @@ internal sealed class RabbitMQTopic<TMessage> : DefaultTopic<TMessage>
             ? string.Empty // use server-generated name
             : _rabbitMqSubscriptionOptions.QueuePrefix + Guid.NewGuid();
 
-        await channel.ExchangeDeclareAsync(
-            exchange: Name,
-            type: ExchangeType.Fanout,
-            durable: true,
-            autoDelete: false,
-            cancellationToken: cancellationToken);
-        await channel.QueueDeclareAsync(
-            queue: queueName,
-            durable: true,
-            exclusive: true,
-            autoDelete: true,
-            cancellationToken: cancellationToken);
-        await channel.QueueBindAsync(
-            queue: queueName,
-            exchange: Name,
-            routingKey: string.Empty,
-            cancellationToken: cancellationToken);
+        await channel
+            .ExchangeDeclareAsync(
+                exchange: Name,
+                type: ExchangeType.Fanout,
+                durable: true,
+                autoDelete: false,
+                cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        await channel
+            .QueueDeclareAsync(
+                queue: queueName,
+                durable: true,
+                exclusive: true,
+                autoDelete: true,
+                cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        await channel
+            .QueueBindAsync(
+                queue: queueName,
+                exchange: Name,
+                routingKey: string.Empty,
+                cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
 
         var consumer = new AsyncEventingBasicConsumer(channel);
         consumer.ReceivedAsync += async (_, args) =>
@@ -68,25 +74,34 @@ internal sealed class RabbitMQTopic<TMessage> : DefaultTopic<TMessage>
             }
             finally
             {
-                await channel.BasicAckAsync(deliveryTag: args.DeliveryTag, multiple: false, cancellationToken: cancellationToken);
+                await channel
+                    .BasicAckAsync(
+                        deliveryTag: args.DeliveryTag,
+                        multiple: false,
+                        cancellationToken: cancellationToken)
+                    .ConfigureAwait(false);
             }
         };
 
-        await channel.BasicConsumeAsync(
-            queueName,
-            autoAck: false,
-            consumerTag: string.Empty,
-            noLocal: false,
-            exclusive: true,
-            arguments: null,
-            consumer,
-            cancellationToken);
+        await channel
+            .BasicConsumeAsync(
+                queueName,
+                autoAck: false,
+                consumerTag: string.Empty,
+                noLocal: false,
+                exclusive: true,
+                arguments: null,
+                consumer,
+                cancellationToken)
+            .ConfigureAwait(false);
 
         DiagnosticEvents.ProviderTopicInfo(Name, RabbitMQTopic_ConnectAsync_SubscribedToRabbitMQ);
 
         return new Subscription(async () =>
         {
-            await channel.BasicCancelAsync(consumer.ConsumerTags.First(), noWait: false, cancellationToken);
+            await channel
+                .BasicCancelAsync(consumer.ConsumerTags.First(), noWait: false, cancellationToken)
+                .ConfigureAwait(false);
             DiagnosticEvents.ProviderTopicInfo(Name, Subscription_UnsubscribedFromRabbitMQ);
         });
     }
@@ -108,7 +123,7 @@ internal sealed class RabbitMQTopic<TMessage> : DefaultTopic<TMessage>
                 return;
             }
 
-            await _unsubscribe();
+            await _unsubscribe().ConfigureAwait(false);
             _disposed = true;
         }
     }

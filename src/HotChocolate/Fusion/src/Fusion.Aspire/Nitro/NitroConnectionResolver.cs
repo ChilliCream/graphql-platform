@@ -80,7 +80,9 @@ internal sealed class NitroConnectionResolver
         }
         else
         {
-            session = await _sessionManager.GetSessionAsync(logger, cancellationToken);
+            session = await _sessionManager
+                .GetSessionAsync(logger, cancellationToken)
+                .ConfigureAwait(false);
             credential = ResolveCredential(session);
         }
 

@@ -43,7 +43,12 @@ public static class PagingQueryableExtensions
         this IQueryable<T> source,
         PagingArguments arguments,
         CancellationToken cancellationToken = default)
-        => await source.ToPageAsync(arguments, includeTotalCount: arguments.IncludeTotalCount, cancellationToken);
+        => await source
+            .ToPageAsync(
+                arguments,
+                includeTotalCount: arguments.IncludeTotalCount,
+                cancellationToken)
+            .ConfigureAwait(false);
 
     /// <summary>
     /// Executes a query with paging and returns the selected page.
@@ -512,7 +517,8 @@ public static class PagingQueryableExtensions
         Dictionary<TKey, int>? counts = null;
         if (includeTotalCount)
         {
-            counts = await GetBatchCountsAsync(source, keySelector, cancellationToken);
+            counts = await GetBatchCountsAsync(source, keySelector, cancellationToken)
+                .ConfigureAwait(false);
         }
 
         var forward = arguments.Last is null;
@@ -633,7 +639,9 @@ public static class PagingQueryableExtensions
 
         TryGetQueryInterceptor()?.OnBeforeExecute(query);
 
-        return await query.ToDictionaryAsync(t => t.Key, t => t.Count, cancellationToken);
+        return await query
+            .ToDictionaryAsync(t => t.Key, t => t.Count, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private static Expression<Func<IGrouping<TKey, TElement>, CountResult<TKey>>> GetOrCreateCountSelector<TElement, TKey>()

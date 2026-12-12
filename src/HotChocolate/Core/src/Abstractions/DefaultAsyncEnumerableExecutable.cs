@@ -8,19 +8,23 @@ internal sealed class DefaultAsyncEnumerableExecutable<T>(IAsyncEnumerable<T> so
 
     public override async ValueTask<T?> FirstOrDefaultAsync(CancellationToken cancellationToken = default)
     {
-        await using var enumerator = source.GetAsyncEnumerator(cancellationToken);
-        return await enumerator.MoveNextAsync() ? enumerator.Current : default;
+        var enumerator = source.GetAsyncEnumerator(cancellationToken);
+        await using var enumeratorDisposal = enumerator.ConfigureAwait(false);
+        return await enumerator.MoveNextAsync().ConfigureAwait(false)
+            ? enumerator.Current
+            : default;
     }
 
     public override async ValueTask<T?> SingleOrDefaultAsync(CancellationToken cancellationToken = default)
     {
-        await using var enumerator = source.GetAsyncEnumerator(cancellationToken);
+        var enumerator = source.GetAsyncEnumerator(cancellationToken);
+        await using var enumeratorDisposal = enumerator.ConfigureAwait(false);
 
-        if (await enumerator.MoveNextAsync())
+        if (await enumerator.MoveNextAsync().ConfigureAwait(false))
         {
             var result = enumerator.Current;
 
-            if (await enumerator.MoveNextAsync())
+            if (await enumerator.MoveNextAsync().ConfigureAwait(false))
             {
                 throw new InvalidOperationException("Sequence contains more than one element.");
             }

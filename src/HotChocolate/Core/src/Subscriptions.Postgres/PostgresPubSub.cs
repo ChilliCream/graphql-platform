@@ -37,7 +37,7 @@ internal sealed class PostgresPubSub : DefaultPubSub
         var envelope = PostgresMessageEnvelope
             .Create(formattedTopic, serialized, _maxMessagePayloadSize);
 
-        await _channel.SendAsync(envelope, cancellationToken);
+        await _channel.SendAsync(envelope, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -46,7 +46,9 @@ internal sealed class PostgresPubSub : DefaultPubSub
         var envelope = PostgresMessageEnvelope
             .Create(formattedTopic, _serializer.CompleteMessage, _maxMessagePayloadSize);
 
-        await _channel.SendAsync(envelope, cancellationToken: CancellationToken.None);
+        await _channel
+            .SendAsync(envelope, cancellationToken: CancellationToken.None)
+            .ConfigureAwait(false);
     }
 
     /// <inheritdoc />

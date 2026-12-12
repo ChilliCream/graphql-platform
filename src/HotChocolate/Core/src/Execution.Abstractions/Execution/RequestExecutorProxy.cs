@@ -233,7 +233,7 @@ public class RequestExecutorProxy : IRequestExecutor, IDisposable
             IRequestExecutor newExecutor;
             IRequestExecutor oldExecutor;
 
-            await _semaphore.WaitAsync(ct);
+            await _semaphore.WaitAsync(ct).ConfigureAwait(false);
 
             try
             {

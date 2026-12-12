@@ -49,7 +49,9 @@ internal sealed class DbContextSagaStore(DbContext context) : ISagaStore, IDispo
     {
         if (context.Database.CurrentTransaction is not { })
         {
-            var currentTransaction = await context.Database.BeginTransactionAsync(cancellationToken);
+            var currentTransaction = await context.Database
+                .BeginTransactionAsync(cancellationToken)
+                .ConfigureAwait(false);
 
             return new EfCoreSagaTransaction(currentTransaction);
         }
@@ -67,9 +69,11 @@ internal sealed class DbContextSagaStore(DbContext context) : ISagaStore, IDispo
     public async Task SaveAsync<T>(Saga saga, T state, CancellationToken cancellationToken) where T : SagaStateBase
     {
         var set = context.Set<SagaState>();
-        var sagaState = await set.AsTracking()
+        var sagaState = await set
+            .AsTracking()
             .Where(x => x.SagaName == saga.Name && x.Id == state.Id)
-            .FirstOrDefaultAsync(cancellationToken);
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
 
         var document = ToJsonDocument(saga, state);
         _documents.Add(document);
@@ -98,7 +102,7 @@ internal sealed class DbContextSagaStore(DbContext context) : ISagaStore, IDispo
             previous.Dispose();
         }
 
-        await context.SaveChangesAsync(cancellationToken);
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -111,15 +115,19 @@ internal sealed class DbContextSagaStore(DbContext context) : ISagaStore, IDispo
     {
         var set = context.Set<SagaState>();
 
-        var sagaState = await set.AsTracking()
-            .FirstOrDefaultAsync(x => x.SagaName == saga.Name && x.Id == id, cancellationToken: cancellationToken);
+        var sagaState = await set
+            .AsTracking()
+            .FirstOrDefaultAsync(
+                x => x.SagaName == saga.Name && x.Id == id,
+                cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
 
         if (sagaState is not null)
         {
             set.Remove(sagaState);
         }
 
-        await context.SaveChangesAsync(cancellationToken);
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -139,7 +147,8 @@ internal sealed class DbContextSagaStore(DbContext context) : ISagaStore, IDispo
             .Set<SagaState>()
             .AsTracking()
             .Where(x => x.SagaName == saga.Name && x.Id == id)
-            .FirstOrDefaultAsync(cancellationToken: cancellationToken);
+            .FirstOrDefaultAsync(cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
 
         if (sageState?.State is not { } document)
         {

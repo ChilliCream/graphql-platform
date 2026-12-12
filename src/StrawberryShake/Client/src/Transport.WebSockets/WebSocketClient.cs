@@ -144,7 +144,7 @@ public sealed class WebSocketClient : IWebSocketClient
                 cancellationToken)
                 .ConfigureAwait(false);
 
-            await DisposeAsync();
+            await DisposeAsync().ConfigureAwait(false);
         }
         catch
         {
@@ -164,11 +164,9 @@ public sealed class WebSocketClient : IWebSocketClient
 
         if (MemoryMarshal.TryGetArray(message, out var buffer))
         {
-            await _socket.SendAsync(
-                buffer,
-                WebSocketMessageType.Text,
-                true,
-                cancellationToken);
+            await _socket
+                .SendAsync(buffer, WebSocketMessageType.Text, endOfMessage: true, cancellationToken)
+                .ConfigureAwait(false);
         }
     }
 

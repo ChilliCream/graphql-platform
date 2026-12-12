@@ -23,5 +23,5 @@ internal sealed class MongoOffsetPagination<TEntity>
     protected override async ValueTask<IReadOnlyList<TEntity>> ExecuteAsync(
         IMongoPagingContainer<TEntity> query,
         CancellationToken cancellationToken)
-        => await query.ToListAsync(cancellationToken);
+        => await query.ToListAsync(cancellationToken).ConfigureAwait(false);
 }

@@ -57,13 +57,13 @@ internal sealed class InMemoryScheduledMessageWorker(
 
         if (task is not null)
         {
-            await task.DisposeAsync();
+            await task.DisposeAsync().ConfigureAwait(false);
         }
     }
 
     public async ValueTask DisposeAsync()
     {
-        await StopAsync(CancellationToken.None);
+        await StopAsync(CancellationToken.None).ConfigureAwait(false);
     }
 
     private async Task ProcessAsync(CancellationToken cancellationToken)
@@ -76,14 +76,16 @@ internal sealed class InMemoryScheduledMessageWorker(
 
                 if (store.TryTakeDue(now, out var entry))
                 {
-                    await DispatchAsync(entry, cancellationToken);
+                    await DispatchAsync(entry, cancellationToken).ConfigureAwait(false);
 
                     continue;
                 }
 
                 var wakeTime = store.NextDueTime() ?? DateTimeOffset.MaxValue;
 
-                await store.Signal.WaitUntilAsync(wakeTime, cancellationToken);
+                await store.Signal
+                    .WaitUntilAsync(wakeTime, cancellationToken)
+                    .ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -129,13 +131,25 @@ internal sealed class InMemoryScheduledMessageWorker(
         var context = _contextPool.Get();
         try
         {
-            await using var scope = services.CreateAsyncScope();
+            var scope = services.CreateAsyncScope();
 
-            var messageType = runtime.GetMessageType(envelope.MessageType);
-            context.Initialize(scope.ServiceProvider, endpoint, runtime, messageType, cancellationToken);
-            context.Envelope = envelope;
+            try
+            {
+                var messageType = runtime.GetMessageType(envelope.MessageType);
+                context.Initialize(
+                    scope.ServiceProvider,
+                    endpoint,
+                    runtime,
+                    messageType,
+                    cancellationToken);
+                context.Envelope = envelope;
 
-            await endpoint.DispatchInternalAsync(context);
+                await endpoint.DispatchInternalAsync(context).ConfigureAwait(false);
+            }
+            finally
+            {
+                await scope.DisposeAsync().ConfigureAwait(false);
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

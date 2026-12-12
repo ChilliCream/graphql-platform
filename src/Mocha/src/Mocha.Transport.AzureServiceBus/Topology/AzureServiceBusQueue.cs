@@ -190,7 +190,7 @@ public sealed class AzureServiceBusQueue
 
         try
         {
-            await clientManager.CreateQueueAsync(options, cancellationToken);
+            await clientManager.CreateQueueAsync(options, cancellationToken).ConfigureAwait(false);
         }
         catch (ServiceBusException ex) when (ex.Reason == ServiceBusFailureReason.MessagingEntityAlreadyExists)
         {
@@ -207,7 +207,7 @@ public sealed class AzureServiceBusQueue
     {
         try
         {
-            await clientManager.DeleteQueueAsync(Name, cancellationToken);
+            await clientManager.DeleteQueueAsync(Name, cancellationToken).ConfigureAwait(false);
         }
         catch (ServiceBusException ex) when (ex.Reason == ServiceBusFailureReason.MessagingEntityNotFound)
         {

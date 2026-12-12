@@ -54,7 +54,7 @@ internal sealed class EfCoreScheduledMessageStore(
             throw new InvalidOperationException("Scheduled time is not set on the envelope.");
         }
 
-        await _semaphore.WaitAsync(cancellationToken);
+        await _semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
 
         try
         {
@@ -64,18 +64,20 @@ internal sealed class EfCoreScheduledMessageStore(
 
             if (connection.State != ConnectionState.Open)
             {
-                await connection.OpenAsync(cancellationToken);
+                await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
             }
 
             var transaction = originalDbContext.Database.CurrentTransaction?.GetDbTransaction() as NpgsqlTransaction;
 
-            await using var writer = new Utf8JsonWriter(_arrayWriter);
+            var writer = new Utf8JsonWriter(_arrayWriter);
+            await using var writerDisposal = writer.ConfigureAwait(false);
             writer.WriteEnvelope(envelope);
             writer.Flush(); // we know it's not async
 
             // Execute the INSERT command
             var id = NewVersion();
-            await using var command = connection.CreateCommand();
+            var command = connection.CreateCommand();
+            await using var commandDisposal = command.ConfigureAwait(false);
             command.CommandText = insertSql;
             if (transaction is not null)
             {
@@ -85,9 +87,9 @@ internal sealed class EfCoreScheduledMessageStore(
             command.Parameters.Add(
                 new NpgsqlParameter("@envelope", NpgsqlDbType.Json) { Value = _arrayWriter.WrittenMemory });
             command.Parameters.AddWithValue("@scheduled_time", scheduledTime.UtcDateTime);
-            await command.PrepareAsync(cancellationToken);
+            await command.PrepareAsync(cancellationToken).ConfigureAwait(false);
 
-            await command.ExecuteNonQueryAsync(cancellationToken);
+            await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
 
             if (transaction is null)
             {
@@ -120,7 +122,7 @@ internal sealed class EfCoreScheduledMessageStore(
             return false;
         }
 
-        await _semaphore.WaitAsync(cancellationToken);
+        await _semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
 
         try
         {
@@ -128,21 +130,22 @@ internal sealed class EfCoreScheduledMessageStore(
 
             if (connection.State != ConnectionState.Open)
             {
-                await connection.OpenAsync(cancellationToken);
+                await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
             }
 
             var transaction = originalDbContext.Database.CurrentTransaction?.GetDbTransaction() as NpgsqlTransaction;
 
-            await using var command = connection.CreateCommand();
+            var command = connection.CreateCommand();
+            await using var commandDisposal = command.ConfigureAwait(false);
             command.CommandText = cancelSql;
             if (transaction is not null)
             {
                 command.Transaction = transaction;
             }
             command.Parameters.AddWithValue("@id", id);
-            await command.PrepareAsync(cancellationToken);
+            await command.PrepareAsync(cancellationToken).ConfigureAwait(false);
 
-            var result = await command.ExecuteScalarAsync(cancellationToken);
+            var result = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
             return result is not null and not DBNull;
         }
         finally

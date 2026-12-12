@@ -312,12 +312,13 @@ public class DefaultHttpResponseFormatter : IHttpResponseFormatter
         try
         {
             await FormatInternalAsync(
-                response,
-                resultToWrite,
-                statusCode,
-                format,
-                selectedAcceptMediaType,
-                cancellationToken);
+                    response,
+                    resultToWrite,
+                    statusCode,
+                    format,
+                    selectedAcceptMediaType,
+                    cancellationToken)
+                .ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -327,7 +328,7 @@ public class DefaultHttpResponseFormatter : IHttpResponseFormatter
         {
             if (notAcceptable is not null)
             {
-                await notAcceptable.DisposeAsync();
+                await notAcceptable.DisposeAsync().ConfigureAwait(false);
             }
         }
     }
@@ -428,19 +429,22 @@ public class DefaultHttpResponseFormatter : IHttpResponseFormatter
                 if (format.Kind is ResponseContentType.GraphQLResponse or ResponseContentType.Json)
                 {
                     await FormatWithContentLengthAsync(
-                        response,
-                        operationResult,
-                        format,
-                        formatFlags,
-                        cancellationToken);
+                            response,
+                            operationResult,
+                            format,
+                            formatFlags,
+                            cancellationToken)
+                        .ConfigureAwait(false);
                     break;
                 }
 
-                await format.Formatter.FormatAsync(
-                    result,
-                    response.BodyWriter,
-                    formatFlags,
-                    cancellationToken: cancellationToken);
+                await format.Formatter
+                    .FormatAsync(
+                        result,
+                        response.BodyWriter,
+                        formatFlags,
+                        cancellationToken: cancellationToken)
+                    .ConfigureAwait(false);
                 break;
             }
 
@@ -456,23 +460,26 @@ public class DefaultHttpResponseFormatter : IHttpResponseFormatter
                 if (format.Formatter is JsonLinesResultFormatter jsonLinesFormatter)
                 {
                     await SendBatchAsync(
-                        response,
-                        jsonLinesFormatter.FormatBatchAsync(
-                            resultBatch,
-                            response.BodyWriter,
-                            formatFlags,
-                            cancellationToken),
-                        cancellationToken);
+                            response,
+                            jsonLinesFormatter.FormatBatchAsync(
+                                resultBatch,
+                                response.BodyWriter,
+                                formatFlags,
+                                cancellationToken),
+                            cancellationToken)
+                        .ConfigureAwait(false);
                     break;
                 }
 
-                await response.Body.FlushAsync(cancellationToken);
+                await response.Body.FlushAsync(cancellationToken).ConfigureAwait(false);
 
-                await format.Formatter.FormatAsync(
-                    result,
-                    response.BodyWriter,
-                    formatFlags,
-                    cancellationToken: cancellationToken);
+                await format.Formatter
+                    .FormatAsync(
+                        result,
+                        response.BodyWriter,
+                        formatFlags,
+                        cancellationToken: cancellationToken)
+                    .ConfigureAwait(false);
                 break;
             }
 
@@ -489,23 +496,26 @@ public class DefaultHttpResponseFormatter : IHttpResponseFormatter
                     && format.Formatter is JsonLinesResultFormatter jsonLinesFormatter)
                 {
                     await SendBatchAsync(
-                        response,
-                        jsonLinesFormatter.FormatBatchAsync(
-                            responseStream,
-                            response.BodyWriter,
-                            formatFlags,
-                            cancellationToken),
-                        cancellationToken);
+                            response,
+                            jsonLinesFormatter.FormatBatchAsync(
+                                responseStream,
+                                response.BodyWriter,
+                                formatFlags,
+                                cancellationToken),
+                            cancellationToken)
+                        .ConfigureAwait(false);
                     break;
                 }
 
-                await response.Body.FlushAsync(cancellationToken);
+                await response.Body.FlushAsync(cancellationToken).ConfigureAwait(false);
 
-                await format.Formatter.FormatAsync(
-                    result,
-                    response.BodyWriter,
-                    formatFlags,
-                    cancellationToken: cancellationToken);
+                await format.Formatter
+                    .FormatAsync(
+                        result,
+                        response.BodyWriter,
+                        formatFlags,
+                        cancellationToken: cancellationToken)
+                    .ConfigureAwait(false);
                 break;
             }
 
@@ -541,11 +551,13 @@ public class DefaultHttpResponseFormatter : IHttpResponseFormatter
                 }
                 else
                 {
-                    await format.Formatter.FormatAsync(
-                        result,
-                        buffer,
-                        formatFlags,
-                        cancellationToken: cancellationToken);
+                    await format.Formatter
+                        .FormatAsync(
+                            result,
+                            buffer,
+                            formatFlags,
+                            cancellationToken: cancellationToken)
+                        .ConfigureAwait(false);
                 }
             }
             catch (Exception ex)
@@ -557,20 +569,22 @@ public class DefaultHttpResponseFormatter : IHttpResponseFormatter
 
             if (buffer.CompletionException is { } completionException)
             {
-                await response.StartAsync(cancellationToken);
-                await response.BodyWriter.CompleteAsync(completionException);
+                await response.StartAsync(cancellationToken).ConfigureAwait(false);
+                await response.BodyWriter.CompleteAsync(completionException).ConfigureAwait(false);
                 return;
             }
 
             response.ContentLength = buffer.Length;
 
-            await response.StartAsync(cancellationToken);
+            await response.StartAsync(cancellationToken).ConfigureAwait(false);
 
             var bodyWriter = response.BodyWriter;
 
             while (buffer.CopyTo(bodyWriter))
             {
-                var flushResult = await bodyWriter.FlushAsync(cancellationToken);
+                var flushResult = await bodyWriter
+                    .FlushAsync(cancellationToken)
+                    .ConfigureAwait(false);
 
                 if (flushResult.IsCompleted)
                 {
@@ -578,7 +592,7 @@ public class DefaultHttpResponseFormatter : IHttpResponseFormatter
                 }
             }
 
-            await bodyWriter.FlushAsync(cancellationToken);
+            await bodyWriter.FlushAsync(cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -601,7 +615,7 @@ public class DefaultHttpResponseFormatter : IHttpResponseFormatter
 
         try
         {
-            length = await format;
+            length = await format.ConfigureAwait(false);
         }
         catch (Exception ex)
             when (!response.HasStarted
@@ -621,7 +635,7 @@ public class DefaultHttpResponseFormatter : IHttpResponseFormatter
             response.ContentLength = length;
         }
 
-        await response.BodyWriter.FlushAsync(cancellationToken);
+        await response.BodyWriter.FlushAsync(cancellationToken).ConfigureAwait(false);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -690,7 +704,7 @@ public class DefaultHttpResponseFormatter : IHttpResponseFormatter
         response.Headers.LastModified = output.LastModified;
         response.Headers.CacheControl = "public, max-age=3600, must-revalidate";
         response.Headers.ContentLength = memory.Length;
-        await response.Body.WriteAsync(memory, cancellationToken);
+        await response.Body.WriteAsync(memory, cancellationToken).ConfigureAwait(false);
         return;
 
         CachedSchemaOutput Update(SchemaCacheKey _)
@@ -733,7 +747,7 @@ public class DefaultHttpResponseFormatter : IHttpResponseFormatter
         response.Headers.LastModified = output.LastModified;
         response.Headers.CacheControl = "public, max-age=3600, must-revalidate";
         response.Headers.ContentLength = memory.Length;
-        await response.Body.WriteAsync(memory, cancellationToken);
+        await response.Body.WriteAsync(memory, cancellationToken).ConfigureAwait(false);
         return;
 
         CachedSemanticNonNullSchemaOutput Update(SchemaCacheKey _)

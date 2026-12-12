@@ -8,11 +8,9 @@ internal sealed class EnvironmentsClient(IApiClient apiClient) : IEnvironmentsCl
         int? first,
         CancellationToken cancellationToken)
     {
-        var result = await apiClient.ListEnvironmentCommandQuery.ExecuteAsync(
-            workspaceId,
-            after,
-            first,
-            cancellationToken);
+        var result = await apiClient.ListEnvironmentCommandQuery
+            .ExecuteAsync(workspaceId, after, first, cancellationToken)
+            .ConfigureAwait(false);
 
         var data = OperationResultHelper.EnsureData(result);
         var connection = data.WorkspaceById?.Environments;
@@ -29,10 +27,9 @@ internal sealed class EnvironmentsClient(IApiClient apiClient) : IEnvironmentsCl
         string name,
         CancellationToken cancellationToken)
     {
-        var result = await apiClient.CreateEnvironmentCommandMutation.ExecuteAsync(
-            workspaceId,
-            name,
-            cancellationToken);
+        var result = await apiClient.CreateEnvironmentCommandMutation
+            .ExecuteAsync(workspaceId, name, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).PushWorkspaceChanges;
     }
@@ -41,7 +38,9 @@ internal sealed class EnvironmentsClient(IApiClient apiClient) : IEnvironmentsCl
         string environmentId,
         CancellationToken cancellationToken)
     {
-        var result = await apiClient.ShowEnvironmentCommandQuery.ExecuteAsync(environmentId, cancellationToken);
+        var result = await apiClient.ShowEnvironmentCommandQuery
+            .ExecuteAsync(environmentId, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).Node;
     }

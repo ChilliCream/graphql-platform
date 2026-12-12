@@ -63,7 +63,9 @@ internal sealed class QueryExecutor
         {
             var requestAborted = operationContext.RequestAborted;
 
-            await foreach (var result in coordinator.ReadResultsAsync(requestAborted))
+            await foreach (var result in coordinator
+                .ReadResultsAsync(requestAborted)
+                .ConfigureAwait(false))
             {
                 yield return result;
             }
@@ -182,7 +184,9 @@ internal sealed class QueryExecutor
         {
             var requestAborted = parentContext.RequestAborted;
 
-            await foreach (var result in parentContext.DeferExecutionCoordinator.ReadResultsAsync(requestAborted))
+            await foreach (var result in parentContext.DeferExecutionCoordinator
+                .ReadResultsAsync(requestAborted)
+                .ConfigureAwait(false))
             {
                 yield return result;
             }

@@ -51,7 +51,7 @@ internal sealed class WebSocketSession : ISocketSession
             context.RequestAborted,
             connection.ApplicationStopping);
         var ct = cts.Token;
-        var protocol = await connection.TryAcceptConnection();
+        var protocol = await connection.TryAcceptConnection().ConfigureAwait(false);
 
         if (protocol is not null)
         {
@@ -63,7 +63,9 @@ internal sealed class WebSocketSession : ISocketSession
                 var pingPong = new PingPongJob(session, options);
                 var pipeline = new MessagePipeline(connection, new ProtocolMessageHandler(session));
                 pipeline.OnCompleted(static cts => cts.Cancel(), cts);
-                await Task.WhenAll(pingPong.RunAsync(ct), pipeline.RunAsync(ct));
+                await Task
+                    .WhenAll(pingPong.RunAsync(ct), pipeline.RunAsync(ct))
+                    .ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -75,18 +77,21 @@ internal sealed class WebSocketSession : ISocketSession
             {
                 try
                 {
-                    await executorSession.SocketSessionInterceptor.OnCloseAsync(session,
-                        connection.HttpContext.RequestAborted);
+                    await executorSession.SocketSessionInterceptor
+                        .OnCloseAsync(session, connection.HttpContext.RequestAborted)
+                        .ConfigureAwait(false);
 
                     if (connection.RequiresClose)
                     {
                         // ensure that the connection is closed at the end. This also
                         // covers the case where the client half-closed (CloseReceived)
                         // and the server still needs to send the answering Close frame.
-                        await connection.CloseAsync(
-                            WebSocketSession_SessionEnded,
-                            NormalClosure,
-                            CancellationToken.None);
+                        await connection
+                            .CloseAsync(
+                                WebSocketSession_SessionEnded,
+                                NormalClosure,
+                                CancellationToken.None)
+                            .ConfigureAwait(false);
                     }
                 }
                 catch

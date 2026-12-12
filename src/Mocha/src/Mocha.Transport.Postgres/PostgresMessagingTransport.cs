@@ -128,11 +128,11 @@ public sealed class PostgresMessagingTransport : MessagingTransport
     {
         if (_autoMigrate)
         {
-            await ConnectionManager.EnsureMigratedAsync(cancellationToken);
+            await ConnectionManager.EnsureMigratedAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        await ConsumerManager.RegisterAsync(cancellationToken);
-        await NotificationListener.StartAsync(cancellationToken);
+        await ConsumerManager.RegisterAsync(cancellationToken).ConfigureAwait(false);
+        await NotificationListener.StartAsync(cancellationToken).ConfigureAwait(false);
 
         // Provision topology resources
         var autoProvision = _topology.AutoProvision;
@@ -141,7 +141,9 @@ public sealed class PostgresMessagingTransport : MessagingTransport
         {
             if (topic.AutoProvision ?? autoProvision)
             {
-                await topic.ProvisionAsync(ConnectionManager, _schemaOptions, cancellationToken);
+                await topic
+                    .ProvisionAsync(ConnectionManager, _schemaOptions, cancellationToken)
+                    .ConfigureAwait(false);
             }
         }
 
@@ -149,7 +151,13 @@ public sealed class PostgresMessagingTransport : MessagingTransport
         {
             if (queue.AutoProvision ?? autoProvision)
             {
-                await queue.ProvisionAsync(ConnectionManager, _schemaOptions, GetQueueOwner(queue), cancellationToken);
+                await queue
+                    .ProvisionAsync(
+                        ConnectionManager,
+                        _schemaOptions,
+                        GetQueueOwner(queue),
+                        cancellationToken)
+                    .ConfigureAwait(false);
             }
         }
 
@@ -157,7 +165,9 @@ public sealed class PostgresMessagingTransport : MessagingTransport
         {
             if (subscription.AutoProvision ?? autoProvision)
             {
-                await subscription.ProvisionAsync(ConnectionManager, _schemaOptions, cancellationToken);
+                await subscription
+                    .ProvisionAsync(ConnectionManager, _schemaOptions, cancellationToken)
+                    .ConfigureAwait(false);
             }
         }
 
@@ -400,14 +410,20 @@ public sealed class PostgresMessagingTransport : MessagingTransport
     /// </summary>
     private async Task RecoverFromEvictionAsync(CancellationToken cancellationToken)
     {
-        await ConsumerManager.RegisterAsync(cancellationToken);
+        await ConsumerManager.RegisterAsync(cancellationToken).ConfigureAwait(false);
         var autoProvision = _topology.AutoProvision;
 
         foreach (var queue in _topology.Queues)
         {
             if (queue.AutoProvision ?? autoProvision)
             {
-                await queue.ProvisionAsync(ConnectionManager, _schemaOptions, GetQueueOwner(queue), cancellationToken);
+                await queue
+                    .ProvisionAsync(
+                        ConnectionManager,
+                        _schemaOptions,
+                        GetQueueOwner(queue),
+                        cancellationToken)
+                    .ConfigureAwait(false);
             }
         }
 
@@ -415,7 +431,9 @@ public sealed class PostgresMessagingTransport : MessagingTransport
         {
             if (subscription.AutoProvision ?? autoProvision)
             {
-                await subscription.ProvisionAsync(ConnectionManager, _schemaOptions, cancellationToken);
+                await subscription
+                    .ProvisionAsync(ConnectionManager, _schemaOptions, cancellationToken)
+                    .ConfigureAwait(false);
             }
         }
     }
@@ -445,7 +463,7 @@ public sealed class PostgresMessagingTransport : MessagingTransport
     /// <inheritdoc />
     protected override async ValueTask OnAfterStopAsync(CancellationToken cancellationToken)
     {
-        await _backgroundTasks.DisposeAsync();
+        await _backgroundTasks.DisposeAsync().ConfigureAwait(false);
 
         // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
         if (ConsumerManager is not null)
@@ -454,7 +472,7 @@ public sealed class PostgresMessagingTransport : MessagingTransport
             {
                 // Unregistering is cleanup, so it does not observe the stop token.
                 using var timeout = new CancellationTokenSource(s_unregisterTimeout);
-                await ConsumerManager.UnregisterAsync(timeout.Token);
+                await ConsumerManager.UnregisterAsync(timeout.Token).ConfigureAwait(false);
             }
             catch
             {
@@ -466,18 +484,18 @@ public sealed class PostgresMessagingTransport : MessagingTransport
     /// <inheritdoc />
     public override async ValueTask DisposeAsync()
     {
-        await _backgroundTasks.DisposeAsync();
+        await _backgroundTasks.DisposeAsync().ConfigureAwait(false);
 
         // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
         if (NotificationListener is not null)
         {
-            await NotificationListener.DisposeAsync();
+            await NotificationListener.DisposeAsync().ConfigureAwait(false);
         }
 
         // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
         if (ConnectionManager is not null)
         {
-            await ConnectionManager.DisposeAsync();
+            await ConnectionManager.DisposeAsync().ConfigureAwait(false);
         }
     }
 }

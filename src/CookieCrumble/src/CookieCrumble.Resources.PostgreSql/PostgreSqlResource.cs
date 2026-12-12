@@ -9,12 +9,14 @@ public class PostgreSqlResource : ContainerResource<PostgreSqlContainer>
 
     public async Task CreateDatabaseAsync(string name)
     {
-        await using var connection = GetConnection();
-        await connection.OpenAsync();
-        await using var command = connection.CreateCommand();
+        var connection = GetConnection();
+        await using var connectionDisposal = connection.ConfigureAwait(false);
+        await connection.OpenAsync().ConfigureAwait(false);
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
         var quotedName = new NpgsqlCommandBuilder().QuoteIdentifier(name);
         command.CommandText = $"CREATE DATABASE {quotedName};";
-        await command.ExecuteNonQueryAsync();
+        await command.ExecuteNonQueryAsync().ConfigureAwait(false);
     }
 
     public NpgsqlConnection GetConnection(string? database = null)
@@ -26,11 +28,13 @@ public class PostgreSqlResource : ContainerResource<PostgreSqlContainer>
 
     public async Task RunSqlScriptAsync(string sql, string database)
     {
-        await using var connection = GetConnection(database);
-        await connection.OpenAsync();
-        await using var command = connection.CreateCommand();
+        var connection = GetConnection(database);
+        await using var connectionDisposal = connection.ConfigureAwait(false);
+        await connection.OpenAsync().ConfigureAwait(false);
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
         command.CommandText = sql;
-        await command.ExecuteNonQueryAsync();
+        await command.ExecuteNonQueryAsync().ConfigureAwait(false);
 
         // The synchronous overload is the only one present in every Npgsql version consumers load.
         connection.ReloadTypes();

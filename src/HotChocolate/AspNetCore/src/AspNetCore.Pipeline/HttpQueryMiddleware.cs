@@ -28,11 +28,13 @@ public sealed class HttpQueryMiddleware : MiddlewareBase
             && GetOptions(context) is { EnableQueryRequests: true } options
             && context.ParseContentType() is RequestContentType.Json)
         {
-            var session = await Executor.GetOrCreateSessionAsync(context.RequestAborted);
+            var session = await Executor
+                .GetOrCreateSessionAsync(context.RequestAborted)
+                .ConfigureAwait(false);
 
             using (session.DiagnosticEvents.ExecuteHttpRequest(context, HttpRequestKind.HttpQuery))
             {
-                await HandleRequestAsync(context, session, options);
+                await HandleRequestAsync(context, session, options).ConfigureAwait(false);
             }
 
             return;
@@ -40,7 +42,7 @@ public sealed class HttpQueryMiddleware : MiddlewareBase
 
         // if the request is not a QUERY request the endpoint accepts, or if the content type is
         // not correct, we will just invoke the next middleware and do nothing.
-        await NextAsync(context);
+        await NextAsync(context).ConfigureAwait(false);
     }
 
     private static async Task HandleRequestAsync(
@@ -75,7 +77,9 @@ public sealed class HttpQueryMiddleware : MiddlewareBase
         }
 
         // next we parse the GraphQL request.
-        var parserResult = await MiddlewareHelper.ParseSingleRequestFromBodyAsync(context, session);
+        var parserResult = await MiddlewareHelper
+            .ParseSingleRequestFromBodyAsync(context, session)
+            .ConfigureAwait(false);
 
         if (!parserResult.IsValid)
         {
@@ -89,23 +93,17 @@ public sealed class HttpQueryMiddleware : MiddlewareBase
             MiddlewareHelper.DetermineHttpQueryRequestFlags(validationResult.RequestFlags);
 
         // next we will execute the request.
-        var executionResult = await MiddlewareHelper.ExecuteRequestAsync(
-            parserResult.Request!,
-            requestFlags,
-            options,
-            context,
-            session);
+        var executionResult = await MiddlewareHelper
+            .ExecuteRequestAsync(parserResult.Request!, requestFlags, options, context, session)
+            .ConfigureAwait(false);
 
         // a mutation or subscription the executor refused before it ran is answered 422.
         statusCode = MiddlewareHelper.DetermineHttpQueryStatusCode(executionResult);
         result = executionResult.Result;
 
 HANDLE_RESULT:
-        await MiddlewareHelper.WriteResultAsync(
-            result!,
-            acceptMediaTypes,
-            statusCode,
-            context,
-            session);
+        await MiddlewareHelper
+            .WriteResultAsync(result!, acceptMediaTypes, statusCode, context, session)
+            .ConfigureAwait(false);
     }
 }

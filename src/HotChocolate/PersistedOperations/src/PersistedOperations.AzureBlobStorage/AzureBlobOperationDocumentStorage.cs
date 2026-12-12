@@ -60,7 +60,10 @@ public class AzureBlobOperationDocumentStorage : IOperationDocumentStorage
 
         try
         {
-            await using var blobStream = await blobClient.OpenReadAsync(cancellationToken: ct).ConfigureAwait(false);
+            var blobStream = await blobClient
+                .OpenReadAsync(cancellationToken: ct)
+                .ConfigureAwait(false);
+            await using var blobStreamDisposal = blobStream.ConfigureAwait(false);
             while (true)
             {
                 if (buffer.Length < position + 256)
@@ -71,7 +74,9 @@ public class AzureBlobOperationDocumentStorage : IOperationDocumentStorage
                     buffer = newBuffer;
                 }
 
-                var read = await blobStream.ReadAsync(buffer.AsMemory(position, 256), ct);
+                var read = await blobStream
+                    .ReadAsync(buffer.AsMemory(position, 256), ct)
+                    .ConfigureAwait(false);
                 position += read;
 
                 if (read == 0)
@@ -130,7 +135,10 @@ public class AzureBlobOperationDocumentStorage : IOperationDocumentStorage
         CancellationToken ct)
     {
         var blobClient = _client.GetBlobClient(CreateFileName(documentId));
-        await using var outStream = await blobClient.OpenWriteAsync(true, s_writeOptions, ct).ConfigureAwait(false);
+        var outStream = await blobClient
+            .OpenWriteAsync(true, s_writeOptions, ct)
+            .ConfigureAwait(false);
+        await using var outStreamDisposal = outStream.ConfigureAwait(false);
         await document.WriteToAsync(outStream, ct).ConfigureAwait(false);
         await outStream.FlushAsync(ct).ConfigureAwait(false);
     }

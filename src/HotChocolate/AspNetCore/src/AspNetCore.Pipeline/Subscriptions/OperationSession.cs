@@ -49,8 +49,13 @@ internal sealed class OperationSession : IOperationSession
         try
         {
             var requestBuilder = CreateRequestBuilder(request);
-            await _interceptor.OnRequestAsync(_session, Id, requestBuilder, ct);
-            await using var result = await _executorSession.ExecuteAsync(requestBuilder.Build(), ct);
+            await _interceptor
+                .OnRequestAsync(_session, Id, requestBuilder, ct)
+                .ConfigureAwait(false);
+            var result = await _executorSession
+                .ExecuteAsync(requestBuilder.Build(), ct)
+                .ConfigureAwait(false);
+            await using var resultDisposal = result.ConfigureAwait(false);
 
             switch (result)
             {
@@ -60,20 +65,21 @@ internal sealed class OperationSession : IOperationSession
                         // an error message terminates the operation, so no complete message
                         // is sent afterwards.
                         errorSent = true;
-                        await _session.Protocol.SendErrorMessageAsync(
-                            _session,
-                            Id,
-                            queryResult.Errors,
-                            ct);
+                        await _session.Protocol
+                            .SendErrorMessageAsync(_session, Id, queryResult.Errors, ct)
+                            .ConfigureAwait(false);
                     }
                     else
                     {
-                        await SendResultMessageAsync(queryResult, ct);
+                        await SendResultMessageAsync(queryResult, ct).ConfigureAwait(false);
                     }
                     break;
 
                 case IResponseStream responseStream:
-                    await foreach (var item in responseStream.ReadResultsAsync().WithCancellation(ct))
+                    await foreach (var item in responseStream
+                        .ReadResultsAsync()
+                        .WithCancellation(ct)
+                        .ConfigureAwait(false))
                     {
                         try
                         {
@@ -82,17 +88,20 @@ internal sealed class OperationSession : IOperationSession
                                 // an error message terminates the operation, so no further message
                                 // is sent for it.
                                 errorSent = true;
-                                await _session.Protocol.SendErrorMessageAsync(_session, Id, item.Errors, ct);
+                                await _session.Protocol
+                                    .SendErrorMessageAsync(_session, Id, item.Errors, ct)
+                                    .ConfigureAwait(false);
                                 break;
                             }
 
                             // use the original cancellation token here to keep the websocket open for other
                             // streams.
-                            await SendResultMessageAsync(item, cancellationToken);
+                            await SendResultMessageAsync(item, cancellationToken)
+                                .ConfigureAwait(false);
                         }
                         finally
                         {
-                            await item.DisposeAsync();
+                            await item.DisposeAsync().ConfigureAwait(false);
                         }
                     }
 
@@ -113,11 +122,13 @@ internal sealed class OperationSession : IOperationSession
 
             if (closeUnauthorized)
             {
-                await _session.Connection.CloseUnauthorizedAsync(ct);
+                await _session.Connection.CloseUnauthorizedAsync(ct).ConfigureAwait(false);
             }
             else if (!errorSent && !ct.IsCancellationRequested)
             {
-                await _session.Protocol.SendCompleteMessageAsync(_session, Id, ct);
+                await _session.Protocol
+                    .SendCompleteMessageAsync(_session, Id, ct)
+                    .ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -130,7 +141,7 @@ internal sealed class OperationSession : IOperationSession
             // to send an error message and complete the subscription.
             if (!completeTry)
             {
-                await TrySendErrorMessageAsync(ex, ct);
+                await TrySendErrorMessageAsync(ex, ct).ConfigureAwait(false);
             }
         }
         finally
@@ -140,7 +151,9 @@ internal sealed class OperationSession : IOperationSession
                 // we use the original cancellation token which represents the request cancellation to
                 // invoke OnCompleteAsync this allows for an easy extension point to get rid of
                 // any resources that might be bound to the subscription.
-                await _interceptor.OnCompleteAsync(_session, Id, cancellationToken);
+                await _interceptor
+                    .OnCompleteAsync(_session, Id, cancellationToken)
+                    .ConfigureAwait(false);
             }
             catch
             {
@@ -168,23 +181,31 @@ internal sealed class OperationSession : IOperationSession
             for (var i = 0; i < requests.Length; i++)
             {
                 var requestBuilder = CreateRequestBuilder(requests[i]);
-                await _interceptor.OnRequestAsync(_session, Id, requestBuilder, ct);
+                await _interceptor
+                    .OnRequestAsync(_session, Id, requestBuilder, ct)
+                    .ConfigureAwait(false);
                 operationRequests[i] = requestBuilder.Build();
             }
 
             var batch = new OperationRequestBatch(operationRequests);
-            await using var responseStream = await _executorSession.ExecuteBatchAsync(batch, ct);
+            var responseStream = await _executorSession
+                .ExecuteBatchAsync(batch, ct)
+                .ConfigureAwait(false);
+            await using var responseStreamDisposal = responseStream.ConfigureAwait(false);
 
-            await foreach (var item in responseStream.ReadResultsAsync().WithCancellation(ct))
+            await foreach (var item in responseStream
+                .ReadResultsAsync()
+                .WithCancellation(ct)
+                .ConfigureAwait(false))
             {
                 try
                 {
                     // use the original cancellation token here to keep the websocket open for other streams.
-                    await SendResultMessageAsync(item, cancellationToken);
+                    await SendResultMessageAsync(item, cancellationToken).ConfigureAwait(false);
                 }
                 finally
                 {
-                    await item.DisposeAsync();
+                    await item.DisposeAsync().ConfigureAwait(false);
                 }
             }
 
@@ -192,7 +213,9 @@ internal sealed class OperationSession : IOperationSession
 
             if (!ct.IsCancellationRequested)
             {
-                await _session.Protocol.SendCompleteMessageAsync(_session, Id, ct);
+                await _session.Protocol
+                    .SendCompleteMessageAsync(_session, Id, ct)
+                    .ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -203,14 +226,16 @@ internal sealed class OperationSession : IOperationSession
         {
             if (!completeTry)
             {
-                await TrySendErrorMessageAsync(ex, ct);
+                await TrySendErrorMessageAsync(ex, ct).ConfigureAwait(false);
             }
         }
         finally
         {
             try
             {
-                await _interceptor.OnCompleteAsync(_session, Id, cancellationToken);
+                await _interceptor
+                    .OnCompleteAsync(_session, Id, cancellationToken)
+                    .ConfigureAwait(false);
             }
             catch
             {
@@ -276,8 +301,10 @@ internal sealed class OperationSession : IOperationSession
 
     private async Task SendResultMessageAsync(OperationResult result, CancellationToken ct)
     {
-        result = await _interceptor.OnResultAsync(_session, Id, result, ct);
-        await _session.Protocol.SendResultMessageAsync(_session, Id, result, ct);
+        result = await _interceptor.OnResultAsync(_session, Id, result, ct).ConfigureAwait(false);
+        await _session.Protocol
+            .SendResultMessageAsync(_session, Id, result, ct)
+            .ConfigureAwait(false);
     }
 
     private async Task TrySendErrorMessageAsync(Exception exception, CancellationToken ct)
@@ -294,7 +321,9 @@ internal sealed class OperationSession : IOperationSession
                         ? aggregateError.Errors
                         : [error];
 
-                await _session.Protocol.SendErrorMessageAsync(_session, Id, errors, ct);
+                await _session.Protocol
+                    .SendErrorMessageAsync(_session, Id, errors, ct)
+                    .ConfigureAwait(false);
             }
         }
         catch

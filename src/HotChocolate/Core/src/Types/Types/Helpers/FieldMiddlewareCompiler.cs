@@ -106,7 +106,7 @@ internal static class FieldMiddlewareCompiler
     private static FieldMiddleware CreateConverterMiddleware(ResultFormatterDelegate convert)
         => n => async c =>
         {
-            await n(c);
+            await n(c).ConfigureAwait(false);
             c.Result = convert(c, c.Result);
         };
 

@@ -31,7 +31,9 @@ internal sealed class RequestConsumer<THandler, TRequest, TResponse> : Consumer
 
         var message = context.GetMessage<TRequest>();
 
-        var response = await handler.HandleAsync(message!, context.CancellationToken);
+        var response = await handler
+            .HandleAsync(message!, context.CancellationToken)
+            .ConfigureAwait(false);
 
         // Request contracts require a response message; null would break caller expectations.
         if (response is null)
@@ -44,7 +46,9 @@ internal sealed class RequestConsumer<THandler, TRequest, TResponse> : Consumer
         {
             var dispatcher = context.Services.GetRequiredService<IMessageBus>();
 
-            await dispatcher.ReplyAsync((object)response!, options, context.CancellationToken);
+            await dispatcher
+                .ReplyAsync((object)response!, options, context.CancellationToken)
+                .ConfigureAwait(false);
         }
     }
 }

@@ -42,8 +42,12 @@ public sealed class PostgresConsumerManager
     /// </summary>
     public async Task RegisterAsync(CancellationToken cancellationToken)
     {
-        await using var connection = await _connectionManager.OpenConnectionAsync(cancellationToken);
-        await using var command = connection.CreateCommand();
+        var connection = await _connectionManager
+            .OpenConnectionAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await using var connectionDisposal = connection.ConfigureAwait(false);
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
 
         command.CommandText = $"""
             INSERT INTO {_schemaOptions.ConsumersTable} (id, service_name)
@@ -54,7 +58,7 @@ public sealed class PostgresConsumerManager
         command.Parameters.Add(new("id", NpgsqlDbType.Uuid) { Value = ConsumerId });
         command.Parameters.Add(new("service_name", NpgsqlDbType.Text) { Value = _serviceName });
 
-        await command.ExecuteNonQueryAsync(cancellationToken);
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -63,8 +67,12 @@ public sealed class PostgresConsumerManager
     /// </summary>
     public async Task<bool> HeartbeatAsync(CancellationToken cancellationToken)
     {
-        await using var connection = await _connectionManager.OpenConnectionAsync(cancellationToken);
-        await using var command = connection.CreateCommand();
+        var connection = await _connectionManager
+            .OpenConnectionAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await using var connectionDisposal = connection.ConfigureAwait(false);
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
 
         command.CommandText = $"""
             UPDATE {_schemaOptions.ConsumersTable}
@@ -74,7 +82,9 @@ public sealed class PostgresConsumerManager
 
         command.Parameters.Add(new("id", NpgsqlDbType.Uuid) { Value = ConsumerId });
 
-        var rowsAffected = await command.ExecuteNonQueryAsync(cancellationToken);
+        var rowsAffected = await command
+            .ExecuteNonQueryAsync(cancellationToken)
+            .ConfigureAwait(false);
 
         return rowsAffected > 0;
     }
@@ -85,8 +95,12 @@ public sealed class PostgresConsumerManager
     /// </summary>
     public async Task UnregisterAsync(CancellationToken cancellationToken)
     {
-        await using var connection = await _connectionManager.OpenConnectionAsync(cancellationToken);
-        await using var command = connection.CreateCommand();
+        var connection = await _connectionManager
+            .OpenConnectionAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await using var connectionDisposal = connection.ConfigureAwait(false);
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
 
         command.CommandText = $"""
             DELETE FROM {_schemaOptions.ConsumersTable}
@@ -95,7 +109,7 @@ public sealed class PostgresConsumerManager
 
         command.Parameters.Add(new("id", NpgsqlDbType.Uuid) { Value = ConsumerId });
 
-        await command.ExecuteNonQueryAsync(cancellationToken);
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -104,8 +118,12 @@ public sealed class PostgresConsumerManager
     /// </summary>
     public async Task CleanupExpiredConsumersAsync(TimeSpan timeout, CancellationToken cancellationToken)
     {
-        await using var connection = await _connectionManager.OpenConnectionAsync(cancellationToken);
-        await using var command = connection.CreateCommand();
+        var connection = await _connectionManager
+            .OpenConnectionAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await using var connectionDisposal = connection.ConfigureAwait(false);
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
 
         command.CommandText = $"""
             DELETE FROM {_schemaOptions.ConsumersTable}
@@ -114,6 +132,6 @@ public sealed class PostgresConsumerManager
 
         command.Parameters.Add(new("timeout", NpgsqlDbType.Interval) { Value = timeout });
 
-        await command.ExecuteNonQueryAsync(cancellationToken);
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 }

@@ -55,13 +55,15 @@ internal sealed class GatewayRecompositionWorker
     {
         try
         {
-            while (await _triggers.Reader.WaitToReadAsync(stoppingToken))
+            while (await _triggers.Reader.WaitToReadAsync(stoppingToken).ConfigureAwait(false))
             {
                 _triggers.Reader.TryRead(out _);
 
                 if (_debounceDelay > TimeSpan.Zero)
                 {
-                    await Task.Delay(_debounceDelay, _timeProvider, stoppingToken);
+                    await Task
+                        .Delay(_debounceDelay, _timeProvider, stoppingToken)
+                        .ConfigureAwait(false);
                 }
 
                 // Requests that arrived while waiting are covered by the run that starts now.
@@ -69,7 +71,7 @@ internal sealed class GatewayRecompositionWorker
 
                 try
                 {
-                    await _recomposeAsync(stoppingToken);
+                    await _recomposeAsync(stoppingToken).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
                 {

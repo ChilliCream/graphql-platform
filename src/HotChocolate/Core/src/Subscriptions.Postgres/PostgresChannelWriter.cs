@@ -32,12 +32,12 @@ internal sealed class PostgresChannelWriter : IAsyncDisposable
 
     public async ValueTask Initialize(CancellationToken cancellationToken)
     {
-        await _connection.Initialize(cancellationToken);
+        await _connection.Initialize(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task SendAsync(PostgresMessageEnvelope message, CancellationToken ct)
     {
-        await _channel.Writer.WriteAsync(message, ct);
+        await _channel.Writer.WriteAsync(message, ct).ConfigureAwait(false);
     }
 
     private ValueTask OnConnect(CancellationToken cancellationToken = default)
@@ -58,7 +58,7 @@ internal sealed class PostgresChannelWriter : IAsyncDisposable
         if (_task is not null)
         {
             // we stop the task that reads from the channel and sends the messages on disconnect
-            await _task.DisposeAsync();
+            await _task.DisposeAsync().ConfigureAwait(false);
         }
 
         _task = null;
@@ -77,7 +77,7 @@ internal sealed class PostgresChannelWriter : IAsyncDisposable
                 return;
             }
 
-            await _channel.Reader.WaitToReadAsync(ct);
+            await _channel.Reader.WaitToReadAsync(ct).ConfigureAwait(false);
         }
 
         var messages = new List<PostgresMessageEnvelope> { firstItem };
@@ -107,7 +107,8 @@ internal sealed class PostgresChannelWriter : IAsyncDisposable
                 FROM (SELECT @channel AS channel, unnest(@messages) AS message ) AS t;
                 """;
 
-            await using var command = connection.CreateCommand();
+            var command = connection.CreateCommand();
+            await using var commandDisposal = command.ConfigureAwait(false);
 
             command.CommandText = sql;
 
@@ -123,8 +124,8 @@ internal sealed class PostgresChannelWriter : IAsyncDisposable
                     Value = payloads
                 });
 
-            await command.PrepareAsync(ct);
-            await command.ExecuteNonQueryAsync(ct);
+            await command.PrepareAsync(ct).ConfigureAwait(false);
+            await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -155,7 +156,7 @@ internal sealed class PostgresChannelWriter : IAsyncDisposable
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
-        await _connection.DisposeAsync();
+        await _connection.DisposeAsync().ConfigureAwait(false);
         _channel.Writer.TryComplete();
     }
 }

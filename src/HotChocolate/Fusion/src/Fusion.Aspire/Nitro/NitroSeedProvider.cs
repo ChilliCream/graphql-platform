@@ -78,7 +78,7 @@ internal sealed class NitroSeedProvider
         ArgumentNullException.ThrowIfNull(logger);
 
         var key = new NitroSeedKey(connection.ApiUrl, apiId, stage);
-        var cached = await _cache.TryGetAsync(key, logger, cancellationToken);
+        var cached = await _cache.TryGetAsync(key, logger, cancellationToken).ConfigureAwait(false);
 
         if (connection.Credential.Kind is NitroCredentialKind.None)
         {
@@ -91,29 +91,30 @@ internal sealed class NitroSeedProvider
         {
             NitroDownloadResult download;
 
-            await using (var destination = new FileStream(
+            var destination = new FileStream(
                 tempFilePath,
                 FileMode.Create,
                 FileAccess.Write,
-                FileShare.None))
+                FileShare.None);
+            await using (destination.ConfigureAwait(false))
             {
-                download = await _downloader.DownloadAsync(
-                    connection,
-                    apiId,
-                    stage,
-                    cached is not null,
-                    destination,
-                    logger,
-                    cancellationToken);
+                download = await _downloader
+                    .DownloadAsync(
+                        connection,
+                        apiId,
+                        stage,
+                        cached is not null,
+                        destination,
+                        logger,
+                        cancellationToken)
+                    .ConfigureAwait(false);
             }
 
             if (download.Status is NitroDownloadStatus.Success)
             {
-                var promoted = await _cache.TryPromoteAsync(
-                    key,
-                    tempFilePath,
-                    logger,
-                    cancellationToken);
+                var promoted = await _cache
+                    .TryPromoteAsync(key, tempFilePath, logger, cancellationToken)
+                    .ConfigureAwait(false);
 
                 if (promoted is not null)
                 {
@@ -139,12 +140,13 @@ internal sealed class NitroSeedProvider
             }
 
             var message = await DescribeFailureAsync(
-                connection,
-                apiId,
-                stage,
-                download,
-                logger,
-                cancellationToken);
+                    connection,
+                    apiId,
+                    stage,
+                    download,
+                    logger,
+                    cancellationToken)
+                .ConfigureAwait(false);
 
             if (download.Status is NitroDownloadStatus.NotFound && cached is null)
             {
@@ -210,11 +212,9 @@ internal sealed class NitroSeedProvider
                         + $"({download.Message}). Run 'nitro login' to sign in again.";
 
             case NitroDownloadStatus.NotFound:
-                var lookup = await _apiLookupClient.ResolveApiAsync(
-                    connection,
-                    apiId,
-                    logger,
-                    cancellationToken);
+                var lookup = await _apiLookupClient
+                    .ResolveApiAsync(connection, apiId, logger, cancellationToken)
+                    .ConfigureAwait(false);
 
                 return lookup.Status switch
                 {

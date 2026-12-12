@@ -105,14 +105,14 @@ public sealed class SocketClient : ISocket
 
         try
         {
-            await client.InitializeAsync(payload, cancellationToken);
+            await client.InitializeAsync(payload, cancellationToken).ConfigureAwait(false);
         }
         catch
         {
             // the handshake faulted (cancellation, a missing ack, or a send failure), so the
             // fire-and-forget receive pipeline is still running. Dispose the client to cancel it
             // before the failure propagates, otherwise the client is unreachable but not torn down.
-            await client.DisposeAsync();
+            await client.DisposeAsync().ConfigureAwait(false);
             throw;
         }
 
@@ -176,7 +176,9 @@ public sealed class SocketClient : ISocket
                 var memory = writer.GetMemory(BufferSize);
 
                 // read a message segment from socket.
-                socketResult = await _socket.ReceiveAsync(memory, cancellationToken);
+                socketResult = await _socket
+                    .ReceiveAsync(memory, cancellationToken)
+                    .ConfigureAwait(false);
 
                 // advance writer
                 writer.Advance(socketResult.Count);

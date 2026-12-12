@@ -53,6 +53,6 @@ internal sealed class ScheduledMessageWorker(ScheduledMessageDispatcher dispatch
             return;
         }
 
-        await task.DisposeAsync();
+        await task.DisposeAsync().ConfigureAwait(false);
     }
 }

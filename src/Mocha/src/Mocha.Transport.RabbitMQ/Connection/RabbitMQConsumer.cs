@@ -136,7 +136,7 @@ internal sealed class RabbitMQConsumer(
 
         try
         {
-            while (await _phase.NextAsync(this, stop) is { } next)
+            while (await _phase.NextAsync(this, stop).ConfigureAwait(false) is { } next)
             {
                 EnterPhase(next);
             }
@@ -151,8 +151,8 @@ internal sealed class RabbitMQConsumer(
             // That cancellation does not throw. The wait ends and returns the number of handlers still running.
             // The result is 0 when all handlers return in time, and otherwise the count at cancellation.
             var runningHandlers = _phase.Attachment is { } attachment
-                ? await attachment.StopAsync(_drainDeadline.Token)
-                : await _dispatcher.WaitForIdleAsync(_drainDeadline.Token);
+                ? await attachment.StopAsync(_drainDeadline.Token).ConfigureAwait(false)
+                : await _dispatcher.WaitForIdleAsync(_drainDeadline.Token).ConfigureAwait(false);
 
             // A consumer that never attached writes no "stopped" entry.
             if (_wasAttached)
@@ -168,7 +168,7 @@ internal sealed class RabbitMQConsumer(
             if (_phase.Attachment is { } attachment)
             {
                 attachment.CancelHandlers();
-                await attachment.CloseAsync();
+                await attachment.CloseAsync().ConfigureAwait(false);
             }
 
             // A disposed connection manager is the cause of the failure, and the disposal is not an error.
@@ -205,31 +205,39 @@ internal sealed class RabbitMQConsumer(
     {
         // The token of each caller can end the wait for running handlers. A later caller with a shorter
         // token shortens the drain.
-        await using var registration = drainToken.UnsafeRegister(
+        var registration = drainToken.UnsafeRegister(
             static state => ((CancellationTokenSource)state!).Cancel(),
             _drainDeadline);
 
-        await _stopRequested.CancelAsync();
         try
         {
-            // A consumer that was not started has nothing to stop. A later start ends at once.
-            if (_lifecycle is { } lifecycle)
+            await _stopRequested.CancelAsync().ConfigureAwait(false);
+            try
             {
-                await lifecycle;
+                // A consumer that was not started has nothing to stop. A later start ends at once.
+                if (_lifecycle is { } lifecycle)
+                {
+                    await lifecycle.ConfigureAwait(false);
+                }
+            }
+            finally
+            {
+                // Removes the consumer from the registry of the manager. Each stop call runs this,
+                // so the removal is safe to repeat.
+                onStopped(this);
             }
         }
         finally
         {
-            // Removes the consumer from the registry of the manager. Each stop call runs this, so the removal
-            // is safe to repeat.
-            onStopped(this);
+            await registration.DisposeAsync().ConfigureAwait(false);
         }
     }
 
     /// <summary>
     /// Stops consuming, cancels running handlers without waiting for them, and closes the channel.
     /// </summary>
-    public async ValueTask DisposeAsync() => await StopAsync(new CancellationToken(canceled: true));
+    public async ValueTask DisposeAsync()
+        => await StopAsync(new CancellationToken(canceled: true)).ConfigureAwait(false);
 
     /// <summary>
     /// One phase of the lifecycle of the consumer. The lifecycle task runs the phase the consumer is in.
@@ -266,7 +274,7 @@ internal sealed class RabbitMQConsumer(
 
         public override async Task<Phase?> NextAsync(RabbitMQConsumer consumer, CancellationToken stop)
         {
-            await Task.Delay(delay, consumer._timeProvider, stop);
+            await Task.Delay(delay, consumer._timeProvider, stop).ConfigureAwait(false);
 
             // The queue can still hold deliveries of the last channel. That channel is closed, so the broker
             // delivers them again. Without the discard, their buffers stay rented while every worker is busy.
@@ -280,11 +288,11 @@ internal sealed class RabbitMQConsumer(
                 consumer._startup.TrySetResult();
             }
 
-            var connection = await getting;
+            var connection = await getting.ConfigureAwait(false);
 
             // The broker does not answer requests on a connection it blocked for a memory or disk alarm.
             // An attach there would only time out.
-            await consumer._connectionManager.WaitWhileBlockedAsync(stop);
+            await consumer._connectionManager.WaitWhileBlockedAsync(stop).ConfigureAwait(false);
 
             // Handlers of a lost channel keep running, and a new attachment needs one free handler. No handler
             // starts while the consumer is not attached, so a free handler stays free until the consumer
@@ -311,7 +319,7 @@ internal sealed class RabbitMQConsumer(
             var gracePeriod = consumer._options.BlockedGracePeriod;
             try
             {
-                await capacity.WaitAsync(gracePeriod, consumer._timeProvider);
+                await capacity.WaitAsync(gracePeriod, consumer._timeProvider).ConfigureAwait(false);
             }
             catch (TimeoutException)
             {
@@ -323,7 +331,7 @@ internal sealed class RabbitMQConsumer(
                 }
             }
 
-            await capacity;
+            await capacity.ConfigureAwait(false);
 
             // The connection can change or become blocked during the wait. So the consumer asks for it again.
             return new WaitingForConnection(detachedSince, failures, TimeSpan.Zero);
@@ -349,11 +357,9 @@ internal sealed class RabbitMQConsumer(
             RabbitMQConsumerAttachment? attachment = null;
             try
             {
-                var channel = await consumer._connectionManager.OpenChannelAsync(
-                    connection,
-                    s_channelOptions,
-                    timeout,
-                    stop);
+                var channel = await consumer._connectionManager
+                    .OpenChannelAsync(connection, s_channelOptions, timeout, stop)
+                    .ConfigureAwait(false);
 
                 attachment = new RabbitMQConsumerAttachment(
                     channel,
@@ -367,9 +373,13 @@ internal sealed class RabbitMQConsumer(
                 // that it waits for a lock that a running recovery holds, and that wait has no limit and no
                 // token. This time limit is the only way out. It starts after the open, which has its own limit.
                 attachCts.CancelAfter(timeout);
-                await attachment.PrepareAsync(connection, consumer._prepareAsync, attachCts.Token);
+                await attachment
+                    .PrepareAsync(connection, consumer._prepareAsync, attachCts.Token)
+                    .ConfigureAwait(false);
 
-                await attachment.SubscribeAsync(consumer.MaxPrefetch, attachCts.Token);
+                await attachment
+                    .SubscribeAsync(consumer.MaxPrefetch, attachCts.Token)
+                    .ConfigureAwait(false);
 
                 return new Attached(attachment, connection, detachedSince, failures);
             }
@@ -439,7 +449,7 @@ internal sealed class RabbitMQConsumer(
 
             // Completes when the channel shuts down or the broker cancels the consumer, for example when its
             // queue is deleted.
-            var reason = await attachment.Lost.WaitAsync(stop);
+            var reason = await attachment.Lost.WaitAsync(stop).ConfigureAwait(false);
 
             var lostAt = consumer._timeProvider.GetTimestamp();
 
@@ -452,7 +462,7 @@ internal sealed class RabbitMQConsumer(
             consumer._logger.ConsumerLost(consumer, reason, isConnectionLost: !connection.IsOpen, delay);
 
             // Closing the channel returns its unacknowledged messages to the queue.
-            await attachment.CloseAsync();
+            await attachment.CloseAsync().ConfigureAwait(false);
 
             return new WaitingForConnection(lostAt, nextFailures, delay);
         }

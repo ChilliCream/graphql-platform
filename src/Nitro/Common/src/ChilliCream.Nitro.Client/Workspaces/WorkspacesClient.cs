@@ -7,7 +7,9 @@ internal sealed class WorkspacesClient(IApiClient apiClient) : IWorkspacesClient
         int? first,
         CancellationToken cancellationToken)
     {
-        var result = await apiClient.ListWorkspaceCommandQuery.ExecuteAsync(after, first, cancellationToken);
+        var result = await apiClient.ListWorkspaceCommandQuery
+            .ExecuteAsync(after, first, cancellationToken)
+            .ConfigureAwait(false);
 
         var data = OperationResultHelper.EnsureData(result);
         var connection = data.Me?.Workspaces;
@@ -24,10 +26,9 @@ internal sealed class WorkspacesClient(IApiClient apiClient) : IWorkspacesClient
         int? first,
         CancellationToken cancellationToken)
     {
-        var result = await apiClient.SetDefaultWorkspaceCommand_SelectWorkspace_Query.ExecuteAsync(
-            after,
-            first,
-            cancellationToken);
+        var result = await apiClient.SetDefaultWorkspaceCommand_SelectWorkspace_Query
+            .ExecuteAsync(after, first, cancellationToken)
+            .ConfigureAwait(false);
 
         var data = OperationResultHelper.EnsureData(result);
         var connection = data.Me?.Workspaces;
@@ -44,7 +45,9 @@ internal sealed class WorkspacesClient(IApiClient apiClient) : IWorkspacesClient
         CancellationToken cancellationToken)
     {
         var input = new CreateWorkspaceInput { Name = name };
-        var result = await apiClient.CreateWorkspaceCommandMutation.ExecuteAsync(input, cancellationToken);
+        var result = await apiClient.CreateWorkspaceCommandMutation
+            .ExecuteAsync(input, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).CreateWorkspace;
     }
@@ -53,7 +56,9 @@ internal sealed class WorkspacesClient(IApiClient apiClient) : IWorkspacesClient
         string workspaceId,
         CancellationToken cancellationToken)
     {
-        var result = await apiClient.ShowWorkspaceCommandQuery.ExecuteAsync(workspaceId, cancellationToken);
+        var result = await apiClient.ShowWorkspaceCommandQuery
+            .ExecuteAsync(workspaceId, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).Node;
     }

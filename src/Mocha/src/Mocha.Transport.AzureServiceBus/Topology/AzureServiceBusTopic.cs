@@ -146,7 +146,7 @@ public sealed class AzureServiceBusTopic
 
         try
         {
-            await clientManager.CreateTopicAsync(options, cancellationToken);
+            await clientManager.CreateTopicAsync(options, cancellationToken).ConfigureAwait(false);
         }
         catch (ServiceBusException ex) when (ex.Reason == ServiceBusFailureReason.MessagingEntityAlreadyExists)
         {

@@ -52,7 +52,7 @@ internal sealed class RavenPagingContainer<TEntity>(IAsyncDocumentQuery<TEntity>
                 if (originalTotalCount is not null)
                 {
                     totalCountCompletionSource = null;
-                    await originalTotalCount.Execute();
+                    await originalTotalCount.Execute().ConfigureAwait(false);
                 }
             }
 
@@ -104,7 +104,7 @@ internal sealed class RavenPagingContainer<TEntity>(IAsyncDocumentQuery<TEntity>
 
     public async ValueTask<List<TEntity>> ToListAsync(CancellationToken cancellationToken)
     {
-        return await _query.ToListAsync(cancellationToken);
+        return await _query.ToListAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public RavenPagingContainer<TEntity> Skip(int skip)

@@ -9,7 +9,7 @@ public class SharedResolvers
         [Parent] ICharacter character,
         [Service] CharacterRepository repository)
     {
-        await Task.Delay(250);
+        await Task.Delay(250).ConfigureAwait(false);
 
         return GetCharactersInternal(character, repository);
     }

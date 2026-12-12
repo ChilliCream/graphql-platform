@@ -87,7 +87,7 @@ public sealed class DeferredResponseManager(TimeProvider timeProvider)
     {
         if (_matches.TryGetValue(correlationId, out var promise))
         {
-            return await promise.TaskCompletionSource.Task;
+            return await promise.TaskCompletionSource.Task.ConfigureAwait(false);
         }
 
         throw ThrowHelper.PromiseNotFound();

@@ -53,11 +53,15 @@ public sealed class PostgresDispatchEndpoint(PostgresMessagingTransport transpor
 
         if (target.IsTopic)
         {
-            await messageStore.PublishAsync(body, headers, target.Name, scheduledTime: null, cancellationToken);
+            await messageStore
+                .PublishAsync(body, headers, target.Name, scheduledTime: null, cancellationToken)
+                .ConfigureAwait(false);
         }
         else
         {
-            await messageStore.SendAsync(body, headers, target.Name, scheduledTime: null, cancellationToken);
+            await messageStore
+                .SendAsync(body, headers, target.Name, scheduledTime: null, cancellationToken)
+                .ConfigureAwait(false);
         }
     }
 

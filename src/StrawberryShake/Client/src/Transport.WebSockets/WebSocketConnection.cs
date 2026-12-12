@@ -40,12 +40,13 @@ public class WebSocketConnection : IWebSocketConnection
         public async IAsyncEnumerator<Response<JsonDocument>> GetAsyncEnumerator(
             CancellationToken cancellationToken = default)
         {
-            await using var session =
-                await sessionFactory(cancellationToken).ConfigureAwait(false);
+            var session = await sessionFactory(cancellationToken).ConfigureAwait(false);
+            await using var sessionDisposal = session.ConfigureAwait(false);
 
-            await using var operation =
-                await session.StartOperationAsync(request, cancellationToken)
-                    .ConfigureAwait(false);
+            var operation = await session
+                .StartOperationAsync(request, cancellationToken)
+                .ConfigureAwait(false);
+            await using var operationDisposal = operation.ConfigureAwait(false);
 
             await foreach (var message in
                 operation.ReadAsync().WithCancellation(cancellationToken).ConfigureAwait(false))

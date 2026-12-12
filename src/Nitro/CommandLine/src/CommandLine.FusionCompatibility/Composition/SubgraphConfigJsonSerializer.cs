@@ -100,7 +100,8 @@ internal static class SubgraphConfigJsonSerializer
 
         ArgumentNullException.ThrowIfNull(stream);
 
-        await using var writer = new Utf8JsonWriter(stream);
+        var writer = new Utf8JsonWriter(stream);
+        await using var writerDisposal = writer.ConfigureAwait(false);
 
         writer.WriteStartObject();
         writer.WriteString("subgraph", config.Name);
@@ -143,7 +144,7 @@ internal static class SubgraphConfigJsonSerializer
         }
 
         writer.WriteEndObject();
-        await writer.FlushAsync(cancellationToken);
+        await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -168,8 +169,9 @@ internal static class SubgraphConfigJsonSerializer
         Stream stream,
         CancellationToken cancellationToken)
     {
-        using var document = await JsonDocument.ParseAsync(
-            stream, cancellationToken: cancellationToken);
+        using var document = await JsonDocument
+            .ParseAsync(stream, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
         var configs = new List<IClientConfiguration>();
         var subgraph = default(string?);
         var extensions = default(JsonElement?);

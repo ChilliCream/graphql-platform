@@ -82,7 +82,7 @@ internal sealed class IsSelectedParameterExpressionBuilder
                     var selectionContext = new IsSelectedContext(ctx.Schema, ctx.Select());
                     IsSelectedVisitor.Instance.Visit(attribute.Fields, selectionContext);
                     ctx.SetLocalState($"isSelected.{parameterName}", selectionContext.AllSelected);
-                    await next(ctx);
+                    await next(ctx).ConfigureAwait(false);
                 });
             return;
         }
@@ -98,7 +98,7 @@ internal sealed class IsSelectedParameterExpressionBuilder
                     {
                         var isSelected = ctx.IsSelected(fieldName);
                         ctx.SetLocalState($"{nameof(isSelected)}.{parameterName}", isSelected);
-                        await next(ctx);
+                        await next(ctx).ConfigureAwait(false);
                     });
                 break;
             }
@@ -113,7 +113,7 @@ internal sealed class IsSelectedParameterExpressionBuilder
                     {
                         var isSelected = ctx.IsSelected(fieldName1, fieldName2);
                         ctx.SetLocalState($"{nameof(isSelected)}.{parameterName}", isSelected);
-                        await next(ctx);
+                        await next(ctx).ConfigureAwait(false);
                     });
                 break;
             }
@@ -129,7 +129,7 @@ internal sealed class IsSelectedParameterExpressionBuilder
                     {
                         var isSelected = ctx.IsSelected(fieldName1, fieldName2, fieldName3);
                         ctx.SetLocalState($"{nameof(isSelected)}.{parameterName}", isSelected);
-                        await next(ctx);
+                        await next(ctx).ConfigureAwait(false);
                     });
                 break;
             }
@@ -143,7 +143,7 @@ internal sealed class IsSelectedParameterExpressionBuilder
                     {
                         var isSelected = ctx.IsSelected(fieldNames);
                         ctx.SetLocalState($"{nameof(isSelected)}.{parameterName}", isSelected);
-                        await next(ctx);
+                        await next(ctx).ConfigureAwait(false);
                     });
                 break;
             }

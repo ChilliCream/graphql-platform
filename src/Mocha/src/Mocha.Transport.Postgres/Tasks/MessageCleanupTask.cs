@@ -18,8 +18,10 @@ internal sealed class MessageCleanupTask(
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
-        await using var connection = await ConnectionManager.OpenConnectionAsync(ct);
-        await using var command = connection.CreateCommand();
+        var connection = await ConnectionManager.OpenConnectionAsync(ct).ConfigureAwait(false);
+        await using var connectionDisposal = connection.ConfigureAwait(false);
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
 
         command.CommandText = $"""
             DELETE FROM {SchemaOptions.MessageTable}
@@ -28,7 +30,7 @@ internal sealed class MessageCleanupTask(
               AND consumer_id IS NULL
             """;
 
-        var deleted = await command.ExecuteNonQueryAsync(ct);
+        var deleted = await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
 
         if (deleted > 0)
         {

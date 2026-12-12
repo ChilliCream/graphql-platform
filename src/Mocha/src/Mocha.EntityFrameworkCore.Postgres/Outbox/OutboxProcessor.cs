@@ -76,7 +76,8 @@ public sealed class PostgresOutboxProcessor
 
             while (!cancellationToken.IsCancellationRequested)
             {
-                var nextPollingInterval = await ProcessPendingAsync(cancellationToken);
+                var nextPollingInterval = await ProcessPendingAsync(cancellationToken)
+                    .ConfigureAwait(false);
                 var delay = _options.PollingInterval;
 
                 if (nextPollingInterval is { } interval && interval < delay)
@@ -86,12 +87,14 @@ public sealed class PostgresOutboxProcessor
                 }
 
                 using var delayCts = new CancellationTokenSource();
-                await Task.WhenAny(Task.Delay(delay, delayCts.Token), signaled);
+                await Task
+                    .WhenAny(Task.Delay(delay, delayCts.Token), signaled)
+                    .ConfigureAwait(false);
                 delayCts.TryCancel();
 
                 if (signaled.IsCompleted)
                 {
-                    await signaled;
+                    await signaled.ConfigureAwait(false);
                     signaled = _signal.WaitAsync(signalCts.Token);
                 }
             }
@@ -107,25 +110,35 @@ public sealed class PostgresOutboxProcessor
 
     private async ValueTask<TimeSpan?> ProcessPendingAsync(CancellationToken cancellationToken)
     {
-        await using var scope = _services.CreateAsyncScope();
-        await using var connection = _options.CreateConnection(scope.ServiceProvider);
-        await connection.OpenAsync(cancellationToken);
+        var scope = _services.CreateAsyncScope();
 
-        while (true)
+        try
         {
-            using var activity = OpenTelemetry.Source.StartActivity(
-                "Process Message Outbox",
-                ActivityKind.Consumer,
-                new ActivityContext());
+            var connection = _options.CreateConnection(scope.ServiceProvider);
+            await using var connectionDisposal = connection.ConfigureAwait(false);
+            await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
 
-            var result = await ProcessEventAsync(connection, cancellationToken);
-
-            if (!result.WasProcessed)
+            while (true)
             {
-                return result.NextPollingInterval;
-            }
+                using var activity = OpenTelemetry.Source.StartActivity(
+                    "Process Message Outbox",
+                    ActivityKind.Consumer,
+                    new ActivityContext());
 
-            cancellationToken.ThrowIfCancellationRequested();
+                var result = await ProcessEventAsync(connection, cancellationToken)
+                    .ConfigureAwait(false);
+
+                if (!result.WasProcessed)
+                {
+                    return result.NextPollingInterval;
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+        }
+        finally
+        {
+            await scope.DisposeAsync().ConfigureAwait(false);
         }
     }
 
@@ -134,12 +147,15 @@ public sealed class PostgresOutboxProcessor
         NpgsqlTransaction transaction,
         CancellationToken cancellationToken)
     {
-        await using var command = connection.CreateCommand();
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
         command.Transaction = transaction;
         command.CommandText = _options.Queries.NextPollingInterval;
-        await command.PrepareAsync(cancellationToken);
+        await command.PrepareAsync(cancellationToken).ConfigureAwait(false);
 
-        if (await command.ExecuteScalarAsync(cancellationToken) is not double secondsUntilDue)
+        if (await command
+            .ExecuteScalarAsync(cancellationToken)
+            .ConfigureAwait(false) is not double secondsUntilDue)
         {
             return null;
         }
@@ -155,7 +171,10 @@ public sealed class PostgresOutboxProcessor
             ActivityKind.Producer,
             new ActivityContext());
 
-        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        var transaction = await connection
+            .BeginTransactionAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await using var transactionDisposal = transaction.ConfigureAwait(false);
 
         try
         {
@@ -168,18 +187,23 @@ public sealed class PostgresOutboxProcessor
             var failed = false;
 
             // Lock the first message of a transaction, count an attempt for it and load the batch
-            await using (var command = connection.CreateCommand())
+            var command = connection.CreateCommand();
+            await using (command.ConfigureAwait(false))
             {
                 command.Transaction = transaction;
                 command.CommandText = _options.Queries.ProcessEvent;
 
-                await command.PrepareAsync(cancellationToken);
+                await command.PrepareAsync(cancellationToken).ConfigureAwait(false);
 
-                await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+                var reader = await command
+                    .ExecuteReaderAsync(cancellationToken)
+                    .ConfigureAwait(false);
+                await using var readerDisposal = reader.ConfigureAwait(false);
 
                 try
                 {
-                    while (!cancellationToken.IsCancellationRequested && await reader.ReadAsync(cancellationToken))
+                    while (!cancellationToken.IsCancellationRequested
+                        && await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
                     {
                         rows++;
 
@@ -193,7 +217,8 @@ public sealed class PostgresOutboxProcessor
                         var attempt = reader.GetInt32(3);
                         var envelope = Serializer.ReadMessageEnvelopeSafe(reader, 1, _logger);
 
-                        if (!await TryDispatchAsync(id, envelope, attempt, cancellationToken))
+                        if (!await TryDispatchAsync(id, envelope, attempt, cancellationToken)
+                            .ConfigureAwait(false))
                         {
                             failed = true;
                             failedId = id;
@@ -214,7 +239,7 @@ public sealed class PostgresOutboxProcessor
             if (!failed && handled == 0 && cancellationToken.IsCancellationRequested)
             {
                 // The attempt counted for the first message is released.
-                await transaction.RollbackAsync(CancellationToken.None);
+                await transaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
 
                 return EventResult.Processed;
             }
@@ -222,8 +247,12 @@ public sealed class PostgresOutboxProcessor
             if (rows == 0)
             {
                 // The interval is read in the transaction of the claim, so that both see the same time.
-                var nextPollingInterval = await GetNextPollingIntervalAsync(connection, transaction, cancellationToken);
-                await CommitAsync(transaction);
+                var nextPollingInterval = await GetNextPollingIntervalAsync(
+                        connection,
+                        transaction,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+                await CommitAsync(transaction).ConfigureAwait(false);
 
                 return new EventResult(false, nextPollingInterval);
             }
@@ -234,26 +263,38 @@ public sealed class PostgresOutboxProcessor
                 if (transactionId is { } handledTransactionId)
                 {
                     await DeleteTransactionEventsAsync(
-                        connection,
-                        handledTransactionId,
-                        lastHandledId,
-                        transaction,
-                        CancellationToken.None);
+                            connection,
+                            handledTransactionId,
+                            lastHandledId,
+                            transaction,
+                            CancellationToken.None)
+                        .ConfigureAwait(false);
                 }
                 else
                 {
-                    await DeleteEventAsync(connection, lastHandledId, transaction, CancellationToken.None);
+                    await DeleteEventAsync(
+                            connection,
+                            lastHandledId,
+                            transaction,
+                            CancellationToken.None)
+                        .ConfigureAwait(false);
                 }
             }
 
             if (failed)
             {
-                await RescheduleEventAsync(connection, failedId, failedAttempt, transaction, CancellationToken.None);
+                await RescheduleEventAsync(
+                        connection,
+                        failedId,
+                        failedAttempt,
+                        transaction,
+                        CancellationToken.None)
+                    .ConfigureAwait(false);
             }
 
             // The transaction is committed after a failure too, so that the incremented attempt count and the
             // new due time are stored and the loop continues with the next transaction.
-            await CommitAsync(transaction);
+            await CommitAsync(transaction).ConfigureAwait(false);
 
             return EventResult.Processed;
         }
@@ -269,7 +310,7 @@ public sealed class PostgresOutboxProcessor
     {
         try
         {
-            await transaction.CommitAsync(CancellationToken.None);
+            await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
         }
         catch
         {
@@ -278,7 +319,7 @@ public sealed class PostgresOutboxProcessor
             // rest stays with times_sent incremented - safe, just causes a retry.
             try
             {
-                await transaction.RollbackAsync(CancellationToken.None);
+                await transaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
             }
             catch
             {
@@ -324,7 +365,7 @@ public sealed class PostgresOutboxProcessor
 
         try
         {
-            await SendAsync(envelope, endpoint, cancellationToken);
+            await SendAsync(envelope, endpoint, cancellationToken).ConfigureAwait(false);
 
             return true;
         }
@@ -430,21 +471,37 @@ public sealed class PostgresOutboxProcessor
         var context = _contextPool.Get();
         try
         {
-            await using var scope = _services.CreateAsyncScope();
+            var scope = _services.CreateAsyncScope();
 
-            var messageType = _runtime.GetMessageType(envelope.MessageType);
-            context.Initialize(scope.ServiceProvider, endpoint, _runtime, messageType, cancellationToken);
-
-            context.Envelope = envelope;
-
-            if (envelope.ScheduledTime is { } scheduledTime && scheduledTime > _timeProvider.GetUtcNow())
+            try
             {
-                context.ScheduledTime = scheduledTime;
-                await context.GetScheduledMessageStore().PersistAsync(context, cancellationToken);
+                var messageType = _runtime.GetMessageType(envelope.MessageType);
+                context.Initialize(
+                    scope.ServiceProvider,
+                    endpoint,
+                    _runtime,
+                    messageType,
+                    cancellationToken);
+
+                context.Envelope = envelope;
+
+                if (envelope.ScheduledTime is { } scheduledTime
+                    && scheduledTime > _timeProvider.GetUtcNow())
+                {
+                    context.ScheduledTime = scheduledTime;
+                    await context
+                        .GetScheduledMessageStore()
+                        .PersistAsync(context, cancellationToken)
+                        .ConfigureAwait(false);
+                }
+                else
+                {
+                    await endpoint.DispatchInternalAsync(context).ConfigureAwait(false);
+                }
             }
-            else
+            finally
             {
-                await endpoint.DispatchInternalAsync(context);
+                await scope.DisposeAsync().ConfigureAwait(false);
             }
         }
         catch (Exception ex)
@@ -466,15 +523,16 @@ public sealed class PostgresOutboxProcessor
         NpgsqlTransaction transaction,
         CancellationToken cancellationToken)
     {
-        await using var command = connection.CreateCommand();
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
         command.CommandText = _options.Queries.DeleteEvent;
         command.Connection = connection;
         command.Transaction = transaction;
         command.Parameters.AddWithValue("@EventId", eventId);
 
-        await command.PrepareAsync(cancellationToken);
+        await command.PrepareAsync(cancellationToken).ConfigureAwait(false);
 
-        await command.ExecuteNonQueryAsync(cancellationToken);
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private async Task DeleteTransactionEventsAsync(
@@ -484,16 +542,17 @@ public sealed class PostgresOutboxProcessor
         NpgsqlTransaction transaction,
         CancellationToken cancellationToken)
     {
-        await using var command = connection.CreateCommand();
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
         command.CommandText = _options.Queries.DeleteTransactionEvents;
         command.Connection = connection;
         command.Transaction = transaction;
         command.Parameters.AddWithValue("@TransactionId", transactionId);
         command.Parameters.AddWithValue("@LastEventId", lastEventId);
 
-        await command.PrepareAsync(cancellationToken);
+        await command.PrepareAsync(cancellationToken).ConfigureAwait(false);
 
-        await command.ExecuteNonQueryAsync(cancellationToken);
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private async Task RescheduleEventAsync(
@@ -503,16 +562,17 @@ public sealed class PostgresOutboxProcessor
         NpgsqlTransaction transaction,
         CancellationToken cancellationToken)
     {
-        await using var command = connection.CreateCommand();
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
         command.CommandText = _options.Queries.RescheduleEvent;
         command.Connection = connection;
         command.Transaction = transaction;
         command.Parameters.AddWithValue("@EventId", eventId);
         command.Parameters.AddWithValue("@TimesSent", attempt);
 
-        await command.PrepareAsync(cancellationToken);
+        await command.PrepareAsync(cancellationToken).ConfigureAwait(false);
 
-        await command.ExecuteNonQueryAsync(cancellationToken);
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 }
 

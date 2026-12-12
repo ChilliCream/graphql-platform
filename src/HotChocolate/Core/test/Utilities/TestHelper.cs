@@ -43,11 +43,11 @@ public static class TestHelper
         CancellationToken cancellationToken = default)
     {
         // arrange
-        var executor = await CreateExecutorAsync(configuration);
+        var executor = await CreateExecutorAsync(configuration).ConfigureAwait(false);
         var request = CreateRequest(configuration, query);
 
         // act
-        var result = await executor.ExecuteAsync(request, cancellationToken);
+        var result = await executor.ExecuteAsync(request, cancellationToken).ConfigureAwait(false);
 
         // assert
         Assert.Empty(Assert.IsType<OperationResult>(result).Errors);
@@ -96,11 +96,11 @@ public static class TestHelper
         params Action<IError>[] elementInspectors)
     {
         // arrange
-        var executor = await CreateExecutorAsync(configuration);
+        var executor = await CreateExecutorAsync(configuration).ConfigureAwait(false);
         var request = CreateRequest(configuration, query);
 
         // act
-        var result = await executor.ExecuteAsync(request);
+        var result = await executor.ExecuteAsync(request).ConfigureAwait(false);
 
         // assert
         var operationResult = Assert.IsType<OperationResult>(result);
@@ -118,17 +118,18 @@ public static class TestHelper
         where T : ITypeDefinition
     {
         var schema = await CreateSchemaAsync(
-            c => c
-                .AddQueryType(d => d.Name("Query").Field("foo").Resolve("result"))
-                .AddType<T>()
-                .ModifyOptions(o => o.StrictValidation = false));
+                c => c
+                    .AddQueryType(d => d.Name("Query").Field("foo").Resolve("result"))
+                    .AddType<T>()
+                    .ModifyOptions(o => o.StrictValidation = false))
+            .ConfigureAwait(false);
         return schema.Types.OfType<T>().Single();
     }
 
     public static async Task<T> CreateTypeAsync<T>(T type)
         where T : ITypeDefinition
     {
-        var schema = await CreateSchemaAsync(type);
+        var schema = await CreateSchemaAsync(type).ConfigureAwait(false);
         return schema.Types.OfType<T>().Single();
     }
 
@@ -147,11 +148,12 @@ public static class TestHelper
         bool strict = false)
     {
         var executor = await CreateExecutorAsync(
-            c =>
-            {
-                configure.Invoke(c);
-                c.ModifyOptions(o => o.StrictValidation = strict);
-            });
+                c =>
+                {
+                    configure.Invoke(c);
+                    c.ModifyOptions(o => o.StrictValidation = strict);
+                })
+            .ConfigureAwait(false);
         return executor.Schema;
     }
 
@@ -161,7 +163,7 @@ public static class TestHelper
     {
         var configuration = new TestConfiguration { Configure = configure };
 
-        return await CreateExecutorAsync(configuration, output);
+        return await CreateExecutorAsync(configuration, output).ConfigureAwait(false);
     }
 
     private static async ValueTask<IRequestExecutor> CreateExecutorAsync(
@@ -182,7 +184,8 @@ public static class TestHelper
         return await builder.Services
             .BuildServiceProvider()
             .GetRequiredService<IRequestExecutorProvider>()
-            .GetExecutorAsync();
+            .GetExecutorAsync()
+            .ConfigureAwait(false);
     }
 
     public static IOperationRequest CreateRequest(

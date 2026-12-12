@@ -17,7 +17,7 @@ internal static class RequestTaskExtensions
         {
             try
             {
-                await request.WaitAsync(cancellationToken);
+                await request.WaitAsync(cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -38,7 +38,7 @@ internal static class RequestTaskExtensions
         {
             try
             {
-                return await request.WaitAsync(cancellationToken);
+                return await request.WaitAsync(cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {

@@ -28,17 +28,29 @@ internal sealed class AzureServiceBusAcknowledgementMiddleware
 
         try
         {
-            await next(context);
+            await next(context).ConfigureAwait(false);
 
             // Once next returns the handler's work is committed, so settlement runs to completion
             // without the shutdown token. A cancelled handler throws and is abandoned instead.
-            await CompleteAsync(feature.Actions, context.Services, feature.Message, entityPath, CancellationToken.None);
+            await CompleteAsync(
+                    feature.Actions,
+                    context.Services,
+                    feature.Message,
+                    entityPath,
+                    CancellationToken.None)
+                .ConfigureAwait(false);
         }
         catch
         {
             try
             {
-                await AbandonAsync(feature.Actions, context.Services, feature.Message, entityPath, CancellationToken.None);
+                await AbandonAsync(
+                        feature.Actions,
+                        context.Services,
+                        feature.Message,
+                        entityPath,
+                        CancellationToken.None)
+                    .ConfigureAwait(false);
             }
             catch
             {
@@ -58,7 +70,7 @@ internal sealed class AzureServiceBusAcknowledgementMiddleware
     {
         try
         {
-            await actions.CompleteAsync(cancellationToken);
+            await actions.CompleteAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (ServiceBusException ex) when (IsLockLost(ex))
         {
@@ -88,7 +100,7 @@ internal sealed class AzureServiceBusAcknowledgementMiddleware
     {
         try
         {
-            await actions.AbandonAsync(cancellationToken: cancellationToken);
+            await actions.AbandonAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
         }
         catch (ServiceBusException ex) when (IsLockLost(ex))
         {

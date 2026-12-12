@@ -47,7 +47,7 @@ public sealed class InMemoryTopic : TopologyResource<InMemoryTopicConfiguration>
     public async ValueTask SendAsync(MessageEnvelope envelope, CancellationToken cancellationToken)
     {
         var alreadyPublished = new HashSet<InMemoryTopic>();
-        await SendAsync(this, envelope, alreadyPublished, cancellationToken);
+        await SendAsync(this, envelope, alreadyPublished, cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask SendAsync(
@@ -66,10 +66,11 @@ public sealed class InMemoryTopic : TopologyResource<InMemoryTopicConfiguration>
             switch (binding)
             {
                 case InMemoryQueueBinding queueBinding:
-                    await queueBinding.SendAsync(envelope, cancellationToken);
+                    await queueBinding.SendAsync(envelope, cancellationToken).ConfigureAwait(false);
                     break;
                 case InMemoryTopicBinding topicBinding:
-                    await SendAsync(topicBinding.Destination, envelope, topics, cancellationToken);
+                    await SendAsync(topicBinding.Destination, envelope, topics, cancellationToken)
+                        .ConfigureAwait(false);
                     break;
             }
         }

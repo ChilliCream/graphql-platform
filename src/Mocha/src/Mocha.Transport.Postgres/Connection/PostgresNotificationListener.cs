@@ -56,13 +56,16 @@ public sealed class PostgresNotificationListener : IAsyncDisposable
             return;
         }
 
-        _connection = await _connectionManager.OpenConnectionAsync(cancellationToken);
+        _connection = await _connectionManager
+            .OpenConnectionAsync(cancellationToken)
+            .ConfigureAwait(false);
 
-        await using var listenCmd = _connection.CreateCommand();
+        var listenCmd = _connection.CreateCommand();
+        await using var listenCmdDisposal = listenCmd.ConfigureAwait(false);
 
         listenCmd.CommandText = $"LISTEN \"{_channel}\";";
 
-        await listenCmd.ExecuteNonQueryAsync(cancellationToken);
+        await listenCmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
 
         _cts = new CancellationTokenSource();
         _listenTask = ListenAsync(_cts.Token);
@@ -83,7 +86,7 @@ public sealed class PostgresNotificationListener : IAsyncDisposable
             {
                 try
                 {
-                    await _connection.WaitAsync(cancellationToken);
+                    await _connection.WaitAsync(cancellationToken).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
@@ -96,7 +99,7 @@ public sealed class PostgresNotificationListener : IAsyncDisposable
 
                     _connection.Notification -= OnNotification;
 
-                    await ReconnectAsync(cancellationToken);
+                    await ReconnectAsync(cancellationToken).ConfigureAwait(false);
                 }
             }
         }
@@ -117,7 +120,7 @@ public sealed class PostgresNotificationListener : IAsyncDisposable
         {
             try
             {
-                await _connection.DisposeAsync();
+                await _connection.DisposeAsync().ConfigureAwait(false);
             }
             catch
             {
@@ -138,15 +141,20 @@ public sealed class PostgresNotificationListener : IAsyncDisposable
 
             try
             {
-                await Task.Delay(TimeSpan.FromSeconds((int)delaySeconds), cancellationToken);
+                await Task
+                    .Delay(TimeSpan.FromSeconds((int)delaySeconds), cancellationToken)
+                    .ConfigureAwait(false);
 
-                _connection = await _connectionManager.OpenConnectionAsync(cancellationToken);
+                _connection = await _connectionManager
+                    .OpenConnectionAsync(cancellationToken)
+                    .ConfigureAwait(false);
 
-                await using var listenCmd = _connection.CreateCommand();
+                var listenCmd = _connection.CreateCommand();
+                await using var listenCmdDisposal = listenCmd.ConfigureAwait(false);
 
                 listenCmd.CommandText = $"LISTEN \"{_channel}\";";
 
-                await listenCmd.ExecuteNonQueryAsync(cancellationToken);
+                await listenCmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
 
                 _connection.Notification += OnNotification;
 
@@ -170,7 +178,7 @@ public sealed class PostgresNotificationListener : IAsyncDisposable
                 {
                     try
                     {
-                        await _connection.DisposeAsync();
+                        await _connection.DisposeAsync().ConfigureAwait(false);
                     }
                     catch
                     {
@@ -217,12 +225,12 @@ public sealed class PostgresNotificationListener : IAsyncDisposable
 
         if (_cts is not null)
         {
-            await _cts.CancelAsync();
+            await _cts.CancelAsync().ConfigureAwait(false);
         }
 
         try
         {
-            await _listenTask.WaitAsync(TimeSpan.FromSeconds(5));
+            await _listenTask.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
         }
         catch (TimeoutException)
         {
@@ -237,9 +245,10 @@ public sealed class PostgresNotificationListener : IAsyncDisposable
             {
                 if (_connection.State == ConnectionState.Open)
                 {
-                    await using var unlistenCmd = _connection.CreateCommand();
+                    var unlistenCmd = _connection.CreateCommand();
+                    await using var unlistenCmdDisposal = unlistenCmd.ConfigureAwait(false);
                     unlistenCmd.CommandText = $"UNLISTEN \"{_channel}\";";
-                    await unlistenCmd.ExecuteNonQueryAsync();
+                    await unlistenCmd.ExecuteNonQueryAsync().ConfigureAwait(false);
                 }
             }
             catch
@@ -248,7 +257,7 @@ public sealed class PostgresNotificationListener : IAsyncDisposable
             }
             finally
             {
-                await _connection.DisposeAsync();
+                await _connection.DisposeAsync().ConfigureAwait(false);
             }
         }
 

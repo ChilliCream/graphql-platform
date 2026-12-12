@@ -52,11 +52,9 @@ internal sealed class AzureServiceBusScheduledMessageStore : IScheduledMessageSt
 
         var now = context.Services.GetTimeProvider().GetUtcNow();
         var expectedEnqueueTime = scheduledTime > now ? scheduledTime : now;
-        var dispatch = await endpoint.ScheduleEnvelopeAsync(
-            envelope,
-            scheduledTime,
-            expectedEnqueueTime,
-            cancellationToken);
+        var dispatch = await endpoint
+            .ScheduleEnvelopeAsync(envelope, scheduledTime, expectedEnqueueTime, cancellationToken)
+            .ConfigureAwait(false);
 
         return CreateToken(_owner, dispatch.EntityPath, dispatch.SequenceNumber);
     }
@@ -73,7 +71,9 @@ internal sealed class AzureServiceBusScheduledMessageStore : IScheduledMessageSt
 
         try
         {
-            await senderLease.Sender.CancelScheduledMessageAsync(sequenceNumber, cancellationToken);
+            await senderLease.Sender
+                .CancelScheduledMessageAsync(sequenceNumber, cancellationToken)
+                .ConfigureAwait(false);
             return true;
         }
         // MessageNotFound: scheduled message already cancelled or delivered.

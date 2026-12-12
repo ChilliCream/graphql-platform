@@ -60,7 +60,9 @@ public sealed class ResponseStream : ExecutionResult, IResponseStream
         {
             var first = true;
 
-            await foreach (var result in resultStreamFactory().WithCancellation(cancellationToken))
+            await foreach (var result in resultStreamFactory()
+                .WithCancellation(cancellationToken)
+                .ConfigureAwait(false))
             {
                 if (first)
                 {

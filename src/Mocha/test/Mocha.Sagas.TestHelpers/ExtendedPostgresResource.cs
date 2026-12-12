@@ -12,17 +12,17 @@ public sealed class ExtendedPostgresResource : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        await _resource.InitializeAsync();
+        await _resource.InitializeAsync().ConfigureAwait(false);
     }
 
     public async ValueTask DisposeAsync()
     {
-        await _resource.DisposeAsync();
+        await _resource.DisposeAsync().ConfigureAwait(false);
     }
 
     public async Task CreateDatabaseAsync(string dbName)
     {
-        await _resource.CreateDatabaseAsync(dbName);
+        await _resource.CreateDatabaseAsync(dbName).ConfigureAwait(false);
     }
 
     public string GetConnectionString(string dbName)
@@ -33,10 +33,12 @@ public sealed class ExtendedPostgresResource : IAsyncLifetime
     public async Task<string> FetchSchemaAsync(string dbName)
     {
         var connectionString = GetConnectionString(dbName);
-        await using var connection = new NpgsqlConnection(connectionString);
-        await connection.OpenAsync();
+        var connection = new NpgsqlConnection(connectionString);
+        await using var connectionDisposal = connection.ConfigureAwait(false);
+        await connection.OpenAsync().ConfigureAwait(false);
 
-        await using var command = connection.CreateCommand();
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
         command.CommandText =
             @"
             SELECT table_name, column_name, data_type, is_nullable
@@ -44,10 +46,11 @@ public sealed class ExtendedPostgresResource : IAsyncLifetime
             WHERE table_schema = 'public'
             ORDER BY table_name, ordinal_position";
 
-        await using var reader = await command.ExecuteReaderAsync();
+        var reader = await command.ExecuteReaderAsync().ConfigureAwait(false);
+        await using var readerDisposal = reader.ConfigureAwait(false);
         var schema = new System.Text.StringBuilder();
 
-        while (await reader.ReadAsync())
+        while (await reader.ReadAsync().ConfigureAwait(false))
         {
             schema.AppendLine(
                 $"{reader["table_name"]}.{reader["column_name"]}: {reader["data_type"]} ({reader["is_nullable"]})");

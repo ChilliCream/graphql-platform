@@ -23,7 +23,9 @@ internal sealed class ClientsClient(
             Name = name
         };
 
-        var result = await apiClient.CreateClientCommandMutation.ExecuteAsync(input, cancellationToken);
+        var result = await apiClient.CreateClientCommandMutation
+            .ExecuteAsync(input, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).CreateClient;
     }
@@ -37,7 +39,9 @@ internal sealed class ClientsClient(
             ClientId = clientId
         };
 
-        var result = await apiClient.DeleteClientByIdCommandMutation.ExecuteAsync(input, cancellationToken);
+        var result = await apiClient.DeleteClientByIdCommandMutation
+            .ExecuteAsync(input, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).DeleteClientById;
     }
@@ -46,7 +50,9 @@ internal sealed class ClientsClient(
         string clientId,
         CancellationToken cancellationToken)
     {
-        var result = await apiClient.ShowClientCommandQuery.ExecuteAsync(clientId, cancellationToken);
+        var result = await apiClient.ShowClientCommandQuery
+            .ExecuteAsync(clientId, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).Node;
     }
@@ -57,11 +63,9 @@ internal sealed class ClientsClient(
         int? first,
         CancellationToken cancellationToken)
     {
-        var result = await apiClient.ListClientCommandQuery.ExecuteAsync(
-            apiId,
-            after,
-            first,
-            cancellationToken);
+        var result = await apiClient.ListClientCommandQuery
+            .ExecuteAsync(apiId, after, first, cancellationToken)
+            .ConfigureAwait(false);
 
         var data = OperationResultHelper.EnsureData(result);
         var connection = (data.Node as IListClientCommandQuery_Node_Api)?.Clients;
@@ -93,7 +97,9 @@ internal sealed class ClientsClient(
             Source = SourceMetadataMapper.Map(source)
         };
 
-        var result = await apiClient.UploadClient.ExecuteAsync(input, cancellationToken);
+        var result = await apiClient.UploadClient
+            .ExecuteAsync(input, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).UploadClient;
     }
@@ -113,7 +119,9 @@ internal sealed class ClientsClient(
             Source = SourceMetadataMapper.Map(source)
         };
 
-        var result = await apiClient.ValidateClientVersion.ExecuteAsync(input, cancellationToken);
+        var result = await apiClient.ValidateClientVersion
+            .ExecuteAsync(input, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).ValidateClient;
     }
@@ -123,20 +131,27 @@ internal sealed class ClientsClient(
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         using var stopSignal = new ReplaySubject<Unit>(1);
-        await using var _ = cancellationToken.Register(stopSignal);
+        var registration = cancellationToken.Register(stopSignal);
 
-        var subscription = apiClient.OnClientVersionValidationUpdated
-            .Watch(requestId, ExecutionStrategy.NetworkOnly)
-            .TakeUntil(stopSignal);
-
-        // The cancellation token is intentionally not passed to ToAsyncEnumerable() to avoid
-        // an OperationCanceledException. Cancellation is handled via the stop signal above,
-        // which completes the sequence cleanly.
-        await foreach (var update in subscription.ToAsyncEnumerable())
+        try
         {
-            var data = OperationResultHelper.EnsureData(update);
+            var subscription = apiClient.OnClientVersionValidationUpdated
+                .Watch(requestId, ExecutionStrategy.NetworkOnly)
+                .TakeUntil(stopSignal);
 
-            yield return data.OnClientVersionValidationUpdate;
+            // The cancellation token is intentionally not passed to ToAsyncEnumerable() to avoid
+            // an OperationCanceledException. Cancellation is handled via the stop signal above,
+            // which completes the sequence cleanly.
+            await foreach (var update in subscription.ToAsyncEnumerable().ConfigureAwait(false))
+            {
+                var data = OperationResultHelper.EnsureData(update);
+
+                yield return data.OnClientVersionValidationUpdate;
+            }
+        }
+        finally
+        {
+            await registration.DisposeAsync().ConfigureAwait(false);
         }
     }
 
@@ -163,7 +178,9 @@ internal sealed class ClientsClient(
             input = input with { Force = true };
         }
 
-        var result = await apiClient.PublishClientVersion.ExecuteAsync(input, cancellationToken);
+        var result = await apiClient.PublishClientVersion
+            .ExecuteAsync(input, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).PublishClient;
     }
@@ -173,20 +190,27 @@ internal sealed class ClientsClient(
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         using var stopSignal = new ReplaySubject<Unit>(1);
-        await using var _ = cancellationToken.Register(stopSignal);
+        var registration = cancellationToken.Register(stopSignal);
 
-        var subscription = apiClient.OnClientVersionPublishUpdated
-            .Watch(requestId, ExecutionStrategy.NetworkOnly)
-            .TakeUntil(stopSignal);
-
-        // The cancellation token is intentionally not passed to ToAsyncEnumerable() to avoid
-        // an OperationCanceledException. Cancellation is handled via the stop signal above,
-        // which completes the sequence cleanly.
-        await foreach (var update in subscription.ToAsyncEnumerable())
+        try
         {
-            var data = OperationResultHelper.EnsureData(update);
+            var subscription = apiClient.OnClientVersionPublishUpdated
+                .Watch(requestId, ExecutionStrategy.NetworkOnly)
+                .TakeUntil(stopSignal);
 
-            yield return data.OnClientVersionPublishingUpdate;
+            // The cancellation token is intentionally not passed to ToAsyncEnumerable() to avoid
+            // an OperationCanceledException. Cancellation is handled via the stop signal above,
+            // which completes the sequence cleanly.
+            await foreach (var update in subscription.ToAsyncEnumerable().ConfigureAwait(false))
+            {
+                var data = OperationResultHelper.EnsureData(update);
+
+                yield return data.OnClientVersionPublishingUpdate;
+            }
+        }
+        finally
+        {
+            await registration.DisposeAsync().ConfigureAwait(false);
         }
     }
 
@@ -205,7 +229,9 @@ internal sealed class ClientsClient(
             Force = force
         };
 
-        var result = await apiClient.UnpublishClient.ExecuteAsync(input, cancellationToken);
+        var result = await apiClient.UnpublishClient
+            .ExecuteAsync(input, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).UnpublishClient;
     }
@@ -220,9 +246,11 @@ internal sealed class ClientsClient(
         var encodedApiId = Uri.EscapeDataString(apiId);
         var encodedStageName = Uri.EscapeDataString(stageName);
 
-        using var response = await httpClient.GetAsync(
-            $"/api/v1/apis/{encodedApiId}/persistedQueries?stage={encodedStageName}",
-            cancellationToken);
+        using var response = await httpClient
+            .GetAsync(
+                $"/api/v1/apis/{encodedApiId}/persistedQueries?stage={encodedStageName}",
+                cancellationToken)
+            .ConfigureAwait(false);
 
         if (response.StatusCode is HttpStatusCode.NotFound)
         {
@@ -241,7 +269,7 @@ internal sealed class ClientsClient(
         }
 
         var memoryStream = new MemoryStream();
-        await response.Content.CopyToAsync(memoryStream, cancellationToken);
+        await response.Content.CopyToAsync(memoryStream, cancellationToken).ConfigureAwait(false);
         memoryStream.Position = 0;
 
         return memoryStream;
@@ -255,7 +283,9 @@ internal sealed class ClientsClient(
     {
         if (after is null)
         {
-            var result = await apiClient.ShowClientCommandQuery.ExecuteAsync(clientId, cancellationToken);
+            var result = await apiClient.ShowClientCommandQuery
+                .ExecuteAsync(clientId, cancellationToken)
+                .ConfigureAwait(false);
 
             var data = OperationResultHelper.EnsureData(result);
             if (data.Node is not IShowClientCommandQuery_Node_Client client)
@@ -269,10 +299,9 @@ internal sealed class ClientsClient(
                 client.Versions?.PageInfo.HasNextPage ?? false);
         }
 
-        var pageResult = await apiClient.PageClientVersionDetailQuery.ExecuteAsync(
-            clientId,
-            after,
-            cancellationToken);
+        var pageResult = await apiClient.PageClientVersionDetailQuery
+            .ExecuteAsync(clientId, after, cancellationToken)
+            .ConfigureAwait(false);
 
         var pageData = OperationResultHelper.EnsureData(pageResult);
         if (pageData.Node is not IPageClientVersionDetailQuery_Node_Client pageClient)
@@ -293,12 +322,9 @@ internal sealed class ClientsClient(
         int? first,
         CancellationToken cancellationToken)
     {
-        var result = await apiClient.ListClientPublishedVersionsCommandQuery.ExecuteAsync(
-            clientId,
-            stage,
-            after,
-            first,
-            cancellationToken);
+        var result = await apiClient.ListClientPublishedVersionsCommandQuery
+            .ExecuteAsync(clientId, stage, after, first, cancellationToken)
+            .ConfigureAwait(false);
 
         var data = OperationResultHelper.EnsureData(result);
         if (data.Node is not IListClientPublishedVersionsCommandQuery_Node_Client client)

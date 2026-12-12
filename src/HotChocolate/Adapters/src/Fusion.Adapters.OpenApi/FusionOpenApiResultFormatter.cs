@@ -15,7 +15,7 @@ internal sealed class FusionOpenApiResultFormatter : IOpenApiResultFormatter
     {
         if (operationResult.Data?.Value is not CompositeResultDocument resultDocument)
         {
-            await Results.InternalServerError().ExecuteAsync(httpContext);
+            await Results.InternalServerError().ExecuteAsync(httpContext).ConfigureAwait(false);
             return;
         }
 
@@ -26,7 +26,7 @@ internal sealed class FusionOpenApiResultFormatter : IOpenApiResultFormatter
             if (responseValue.ValueKind is not JsonValueKind.Object
                 || !responseValue.TryGetProperty(segment, out responseValue))
             {
-                await Results.InternalServerError().ExecuteAsync(httpContext);
+                await Results.InternalServerError().ExecuteAsync(httpContext).ConfigureAwait(false);
                 return;
             }
 
@@ -38,7 +38,7 @@ internal sealed class FusionOpenApiResultFormatter : IOpenApiResultFormatter
                     ? Results.NotFound()
                     : Results.InternalServerError();
 
-                await result.ExecuteAsync(httpContext);
+                await result.ExecuteAsync(httpContext).ConfigureAwait(false);
                 return;
             }
         }
@@ -50,6 +50,6 @@ internal sealed class FusionOpenApiResultFormatter : IOpenApiResultFormatter
 
         responseValue.WriteTo(bodyWriter);
 
-        await bodyWriter.FlushAsync(cancellationToken);
+        await bodyWriter.FlushAsync(cancellationToken).ConfigureAwait(false);
     }
 }

@@ -73,7 +73,9 @@ internal sealed class NitroApiLookupClient
                     NitroRequestHeaders.Apply(requestMessage, connection.Credential)
             };
 
-            using var response = await _client.SendAsync(request, cancellationToken);
+            using var response = await _client
+                .SendAsync(request, cancellationToken)
+                .ConfigureAwait(false);
 
             if (!response.IsSuccessStatusCode)
             {
@@ -86,7 +88,9 @@ internal sealed class NitroApiLookupClient
                 return NitroApiLookupResult.Failed;
             }
 
-            using var result = await response.ReadAsResultAsync(cancellationToken);
+            using var result = await response
+                .ReadAsResultAsync(cancellationToken)
+                .ConfigureAwait(false);
 
             if (result.Errors.ValueKind is JsonValueKind.Array && result.Errors.GetArrayLength() > 0)
             {

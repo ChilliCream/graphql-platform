@@ -41,7 +41,7 @@ public sealed class SagaTestPlan<T> where T : SagaStateBase
         foreach (var step in _steps)
         {
             _lastState = Tester.State ?? _lastState;
-            await step(Tester);
+            await step(Tester).ConfigureAwait(false);
         }
     }
 
@@ -50,7 +50,7 @@ public sealed class SagaTestPlan<T> where T : SagaStateBase
         return AddStep(async tester =>
         {
             tester.State!.State = state;
-            await Task.CompletedTask;
+            await Task.CompletedTask.ConfigureAwait(false);
         });
     }
 
@@ -77,7 +77,7 @@ public sealed class SagaTestPlan<T> where T : SagaStateBase
         {
             Assert.NotNull(_lastState);
             Assert.Equal(expected, _lastState.State);
-            await Task.CompletedTask;
+            await Task.CompletedTask.ConfigureAwait(false);
         });
     }
 
@@ -94,7 +94,7 @@ public sealed class SagaTestPlan<T> where T : SagaStateBase
             Assert.NotNull(_lastState);
             assert(_lastState, message);
 
-            await Task.CompletedTask;
+            await Task.CompletedTask.ConfigureAwait(false);
         });
     }
 
@@ -106,7 +106,7 @@ public sealed class SagaTestPlan<T> where T : SagaStateBase
         return AddStep(async tester =>
         {
             LastMessage = tester.ExpectSentMessage<TMessage>();
-            await Task.CompletedTask;
+            await Task.CompletedTask.ConfigureAwait(false);
         });
     }
 
@@ -118,7 +118,7 @@ public sealed class SagaTestPlan<T> where T : SagaStateBase
             LastMessage = message;
             assert(_lastState!, message);
 
-            await Task.CompletedTask;
+            await Task.CompletedTask.ConfigureAwait(false);
         });
     }
 
@@ -127,7 +127,7 @@ public sealed class SagaTestPlan<T> where T : SagaStateBase
         return AddStep(async tester =>
         {
             LastMessage = tester.ExpectReplyMessage<TMessage>();
-            await Task.CompletedTask;
+            await Task.CompletedTask.ConfigureAwait(false);
         });
     }
 
@@ -136,7 +136,7 @@ public sealed class SagaTestPlan<T> where T : SagaStateBase
         return AddStep(async tester =>
         {
             tester.ExpectCompleted();
-            await Task.CompletedTask;
+            await Task.CompletedTask.ConfigureAwait(false);
         });
     }
 
@@ -148,7 +148,7 @@ public sealed class SagaTestPlan<T> where T : SagaStateBase
         return AddStep(async tester =>
         {
             LastMessage = tester.ExpectPublishedMessage<TMessage>();
-            await Task.CompletedTask;
+            await Task.CompletedTask.ConfigureAwait(false);
         });
     }
 
@@ -159,7 +159,7 @@ public sealed class SagaTestPlan<T> where T : SagaStateBase
             var message = tester.ExpectPublishedMessage<TMessage>();
             LastMessage = message;
             assert(_lastState!, message);
-            await Task.CompletedTask;
+            await Task.CompletedTask.ConfigureAwait(false);
         });
     }
 
@@ -173,7 +173,7 @@ public sealed class SagaTestPlan<T> where T : SagaStateBase
             Assert.NotNull(LastMessage);
             var options = tester.ExpectSendOptions(LastMessage);
             assert(options);
-            await Task.CompletedTask;
+            await Task.CompletedTask.ConfigureAwait(false);
         });
     }
 
@@ -185,7 +185,7 @@ public sealed class SagaTestPlan<T> where T : SagaStateBase
         return AddStep(async tester =>
         {
             tester.ExpectNoOptions(message);
-            await Task.CompletedTask;
+            await Task.CompletedTask.ConfigureAwait(false);
         });
     }
 
@@ -196,7 +196,7 @@ public sealed class SagaTestPlan<T> where T : SagaStateBase
             var state = tester.State!;
             state.Metadata.Set(SagaContextData.ReplyAddress, $"queue://test/{SagaTester.Defaults.ReplyEndpoint}");
             state.Metadata.Set(SagaContextData.CorrelationId, SagaTester.Defaults.CorrelationId.ToString());
-            await Task.CompletedTask;
+            await Task.CompletedTask.ConfigureAwait(false);
         });
     }
 }

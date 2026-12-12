@@ -59,15 +59,17 @@ internal static class AspireCompositionHelper
 
         var compositionSettings = CreateCompositionSettings(settings);
 
-        var result = await CompositionHelper.ComposeAsync(
-            compositionLog,
-            sourceSchemas,
-            archive,
-            environment,
-            preferDevUrls: true,
-            compositionSettings,
-            legacyArchive: null,
-            cancellationToken);
+        var result = await CompositionHelper
+            .ComposeAsync(
+                compositionLog,
+                sourceSchemas,
+                archive,
+                environment,
+                preferDevUrls: true,
+                compositionSettings,
+                legacyArchive: null,
+                cancellationToken)
+            .ConfigureAwait(false);
 
         var output = new StringBuilder();
 

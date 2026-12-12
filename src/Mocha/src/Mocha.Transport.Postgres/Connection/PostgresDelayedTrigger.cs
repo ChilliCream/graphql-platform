@@ -40,7 +40,7 @@ internal sealed class PostgresDelayedTrigger : IAsyncDisposable
         {
             if (_delay > TimeSpan.Zero)
             {
-                await Task.Delay(_delay, cancellationToken);
+                await Task.Delay(_delay, cancellationToken).ConfigureAwait(false);
             }
 
             _isSet = true;
@@ -54,8 +54,8 @@ internal sealed class PostgresDelayedTrigger : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        await _cts.CancelAsync();
-        await _delayTask;
+        await _cts.CancelAsync().ConfigureAwait(false);
+        await _delayTask.ConfigureAwait(false);
         _cts.Dispose();
     }
 }

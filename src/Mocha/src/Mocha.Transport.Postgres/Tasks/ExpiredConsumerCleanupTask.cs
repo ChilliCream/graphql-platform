@@ -22,7 +22,7 @@ internal sealed class ExpiredConsumerCleanupTask(
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
-        await consumerManager.CleanupExpiredConsumersAsync(s_timeout, ct);
+        await consumerManager.CleanupExpiredConsumersAsync(s_timeout, ct).ConfigureAwait(false);
     }
 }
 

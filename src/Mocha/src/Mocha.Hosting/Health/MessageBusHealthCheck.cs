@@ -18,7 +18,9 @@ internal sealed class MessageBusHealthCheck(
 
         var checks = runtime.Services.GetServices<IMessageBusHealthCheck>();
 
-        if (await checks.CheckAsync(failureStatus, cancellationToken) is { } unhealthy)
+        if (await checks
+            .CheckAsync(failureStatus, cancellationToken)
+            .ConfigureAwait(false) is { } unhealthy)
         {
             return unhealthy;
         }
@@ -32,9 +34,13 @@ internal sealed class MessageBusHealthCheck(
         };
 
         var request = new HealthRequest("Health Check");
-        var response = await dispatcher.RequestAsync(request, sendOptions, cancellationToken);
+        var response = await dispatcher
+            .RequestAsync(request, sendOptions, cancellationToken)
+            .ConfigureAwait(false);
 
-        if (await checks.CheckAsync(failureStatus, cancellationToken) is { } failedDuringRequest)
+        if (await checks
+            .CheckAsync(failureStatus, cancellationToken)
+            .ConfigureAwait(false) is { } failedDuringRequest)
         {
             return failedDuringRequest;
         }
@@ -60,7 +66,7 @@ file static class Extensions
 
         foreach (var check in checks)
         {
-            await check.CheckAsync(context, cancellationToken);
+            await check.CheckAsync(context, cancellationToken).ConfigureAwait(false);
         }
 
         if (context.Failures.Count == 0)

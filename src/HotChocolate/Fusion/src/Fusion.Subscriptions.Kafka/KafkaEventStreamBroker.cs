@@ -429,7 +429,7 @@ internal sealed class KafkaEventStreamBroker(KafkaEventStreamOptions options)
                 return WriteOutcome.Delivered;
             }
 
-            await writer.WriteAsync(eventMessage, cancellationToken);
+            await writer.WriteAsync(eventMessage, cancellationToken).ConfigureAwait(false);
             return WriteOutcome.Delivered;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

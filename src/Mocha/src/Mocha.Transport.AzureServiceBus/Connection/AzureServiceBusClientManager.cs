@@ -251,8 +251,8 @@ public sealed class AzureServiceBusClientManager : IAsyncDisposable
             _senders.Clear();
         }
 
-        await Task.WhenAll(disposalTasks);
-        await _connection.DisposeAsync();
+        await Task.WhenAll(disposalTasks).ConfigureAwait(false);
+        await _connection.DisposeAsync().ConfigureAwait(false);
     }
 
     public sealed class SenderLease : IDisposable
@@ -350,7 +350,7 @@ public sealed class AzureServiceBusClientManager : IAsyncDisposable
         {
             try
             {
-                await Sender.DisposeAsync();
+                await Sender.DisposeAsync().ConfigureAwait(false);
                 _disposed.TrySetResult();
             }
             catch (Exception exception)

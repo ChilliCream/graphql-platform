@@ -24,7 +24,7 @@ internal sealed class RabbitMQParsingMiddleware(TimeProvider timeProvider)
 
         context.SetEnvelope(envelope);
 
-        await next(context);
+        await next(context).ConfigureAwait(false);
     }
 
     /// <summary>

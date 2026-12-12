@@ -114,8 +114,13 @@ public sealed class RabbitMQMessagingTransport : MessagingTransport
 
         async Task ProvisionTopologyAsync(IConnection connection, CancellationToken cancellationToken)
         {
-            await using var channel = await connection.CreateChannelAsync(cancellationToken: cancellationToken);
-            await new RabbitMQTopologyProvisioner(_topology, connection).ProvisionAsync(channel, cancellationToken);
+            var channel = await connection
+                .CreateChannelAsync(cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+            await using var channelDisposal = channel.ConfigureAwait(false);
+            await new RabbitMQTopologyProvisioner(_topology, connection)
+                .ProvisionAsync(channel, cancellationToken)
+                .ConfigureAwait(false);
         }
     }
 
@@ -331,9 +336,11 @@ public sealed class RabbitMQMessagingTransport : MessagingTransport
         IMessagingConfigurationContext context,
         CancellationToken cancellationToken)
     {
-        await Task.WhenAll(
-            ConsumerManager.StartAsync(cancellationToken),
-            Dispatcher.StartAsync(cancellationToken));
+        await Task
+            .WhenAll(
+                ConsumerManager.StartAsync(cancellationToken),
+                Dispatcher.StartAsync(cancellationToken))
+            .ConfigureAwait(false);
     }
 
     /// <summary>
@@ -386,7 +393,7 @@ public sealed class RabbitMQMessagingTransport : MessagingTransport
         {
             try
             {
-                await ConsumerManager.DisposeAsync();
+                await ConsumerManager.DisposeAsync().ConfigureAwait(false);
             }
             catch (Exception ex)
             {
@@ -399,7 +406,7 @@ public sealed class RabbitMQMessagingTransport : MessagingTransport
         {
             try
             {
-                await Dispatcher.DisposeAsync();
+                await Dispatcher.DisposeAsync().ConfigureAwait(false);
             }
             catch (Exception ex)
             {

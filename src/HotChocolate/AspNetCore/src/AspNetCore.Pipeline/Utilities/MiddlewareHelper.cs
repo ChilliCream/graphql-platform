@@ -135,11 +135,13 @@ internal static class MiddlewareHelper
             try
             {
                 request =
-                    await executorSession.ParsePersistedOperationRequestAsync(
-                        operationId,
-                        operationName,
-                        context.Request.BodyReader,
-                        context.RequestAborted);
+                    await executorSession
+                        .ParsePersistedOperationRequestAsync(
+                            operationId,
+                            operationName,
+                            context.Request.BodyReader,
+                            context.RequestAborted)
+                        .ConfigureAwait(false);
                 context.Response.RegisterForDispose(request);
             }
             catch (InvalidGraphQLRequestException ex)
@@ -191,9 +193,9 @@ internal static class MiddlewareHelper
         {
             try
             {
-                requests = await executorSession.ParseRequestAsync(
-                    context.Request.BodyReader,
-                    context.RequestAborted);
+                requests = await executorSession
+                    .ParseRequestAsync(context.Request.BodyReader, context.RequestAborted)
+                    .ConfigureAwait(false);
             }
             catch (GraphQLRequestException ex)
             {
@@ -531,7 +533,9 @@ internal static class MiddlewareHelper
 
         try
         {
-            var result = await executorSession.ExecuteSingleAsync(context, request, flags, options);
+            var result = await executorSession
+                .ExecuteSingleAsync(context, request, flags, options)
+                .ConfigureAwait(false);
 
             return new ExecuteRequestResult(result);
         }
@@ -566,7 +570,8 @@ internal static class MiddlewareHelper
     {
         // query results use pooled memory a need to be disposed
         // after we are finished with hem.
-        await using var result = executionResult;
+        var result = executionResult;
+        await using var resultDisposal = result.ConfigureAwait(false);
         IDisposable? formatScope = null;
 
         try
@@ -587,7 +592,9 @@ internal static class MiddlewareHelper
                 formatScope = executorSession.DiagnosticEvents.FormatHttpResponse(context, queryResult);
             }
 
-            await executorSession.WriteResultAsync(context, result, acceptMediaTypes, statusCode);
+            await executorSession
+                .WriteResultAsync(context, result, acceptMediaTypes, statusCode)
+                .ConfigureAwait(false);
         }
         finally
         {

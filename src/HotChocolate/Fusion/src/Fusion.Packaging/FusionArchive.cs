@@ -130,14 +130,15 @@ public sealed class FusionArchive : IDisposable
 
         Exception? exception = null;
 
-        await using var stream = _session.OpenWrite(FileNames.ArchiveMetadata);
+        var stream = _session.OpenWrite(FileNames.ArchiveMetadata);
+        await using var streamDisposal = stream.ConfigureAwait(false);
 
         var writer = PipeWriter.Create(stream);
 
         try
         {
             ArchiveMetadataSerializer.Format(metadata, writer);
-            await writer.FlushAsync(cancellationToken);
+            await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
             _metadata = metadata;
         }
         catch (Exception ex)
@@ -147,7 +148,7 @@ public sealed class FusionArchive : IDisposable
         }
         finally
         {
-            await writer.CompleteAsync(exception);
+            await writer.CompleteAsync(exception).ConfigureAwait(false);
         }
     }
 
@@ -168,7 +169,9 @@ public sealed class FusionArchive : IDisposable
             return _metadata;
         }
 
-        if (!await _session.ExistsAsync(FileNames.ArchiveMetadata, FileKind.Metadata, cancellationToken))
+        if (!await _session
+            .ExistsAsync(FileNames.ArchiveMetadata, FileKind.Metadata, cancellationToken)
+            .ConfigureAwait(false))
         {
             return null;
         }
@@ -177,11 +180,11 @@ public sealed class FusionArchive : IDisposable
 
         try
         {
-            await using var stream = await _session.OpenReadAsync(
-                FileNames.ArchiveMetadata,
-                FileKind.Metadata,
-                cancellationToken);
-            await stream.CopyToAsync(buffer, cancellationToken);
+            var stream = await _session
+                .OpenReadAsync(FileNames.ArchiveMetadata, FileKind.Metadata, cancellationToken)
+                .ConfigureAwait(false);
+            await using var streamDisposal = stream.ConfigureAwait(false);
+            await stream.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
             var metadata = ArchiveMetadataSerializer.Parse(buffer.WrittenMemory);
             _metadata = metadata;
             return metadata;
@@ -203,7 +206,8 @@ public sealed class FusionArchive : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        var metadata = _metadata ?? await GetArchiveMetadataAsync(cancellationToken);
+        var metadata = _metadata ?? await GetArchiveMetadataAsync(cancellationToken)
+            .ConfigureAwait(false);
 
         if (metadata?.SupportedGatewayFormats == null || !metadata.SupportedGatewayFormats.Any())
         {
@@ -225,7 +229,8 @@ public sealed class FusionArchive : IDisposable
         CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        var metadata = _metadata ?? await GetArchiveMetadataAsync(cancellationToken);
+        var metadata = _metadata ?? await GetArchiveMetadataAsync(cancellationToken)
+            .ConfigureAwait(false);
 
         if (metadata?.SupportedGatewayFormats == null || !metadata.SupportedGatewayFormats.Any())
         {
@@ -247,7 +252,8 @@ public sealed class FusionArchive : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        var metadata = _metadata ?? await GetArchiveMetadataAsync(cancellationToken);
+        var metadata = _metadata ?? await GetArchiveMetadataAsync(cancellationToken)
+            .ConfigureAwait(false);
 
         if (metadata?.SourceSchemas == null || !metadata.SourceSchemas.Any())
         {
@@ -274,15 +280,17 @@ public sealed class FusionArchive : IDisposable
         EnsureMutable();
 
         Exception? exception = null;
-        await using var stream = _session.OpenWrite(FileNames.CompositionSettings);
+        var stream = _session.OpenWrite(FileNames.CompositionSettings);
+        await using var streamDisposal = stream.ConfigureAwait(false);
         var writer = PipeWriter.Create(stream);
 
         try
         {
-            await using var jsonWriter = new Utf8JsonWriter(writer, new JsonWriterOptions { Indented = true });
+            var jsonWriter = new Utf8JsonWriter(writer, new JsonWriterOptions { Indented = true });
+            await using var jsonWriterDisposal = jsonWriter.ConfigureAwait(false);
             settings.WriteTo(jsonWriter);
-            await jsonWriter.FlushAsync(cancellationToken);
-            await writer.FlushAsync(cancellationToken);
+            await jsonWriter.FlushAsync(cancellationToken).ConfigureAwait(false);
+            await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -291,7 +299,7 @@ public sealed class FusionArchive : IDisposable
         }
         finally
         {
-            await writer.CompleteAsync(exception);
+            await writer.CompleteAsync(exception).ConfigureAwait(false);
         }
     }
 
@@ -307,16 +315,20 @@ public sealed class FusionArchive : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        if (!await _session.ExistsAsync(FileNames.CompositionSettings, FileKind.Settings, cancellationToken))
+        if (!await _session
+            .ExistsAsync(FileNames.CompositionSettings, FileKind.Settings, cancellationToken)
+            .ConfigureAwait(false))
         {
             return null;
         }
 
-        await using var stream = await _session.OpenReadAsync(
-            FileNames.CompositionSettings,
-            FileKind.Settings,
-            cancellationToken);
-        return await JsonDocument.ParseAsync(stream, default, cancellationToken);
+        var stream = await _session
+            .OpenReadAsync(FileNames.CompositionSettings, FileKind.Settings, cancellationToken)
+            .ConfigureAwait(false);
+        await using var streamDisposal = stream.ConfigureAwait(false);
+        return await JsonDocument
+            .ParseAsync(stream, default, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     /// <summary>
@@ -343,7 +355,12 @@ public sealed class FusionArchive : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         EnsureMutable();
 
-        await SetGatewayConfigurationAsync(Encoding.UTF8.GetBytes(schema), settings, version, cancellationToken);
+        await SetGatewayConfigurationAsync(
+                Encoding.UTF8.GetBytes(schema),
+                settings,
+                version,
+                cancellationToken)
+            .ConfigureAwait(false);
     }
 
     /// <summary>
@@ -369,7 +386,7 @@ public sealed class FusionArchive : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         EnsureMutable();
 
-        var metadata = await GetArchiveMetadataAsync(cancellationToken);
+        var metadata = await GetArchiveMetadataAsync(cancellationToken).ConfigureAwait(false);
 
         if (metadata is null)
         {
@@ -385,21 +402,30 @@ public sealed class FusionArchive : IDisposable
 
         var planningFingerprint = FormatPlanningFingerprint(SHA256.HashData(schema.Span));
 
-        await using (var stream = _session.OpenWrite(FileNames.GetGatewaySchemaPath(version)))
+        var schemaStream = _session.OpenWrite(FileNames.GetGatewaySchemaPath(version));
+        await using (schemaStream.ConfigureAwait(false))
         {
-            await stream.WriteAsync(schema, cancellationToken);
+            await schemaStream.WriteAsync(schema, cancellationToken).ConfigureAwait(false);
         }
 
-        await using (var stream = _session.OpenWrite(FileNames.GetGatewaySettingsPath(version)))
+        var settingsStream = _session.OpenWrite(FileNames.GetGatewaySettingsPath(version));
+        await using (settingsStream.ConfigureAwait(false))
         {
-            await using var jsonWriter = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true });
+            var jsonWriter = new Utf8JsonWriter(
+                settingsStream,
+                new JsonWriterOptions { Indented = true });
+            await using var jsonWriterDisposal = jsonWriter.ConfigureAwait(false);
             settings.WriteTo(jsonWriter);
-            await jsonWriter.FlushAsync(cancellationToken);
+            await jsonWriter.FlushAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        await using (var stream = _session.OpenWrite(FileNames.GetGatewayPlanningFingerprintPath(version)))
+        var fingerprintStream = _session.OpenWrite(
+            FileNames.GetGatewayPlanningFingerprintPath(version));
+        await using (fingerprintStream.ConfigureAwait(false))
         {
-            await stream.WriteAsync(Encoding.UTF8.GetBytes(planningFingerprint), cancellationToken);
+            await fingerprintStream
+                .WriteAsync(Encoding.UTF8.GetBytes(planningFingerprint), cancellationToken)
+                .ConfigureAwait(false);
         }
     }
 
@@ -420,7 +446,7 @@ public sealed class FusionArchive : IDisposable
         ArgumentNullException.ThrowIfNull(maxVersion);
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        var metadata = await GetArchiveMetadataAsync(cancellationToken);
+        var metadata = await GetArchiveMetadataAsync(cancellationToken).ConfigureAwait(false);
         if (metadata?.SupportedGatewayFormats == null || !metadata.SupportedGatewayFormats.Any())
         {
             throw new InvalidOperationException("No supported gateway formats found in archive metadata.");
@@ -433,15 +459,21 @@ public sealed class FusionArchive : IDisposable
             return null;
         }
 
-        var planningFingerprint = await TryReadPlanningFingerprintAsync(version, cancellationToken);
+        var planningFingerprint = await TryReadPlanningFingerprintAsync(version, cancellationToken)
+            .ConfigureAwait(false);
 
         JsonDocument settings;
-        await using (var stream = await _session.OpenReadAsync(
-            FileNames.GetGatewaySettingsPath(version),
-            FileKind.Settings,
-            cancellationToken))
+        var stream = await _session
+            .OpenReadAsync(
+                FileNames.GetGatewaySettingsPath(version),
+                FileKind.Settings,
+                cancellationToken)
+            .ConfigureAwait(false);
+        await using (stream.ConfigureAwait(false))
         {
-            settings = await JsonDocument.ParseAsync(stream, default, cancellationToken);
+            settings = await JsonDocument
+                .ParseAsync(stream, default, cancellationToken)
+                .ConfigureAwait(false);
         }
 
         return new GatewayConfiguration(OpenReadSchemaAsync, settings, version, planningFingerprint);
@@ -484,7 +516,7 @@ public sealed class FusionArchive : IDisposable
 
         EnsureMutable();
 
-        var metadata = await GetArchiveMetadataAsync(cancellationToken);
+        var metadata = await GetArchiveMetadataAsync(cancellationToken).ConfigureAwait(false);
 
         if (metadata is null)
         {
@@ -498,15 +530,20 @@ public sealed class FusionArchive : IDisposable
                 "You need to first declare the source schema in the archive metadata.");
         }
 
-        await using (var stream = _session.OpenWrite(FileNames.GetSourceSchemaPath(schemaName)))
+        var schemaStream = _session.OpenWrite(FileNames.GetSourceSchemaPath(schemaName));
+        await using (schemaStream.ConfigureAwait(false))
         {
-            await stream.WriteAsync(schema, cancellationToken);
+            await schemaStream.WriteAsync(schema, cancellationToken).ConfigureAwait(false);
         }
 
         if (schemaExtensions.Length > 0)
         {
-            await using var stream = _session.OpenWrite(FileNames.GetSourceSchemaExtensionsPath(schemaName));
-            await stream.WriteAsync(schemaExtensions, cancellationToken);
+            var extensionsStream = _session.OpenWrite(
+                FileNames.GetSourceSchemaExtensionsPath(schemaName));
+            await using var extensionsStreamDisposal = extensionsStream.ConfigureAwait(false);
+            await extensionsStream
+                .WriteAsync(schemaExtensions, cancellationToken)
+                .ConfigureAwait(false);
         }
         else
         {
@@ -514,11 +551,15 @@ public sealed class FusionArchive : IDisposable
             _session.Delete(FileNames.GetSourceSchemaExtensionsPath(schemaName));
         }
 
-        await using (var stream = _session.OpenWrite(FileNames.GetSourceSchemaSettingsPath(schemaName)))
+        var settingsStream = _session.OpenWrite(FileNames.GetSourceSchemaSettingsPath(schemaName));
+        await using (settingsStream.ConfigureAwait(false))
         {
-            await using var jsonWriter = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true });
+            var jsonWriter = new Utf8JsonWriter(
+                settingsStream,
+                new JsonWriterOptions { Indented = true });
+            await using var jsonWriterDisposal = jsonWriter.ConfigureAwait(false);
             settings.WriteTo(jsonWriter);
-            await jsonWriter.FlushAsync(cancellationToken);
+            await jsonWriter.FlushAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -537,21 +578,28 @@ public sealed class FusionArchive : IDisposable
         ArgumentNullException.ThrowIfNull(schemaName);
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        if (!await _session.ExistsAsync(
-            FileNames.GetSourceSchemaPath(schemaName),
-            FileKind.Schema,
-            cancellationToken))
+        if (!await _session
+            .ExistsAsync(
+                FileNames.GetSourceSchemaPath(schemaName),
+                FileKind.Schema,
+                cancellationToken)
+            .ConfigureAwait(false))
         {
             return null;
         }
 
         JsonDocument settings;
-        await using (var stream = await _session.OpenReadAsync(
-            FileNames.GetSourceSchemaSettingsPath(schemaName),
-            FileKind.Settings,
-            cancellationToken))
+        var stream = await _session
+            .OpenReadAsync(
+                FileNames.GetSourceSchemaSettingsPath(schemaName),
+                FileKind.Settings,
+                cancellationToken)
+            .ConfigureAwait(false);
+        await using (stream.ConfigureAwait(false))
         {
-            settings = await JsonDocument.ParseAsync(stream, default, cancellationToken);
+            settings = await JsonDocument
+                .ParseAsync(stream, default, cancellationToken)
+                .ConfigureAwait(false);
         }
 
         return new SourceSchemaConfiguration(OpenReadSchemaAsync, TryOpenReadSchemaExtensionsAsync, settings);
@@ -563,12 +611,16 @@ public sealed class FusionArchive : IDisposable
         {
             var extensionsPath = FileNames.GetSourceSchemaExtensionsPath(schemaName);
 
-            if (!await _session.ExistsAsync(extensionsPath, FileKind.Schema, ct))
+            if (!await _session
+                .ExistsAsync(extensionsPath, FileKind.Schema, ct)
+                .ConfigureAwait(false))
             {
                 return null;
             }
 
-            return await _session.OpenReadAsync(extensionsPath, FileKind.Schema, ct);
+            return await _session
+                .OpenReadAsync(extensionsPath, FileKind.Schema, ct)
+                .ConfigureAwait(false);
         }
     }
 
@@ -592,7 +644,7 @@ public sealed class FusionArchive : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         EnsureMutable();
 
-        var metadata = await GetArchiveMetadataAsync(cancellationToken);
+        var metadata = await GetArchiveMetadataAsync(cancellationToken).ConfigureAwait(false);
 
         if (metadata is null || !metadata.SourceSchemas.Contains(schemaName))
         {
@@ -608,7 +660,7 @@ public sealed class FusionArchive : IDisposable
             SourceSchemas = metadata.SourceSchemas.Remove(schemaName)
         };
 
-        await SetArchiveMetadataAsync(updatedMetadata, cancellationToken);
+        await SetArchiveMetadataAsync(updatedMetadata, cancellationToken).ConfigureAwait(false);
 
         return true;
     }
@@ -629,8 +681,9 @@ public sealed class FusionArchive : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         EnsureMutable();
 
-        await using var stream = _session.OpenWrite(FileNames.LegacyArchive);
-        await content.CopyToAsync(stream, cancellationToken);
+        var stream = _session.OpenWrite(FileNames.LegacyArchive);
+        await using var streamDisposal = stream.ConfigureAwait(false);
+        await content.CopyToAsync(stream, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -645,12 +698,16 @@ public sealed class FusionArchive : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        if (!await _session.ExistsAsync(FileNames.LegacyArchive, FileKind.LegacyArchive, cancellationToken))
+        if (!await _session
+            .ExistsAsync(FileNames.LegacyArchive, FileKind.LegacyArchive, cancellationToken)
+            .ConfigureAwait(false))
         {
             return null;
         }
 
-        return await _session.OpenReadAsync(FileNames.LegacyArchive, FileKind.LegacyArchive, cancellationToken);
+        return await _session
+            .OpenReadAsync(FileNames.LegacyArchive, FileKind.LegacyArchive, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     /// <summary>
@@ -677,7 +734,7 @@ public sealed class FusionArchive : IDisposable
         }
 
         // 1. Generate manifest of all non-signature files
-        var manifest = await GenerateManifestAsync(cancellationToken);
+        var manifest = await GenerateManifestAsync(cancellationToken).ConfigureAwait(false);
 
         // 2. Create detached signature
         var buffer = TryRentBuffer();
@@ -691,16 +748,22 @@ public sealed class FusionArchive : IDisposable
             signedCms.ComputeSignature(signer);
             var signatureBytes = signedCms.Encode();
 
-            await using (var stream = _session.OpenWrite(FileNames.SignatureManifest))
+            var manifestStream = _session.OpenWrite(FileNames.SignatureManifest);
+            await using (manifestStream.ConfigureAwait(false))
             {
-                await stream.WriteAsync(buffer.WrittenMemory, cancellationToken);
-                await stream.FlushAsync(cancellationToken);
+                await manifestStream
+                    .WriteAsync(buffer.WrittenMemory, cancellationToken)
+                    .ConfigureAwait(false);
+                await manifestStream.FlushAsync(cancellationToken).ConfigureAwait(false);
             }
 
-            await using (var stream = _session.OpenWrite(FileNames.Signature))
+            var signatureStream = _session.OpenWrite(FileNames.Signature);
+            await using (signatureStream.ConfigureAwait(false))
             {
-                await stream.WriteAsync(signatureBytes, cancellationToken);
-                await stream.FlushAsync(cancellationToken);
+                await signatureStream
+                    .WriteAsync(signatureBytes, cancellationToken)
+                    .ConfigureAwait(false);
+                await signatureStream.FlushAsync(cancellationToken).ConfigureAwait(false);
             }
         }
         finally
@@ -720,14 +783,12 @@ public sealed class FusionArchive : IDisposable
         X509Certificate2 publicKey,
         CancellationToken cancellationToken = default)
     {
-        var manifestExists = await _session.ExistsAsync(
-            FileNames.SignatureManifest,
-            FileKind.Manifest,
-            cancellationToken);
-        var signatureExists = await _session.ExistsAsync(
-            FileNames.Signature,
-            FileKind.Signature,
-            cancellationToken);
+        var manifestExists = await _session
+            .ExistsAsync(FileNames.SignatureManifest, FileKind.Manifest, cancellationToken)
+            .ConfigureAwait(false);
+        var signatureExists = await _session
+            .ExistsAsync(FileNames.Signature, FileKind.Signature, cancellationToken)
+            .ConfigureAwait(false);
 
         if (!manifestExists || !signatureExists)
         {
@@ -739,20 +800,20 @@ public sealed class FusionArchive : IDisposable
         try
         {
             // 1. Load manifest and signature
-            await using var manifestStream = await _session.OpenReadAsync(
-                FileNames.SignatureManifest,
-                FileKind.Manifest,
-                cancellationToken);
-            await using var signatureStream = await _session.OpenReadAsync(
-                FileNames.Signature,
-                FileKind.Signature,
-                cancellationToken);
-            await manifestStream.CopyToAsync(buffer, cancellationToken);
+            var manifestStream = await _session
+                .OpenReadAsync(FileNames.SignatureManifest, FileKind.Manifest, cancellationToken)
+                .ConfigureAwait(false);
+            await using var manifestStreamDisposal = manifestStream.ConfigureAwait(false);
+            var signatureStream = await _session
+                .OpenReadAsync(FileNames.Signature, FileKind.Signature, cancellationToken)
+                .ConfigureAwait(false);
+            await using var signatureStreamDisposal = signatureStream.ConfigureAwait(false);
+            await manifestStream.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
             var manifest = SignatureManifestSerializer.Parse(buffer.WrittenMemory);
             var contentInfo = new ContentInfo(buffer.WrittenSpan.ToArray());
 
             buffer.Clear();
-            await signatureStream.CopyToAsync(buffer, cancellationToken);
+            await signatureStream.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
             var signatureBytes = buffer.WrittenSpan.ToArray();
 
             // 2. Verify file integrity
@@ -760,12 +821,15 @@ public sealed class FusionArchive : IDisposable
             {
                 var kind = FileNames.GetFileKind(file.Key);
 
-                if (!await _session.ExistsAsync(file.Key, kind, cancellationToken))
+                if (!await _session
+                    .ExistsAsync(file.Key, kind, cancellationToken)
+                    .ConfigureAwait(false))
                 {
                     return SignatureVerificationResult.FilesMissing;
                 }
 
-                var actualHash = await ComputeFileHashAsync(file.Key, kind, cancellationToken);
+                var actualHash = await ComputeFileHashAsync(file.Key, kind, cancellationToken)
+                    .ConfigureAwait(false);
                 if (!actualHash.Equals(file.Value, StringComparison.OrdinalIgnoreCase))
                 {
                     return SignatureVerificationResult.FilesModified;
@@ -814,14 +878,12 @@ public sealed class FusionArchive : IDisposable
     public async Task<SignatureInfo?> GetSignatureInfoAsync(
         CancellationToken cancellationToken = default)
     {
-        var manifestExists = await _session.ExistsAsync(
-            FileNames.SignatureManifest,
-            FileKind.Manifest,
-            cancellationToken);
-        var signatureExists = await _session.ExistsAsync(
-            FileNames.Signature,
-            FileKind.Signature,
-            cancellationToken);
+        var manifestExists = await _session
+            .ExistsAsync(FileNames.SignatureManifest, FileKind.Manifest, cancellationToken)
+            .ConfigureAwait(false);
+        var signatureExists = await _session
+            .ExistsAsync(FileNames.Signature, FileKind.Signature, cancellationToken)
+            .ConfigureAwait(false);
 
         if (!manifestExists || !signatureExists)
         {
@@ -832,20 +894,22 @@ public sealed class FusionArchive : IDisposable
 
         try
         {
-            await using var manifestStream = await _session.OpenReadAsync(
-                FileNames.SignatureManifest,
-                FileKind.Manifest,
-                cancellationToken);
-            await using var signatureStream = await _session.OpenReadAsync(
-                FileNames.Signature,
-                FileKind.Signature,
-                cancellationToken);
+            var manifestStream = await _session
+                .OpenReadAsync(FileNames.SignatureManifest, FileKind.Manifest, cancellationToken)
+                .ConfigureAwait(false);
+            await using var manifestStreamDisposal = manifestStream.ConfigureAwait(false);
+            var signatureStream = await _session
+                .OpenReadAsync(FileNames.Signature, FileKind.Signature, cancellationToken)
+                .ConfigureAwait(false);
+            await using var signatureStreamDisposal = signatureStream.ConfigureAwait(false);
 
-            await manifestStream.CopyToAsync(buffer, 1024, cancellationToken);
+            await manifestStream.CopyToAsync(buffer, 1024, cancellationToken).ConfigureAwait(false);
             var manifest = SignatureManifestSerializer.Parse(buffer.WrittenMemory);
             buffer.Clear();
 
-            await signatureStream.CopyToAsync(buffer, 1024, cancellationToken);
+            await signatureStream
+                .CopyToAsync(buffer, 1024, cancellationToken)
+                .ConfigureAwait(false);
 
             var signedCms = new SignedCms();
             signedCms.Decode(buffer.WrittenSpan.ToArray());
@@ -855,7 +919,7 @@ public sealed class FusionArchive : IDisposable
 
             var verificationResult = certificate is null
                 ? SignatureVerificationResult.NotSigned
-                : await VerifySignatureAsync(certificate, cancellationToken);
+                : await VerifySignatureAsync(certificate, cancellationToken).ConfigureAwait(false);
 
             return new SignatureInfo
             {
@@ -917,9 +981,12 @@ public sealed class FusionArchive : IDisposable
             return null;
         }
 
-        await using var stream = await _session.OpenReadAsync(path, FileKind.Settings, cancellationToken);
+        var stream = await _session
+            .OpenReadAsync(path, FileKind.Settings, cancellationToken)
+            .ConfigureAwait(false);
+        await using var streamDisposal = stream.ConfigureAwait(false);
         using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: false);
-        var fingerprint = await reader.ReadToEndAsync(cancellationToken);
+        var fingerprint = await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
 
         return fingerprint.Length > 0 ? fingerprint : null;
     }
@@ -944,7 +1011,8 @@ public sealed class FusionArchive : IDisposable
             }
 
             var kind = FileNames.GetFileKind(path);
-            files[path] = await ComputeFileHashAsync(path, kind, cancellationToken);
+            files[path] = await ComputeFileHashAsync(path, kind, cancellationToken)
+                .ConfigureAwait(false);
         }
 
         var manifest = new SignatureManifest
@@ -969,9 +1037,14 @@ public sealed class FusionArchive : IDisposable
 
     private async Task<string> ComputeFileHashAsync(string path, FileKind kind, CancellationToken cancellationToken)
     {
-        await using var stream = await _session.OpenReadAsync(path, kind, cancellationToken);
+        var stream = await _session
+            .OpenReadAsync(path, kind, cancellationToken)
+            .ConfigureAwait(false);
+        await using var streamDisposal = stream.ConfigureAwait(false);
         using var sha256 = SHA256.Create();
-        var hashBytes = await sha256.ComputeHashAsync(stream, cancellationToken);
+        var hashBytes = await sha256
+            .ComputeHashAsync(stream, cancellationToken)
+            .ConfigureAwait(false);
 #if NET9_0_OR_GREATER
         return "sha256:" + Convert.ToHexStringLower(hashBytes);
 #else
@@ -1016,9 +1089,9 @@ public sealed class FusionArchive : IDisposable
 
         if (_session.HasUncommittedChanges)
         {
-            await _session.CommitAsync(cancellationToken);
+            await _session.CommitAsync(cancellationToken).ConfigureAwait(false);
 #if NET10_0_OR_GREATER
-            await _archive.DisposeAsync();
+            await _archive.DisposeAsync().ConfigureAwait(false);
 #else
             _archive.Dispose();
 #endif
@@ -1080,7 +1153,7 @@ file static class Extensions
         do
         {
             var memory = buffer.GetMemory(bufferSize);
-            bytesRead = await stream.ReadAsync(memory, cancellationToken);
+            bytesRead = await stream.ReadAsync(memory, cancellationToken).ConfigureAwait(false);
             if (bytesRead > 0)
             {
                 buffer.Advance(bytesRead);
