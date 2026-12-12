@@ -339,10 +339,10 @@ public sealed class DocumentValidatorContext : IFeatureProvider
     public sealed class FragmentContext
     {
         private readonly HashSet<string> _visited = [];
-        private readonly Dictionary<string, FragmentDefinitionNode> _fragments = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, FragmentDefinitionNode> _fragments = [with(StringComparer.Ordinal)];
         private readonly Dictionary<string, int> _lastWalkOperations =
-            new(StringComparer.Ordinal);
-        private readonly Dictionary<string, int> _syntaxSizes = new(StringComparer.Ordinal);
+            [with(StringComparer.Ordinal)];
+        private readonly Dictionary<string, int> _syntaxSizes = [with(StringComparer.Ordinal)];
         private int _maxAllowedFragmentVisits;
         private int _fragmentVisits;
         private int _maxAllowedRepeatedFragmentNodes = int.MaxValue;

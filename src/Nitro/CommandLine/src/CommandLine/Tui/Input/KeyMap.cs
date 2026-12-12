@@ -16,7 +16,7 @@ internal sealed class KeyMap
         var bindingList = bindings as IReadOnlyCollection<KeyBinding> ?? bindings.ToList();
         _bindings = bindingList.ToDictionary(b => b.Chord, b => b.CreateMessage);
 
-        _charFallback = new Dictionary<(char, ConsoleModifiers), Func<TuiMessage>>();
+        _charFallback = [];
         foreach (var binding in bindingList)
         {
             if (IsPrintable(binding.Chord.KeyChar))

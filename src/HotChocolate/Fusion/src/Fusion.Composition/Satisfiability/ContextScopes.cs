@@ -14,7 +14,7 @@ internal sealed class ContextScopes
     private readonly MutableSchemaDefinition _schema;
     private readonly SchemaSetInterner _schemaSets;
     private readonly List<Entry[]> _scopes = [[]];
-    private readonly Dictionary<Entry[], ContextScopeRef> _refs = new(EntriesComparer.Instance);
+    private readonly Dictionary<Entry[], ContextScopeRef> _refs = [with(EntriesComparer.Instance)];
     private readonly Dictionary<MutableObjectTypeDefinition, (int SchemaIndex, string Name)[]> _settings = [];
     private readonly Dictionary<(ContextScopeRef, ContextValue), ContextScopeRef> _extensions = [];
     private Dictionary<MutableObjectTypeDefinition, List<MutableUnionTypeDefinition>>? _unionsByMember;

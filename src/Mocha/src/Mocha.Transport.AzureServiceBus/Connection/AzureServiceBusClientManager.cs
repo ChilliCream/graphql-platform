@@ -242,7 +242,7 @@ public sealed class AzureServiceBusClientManager : IAsyncDisposable
 
             _isDisposed = true;
 
-            disposalTasks = new List<Task>(_senders.Count);
+            disposalTasks = [with(_senders.Count)];
             foreach (var entry in _senders.Values)
             {
                 disposalTasks.Add(entry.RetireAsync());

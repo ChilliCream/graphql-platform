@@ -282,7 +282,7 @@ public sealed class AzureEventHubsEventStreamBrokerInternalsTests
         {
             ["hub-a"] = ["0"]
         });
-        var propertiesSource = new StaticPropertiesSource(new Dictionary<HubPartition, PartitionProperties>());
+        var propertiesSource = new StaticPropertiesSource([]);
 
         // act
         async Task Act()
@@ -345,7 +345,7 @@ public sealed class AzureEventHubsEventStreamBrokerInternalsTests
         var partition = new HubPartition("hub-a", "2");
         var knownIds = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal)
         {
-            ["hub-a"] = new HashSet<string>(StringComparer.Ordinal) { "0", "1" }
+            ["hub-a"] = [with(StringComparer.Ordinal), "0", "1"]
         };
         var idsSource = new StaticIdsSource(new Dictionary<string, string[]>
         {
@@ -380,13 +380,13 @@ public sealed class AzureEventHubsEventStreamBrokerInternalsTests
         // arrange
         var knownIds = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal)
         {
-            ["hub-a"] = new HashSet<string>(StringComparer.Ordinal) { "0", "1" }
+            ["hub-a"] = [with(StringComparer.Ordinal), "0", "1"]
         };
         var idsSource = new StaticIdsSource(new Dictionary<string, string[]>
         {
             ["hub-a"] = ["0", "1"]
         });
-        var propertiesSource = new StaticPropertiesSource(new Dictionary<HubPartition, PartitionProperties>());
+        var propertiesSource = new StaticPropertiesSource([]);
         var channel = Channel.CreateUnbounded<AzureEventHubsEventStreamBroker.AggregatorItem>();
 
         // act
@@ -409,13 +409,13 @@ public sealed class AzureEventHubsEventStreamBrokerInternalsTests
         // arrange
         var knownIds = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal)
         {
-            ["hub-a"] = new HashSet<string>(StringComparer.Ordinal) { "0", "1" }
+            ["hub-a"] = [with(StringComparer.Ordinal), "0", "1"]
         };
         var idsSource = new StaticIdsSource(new Dictionary<string, string[]>
         {
             ["hub-a"] = ["0"]
         });
-        var propertiesSource = new StaticPropertiesSource(new Dictionary<HubPartition, PartitionProperties>());
+        var propertiesSource = new StaticPropertiesSource([]);
         var channel = Channel.CreateUnbounded<AzureEventHubsEventStreamBroker.AggregatorItem>();
 
         // act

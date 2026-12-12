@@ -285,7 +285,7 @@ internal sealed class DefaultRequestExecutor : IRequestExecutor
     {
         var requests = requestBatch.Requests;
         var requestCount = requests.Count;
-        var tasks = Interlocked.Exchange(ref _taskList, null) ?? new List<Task>(requestCount);
+        var tasks = Interlocked.Exchange(ref _taskList, null) ?? [with(requestCount)];
 
         var completed = new BatchResultQueue(requestCount);
 

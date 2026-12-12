@@ -18,7 +18,7 @@ internal static class MemoryFrontmatterParser
         ["schema", "id", "type", "tags", "created_at", "updated_at", "created_by"];
 
     private static readonly HashSet<string> s_knownKeys =
-        new(s_requiredKeys) { "promoted_from" };
+        [with(s_requiredKeys), "promoted_from"];
 
     public static bool TryParse(
         string content,

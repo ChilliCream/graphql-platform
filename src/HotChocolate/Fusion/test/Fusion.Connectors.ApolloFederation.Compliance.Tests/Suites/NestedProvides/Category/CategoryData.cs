@@ -64,7 +64,7 @@ internal static class CategoryData
 
         if (seed.SubCategoryIds is { Count: > 0 })
         {
-            subs = new List<CategoryEntity>(seed.SubCategoryIds.Count);
+            subs = [with(seed.SubCategoryIds.Count)];
 
             foreach (var subId in seed.SubCategoryIds)
             {

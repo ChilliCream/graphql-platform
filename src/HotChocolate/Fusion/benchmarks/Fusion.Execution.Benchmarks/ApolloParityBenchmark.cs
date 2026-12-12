@@ -31,7 +31,7 @@ public class ApolloParityBenchmark
 
     private IRequestExecutor _apollo = default!;
     private IRequestExecutor _native = default!;
-    private readonly Dictionary<int, string> _queries = new();
+    private readonly Dictionary<int, string> _queries = [];
 
     [Params(1, 10, 50)]
     public int N;

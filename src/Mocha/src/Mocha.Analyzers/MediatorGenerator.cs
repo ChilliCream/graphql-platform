@@ -64,7 +64,7 @@ public sealed class MediatorGenerator : IIncrementalGenerator
         }
 
         s_predicate = filterBuilder.Build();
-        s_inspectorLookup = new Dictionary<SyntaxKind, ImmutableArray<ISyntaxInspector>>();
+        s_inspectorLookup = [];
 
         foreach (var kvp in inspectorLookup)
         {
@@ -312,7 +312,7 @@ public sealed class MediatorGenerator : IIncrementalGenerator
         {
             if (!handlersByMessageType.TryGetValue(handler.MessageTypeName, out var list))
             {
-                list = new List<HandlerInfo>();
+                list = [];
                 handlersByMessageType[handler.MessageTypeName] = list;
             }
 

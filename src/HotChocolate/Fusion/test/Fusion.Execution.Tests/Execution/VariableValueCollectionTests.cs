@@ -47,9 +47,10 @@ public class VariableValueCollectionTests : FusionTestBase
             """);
         var booleanType = schema.Types.GetType<IScalarTypeDefinition>("Boolean");
         var collection = new VariableValueCollection([]);
+        var value = new VariableValue("a", booleanType, BooleanValueNode.True);
 
         // act
-        collection.Add("a", new VariableValue("a", booleanType, BooleanValueNode.True));
+        collection.Add("a", value);
 
         // assert
         Assert.Equal(BooleanValueNode.True, collection.GetValue<BooleanValueNode>("a"));

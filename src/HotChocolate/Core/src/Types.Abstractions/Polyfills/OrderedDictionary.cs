@@ -47,7 +47,7 @@ public class OrderedDictionary<TKey, TValue>
 
     public OrderedDictionary(IEqualityComparer<TKey>? comparer)
     {
-        _map = new Dictionary<TKey, TValue>(comparer);
+        _map = [with(comparer)];
     }
 
     /// <summary>

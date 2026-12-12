@@ -1232,11 +1232,11 @@ internal static class ConnectorSchemaSplitter
     /// </summary>
     private sealed class SplitPlan(MutableSchemaDefinition schema, ConnectorOccurrence occurrence)
     {
-        private readonly Dictionary<string, HashSet<string>> _fields = new(StringComparer.Ordinal);
-        private readonly HashSet<string> _types = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, HashSet<string>> _fields = [with(StringComparer.Ordinal)];
+        private readonly HashSet<string> _types = [with(StringComparer.Ordinal)];
         private readonly HashSet<(string, string)> _externalFields = [];
         private readonly HashSet<(string, string)> _shareableFields = [];
-        private readonly HashSet<string> _removedArguments = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _removedArguments = [with(StringComparer.Ordinal)];
 
         public ConnectorOccurrence Occurrence { get; } = occurrence;
 
@@ -1249,7 +1249,7 @@ internal static class ConnectorSchemaSplitter
         {
             if (!_fields.TryGetValue(type.Name, out var fieldNames))
             {
-                fieldNames = new HashSet<string>(StringComparer.Ordinal);
+                fieldNames = [with(StringComparer.Ordinal)];
                 _fields.Add(type.Name, fieldNames);
             }
 

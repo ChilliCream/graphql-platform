@@ -299,7 +299,7 @@ internal static class SpecVersionSchemaRewriter
 
             if (!ReferenceEquals(field, rewrittenField) && rewritten is null)
             {
-                rewritten = new List<FieldDefinitionNode>(fields.Count);
+                rewritten = [with(fields.Count)];
                 for (var j = 0; j < i; j++)
                 {
                     rewritten.Add(fields[j]);
@@ -345,7 +345,7 @@ internal static class SpecVersionSchemaRewriter
 
             if (!ReferenceEquals(value, rewrittenValue) && rewritten is null)
             {
-                rewritten = new List<EnumValueDefinitionNode>(values.Count);
+                rewritten = [with(values.Count)];
                 for (var j = 0; j < i; j++)
                 {
                     rewritten.Add(values[j]);
@@ -374,7 +374,7 @@ internal static class SpecVersionSchemaRewriter
 
             if (!ReferenceEquals(value, rewrittenValue) && rewritten is null)
             {
-                rewritten = new List<InputValueDefinitionNode>(values.Count);
+                rewritten = [with(values.Count)];
                 for (var j = 0; j < i; j++)
                 {
                     rewritten.Add(values[j]);
@@ -445,7 +445,7 @@ internal static class SpecVersionSchemaRewriter
 
             if (rewritten is null)
             {
-                rewritten = new List<DirectiveNode>(directives.Count - 1);
+                rewritten = [with(directives.Count - 1)];
                 for (var j = 0; j < i; j++)
                 {
                     rewritten.Add(directives[j]);

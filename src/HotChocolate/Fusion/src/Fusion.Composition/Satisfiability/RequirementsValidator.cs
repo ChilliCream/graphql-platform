@@ -1154,7 +1154,7 @@ internal sealed class RequirementsValidatorContext
     /// Gets the schemas of the calls that hold the object, or of other schemas that resolve the field returning
     /// it, that the walk read a first-level field from.
     /// </summary>
-    public SortedSet<string> RouteReads { get; } = new(StringComparer.Ordinal);
+    public SortedSet<string> RouteReads { get; } = [with(StringComparer.Ordinal)];
 
     /// <summary>
     /// Gets whether the walk read a first-level field from a call of a schema that resolves the field returning
