@@ -38,11 +38,23 @@ public readonly struct ConditionFlags
 
     /// <summary>
     /// Gets whether the flag at the specified condition index is set.
+    /// A condition index beyond the stored overflow words is not set.
     /// </summary>
     /// <param name="index">The condition index.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool IsSet(int index)
-        => index < 64
+        => (uint)index < 64u
             ? (Word0 & (1ul << index)) != 0
-            : (Overflow![(index >> 6) - 1] & (1ul << (index & 63))) != 0;
+            : IsOverflowSet(index);
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private bool IsOverflowSet(int index)
+    {
+        var overflow = Overflow;
+        var word = (index >> 6) - 1;
+
+        return overflow is not null
+            && (uint)word < (uint)overflow.Length
+            && (overflow[word] & (1ul << (index & 63))) != 0;
+    }
 }

@@ -19,9 +19,10 @@ public sealed class Selection : ISelection, IFeatureProvider
     private readonly ulong[]? _wideIncludeFlags;
     private readonly int _wideIncludeFlagsStride;
     private readonly byte[] _utf8ResponseName;
-    private readonly DeferUsage[] _deferUsage;
+    private readonly DeferUsageSet? _deferUsageSet;
+    // the usages of the set in the order of the field nodes they were collected from.
+    private readonly DeferUsage[] _deferUsages;
     private readonly ulong _deferMask;
-    private readonly ulong[]? _wideDeferMask;
     private Flags _flags;
     private SelectionSet? _declaringSelectionSet;
 
@@ -35,9 +36,8 @@ public sealed class Selection : ISelection, IFeatureProvider
         bool isProjectionRequirement,
         ulong[]? wideIncludeFlags = null,
         int wideIncludeFlagsStride = 0,
-        DeferUsage[]? deferUsage = null,
-        ulong deferMask = 0,
-        ulong[]? wideDeferMask = null,
+        DeferUsageSet? deferUsageSet = null,
+        DeferUsage[]? deferUsages = null,
         bool isInternal = false,
         ArgumentMap? arguments = null,
         FieldDelegate? resolverPipeline = null,
@@ -70,9 +70,9 @@ public sealed class Selection : ISelection, IFeatureProvider
         _includeFlags = includeFlags;
         _wideIncludeFlags = wideIncludeFlags;
         _wideIncludeFlagsStride = wideIncludeFlagsStride;
-        _deferUsage = deferUsage ?? [];
-        _deferMask = deferMask;
-        _wideDeferMask = wideDeferMask;
+        _deferUsageSet = deferUsageSet;
+        _deferUsages = deferUsages ?? deferUsageSet?.Usages ?? [];
+        _deferMask = deferUsageSet?.DeferMask ?? 0;
         _flags = isInternal ? Flags.Internal : Flags.None;
 
         if (isProjectionRequirement)
@@ -114,9 +114,9 @@ public sealed class Selection : ISelection, IFeatureProvider
         ulong[] includeFlags,
         ulong[]? wideIncludeFlags,
         int wideIncludeFlagsStride,
-        DeferUsage[] deferUsage,
+        DeferUsageSet? deferUsageSet,
+        DeferUsage[] deferUsages,
         ulong deferMask,
-        ulong[]? wideDeferMask,
         Flags flags,
         ArgumentMap? arguments,
         SelectionExecutionStrategy strategy,
@@ -138,9 +138,9 @@ public sealed class Selection : ISelection, IFeatureProvider
         _includeFlags = includeFlags;
         _wideIncludeFlags = wideIncludeFlags;
         _wideIncludeFlagsStride = wideIncludeFlagsStride;
-        _deferUsage = deferUsage;
+        _deferUsageSet = deferUsageSet;
+        _deferUsages = deferUsages;
         _deferMask = deferMask;
-        _wideDeferMask = wideDeferMask;
         _flags = flags;
         _utf8ResponseName = utf8ResponseName;
     }
@@ -323,22 +323,15 @@ public sealed class Selection : ISelection, IFeatureProvider
     public bool IsSkipped(ulong includeFlags)
         => !IsIncludedNarrow(includeFlags);
 
-    public bool IsSkipped(ConditionFlags includeFlags)
-        => !IsIncludedWide(includeFlags.Word0, includeFlags.Overflow);
-
     /// <summary>
-    /// Determines whether this selection should be skipped based on conditional flags,
-    /// including the overflow words of operations with more than 64 include conditions.
+    /// Determines whether this selection should be skipped based on the include condition flags.
     /// </summary>
-    /// <param name="includeFlags">The conditional inclusion flags for condition indexes 0-63.</param>
-    /// <param name="wideIncludeFlags">
-    /// The overflow words for condition indexes 64 and above; empty for narrow operations.
-    /// </param>
+    /// <param name="includeFlags">The include condition flags of the request.</param>
     /// <returns>
     /// <c>true</c> if this selection should be skipped; otherwise, <c>false</c>.
     /// </returns>
-    internal bool IsSkipped(ulong includeFlags, ReadOnlySpan<ulong> wideIncludeFlags)
-        => !IsIncludedWide(includeFlags, wideIncludeFlags);
+    public bool IsSkipped(ConditionFlags includeFlags)
+        => !IsIncluded(includeFlags);
 
     /// <inheritdoc />
     [Obsolete("Use IsIncluded(ConditionFlags) instead. This overload throws for operations with more than 64 conditions.")]
@@ -372,11 +365,8 @@ public sealed class Selection : ISelection, IFeatureProvider
             return IsIncludedUnchecked(word0);
         }
 
-        return IsIncludedWide(word0, includeFlags.Overflow);
+        return IsIncludedWide(includeFlags);
     }
-
-    internal bool IsIncluded(ulong includeFlags, ReadOnlySpan<ulong> wideIncludeFlags)
-        => IsIncludedWide(includeFlags, wideIncludeFlags);
 
     /// <summary>
     /// Evaluates the include conditions against word 0 of the request flags only.
@@ -431,13 +421,15 @@ public sealed class Selection : ISelection, IFeatureProvider
     /// A path is satisfied when every word of its mask is fully covered by the
     /// corresponding request word; the selection is included when any path is satisfied.
     /// </summary>
-    internal bool IsIncludedWide(ulong includeFlags, ReadOnlySpan<ulong> wideIncludeFlags)
+    internal bool IsIncludedWide(ConditionFlags includeFlags)
     {
         if (_includeFlags.Length == 0)
         {
             return true;
         }
 
+        var word0 = includeFlags.Word0;
+        var wideIncludeFlags = includeFlags.Overflow.AsSpan();
         var wide = _wideIncludeFlags;
         var stride = _wideIncludeFlagsStride;
 
@@ -445,7 +437,7 @@ public sealed class Selection : ISelection, IFeatureProvider
         {
             var flags = _includeFlags[i];
 
-            if ((flags & includeFlags) != flags)
+            if ((flags & word0) != flags)
             {
                 continue;
             }
@@ -482,7 +474,13 @@ public sealed class Selection : ISelection, IFeatureProvider
     /// <summary>
     /// Gets a value indicating whether this selection has any defer usage.
     /// </summary>
-    internal bool HasDeferUsage => _deferUsage.Length > 0;
+    internal bool HasDeferUsage => _deferUsageSet is not null;
+
+    /// <summary>
+    /// Gets the defer usages that contain this selection, or <c>null</c> if an occurrence
+    /// of this selection is not inside a deferred fragment.
+    /// </summary>
+    internal DeferUsageSet? DeferUsageSet => _deferUsageSet;
 
     /// <summary>
     /// Determines whether this selection is included and deferred under exactly the same
@@ -491,7 +489,8 @@ public sealed class Selection : ISelection, IFeatureProvider
     internal bool HasSameConditions(Selection other)
         => _includeFlags.AsSpan().SequenceEqual(other._includeFlags)
             && _wideIncludeFlags.AsSpan().SequenceEqual(other._wideIncludeFlags)
-            && _deferUsage.AsSpan().SequenceEqual(other._deferUsage);
+            && ReferenceEquals(_deferUsageSet, other._deferUsageSet)
+            && DeferUsageSet.SequenceReferenceEqual(_deferUsages, other._deferUsages);
 
     /// <inheritdoc />
     [Obsolete("Use IsDeferred(ConditionFlags) instead. This overload throws for operations with more than 64 conditions.")]
@@ -510,47 +509,46 @@ public sealed class Selection : ISelection, IFeatureProvider
         return IsDeferredUnchecked(deferFlags);
     }
 
-    public bool IsDeferred(ConditionFlags deferFlags)
-        => IsDeferredWide(deferFlags.Word0, deferFlags.Overflow);
-
-    internal bool IsDeferred(ulong deferFlags, ReadOnlySpan<ulong> wideDeferFlags)
-        => IsDeferredWide(deferFlags, wideDeferFlags);
-
     /// <summary>
     /// Evaluates the defer mask against word 0 of the request flags only.
     /// This is the narrow fast path; callers must ensure the operation has at most
     /// 64 defer conditions.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal bool IsDeferredUnchecked(ulong deferFlags)
-        => _deferMask != 0
-            && (_deferMask & deferFlags) != 0
-            && (_deferUsage.Length == 1 || IsEveryOccurrenceDeferred(deferFlags, default));
+        => (_deferMask & deferFlags) != 0
+            && (_deferUsages.Length == 1 || IsEveryOccurrenceDeferred(new ConditionFlags(deferFlags)));
 
     /// <summary>
-    /// Evaluates the defer mask against all words of the request flags.
-    /// The selection is deferred when any bit matches in any word.
+    /// Determines whether this selection is deferred based on the defer condition flags.
     /// </summary>
-    internal bool IsDeferredWide(ulong deferFlags, ReadOnlySpan<ulong> wideDeferFlags)
+    /// <param name="deferFlags">The defer condition flags of the request.</param>
+    /// <returns>
+    /// <c>true</c> if every occurrence of this selection is inside an active deferred fragment;
+    /// otherwise, <c>false</c>.
+    /// </returns>
+    public bool IsDeferred(ConditionFlags deferFlags)
     {
-        if ((_deferMask & deferFlags) != 0)
+        if ((_deferMask & deferFlags.Word0) != 0)
         {
-            return _deferUsage.Length == 1 || IsEveryOccurrenceDeferred(deferFlags, wideDeferFlags);
+            return _deferUsages.Length == 1 || IsEveryOccurrenceDeferred(deferFlags);
         }
 
-        var wide = _wideDeferMask;
+        var wide = _deferUsageSet?.WideDeferMask;
 
         if (wide is null)
         {
             return false;
         }
 
+        var wideDeferFlags = deferFlags.Overflow.AsSpan();
         var length = Math.Min(wide.Length, wideDeferFlags.Length);
 
         for (var i = 0; i < length; i++)
         {
             if ((wide[i] & wideDeferFlags[i]) != 0)
             {
-                return _deferUsage.Length == 1 || IsEveryOccurrenceDeferred(deferFlags, wideDeferFlags);
+                return _deferUsages.Length == 1 || IsEveryOccurrenceDeferred(deferFlags);
             }
         }
 
@@ -585,14 +583,13 @@ public sealed class Selection : ISelection, IFeatureProvider
                 + "the wide defer flags. Use IsDeferred(ConditionFlags, DeferUsage?).");
         }
 
-        return IsDeferred(deferFlags, default, parentDeferUsage);
+        return IsDeferred(new ConditionFlags(deferFlags), parentDeferUsage);
     }
 
     /// <summary>
-    /// Determines whether this selection is deferred relative to a parent defer usage,
-    /// evaluating all words of the request defer flags.
+    /// Determines whether this selection is deferred relative to a parent defer usage.
     /// </summary>
-    /// <param name="deferFlags">The defer condition flags for condition indexes 0-63.</param>
+    /// <param name="deferFlags">The defer condition flags of the request.</param>
     /// <param name="parentDeferUsage">
     /// The defer usage of the parent context, or <c>null</c> if the parent is not deferred.
     /// </param>
@@ -601,11 +598,8 @@ public sealed class Selection : ISelection, IFeatureProvider
     /// defer context; otherwise, <c>false</c>.
     /// </returns>
     public bool IsDeferred(ConditionFlags deferFlags, DeferUsage? parentDeferUsage)
-        => IsDeferred(deferFlags.Word0, deferFlags.Overflow, parentDeferUsage);
-
-    internal bool IsDeferred(ulong deferFlags, ReadOnlySpan<ulong> wideDeferFlags, DeferUsage? parentDeferUsage)
     {
-        if (IsDeferredWide(deferFlags, wideDeferFlags))
+        if (IsDeferred(deferFlags))
         {
             if (parentDeferUsage is null)
             {
@@ -615,7 +609,7 @@ public sealed class Selection : ISelection, IFeatureProvider
             // If the parent's defer usage is in this selection's active defer usage set,
             // this selection belongs to the parent's context and does not need to be
             // deferred separately.
-            if (HasActiveDeferUsage(deferFlags, wideDeferFlags, parentDeferUsage))
+            if (HasActiveDeferUsage(deferFlags, parentDeferUsage))
             {
                 return false;
             }
@@ -645,49 +639,33 @@ public sealed class Selection : ISelection, IFeatureProvider
                 + "the wide defer flags. Use GetPrimaryDeferUsage(ConditionFlags).");
         }
 
-        return GetPrimaryDeferUsage(deferFlags, default);
+        return GetPrimaryDeferUsage(new ConditionFlags(deferFlags));
     }
 
     /// <summary>
-    /// Gets the primary defer usage for this selection, evaluating all words of the
-    /// request defer flags.
+    /// Gets the primary defer usage for this selection given the defer condition flags.
     /// </summary>
-    /// <param name="deferFlags">The defer condition flags for condition indexes 0-63.</param>
+    /// <param name="deferFlags">The defer condition flags of the request.</param>
     /// <returns>
     /// The primary defer usage, or <c>null</c> if the selection is not deferred or has no active defer usages.
     /// </returns>
     public DeferUsage? GetPrimaryDeferUsage(ConditionFlags deferFlags)
-        => GetPrimaryDeferUsage(deferFlags.Word0, deferFlags.Overflow);
-
-    internal DeferUsage? GetPrimaryDeferUsage(ulong deferFlags, ReadOnlySpan<ulong> wideDeferFlags)
     {
-        if (_deferUsage.Length == 0)
+        var deferUsages = _deferUsages;
+
+        if (deferUsages.Length == 0)
         {
             return null;
         }
 
         // Fast path for single defer usage (most common case).
-        if (_deferUsage.Length == 1)
+        // A defer directive is inactive when its condition evaluates to false at runtime
+        // (e.g. @defer(if: $var) with $var = false). When inactive, the fragment
+        // is not deferred and its content folds into the parent scope, but the
+        // parent scope may itself be deferred.
+        if (deferUsages.Length == 1)
         {
-            var usage = _deferUsage[0];
-
-            // Walk up the parent chain to find the nearest active defer.
-            // A defer directive is inactive when its condition evaluates to false at runtime
-            // (e.g. @defer(if: $var) with $var = false). When inactive, the fragment
-            // is not deferred and its content folds into the parent scope — but the
-            // parent scope may itself be deferred.
-            while (usage is not null)
-            {
-                if (IsConditionBitSet(deferFlags, wideDeferFlags, usage.DeferConditionIndex))
-                {
-                    return usage;
-                }
-
-                usage = usage.Parent;
-            }
-
-            // No active defer in the chain — field is not deferred.
-            return null;
+            return DeferUsage.FindActive(deferUsages[0], deferFlags);
         }
 
         // Multiple defer usages: the field was collected from multiple deferred
@@ -695,20 +673,9 @@ public sealed class Selection : ISelection, IFeatureProvider
         // outermost (primary) among them.
         DeferUsage? primary = null;
 
-        for (var i = 0; i < _deferUsage.Length; i++)
+        for (var i = 0; i < deferUsages.Length; i++)
         {
-            // Walk up the parent chain to find the nearest active defer.
-            var effective = _deferUsage[i];
-
-            while (effective is not null)
-            {
-                if (IsConditionBitSet(deferFlags, wideDeferFlags, effective.DeferConditionIndex))
-                {
-                    break;
-                }
-
-                effective = effective.Parent;
-            }
+            var effective = DeferUsage.FindActive(deferUsages[i], deferFlags);
 
             if (effective is null)
             {
@@ -766,62 +733,39 @@ public sealed class Selection : ISelection, IFeatureProvider
                 + "the wide defer flags. Use GetActiveDeferUsages(ConditionFlags).");
         }
 
-        return GetActiveDeferUsages(deferFlags, default);
+        return GetActiveDeferUsages(new ConditionFlags(deferFlags));
     }
 
     /// <summary>
-    /// Returns all active defer usages for this selection, evaluating all words of the
-    /// request defer flags.
+    /// Returns all active defer usages for this selection given the defer condition flags.
     /// </summary>
-    /// <param name="deferFlags">The defer condition flags for condition indexes 0-63.</param>
+    /// <param name="deferFlags">The defer condition flags of the request.</param>
     /// <returns>
     /// The array of active defer usages (pruned), or <c>null</c> if the field is not deferred.
     /// </returns>
     public DeferUsage[]? GetActiveDeferUsages(ConditionFlags deferFlags)
-        => GetActiveDeferUsages(deferFlags.Word0, deferFlags.Overflow);
-
-    internal DeferUsage[]? GetActiveDeferUsages(ulong deferFlags, ReadOnlySpan<ulong> wideDeferFlags)
     {
-        if (_deferUsage.Length == 0)
+        var deferUsages = _deferUsages;
+
+        if (deferUsages.Length == 0)
         {
             return null;
         }
 
         // Fast path for single defer usage (most common case).
-        if (_deferUsage.Length == 1)
+        if (deferUsages.Length == 1)
         {
-            var usage = _deferUsage[0];
-
-            while (usage is not null)
-            {
-                if (IsConditionBitSet(deferFlags, wideDeferFlags, usage.DeferConditionIndex))
-                {
-                    return [usage];
-                }
-
-                usage = usage.Parent;
-            }
-
-            return null;
+            var usage = DeferUsage.FindActive(deferUsages[0], deferFlags);
+            return usage is null ? null : [usage];
         }
 
         // Multiple defer usages: resolve each to its nearest active ancestor.
         DeferUsage[]? result = null;
         var count = 0;
 
-        for (var i = 0; i < _deferUsage.Length; i++)
+        for (var i = 0; i < deferUsages.Length; i++)
         {
-            var effective = _deferUsage[i];
-
-            while (effective is not null)
-            {
-                if (IsConditionBitSet(deferFlags, wideDeferFlags, effective.DeferConditionIndex))
-                {
-                    break;
-                }
-
-                effective = effective.Parent;
-            }
+            var effective = DeferUsage.FindActive(deferUsages[i], deferFlags);
 
             if (effective is null)
             {
@@ -846,7 +790,7 @@ public sealed class Selection : ISelection, IFeatureProvider
 
             if (!isDuplicate)
             {
-                result ??= new DeferUsage[_deferUsage.Length];
+                result ??= new DeferUsage[deferUsages.Length];
                 result[count++] = effective;
             }
         }
@@ -920,26 +864,30 @@ nextItem:
                 + "the wide defer flags. Use HasActiveDeferUsage(ConditionFlags, DeferUsage).");
         }
 
-        return HasActiveDeferUsage(deferFlags, default, target);
+        return HasActiveDeferUsage(new ConditionFlags(deferFlags), target);
     }
 
     /// <summary>
     /// Determines whether the specified <paramref name="target"/> defer usage is among
-    /// this selection's active defer usages, evaluating all words of the request defer flags.
+    /// this selection's active defer usages given the defer condition flags.
     /// </summary>
-    /// <param name="deferFlags">The defer condition flags for condition indexes 0-63.</param>
+    /// <param name="deferFlags">The defer condition flags of the request.</param>
     /// <param name="target">The defer usage to look for.</param>
     /// <returns>
     /// <c>true</c> if <paramref name="target"/> is in the active defer usage set.
     /// </returns>
     public bool HasActiveDeferUsage(ConditionFlags deferFlags, DeferUsage target)
-        => HasActiveDeferUsage(deferFlags.Word0, deferFlags.Overflow, target);
-
-    internal bool HasActiveDeferUsage(ulong deferFlags, ReadOnlySpan<ulong> wideDeferFlags, DeferUsage target)
     {
-        if (_deferUsage.Length == 0)
+        var deferUsages = _deferUsages;
+
+        if (deferUsages.Length == 0)
         {
             return false;
+        }
+
+        if (deferUsages.Length == 1)
+        {
+            return ReferenceEquals(DeferUsage.FindActive(deferUsages[0], deferFlags), target);
         }
 
         // Resolve each defer usage to its nearest active ancestor and check
@@ -948,19 +896,9 @@ nextItem:
         var hasNonDeferred = false;
         var found = false;
 
-        for (var i = 0; i < _deferUsage.Length; i++)
+        for (var i = 0; i < deferUsages.Length; i++)
         {
-            var effective = _deferUsage[i];
-
-            while (effective is not null)
-            {
-                if (IsConditionBitSet(deferFlags, wideDeferFlags, effective.DeferConditionIndex))
-                {
-                    break;
-                }
-
-                effective = effective.Parent;
-            }
+            var effective = DeferUsage.FindActive(deferUsages[i], deferFlags);
 
             if (effective is null)
             {
@@ -968,7 +906,7 @@ nextItem:
                 break;
             }
 
-            if (effective == target)
+            if (ReferenceEquals(effective, target))
             {
                 found = true;
             }
@@ -984,42 +922,17 @@ nextItem:
     }
 
     // a field is deferred only if every occurrence has an enabled @defer in its chain.
-    private bool IsEveryOccurrenceDeferred(ulong deferFlags, ReadOnlySpan<ulong> wideDeferFlags)
+    private bool IsEveryOccurrenceDeferred(ConditionFlags deferFlags)
     {
-        foreach (var occurrence in _deferUsage)
+        foreach (var occurrence in _deferUsages)
         {
-            var usage = occurrence;
-
-            while (usage is not null && !IsConditionBitSet(deferFlags, wideDeferFlags, usage.DeferConditionIndex))
-            {
-                usage = usage.Parent;
-            }
-
-            if (usage is null)
+            if (DeferUsage.FindActive(occurrence, deferFlags) is null)
             {
                 return false;
             }
         }
 
         return true;
-    }
-
-    /// <summary>
-    /// Tests the request flag bit for a condition index. Word 0 is the
-    /// <paramref name="flags"/> parameter; higher words come from the overflow span.
-    /// </summary>
-    private static bool IsConditionBitSet(ulong flags, ReadOnlySpan<ulong> wideFlags, int index)
-    {
-        var word = index >> 6;
-        var bit = 1ul << (index & 63);
-
-        if (word == 0)
-        {
-            return (flags & bit) != 0;
-        }
-
-        word--;
-        return (uint)word < (uint)wideFlags.Length && (wideFlags[word] & bit) != 0;
     }
 
     public Selection WithField(ObjectField field)
@@ -1037,9 +950,9 @@ nextItem:
             _includeFlags,
             _wideIncludeFlags,
             _wideIncludeFlagsStride,
-            _deferUsage,
+            _deferUsageSet,
+            _deferUsages,
             _deferMask,
-            _wideDeferMask,
             field.IsExecutionGroupRoot
                 ? _flags | Flags.ExecutionGroupRoot
                 : _flags & ~Flags.ExecutionGroupRoot,
@@ -1069,9 +982,9 @@ nextItem:
             _includeFlags,
             _wideIncludeFlags,
             _wideIncludeFlagsStride,
-            _deferUsage,
+            _deferUsageSet,
+            _deferUsages,
             _deferMask,
-            _wideDeferMask,
             _flags,
             Arguments,
             Strategy,
@@ -1135,7 +1048,7 @@ nextItem:
             _flags |= Flags.RequiresWideIncludeFlags;
         }
 
-        if (operation.HasWideDeferFlags && _deferUsage.Length > 0)
+        if (operation.HasWideDeferFlags && _deferUsageSet is not null)
         {
             _flags |= Flags.RequiresWideDeferFlags;
         }

@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using HotChocolate.Execution.Internal;
 using HotChocolate.Execution.Options;
@@ -123,7 +122,8 @@ public sealed partial class OperationCompiler
         DeferConditionVisitor.Instance.Visit(operationDefinition, deferConditions);
         var fields = _fieldsPool.Get();
 
-        var compilationContext = new CompilationContext(new object[128]);
+        var deferUsageRegistry = deferConditions.Count > 0 ? new DeferUsageRegistry() : null;
+        var compilationContext = new CompilationContext(new object[128], deferUsageRegistry);
 
         try
         {
@@ -133,7 +133,6 @@ public sealed partial class OperationCompiler
             // The condition visitors have seen the whole operation, so the mask width
             // per kind is final before any field is collected.
             var hasWideIncludeFlags = includeConditions.Count > 64;
-            var hasWideDeferFlags = deferConditions.Count > 64;
 
             CollectFields(
                 default,
@@ -142,6 +141,7 @@ public sealed partial class OperationCompiler
                 fields,
                 includeConditions,
                 deferConditions,
+                deferUsageRegistry,
                 parentDeferUsage: null);
 
             var selectionSet = BuildSelectionSet(
@@ -154,7 +154,6 @@ public sealed partial class OperationCompiler
                 parentIsProjectionRequirement: false,
                 hasWideIncludeFlags,
                 includeConditions.Count,
-                hasWideDeferFlags,
                 ref lastId);
 
             compilationContext.Register(selectionSet, selectionSet.Id);
@@ -170,6 +169,7 @@ public sealed partial class OperationCompiler
                 compiler: this,
                 includeConditions,
                 deferConditions,
+                deferUsageRegistry,
                 compilationContext.Features,
                 lastId,
                 compilationContext.ElementsById,
@@ -203,7 +203,8 @@ public sealed partial class OperationCompiler
         ref object[] elementsById,
         ref int lastId)
     {
-        var compilationContext = new CompilationContext(elementsById, operation.Features);
+        var deferUsageRegistry = operation.DeferUsageRegistry;
+        var compilationContext = new CompilationContext(elementsById, deferUsageRegistry, operation.Features);
         var optimizers = OperationCompilerOptimizerHelper.GetOptimizers(selection);
 
         var fields = _fieldsPool.Get();
@@ -214,7 +215,6 @@ public sealed partial class OperationCompiler
             var nodes = selection.SyntaxNodes;
             var first = nodes[0];
             var hasWideIncludeFlags = operation.HasWideIncludeFlags;
-            var hasWideDeferFlags = operation.HasWideDeferFlags;
 
             CollectFields(
                 new PathIncludeFlagsBuilder(first.PathConditionFlags.Word0, first.PathConditionFlags.Overflow),
@@ -223,6 +223,7 @@ public sealed partial class OperationCompiler
                 fields,
                 includeConditions,
                 deferConditions,
+                deferUsageRegistry,
                 parentDeferUsage: first.DeferUsage);
 
             if (nodes.Length > 1)
@@ -238,6 +239,7 @@ public sealed partial class OperationCompiler
                         fields,
                         includeConditions,
                         deferConditions,
+                        deferUsageRegistry,
                         parentDeferUsage: node.DeferUsage);
                 }
             }
@@ -252,7 +254,6 @@ public sealed partial class OperationCompiler
                 selection.IsProjectionRequirement,
                 hasWideIncludeFlags,
                 includeConditions.Count,
-                hasWideDeferFlags,
                 ref lastId);
             compilationContext.Register(selectionSet, selectionSet.Id);
             elementsById = compilationContext.ElementsById;
@@ -284,6 +285,7 @@ public sealed partial class OperationCompiler
         OrderedDictionary<string, List<FieldSelectionNode>> fields,
         IncludeConditionCollection includeConditions,
         DeferConditionCollection deferConditions,
+        DeferUsageRegistry? deferUsageRegistry,
         DeferUsage? parentDeferUsage)
     {
         for (var i = 0; i < selections.Count; i++)
@@ -326,12 +328,13 @@ public sealed partial class OperationCompiler
 
                 var newDeferUsage = parentDeferUsage;
 
-                if (DeferCondition.TryCreate(inlineFragmentNode, out var deferCondition))
+                if (deferUsageRegistry is not null
+                    && DeferCondition.TryCreate(inlineFragmentNode, out var deferCondition))
                 {
                     deferConditions.Add(deferCondition);
                     var deferIndex = deferConditions.IndexOf(deferCondition);
                     var label = GetDeferLabel(inlineFragmentNode);
-                    newDeferUsage = new DeferUsage(label, parentDeferUsage, deferIndex);
+                    newDeferUsage = deferUsageRegistry.GetOrCreateUsage(label, parentDeferUsage, deferIndex);
                 }
 
                 CollectFields(
@@ -341,6 +344,7 @@ public sealed partial class OperationCompiler
                     fields,
                     includeConditions,
                     deferConditions,
+                    deferUsageRegistry,
                     newDeferUsage);
             }
         }
@@ -356,7 +360,6 @@ public sealed partial class OperationCompiler
         bool parentIsProjectionRequirement,
         bool hasWideIncludeFlags,
         int includeConditionCount,
-        bool hasWideDeferFlags,
         ref int lastId)
     {
         var i = 0;
@@ -476,51 +479,39 @@ public sealed partial class OperationCompiler
 
             // If any field node is not inside a deferred fragment, the selection
             // is not deferred — it must be included in the initial response.
-            DeferUsage[]? finalDeferUsage = null;
-            ulong deferMask = 0;
-            ulong[]? wideDeferMask = null;
+            DeferUsage[]? orderedDeferUsages = null;
+            DeferUsageSet? deferUsageSet = null;
 
             if (!hasNonDeferredNode && deferUsages.Count > 0)
             {
-                // Remove child defer usages when their parent is also in the set.
-                // A field should be delivered with the outermost (earliest) defer
-                // that contains it.
-                for (var j = deferUsages.Count - 1; j >= 0; j--)
+                if (deferUsages.Count > 1)
                 {
-                    var parent = deferUsages[j].Parent;
-                    while (parent is not null)
+                    // Remove child defer usages when their parent is also in the set.
+                    // A field should be delivered with the outermost (earliest) defer
+                    // that contains it.
+                    for (var j = deferUsages.Count - 1; j >= 0; j--)
                     {
-                        if (deferUsages.Contains(parent))
+                        var parent = deferUsages[j].Parent;
+                        while (parent is not null)
                         {
-                            deferUsages.RemoveAt(j);
-                            break;
-                        }
+                            if (ContainsReference(deferUsages, parent))
+                            {
+                                deferUsages.RemoveAt(j);
+                                break;
+                            }
 
-                        parent = parent.Parent;
-                    }
-                }
-
-                finalDeferUsage = deferUsages.ToArray();
-
-                // The mask is the union of the condition bits of every usage in each parent
-                // chain, and serves as a quick negative check.
-                if (!hasWideDeferFlags)
-                {
-                    foreach (var usage in deferUsages)
-                    {
-                        for (var chain = usage; chain is not null; chain = chain.Parent)
-                        {
-                            // This path only runs for operations with at most 64 defer
-                            // conditions, so the shift cannot wrap.
-                            Debug.Assert((uint)chain.DeferConditionIndex < 64);
-                            deferMask |= 1ul << chain.DeferConditionIndex;
+                            parent = parent.Parent;
                         }
                     }
+
+                    RemoveDuplicateDeferUsages(deferUsages);
                 }
-                else
-                {
-                    (deferMask, wideDeferMask) = BuildWideDeferMask(deferUsages);
-                }
+
+                var usageSpan = CollectionsMarshal.AsSpan(deferUsages);
+                deferUsageSet = compilationContext.DeferUsageRegistry!.Intern(usageSpan);
+                orderedDeferUsages = DeferUsageSet.SequenceReferenceEqual(usageSpan, deferUsageSet.Usages)
+                    ? deferUsageSet.Usages
+                    : usageSpan.ToArray();
 
                 hasDeferredSelections = true;
             }
@@ -550,9 +541,8 @@ public sealed partial class OperationCompiler
                 isProjectionRequirement,
                 wideIncludeFlags: flatWideIncludeFlags,
                 wideIncludeFlagsStride: wideIncludeFlagsStride,
-                deferUsage: finalDeferUsage,
-                deferMask: deferMask,
-                wideDeferMask: wideDeferMask,
+                deferUsageSet: deferUsageSet,
+                deferUsages: orderedDeferUsages,
                 isInternal: isInternal,
                 arguments: arguments,
                 resolverPipeline: fieldDelegate,
@@ -660,45 +650,33 @@ public sealed partial class OperationCompiler
         return true;
     }
 
-    private static (ulong Word0, ulong[]? Overflow) BuildWideDeferMask(List<DeferUsage> deferUsages)
+    private static bool ContainsReference(List<DeferUsage> deferUsages, DeferUsage target)
     {
-        var word0 = 0ul;
-        var maxWord = 0;
-
-        foreach (var usage in deferUsages)
+        for (var i = 0; i < deferUsages.Count; i++)
         {
-            for (var chain = usage; chain is not null; chain = chain.Parent)
+            if (ReferenceEquals(deferUsages[i], target))
             {
-                var word = chain.DeferConditionIndex >> 6;
-
-                if (word > maxWord)
-                {
-                    maxWord = word;
-                }
+                return true;
             }
         }
 
-        var overflow = maxWord > 0 ? new ulong[maxWord] : null;
+        return false;
+    }
 
-        foreach (var usage in deferUsages)
+    // keeps the first occurrence of each usage so that the field node order is preserved.
+    private static void RemoveDuplicateDeferUsages(List<DeferUsage> deferUsages)
+    {
+        for (var i = deferUsages.Count - 1; i > 0; i--)
         {
-            for (var chain = usage; chain is not null; chain = chain.Parent)
+            for (var j = 0; j < i; j++)
             {
-                var index = chain.DeferConditionIndex;
-                var word = index >> 6;
-
-                if (word == 0)
+                if (ReferenceEquals(deferUsages[i], deferUsages[j]))
                 {
-                    word0 |= 1ul << index;
-                }
-                else
-                {
-                    overflow![word - 1] |= 1ul << (index & 63);
+                    deferUsages.RemoveAt(i);
+                    break;
                 }
             }
         }
-
-        return (word0, overflow);
     }
 
     private static void CollapseIncludeFlags(List<ulong> includeFlags)
@@ -905,13 +883,19 @@ public sealed partial class OperationCompiler
     {
         private object[] _elementsById;
 
-        public CompilationContext(object[] elementsById, OperationFeatureCollection? features = null)
+        public CompilationContext(
+            object[] elementsById,
+            DeferUsageRegistry? deferUsageRegistry,
+            OperationFeatureCollection? features = null)
         {
             _elementsById = elementsById;
+            DeferUsageRegistry = deferUsageRegistry;
             Features = features ?? new OperationFeatureCollection();
         }
 
         public object[] ElementsById => _elementsById;
+
+        public DeferUsageRegistry? DeferUsageRegistry { get; }
 
         public OperationFeatureCollection Features { get; }
 
