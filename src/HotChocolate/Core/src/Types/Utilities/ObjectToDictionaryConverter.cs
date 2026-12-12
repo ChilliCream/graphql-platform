@@ -24,7 +24,7 @@ internal class ObjectToDictionaryConverter
 
         object value = null;
         void SetValue(object v) => value = v;
-        VisitValue(obj, SetValue, new HashSet<object>(ReferenceEqualityComparer.Instance));
+        VisitValue(obj, SetValue, [with(ReferenceEqualityComparer.Instance)]);
         return value;
     }
 

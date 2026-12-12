@@ -375,7 +375,7 @@ internal sealed class KafkaEventStreamBroker(KafkaEventStreamOptions options)
     {
         if (resumeState is not null)
         {
-            return new Dictionary<TopicPartition, long>(resumeState.Offsets);
+            return [with(resumeState.Offsets)];
         }
 
         return requiresCursor ? [] : null;

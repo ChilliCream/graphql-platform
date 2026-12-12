@@ -26,7 +26,7 @@ internal static class MemberAssignmentMerger
         IReadOnlyList<MemberBinding> right,
         out List<MemberBinding> merged)
     {
-        merged = new List<MemberBinding>(left.Count + right.Count);
+        merged = [with(left.Count + right.Count)];
         var indices = new Dictionary<MemberInfo, int>(left.Count + right.Count);
 
         return TryAddBindings(left, merged, indices)

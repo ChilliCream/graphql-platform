@@ -73,11 +73,11 @@ public static class PooledObjects
                 var dict = s_stringDictionaries[s_nextStringDictionaryIndex];
                 s_stringDictionaries[s_nextStringDictionaryIndex] = null;
                 s_nextStringDictionaryIndex--;
-                return dict ?? new Dictionary<string, string>();
+                return dict ?? [];
             }
         }
 
-        return new Dictionary<string, string>();
+        return [];
     }
 
     /// <summary>

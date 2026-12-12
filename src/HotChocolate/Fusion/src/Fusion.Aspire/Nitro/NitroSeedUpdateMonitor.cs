@@ -288,7 +288,7 @@ internal sealed class NitroSeedUpdateMonitor
 
         snapshot ??= new NitroStageSnapshot(
             fusionConfigurationId: null,
-            new Dictionary<string, HashSet<string>>(StringComparer.Ordinal));
+            [with(StringComparer.Ordinal)]);
 
         await using (subscription.ConfigureAwait(false))
         {

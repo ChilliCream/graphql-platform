@@ -687,7 +687,7 @@ internal sealed class PolicyEvaluator
 
                     if (fields is null)
                     {
-                        fields = new List<ObjectFieldNode>(objectValue.Fields.Count);
+                        fields = [with(objectValue.Fields.Count)];
 
                         for (var j = 0; j < i; j++)
                         {
@@ -723,7 +723,7 @@ internal sealed class PolicyEvaluator
 
                     if (items is null)
                     {
-                        items = new List<IValueNode>(listValue.Items.Count);
+                        items = [with(listValue.Items.Count)];
 
                         for (var j = 0; j < i; j++)
                         {

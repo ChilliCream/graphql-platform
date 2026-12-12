@@ -937,13 +937,13 @@ internal sealed class SelectionSetPartitioner(FusionSchemaDefinition schema)
 
             if (resolvedSelectionSet is { Selections.Count: > 0 })
             {
-                resolvable ??= new List<InlineFragmentNode>(possibleTypes.Count);
+                resolvable ??= [with(possibleTypes.Count)];
                 resolvable.Add(concreteFragment.WithSelectionSet(resolvedSelectionSet));
             }
 
             if (unresolvedSelectionSet is { Selections.Count: > 0 })
             {
-                unresolvable ??= new List<InlineFragmentNode>(possibleTypes.Count);
+                unresolvable ??= [with(possibleTypes.Count)];
                 unresolvable.Add(concreteFragment.WithSelectionSet(unresolvedSelectionSet));
             }
         }

@@ -906,13 +906,13 @@ internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
         public IType TypenameFieldType { get; }
 
         public HashSet<HashSet<FieldAndType>> SameResponseShapeChecked { get; } =
-            new HashSet<HashSet<FieldAndType>>(HashSetComparer<FieldAndType>.Instance);
+            [with(HashSetComparer<FieldAndType>.Instance)];
 
         public HashSet<HashSet<FieldAndType>> SameForCommonParentsChecked { get; } =
-            new HashSet<HashSet<FieldAndType>>(HashSetComparer<FieldAndType>.Instance);
+            [with(HashSetComparer<FieldAndType>.Instance)];
 
         public HashSet<HashSet<FieldNode>> ConflictsReported { get; } =
-            new HashSet<HashSet<FieldNode>>(HashSetComparer<FieldNode>.Instance);
+            [with(HashSetComparer<FieldNode>.Instance)];
 
         public DocumentValidatorContext.FragmentContext Fragments => _context.Fragments;
 
@@ -927,7 +927,7 @@ internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
                 return dict;
             }
 
-            return new(StringComparer.Ordinal);
+            return [with(StringComparer.Ordinal)];
         }
 
         public void ReturnFieldMap(Dictionary<string, HashSet<FieldAndType>> dict)
@@ -948,7 +948,7 @@ internal sealed class OverlappingFieldsCanBeMergedRule : IDocumentValidatorRule
                 return set;
             }
 
-            return new(StringComparer.Ordinal);
+            return [with(StringComparer.Ordinal)];
         }
 
         public void ReturnStringSet(HashSet<string> set)

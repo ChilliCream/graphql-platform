@@ -169,7 +169,7 @@ public sealed class TypesSyntaxGenerator : ISyntaxGenerator
 
             if (!typeNamesByNamespace.TryGetValue(type.Namespace, out var typeNames))
             {
-                typeNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                typeNames = [with(StringComparer.OrdinalIgnoreCase)];
                 typeNamesByNamespace.Add(type.Namespace, typeNames);
             }
 

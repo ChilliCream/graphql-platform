@@ -32,12 +32,12 @@ public class JsonResultPatcher : IResultPatcher<JsonDocument>
 
         if (_extensions is null && _response.Extensions is not null)
         {
-            _extensions = new(_response.Extensions);
+            _extensions = [with(_response.Extensions)];
         }
 
         if (_contextData is null && _response.ContextData is not null)
         {
-            _contextData = new(_response.ContextData);
+            _contextData = [with(_response.ContextData)];
         }
 
         var current = _json![Data]!;
@@ -134,7 +134,7 @@ public class JsonResultPatcher : IResultPatcher<JsonDocument>
 
         if (target is null)
         {
-            return new(source);
+            return [with(source)];
         }
 
         foreach (var (key, value) in source)

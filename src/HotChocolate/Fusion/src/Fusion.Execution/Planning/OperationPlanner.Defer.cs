@@ -1057,7 +1057,7 @@ public sealed partial class OperationPlanner
     /// </summary>
     private static bool TryCollectFlatFieldNames(SelectionSetNode selectionSet, out List<string> fieldNames)
     {
-        fieldNames = new List<string>(selectionSet.Selections.Count);
+        fieldNames = [with(selectionSet.Selections.Count)];
 
         foreach (var selection in selectionSet.Selections)
         {
@@ -1762,7 +1762,7 @@ public sealed partial class OperationPlanner
                 {
                     if (!reroutedFieldNamesByDownstream.TryGetValue(downstreamStepId, out var fieldNames))
                     {
-                        fieldNames = new HashSet<string>(StringComparer.Ordinal);
+                        fieldNames = [with(StringComparer.Ordinal)];
                         reroutedFieldNamesByDownstream[downstreamStepId] = fieldNames;
                     }
 

@@ -850,7 +850,7 @@ public sealed class FusionArchive : IDisposable
             var signedCms = new SignedCms(contentInfo, detached: true);
             signedCms.Decode(signatureBytes);
             signedCms.CheckSignature(
-                new X509Certificate2Collection(publicKey),
+                [publicKey],
                 verifySignatureOnly: true);
 
             return SignatureVerificationResult.Valid;

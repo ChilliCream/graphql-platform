@@ -271,7 +271,7 @@ internal sealed class FusionRequestExecutor : IRequestExecutor, IAsyncDisposable
     {
         var requests = requestBatch.Requests;
         var requestCount = requests.Count;
-        var tasks = Interlocked.Exchange(ref _taskList, null) ?? new List<Task>(requestCount);
+        var tasks = Interlocked.Exchange(ref _taskList, null) ?? [with(requestCount)];
 
         var completed = new ConcurrentQueue<OperationResult>();
 

@@ -11,9 +11,9 @@ internal sealed class TypeRegistry
 {
     private readonly Dictionary<TypeReference, RegisteredType> _typeRegister = [];
     private readonly Dictionary<ExtendedTypeReference, TypeReference> _runtimeTypeRefs =
-        new(new ExtendedTypeRefEqualityComparer());
-    private readonly Dictionary<string, TypeReference> _nameRefs = new(StringComparer.Ordinal);
-    private readonly Dictionary<FactoryTypeReference, TypeReference> _lookups = new(new TypeRefEqualityComparer());
+        [with(new ExtendedTypeRefEqualityComparer())];
+    private readonly Dictionary<string, TypeReference> _nameRefs = [with(StringComparer.Ordinal)];
+    private readonly Dictionary<FactoryTypeReference, TypeReference> _lookups = [with(new TypeRefEqualityComparer())];
     private readonly List<RegisteredType> _types = [];
     private readonly TypeInterceptor _typeRegistryInterceptor;
 

@@ -116,7 +116,7 @@ public sealed partial class OperationPlanner
 
                 if (name.StartsWith(ReservedVariableNamePrefix, StringComparison.Ordinal))
                 {
-                    names ??= new HashSet<string>(StringComparer.Ordinal);
+                    names ??= [with(StringComparer.Ordinal)];
                     names.Add(name);
                 }
 
@@ -2028,8 +2028,7 @@ public sealed partial class OperationPlanner
 
         if (fieldRequirements is { ContextRequirements.Count: > 0 })
         {
-            contextAliases = new Dictionary<string, ImmutableArray<RequirementFieldAlias>>(
-                StringComparer.Ordinal);
+            contextAliases = [with(StringComparer.Ordinal)];
             contextRoots = InlineContextRequirements(
                 workItem,
                 lookup,

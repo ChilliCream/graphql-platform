@@ -20,7 +20,7 @@ public sealed class ExtensionData
 
     public ExtensionData(IReadOnlyDictionary<string, object?> extensionData)
     {
-        _dict = new Dictionary<string, object?>(extensionData);
+        _dict = [with(extensionData)];
     }
 
     public object? this[string key]

@@ -23,7 +23,7 @@ internal static class TypeMemHelper
 
     public static Dictionary<string, ObjectFieldConfiguration> RentObjectFieldConfigurationMap()
         => Interlocked.Exchange(ref s_objectFieldConfigurationMap, null) ??
-            new Dictionary<string, ObjectFieldConfiguration>(StringComparer.Ordinal);
+            [with(StringComparer.Ordinal)];
 
     public static void Return(Dictionary<string, ObjectFieldConfiguration> map)
     {
@@ -33,7 +33,7 @@ internal static class TypeMemHelper
 
     public static Dictionary<string, InterfaceFieldConfiguration> RentInterfaceFieldConfigurationMap()
         => Interlocked.Exchange(ref s_interfaceFieldConfigurationMap, null) ??
-            new Dictionary<string, InterfaceFieldConfiguration>(StringComparer.Ordinal);
+            [with(StringComparer.Ordinal)];
 
     public static void Return(Dictionary<string, InterfaceFieldConfiguration> map)
     {
@@ -43,7 +43,7 @@ internal static class TypeMemHelper
 
     public static Dictionary<string, InputFieldConfiguration> RentInputFieldConfigurationMap()
         => Interlocked.Exchange(ref s_inputFieldConfigurationMap, null) ??
-            new Dictionary<string, InputFieldConfiguration>(StringComparer.Ordinal);
+            [with(StringComparer.Ordinal)];
 
     public static void Return(Dictionary<string, InputFieldConfiguration> map)
     {
@@ -53,11 +53,11 @@ internal static class TypeMemHelper
 
     public static Dictionary<string, InputField> RentInputFieldMap()
         => Interlocked.Exchange(ref s_inputFieldMap, null) ??
-            new Dictionary<string, InputField>(StringComparer.Ordinal);
+            [with(StringComparer.Ordinal)];
 
     public static Dictionary<string, InputField> RentInputFieldMapOrdinalIgnoreCase()
         => Interlocked.Exchange(ref s_inputFieldMapOrdinalIgnoreCase, null) ??
-            new Dictionary<string, InputField>(StringComparer.OrdinalIgnoreCase);
+            [with(StringComparer.OrdinalIgnoreCase)];
 
     public static void Return(Dictionary<string, InputField> map)
     {
@@ -76,11 +76,11 @@ internal static class TypeMemHelper
 
     public static Dictionary<string, DirectiveArgument> RentDirectiveArgumentMap()
         => Interlocked.Exchange(ref s_directiveArgumentMap, null) ??
-            new Dictionary<string, DirectiveArgument>(StringComparer.Ordinal);
+            [with(StringComparer.Ordinal)];
 
     public static Dictionary<string, DirectiveArgument> RentDirectiveArgumentMapOrdinalIgnoreCase()
         => Interlocked.Exchange(ref s_directiveArgumentMapOrdinalIgnoreCase, null) ??
-            new Dictionary<string, DirectiveArgument>(StringComparer.OrdinalIgnoreCase);
+            [with(StringComparer.OrdinalIgnoreCase)];
 
     public static void Return(Dictionary<string, DirectiveArgument> map)
     {
@@ -109,11 +109,11 @@ internal static class TypeMemHelper
 
     public static HashSet<string> RentNameSet()
         => Interlocked.Exchange(ref s_nameSet, null) ??
-            new HashSet<string>(StringComparer.Ordinal);
+            [with(StringComparer.Ordinal)];
 
     public static HashSet<string> RentNameSetOrdinalIgnoreCase()
         => Interlocked.Exchange(ref s_nameSetOrdinalIgnoreCase, null) ??
-            new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            [with(StringComparer.OrdinalIgnoreCase)];
 
     public static void Return(HashSet<string> set)
     {

@@ -37,7 +37,7 @@ public class Headers : IHeaders
     /// <param name="length">The initial capacity of the internal storage.</param>
     public Headers(int length)
     {
-        _values = new List<HeaderValue>(length);
+        _values = [with(length)];
     }
 
     /// <inheritdoc />

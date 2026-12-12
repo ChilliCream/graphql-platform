@@ -1060,7 +1060,7 @@ internal static class ExactCasesTraversal
         private readonly Dictionary<(PossibleTypeSet Region, string FieldName), CollectedFieldGroupMember[]>
             _members = [];
         private readonly Dictionary<ChildBoundaryKey, ConditionTree> _childBoundaries =
-            new(ChildBoundaryKeyComparer.Instance);
+            [with(ChildBoundaryKeyComparer.Instance)];
         private readonly Dictionary<ConditionTree, CanonicalScanState> _canonicalScans = [];
 
         public CanonicalScan BeginCanonicalScan(ConditionTree tree)

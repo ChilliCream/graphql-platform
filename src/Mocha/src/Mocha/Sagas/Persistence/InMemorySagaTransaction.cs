@@ -6,7 +6,7 @@ namespace Mocha.Sagas;
 internal sealed class InMemorySagaTransaction : ISagaTransaction
 {
     private readonly InMemorySagaStateStorage _storage;
-    private readonly Dictionary<(string SagaName, Guid Id), SagaStateBase?> _stagedChanges = new();
+    private readonly Dictionary<(string SagaName, Guid Id), SagaStateBase?> _stagedChanges = [];
     private bool _isActive = true;
 
     public InMemorySagaTransaction(InMemorySagaStateStorage storage)

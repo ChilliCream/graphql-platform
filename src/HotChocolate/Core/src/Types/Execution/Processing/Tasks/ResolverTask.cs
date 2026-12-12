@@ -9,7 +9,7 @@ internal sealed partial class ResolverTask(ObjectPool<ResolverTask> objectPool) 
     private readonly MiddlewareContext _context = new();
     private readonly List<IExecutionTask> _taskBuffer = [];
     private readonly Dictionary<string, ArgumentValue> _args =
-        new Dictionary<string, ArgumentValue>(StringComparer.Ordinal);
+        [with(StringComparer.Ordinal)];
     private OperationContext _operationContext = null!;
     private bool _isContextReleased;
     private Selection _selection = null!;
