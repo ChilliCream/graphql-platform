@@ -240,6 +240,7 @@ public sealed partial class OperationPlanner
         return null;
     }
 
+#if !NITRO
     /// <summary>
     /// Finds the execution node in <paramref name="owningNodes"/> that produces the
     /// result object the defer is anchored in. The match is the node with the deepest
@@ -316,6 +317,7 @@ public sealed partial class OperationPlanner
 
         return match ?? fallbackMatch ?? introspectionMatch;
     }
+#endif
 
     /// <summary>
     /// Checks whether the node owning <paramref name="resultSelectionSet"/> resolves
@@ -804,14 +806,12 @@ public sealed partial class OperationPlanner
                 {
                     ctx.ExecutionNodes.Add(
                         step.Id,
-                        operationStep.EventStreamPlan is null
-                            ? CreateOperationExecutionNode(
-                                operationStep,
-                                ctx,
-                                schema,
-                                requiresUpload,
-                                variableBuffer)
-                            : CreateEventStreamExecutionNode(operationStep, schema));
+                        CreateExecutionNode(
+                            operationStep,
+                            ctx,
+                            schema,
+                            requiresUpload,
+                            variableBuffer));
                 }
                 else if (step is NodeFieldPlanStep nodeStep)
                 {
@@ -857,6 +857,18 @@ public sealed partial class OperationPlanner
                 + $"cyclic dependency and cannot be scheduled: {string.Join(", ", unschedulableStepIds)}.");
         }
     }
+
+#if !NITRO
+    private static ExecutionNode CreateExecutionNode(
+        OperationPlanStep operationStep,
+        ExecutionPlanBuildContext ctx,
+        FusionSchemaDefinition schema,
+        bool requiresUpload,
+        List<string>? variableBuffer)
+        => operationStep.EventStreamPlan is null
+            ? CreateOperationExecutionNode(operationStep, ctx, schema, requiresUpload, variableBuffer)
+            : CreateEventStreamExecutionNode(operationStep, schema);
+#endif
 
     private static ExecutionNode CreateOperationExecutionNode(
         OperationPlanStep operationStep,

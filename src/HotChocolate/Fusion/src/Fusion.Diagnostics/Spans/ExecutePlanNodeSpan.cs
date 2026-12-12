@@ -1,4 +1,6 @@
+#if !NITRO
 using System.Collections.Frozen;
+#endif
 using System.Diagnostics;
 using System.Globalization;
 using HotChocolate.Fusion.Diagnostics;
@@ -8,13 +10,18 @@ using static HotChocolate.Diagnostics.SemanticConventions;
 
 namespace HotChocolate.Diagnostics;
 
+#if NITRO
+internal sealed partial class ExecutePlanNodeSpan(
+#else
 internal sealed class ExecutePlanNodeSpan(
+#endif
     Activity activity,
     OperationPlanContext context,
     ExecutionNode node,
     string? schemaName,
     FusionActivityEnricher enricher) : SpanBase(activity)
 {
+#if !NITRO
     internal static FrozenDictionary<ExecutionNodeType, string> KindValues { get; } =
         new Dictionary<ExecutionNodeType, string>
         {
@@ -24,6 +31,7 @@ internal sealed class ExecutePlanNodeSpan(
             [ExecutionNodeType.Introspection] = GraphQL.Operation.Step.KindValues.Introspection,
             [ExecutionNodeType.Node] = GraphQL.Operation.Step.KindValues.Node
         }.ToFrozenDictionary();
+#endif
 
     public static ExecutePlanNodeSpan? Start(
         ActivitySource source,
@@ -66,6 +74,7 @@ internal sealed class ExecutePlanNodeSpan(
         return new ExecutePlanNodeSpan(activity, context, node, schemaName, enricher);
     }
 
+#if !NITRO
     internal static void SetSourceSchemaTags(
         Activity activity,
         ExecutionNode node,
@@ -96,6 +105,7 @@ internal sealed class ExecutePlanNodeSpan(
                 break;
         }
     }
+#endif
 
     protected override void OnComplete()
     {
