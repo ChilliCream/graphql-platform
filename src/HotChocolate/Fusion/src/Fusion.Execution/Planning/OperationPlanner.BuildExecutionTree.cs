@@ -240,6 +240,7 @@ public sealed partial class OperationPlanner
         return null;
     }
 
+#if !NITRO
     /// <summary>
     /// Finds the execution node in <paramref name="owningNodes"/> that produces the
     /// result object the defer is anchored in. The match is the node with the deepest
@@ -280,18 +281,6 @@ public sealed partial class OperationPlanner
                     break;
 
                 default:
-#if NITRO
-                    SelectionPath? connectorTarget = null;
-                    ResultSelectionSet? connectorResultSelectionSet = null;
-                    TryGetConnectorNodeTarget(owningNodes[i], ref connectorTarget, ref connectorResultSelectionSet);
-
-                    if (connectorTarget is not null && connectorResultSelectionSet is not null)
-                    {
-                        target = connectorTarget;
-                        resultSelectionSet = connectorResultSelectionSet;
-                        break;
-                    }
-#endif
                     continue;
             }
 
@@ -328,6 +317,7 @@ public sealed partial class OperationPlanner
 
         return match ?? fallbackMatch ?? introspectionMatch;
     }
+#endif
 
     /// <summary>
     /// Checks whether the node owning <paramref name="resultSelectionSet"/> resolves
@@ -816,14 +806,12 @@ public sealed partial class OperationPlanner
                 {
                     ctx.ExecutionNodes.Add(
                         step.Id,
-                        operationStep.EventStreamPlan is null
-                            ? CreateOperationExecutionNode(
-                                operationStep,
-                                ctx,
-                                schema,
-                                requiresUpload,
-                                variableBuffer)
-                            : CreateEventStreamExecutionNode(operationStep, schema));
+                        CreateExecutionNode(
+                            operationStep,
+                            ctx,
+                            schema,
+                            requiresUpload,
+                            variableBuffer));
                 }
                 else if (step is NodeFieldPlanStep nodeStep)
                 {
@@ -870,17 +858,16 @@ public sealed partial class OperationPlanner
         }
     }
 
-#if NITRO
-    static partial void TryGetConnectorNodeTarget(
-        ExecutionNode node,
-        ref SelectionPath? target,
-        ref ResultSelectionSet? resultSelectionSet);
-
-    static partial void TryCreateConnectorExecutionNode(
-        OperationPlanStep step,
+#if !NITRO
+    private static ExecutionNode CreateExecutionNode(
+        OperationPlanStep operationStep,
         ExecutionPlanBuildContext ctx,
         FusionSchemaDefinition schema,
-        ref ExecutionNode? node);
+        bool requiresUpload,
+        List<string>? variableBuffer)
+        => operationStep.EventStreamPlan is null
+            ? CreateOperationExecutionNode(operationStep, ctx, schema, requiresUpload, variableBuffer)
+            : CreateEventStreamExecutionNode(operationStep, schema);
 #endif
 
     private static ExecutionNode CreateOperationExecutionNode(
@@ -890,16 +877,6 @@ public sealed partial class OperationPlanner
         bool requiresUpload,
         List<string>? variableBuffer)
     {
-#if NITRO
-        ExecutionNode? connectorNode = null;
-        TryCreateConnectorExecutionNode(operationStep, ctx, schema, ref connectorNode);
-
-        if (connectorNode is not null)
-        {
-            return connectorNode;
-        }
-#endif
-
         var requirements = operationStep.Requirements.IsEmpty
             ? []
             : operationStep.Requirements.OrderBy(t => t.Key).Select(t => t.Value).ToArray();

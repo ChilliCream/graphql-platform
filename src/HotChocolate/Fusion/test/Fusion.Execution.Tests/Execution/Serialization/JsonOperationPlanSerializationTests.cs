@@ -69,7 +69,7 @@ public class JsonOperationPlanSerializationTests : FusionTestBase
     }
 
     [Fact]
-    public void Parse_Should_RejectAnUnsupportedNodeType_When_NoHookHandlesIt()
+    public void Parse_Should_RejectAnUnsupportedNodeType()
     {
         // arrange
         var compositeSchema = CreateCompositeSchema();

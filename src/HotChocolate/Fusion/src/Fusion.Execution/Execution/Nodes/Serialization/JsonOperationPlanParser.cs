@@ -461,16 +461,6 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
         return _operationCompiler.Compile(id, hash, shortHash, operationDefinition);
     }
 
-#if NITRO
-    static partial void TryParseConnectorNode(
-        string? nodeType,
-        JsonElement nodeElement,
-        int id,
-        Operation operation,
-        FusionSchemaDefinition schema,
-        ref ExecutionNode? node);
-#endif
-
     private ImmutableArray<ExecutionNode> ParseNodes(JsonElement nodesElement, Operation operation)
     {
         // Phase 1: Read every JSON node element into a lightweight intermediate
@@ -480,65 +470,7 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
 
         foreach (var nodeElement in nodesElement.EnumerateArray())
         {
-            var nodeType = nodeElement.GetProperty("type").GetString();
-            var id = nodeElement.GetProperty("id").GetInt32();
-
-            var schema = _operationCompiler.Schema;
-
-            switch (nodeType)
-            {
-                case "Operation":
-                    parsedNodes.Add(ParseOperationNodeInfo(nodeElement, id, schema));
-                    break;
-
-                case "OperationBatch":
-                    parsedNodes.Add(ParseOperationBatchNodeInfo(nodeElement, id, schema));
-                    break;
-
-                case "ApolloOperation":
-                case "ApolloOperationBatch":
-                    parsedNodes.Add(ParseApolloOperationNodeInfo(nodeElement, id, schema));
-                    break;
-
-                case "EventStream":
-                    parsedNodes.Add(ParseEventStreamNodeInfo(nodeElement, id, schema));
-                    break;
-
-                case "Introspection":
-                    parsedNodes.Add(ParseIntrospectionNodeInfo(nodeElement, id, operation));
-                    break;
-
-                case "Node":
-                    parsedNodes.Add(ParseNodeFieldNodeInfo(nodeElement, id, operation));
-                    break;
-
-                default:
-#if NITRO
-                    ExecutionNode? connectorNode = null;
-                    TryParseConnectorNode(nodeType, nodeElement, id, operation, schema, ref connectorNode);
-
-                    if (connectorNode is not null)
-                    {
-                        var dependencies = TryParseDependencies(nodeElement, out var parentDependencies);
-
-                        if (parentDependencies is not null)
-                        {
-                            foreach (var parentId in parentDependencies)
-                            {
-                                connectorNode.AddParentDependency(parentId);
-                            }
-                        }
-
-                        parsedNodes.Add(new ParsedConnectorNodeInfo(connectorNode)
-                        {
-                            Id = id,
-                            Dependencies = dependencies
-                        });
-                        break;
-                    }
-#endif
-                    throw new NotSupportedException($"Unsupported node type: {nodeType}");
-            }
+            parsedNodes.Add(ParseNodeInfo(nodeElement, operation));
         }
 
         // Phase 2: Separate operations that share a batching group identifier
@@ -837,6 +769,26 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
 
         return [.. nodeMap.Values.OrderBy(t => t.Id)];
     }
+
+#if !NITRO
+    private ParsedNodeInfo ParseNodeInfo(JsonElement nodeElement, Operation operation)
+    {
+        var nodeType = nodeElement.GetProperty("type").GetString();
+        var id = nodeElement.GetProperty("id").GetInt32();
+        var schema = _operationCompiler.Schema;
+
+        return nodeType switch
+        {
+            "Operation" => ParseOperationNodeInfo(nodeElement, id, schema),
+            "OperationBatch" => ParseOperationBatchNodeInfo(nodeElement, id, schema),
+            "ApolloOperation" or "ApolloOperationBatch" => ParseApolloOperationNodeInfo(nodeElement, id, schema),
+            "EventStream" => ParseEventStreamNodeInfo(nodeElement, id, schema),
+            "Introspection" => ParseIntrospectionNodeInfo(nodeElement, id, operation),
+            "Node" => ParseNodeFieldNodeInfo(nodeElement, id, operation),
+            _ => throw new NotSupportedException($"Unsupported node type: {nodeType}")
+        };
+    }
+#endif
 
     private static ParsedOperationNodeInfo ParseOperationNodeInfo(
         JsonElement nodeElement, int id, FusionSchemaDefinition schema)
@@ -1404,14 +1356,6 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
         public abstract (ExecutionNode Node, int[]? Dependencies, Dictionary<string, int>? Branches, int? Fallback)
             ToExecutionNodeTuple();
     }
-
-#if NITRO
-    private sealed class ParsedConnectorNodeInfo(ExecutionNode node) : ParsedNodeInfo
-    {
-        public override (ExecutionNode, int[]?, Dictionary<string, int>?, int?) ToExecutionNodeTuple()
-            => (node, Dependencies, null, null);
-    }
-#endif
 
     private abstract class ParsedOperationNodeInfo : ParsedNodeInfo
     {

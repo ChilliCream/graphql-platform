@@ -154,6 +154,7 @@ public sealed class JsonOperationPlanFormatter(JsonWriterOptions? options = null
         jsonWriter.WriteEndObject();
     }
 
+#if !NITRO
     private static void WriteNodes(
         JsonWriter jsonWriter,
         Operation operation,
@@ -196,24 +197,11 @@ public sealed class JsonOperationPlanFormatter(JsonWriterOptions? options = null
                 case NodeFieldExecutionNode nodeExecutionNode:
                     WriteNodeFieldNode(jsonWriter, operation, nodeExecutionNode, nodeTrace);
                     break;
-
-#if NITRO
-                default:
-                    TryWriteConnectorNode(ref jsonWriter, operation, node, nodeTrace);
-                    break;
-#endif
             }
         }
 
         jsonWriter.WriteEndArray();
     }
-
-#if NITRO
-    static partial void TryWriteConnectorNode(
-        ref JsonWriter jsonWriter,
-        Operation operation,
-        ExecutionNode node,
-        ExecutionNodeTrace? trace);
 #endif
 
     private static void WriteDeliveryGroups(

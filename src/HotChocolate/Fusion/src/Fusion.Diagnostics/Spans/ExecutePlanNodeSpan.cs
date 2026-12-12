@@ -1,4 +1,6 @@
+#if !NITRO
 using System.Collections.Frozen;
+#endif
 using System.Diagnostics;
 using System.Globalization;
 using HotChocolate.Fusion.Diagnostics;
@@ -19,28 +21,16 @@ internal sealed class ExecutePlanNodeSpan(
     string? schemaName,
     FusionActivityEnricher enricher) : SpanBase(activity)
 {
-    internal static FrozenDictionary<ExecutionNodeType, string> KindValues { get; } = CreateKindValues();
-
-    private static FrozenDictionary<ExecutionNodeType, string> CreateKindValues()
-    {
-        var kinds = new Dictionary<ExecutionNodeType, string>
+#if !NITRO
+    internal static FrozenDictionary<ExecutionNodeType, string> KindValues { get; } =
+        new Dictionary<ExecutionNodeType, string>
         {
             [ExecutionNodeType.Operation] = GraphQL.Operation.Step.KindValues.Operation,
             [ExecutionNodeType.OperationBatch] = GraphQL.Operation.Step.KindValues.OperationBatch,
             [ExecutionNodeType.EventStream] = GraphQL.Operation.Step.KindValues.EventStream,
             [ExecutionNodeType.Introspection] = GraphQL.Operation.Step.KindValues.Introspection,
             [ExecutionNodeType.Node] = GraphQL.Operation.Step.KindValues.Node
-        };
-
-#if NITRO
-        AddConnectorStepKinds(kinds);
-#endif
-
-        return kinds.ToFrozenDictionary();
-    }
-
-#if NITRO
-    static partial void AddConnectorStepKinds(Dictionary<ExecutionNodeType, string> kinds);
+        }.ToFrozenDictionary();
 #endif
 
     public static ExecutePlanNodeSpan? Start(
@@ -84,6 +74,7 @@ internal sealed class ExecutePlanNodeSpan(
         return new ExecutePlanNodeSpan(activity, context, node, schemaName, enricher);
     }
 
+#if !NITRO
     internal static void SetSourceSchemaTags(
         Activity activity,
         ExecutionNode node,
@@ -114,6 +105,7 @@ internal sealed class ExecutePlanNodeSpan(
                 break;
         }
     }
+#endif
 
     protected override void OnComplete()
     {
