@@ -35,6 +35,12 @@ internal sealed class OutboxDbTransactionInterceptor : DbTransactionInterceptor
         {
             state.HasUncommittedMessages = false;
 
+            if (state.SuppressCommitSignal)
+            {
+                state.HasUnsignaledCommit = true;
+                return;
+            }
+
             var services = context.GetMessagingServices();
             var signal = services.OutboxSignal;
             signal?.Set();

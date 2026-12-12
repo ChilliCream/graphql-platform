@@ -128,12 +128,22 @@ internal sealed class EntityFrameworkConsumerExecutionStrategy(Type contextType)
 
 internal sealed class EntityFrameworkTransactionConsumeMiddleware(Type contextType)
 {
+    private readonly OutboxSendAfterCommit _sendAfterCommit = new(contextType);
+
     public async ValueTask InvokeAsync(IConsumeContext context, ConsumerDelegate next)
     {
         var dbContext = (DbContext)context.Services.GetRequiredService(contextType);
 
         await using var transaction = await dbContext.Database.BeginTransactionAsync(context.CancellationToken);
 
+        await _sendAfterCommit.CommitAsync(context, next, dbContext, transaction, CommitAsync);
+    }
+
+    private static async ValueTask CommitAsync(
+        IConsumeContext context,
+        ConsumerDelegate next,
+        IDbContextTransaction transaction)
+    {
         try
         {
             await next(context);
