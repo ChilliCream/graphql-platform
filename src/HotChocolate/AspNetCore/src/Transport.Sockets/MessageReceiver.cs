@@ -21,10 +21,12 @@ internal sealed class MessageReceiver
         {
             while (!_listener.IsClosed && !cancellationToken.IsCancellationRequested)
             {
-                if (await _listener.ReadMessageAsync(_writer, cancellationToken))
+                if (await _listener
+                    .ReadMessageAsync(_writer, cancellationToken)
+                    .ConfigureAwait(false))
                 {
                     WriteEndOfMessage(_writer);
-                    await _writer.FlushAsync(cancellationToken);
+                    await _writer.FlushAsync(cancellationToken).ConfigureAwait(false);
                 }
             }
         }
@@ -35,7 +37,7 @@ internal sealed class MessageReceiver
         finally
         {
             // writer should be always completed
-            await _writer.CompleteAsync();
+            await _writer.CompleteAsync().ConfigureAwait(false);
         }
 
         static void WriteEndOfMessage(IBufferWriter<byte> writer)

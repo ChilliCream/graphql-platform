@@ -96,7 +96,7 @@ internal sealed class AzureHttpContext : HttpContext
 
     public async Task<HttpResponseData> CreateResponseDataAsync()
     {
-        await _innerResponse.CompleteAsync();
+        await _innerResponse.CompleteAsync().ConfigureAwait(false);
         return _innerResponse.ResponseData;
     }
 }

@@ -55,15 +55,15 @@ internal sealed class NitroSessionReader
     /// </returns>
     public async Task<NitroSessionReadResult> ReadAsync(CancellationToken cancellationToken)
     {
-        var (result, transient) = await ReadOnceAsync(cancellationToken);
+        var (result, transient) = await ReadOnceAsync(cancellationToken).ConfigureAwait(false);
 
         if (transient)
         {
             // `nitro login` replaces the session file in place, so a read can observe a
             // partially written document or a locked file. A single re-read settles that race.
-            await Task.Delay(_rereadDelay, cancellationToken);
+            await Task.Delay(_rereadDelay, cancellationToken).ConfigureAwait(false);
 
-            (result, _) = await ReadOnceAsync(cancellationToken);
+            (result, _) = await ReadOnceAsync(cancellationToken).ConfigureAwait(false);
         }
 
         return result;
@@ -96,7 +96,7 @@ internal sealed class NitroSessionReader
 
         try
         {
-            await using (var stream = new FileStream(
+            var stream = new FileStream(
                 temporaryFilePath,
                 new FileStreamOptions
                 {
@@ -104,14 +104,17 @@ internal sealed class NitroSessionReader
                     Access = FileAccess.Write,
                     Share = FileShare.None,
                     Options = FileOptions.Asynchronous
-                }))
+                });
+            await using (stream.ConfigureAwait(false))
             {
-                await JsonSerializer.SerializeAsync(
-                    stream,
-                    session,
-                    NitroJsonContext.Default.NitroSession,
-                    cancellationToken);
-                await stream.FlushAsync(cancellationToken);
+                await JsonSerializer
+                    .SerializeAsync(
+                        stream,
+                        session,
+                        NitroJsonContext.Default.NitroSession,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+                await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
             }
 
             File.Move(temporaryFilePath, _sessionFilePath, overwrite: true);
@@ -147,7 +150,7 @@ internal sealed class NitroSessionReader
 
         try
         {
-            await using var stream = new FileStream(
+            var stream = new FileStream(
                 _sessionFilePath,
                 new FileStreamOptions
                 {
@@ -156,11 +159,11 @@ internal sealed class NitroSessionReader
                     Share = FileShare.ReadWrite | FileShare.Delete,
                     Options = FileOptions.Asynchronous
                 });
+            await using var streamDisposal = stream.ConfigureAwait(false);
 
-            session = await JsonSerializer.DeserializeAsync(
-                stream,
-                NitroJsonContext.Default.NitroSession,
-                cancellationToken);
+            session = await JsonSerializer
+                .DeserializeAsync(stream, NitroJsonContext.Default.NitroSession, cancellationToken)
+                .ConfigureAwait(false);
         }
         catch (JsonException ex)
         {

@@ -97,12 +97,14 @@ public sealed class RabbitMQExchangeBinding : RabbitMQBinding
     /// <inheritdoc />
     public override async Task ProvisionAsync(IChannel channel, IConnection connection, CancellationToken cancellationToken)
     {
-        await channel.ExchangeBindAsync(
-            Destination.Name,
-            Source.Name,
-            RoutingKey,
-            Arguments,
-            cancellationToken: cancellationToken);
+        await channel
+            .ExchangeBindAsync(
+                Destination.Name,
+                Source.Name,
+                RoutingKey,
+                Arguments,
+                cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
     }
 }
 
@@ -145,11 +147,13 @@ public sealed class RabbitMQQueueBinding : RabbitMQBinding
     /// <inheritdoc />
     public override async Task ProvisionAsync(IChannel channel, IConnection connection, CancellationToken cancellationToken)
     {
-        await channel.QueueBindAsync(
-            Destination.Name,
-            Source.Name,
-            RoutingKey,
-            Arguments,
-            cancellationToken: cancellationToken);
+        await channel
+            .QueueBindAsync(
+                Destination.Name,
+                Source.Name,
+                RoutingKey,
+                Arguments,
+                cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
     }
 }

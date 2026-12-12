@@ -151,14 +151,14 @@ internal static class ServiceCollectionExtensions
                         if (mcpServer.SessionId == null)
                         {
                             // There is no sessionId if serverOptions.Stateless is true.
-                            await mcpServer.RunAsync(token);
+                            await mcpServer.RunAsync(token).ConfigureAwait(false);
                             return;
                         }
 
                         try
                         {
                             mcpServers[mcpServer.SessionId] = mcpServer;
-                            await mcpServer.RunAsync(token);
+                            await mcpServer.RunAsync(token).ConfigureAwait(false);
                         }
                         finally
                         {

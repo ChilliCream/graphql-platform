@@ -34,7 +34,7 @@ internal sealed class ReceiveRedeliveryMiddleware(
 
         try
         {
-            await next(context);
+            await next(context).ConfigureAwait(false);
         }
         catch (Exception ex) when (!context.CancellationToken.IsCancellationRequested)
         {
@@ -56,7 +56,11 @@ internal sealed class ReceiveRedeliveryMiddleware(
                 case RedeliveryAction.Redeliver:
                     var scheduledTime = timeProvider.GetUtcNow().Add(decision.Delay);
                     logger.RedeliveringMessage(ex, context.MessageId, delayedRetryCount + 1, decision.Delay);
-                    var isScheduled = await DispatchRedeliveryAsync(context, delayedRetryCount, scheduledTime);
+                    var isScheduled = await DispatchRedeliveryAsync(
+                            context,
+                            delayedRetryCount,
+                            scheduledTime)
+                        .ConfigureAwait(false);
                     logger.MessageRedelivered(
                         context.MessageId,
                         delayedRetryCount + 1,
@@ -113,7 +117,7 @@ internal sealed class ReceiveRedeliveryMiddleware(
                 dispatchContext.ScheduledTime = scheduledTime;
             }
 
-            await dispatchEndpoint.ExecuteAsync(dispatchContext);
+            await dispatchEndpoint.ExecuteAsync(dispatchContext).ConfigureAwait(false);
             return isScheduled;
         }
         finally

@@ -18,5 +18,6 @@ public sealed class NatsStream : IAsyncDisposable
 
     public string Name { get; }
 
-    public async ValueTask DisposeAsync() => await _jetStream.DeleteStreamAsync(Name);
+    public async ValueTask DisposeAsync()
+        => await _jetStream.DeleteStreamAsync(Name).ConfigureAwait(false);
 }

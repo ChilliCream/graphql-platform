@@ -11,7 +11,7 @@ public static class SnapshotExtensions
         string? extension = null,
         ISnapshotValueFormatter? formatter = null)
     {
-        var result = await task;
+        var result = await task.ConfigureAwait(false);
         result.MatchSnapshot(postFix, extension, formatter);
         return result;
     }
@@ -19,7 +19,7 @@ public static class SnapshotExtensions
     public static async Task<string> MatchSnapshotAsync(
         this Task<string> task)
     {
-        var result = await task;
+        var result = await task.ConfigureAwait(false);
         result.MatchSnapshot();
         return result;
     }
@@ -27,7 +27,7 @@ public static class SnapshotExtensions
     public static async ValueTask<ISchemaDefinition> MatchSnapshotAsync(
         this ValueTask<Schema> task)
     {
-        var result = await task;
+        var result = await task.ConfigureAwait(false);
         result.ToString().MatchSnapshot();
         return result;
     }
@@ -35,14 +35,14 @@ public static class SnapshotExtensions
     public static async ValueTask<ISchemaDefinition> MatchSnapshotAsync(
         this ValueTask<ISchemaDefinition> task)
     {
-        var result = await task;
+        var result = await task.ConfigureAwait(false);
         result.ToString().MatchSnapshot();
         return result;
     }
 
     public static async Task<string> ToJsonAsync(this Task<IExecutionResult> task)
     {
-        var result = await task;
+        var result = await task.ConfigureAwait(false);
         return result.ToJson();
     }
 

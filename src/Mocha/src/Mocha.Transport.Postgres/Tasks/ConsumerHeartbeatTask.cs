@@ -22,7 +22,7 @@ internal sealed class ConsumerHeartbeatTask(
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
-        var alive = await consumerManager.HeartbeatAsync(ct);
+        var alive = await consumerManager.HeartbeatAsync(ct).ConfigureAwait(false);
 
         if (!alive)
         {
@@ -30,7 +30,7 @@ internal sealed class ConsumerHeartbeatTask(
 
             if (onEvicted is not null)
             {
-                await onEvicted(ct);
+                await onEvicted(ct).ConfigureAwait(false);
             }
         }
     }

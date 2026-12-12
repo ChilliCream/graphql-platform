@@ -7,10 +7,9 @@ internal sealed class PersonalAccessTokensClient(IApiClient apiClient) : IPerson
         int? first,
         CancellationToken cancellationToken)
     {
-        var result = await apiClient.ListPersonalAccessTokenCommandQuery.ExecuteAsync(
-            after,
-            first,
-            cancellationToken);
+        var result = await apiClient.ListPersonalAccessTokenCommandQuery
+            .ExecuteAsync(after, first, cancellationToken)
+            .ConfigureAwait(false);
 
         var data = OperationResultHelper.EnsureData(result);
         var connection = data.Me?.PersonalAccessTokens;
@@ -33,7 +32,9 @@ internal sealed class PersonalAccessTokensClient(IApiClient apiClient) : IPerson
             ExpiresAt = expiresAt
         };
 
-        var result = await apiClient.CreatePersonalAccessTokenCommandMutation.ExecuteAsync(input, cancellationToken);
+        var result = await apiClient.CreatePersonalAccessTokenCommandMutation
+            .ExecuteAsync(input, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).CreatePersonalAccessToken;
     }
@@ -43,7 +44,9 @@ internal sealed class PersonalAccessTokensClient(IApiClient apiClient) : IPerson
         CancellationToken cancellationToken)
     {
         var input = new RevokePersonalAccessTokenInput { Id = patId };
-        var result = await apiClient.RevokePersonalAccessTokenCommandMutation.ExecuteAsync(input, cancellationToken);
+        var result = await apiClient.RevokePersonalAccessTokenCommandMutation
+            .ExecuteAsync(input, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).RevokePersonalAccessToken;
     }

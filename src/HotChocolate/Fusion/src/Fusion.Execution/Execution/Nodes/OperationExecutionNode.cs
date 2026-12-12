@@ -416,7 +416,7 @@ public sealed class OperationExecutionNode : ExecutionNode
             try
             {
                 _context.SetActiveEventArenaSource(_eventArenaSource);
-                hasResult = await _eventEnumerator.MoveNextAsync();
+                hasResult = await _eventEnumerator.MoveNextAsync().ConfigureAwait(false);
 
                 // From here the event arena is owned by this enumerator: the source has marked it
                 // transferred and it finally will no longer dispose it. If anything between here and
@@ -536,9 +536,9 @@ public sealed class OperationExecutionNode : ExecutionNode
             }
 
             _disposed = true;
-            await _eventEnumerator.DisposeAsync();
+            await _eventEnumerator.DisposeAsync().ConfigureAwait(false);
             _subscriptionScope.Dispose();
-            await _clientScope.DisposeAsync();
+            await _clientScope.DisposeAsync().ConfigureAwait(false);
         }
     }
 }

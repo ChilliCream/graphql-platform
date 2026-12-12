@@ -20,8 +20,10 @@ internal sealed class QueueOverflowCleanupTask(
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
-        await using var connection = await ConnectionManager.OpenConnectionAsync(ct);
-        await using var command = connection.CreateCommand();
+        var connection = await ConnectionManager.OpenConnectionAsync(ct).ConfigureAwait(false);
+        await using var connectionDisposal = connection.ConfigureAwait(false);
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
 
         command.CommandText =
             $"""
@@ -38,7 +40,7 @@ internal sealed class QueueOverflowCleanupTask(
 
         command.Parameters.Add(new("limit", NpgsqlDbType.Integer) { Value = messageLimit });
 
-        var deleted = await command.ExecuteNonQueryAsync(ct);
+        var deleted = await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
 
         if (deleted > 0)
         {

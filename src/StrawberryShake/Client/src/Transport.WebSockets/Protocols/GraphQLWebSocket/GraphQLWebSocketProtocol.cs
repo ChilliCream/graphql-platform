@@ -73,7 +73,8 @@ public sealed class GraphQLWebSocketProtocol : SocketProtocolBase
         var payload =
             await _socketClient
                 .ConnectionInterceptor
-                .CreateConnectionInitPayload(this, cancellationToken);
+                .CreateConnectionInitPayload(this, cancellationToken)
+                .ConfigureAwait(false);
 
         await _sender
             .CommitAsync(x => x.WriteInitializeMessage(payload), cancellationToken)

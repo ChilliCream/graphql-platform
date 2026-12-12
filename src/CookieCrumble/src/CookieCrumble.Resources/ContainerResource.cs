@@ -20,20 +20,20 @@ public abstract class ContainerResource<TContainer> : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         _container = Build();
-        await _container.StartAsync();
+        await _container.StartAsync().ConfigureAwait(false);
     }
 
     public async ValueTask DisposeAsync()
     {
         try
         {
-            await DisposeAsyncCore();
+            await DisposeAsyncCore().ConfigureAwait(false);
         }
         finally
         {
             if (_container is not null)
             {
-                await _container.DisposeAsync();
+                await _container.DisposeAsync().ConfigureAwait(false);
             }
         }
     }

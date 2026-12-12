@@ -30,14 +30,16 @@ public class InMemoryConnection : IInMemoryConnection
         public async IAsyncEnumerator<Response<JsonDocument>> GetAsyncEnumerator(
             CancellationToken cancellationToken = default)
         {
-            var client = await createClient(cancellationToken);
+            var client = await createClient(cancellationToken).ConfigureAwait(false);
 
             Exception? exception = null;
             IExecutionResult? result = null;
 
             try
             {
-                result = await client.ExecuteAsync(request, cancellationToken);
+                result = await client
+                    .ExecuteAsync(request, cancellationToken)
+                    .ConfigureAwait(false);
             }
             catch (Exception ex)
             {
@@ -76,7 +78,10 @@ public class InMemoryConnection : IInMemoryConnection
 
                 case HotChocolate.Execution.ResponseStream streamResult:
                 {
-                    await foreach (var result in streamResult.ReadResultsAsync().WithCancellation(cancellationToken))
+                    await foreach (var result in streamResult
+                        .ReadResultsAsync()
+                        .WithCancellation(cancellationToken)
+                        .ConfigureAwait(false))
                     {
                         result.WriteTo(writer);
                         var document = Parse(writer.GetWrittenMemory());

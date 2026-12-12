@@ -54,7 +54,7 @@ public sealed class ExponentialBackoff
 
         try
         {
-            await Task.Delay(currentDelay, cancellationToken);
+            await Task.Delay(currentDelay, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {

@@ -251,11 +251,11 @@ public sealed partial class OperationPlanContext
         // If Initialize fails before creating a scope, _clientScope can be null.
         if (_clientScope is DefaultSourceSchemaClientScope reusableClientScope)
         {
-            await reusableClientScope.ResetAsync();
+            await reusableClientScope.ResetAsync().ConfigureAwait(false);
         }
         else if (_clientScope is not null)
         {
-            await _clientScope.DisposeAsync();
+            await _clientScope.DisposeAsync().ConfigureAwait(false);
         }
 
         var pool = _pool;

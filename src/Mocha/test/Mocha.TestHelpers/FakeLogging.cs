@@ -19,7 +19,9 @@ public static class FakeLogging
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         cancellation.CancelAfter(timeout);
 
-        await foreach (var record in collector.GetLogsAsync(cancellation.Token))
+        await foreach (var record in collector
+            .GetLogsAsync(cancellation.Token)
+            .ConfigureAwait(false))
         {
             if (predicate(record))
             {

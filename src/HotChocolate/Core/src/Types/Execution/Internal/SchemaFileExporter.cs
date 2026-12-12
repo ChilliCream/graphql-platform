@@ -51,11 +51,13 @@ internal static class SchemaFileExporter
         var baseName = System.IO.Path.GetFileNameWithoutExtension(schemaFileName);
         var settingsFileName = System.IO.Path.Combine(directory, $"{baseName}-settings.json");
 
-        await File.WriteAllTextAsync(
-            schemaFileName,
-            sdl + Environment.NewLine,
-            new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true),
-            cancellationToken);
+        await File
+            .WriteAllTextAsync(
+                schemaFileName,
+                sdl + Environment.NewLine,
+                new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true),
+                cancellationToken)
+            .ConfigureAwait(false);
 
         var capabilities = executor.Schema
             .GetRootServiceProvider()
@@ -64,10 +66,11 @@ internal static class SchemaFileExporter
             ?? new TransportCapabilities(VariableBatching: true, RequestBatching: true);
 
         await WriteSettingsFile(
-            settingsFileName,
-            executor.Schema.Name,
-            capabilities,
-            cancellationToken);
+                settingsFileName,
+                executor.Schema.Name,
+                capabilities,
+                cancellationToken)
+            .ConfigureAwait(false);
 
         return new SchemaFileInfo(schemaFileName, settingsFileName);
     }
@@ -78,9 +81,11 @@ internal static class SchemaFileExporter
         TransportCapabilities capabilities,
         CancellationToken cancellationToken)
     {
-        if (!await TryUpdateSettingsFile(fileName, schemaName, cancellationToken))
+        if (!await TryUpdateSettingsFile(fileName, schemaName, cancellationToken)
+            .ConfigureAwait(false))
         {
-            await CreateNewSettingsFile(fileName, schemaName, capabilities, cancellationToken);
+            await CreateNewSettingsFile(fileName, schemaName, capabilities, cancellationToken)
+                .ConfigureAwait(false);
         }
     }
 
@@ -97,20 +102,31 @@ internal static class SchemaFileExporter
         try
         {
             JsonNode? root;
-            await using (var readStream = new FileStream(fileName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            var readStream = new FileStream(
+                fileName,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.ReadWrite);
+            await using (readStream.ConfigureAwait(false))
             {
-                root = await JsonNode.ParseAsync(readStream, cancellationToken: cancellationToken);
+                root = await JsonNode
+                    .ParseAsync(readStream, cancellationToken: cancellationToken)
+                    .ConfigureAwait(false);
             }
 
             if (root is JsonObject obj && obj["name"] is not null)
             {
                 obj["name"] = schemaName;
 
-                await using var writeStream = File.Create(fileName);
-                await using var writer = new Utf8JsonWriter(writeStream, s_writerOptions);
+                var writeStream = File.Create(fileName);
+                await using var writeStreamDisposal = writeStream.ConfigureAwait(false);
+                var writer = new Utf8JsonWriter(writeStream, s_writerOptions);
+                await using var writerDisposal = writer.ConfigureAwait(false);
                 root.WriteTo(writer);
-                await writer.FlushAsync(cancellationToken);
-                await writeStream.WriteAsync(Encoding.UTF8.GetBytes(Environment.NewLine), cancellationToken);
+                await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
+                await writeStream
+                    .WriteAsync(Encoding.UTF8.GetBytes(Environment.NewLine), cancellationToken)
+                    .ConfigureAwait(false);
                 return true;
             }
 
@@ -128,8 +144,10 @@ internal static class SchemaFileExporter
         TransportCapabilities capabilities,
         CancellationToken cancellationToken)
     {
-        await using var settingsFileStream = File.Create(fileName);
-        await using var jsonWriter = new Utf8JsonWriter(settingsFileStream, s_writerOptions);
+        var settingsFileStream = File.Create(fileName);
+        await using var settingsFileStreamDisposal = settingsFileStream.ConfigureAwait(false);
+        var jsonWriter = new Utf8JsonWriter(settingsFileStream, s_writerOptions);
+        await using var jsonWriterDisposal = jsonWriter.ConfigureAwait(false);
 
         jsonWriter.WriteStartObject();
 
@@ -161,8 +179,10 @@ internal static class SchemaFileExporter
 
         jsonWriter.WriteEndObject();
 
-        await jsonWriter.FlushAsync(cancellationToken);
-        await settingsFileStream.WriteAsync(Encoding.UTF8.GetBytes(Environment.NewLine), cancellationToken);
+        await jsonWriter.FlushAsync(cancellationToken).ConfigureAwait(false);
+        await settingsFileStream
+            .WriteAsync(Encoding.UTF8.GetBytes(Environment.NewLine), cancellationToken)
+            .ConfigureAwait(false);
     }
 }
 

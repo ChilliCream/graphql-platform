@@ -55,14 +55,14 @@ public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logge
         {
             activity?.SetTag("inbox.skipped", true);
 
-            await next(context);
+            await next(context).ConfigureAwait(false);
 
             return;
         }
 
         if (context is IBatchConsumeContext batchContext)
         {
-            await InvokeBatchAsync(batchContext, context, next, activity);
+            await InvokeBatchAsync(batchContext, context, next, activity).ConfigureAwait(false);
             return;
         }
 
@@ -71,7 +71,7 @@ public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logge
         if (messageId is null)
         {
             // No message ID, cannot deduplicate - pass through.
-            await next(context);
+            await next(context).ConfigureAwait(false);
 
             return;
         }
@@ -85,7 +85,9 @@ public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logge
             // least skip known duplicates, then process without recording.
             try
             {
-                if (await inbox.ExistsAsync(messageId, consumerType, context.CancellationToken))
+                if (await inbox
+                    .ExistsAsync(messageId, consumerType, context.CancellationToken)
+                    .ConfigureAwait(false))
                 {
                     logger.MessageSkippedDueToInboxExists(messageId, consumerType);
 
@@ -105,7 +107,7 @@ public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logge
 
             activity?.SetTag("inbox.claimed", true);
 
-            await next(context);
+            await next(context).ConfigureAwait(false);
 
             return;
         }
@@ -114,7 +116,9 @@ public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logge
         // Only the consumer instance that successfully claims the message will process it.
         try
         {
-            if (!await inbox.TryClaimAsync(context.Envelope, consumerType, context.CancellationToken))
+            if (!await inbox
+                .TryClaimAsync(context.Envelope, consumerType, context.CancellationToken)
+                .ConfigureAwait(false))
             {
                 // This consumer type already claimed this message, skip.
                 logger.MessageSkippedDueToInboxExists(messageId, consumerType);
@@ -135,7 +139,7 @@ public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logge
         }
 
         activity?.SetTag("inbox.claimed", true);
-        await next(context);
+        await next(context).ConfigureAwait(false);
     }
 
     private async ValueTask InvokeBatchAsync(
@@ -167,7 +171,9 @@ public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logge
             {
                 try
                 {
-                    if (await inbox.ExistsAsync(messageId, consumerType, context.CancellationToken))
+                    if (await inbox
+                        .ExistsAsync(messageId, consumerType, context.CancellationToken)
+                        .ConfigureAwait(false))
                     {
                         logger.MessageSkippedDueToInboxExists(messageId, consumerType);
                         skipped++;
@@ -192,7 +198,9 @@ public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logge
 
             try
             {
-                if (await inbox.TryClaimAsync(envelope, consumerType, context.CancellationToken))
+                if (await inbox
+                    .TryClaimAsync(envelope, consumerType, context.CancellationToken)
+                    .ConfigureAwait(false))
                 {
                     claimed++;
                 }
@@ -224,7 +232,7 @@ public sealed class ConsumeInboxMiddleware(ILogger<ConsumeInboxMiddleware> logge
         }
 
         activity?.SetTag("inbox.claimed", true);
-        await next(context);
+        await next(context).ConfigureAwait(false);
     }
 
     /// <summary>

@@ -53,7 +53,7 @@ internal sealed class App
         var parseResult = rootCommand.Parse(args);
         var configuration = output is null ? null : new InvocationConfiguration { Output = output };
 
-        return await parseResult.InvokeAsync(configuration);
+        return await parseResult.InvokeAsync(configuration).ConfigureAwait(false);
     }
 
     public async Task<int> InvokeAsync(string args, TextWriter? output = null)
@@ -62,6 +62,6 @@ internal sealed class App
         var parseResult = rootCommand.Parse(args);
         var configuration = output is null ? null : new InvocationConfiguration { Output = output };
 
-        return await parseResult.InvokeAsync(configuration);
+        return await parseResult.InvokeAsync(configuration).ConfigureAwait(false);
     }
 }

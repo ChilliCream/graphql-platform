@@ -21,7 +21,7 @@ public static class CommonTestExtensions
         return builder.UseRequest(
             (_, next) => async context =>
             {
-                await next(context);
+                await next(context).ConfigureAwait(false);
                 if (context.ContextData.TryGetValue("ex", out var queryString))
                 {
                     context.Result!.ContextData = context.Result.ContextData.SetItem("ex", queryString);

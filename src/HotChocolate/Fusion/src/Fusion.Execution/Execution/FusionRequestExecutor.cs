@@ -171,7 +171,7 @@ internal sealed class FusionRequestExecutor : IRequestExecutor, IAsyncDisposable
 
             if (scope is IAsyncDisposable asyncScope)
             {
-                await asyncScope.DisposeAsync();
+                await asyncScope.DisposeAsync().ConfigureAwait(false);
             }
             else
             {
@@ -253,7 +253,7 @@ internal sealed class FusionRequestExecutor : IRequestExecutor, IAsyncDisposable
         {
             if (scope is IAsyncDisposable asyncScope)
             {
-                await asyncScope.DisposeAsync();
+                await asyncScope.DisposeAsync().ConfigureAwait(false);
             }
             else
             {
@@ -350,7 +350,8 @@ internal sealed class FusionRequestExecutor : IRequestExecutor, IAsyncDisposable
     {
         var result = await ExecuteAsync(request, requestIndex, auditInvocation, cancellationToken)
             .ConfigureAwait(false);
-        await UnwrapBatchItemResultAsync(result, completed, unwrappedResults, cancellationToken);
+        await UnwrapBatchItemResultAsync(result, completed, unwrappedResults, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private static async Task UnwrapBatchItemResultAsync(
@@ -371,7 +372,10 @@ internal sealed class FusionRequestExecutor : IRequestExecutor, IAsyncDisposable
                 // is disposed with the batch response stream, not here.
                 unwrappedResults.Enqueue(stream);
 
-                await foreach (var item in stream.ReadResultsAsync().WithCancellation(cancellationToken))
+                await foreach (var item in stream
+                    .ReadResultsAsync()
+                    .WithCancellation(cancellationToken)
+                    .ConfigureAwait(false))
                 {
                     completed.Enqueue(item);
                 }
@@ -405,7 +409,7 @@ internal sealed class FusionRequestExecutor : IRequestExecutor, IAsyncDisposable
 
                 if (tasks is not null)
                 {
-                    await Task.WhenAll(tasks);
+                    await Task.WhenAll(tasks).ConfigureAwait(false);
                 }
 
                 break;

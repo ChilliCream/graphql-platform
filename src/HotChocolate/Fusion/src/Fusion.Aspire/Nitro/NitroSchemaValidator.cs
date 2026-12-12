@@ -46,12 +46,8 @@ internal sealed class NitroSchemaValidator(
 
         try
         {
-            var start = await SendStartAsync(
-                connection,
-                apiId,
-                stage,
-                schema,
-                overall.Token);
+            var start = await SendStartAsync(connection, apiId, stage, schema, overall.Token)
+                .ConfigureAwait(false);
 
             if (start.Failure is not null)
             {
@@ -70,9 +66,10 @@ internal sealed class NitroSchemaValidator(
 
             while (true)
             {
-                await Task.Delay(pollDelay, timeProvider, overall.Token);
+                await Task.Delay(pollDelay, timeProvider, overall.Token).ConfigureAwait(false);
 
-                var poll = await SendPollAsync(connection, requestId, overall.Token);
+                var poll = await SendPollAsync(connection, requestId, overall.Token)
+                    .ConfigureAwait(false);
                 if (poll.Failure is not null)
                 {
                     return Unavailable(poll.Failure, schemaHash, requestId);
@@ -154,18 +151,19 @@ internal sealed class NitroSchemaValidator(
         };
 
         var result = await SendWithRetryAsync(
-            CreateRequest(
-                connection,
-                NitroOperationDocuments.ValidateSchemaOperationName,
+                CreateRequest(
+                    connection,
+                    NitroOperationDocuments.ValidateSchemaOperationName,
 #if NITRO_PERSISTED_OPERATIONS
-                NitroOperationDocuments.GetValidateSchemaOperationId(),
+                    NitroOperationDocuments.GetValidateSchemaOperationId(),
 #else
-                NitroOperationDocuments.GetValidateSchemaDocument(),
+                    NitroOperationDocuments.GetValidateSchemaDocument(),
 #endif
-                variables,
-                enableFileUploads: true),
-            retryTransientFailures: false,
-            cancellationToken);
+                    variables,
+                    enableFileUploads: true),
+                retryTransientFailures: false,
+                cancellationToken)
+            .ConfigureAwait(false);
 
         if (result.Failure is not null)
         {
@@ -196,18 +194,19 @@ internal sealed class NitroSchemaValidator(
         };
 
         var result = await SendWithRetryAsync(
-            CreateRequest(
-                connection,
-                NitroOperationDocuments.PollSchemaValidationOperationName,
+                CreateRequest(
+                    connection,
+                    NitroOperationDocuments.PollSchemaValidationOperationName,
 #if NITRO_PERSISTED_OPERATIONS
-                NitroOperationDocuments.GetPollSchemaValidationOperationId(),
+                    NitroOperationDocuments.GetPollSchemaValidationOperationId(),
 #else
-                NitroOperationDocuments.GetPollSchemaValidationDocument(),
+                    NitroOperationDocuments.GetPollSchemaValidationDocument(),
 #endif
-                variables,
-                enableFileUploads: false),
-            retryTransientFailures: true,
-            cancellationToken);
+                    variables,
+                    enableFileUploads: false),
+                retryTransientFailures: true,
+                cancellationToken)
+            .ConfigureAwait(false);
 
         if (result.Failure is not null)
         {
@@ -245,14 +244,16 @@ internal sealed class NitroSchemaValidator(
                     CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 requestTimeout.CancelAfter(s_requestTimeout);
 
-                using var response = await client.SendAsync(request, requestTimeout.Token);
+                using var response = await client
+                    .SendAsync(request, requestTimeout.Token)
+                    .ConfigureAwait(false);
                 if (!response.IsSuccessStatusCode)
                 {
                     if (retryTransientFailures
                         && IsTransient(response.StatusCode)
                         && attempt < MaxAttempts)
                     {
-                        await DelayRetryAsync(attempt, cancellationToken);
+                        await DelayRetryAsync(attempt, cancellationToken).ConfigureAwait(false);
                         continue;
                     }
 
@@ -267,8 +268,9 @@ internal sealed class NitroSchemaValidator(
                 }
 
                 using var document = await ReadBoundedJsonAsync(
-                    response.HttpResponseMessage,
-                    requestTimeout.Token);
+                        response.HttpResponseMessage,
+                        requestTimeout.Token)
+                    .ConfigureAwait(false);
                 var root = document.RootElement;
                 if (root.TryGetProperty("errors", out var errors)
                     && errors.ValueKind is JsonValueKind.Array
@@ -291,17 +293,17 @@ internal sealed class NitroSchemaValidator(
             catch (OperationCanceledException) when (
                 retryTransientFailures && attempt < MaxAttempts)
             {
-                await DelayRetryAsync(attempt, cancellationToken);
+                await DelayRetryAsync(attempt, cancellationToken).ConfigureAwait(false);
             }
             catch (HttpRequestException) when (
                 retryTransientFailures && attempt < MaxAttempts)
             {
-                await DelayRetryAsync(attempt, cancellationToken);
+                await DelayRetryAsync(attempt, cancellationToken).ConfigureAwait(false);
             }
             catch (IOException) when (
                 retryTransientFailures && attempt < MaxAttempts)
             {
-                await DelayRetryAsync(attempt, cancellationToken);
+                await DelayRetryAsync(attempt, cancellationToken).ConfigureAwait(false);
             }
         }
     }
@@ -310,13 +312,17 @@ internal sealed class NitroSchemaValidator(
         HttpResponseMessage response,
         CancellationToken cancellationToken)
     {
-        await using var source = await response.Content.ReadAsStreamAsync(cancellationToken);
-        await using var destination = new MemoryStream();
+        var source = await response.Content
+            .ReadAsStreamAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await using var sourceDisposal = source.ConfigureAwait(false);
+        var destination = new MemoryStream();
+        await using var destinationDisposal = destination.ConfigureAwait(false);
         var buffer = new byte[16 * 1024];
 
         while (true)
         {
-            var read = await source.ReadAsync(buffer, cancellationToken);
+            var read = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
             if (read == 0)
             {
                 break;
@@ -332,7 +338,9 @@ internal sealed class NitroSchemaValidator(
         }
 
         destination.Position = 0;
-        return await JsonDocument.ParseAsync(destination, default, cancellationToken);
+        return await JsonDocument
+            .ParseAsync(destination, default, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private static GraphQLHttpRequest CreateRequest(
@@ -908,10 +916,12 @@ internal sealed class NitroSchemaValidator(
                 : null;
 
     private async Task DelayRetryAsync(int attempt, CancellationToken cancellationToken)
-        => await Task.Delay(
-            TimeSpan.FromMilliseconds(250 * (1 << (attempt - 1))),
-            timeProvider,
-            cancellationToken);
+        => await Task
+            .Delay(
+                TimeSpan.FromMilliseconds(250 * (1 << (attempt - 1))),
+                timeProvider,
+                cancellationToken)
+            .ConfigureAwait(false);
 
     private NitroSchemaValidationReport Unavailable(
         string reason,

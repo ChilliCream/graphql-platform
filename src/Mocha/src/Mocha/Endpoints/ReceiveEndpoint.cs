@@ -111,31 +111,42 @@ public abstract class ReceiveEndpoint(MessagingTransport transport) : IReceiveEn
         var pools = _runtimeState.Pools;
         var lazyRuntime = _runtimeState.LazyRuntime;
 
-        await using var scope = services.CreateAsyncScope();
+        var scope = services.CreateAsyncScope();
 
-        var context = pools.ReceiveContext.Get();
         try
         {
-            context.Initialize(scope.ServiceProvider, this, lazyRuntime.Runtime, cancellationToken);
+            var context = pools.ReceiveContext.Get();
+            try
+            {
+                context.Initialize(
+                    scope.ServiceProvider,
+                    this,
+                    lazyRuntime.Runtime,
+                    cancellationToken);
 
-            configure(context, state);
+                configure(context, state);
 
-            var accessor = scope.ServiceProvider.GetRequiredService<ConsumeContextAccessor>();
-            accessor.Context = context;
+                var accessor = scope.ServiceProvider.GetRequiredService<ConsumeContextAccessor>();
+                accessor.Context = context;
 
-            await _pipeline(context);
-        }
-        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
-        {
-            // exceptions should technically never bubble up here.
-            using var _ = logger.BeginMessageScope(LogLevel.Critical, context);
-            logger.LogCritical(ex, "Error processing message");
+                await _pipeline(context).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                // exceptions should technically never bubble up here.
+                using var _ = logger.BeginMessageScope(LogLevel.Critical, context);
+                logger.LogCritical(ex, "Error processing message");
+            }
+            finally
+            {
+                var accessor = scope.ServiceProvider.GetRequiredService<ConsumeContextAccessor>();
+                accessor.Context = null;
+                pools.ReceiveContext.Return(context);
+            }
         }
         finally
         {
-            var accessor = scope.ServiceProvider.GetRequiredService<ConsumeContextAccessor>();
-            accessor.Context = null;
-            pools.ReceiveContext.Return(context);
+            await scope.DisposeAsync().ConfigureAwait(false);
         }
     }
 
@@ -282,7 +293,7 @@ public abstract class ReceiveEndpoint(MessagingTransport transport) : IReceiveEn
             LazyRuntime = lazyRuntime
         };
 
-        await OnStartAsync(context, cancellationToken);
+        await OnStartAsync(context, cancellationToken).ConfigureAwait(false);
 
         IsStarted = true;
     }
@@ -303,7 +314,7 @@ public abstract class ReceiveEndpoint(MessagingTransport transport) : IReceiveEn
             return;
         }
 
-        await OnStopAsync(context, cancellationToken);
+        await OnStopAsync(context, cancellationToken).ConfigureAwait(false);
 
         IsStarted = false;
     }
@@ -371,7 +382,7 @@ public abstract class ReceiveEndpoint(MessagingTransport transport) : IReceiveEn
             try
             {
                 feature.CurrentConsumer = consumer;
-                await consumer.ProcessAsync(context);
+                await consumer.ProcessAsync(context).ConfigureAwait(false);
                 feature.MessageConsumed = true;
             }
             finally

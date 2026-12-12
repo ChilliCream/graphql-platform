@@ -56,11 +56,9 @@ internal sealed class NitroSchemaValidationNotifier(
                 options.LinkUrl = $"/consolelogs/resource/{Uri.EscapeDataString(gatewayName)}";
             }
 
-            await interactionService.PromptNotificationAsync(
-                "Nitro:",
-                message,
-                options,
-                lifetime.ApplicationStopping);
+            await interactionService
+                .PromptNotificationAsync("Nitro:", message, options, lifetime.ApplicationStopping)
+                .ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (lifetime.ApplicationStopping.IsCancellationRequested)
         {

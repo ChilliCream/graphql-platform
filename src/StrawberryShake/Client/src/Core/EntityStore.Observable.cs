@@ -22,7 +22,7 @@ public partial class EntityStore
             while (!_cts.Token.IsCancellationRequested
                 || !_updates.Reader.Completion.IsCompleted)
             {
-                var update = await _updates.Reader.ReadAsync(_cts.Token);
+                var update = await _updates.Reader.ReadAsync(_cts.Token).ConfigureAwait(false);
                 _entityUpdateObservable.OnUpdated(update);
             }
         }

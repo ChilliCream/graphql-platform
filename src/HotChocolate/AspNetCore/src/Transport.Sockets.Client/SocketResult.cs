@@ -66,7 +66,9 @@ public sealed class SocketResult : IDisposable
             {
                 do
                 {
-                    message = await observer.TryReadNextAsync(cancellationToken);
+                    message = await observer
+                        .TryReadNextAsync(cancellationToken)
+                        .ConfigureAwait(false);
 
                     switch (message)
                     {

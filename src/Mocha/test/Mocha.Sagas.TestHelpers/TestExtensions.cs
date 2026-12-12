@@ -13,12 +13,12 @@ public static class TestExtensions
         var pendingDispatches = context.GetSagaFeature().PendingDispatches;
         pendingDispatches.Clear();
 
-        var handled = await saga.HandleEvent(context);
+        var handled = await saga.HandleEvent(context).ConfigureAwait(false);
 
         var bus = context.GetBus();
         foreach (var dispatch in pendingDispatches)
         {
-            await dispatch(bus, context.CancellationToken);
+            await dispatch(bus, context.CancellationToken).ConfigureAwait(false);
         }
 
         return handled;
@@ -28,6 +28,6 @@ public static class TestExtensions
     public static async Task MigrateAsync(this NpgsqlConnection connection)
     {
         // Stubbed out - MessageBusMigrator not available
-        await Task.CompletedTask;
+        await Task.CompletedTask.ConfigureAwait(false);
     }
 }

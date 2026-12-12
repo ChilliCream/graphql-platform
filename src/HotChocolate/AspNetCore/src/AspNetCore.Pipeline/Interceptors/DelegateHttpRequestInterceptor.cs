@@ -10,7 +10,10 @@ internal sealed class DelegateHttpRequestInterceptor(
         OperationRequestBuilder requestBuilder,
         CancellationToken cancellationToken)
     {
-        await handler(context, requestExecutor, requestBuilder, cancellationToken);
-        await base.OnCreateAsync(context, requestExecutor, requestBuilder, cancellationToken);
+        await handler(context, requestExecutor, requestBuilder, cancellationToken)
+            .ConfigureAwait(false);
+        await base
+            .OnCreateAsync(context, requestExecutor, requestBuilder, cancellationToken)
+            .ConfigureAwait(false);
     }
 }

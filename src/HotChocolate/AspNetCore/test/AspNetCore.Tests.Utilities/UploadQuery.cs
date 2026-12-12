@@ -7,18 +7,20 @@ public class UploadQuery
 {
     public async Task<string> SingleUpload(IFile file)
     {
-        await using var stream = file.OpenReadStream();
+        var stream = file.OpenReadStream();
+        await using var streamDisposal = stream.ConfigureAwait(false);
         using var sr = new StreamReader(stream, Encoding.UTF8);
-        return await sr.ReadToEndAsync();
+        return await sr.ReadToEndAsync().ConfigureAwait(false);
     }
 
     public async Task<FileInfoOutput> SingleInfoUpload(IFile file)
     {
-        await using var stream = file.OpenReadStream();
+        var stream = file.OpenReadStream();
+        await using var streamDisposal = stream.ConfigureAwait(false);
         using var sr = new StreamReader(stream, Encoding.UTF8);
         return new FileInfoOutput
         {
-            Content = await sr.ReadToEndAsync(),
+            Content = await sr.ReadToEndAsync().ConfigureAwait(false),
             ContentType = file.ContentType ?? string.Empty,
             Name = file.Name
         };
@@ -27,24 +29,27 @@ public class UploadQuery
     public async Task<string> ObjectUpload(
         InputWithFile input)
     {
-        await using var stream = input.File.OpenReadStream();
+        var stream = input.File.OpenReadStream();
+        await using var streamDisposal = stream.ConfigureAwait(false);
         using var sr = new StreamReader(stream, Encoding.UTF8);
-        return await sr.ReadToEndAsync();
+        return await sr.ReadToEndAsync().ConfigureAwait(false);
     }
 
     public async Task<string> ListUpload(
         InputWithFile[][] input)
     {
-        await using var stream = input[0][0].File.OpenReadStream();
+        var stream = input[0][0].File.OpenReadStream();
+        await using var streamDisposal = stream.ConfigureAwait(false);
         using var sr = new StreamReader(stream, Encoding.UTF8);
-        return await sr.ReadToEndAsync();
+        return await sr.ReadToEndAsync().ConfigureAwait(false);
     }
 
     public async Task<string> UploadWithText(IFile file, string text)
     {
-        await using var stream = file.OpenReadStream();
+        var stream = file.OpenReadStream();
+        await using var streamDisposal = stream.ConfigureAwait(false);
         using var sr = new StreamReader(stream, Encoding.UTF8);
-        await sr.ReadToEndAsync();
+        await sr.ReadToEndAsync().ConfigureAwait(false);
         return text;
     }
 
@@ -55,9 +60,10 @@ public class UploadQuery
             return null;
         }
 
-        await using var stream = file.OpenReadStream();
+        var stream = file.OpenReadStream();
+        await using var streamDisposal = stream.ConfigureAwait(false);
         using var sr = new StreamReader(stream, Encoding.UTF8);
-        return await sr.ReadToEndAsync();
+        return await sr.ReadToEndAsync().ConfigureAwait(false);
     }
 
     public async Task<string?> OptionalUpload([GraphQLType(typeof(UploadType))] Optional<IFile> file)
@@ -67,16 +73,18 @@ public class UploadQuery
             return null;
         }
 
-        await using var stream = file.Value.OpenReadStream();
+        var stream = file.Value.OpenReadStream();
+        await using var streamDisposal = stream.ConfigureAwait(false);
         using var sr = new StreamReader(stream, Encoding.UTF8);
-        return await sr.ReadToEndAsync();
+        return await sr.ReadToEndAsync().ConfigureAwait(false);
     }
 
     public async Task<string> OptionalObjectUpload(InputWithOptionalFile input)
     {
-        await using var stream = input.File.Value!.OpenReadStream();
+        var stream = input.File.Value!.OpenReadStream();
+        await using var streamDisposal = stream.ConfigureAwait(false);
         using var sr = new StreamReader(stream, Encoding.UTF8);
-        return await sr.ReadToEndAsync();
+        return await sr.ReadToEndAsync().ConfigureAwait(false);
     }
 
     public class FileInfoOutput

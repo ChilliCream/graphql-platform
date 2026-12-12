@@ -28,7 +28,7 @@ internal sealed class RoutingMiddleware(IMessageRouter router)
             }
         }
 
-        await next(context);
+        await next(context).ConfigureAwait(false);
     }
 
     public static ReceiveMiddlewareConfiguration Create()

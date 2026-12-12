@@ -26,7 +26,7 @@ internal sealed class ReceiveFaultMiddleware(
 
         try
         {
-            await next(context);
+            await next(context).ConfigureAwait(false);
         }
         catch (Exception ex) when (!context.CancellationToken.IsCancellationRequested)
         {
@@ -41,11 +41,12 @@ internal sealed class ReceiveFaultMiddleware(
             {
                 if (reply)
                 {
-                    await ReplyToSenderAsync(context, options, fault);
+                    await ReplyToSenderAsync(context, options, fault).ConfigureAwait(false);
                 }
                 else
                 {
-                    await SendToErrorEndpointAsync(context, context.Envelope, fault);
+                    await SendToErrorEndpointAsync(context, context.Envelope, fault)
+                        .ConfigureAwait(false);
                 }
 
                 if (destination is not null)
@@ -78,10 +79,12 @@ internal sealed class ReceiveFaultMiddleware(
 
         var bus = context.Services.GetRequiredService<IMessageBus>();
 
-        await bus.ReplyAsync(
-            notAcknowledged,
-            options with { MessageKind = MessageKind.Fault },
-            context.CancellationToken);
+        await bus
+            .ReplyAsync(
+                notAcknowledged,
+                options with { MessageKind = MessageKind.Fault },
+                context.CancellationToken)
+            .ConfigureAwait(false);
     }
 
     private async ValueTask SendToErrorEndpointAsync(
@@ -107,7 +110,7 @@ internal sealed class ReceiveFaultMiddleware(
             dispatchContext.Envelope = envelope;
             envelope?.Headers?.AddFault(fault);
 
-            await errorEndpoint.ExecuteAsync(dispatchContext);
+            await errorEndpoint.ExecuteAsync(dispatchContext).ConfigureAwait(false);
         }
         finally
         {

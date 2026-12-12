@@ -69,7 +69,9 @@ internal sealed class OperationExecutionMiddleware
                     return;
                 }
 
-                context.Result = await OperationPlanExecutor.SubscribeAsync(context, operationPlan, cancellationToken);
+                context.Result = await OperationPlanExecutor
+                    .SubscribeAsync(context, operationPlan, cancellationToken)
+                    .ConfigureAwait(false);
             }
             else
             {
@@ -105,7 +107,7 @@ internal sealed class OperationExecutionMiddleware
 
                     try
                     {
-                        completedResults = await Task.WhenAll(tasks);
+                        completedResults = await Task.WhenAll(tasks).ConfigureAwait(false);
                     }
                     catch
                     {
@@ -113,7 +115,7 @@ internal sealed class OperationExecutionMiddleware
                         {
                             if (task.IsCompletedSuccessfully)
                             {
-                                await task.Result.DisposeAsync();
+                                await task.Result.DisposeAsync().ConfigureAwait(false);
                             }
                         }
 
@@ -124,27 +126,31 @@ internal sealed class OperationExecutionMiddleware
                 }
                 else if (!operationPlan.IncrementalPlans.IsEmpty)
                 {
-                    context.Result = await OperationPlanExecutor.ExecuteWithDeferAsync(
-                        context,
-                        context.VariableValues[0],
-                        context.GetPolicyEvaluationResult(0),
-                        operationPlan,
-                        cancellationToken);
+                    context.Result = await OperationPlanExecutor
+                        .ExecuteWithDeferAsync(
+                            context,
+                            context.VariableValues[0],
+                            context.GetPolicyEvaluationResult(0),
+                            operationPlan,
+                            cancellationToken)
+                        .ConfigureAwait(false);
                 }
                 else
                 {
-                    context.Result = await OperationPlanExecutor.ExecuteAsync(
-                        context,
-                        context.VariableValues[0],
-                        variableIndex: -1,
-                        context.GetPolicyEvaluationResult(0),
-                        operationPlan,
-                        cancellationToken);
+                    context.Result = await OperationPlanExecutor
+                        .ExecuteAsync(
+                            context,
+                            context.VariableValues[0],
+                            variableIndex: -1,
+                            context.GetPolicyEvaluationResult(0),
+                            operationPlan,
+                            cancellationToken)
+                        .ConfigureAwait(false);
                 }
             }
         }
 
-        await next(context);
+        await next(context).ConfigureAwait(false);
     }
 
     private static bool IsIncrementalDeliveryAllowed(

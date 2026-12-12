@@ -371,7 +371,9 @@ public sealed partial class HttpSourceSchemaClient : ISourceSchemaClient
                 Timeout.InfiniteTimeSpan,
                 RentResultShapes(requests, httpRequest.Body, out rentedShapes));
 
-            await foreach (var result in documents.WithCancellation(cancellationToken))
+            await foreach (var result in documents
+                .WithCancellation(cancellationToken)
+                .ConfigureAwait(false))
             {
                 mapper.Begin(result);
 
@@ -396,7 +398,9 @@ public sealed partial class HttpSourceSchemaClient : ISourceSchemaClient
         Action<OperationPlanContext, ExecutionNode, SourceSchemaResult> onSourceSchemaResult,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        await foreach (var batchResult in results.WithCancellation(cancellationToken))
+        await foreach (var batchResult in results
+            .WithCancellation(cancellationToken)
+            .ConfigureAwait(false))
         {
             onSourceSchemaResult(context, requests.ItemRef(batchResult.RequestIndex).Node, batchResult.Result);
             yield return batchResult;
@@ -787,7 +791,9 @@ public sealed partial class HttpSourceSchemaClient : ISourceSchemaClient
     {
         if (variables.Length <= 1)
         {
-            var document = await response.ReadAsResultAsync(context.Memory, resultShape, cancellationToken);
+            var document = await response
+                .ReadAsResultAsync(context.Memory, resultShape, cancellationToken)
+                .ConfigureAwait(false);
             yield return CreateSingleResult(variables, document);
             yield break;
         }
@@ -801,7 +807,9 @@ public sealed partial class HttpSourceSchemaClient : ISourceSchemaClient
             Timeout.InfiniteTimeSpan,
             new SourceResultShapeSelector(resultShape));
 
-        await foreach (var document in documents.WithCancellation(cancellationToken))
+        await foreach (var document in documents
+            .WithCancellation(cancellationToken)
+            .ConfigureAwait(false))
         {
             if (!mapper.TryMap(document, out var result))
             {
@@ -824,7 +832,9 @@ public sealed partial class HttpSourceSchemaClient : ISourceSchemaClient
         Action<OperationPlanContext, ExecutionNode, SourceSchemaResult> onSourceSchemaResult,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        await foreach (var sourceSchemaResult in results.WithCancellation(cancellationToken))
+        await foreach (var sourceSchemaResult in results
+            .WithCancellation(cancellationToken)
+            .ConfigureAwait(false))
         {
             onSourceSchemaResult(context, node, sourceSchemaResult);
             yield return sourceSchemaResult;

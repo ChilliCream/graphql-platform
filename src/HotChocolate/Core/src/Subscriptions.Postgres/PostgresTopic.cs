@@ -25,7 +25,7 @@ internal sealed class PostgresTopic<T> : DefaultTopic<T>
     protected override async ValueTask<IAsyncDisposable> OnConnectAsync(
         CancellationToken cancellationToken)
     {
-        await _channel.EnsureInitialized(cancellationToken);
+        await _channel.EnsureInitialized(cancellationToken).ConfigureAwait(false);
 
         return _channel.Subscribe(new PostgresChannelObserver(Name, Dispatch));
     }

@@ -60,7 +60,8 @@ internal sealed class ArchiveSession : IDisposable
         if (_mode is not FusionArchiveMode.Create && _archive.GetEntry(path) is { } entry)
         {
             file = FileEntry.Read(path);
-            await ExtractFileAsync(entry, file, GetAllowedSize(kind), cancellationToken);
+            await ExtractFileAsync(entry, file, GetAllowedSize(kind), cancellationToken)
+                .ConfigureAwait(false);
             _files.Add(path, file);
             return true;
         }
@@ -93,7 +94,8 @@ internal sealed class ArchiveSession : IDisposable
         if (_mode is not FusionArchiveMode.Create && _archive.GetEntry(path) is { } entry)
         {
             file = FileEntry.Read(path);
-            await ExtractFileAsync(entry, file, GetAllowedSize(kind), cancellationToken);
+            await ExtractFileAsync(entry, file, GetAllowedSize(kind), cancellationToken)
+                .ConfigureAwait(false);
             var stream = File.OpenRead(file.TempPath);
             _files.Add(path, file);
             return stream;
@@ -190,12 +192,14 @@ internal sealed class ArchiveSession : IDisposable
             switch (file.State)
             {
                 case FileState.Created:
-                    await CreateEntryFromFileAsync(file.TempPath, file.Path, cancellationToken);
+                    await CreateEntryFromFileAsync(file.TempPath, file.Path, cancellationToken)
+                        .ConfigureAwait(false);
                     break;
 
                 case FileState.Replaced:
                     _archive.GetEntry(file.Path)?.Delete();
-                    await CreateEntryFromFileAsync(file.TempPath, file.Path, cancellationToken);
+                    await CreateEntryFromFileAsync(file.TempPath, file.Path, cancellationToken)
+                        .ConfigureAwait(false);
                     break;
 
                 case FileState.Deleted:
@@ -220,13 +224,16 @@ internal sealed class ArchiveSession : IDisposable
         // Use a fixed timestamp to ensure deterministic archive output
         entry.LastWriteTime = new DateTimeOffset(2000, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
-        await using var source = File.OpenRead(sourceFileName);
+        var source = File.OpenRead(sourceFileName);
+        await using var sourceDisposal = source.ConfigureAwait(false);
 #if NET10_0_OR_GREATER
-        await using var destination = await entry.OpenAsync(cancellationToken);
+        var destination = await entry.OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var destinationDisposal = destination.ConfigureAwait(false);
 #else
-        await using var destination = entry.Open();
+        var destination = entry.Open();
+        await using var destinationDisposal = destination.ConfigureAwait(false);
 #endif
-        await source.CopyToAsync(destination, cancellationToken);
+        await source.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task ExtractFileAsync(
@@ -240,11 +247,15 @@ internal sealed class ArchiveSession : IDisposable
 
         try
         {
-            await using var readStream = zipEntry.Open();
-            await using var writeStream = File.Open(fileEntry.TempPath, FileMode.Create, FileAccess.Write);
+            var readStream = zipEntry.Open();
+            await using var readStreamDisposal = readStream.ConfigureAwait(false);
+            var writeStream = File.Open(fileEntry.TempPath, FileMode.Create, FileAccess.Write);
+            await using var writeStreamDisposal = writeStream.ConfigureAwait(false);
 
             int read;
-            while ((read = await readStream.ReadAsync(buffer, cancellationToken)) > 0)
+            while ((read = await readStream
+                .ReadAsync(buffer, cancellationToken)
+                .ConfigureAwait(false)) > 0)
             {
                 consumed += read;
 
@@ -254,7 +265,9 @@ internal sealed class ArchiveSession : IDisposable
                         $"File is too large and exceeds the allowed size of {maxAllowedSize}.");
                 }
 
-                await writeStream.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+                await writeStream
+                    .WriteAsync(buffer.AsMemory(0, read), cancellationToken)
+                    .ConfigureAwait(false);
             }
         }
         finally

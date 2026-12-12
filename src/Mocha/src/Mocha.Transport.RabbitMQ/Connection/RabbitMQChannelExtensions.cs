@@ -16,8 +16,11 @@ internal static class RabbitMQChannelExtensions
         /// </summary>
         public async Task ProbeAsync(CancellationToken cancellationToken)
         {
-            await using var channel = await connection.CreateChannelAsync(s_probeChannelOptions, cancellationToken);
-            await channel.CloseAsync(cancellationToken);
+            var channel = await connection
+                .CreateChannelAsync(s_probeChannelOptions, cancellationToken)
+                .ConfigureAwait(false);
+            await using var channelDisposal = channel.ConfigureAwait(false);
+            await channel.CloseAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -34,14 +37,16 @@ internal static class RabbitMQChannelExtensions
             {
                 if (channel.IsOpen)
                 {
-                    await channel.CloseAsync();
+                    await channel.CloseAsync().ConfigureAwait(false);
                 }
                 else
                 {
                     // A connection with automatic recovery forgets a channel the broker closed only when the
                     // channel is closed here as well. The cancelled token keeps the client from waiting for a
                     // reply.
-                    await channel.CloseAsync(Constants.ReplySuccess, "Goodbye", abort: true, s_cancelled);
+                    await channel
+                        .CloseAsync(Constants.ReplySuccess, "Goodbye", abort: true, s_cancelled)
+                        .ConfigureAwait(false);
                 }
             }
             catch
@@ -52,7 +57,7 @@ internal static class RabbitMQChannelExtensions
             {
                 try
                 {
-                    await channel.DisposeAsync();
+                    await channel.DisposeAsync().ConfigureAwait(false);
                 }
                 catch
                 {
@@ -72,7 +77,9 @@ internal static class RabbitMQChannelExtensions
         {
             try
             {
-                await connectionManager.CloseChannelAsync(await opening);
+                await connectionManager
+                    .CloseChannelAsync(await opening.ConfigureAwait(false))
+                    .ConfigureAwait(false);
             }
             catch
             {

@@ -36,9 +36,9 @@ public sealed class ChannelProcessor<T> : IAsyncDisposable
         {
             _workers[i] = new ContinuousTask(async ct =>
             {
-                await foreach (var item in source(ct))
+                await foreach (var item in source(ct).ConfigureAwait(false))
                 {
-                    await handler(item, token);
+                    await handler(item, token).ConfigureAwait(false);
                 }
             });
         }
@@ -49,13 +49,13 @@ public sealed class ChannelProcessor<T> : IAsyncDisposable
     /// </summary>
     public async ValueTask DisposeAsync()
     {
-        await _cts.CancelAsync();
+        await _cts.CancelAsync().ConfigureAwait(false);
 
         foreach (var worker in _workers)
         {
             try
             {
-                await worker.DisposeAsync();
+                await worker.DisposeAsync().ConfigureAwait(false);
             }
             catch
             {

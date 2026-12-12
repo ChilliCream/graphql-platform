@@ -40,7 +40,7 @@ public sealed class TestOperationDocumentStorage : IOperationDocumentStorage
     {
         if (_cache.TryGetValue(documentId.Value, out var document))
         {
-            return await Task.FromResult(new OperationDocument(document));
+            return await Task.FromResult(new OperationDocument(document)).ConfigureAwait(false);
         }
 
         return null;

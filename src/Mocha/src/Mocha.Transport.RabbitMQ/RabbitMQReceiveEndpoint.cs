@@ -69,13 +69,15 @@ public sealed class RabbitMQReceiveEndpoint(RabbitMQMessagingTransport transport
         IMessagingRuntimeContext context,
         CancellationToken cancellationToken)
     {
-        _consumer = await transport.ConsumerManager.RegisterConsumerAsync(
-            Queue.Name,
-            PrepareChannelAsync,
-            ProcessMessageAsync,
-            _maxPrefetch,
-            _consumerDispatchConcurrency,
-            cancellationToken);
+        _consumer = await transport.ConsumerManager
+            .RegisterConsumerAsync(
+                Queue.Name,
+                PrepareChannelAsync,
+                ProcessMessageAsync,
+                _maxPrefetch,
+                _consumerDispatchConcurrency,
+                cancellationToken)
+            .ConfigureAwait(false);
 
         Task PrepareChannelAsync(IConnection connection, IChannel channel, CancellationToken ct)
             => new RabbitMQTopologyProvisioner(transport.Topology, connection).ProvisionQueueAsync(Queue, channel, ct);
@@ -89,14 +91,15 @@ public sealed class RabbitMQReceiveEndpoint(RabbitMQMessagingTransport transport
         try
         {
             await ExecuteAsync(
-                static (context, state) =>
-                {
-                    var feature = context.Features.GetOrSet<RabbitMQReceiveFeature>();
-                    feature.Channel = state.channel;
-                    feature.EventArgs = state.eventArgs;
-                },
-                (channel, eventArgs),
-                cancellationToken);
+                    static (context, state) =>
+                    {
+                        var feature = context.Features.GetOrSet<RabbitMQReceiveFeature>();
+                        feature.Channel = state.channel;
+                        feature.EventArgs = state.eventArgs;
+                    },
+                    (channel, eventArgs),
+                    cancellationToken)
+                .ConfigureAwait(false);
         }
         catch (Exception) when (cancellationToken.IsCancellationRequested)
         {
@@ -110,7 +113,7 @@ public sealed class RabbitMQReceiveEndpoint(RabbitMQMessagingTransport transport
     {
         if (_consumer is not null)
         {
-            await _consumer.StopAsync(cancellationToken);
+            await _consumer.StopAsync(cancellationToken).ConfigureAwait(false);
         }
 
         _consumer = null;
@@ -122,7 +125,7 @@ public sealed class RabbitMQReceiveEndpoint(RabbitMQMessagingTransport transport
             && Queue.Origin is not TopologyOrigin.Declared
             && transport.Topology.ShouldProvision(Queue))
         {
-            await transport.ConsumerManager.DeleteQueueAsync(Queue.Name);
+            await transport.ConsumerManager.DeleteQueueAsync(Queue.Name).ConfigureAwait(false);
         }
     }
 }
