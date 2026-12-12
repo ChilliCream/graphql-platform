@@ -93,12 +93,18 @@ internal sealed class RabbitMQConsumerAttachment : AsyncDefaultBasicConsumer
     public async Task SubscribeAsync(ushort maxPrefetch, CancellationToken cancellationToken)
     {
         await Channel
-            .BasicQosAsync(prefetchSize: 0, prefetchCount: maxPrefetch, global: false, cancellationToken)
-            .WaitOrAbandonAsync(cancellationToken);
+            .BasicQosAsync(
+                prefetchSize: 0,
+                prefetchCount: maxPrefetch,
+                global: false,
+                cancellationToken)
+            .WaitOrAbandonAsync(cancellationToken)
+            .ConfigureAwait(false);
 
         Tag = await Channel
             .BasicConsumeAsync(_queueName, autoAck: false, consumer: this, cancellationToken)
-            .WaitOrAbandonAsync(cancellationToken);
+            .WaitOrAbandonAsync(cancellationToken)
+            .ConfigureAwait(false);
     }
 
     /// <summary>
@@ -115,7 +121,10 @@ internal sealed class RabbitMQConsumerAttachment : AsyncDefaultBasicConsumer
             {
                 // Asks the broker to stop delivering. Running handlers can still acknowledge on the open
                 // channel. Deliveries that arrive during this call are still accepted.
-                await Channel.BasicCancelAsync(Tag, noWait: false, drainToken).WaitOrAbandonAsync(drainToken);
+                await Channel
+                    .BasicCancelAsync(Tag, noWait: false, drainToken)
+                    .WaitOrAbandonAsync(drainToken)
+                    .ConfigureAwait(false);
             }
             catch
             {
@@ -135,13 +144,13 @@ internal sealed class RabbitMQConsumerAttachment : AsyncDefaultBasicConsumer
         _isRetired = true;
 
         // The wait also covers handlers of older channels. They hold a worker until they return.
-        var running = await _dispatcher.WaitForIdleAsync(drainToken);
+        var running = await _dispatcher.WaitForIdleAsync(drainToken).ConfigureAwait(false);
         if (running > 0)
         {
             CancelHandlers();
         }
 
-        await CloseAsync();
+        await CloseAsync().ConfigureAwait(false);
         return running;
     }
 
@@ -158,7 +167,7 @@ internal sealed class RabbitMQConsumerAttachment : AsyncDefaultBasicConsumer
             try
             {
                 // The callbacks of handlers run on the thread pool, not on the caller.
-                await _handlers.CancelAsync();
+                await _handlers.CancelAsync().ConfigureAwait(false);
             }
             catch (Exception ex)
             {
@@ -214,7 +223,7 @@ internal sealed class RabbitMQConsumerAttachment : AsyncDefaultBasicConsumer
     /// <inheritdoc />
     public override async Task HandleBasicCancelAsync(string consumerTag, CancellationToken cancellationToken = default)
     {
-        await base.HandleBasicCancelAsync(consumerTag, cancellationToken);
+        await base.HandleBasicCancelAsync(consumerTag, cancellationToken).ConfigureAwait(false);
         OnLost(reason: null);
     }
 

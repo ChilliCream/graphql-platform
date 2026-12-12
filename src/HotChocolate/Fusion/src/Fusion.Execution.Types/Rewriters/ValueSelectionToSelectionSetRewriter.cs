@@ -209,7 +209,7 @@ public sealed class ValueSelectionToSelectionSetRewriter(
         string contextName,
         ISelectionNode selection)
     {
-        contexts ??= new Dictionary<string, List<ISelectionNode>>(StringComparer.Ordinal);
+        contexts ??= [with(StringComparer.Ordinal)];
 
         if (!contexts.TryGetValue(contextName, out var selections))
         {

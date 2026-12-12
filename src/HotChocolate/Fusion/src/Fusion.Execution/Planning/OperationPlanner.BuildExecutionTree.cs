@@ -2980,7 +2980,7 @@ public sealed partial class OperationPlanner
 
             if (!prefixToArgs.TryGetValue(prefix, out var args))
             {
-                args = new(StringComparer.Ordinal);
+                args = [with(StringComparer.Ordinal)];
                 prefixToArgs[prefix] = args;
             }
 
@@ -3626,7 +3626,7 @@ public sealed partial class OperationPlanner
 
                         if (rewritten is null)
                         {
-                            rewritten = new List<ISelectionNode>(selections.Count - 1);
+                            rewritten = [with(selections.Count - 1)];
                             for (var j = 0; j < i; j++)
                             {
                                 rewritten.Add(selections[j]);
@@ -3711,7 +3711,7 @@ public sealed partial class OperationPlanner
                                 continue;
                             }
 
-                            rewritten = new List<ISelectionNode>(selections.Count);
+                            rewritten = [with(selections.Count)];
                             for (var j = 0; j < i; j++)
                             {
                                 rewritten.Add(selections[j]);

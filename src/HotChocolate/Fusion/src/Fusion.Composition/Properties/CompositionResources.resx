@@ -330,6 +330,45 @@
   <data name="ListSizeDirective_SlicingArgumentsArgument_Invalid" xml:space="preserve">
     <value>The @listSize directive argument 'slicingArguments' must be of type [String].</value>
   </data>
+  <data name="LogEntryHelper_ConnectorDirectiveRedefined" xml:space="preserve">
+    <value>Schema '{0}' uses connectors and declares its own @{1} directive with a different signature. Rename the directive or remove the declaration.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectorTypeNameReserved" xml:space="preserve">
+    <value>The type name '{0}' is reserved in schema '{1}' because it uses connectors.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectorParentKeyMissing" xml:space="preserve">
+    <value>The connector on '{0}.{1}' in schema '{2}' needs a key for '{0}': require a field of '{0}' or declare a @lookup for it.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectorSchemaNameConflict" xml:space="preserve">
+    <value>The source schema '{0}' generated for the connector on '{1}.{2}' in schema '{3}' conflicts with the source schema name '{4}'.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectorSourceDuplicated" xml:space="preserve">
+    <value>The source '{0}' is declared more than once in schema '{1}'.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectorSourceUnknown" xml:space="preserve">
+    <value>The connector on '{0}' in schema '{1}' references the unknown source '{2}'.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectorRouteNotAbsolute" xml:space="preserve">
+    <value>The connector on '{0}' in schema '{1}' has no source, so its route must be an absolute http or https URL.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectorHeaderInvalid" xml:space="preserve">
+    <value>The header '{0}' on '{1}' in schema '{2}' must set exactly one of 'value' or 'from'.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectorFieldNotProvided" xml:space="preserve">
+    <value>No connector provides the field '{0}.{1}' in schema '{2}'. Add @http or @map to it, or list it in the selection of a connector that returns '{0}'.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectorSubscriptionNotSupported" xml:space="preserve">
+    <value>Schema '{0}' uses connectors and cannot define a Subscription type.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectorSelectionProvidesFieldWithArguments" xml:space="preserve">
+    <value>The selection of the connector on '{0}' in schema '{1}' provides '{2}', which declares arguments. A connector cannot provide a field with arguments.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectorOverrideFromConnectorSchema" xml:space="preserve">
+    <value>The @override on '{0}' in schema '{1}' names the connector schema '{2}'. Overriding from a connector schema is not supported.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectorDirectiveMisplaced" xml:space="preserve">
+    <value>The @{0} directive on '{1}' in schema '{2}' is not on a field of an object type. Connector directives can only be applied to fields of object types.</value>
+  </data>
   <data name="LogEntryHelper_ContextNameInvalid" xml:space="preserve">
     <value>The @context directive on type '{0}' in schema '{1}' has the invalid name '{2}'. A context name must start with a letter and contain only letters and digits.</value>
   </data>

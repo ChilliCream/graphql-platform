@@ -1,0 +1,1402 @@
+using System.Collections.Immutable;
+using HotChocolate.Features;
+using HotChocolate.Fusion.ApolloFederation;
+using HotChocolate.Fusion.Comparers;
+using HotChocolate.Fusion.Logging;
+using HotChocolate.Types.Mutable;
+
+namespace HotChocolate.Fusion.Connectors;
+
+public sealed class ConnectorSchemaSplitterTests
+{
+    [Fact]
+    public void Split_Should_CreateOneSchemaPerConnector_When_SchemaHasConnectors()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(
+            new SourceSchemaText(
+                "crm",
+                // lang=graphql
+                """
+                schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
+                    query: Query
+                }
+
+                type Query {
+                    userById(id: ID!): User
+                        @lookup
+                        @http(source: "crm", route: "/users/{$args.id}", selection: "{ id name }")
+                }
+
+                type User {
+                    id: ID!
+                    name: String
+                    orders(userId: ID! @require(field: "id")): [Order]
+                        @http(
+                            source: "crm"
+                            route: "/users/{$args.userId}/orders"
+                            selection: "items[{ id total: amount.value }]"
+                        )
+                }
+
+                type Order {
+                    id: ID!
+                    total: Float
+                }
+                """));
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        result.Value.Select(Print).MatchInlineSnapshots(
+        [
+            """
+            # crm_Query_userById_0
+
+            type Query {
+              userById(id: ID!): User
+                @lookup
+                @http(source: "crm", route: "/users/{$args.id}", selection: "{ id name }")
+            }
+
+            type User @key(fields: "id") {
+              id: ID! @shareable
+              name: String
+            }
+            """,
+            """
+            # crm_User_orders_0
+
+            type Order {
+              id: ID!
+              total: Float
+            }
+
+            type Query {
+              fusion__lookup_userById(id: ID! @is(field: "id")): User @internal @lookup
+            }
+
+            type User @key(fields: "id") {
+              id: ID! @shareable
+              orders: [Order]
+                @http(
+                  source: "crm"
+                  route: "/users/{$args.userId}/orders"
+                  selection: "items[{ id total: amount.value }]"
+                )
+            }
+            """
+        ]);
+    }
+
+    [Fact]
+    public void Split_Should_RecordKindAndOrigin_When_FieldHasRepeatedConnectors()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(
+            new SourceSchemaText(
+                "catalog",
+                // lang=graphql
+                """
+                type Query {
+                    productById(id: ID!): Product
+                        @lookup
+                        @http(route: "/products/{$args.id}", selection: "{ id name }")
+                        @http(route: "/legacy/products/{$args.id}", selection: "{ id }")
+                    version: String @map(selection: "version")
+                }
+
+                type Product {
+                    id: ID!
+                    name: String
+                }
+                """));
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        result.Value
+            .Select(s =>
+            {
+                var origin = s.Features.GetRequired<ConnectorOriginMetadata>();
+                return $"{s.Name}: {s.Features.Get<ConnectorKindMetadata>()?.Kind} "
+                    + $"{origin.SchemaName} {origin.TypeName}.{origin.FieldName} {origin.Index}";
+            })
+            .MatchInlineSnapshots(
+            [
+                "catalog_Query_productById_0: Http catalog Query.productById 0",
+                "catalog_Query_productById_1: Http catalog Query.productById 1",
+                "catalog_Query_version_0: Map catalog Query.version 0"
+            ]);
+    }
+
+    [Fact]
+    public void Split_Should_MarkFieldShareable_When_SeveralConnectorsProvideIt()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(
+            new SourceSchemaText(
+                "catalog",
+                // lang=graphql
+                """
+                type Query {
+                    productById(id: ID!): Product
+                        @lookup
+                        @http(route: "/products/{$args.id}", selection: "{ id name }")
+                        @http(route: "/legacy/products/{$args.id}", selection: "{ id }")
+                }
+
+                type Product {
+                    id: ID!
+                    name: String
+                }
+                """));
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        result.Value.Select(Print).MatchInlineSnapshots(
+        [
+            """
+            # catalog_Query_productById_0
+
+            type Product @key(fields: "id") {
+              id: ID! @shareable
+              name: String
+            }
+
+            type Query {
+              productById(id: ID!): Product
+                @lookup
+                @http(route: "/products/{$args.id}", selection: "{ id name }")
+                @shareable
+            }
+            """,
+            """
+            # catalog_Query_productById_1
+
+            type Product @key(fields: "id") {
+              id: ID! @shareable
+            }
+
+            type Query {
+              productById(id: ID!): Product
+                @lookup
+                @http(route: "/legacy/products/{$args.id}", selection: "{ id }")
+                @shareable
+            }
+            """
+        ]);
+    }
+
+    [Fact]
+    public void Split_Should_KeepSchema_When_SchemaHasNoConnectors()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(
+            new SourceSchemaText(
+                "products",
+                // lang=graphql
+                """
+                type Query {
+                    a: String
+                }
+                """));
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Assert.Same(Assert.Single(schemas), Assert.Single(result.Value));
+    }
+
+    [Fact]
+    public void Split_Should_KeyLookupByLookupArguments_When_ConnectorRequiresNothing()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(
+            new SourceSchemaText(
+                "crm",
+                // lang=graphql
+                """
+                type Query {
+                    userByEmail(address: String! @is(field: "email")): User
+                        @lookup
+                        @http(route: "/users?email={$args.address}", selection: "{ email }")
+                }
+
+                type User {
+                    email: String!
+                    avatar: String @http(route: "/avatar", selection: "url")
+                }
+                """));
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Print(result.Value.Single(s => s.Name == "crm_User_avatar_0")).MatchInlineSnapshot(
+            """
+            # crm_User_avatar_0
+
+            type Query {
+              fusion__lookup_userByEmail(email: String! @is(field: "email")): User
+                @internal
+                @lookup
+            }
+
+            type User @key(fields: "email") {
+              email: String! @shareable
+              avatar: String @http(route: "/avatar", selection: "url")
+            }
+            """);
+    }
+
+    [Fact]
+    public void Split_Should_Compose_When_ConnectorRequiresNothing()
+    {
+        // arrange
+        var sourceSchemaText = new SourceSchemaText(
+            "crm",
+            // lang=graphql
+            """
+            type Query {
+                userByEmail(address: String! @is(field: "email")): User
+                    @lookup
+                    @http(route: "https://api.example.com/users?email={$args.address}", selection: "{ email }")
+            }
+
+            type User {
+                email: String!
+                avatar: String @http(route: "https://api.example.com/avatar", selection: "url")
+            }
+            """);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
+
+        // assert
+        Assert.True(log.IsEmpty);
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public void Split_Should_Compose_When_FieldHasRepeatedConnectors()
+    {
+        // arrange
+        var sourceSchemaText = new SourceSchemaText(
+            "catalog",
+            // lang=graphql
+            """
+            type Query {
+                productById(id: ID!): Product
+                    @lookup
+                    @http(route: "https://api.example.com/products/{$args.id}", selection: "{ id name }")
+                    @http(route: "https://api.example.com/legacy/products/{$args.id}", selection: "{ id }")
+            }
+
+            type Product {
+                id: ID!
+                name: String
+            }
+            """);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
+
+        // assert
+        Assert.True(log.IsEmpty);
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public void Split_Should_Compose_When_FieldRequiresFieldOfSiblingConnector()
+    {
+        // arrange
+        var sourceSchemaText = new SourceSchemaText(
+            "crm",
+            // lang=graphql
+            """
+            schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
+                query: Query
+            }
+
+            type Query {
+                userById(id: ID!): User
+                    @lookup
+                    @http(source: "crm", route: "/users/{$args.id}", selection: "{ id name }")
+            }
+
+            type User {
+                id: ID!
+                name: String
+                orders(userId: ID! @require(field: "id")): [Order]
+                    @http(
+                        source: "crm"
+                        route: "/users/{$args.userId}/orders"
+                        selection: "items[{ id total: amount.value }]"
+                    )
+            }
+
+            type Order {
+                id: ID!
+                total: Float
+            }
+            """);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
+
+        // assert
+        Assert.True(log.IsEmpty);
+        Assert.True(result.IsSuccess);
+        result.Value.ToString().MatchInlineSnapshot(
+            """
+            schema {
+              query: Query
+            }
+
+            type Query
+              @fusion__type(schema: CRM_QUERY_USER_BY_ID_0)
+              @fusion__type(schema: CRM_USER_ORDERS_0) {
+              userById(id: ID! @fusion__inputField(schema: CRM_QUERY_USER_BY_ID_0)): User
+                @fusion__field(schema: CRM_QUERY_USER_BY_ID_0)
+            }
+
+            type Order @fusion__type(schema: CRM_USER_ORDERS_0) {
+              id: ID! @fusion__field(schema: CRM_USER_ORDERS_0)
+              total: Float @fusion__field(schema: CRM_USER_ORDERS_0)
+            }
+
+            type User
+              @fusion__type(schema: CRM_QUERY_USER_BY_ID_0)
+              @fusion__type(schema: CRM_USER_ORDERS_0)
+              @fusion__lookup(
+                schema: CRM_QUERY_USER_BY_ID_0
+                key: "id"
+                field: "userById(id: ID!): User"
+                map: ["id"]
+                path: null
+                internal: false
+              )
+              @fusion__lookup(
+                schema: CRM_USER_ORDERS_0
+                key: "id"
+                field: "fusion__lookup_userById(id: ID!): User"
+                map: ["id"]
+                path: null
+                internal: true
+              ) {
+              id: ID!
+                @fusion__field(schema: CRM_QUERY_USER_BY_ID_0)
+                @fusion__field(schema: CRM_USER_ORDERS_0)
+              name: String @fusion__field(schema: CRM_QUERY_USER_BY_ID_0)
+              orders: [Order] @fusion__field(schema: CRM_USER_ORDERS_0)
+            }
+            """);
+    }
+
+    [Fact]
+    public void Split_Should_FailSatisfiability_When_ConnectorsRequireEachOther()
+    {
+        // arrange
+        var sourceSchemaText = new SourceSchemaText(
+            "crm",
+            // lang=graphql
+            """
+            schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
+                query: Query
+            }
+
+            type Query {
+                userById(id: ID!): User
+                    @lookup
+                    @http(source: "crm", route: "/users/{$args.id}", selection: "{ id }")
+            }
+
+            type User {
+                id: ID!
+                a(b: String @require(field: "b")): String
+                    @http(source: "crm", route: "/a/{$args.b}", selection: "value")
+                b(a: String @require(field: "a")): String
+                    @http(source: "crm", route: "/b/{$args.a}", selection: "value")
+            }
+            """);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
+
+        // assert
+        Assert.True(result.IsFailure);
+        log.Select(e => $"{e.Code}: {e.Message}").MatchInlineSnapshots(
+        [
+            """
+            UNSATISFIABLE_QUERY_PATH: Unable to access the field 'User.a' on path 'CRM_QUERY_USER_BY_ID_0:Query.userById<User>'.
+              Unable to transition between schemas 'CRM_QUERY_USER_BY_ID_0' and 'CRM_USER_A_0' for access to field 'CRM_USER_A_0:User.a<String>'.
+                Unable to satisfy the requirement '{ b }' for lookup 'fusion__lookup_userByB' in schema 'CRM_USER_A_0'.
+                  Unable to satisfy the requirement 'b'.
+                    Unable to access the required field 'User.b' on path 'CRM_QUERY_USER_BY_ID_0:Query.userById<User>'.
+                      Unable to transition between schemas 'CRM_QUERY_USER_BY_ID_0' and 'CRM_USER_B_0' for access to required field 'CRM_USER_B_0:User.b<String>'.
+                        Unable to satisfy the requirement '{ a }' for lookup 'fusion__lookup_userByA' in schema 'CRM_USER_B_0'.
+                          Unable to satisfy the requirement 'a'.
+                            Unable to access the required field 'User.a' on path 'CRM_QUERY_USER_BY_ID_0:Query.userById<User>'.
+                              Unable to transition between schemas 'CRM_QUERY_USER_BY_ID_0' and 'CRM_USER_A_0' for access to required field 'CRM_USER_A_0:User.a<String>'.
+                                Unable to satisfy the requirement '{ b }' for lookup 'fusion__lookup_userByB' in schema 'CRM_USER_A_0'.
+                                  Unable to satisfy the requirement 'b'.
+                                    Unable to access the required field 'User.b' on path 'CRM_QUERY_USER_BY_ID_0:Query.userById<User>'.
+                                      Cycle detected in requirement: CRM_USER_B_0:User.b<String> -> CRM_USER_A_0:User.a<String> -> CRM_USER_B_0:User.b<String>.
+              Unable to transition between schemas 'CRM_QUERY_USER_BY_ID_0' and 'CRM_USER_B_0' for access to field 'CRM_USER_B_0:User.a<String>'.
+                Unable to satisfy the requirement '{ a }' for lookup 'fusion__lookup_userByA' in schema 'CRM_USER_B_0'.
+                  Unable to satisfy the requirement 'a'.
+                    Unable to access the required field 'User.a' on path 'CRM_QUERY_USER_BY_ID_0:Query.userById<User>'.
+                      Unable to transition between schemas 'CRM_QUERY_USER_BY_ID_0' and 'CRM_USER_A_0' for access to required field 'CRM_USER_A_0:User.a<String>'.
+                        Unable to satisfy the requirement '{ b }' for lookup 'fusion__lookup_userByB' in schema 'CRM_USER_A_0'.
+                          Unable to satisfy the requirement 'b'.
+                            Unable to access the required field 'User.b' on path 'CRM_QUERY_USER_BY_ID_0:Query.userById<User>'.
+                              Unable to transition between schemas 'CRM_QUERY_USER_BY_ID_0' and 'CRM_USER_B_0' for access to required field 'CRM_USER_B_0:User.b<String>'.
+                                Unable to satisfy the requirement '{ a }' for lookup 'fusion__lookup_userByA' in schema 'CRM_USER_B_0'.
+                                  Unable to satisfy the requirement 'a'.
+                                    Unable to access the required field 'User.a' on path 'CRM_QUERY_USER_BY_ID_0:Query.userById<User>'.
+                                      Cycle detected in requirement: CRM_USER_A_0:User.a<String> -> CRM_USER_B_0:User.b<String> -> CRM_USER_A_0:User.a<String>.
+            """,
+            """
+            UNSATISFIABLE_QUERY_PATH: Unable to access the field 'User.b' on path 'CRM_QUERY_USER_BY_ID_0:Query.userById<User>'.
+              Unable to transition between schemas 'CRM_QUERY_USER_BY_ID_0' and 'CRM_USER_A_0' for access to field 'CRM_USER_A_0:User.b<String>'.
+                Unable to satisfy the requirement '{ b }' for lookup 'fusion__lookup_userByB' in schema 'CRM_USER_A_0'.
+                  Unable to satisfy the requirement 'b'.
+                    Unable to access the required field 'User.b' on path 'CRM_QUERY_USER_BY_ID_0:Query.userById<User>'.
+                      Unable to transition between schemas 'CRM_QUERY_USER_BY_ID_0' and 'CRM_USER_B_0' for access to required field 'CRM_USER_B_0:User.b<String>'.
+                        Unable to satisfy the requirement '{ a }' for lookup 'fusion__lookup_userByA' in schema 'CRM_USER_B_0'.
+                          Unable to satisfy the requirement 'a'.
+                            Unable to access the required field 'User.a' on path 'CRM_QUERY_USER_BY_ID_0:Query.userById<User>'.
+                              Unable to transition between schemas 'CRM_QUERY_USER_BY_ID_0' and 'CRM_USER_A_0' for access to required field 'CRM_USER_A_0:User.a<String>'.
+                                Unable to satisfy the requirement '{ b }' for lookup 'fusion__lookup_userByB' in schema 'CRM_USER_A_0'.
+                                  Unable to satisfy the requirement 'b'.
+                                    Unable to access the required field 'User.b' on path 'CRM_QUERY_USER_BY_ID_0:Query.userById<User>'.
+                                      Cycle detected in requirement: CRM_USER_B_0:User.b<String> -> CRM_USER_A_0:User.a<String> -> CRM_USER_B_0:User.b<String>.
+              Unable to transition between schemas 'CRM_QUERY_USER_BY_ID_0' and 'CRM_USER_B_0' for access to field 'CRM_USER_B_0:User.b<String>'.
+                Unable to satisfy the requirement '{ a }' for lookup 'fusion__lookup_userByA' in schema 'CRM_USER_B_0'.
+                  Unable to satisfy the requirement 'a'.
+                    Unable to access the required field 'User.a' on path 'CRM_QUERY_USER_BY_ID_0:Query.userById<User>'.
+                      Unable to transition between schemas 'CRM_QUERY_USER_BY_ID_0' and 'CRM_USER_A_0' for access to required field 'CRM_USER_A_0:User.a<String>'.
+                        Unable to satisfy the requirement '{ b }' for lookup 'fusion__lookup_userByB' in schema 'CRM_USER_A_0'.
+                          Unable to satisfy the requirement 'b'.
+                            Unable to access the required field 'User.b' on path 'CRM_QUERY_USER_BY_ID_0:Query.userById<User>'.
+                              Unable to transition between schemas 'CRM_QUERY_USER_BY_ID_0' and 'CRM_USER_B_0' for access to required field 'CRM_USER_B_0:User.b<String>'.
+                                Unable to satisfy the requirement '{ a }' for lookup 'fusion__lookup_userByA' in schema 'CRM_USER_B_0'.
+                                  Unable to satisfy the requirement 'a'.
+                                    Unable to access the required field 'User.a' on path 'CRM_QUERY_USER_BY_ID_0:Query.userById<User>'.
+                                      Cycle detected in requirement: CRM_USER_A_0:User.a<String> -> CRM_USER_B_0:User.b<String> -> CRM_USER_A_0:User.a<String>.
+            """
+        ]);
+    }
+
+    [Fact]
+    public void Split_Should_Compose_When_RequirementComesFromThirdConnector()
+    {
+        // arrange
+        var sourceSchemaText = new SourceSchemaText(
+            "crm",
+            // lang=graphql
+            """
+            schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
+                query: Query
+            }
+
+            type Query {
+                userById(id: ID!): User
+                    @lookup
+                    @http(source: "crm", route: "/users/{$args.id}", selection: "{ id name }")
+            }
+
+            type User {
+                id: ID!
+                name: String
+                accountId(userId: ID! @require(field: "id")): ID
+                    @http(source: "crm", route: "/users/{$args.userId}/account", selection: "id")
+                orders(accountId: ID! @require(field: "accountId")): [Order]
+                    @http(
+                        source: "crm"
+                        route: "/accounts/{$args.accountId}/orders"
+                        selection: "items[{ id }]"
+                    )
+            }
+
+            type Order {
+                id: ID!
+            }
+            """);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
+
+        // assert
+        Assert.True(log.IsEmpty);
+        Assert.True(result.IsSuccess);
+        result.Value.ToString().MatchInlineSnapshot(
+            """
+            schema {
+              query: Query
+            }
+
+            type Query
+              @fusion__type(schema: CRM_QUERY_USER_BY_ID_0)
+              @fusion__type(schema: CRM_USER_ACCOUNT_ID_0)
+              @fusion__type(schema: CRM_USER_ORDERS_0) {
+              userById(id: ID! @fusion__inputField(schema: CRM_QUERY_USER_BY_ID_0)): User
+                @fusion__field(schema: CRM_QUERY_USER_BY_ID_0)
+            }
+
+            type Order @fusion__type(schema: CRM_USER_ORDERS_0) {
+              id: ID! @fusion__field(schema: CRM_USER_ORDERS_0)
+            }
+
+            type User
+              @fusion__type(schema: CRM_QUERY_USER_BY_ID_0)
+              @fusion__type(schema: CRM_USER_ACCOUNT_ID_0)
+              @fusion__type(schema: CRM_USER_ORDERS_0)
+              @fusion__lookup(
+                schema: CRM_QUERY_USER_BY_ID_0
+                key: "id"
+                field: "userById(id: ID!): User"
+                map: ["id"]
+                path: null
+                internal: false
+              )
+              @fusion__lookup(
+                schema: CRM_USER_ACCOUNT_ID_0
+                key: "id"
+                field: "fusion__lookup_userById(id: ID!): User"
+                map: ["id"]
+                path: null
+                internal: true
+              )
+              @fusion__lookup(
+                schema: CRM_USER_ORDERS_0
+                key: "accountId"
+                field: "fusion__lookup_userByAccountId(accountId: ID): User"
+                map: ["accountId"]
+                path: null
+                internal: true
+              ) {
+              accountId: ID
+                @fusion__field(schema: CRM_USER_ACCOUNT_ID_0)
+                @fusion__field(schema: CRM_USER_ORDERS_0)
+              id: ID!
+                @fusion__field(schema: CRM_QUERY_USER_BY_ID_0)
+                @fusion__field(schema: CRM_USER_ACCOUNT_ID_0)
+              name: String @fusion__field(schema: CRM_QUERY_USER_BY_ID_0)
+              orders: [Order] @fusion__field(schema: CRM_USER_ORDERS_0)
+            }
+            """);
+    }
+
+    [Fact]
+    public void Split_Should_Compose_When_FieldReturnsParentType()
+    {
+        // arrange
+        var sourceSchemaText = new SourceSchemaText(
+            "crm",
+            // lang=graphql
+            """
+            schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
+                query: Query
+            }
+
+            type Query {
+                userById(id: ID!): User
+                    @lookup
+                    @http(source: "crm", route: "/users/{$args.id}", selection: "{ id name }")
+            }
+
+            type User {
+                id: ID!
+                name: String
+                friends(id: ID! @require(field: "id")): [User]
+                    @http(
+                        source: "crm"
+                        route: "/users/{$args.id}/friends"
+                        selection: "items[{ id name }]"
+                    )
+            }
+            """);
+
+        // act
+        var splitResult = ConnectorSchemaSplitter.Split(
+            ParseAndPreprocess(sourceSchemaText),
+            new CompositionLog());
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
+
+        // assert
+        Assert.True(log.IsEmpty);
+        Assert.True(result.IsSuccess);
+        Print(splitResult.Value.Single(s => s.Name == "crm_User_friends_0")).MatchInlineSnapshot(
+            """
+            # crm_User_friends_0
+
+            type Query {
+              fusion__lookup_userById(id: ID! @is(field: "id")): User @internal @lookup
+            }
+
+            type User @key(fields: "id") {
+              id: ID! @shareable
+              name: String @external
+              friends: [User]
+                @http(
+                  source: "crm"
+                  route: "/users/{$args.id}/friends"
+                  selection: "items[{ id name }]"
+                )
+                @provides(fields: "name")
+            }
+            """);
+    }
+
+    [Fact]
+    public void Split_Should_Compose_When_ParentTypeIsNestedInSelection()
+    {
+        // arrange
+        var sourceSchemaText = new SourceSchemaText(
+            "crm",
+            // lang=graphql
+            """
+            schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
+                query: Query
+            }
+
+            type Query {
+                userById(id: ID!): User
+                    @lookup
+                    @http(source: "crm", route: "/users/{$args.id}", selection: "{ id name }")
+            }
+
+            type User {
+                id: ID!
+                name: String
+                orders(userId: ID! @require(field: "id")): [Order]
+                    @http(
+                        source: "crm"
+                        route: "/users/{$args.userId}/orders"
+                        selection: "items[{ id customer: { name } }]"
+                    )
+            }
+
+            type Order {
+                id: ID!
+                customer: User
+            }
+            """);
+
+        // act
+        var splitResult = ConnectorSchemaSplitter.Split(
+            ParseAndPreprocess(sourceSchemaText),
+            new CompositionLog());
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
+
+        // assert
+        Assert.True(log.IsEmpty);
+        Assert.True(result.IsSuccess);
+        Print(splitResult.Value.Single(s => s.Name == "crm_User_orders_0")).MatchInlineSnapshot(
+            """
+            # crm_User_orders_0
+
+            type Order {
+              id: ID!
+              customer: User
+            }
+
+            type Query {
+              fusion__lookup_userById(id: ID! @is(field: "id")): User @internal @lookup
+            }
+
+            type User @key(fields: "id") {
+              id: ID! @shareable
+              name: String @external
+              orders: [Order]
+                @http(
+                  source: "crm"
+                  route: "/users/{$args.userId}/orders"
+                  selection: "items[{ id customer: { name } }]"
+                )
+                @provides(fields: "customer { name }")
+            }
+            """);
+    }
+
+    [Fact]
+    public void Split_Should_Compose_When_ConnectorSitsUnderGroupingField()
+    {
+        // arrange
+        var sourceSchemaText = new SourceSchemaText(
+            "crm",
+            // lang=graphql
+            """
+            schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
+                query: Query
+                mutation: Mutation
+            }
+
+            type Query {
+                userById(id: ID!): User
+                    @lookup
+                    @http(source: "crm", route: "/users/{$args.id}", selection: "{ id name }")
+            }
+
+            type Mutation {
+                user: UserMutations @map(selection: "{}")
+            }
+
+            type UserMutations {
+                rename(id: ID!, name: String!): User
+                    @http(
+                        source: "crm"
+                        method: PATCH
+                        route: "/users/{$args.id}"
+                        body: "{ name: $args.name }"
+                        selection: "{ id name }"
+                    )
+                delete(id: ID!): Boolean
+                    @http(
+                        source: "crm"
+                        method: DELETE
+                        route: "/users/{$args.id}"
+                        selection: "deleted"
+                    )
+            }
+
+            type User {
+                id: ID!
+                name: String
+            }
+            """);
+
+        // act
+        var splitResult = ConnectorSchemaSplitter.Split(
+            ParseAndPreprocess(sourceSchemaText),
+            new CompositionLog());
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
+
+        // assert
+        Assert.True(log.IsEmpty);
+        Assert.True(result.IsSuccess);
+        splitResult.Value.Select(Print).MatchInlineSnapshots(
+        [
+            """
+            # crm_Query_userById_0
+
+            type Query {
+              userById(id: ID!): User
+                @lookup
+                @http(source: "crm", route: "/users/{$args.id}", selection: "{ id name }")
+            }
+
+            type User @key(fields: "id") {
+              id: ID! @shareable
+              name: String @shareable
+            }
+            """,
+            """
+            # crm_UserMutations_delete_0
+
+            type Mutation {
+              user: UserMutations @shareable
+            }
+
+            type UserMutations {
+              delete(id: ID!): Boolean
+                @http(
+                  source: "crm"
+                  method: DELETE
+                  route: "/users/{$args.id}"
+                  selection: "deleted"
+                )
+            }
+            """,
+            """
+            # crm_UserMutations_rename_0
+
+            type Mutation {
+              user: UserMutations @shareable
+            }
+
+            type User @key(fields: "id") {
+              id: ID! @shareable
+              name: String @shareable
+            }
+
+            type UserMutations {
+              rename(id: ID!, name: String!): User
+                @http(
+                  source: "crm"
+                  method: PATCH
+                  route: "/users/{$args.id}"
+                  body: "{ name: $args.name }"
+                  selection: "{ id name }"
+                )
+            }
+            """
+        ]);
+    }
+
+    [Fact]
+    public void Split_Should_RecordRequirement_When_RequirementBecomesKey()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(
+            new SourceSchemaText(
+                "crm",
+                // lang=graphql
+                """
+                type Query {
+                    userById(id: ID!): User
+                        @lookup
+                        @http(route: "/users/{$args.id}", selection: "{ id }")
+                }
+
+                type User {
+                    id: ID!
+                    orders(userId: ID! @require(field: "id"), first: Int): [Order]
+                        @http(route: "/users/{$args.userId}/orders", selection: "items[{ id }]")
+                }
+
+                type Order {
+                    id: ID!
+                }
+                """));
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        var requirement = Assert.Single(
+            result.Value.Single(s => s.Name == "crm_User_orders_0")
+                .Features.GetRequired<ConnectorRequirementMetadata>().Requirements);
+        Assert.Equal(new ConnectorRequirement("userId", "id"), requirement);
+    }
+
+    [Fact]
+    public void Split_Should_KeepRequire_When_RequirementReadsNonLeafField()
+    {
+        // arrange
+        var sourceSchemaText = new SourceSchemaText(
+            "crm",
+            // lang=graphql
+            """
+            type Query {
+                userById(id: ID!): User
+                    @lookup
+                    @http(route: "https://api.example.com/users/{$args.id}", selection: "{ id address: { city street } }")
+            }
+
+            type User {
+                id: ID!
+                address: Address
+                shipping(city: String @require(field: "address.city")): Float
+                    @http(route: "https://api.example.com/shipping/{$args.city}", selection: "price")
+            }
+
+            type Address {
+                city: String
+                street: String
+            }
+            """);
+
+        // act
+        var splitResult = ConnectorSchemaSplitter.Split(
+            ParseAndPreprocess(sourceSchemaText),
+            new CompositionLog());
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
+
+        // assert
+        Assert.True(log.IsEmpty);
+        Assert.True(result.IsSuccess);
+        Print(splitResult.Value.Single(s => s.Name == "crm_User_shipping_0")).MatchInlineSnapshot(
+            """
+            # crm_User_shipping_0
+
+            type Address {
+              city: String @external
+            }
+
+            type Query {
+              fusion__lookup_userById(id: ID! @is(field: "id")): User @internal @lookup
+            }
+
+            type User @key(fields: "id") {
+              id: ID! @shareable
+              address: Address @external
+              shipping(city: String @require(field: "address.city")): Float
+                @http(
+                  route: "https://api.example.com/shipping/{$args.city}"
+                  selection: "price"
+                )
+            }
+            """);
+    }
+
+    [Fact]
+    public void Split_Should_KeepRequire_When_RequirementReadsContextPath()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(
+            new SourceSchemaText(
+                "shop",
+                // lang=graphql
+                """
+                type Query {
+                    userById(id: ID!): User
+                        @lookup
+                        @http(route: "/users/{$args.id}", selection: "{ id currency }")
+                    productById(id: ID!): Product
+                        @lookup
+                        @http(route: "/products/{$args.id}", selection: "{ id }")
+                }
+
+                type User @context(name: "userContext") {
+                    id: ID!
+                    currency: String
+                }
+
+                type Product {
+                    id: ID!
+                    price(currency: String @require(field: "$userContext.currency")): Float
+                        @http(route: "/prices?currency={$args.currency}", selection: "amount")
+                }
+                """));
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Print(result.Value.Single(s => s.Name == "shop_Product_price_0")).MatchInlineSnapshot(
+            """
+            # shop_Product_price_0
+
+            type Product @key(fields: "id") {
+              id: ID! @shareable
+              price(currency: String @require(field: "$userContext.currency")): Float
+                @http(route: "/prices?currency={$args.currency}", selection: "amount")
+            }
+
+            type Query {
+              fusion__lookup_productById(id: ID! @is(field: "id")): Product
+                @internal
+                @lookup
+            }
+            """);
+    }
+
+    [Fact]
+    public void Split_Should_KeyLookupByEnumField_When_RequirementReadsEnumField()
+    {
+        // arrange
+        var sourceSchemaText = new SourceSchemaText(
+            "crm",
+            // lang=graphql
+            """
+            type Query {
+                userById(id: ID!): User
+                    @lookup
+                    @http(route: "https://api.example.com/users/{$args.id}", selection: "{ id tier }")
+            }
+
+            type User {
+                id: ID!
+                tier: Tier
+                benefits(tier: Tier @require(field: "tier")): [String]
+                    @http(route: "https://api.example.com/tiers/{$args.tier}/benefits", selection: "items")
+            }
+
+            enum Tier {
+                GOLD
+                SILVER
+            }
+            """);
+
+        // act
+        var splitResult = ConnectorSchemaSplitter.Split(
+            ParseAndPreprocess(sourceSchemaText),
+            new CompositionLog());
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
+
+        // assert
+        Assert.True(log.IsEmpty);
+        Assert.True(result.IsSuccess);
+        Print(splitResult.Value.Single(s => s.Name == "crm_User_benefits_0")).MatchInlineSnapshot(
+            """
+            # crm_User_benefits_0
+
+            type Query {
+              fusion__lookup_userByTier(tier: Tier @is(field: "tier")): User
+                @internal
+                @lookup
+            }
+
+            enum Tier {
+              GOLD
+              SILVER
+            }
+
+            type User {
+              tier: Tier @shareable
+              benefits: [String]
+                @http(
+                  route: "https://api.example.com/tiers/{$args.tier}/benefits"
+                  selection: "items"
+                )
+            }
+            """);
+    }
+
+    [Fact]
+    public void Split_Should_KeyLookupByListField_When_RequirementReadsListField()
+    {
+        // arrange
+        var sourceSchemaText = new SourceSchemaText(
+            "crm",
+            // lang=graphql
+            """
+            type Query {
+                userById(id: ID!): User
+                    @lookup
+                    @http(route: "https://api.example.com/users/{$args.id}", selection: "{ id roles }")
+            }
+
+            type User {
+                id: ID!
+                roles: [String!]
+                permissions(roles: [String!] @require(field: "roles")): [String]
+                    @http(route: "https://api.example.com/permissions?roles={$args.roles}", selection: "items")
+            }
+            """);
+
+        // act
+        var splitResult = ConnectorSchemaSplitter.Split(
+            ParseAndPreprocess(sourceSchemaText),
+            new CompositionLog());
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
+
+        // assert
+        Assert.True(log.IsEmpty);
+        Assert.True(result.IsSuccess);
+        Print(splitResult.Value.Single(s => s.Name == "crm_User_permissions_0")).MatchInlineSnapshot(
+            """
+            # crm_User_permissions_0
+
+            type Query {
+              fusion__lookup_userByRoles(roles: [String!] @is(field: "roles")): User
+                @internal
+                @lookup
+            }
+
+            type User {
+              roles: [String!] @shareable
+              permissions: [String]
+                @http(
+                  route: "https://api.example.com/permissions?roles={$args.roles}"
+                  selection: "items"
+                )
+            }
+            """);
+    }
+
+    [Fact]
+    public void Split_Should_LiftOnlyLeafRequirement_When_RequirementsAreMixed()
+    {
+        // arrange
+        var sourceSchemaText = new SourceSchemaText(
+            "crm",
+            // lang=graphql
+            """
+            type Query {
+                userById(id: ID!): User
+                    @lookup
+                    @http(route: "https://api.example.com/users/{$args.id}", selection: "{ id address: { city street } }")
+            }
+
+            type User {
+                id: ID!
+                address: Address
+                shipping(
+                    userId: ID! @require(field: "id")
+                    city: String @require(field: "address.city")
+                ): Float
+                    @http(route: "https://api.example.com/users/{$args.userId}/shipping/{$args.city}", selection: "price")
+            }
+
+            type Address {
+                city: String
+                street: String
+            }
+            """);
+
+        // act
+        var splitResult = ConnectorSchemaSplitter.Split(
+            ParseAndPreprocess(sourceSchemaText),
+            new CompositionLog());
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
+
+        // assert
+        Assert.True(log.IsEmpty);
+        Assert.True(result.IsSuccess);
+        Print(splitResult.Value.Single(s => s.Name == "crm_User_shipping_0")).MatchInlineSnapshot(
+            """
+            # crm_User_shipping_0
+
+            type Address {
+              city: String @external
+            }
+
+            type Query {
+              fusion__lookup_userById(id: ID! @is(field: "id")): User @internal @lookup
+            }
+
+            type User @key(fields: "id") {
+              id: ID! @shareable
+              address: Address @external
+              shipping(city: String @require(field: "address.city")): Float
+                @http(
+                  route: "https://api.example.com/users/{$args.userId}/shipping/{$args.city}"
+                  selection: "price"
+                )
+            }
+            """);
+    }
+
+    [Fact]
+    public void Split_Should_DropAuthoredKey_When_GeneratedSchemaDoesNotKeepKeyFields()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(
+            new SourceSchemaText(
+                "crm",
+                // lang=graphql
+                """
+                type Query {
+                    userByEmail(email: String!): User
+                        @lookup
+                        @http(route: "/users?email={$args.email}", selection: "{ email name }")
+                }
+
+                type User {
+                    email: String!
+                    name: String
+                    accountId(email: String! @require(field: "email")): ID
+                        @http(route: "/accounts?email={$args.email}", selection: "id")
+                    orders(accountId: ID! @require(field: "accountId")): [Order]
+                        @http(route: "/accounts/{$args.accountId}/orders", selection: "items[{ id }]")
+                }
+
+                type Order {
+                    id: ID!
+                }
+                """));
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        result.Value.Select(Print).MatchInlineSnapshots(
+        [
+            """
+            # crm_Query_userByEmail_0
+
+            type Query {
+              userByEmail(email: String!): User
+                @lookup
+                @http(route: "/users?email={$args.email}", selection: "{ email name }")
+            }
+
+            type User @key(fields: "email") {
+              email: String! @shareable
+              name: String
+            }
+            """,
+            """
+            # crm_User_accountId_0
+
+            type Query {
+              fusion__lookup_userByEmail(email: String! @is(field: "email")): User
+                @internal
+                @lookup
+            }
+
+            type User @key(fields: "email") {
+              email: String! @shareable
+              accountId: ID
+                @http(route: "/accounts?email={$args.email}", selection: "id")
+                @shareable
+            }
+            """,
+            """
+            # crm_User_orders_0
+
+            type Order {
+              id: ID!
+            }
+
+            type Query {
+              fusion__lookup_userByAccountId(accountId: ID @is(field: "accountId")): User
+                @internal
+                @lookup
+            }
+
+            type User {
+              accountId: ID @shareable
+              orders: [Order]
+                @http(
+                  route: "/accounts/{$args.accountId}/orders"
+                  selection: "items[{ id }]"
+                )
+            }
+            """
+        ]);
+    }
+
+    [Fact]
+    public void Split_Should_SkipConnector_When_SelectionProvidesNoField()
+    {
+        // arrange
+        var schemas = ParseAndPreprocess(
+            new SourceSchemaText(
+                "crm",
+                // lang=graphql
+                """
+                type Query {
+                    userById(id: ID!): User
+                        @lookup
+                        @http(route: "/users/{$args.id}", selection: "{ id }")
+                    users: [User] @http(route: "/users", selection: "{}")
+                }
+
+                type User {
+                    id: ID!
+                }
+                """));
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, new CompositionLog());
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Assert.Equal("crm_Query_userById_0", Assert.Single(result.Value).Name);
+    }
+
+    [Fact]
+    public void Split_Should_Fail_When_GeneratedSchemaNameIsTaken()
+    {
+        // arrange
+        var log = new CompositionLog();
+        var connectorSchema = ParseAndPreprocess(
+            new SourceSchemaText(
+                "crm",
+                // lang=graphql
+                """
+                type Query {
+                    version: String @map(selection: "version")
+                }
+                """));
+        var otherSchema = ParseAndPreprocess(
+            new SourceSchemaText(
+                "crm_Query_version_0",
+                // lang=graphql
+                """
+                type Query {
+                    a: String
+                }
+                """));
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(connectorSchema.Union(otherSchema), log);
+
+        // assert
+        Assert.True(result.IsFailure);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.ConflictingSourceSchemaName, entry.Code);
+        Assert.Equal(
+            "The source schema 'crm_Query_version_0' generated for the connector on "
+            + "'Query.version' in schema 'crm' conflicts with the source schema name "
+            + "'crm_Query_version_0'.",
+            entry.Message);
+    }
+
+    [Fact]
+    public void Split_Should_Fail_When_NoKeyForParentType()
+    {
+        // arrange
+        var sourceSchemaText = new SourceSchemaText(
+            "crm",
+            // lang=graphql
+            """
+            schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
+                query: Query
+            }
+
+            type Query {
+                users: [User]
+                    @http(source: "crm", route: "/users", selection: "items[{ id }]")
+            }
+
+            type User {
+                id: ID!
+                orders: [Order]
+                    @http(source: "crm", route: "/orders", selection: "items[{ id }]")
+            }
+
+            type Order {
+                id: ID!
+            }
+            """);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
+
+        // assert
+        Assert.True(result.IsFailure);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.ConnectorParentKeyMissing, entry.Code);
+        Assert.Equal(
+            "The connector on 'User.orders' in schema 'crm' needs a key for 'User': "
+            + "require a field of 'User' or declare a @lookup for it.",
+            entry.Message);
+    }
+
+    private static ImmutableSortedSet<MutableSchemaDefinition> ParseAndPreprocess(
+        SourceSchemaText sourceSchemaText)
+    {
+        var log = new CompositionLog();
+        var schema = new SourceSchemaParser(sourceSchemaText, log).Parse().Value;
+        var schemas = ImmutableSortedSet.Create(
+            new SchemaByNameComparer<MutableSchemaDefinition>(),
+            schema);
+
+        new SourceSchemaPreprocessor(schema, schemas, log).Preprocess();
+
+        Assert.True(log.IsEmpty);
+
+        return schemas;
+    }
+
+    private static string Print(MutableSchemaDefinition schema)
+    {
+        var types = schema.Types
+            .Where(t => !FusionBuiltIns.IsBuiltInConnectorType(t)
+                && !FusionBuiltIns.IsBuiltInSourceSchemaScalar(t.Name)
+                && t is not MutableScalarTypeDefinition { IsSpecScalar: true })
+            .OrderBy(t => t.Name, StringComparer.Ordinal)
+            .Select(t => t.ToString());
+
+        return $"# {schema.Name}\n\n{string.Join("\n\n", types)}";
+    }
+}

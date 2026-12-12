@@ -34,14 +34,16 @@ internal sealed class DatabaseHelper
 
     private static async Task CreateEntitiesTableAsync(SqliteConnection connection)
     {
-        await using var command = connection.CreateCommand();
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
         command.CommandText = EntitiesTable;
         await command.ExecuteNonQueryAsync().ConfigureAwait(false);
     }
 
     private static async Task CreateOperationsTableAsync(SqliteConnection connection)
     {
-        await using var command = connection.CreateCommand();
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
         command.CommandText = OperationsTable;
         await command.ExecuteNonQueryAsync().ConfigureAwait(false);
     }
@@ -57,7 +59,9 @@ internal sealed class DatabaseHelper
         _updateEntity.Parameters[1].Value = dto.Value;
         _updateEntity.Parameters[2].Value = dto.Type;
 
-        return await _updateEntity.ExecuteNonQueryAsync(cancellationToken) > 0;
+        return await _updateEntity
+            .ExecuteNonQueryAsync(cancellationToken)
+            .ConfigureAwait(false) > 0;
     }
 
     public async Task<bool> DeleteEntityAsync(
@@ -69,7 +73,9 @@ internal sealed class DatabaseHelper
 
         _deleteEntity.Parameters[0].Value = entityId;
 
-        return await _deleteEntity.ExecuteNonQueryAsync(cancellationToken) > 0;
+        return await _deleteEntity
+            .ExecuteNonQueryAsync(cancellationToken)
+            .ConfigureAwait(false) > 0;
     }
 
     public async IAsyncEnumerable<EntityDto> GetAllEntitiesAsync(
@@ -78,10 +84,11 @@ internal sealed class DatabaseHelper
     {
         _loadEntities.Connection = connection;
 
-        await using var reader =
-            await _loadEntities.ExecuteReaderAsync(cancellationToken);
+        var reader =
+            await _loadEntities.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        await using var readerDisposal = reader.ConfigureAwait(false);
 
-        while (await reader.ReadAsync(cancellationToken))
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
             yield return new EntityDto
             {
@@ -104,7 +111,9 @@ internal sealed class DatabaseHelper
         _updateOperation.Parameters[2].Value = dto.ResultType;
         _updateOperation.Parameters[3].Value = dto.DataInfo;
 
-        return await _updateOperation.ExecuteNonQueryAsync(cancellationToken) > 0;
+        return await _updateOperation
+            .ExecuteNonQueryAsync(cancellationToken)
+            .ConfigureAwait(false) > 0;
     }
 
     public async Task<bool> DeleteOperationAsync(
@@ -116,7 +125,9 @@ internal sealed class DatabaseHelper
 
         _deleteOperation.Parameters[0].Value = operationId;
 
-        return await _deleteOperation.ExecuteNonQueryAsync(cancellationToken) > 0;
+        return await _deleteOperation
+            .ExecuteNonQueryAsync(cancellationToken)
+            .ConfigureAwait(false) > 0;
     }
 
     public async IAsyncEnumerable<OperationDto> GetAllOperationsAsync(
@@ -125,10 +136,11 @@ internal sealed class DatabaseHelper
     {
         _loadOperations.Connection = connection;
 
-        await using var reader =
-            await _loadOperations.ExecuteReaderAsync(cancellationToken);
+        var reader =
+            await _loadOperations.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        await using var readerDisposal = reader.ConfigureAwait(false);
 
-        while (await reader.ReadAsync(cancellationToken))
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
             yield return new OperationDto
             {

@@ -61,7 +61,7 @@ public abstract class OffsetPaginationAlgorithm<TQuery, TEntity>
 
         if (requireTotalCount)
         {
-            totalCount = await CountAsync(query, cancellationToken);
+            totalCount = await CountAsync(query, cancellationToken).ConfigureAwait(false);
         }
 
         var hasNextPage = items.Count == arguments.Take + 1;

@@ -1322,7 +1322,7 @@ public class WebSocketProtocolTests(TestServerFactory serverFactory, ITestOutput
     private sealed class OperationStorage : IOperationDocumentStorage
     {
         private readonly Dictionary<string, OperationDocument> _cache =
-            new(StringComparer.Ordinal);
+            [with(StringComparer.Ordinal)];
 
         public ValueTask<IOperationDocument?> TryReadAsync(
             OperationDocumentId documentId,
