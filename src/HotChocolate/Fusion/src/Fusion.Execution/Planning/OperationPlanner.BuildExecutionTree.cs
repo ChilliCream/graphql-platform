@@ -590,7 +590,7 @@ public sealed partial class OperationPlanner
                         new VariableNode(null, new NameNode(key)),
                         description: null,
                         requirement.Type,
-                        null,
+                        requirement.DefaultValue,
                         []);
             }
 

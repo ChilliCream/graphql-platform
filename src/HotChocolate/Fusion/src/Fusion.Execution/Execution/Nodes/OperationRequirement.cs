@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using HotChocolate.Execution;
 using HotChocolate.Fusion.Language;
 using HotChocolate.Language;
+using IValueNode = HotChocolate.Language.IValueNode;
 
 namespace HotChocolate.Fusion.Execution.Nodes;
 
@@ -39,4 +40,7 @@ public record OperationRequirement(
     SelectionPath Path,
     IValueSelectionNode Map,
     ImmutableArray<RequirementContextRoot> ContextRoots,
-    string? InternalAlias = null);
+    string? InternalAlias = null)
+{
+    internal IValueNode? DefaultValue { get; init; }
+}

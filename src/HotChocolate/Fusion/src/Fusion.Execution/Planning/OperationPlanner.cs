@@ -17,6 +17,7 @@ using HotChocolate.Language;
 using HotChocolate.Language.Visitors;
 using HotChocolate.Types;
 using ArgumentNode = HotChocolate.Language.ArgumentNode;
+using IValueNode = HotChocolate.Language.IValueNode;
 using NameNode = HotChocolate.Language.NameNode;
 
 namespace HotChocolate.Fusion.Planning;
@@ -72,7 +73,7 @@ public sealed partial class OperationPlanner
         }
     }
 
-    public static Version Version { get; } = new(2, 15, 0);
+    public static Version Version { get; } = new(2, 16, 0);
 
     private static FrozenSet<string> CollectProtectedFieldNames(FusionSchemaDefinition schema)
     {
@@ -1885,7 +1886,10 @@ public sealed partial class OperationPlanner
                 workItem.Selection.Path,
                 fieldSelectionMap,
                 [],
-                requirementAliases.GetInternalAlias(fieldSelectionMap));
+                requirementAliases.GetInternalAlias(fieldSelectionMap))
+            {
+                DefaultValue = GetRequirementDefault(argument, fieldSelectionMap)
+            };
 
             requirements = requirements.Add(argumentRequirementKey, operationRequirement);
         }
@@ -1925,6 +1929,17 @@ public sealed partial class OperationPlanner
 
         possiblePlans.EnqueueBranches(next);
     }
+
+    private static IValueNode? GetRequirementDefault(RequiredArgument argument, IValueSelectionNode map)
+        => argument.DefaultValue is { } value && UsesExtendedRequirementSyntax(map) ? value : null;
+
+    private static bool UsesExtendedRequirementSyntax(IFieldSelectionMapSyntaxNode node)
+        => node.Kind is FieldSelectionMapSyntaxKind.FunctionCall
+                or FieldSelectionMapSyntaxKind.Lambda
+                or FieldSelectionMapSyntaxKind.CoalesceValueSelection
+                or FieldSelectionMapSyntaxKind.LiteralValueSelection
+            || node is PathNode { ContextName.Value: "context" }
+            || node.GetNodes().Any(UsesExtendedRequirementSyntax);
 
     private void PlanFieldWithRequirement(
         FieldRequirementWorkItem workItem,
@@ -2105,7 +2120,10 @@ public sealed partial class OperationPlanner
                     ? fieldSelectionMap
                     : RewriteContextAliases(fieldSelectionMap, contextAliases),
                 GetRequirementContextRoots(fieldSelectionMap, contextRoots),
-                requirementAliases.GetInternalAlias(fieldSelectionMap));
+                requirementAliases.GetInternalAlias(fieldSelectionMap))
+            {
+                DefaultValue = GetRequirementDefault(argument, fieldSelectionMap)
+            };
 
             requirements = requirements.Add(argumentRequirementKey, operationRequirement);
         }

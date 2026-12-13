@@ -1053,7 +1053,11 @@ internal static class CompositeSchemaBuilder
 
                 foreach (var argument in requireDirective.Field.Arguments)
                 {
-                    argumentsBuilder.Add(new RequiredArgument(argument.Name.Value, argument.Type));
+                    argumentsBuilder.Add(
+                        new RequiredArgument(argument.Name.Value, argument.Type)
+                        {
+                            DefaultValue = argument.DefaultValue
+                        });
                 }
 
                 var fieldsBuilder = ImmutableArray.CreateBuilder<IValueSelectionNode?>();
