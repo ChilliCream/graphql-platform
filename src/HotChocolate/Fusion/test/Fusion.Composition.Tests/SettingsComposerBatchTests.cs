@@ -373,6 +373,20 @@ public sealed class SettingsComposerBatchTests
     }
 
     [Fact]
+    public void Compose_Should_ThrowMissingName_When_OnlySharedPropertiesArePresent()
+    {
+        // arrange
+        var settings = Parse("""{ "extensions": {}, "environments": {} }""");
+
+        // act
+        void Act() => Compose([settings], new CompositionLog());
+
+        // assert
+        var exception = Assert.Throws<InvalidOperationException>(Act);
+        Assert.Equal("Source schema missing required 'name' property", exception.Message);
+    }
+
+    [Fact]
     public void TryResolveVariables_Should_UseSharedEnvironments_When_SettingsAreBatch()
     {
         // arrange

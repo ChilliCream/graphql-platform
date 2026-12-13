@@ -36,7 +36,7 @@ internal static class SourceSchemaSettingsReader
             return false;
         }
 
-        var schemaSettings = BatchSourceSchemaSettings.IsBatch(sourceSchemaSettings.RootElement)
+        var schemaSettings = IsBatch(sourceSchemaSettings.RootElement)
             ? ReadBatchSettings(sourceSchemaName, sourceSchemaSettings.RootElement)
             : sourceSchemaSettings.Deserialize(SettingsJsonSerializerContext.Default.SourceSchemaSettings)!;
         var options = schemaSettings.ToOptions();
@@ -49,23 +49,47 @@ internal static class SourceSchemaSettingsReader
         return true;
     }
 
-    /// <summary>
-    /// Reads the schema-level options from the top level of a batch document. The batch has no
-    /// name of its own, so the source schema name is used.
-    /// </summary>
     private static SourceSchemaSettings ReadBatchSettings(string sourceSchemaName, JsonElement batch)
     {
-        var settings = new JsonObject { [BatchSourceSchemaSettings.NamePropertyName] = sourceSchemaName };
+        var settings = new JsonObject { ["name"] = sourceSchemaName };
 
         foreach (var property in batch.EnumerateObject())
         {
-            if (BatchSourceSchemaSettings.IsSchemaLevelOption(property.Name))
+            if (IsSchemaLevelOption(property.Name))
             {
                 settings[property.Name] = JsonNode.Parse(property.Value.GetRawText());
             }
         }
 
         return settings.Deserialize(SettingsJsonSerializerContext.Default.SourceSchemaSettings)!;
+    }
+
+    internal static bool IsSchemaLevelOption(string name)
+        => name is "version" or "parser" or "preprocessor" or "satisfiability";
+
+    internal static bool IsBatch(JsonElement settings)
+    {
+        if (settings.ValueKind is not JsonValueKind.Object)
+        {
+            return false;
+        }
+
+        if (settings.TryGetProperty("name", out var name)
+            && name.ValueKind is JsonValueKind.String)
+        {
+            return false;
+        }
+
+        foreach (var property in settings.EnumerateObject())
+        {
+            if (property.Name is not ("extensions" or "environments" or "name" or "transports" or "config")
+                && !IsSchemaLevelOption(property.Name))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static JsonDocument RemoveApolloFederationSupport(JsonDocument sourceSchemaSettings)

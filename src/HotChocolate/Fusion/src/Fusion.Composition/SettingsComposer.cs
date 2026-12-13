@@ -12,7 +12,11 @@ namespace HotChocolate.Fusion;
 /// </summary>
 internal sealed partial class SettingsComposer
 {
+    private const string ExtensionsPropertyName = "extensions";
+    private const string EnvironmentsPropertyName = "environments";
+    private const string NamePropertyName = "name";
     private const string TransportsPropertyName = "transports";
+    private const string ConfigPropertyName = "config";
     private const string HttpTransportName = "http";
     private const string WebSocketsTransportName = "websockets";
     private const string UrlPropertyName = "url";
@@ -67,7 +71,7 @@ internal sealed partial class SettingsComposer
 
         foreach (var sourceSchema in sourceSchemaSettings)
         {
-            if (BatchSourceSchemaSettings.IsBatch(sourceSchema))
+            if (SourceSchemaSettingsReader.IsBatch(sourceSchema))
             {
                 ComposeBatch(
                     writer,
@@ -133,7 +137,7 @@ internal sealed partial class SettingsComposer
         // the environments and the extensions of a batch are shared by all of its entries.
         var environmentVariables = ExtractEnvironmentVariables(settings, environment);
         JsonElement? sharedExtensions = settings.TryGetProperty(
-            BatchSourceSchemaSettings.ExtensionsPropertyName,
+            ExtensionsPropertyName,
             out var extensions)
             ? extensions
             : null;
@@ -141,13 +145,13 @@ internal sealed partial class SettingsComposer
         foreach (var entry in settings.EnumerateObject())
         {
             // the schema-level options are no entries and do not reach the gateway settings.
-            if (BatchSourceSchemaSettings.IsSharedProperty(entry.Name)
-                || BatchSourceSchemaSettings.IsSchemaLevelOption(entry.Name))
+            if (entry.Name is ExtensionsPropertyName or EnvironmentsPropertyName
+                || SourceSchemaSettingsReader.IsSchemaLevelOption(entry.Name))
             {
                 continue;
             }
 
-            if (BatchSourceSchemaSettings.IsReservedName(entry.Name))
+            if (entry.Name is NamePropertyName or TransportsPropertyName or ConfigPropertyName)
             {
                 throw SettingsThrowHelper.ReservedBatchEntryName(entry.Name);
             }
@@ -159,7 +163,7 @@ internal sealed partial class SettingsComposer
 
             foreach (var property in entry.Value.EnumerateObject())
             {
-                if (BatchSourceSchemaSettings.IsSchemaLevelOption(property.Name))
+                if (SourceSchemaSettingsReader.IsSchemaLevelOption(property.Name))
                 {
                     throw SettingsThrowHelper.SchemaLevelOptionInBatchEntry(
                         property.Name,
@@ -267,7 +271,7 @@ internal sealed partial class SettingsComposer
                 continue;
             }
 
-            if (property.Name is BatchSourceSchemaSettings.ExtensionsPropertyName)
+            if (property.Name is ExtensionsPropertyName)
             {
                 hasExtensions = true;
 
@@ -298,7 +302,7 @@ internal sealed partial class SettingsComposer
         // an entry without extensions of its own receives the shared extensions.
         if (!hasExtensions && sharedExtensions is { } sharedOnly)
         {
-            writer.WritePropertyName(BatchSourceSchemaSettings.ExtensionsPropertyName);
+            writer.WritePropertyName(ExtensionsPropertyName);
             WriteJsonElementWithVariableSubstitution(writer, sharedOnly, environmentVariables);
         }
 
