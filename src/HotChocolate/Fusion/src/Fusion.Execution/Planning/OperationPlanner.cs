@@ -2174,21 +2174,23 @@ public sealed partial class OperationPlanner
                 indexBuilder,
                 refreshedExistingStep.RootSelectionSetId);
 
-            if (existingSelectionSet is not null
-                && HasArgumentConflict(selectionNode, existingSelectionSet.Selections, inlineFragments: true))
+            if (existingSelectionSet is not null)
             {
                 var siblings = new List<ScopedRequirementField>();
-                CollectRequirementFields(existingSelectionSet, siblings, default);
-                if (indexBuilder.TryGetSelectionSet(workItem.Selection.SelectionSetId, out var originalSelections))
+                CollectRequirementFields(existingSelectionSet, siblings, compositeField.DeclaringType, default);
+                var scoped = CreateScopedRequirementField(selectionNode, compositeField.DeclaringType, default);
+                if (!IsResponseKeyAvailable(siblings, scoped, scoped.ResponseName))
                 {
-                    CollectRequirementFields(originalSelections, siblings, default);
-                }
+                    if (indexBuilder.TryGetSelectionSet(workItem.Selection.SelectionSetId, out var originalSelections))
+                    {
+                        CollectRequirementFields(originalSelections, siblings, compositeField.DeclaringType, default);
+                    }
 
-                var key = new RequirementFieldSelectionKey(selectionNode);
-                selectionNode = CreateFieldWithAlias(
-                    selectionNode,
-                    requirementAliases.MintAlias(selectionNode,
-                        alias => IsResponseKeyAvailable(siblings, key, alias, default)));
+                    selectionNode = CreateFieldWithAlias(
+                        selectionNode,
+                        requirementAliases.MintAlias(selectionNode,
+                            alias => IsResponseKeyAvailable(siblings, scoped, alias)));
+                }
             }
         }
 
@@ -3106,13 +3108,13 @@ public sealed partial class OperationPlanner
         // operation.
         if (requirementAliases.AliasTypeConditions)
         {
-            MintSiblingCollisionAliases(requirements, target.SelectionSetId, index, requirementAliases);
+            MintSiblingCollisionAliases(requirements, target.SelectionSetId, index, requirementAliases, target.Type);
         }
 
         var siblings = new List<ScopedRequirementField>();
         if (index.TryGetSelectionSet(target.SelectionSetId, out var originalSelections))
         {
-            CollectRequirementFields(originalSelections, siblings, default);
+            CollectRequirementFields(originalSelections, siblings, target.Type, default);
         }
 
         var existingRequirements = FindSelectionSet(
@@ -3121,10 +3123,10 @@ public sealed partial class OperationPlanner
             target.SelectionSetId);
         if (existingRequirements is not null && !ReferenceEquals(existingRequirements, originalSelections))
         {
-            CollectRequirementFields(existingRequirements, siblings, default);
+            CollectRequirementFields(existingRequirements, siblings, target.Type, default);
         }
 
-        requirements = SeparateRequirementCollisions(requirements, siblings, requirementAliases, index);
+        requirements = SeparateRequirementCollisions(requirements, siblings, target.Type, requirementAliases, index);
 
         var fullRequirements = requirements;
 
@@ -3368,6 +3370,8 @@ public sealed partial class OperationPlanner
 
         if (existingSelectionSet is not null)
         {
+            var stepSiblings = new List<ScopedRequirementField>();
+            CollectRequirementFields(existingSelectionSet, stepSiblings, selectionSetType, default);
             List<ScopedRequirementField>? siblings = null;
             List<ISelectionNode>? selectionsToInline = null;
             List<ISelectionNode>? collidingSelections = null;
@@ -3377,25 +3381,24 @@ public sealed partial class OperationPlanner
                 var selection = resolvable.Selections[i];
 
                 if (selection is FieldNode field
-                    && HasArgumentConflict(
-                        field,
-                        existingSelectionSet.Selections,
-                        requirementAliases.AliasTypeConditions))
+                    && !IsResponseKeyAvailable(
+                        stepSiblings,
+                        CreateScopedRequirementField(field, selectionSetType, default),
+                        field.Alias?.Value ?? field.Name.Value))
                 {
                     if (siblings is null)
                     {
-                        siblings = [];
-                        CollectRequirementFields(existingSelectionSet, siblings, default);
-                        CollectRequirementFields(resolvable, siblings, default);
+                        siblings = [.. stepSiblings];
+                        CollectRequirementFields(resolvable, siblings, selectionSetType, default);
                         if (index.TryGetSelectionSet(targetSelectionSetId, out var originalSelections))
                         {
-                            CollectRequirementFields(originalSelections, siblings, default);
+                            CollectRequirementFields(originalSelections, siblings, selectionSetType, default);
                         }
                     }
 
-                    var key = new RequirementFieldSelectionKey(field);
+                    var scoped = CreateScopedRequirementField(field, selectionSetType, default);
                     var internalAlias = requirementAliases.MintAlias(field,
-                        alias => IsResponseKeyAvailable(siblings, key, alias, default));
+                        alias => IsResponseKeyAvailable(siblings, scoped, alias));
                     var aliasedField = CreateFieldWithAlias(field, internalAlias);
 
                     collidingSelections ??= [];
@@ -3554,22 +3557,23 @@ public sealed partial class OperationPlanner
         SelectionSetNode requirements,
         uint selectionSetId,
         SelectionSetIndexBuilder index,
-        RequirementAliasContext requirementAliases)
+        RequirementAliasContext requirementAliases,
+        ITypeDefinition? parentType = null)
     {
         if (index.TryGetSelectionSet(selectionSetId, out var siblingSelections))
         {
             var aliasTypeConditions = requirementAliases.AliasTypeConditions;
             var siblings = new List<ScopedRequirementField>();
-            CollectRequirementFields(siblingSelections, siblings, default);
+            CollectRequirementFields(siblingSelections, siblings, parentType, default);
 
             foreach (var selection in requirements.Selections)
             {
                 if (selection is FieldNode field
                     && HasArgumentConflict(field, siblingSelections.Selections, aliasTypeConditions))
                 {
-                    var key = new RequirementFieldSelectionKey(field);
+                    var scoped = CreateScopedRequirementField(field, parentType, default);
                     requirementAliases.MintAlias(field,
-                        alias => IsResponseKeyAvailable(siblings, key, alias, default));
+                        alias => IsResponseKeyAvailable(siblings, scoped, alias));
                 }
                 else if (aliasTypeConditions
                     && selection is InlineFragmentNode { TypeCondition: not null } fragment)
@@ -3582,10 +3586,11 @@ public sealed partial class OperationPlanner
                                 siblingSelections.Selections,
                                 inlineFragments: true))
                         {
-                            var key = new RequirementFieldSelectionKey(fragmentField);
-                            var types = NarrowRequirementTypes(default, fragment);
+                            var fragmentType = GetRequirementFragmentType(fragment, parentType);
+                            var types = NarrowRequirementTypes(default, fragment, fragmentType);
+                            var scoped = CreateScopedRequirementField(fragmentField, fragmentType, types);
                             requirementAliases.MintAlias(fragmentField,
-                                alias => IsResponseKeyAvailable(siblings, key, alias, types));
+                                alias => IsResponseKeyAvailable(siblings, scoped, alias));
                         }
                     }
                 }
@@ -3596,13 +3601,15 @@ public sealed partial class OperationPlanner
     private SelectionSetNode SeparateRequirementCollisions(
         SelectionSetNode requirements,
         List<ScopedRequirementField> siblings,
+        ITypeDefinition? parentType,
         RequirementAliasContext aliases,
         SelectionSetIndexBuilder index)
     {
-        return Rewrite(requirements, default, recordAliases: true);
+        return Rewrite(requirements, parentType, default, recordAliases: true);
 
         SelectionSetNode Rewrite(
             SelectionSetNode selectionSet,
+            ITypeDefinition? selectionType,
             ImmutableArray<FusionObjectTypeDefinition> types,
             bool recordAliases)
         {
@@ -3615,11 +3622,11 @@ public sealed partial class OperationPlanner
                 if (selection is FieldNode field)
                 {
                     var key = new RequirementFieldSelectionKey(field);
-                    var responseName = field.Alias?.Value ?? field.Name.Value;
+                    var scoped = CreateScopedRequirementField(field, selectionType, types);
                     if ((recordAliases && aliases.TryGetAlias(field, out _))
-                        || !IsResponseKeyAvailable(siblings, key, responseName, types))
+                        || !IsResponseKeyAvailable(siblings, scoped, scoped.ResponseName))
                     {
-                        bool IsAvailable(string alias) => IsResponseKeyAvailable(siblings, key, alias, types);
+                        bool IsAvailable(string alias) => IsResponseKeyAvailable(siblings, scoped, alias);
                         bool IsPresent(string alias) => siblings.Any(sibling =>
                             alias.Equals(sibling.ResponseName, StringComparison.Ordinal)
                             && key.Matches(sibling.Field)
@@ -3648,12 +3655,13 @@ public sealed partial class OperationPlanner
                                 && key.Matches(sibling.Field)
                                 && TypesOverlap(types, sibling.Types))
                             {
-                                CollectRequirementFields(siblingChildren, childSiblings, default);
+                                CollectRequirementFields(siblingChildren, childSiblings, sibling.OutputType?.NamedType(), default);
                             }
                         }
 
                         var childAliases = new RequirementAliasContext([], aliases.Registry, aliases.AliasTypeConditions);
-                        var rewrittenChildren = SeparateRequirementCollisions(children, childSiblings, childAliases, index);
+                        var rewrittenChildren = SeparateRequirementCollisions(
+                            children, childSiblings, scoped.OutputType?.NamedType(), childAliases, index);
                         aliases.Adopt(childAliases.Registry);
                         if (!ReferenceEquals(children, rewrittenChildren))
                         {
@@ -3661,13 +3669,14 @@ public sealed partial class OperationPlanner
                         }
                     }
 
-                    siblings.Add(new ScopedRequirementField(field, types));
+                    siblings.Add(scoped with { Field = field });
                     updated = field;
                 }
                 else if (selection is InlineFragmentNode fragment)
                 {
-                    var fragmentTypes = NarrowRequirementTypes(types, fragment);
-                    var children = Rewrite(fragment.SelectionSet, fragmentTypes, aliases.AliasTypeConditions);
+                    var fragmentType = GetRequirementFragmentType(fragment, selectionType);
+                    var fragmentTypes = NarrowRequirementTypes(types, fragment, fragmentType);
+                    var children = Rewrite(fragment.SelectionSet, fragmentType, fragmentTypes, aliases.AliasTypeConditions);
                     if (!ReferenceEquals(fragment.SelectionSet, children))
                     {
                         updated = fragment.WithSelectionSet(children);
@@ -3699,32 +3708,59 @@ public sealed partial class OperationPlanner
     private void CollectRequirementFields(
         SelectionSetNode selectionSet,
         List<ScopedRequirementField> fields,
+        ITypeDefinition? parentType,
         ImmutableArray<FusionObjectTypeDefinition> types)
     {
         foreach (var selection in selectionSet.Selections)
         {
             if (selection is FieldNode field)
             {
-                fields.Add(new ScopedRequirementField(field, types));
+                fields.Add(CreateScopedRequirementField(field, parentType, types));
             }
             else if (selection is InlineFragmentNode fragment)
             {
-                CollectRequirementFields(fragment.SelectionSet, fields, NarrowRequirementTypes(types, fragment));
+                var fragmentType = GetRequirementFragmentType(fragment, parentType);
+                CollectRequirementFields(
+                    fragment.SelectionSet, fields, fragmentType, NarrowRequirementTypes(types, fragment, fragmentType));
             }
         }
     }
 
+    private ScopedRequirementField CreateScopedRequirementField(
+        FieldNode field,
+        ITypeDefinition? parentType,
+        ImmutableArray<FusionObjectTypeDefinition> types)
+    {
+        IType? outputType = null;
+        if (field.Name.Value.Equals(IntrospectionFieldNames.TypeName, StringComparison.Ordinal))
+        {
+            outputType = new NonNullType(_schema.Types.GetType("String", allowInaccessibleFields: true));
+        }
+        else if (parentType is FusionComplexTypeDefinition complexType
+            && complexType.Fields.TryGetField(field.Name.Value, allowInaccessibleFields: true, out var definition))
+        {
+            outputType = definition.Type;
+        }
+
+        return new ScopedRequirementField(field, types, outputType);
+    }
+
+    private ITypeDefinition? GetRequirementFragmentType(InlineFragmentNode fragment, ITypeDefinition? parentType)
+        => fragment.TypeCondition is { } condition
+            ? _schema.Types.GetType(condition.Name.Value, allowInaccessibleFields: true)
+            : parentType;
+
     private ImmutableArray<FusionObjectTypeDefinition> NarrowRequirementTypes(
         ImmutableArray<FusionObjectTypeDefinition> types,
-        InlineFragmentNode fragment)
+        InlineFragmentNode fragment,
+        ITypeDefinition? fragmentType)
     {
-        if (fragment.TypeCondition is not { } condition)
+        if (fragment.TypeCondition is null || fragmentType is null)
         {
             return types;
         }
 
-        var type = _schema.Types.GetType(condition.Name.Value, allowInaccessibleFields: true);
-        var possibleTypes = _schema.GetPossibleTypes(type, includeInaccessible: true);
+        var possibleTypes = _schema.GetPossibleTypes(fragmentType, includeInaccessible: true);
         return types.IsDefault ? possibleTypes : [.. types.Where(possibleTypes.Contains)];
     }
 
@@ -3735,19 +3771,91 @@ public sealed partial class OperationPlanner
             && (right.IsDefault || !right.IsEmpty)
             && (left.IsDefault || right.IsDefault || left.Any(right.Contains));
 
-    private static bool IsResponseKeyAvailable(
+    private bool IsResponseKeyAvailable(
         List<ScopedRequirementField> siblings,
-        RequirementFieldSelectionKey key,
-        string responseName,
-        ImmutableArray<FusionObjectTypeDefinition> types)
-        => !siblings.Any(sibling =>
-            responseName.Equals(sibling.ResponseName, StringComparison.Ordinal)
-            && !key.Matches(sibling.Field)
-            && TypesOverlap(types, sibling.Types));
+        ScopedRequirementField field,
+        string responseName)
+    {
+        var key = new RequirementFieldSelectionKey(field.Field);
+        foreach (var sibling in siblings)
+        {
+            if (responseName.Equals(sibling.ResponseName, StringComparison.Ordinal)
+                && ((!key.Matches(sibling.Field) && TypesOverlap(field.Types, sibling.Types))
+                    || !HaveCompatibleResponseShapes(field, sibling)))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private bool HaveCompatibleResponseShapes(ScopedRequirementField left, ScopedRequirementField right)
+    {
+        if (left.OutputType is not { } leftType || right.OutputType is not { } rightType)
+        {
+            return true;
+        }
+
+        while (true)
+        {
+            if (leftType is NonNullType leftNonNull && rightType is NonNullType rightNonNull)
+            {
+                leftType = leftNonNull.InnerType();
+                rightType = rightNonNull.InnerType();
+            }
+            else if (leftType is ListType leftList && rightType is ListType rightList)
+            {
+                leftType = leftList.ElementType;
+                rightType = rightList.ElementType;
+            }
+            else if (leftType is NonNullType or ListType || rightType is NonNullType or ListType)
+            {
+                return false;
+            }
+            else
+            {
+                break;
+            }
+        }
+
+        var leftNamed = leftType.NamedType();
+        var rightNamed = rightType.NamedType();
+        if (leftNamed.Kind is TypeKind.Scalar or TypeKind.Enum || rightNamed.Kind is TypeKind.Scalar or TypeKind.Enum)
+        {
+            return leftNamed.Kind == rightNamed.Kind
+                && leftNamed.Name.Equals(rightNamed.Name, StringComparison.Ordinal);
+        }
+
+        if (left.Field.SelectionSet is not { } leftSelections || right.Field.SelectionSet is not { } rightSelections
+            || (ReferenceEquals(leftNamed, rightNamed) && ReferenceEquals(leftSelections, rightSelections)))
+        {
+            return true;
+        }
+
+        var leftFields = new List<ScopedRequirementField>();
+        var rightFields = new List<ScopedRequirementField>();
+        CollectRequirementFields(leftSelections, leftFields, leftNamed, default);
+        CollectRequirementFields(rightSelections, rightFields, rightNamed, default);
+        foreach (var leftChild in leftFields)
+        {
+            foreach (var rightChild in rightFields)
+            {
+                if (leftChild.ResponseName.Equals(rightChild.ResponseName, StringComparison.Ordinal)
+                    && !HaveCompatibleResponseShapes(leftChild, rightChild))
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
 
     private readonly record struct ScopedRequirementField(
         FieldNode Field,
-        ImmutableArray<FusionObjectTypeDefinition> Types)
+        ImmutableArray<FusionObjectTypeDefinition> Types,
+        IType? OutputType)
     {
         public string ResponseName => Field.Alias?.Value ?? Field.Name.Value;
     }

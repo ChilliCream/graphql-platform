@@ -174,18 +174,76 @@ public class RequirementProducerCollisionTests : FusionTestBase
             compareRoot: true);
     }
 
-    [Fact]
-    public void Plan_Should_SeparateVariants_When_RequirementsShareATypeCondition()
+    [Theory]
+    [InlineData(null, 0)]
+    [InlineData("id", 1)]
+    [InlineData("label", 0)]
+    [InlineData("requiredLabel", 1)]
+    [InlineData("labels", 1)]
+    [InlineData("optionalId", 1)]
+    public void Plan_Should_SeparateVariants_When_RequirementsShareATypeCondition(string? guestField, int aliasIndex)
     {
         // arrange
         const string map = "profile<AdminAccount>.name(short: true) ?? profile<AdminAccount>.name(short: false)";
+        var (schema, producerSchema) = ComposeTypedProfileSchema(map);
+
+        // act
+        var query = guestField is null
+            ? "{ user { display } }"
+            : $$"""{ user { display profile { ... on GuestAccount { fusion__requirement_name_0: {{guestField}} } } } }""";
+        var plan = PlanOperation(schema, query);
+
+        // assert
+        var alias = $"fusion__requirement_name_{aliasIndex}";
+        var guest = guestField is null ? "" : $"... on GuestAccount {{ fusion__requirement_name_0: {guestField} }} ";
+        var producerProfile = $"profile {{ __typename {guest}... on AdminAccount {{ name(short: true) }} ... on AdminAccount {{ {alias}: name(short: false) }} }}";
+        var admin = $"... on AdminAccount {{ name(short: true) @fusion__requirement {alias}: name(short: false) @fusion__requirement }}";
+        var requiredProfile = $"profile @fusion__requirement {{ __typename @fusion__requirement {admin} }}";
+        AssertProducer(plan,
+            guestField is null ? $"{{ id {producerProfile} }}" : $"{{ {producerProfile} id }}",
+            guestField is null
+                ? $"{{ display id @fusion__requirement {requiredProfile} }}"
+                : $"{{ display profile {{ __typename @fusion__requirement {guest.TrimEnd()} }} {requiredProfile} id @fusion__requirement }}",
+            producerSchema);
+        Assert.Equal(map, GetDisplayRequirement(plan).Map.ToString());
+    }
+
+    [Fact]
+    public void Plan_Should_SeparateResponseKeys_When_CompositeChildShapesDiffer()
+    {
+        // arrange
+        const string map = "profile<AdminAccount>.details.value";
+        var (schema, producerSchema) = ComposeTypedProfileSchema(map);
+
+        // act
+        var plan = PlanOperation(schema, "{ user { display profile { ... on GuestAccount { details { value } } } } }");
+
+        // assert
+        AssertProducer(plan,
+            "{ profile { __typename ... on GuestAccount { details { value } } } id fusion__requirement_profile_0: profile { __typename ... on AdminAccount { details { value } } } }",
+            "{ display profile { __typename @fusion__requirement ... on GuestAccount { details { value } } } id @fusion__requirement fusion__requirement_profile_0: profile @fusion__requirement { __typename @fusion__requirement ... on AdminAccount { details @fusion__requirement { value @fusion__requirement } } } }",
+            producerSchema);
+        Assert.Equal(map, GetDisplayRequirement(plan).Map.ToString());
+    }
+
+    private static (FusionSchemaDefinition Schema, string ProducerSchema) ComposeTypedProfileSchema(string map)
+    {
         const string producerSchema = """
             # name: a
             type Query { user: User }
             type User { id: ID! @shareable profile: Profile }
             interface Profile { id: ID! }
-            type AdminAccount implements Profile { id: ID! name(short: Boolean!): String }
-            type GuestAccount implements Profile { id: ID! }
+            type AdminAccount implements Profile { id: ID! name(short: Boolean!): String details: AdminDetails }
+            type AdminDetails { value: String }
+            type GuestAccount implements Profile {
+                id: ID!
+                label: String
+                requiredLabel: String!
+                labels: [String]
+                optionalId: ID
+                details: GuestDetails
+            }
+            type GuestDetails { value: ID }
             """;
         var schema = ComposeSchema(producerSchema, $$"""
             # name: b
@@ -196,19 +254,16 @@ public class RequirementProducerCollisionTests : FusionTestBase
                 display(value: String @require(field: "{{map}}")): String
             }
             interface Profile { id: ID! }
-            type AdminAccount implements Profile { id: ID! @external name(short: Boolean!): String @external }
+            type AdminAccount implements Profile {
+                id: ID! @external
+                name(short: Boolean!): String @external
+                details: AdminDetails @external
+            }
+            type AdminDetails { value: String @external }
             type GuestAccount implements Profile { id: ID! @external }
             """);
 
-        // act
-        var plan = PlanOperation(schema, "{ user { display } }");
-
-        // assert
-        AssertProducer(plan,
-            "{ id profile { __typename ... on AdminAccount { name(short: true) } ... on AdminAccount { fusion__requirement_name_0: name(short: false) } } }",
-            "{ display id @fusion__requirement profile @fusion__requirement { __typename @fusion__requirement ... on AdminAccount { name(short: true) @fusion__requirement fusion__requirement_name_0: name(short: false) @fusion__requirement } } }",
-            producerSchema);
-        Assert.Equal(map, GetDisplayRequirement(plan).Map.ToString());
+        return (schema, producerSchema);
     }
 
     private static void AssertProducer(
