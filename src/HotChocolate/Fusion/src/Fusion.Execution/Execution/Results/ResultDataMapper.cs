@@ -28,6 +28,11 @@ internal static class ResultDataMapper
         ReadOnlySpan<ContextRootElement> contextRoots,
         JsonWriter writer)
     {
+        if (ReferenceEquals(requirement.ReadBindings, OperationRequirement.UnresolvedReadBindings))
+        {
+            return false;
+        }
+
         var (valueSelection, type) = (requirement.Map, requirement.Type);
         if (!contextRoots.IsEmpty && !Applies(valueSelection, schema, contextRoots))
         {
@@ -465,6 +470,11 @@ internal static class ResultDataMapper
 
             result = root.Element;
             reads = root.ReadBindings;
+            if (ReferenceEquals(reads, OperationRequirement.UnresolvedReadBindings))
+            {
+                return default;
+            }
+
             internalAlias = null;
         }
 

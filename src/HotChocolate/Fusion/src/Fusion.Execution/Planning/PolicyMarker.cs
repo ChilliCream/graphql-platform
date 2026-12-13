@@ -416,23 +416,48 @@ internal sealed class PolicyMarker
 
     private List<Selection>? ResolveRequirementSelections(OperationRequirement requirement)
     {
-        var contexts = ResolveContexts(requirement.Path);
-
-        if (contexts is null)
-        {
-            return null;
-        }
-
-        if (requirement.ReadBindings is not { } map)
-        {
-            return null;
-        }
-
         var selections = new List<Selection>();
+        if (!CollectAtRoot(requirement.ReadBindings, requirement.Path, []))
+        {
+            return null;
+        }
 
-        return CollectRequirementSelections(map, contexts, selections)
-            ? selections
-            : null;
+        for (var i = 0; i < requirement.ContextRoots.Length; i++)
+        {
+            var root = requirement.ContextRoots[i];
+            if (requirement.ContextReadBindings.IsDefaultOrEmpty
+                || !CollectAtRoot(requirement.ContextReadBindings[i], root.Path, root.TypeNames))
+            {
+                return null;
+            }
+        }
+
+        return selections;
+
+        bool CollectAtRoot(SelectionSetNode? reads, SelectionPath path, ImmutableArray<string> typeNames)
+        {
+            if (reads is null || ReferenceEquals(reads, OperationRequirement.UnresolvedReadBindings))
+            {
+                return false;
+            }
+
+            if (reads.Selections.Count == 0)
+            {
+                return true;
+            }
+
+            if (ResolveContexts(path) is not { } contexts)
+            {
+                return false;
+            }
+
+            if (!typeNames.IsDefaultOrEmpty)
+            {
+                contexts.RemoveAll(context => !typeNames.Contains(context.Type.Name));
+            }
+
+            return CollectRequirementSelections(reads, contexts, selections);
+        }
     }
 
     private bool CollectRequirementSelections(

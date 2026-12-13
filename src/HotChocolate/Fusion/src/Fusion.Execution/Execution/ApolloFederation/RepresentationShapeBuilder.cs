@@ -246,6 +246,12 @@ internal static class RepresentationShapeBuilder
                     + "to more than one argument.");
             }
 
+            var requirement = requiredData[index];
+            if (ReferenceEquals(requirement.ReadBindings, OperationRequirement.UnresolvedReadBindings))
+            {
+                throw new InvalidOperationException($"The representation requirement '{requirement.Key}' has unresolved reads.");
+            }
+
             matched[index] = true;
             var level = root;
 
@@ -256,12 +262,12 @@ internal static class RepresentationShapeBuilder
 
             AddValueSelection(
                 level,
-                requiredData[index].Map,
+                requirement.Map,
                 index,
                 [],
-                requiredData[index].Type,
-                requiredData[index].InternalAlias,
-                requiredData[index].ReadBindings);
+                requirement.Type,
+                requirement.InternalAlias,
+                requirement.ReadBindings);
         }
 
         for (var i = 0; i < requiredData.Length; i++)

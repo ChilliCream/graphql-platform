@@ -70,11 +70,13 @@ public sealed class RequirementBindingContextTests : FusionTestBase
         }
     }
 
-    [Fact]
-    public void Plan_Should_PreserveCoalesceBindings_When_ContextParentsDiffer()
+    [Theory]
+    [InlineData("shipping")]
+    [InlineData("billing")]
+    public void Plan_Should_PreserveCoalesceBindings_When_ContextReadsCollide(string secondParent)
     {
         // arrange
-        var schema = CreateSchema(Billing + " ?? " + Shipping);
+        var schema = CreateSchema(Billing + " ?? " + Shipping.Replace("shipping", secondParent, StringComparison.Ordinal));
         var plan = PlanOperation(schema, CollisionQuery);
 
         // act
@@ -83,9 +85,12 @@ public sealed class RequirementBindingContextTests : FusionTestBase
 
         // assert
         fresh.Map.MatchInlineSnapshot("$userContext.billing.fusion__requirement_currency_0.isoCode"
-            + " ?? $userContext.shipping.fusion__requirement_currency_1.isoCode");
-        fresh.Bindings.MatchInlineSnapshot("{ billing { fusion__requirement_currency_0: currency(region: \"US\") { isoCode } }"
-            + " shipping { fusion__requirement_currency_1: currency(region: \"CA\") { isoCode } } }");
+            + $" ?? $userContext.{secondParent}.fusion__requirement_currency_1.isoCode");
+        const string us = "fusion__requirement_currency_0: currency(region: \"US\") { isoCode }";
+        const string ca = "fusion__requirement_currency_1: currency(region: \"CA\") { isoCode }";
+        fresh.Bindings.MatchInlineSnapshot(secondParent == "billing"
+            ? $"{{ billing {{ {us} {ca} }} }}"
+            : $"{{ billing {{ {us} }} shipping {{ {ca} }} }}");
         Assert.Equal(fresh, parsed);
 
         static (string Map, string Bindings) Inspect(OperationPlan value)
@@ -96,7 +101,85 @@ public sealed class RequirementBindingContextTests : FusionTestBase
         }
     }
 
-    private static FusionSchemaDefinition CreateSchema(string map)
+    [Fact]
+    public void Plan_Should_ProjectBothCurrencies_When_ContextParentsShareAFieldName()
+    {
+        // arrange
+        var schema = CreateSchema($"{{ billing: {Billing} shipping: {Shipping} }}", "Currencies!");
+        var plan = PlanOperation(schema, CollisionQuery);
+
+        // act
+        var fresh = Project(plan);
+        var parsed = Project(RoundTrip(schema, plan));
+
+        // assert
+        fresh.MatchInlineSnapshot("""{"billing":"USD","shipping":"CAD"}""");
+        Assert.Equal(fresh, parsed);
+
+        string Project(OperationPlan value)
+        {
+            var producer = value.RootNodes.OfType<OperationExecutionNode>().Single();
+            var consumer = value.AllNodes.OfType<OperationExecutionNode>().Single(node => node != producer);
+            var requirements = consumer.GetRequirementsArray();
+            var requirement = requirements.Single(r => !r.ContextRoots.IsDefaultOrEmpty);
+            using var resultArena = new MemoryArena();
+            using var sourceArena = new MemoryArena();
+            using var store = new FetchResultStore();
+            store.Initialize(resultArena, schema, DefaultErrorHandler.Default, value.Operation,
+                ErrorHandlingMode.Propagate, includeFlags: default, deferFlags: default, pathSegmentLocalPoolCapacity: 16);
+            var payload = """
+                {"data":{"me":{"billing":{"currency":{"isoCode":"EUR"},"fusion__requirement_currency_0":{"isoCode":"USD"}},
+                "shipping":{"currency":{"isoCode":"EUR"},"fusion__requirement_currency_1":{"isoCode":"CAD"}},"transactions":[{"id":"t1"}]}}}
+                """u8.ToArray();
+            var document = SourceResultDocument.Parse(sourceArena, payload, payload.Length);
+            Assert.True(store.AddPartialResults(SelectionPath.Root,
+                [new SourceSchemaResult(CompactPath.Root, document)], producer.ResultSelectionSet, containsErrors: false));
+            var values = store.CreateVariableValueSets(consumer.Target, [], requirements.AsSpan()).Single();
+            using var variables = JsonDocument.Parse(values.Values.AsSequence());
+            return JsonSerializer.Serialize(variables.RootElement.GetProperty(requirement.Key));
+        }
+    }
+
+    [Theory]
+    [InlineData("{ me { id display transactions { amount } } }", new string[0])]
+    [InlineData("{ me { id display } other: me { transactions { amount } } }", new[] { "me" })]
+    public void Plan_Should_OnlyGateExclusiveReads_When_ContextAlsoRequiresTheField(string query, string[] gated)
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: a
+            type Query { me: User transactionById(id: ID!): Transaction @lookup @internal }
+            type User @context(name: "userContext") { id: ID! @shareable currency: String! transactions: [Transaction!]! }
+            type Transaction { id: ID! amount(currency: String! @require(field: "$userContext.currency")): Int! }
+            """,
+            """
+            # name: b
+            directive @authenticated on FIELD_DEFINITION | OBJECT | INTERFACE | ENUM | SCALAR
+            type Query { userById(id: ID!): User @lookup @internal }
+            type User { id: ID! @shareable display(currency: String! @require(field: "currency")): String @authenticated }
+            """);
+        var plan = PlanOperation(schema, query);
+
+        // act
+        var fresh = Inspect(plan);
+        var parsed = Inspect(RoundTrip(schema, plan));
+
+        // assert
+        Assert.Equal(gated, fresh);
+        Assert.Equal(fresh, parsed);
+
+        static string[] Inspect(OperationPlan value)
+            => value.RootNodes.OfType<OperationExecutionNode>()
+                .SelectMany(producer => Utf8GraphQLParser.Parse(producer.Operation.Value.Span).Definitions
+                    .OfType<OperationDefinitionNode>().Single().SelectionSet.Selections.OfType<FieldNode>())
+                .Where(root => root.SelectionSet?.Selections.OfType<FieldNode>()
+                    .Any(field => field.Name.Value == "currency" && field.Directives.Any(d => d.Name.Value == "skip")) == true)
+                .Select(root => root.Alias?.Value ?? root.Name.Value)
+                .ToArray();
+    }
+
+    private static FusionSchemaDefinition CreateSchema(string map, string type = "String!")
         => ComposeSchema($$"""
             type Query { me: User transactionById(id: ID!): Transaction @lookup @internal }
             type User @context(name: "userContext") {
@@ -108,8 +191,9 @@ public sealed class RequirementBindingContextTests : FusionTestBase
             type Currency { isoCode: String! }
             type Transaction @key(fields: "id") {
                 id: ID!
-                amount(currency: String! @require(field: {{new StringValueNode(map)}})): Int!
+                amount(currency: {{type}} @require(field: {{new StringValueNode(map)}})): Int!
             }
+            input Currencies { billing: String! shipping: String! }
             input RouterContext @routerContext { currency: String @fromEnvironmentVariable(name: "CURRENCY") }
             """);
 

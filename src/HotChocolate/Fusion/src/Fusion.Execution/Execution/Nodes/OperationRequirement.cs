@@ -44,10 +44,13 @@ public record OperationRequirement(
     ImmutableArray<RequirementContextRoot> ContextRoots,
     string? InternalAlias = null)
 {
+    internal static SelectionSetNode UnresolvedReadBindings { get; } = new([]);
+
     internal IValueNode? DefaultValue { get; init; }
 
     // The dependency tree retains field names, arguments and type conditions; aliases are
-    // the response keys from the compiled operation, not part of the authored map.
+    // the response keys from the compiled operation. Null denotes legacy absence;
+    // UnresolvedReadBindings denotes a failed binding attempt.
     internal SelectionSetNode? ReadBindings { get; init; }
 
     internal IValueSelectionNode? AuthoredContextMap { get; init; }
@@ -70,12 +73,13 @@ public record OperationRequirement(
 
             contextBindings.Add(contextReads.TryGetValue(root.Name, out var selectionSet)
                 ? BindReads(selectionSet, contextParents, expectedKey: null, responsePath: AuthoredContextMap is null)
+                    ?? UnresolvedReadBindings
                 : null);
         }
 
         return this with
         {
-            ReadBindings = BindReads(reads, parents, InternalAlias, responsePath: false),
+            ReadBindings = BindReads(reads, parents, InternalAlias, responsePath: false) ?? UnresolvedReadBindings,
             ContextReadBindings = contextBindings.MoveToImmutable()
         };
     }
@@ -185,7 +189,13 @@ public record OperationRequirement(
     {
         for (var i = 0; i < reads.Count; i++)
         {
-            if (reads[i] is not FieldNode { SelectionSet: { } children } field)
+            var children = reads[i] switch
+            {
+                FieldNode composite => composite.SelectionSet,
+                InlineFragmentNode fragment => fragment.SelectionSet,
+                _ => null
+            };
+            if (children is null)
             {
                 continue;
             }
@@ -193,9 +203,7 @@ public record OperationRequirement(
             List<ISelectionNode>? combined = null;
             for (var j = i + 1; j < reads.Count; j++)
             {
-                if (reads[j] is FieldNode { SelectionSet: { } otherChildren } other
-                    && field.Name.Value == other.Name.Value && field.Alias?.Value == other.Alias?.Value
-                    && HaveSameArguments(field.Arguments, other.Arguments))
+                if (GetCompatibleReadChildren(reads[i], reads[j]) is { } otherChildren)
                 {
                     combined ??= [.. children.Selections];
                     combined.AddRange(otherChildren.Selections);
@@ -205,12 +213,27 @@ public record OperationRequirement(
 
             if (combined is not null)
             {
-                reads[i] = field.WithSelectionSet(new SelectionSetNode(MergeReadScopes(combined)));
+                var merged = new SelectionSetNode(MergeReadScopes(combined));
+                reads[i] = reads[i] is FieldNode field
+                    ? field.WithSelectionSet(merged)
+                    : ((InlineFragmentNode)reads[i]).WithSelectionSet(merged);
             }
         }
 
         return reads;
     }
+
+    private static SelectionSetNode? GetCompatibleReadChildren(ISelectionNode left, ISelectionNode right)
+        => (left, right) switch
+        {
+            (FieldNode field, FieldNode other)
+                when field.Name.Value == other.Name.Value && field.Alias?.Value == other.Alias?.Value
+                    && HaveSameArguments(field.Arguments, other.Arguments) => other.SelectionSet,
+            (InlineFragmentNode fragment, InlineFragmentNode other)
+                when fragment.TypeCondition?.Name.Value == other.TypeCondition?.Name.Value
+                    && fragment.Directives.SequenceEqual(other.Directives, SyntaxComparer.BySyntax) => other.SelectionSet,
+            _ => null
+        };
 
     internal static bool HaveSameArguments(IReadOnlyList<HotChocolate.Language.ArgumentNode> left, IReadOnlyList<HotChocolate.Language.ArgumentNode> right)
         => left.Count == right.Count && left.All(argument => right.Contains(argument, SyntaxComparer.BySyntax));
