@@ -28,7 +28,7 @@ public class BatchingTests
         // assert
         Assert.True(await recorder.WaitAsync(s_timeout), "Batch handler was not invoked within timeout");
 
-        var batch = Assert.IsAssignableFrom<IMessageBatch<OrderCreated>>(Assert.Single(recorder.Batches));
+        var batch = Assert.IsType<IMessageBatch<OrderCreated>>(Assert.Single(recorder.Batches), exactMatch: false);
         var order = Assert.Single(batch);
         Assert.Equal(BatchCompletionMode.Size, batch.CompletionMode);
         Assert.Equal("1", order.OrderId);
@@ -58,7 +58,7 @@ public class BatchingTests
         // assert - batch should arrive via timeout with 1 message
         Assert.True(await recorder.WaitAsync(s_timeout), "Batch handler was not invoked via timeout");
 
-        var batch = Assert.IsAssignableFrom<IMessageBatch<OrderCreated>>(Assert.Single(recorder.Batches));
+        var batch = Assert.IsType<IMessageBatch<OrderCreated>>(Assert.Single(recorder.Batches), exactMatch: false);
         Assert.Equal(BatchCompletionMode.Time, batch.CompletionMode);
         Assert.Equal("timeout-1", batch[0].OrderId);
     }
@@ -98,7 +98,7 @@ public class BatchingTests
         // assert - single batch containing all 5 messages
         Assert.True(await recorder.WaitAsync(s_timeout), "Batch handler was not invoked within timeout");
 
-        var batch = Assert.IsAssignableFrom<IMessageBatch<OrderCreated>>(Assert.Single(recorder.Batches));
+        var batch = Assert.IsType<IMessageBatch<OrderCreated>>(Assert.Single(recorder.Batches), exactMatch: false);
         Assert.Equal(messageCount, batch.Count);
         Assert.Equal(BatchCompletionMode.Size, batch.CompletionMode);
     }

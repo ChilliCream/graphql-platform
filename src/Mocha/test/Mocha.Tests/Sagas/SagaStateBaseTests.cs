@@ -41,7 +41,7 @@ public class SagaStateBaseTests
 
         // assert
         Assert.NotNull(state.Metadata);
-        Assert.IsAssignableFrom<IHeaders>(state.Metadata);
+        Assert.IsType<IHeaders>(state.Metadata, exactMatch: false);
     }
 
     [Fact]
