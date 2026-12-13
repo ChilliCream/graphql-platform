@@ -68,8 +68,6 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
             expandedNodes = expandedNodesElement.GetInt32();
         }
 
-        var nodes = ParseNodes(rootElement.GetProperty("nodes"), operation);
-
         var deliveryGroups = ImmutableArray<DeliveryGroup>.Empty;
         var incrementalPlans = ImmutableArray<IncrementalPlan>.Empty;
         var deliveryGroupMap = new Dictionary<int, DeliveryGroup>();
@@ -81,9 +79,10 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
 
         if (rootElement.TryGetProperty("incrementalPlans", out var incrementalPlansElement))
         {
-            incrementalPlans = ParseIncrementalPlans(incrementalPlansElement, deliveryGroupMap);
+            incrementalPlans = ParseIncrementalPlans(incrementalPlansElement, deliveryGroupMap, operation);
         }
 
+        var nodes = ParseNodes(rootElement.GetProperty("nodes"), operation);
         var policies = PolicyPlan.Empty;
 
         if (rootElement.TryGetProperty("policies", out var policiesElement))
@@ -366,29 +365,29 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
 
     private ImmutableArray<IncrementalPlan> ParseIncrementalPlans(
         JsonElement incrementalPlansElement,
-        Dictionary<int, DeliveryGroup> deliveryGroupMap)
+        Dictionary<int, DeliveryGroup> deliveryGroupMap,
+        Operation rootOperation)
     {
         var builder = ImmutableArray.CreateBuilder<IncrementalPlan>();
 
-        foreach (var incrementalPlanElement in incrementalPlansElement.EnumerateArray())
+        var operations = incrementalPlansElement.EnumerateArray()
+            .Select(element => (Element: element, Operation: ParseOperation(element.GetProperty("operation"))))
+            .ToArray();
+        var operationsByGroupId = new Dictionary<int, Operation>();
+
+        foreach (var (element, operation) in operations)
         {
-            var deliveryGroupIdsElement = incrementalPlanElement.GetProperty("deliveryGroupIds");
-            var incrementalPlanDeliveryGroupsBuilder = ImmutableArray.CreateBuilder<DeliveryGroup>();
-
-            foreach (var idElement in deliveryGroupIdsElement.EnumerateArray())
+            foreach (var id in element.GetProperty("deliveryGroupIds").EnumerateArray())
             {
-                incrementalPlanDeliveryGroupsBuilder.Add(deliveryGroupMap[idElement.GetInt32()]);
+                operationsByGroupId.TryAdd(id.GetInt32(), operation);
             }
+        }
 
-            var incrementalPlanOperation = ParseOperation(incrementalPlanElement.GetProperty("operation"));
-
-            var incrementalPlanNodes = incrementalPlanElement.TryGetProperty("nodes", out var incrementalPlanNodesElement)
-                ? ParseNodes(incrementalPlanNodesElement, incrementalPlanOperation)
-                : [];
-
-            var rootIncrementalPlanNodes = incrementalPlanNodes
-                .Where(n => n.Dependencies.Length == 0 && n.OptionalDependencies.Length == 0)
-                .ToImmutableArray();
+        foreach (var (incrementalPlanElement, incrementalPlanOperation) in operations)
+        {
+            var deliveryGroups = incrementalPlanElement.GetProperty("deliveryGroupIds").EnumerateArray()
+                .Select(id => deliveryGroupMap[id.GetInt32()]).ToImmutableArray();
+            var enclosing = ResolveEnclosingOperation(deliveryGroups, operationsByGroupId) ?? rootOperation;
 
             var incrementalPlanRequirements = ImmutableArray<OperationRequirement>.Empty;
 
@@ -414,17 +413,24 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
                         SelectionPath.Parse(requirementPath),
                         FieldSelectionMapParser.Parse(selectionMap),
                         ParseContextRoots(requirementElement),
-                        internalAlias));
+                        internalAlias).Bind(enclosing));
                 }
 
                 incrementalPlanRequirements = requirementsBuilder.ToImmutable();
             }
 
+            var incrementalPlanNodes = incrementalPlanElement.TryGetProperty("nodes", out var incrementalPlanNodesElement)
+                ? ParseNodes(incrementalPlanNodesElement, incrementalPlanOperation, incrementalPlanRequirements)
+                : [];
+            var rootIncrementalPlanNodes = incrementalPlanNodes
+                .Where(n => n.Dependencies.Length == 0 && n.OptionalDependencies.Length == 0)
+                .ToImmutableArray();
+
             var incrementalPlan = new IncrementalPlan(
                 incrementalPlanOperation,
                 rootIncrementalPlanNodes,
                 incrementalPlanNodes,
-                incrementalPlanDeliveryGroupsBuilder.ToImmutable(),
+                deliveryGroups,
                 incrementalPlanRequirements)
             {
                 ParentNodeId = incrementalPlanElement.GetProperty("parentNodeId").GetInt32()
@@ -434,6 +440,24 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
         }
 
         return builder.ToImmutable();
+    }
+
+    private static Operation? ResolveEnclosingOperation(
+        ImmutableArray<DeliveryGroup> groups,
+        Dictionary<int, Operation> operationsByGroupId)
+    {
+        foreach (var group in groups)
+        {
+            for (var parent = group.Parent; parent is not null; parent = parent.Parent)
+            {
+                if (operationsByGroupId.TryGetValue(parent.Id, out var operation))
+                {
+                    return operation;
+                }
+            }
+        }
+
+        return null;
     }
 
     private Operation ParseOperation(JsonElement operationElement)
@@ -461,7 +485,10 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
         return _operationCompiler.Compile(id, hash, shortHash, operationDefinition);
     }
 
-    private ImmutableArray<ExecutionNode> ParseNodes(JsonElement nodesElement, Operation operation)
+    private ImmutableArray<ExecutionNode> ParseNodes(
+        JsonElement nodesElement,
+        Operation operation,
+        ImmutableArray<OperationRequirement> imports = default)
     {
         // Phase 1: Read every JSON node element into a lightweight intermediate
         // object. We do not create real execution nodes yet because we first need
@@ -470,7 +497,24 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
 
         foreach (var nodeElement in nodesElement.EnumerateArray())
         {
-            parsedNodes.Add(ParseNodeInfo(nodeElement, operation));
+            var parsed = ParseNodeInfo(nodeElement, operation);
+            if (parsed is ParsedOperationNodeInfo operationNode)
+            {
+                for (var i = 0; i < operationNode.Requirements.Length; i++)
+                {
+                    var requirement = operationNode.Requirements[i];
+                    var bound = imports.IsDefaultOrEmpty ? null : imports.FirstOrDefault(r => r.Key == requirement.Key);
+                    operationNode.Requirements[i] = bound is null
+                        ? requirement.Bind(operation)
+                        : requirement with
+                        {
+                            ReadBindings = bound.ReadBindings,
+                            ContextReadBindings = bound.ContextReadBindings
+                        };
+                }
+            }
+
+            parsedNodes.Add(parsed);
         }
 
         // Phase 2: Separate operations that share a batching group identifier

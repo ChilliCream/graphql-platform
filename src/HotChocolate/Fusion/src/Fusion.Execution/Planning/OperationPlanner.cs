@@ -73,7 +73,7 @@ public sealed partial class OperationPlanner
         }
     }
 
-    public static Version Version { get; } = new(2, 18, 0);
+    public static Version Version { get; } = new(2, 19, 0);
 
     private static FrozenSet<string> CollectProtectedFieldNames(FusionSchemaDefinition schema)
     {
@@ -434,6 +434,7 @@ public sealed partial class OperationPlanner
                     shortHash,
                     deferRoutingStates,
                     deferContextGraph,
+                    operation,
                     policyContext,
                     cancellationToken);
             }
@@ -2122,7 +2123,8 @@ public sealed partial class OperationPlanner
                 GetRequirementContextRoots(fieldSelectionMap, contextRoots),
                 requirementAliases.GetInternalAlias(fieldSelectionMap))
             {
-                DefaultValue = GetRequirementDefault(argument, fieldSelectionMap)
+                DefaultValue = GetRequirementDefault(argument, fieldSelectionMap),
+                AuthoredContextMap = contextRoots is null ? null : fieldSelectionMap
             };
 
             requirements = requirements.Add(argumentRequirementKey, operationRequirement);

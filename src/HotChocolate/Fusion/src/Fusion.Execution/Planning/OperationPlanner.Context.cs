@@ -385,21 +385,25 @@ public sealed partial class OperationPlanner
         T node,
         Dictionary<string, ImmutableArray<RequirementFieldAlias>> contextAliases)
         where T : IFieldSelectionMapSyntaxNode
-        => (T)RewriteContextAliasNode(node, contextAliases);
+        => RewriteContextAliases(node, path => RewriteContextPath(path, contextAliases));
+
+    private static T RewriteContextAliases<T>(T node, Func<PathNode, PathNode> rewritePath)
+        where T : IFieldSelectionMapSyntaxNode
+        => (T)RewriteContextAliasNode(node, rewritePath);
 
     private static IFieldSelectionMapSyntaxNode RewriteContextAliasNode(
         IFieldSelectionMapSyntaxNode node,
-        Dictionary<string, ImmutableArray<RequirementFieldAlias>> contextAliases)
+        Func<PathNode, PathNode> rewritePath)
     {
         switch (node)
         {
             case PathNode path:
-                return RewriteContextPath(path, contextAliases);
+                return rewritePath(path);
 
             case PathObjectValueSelectionNode pathObject:
             {
-                var path = RewriteContextPath(pathObject.Path, contextAliases);
-                var value = RewriteContextAliases(pathObject.ObjectValueSelection, contextAliases);
+                var path = rewritePath(pathObject.Path);
+                var value = RewriteContextAliases(pathObject.ObjectValueSelection, rewritePath);
 
                 return ReferenceEquals(path, pathObject.Path)
                     && ReferenceEquals(value, pathObject.ObjectValueSelection)
@@ -412,8 +416,8 @@ public sealed partial class OperationPlanner
 
             case PathListValueSelectionNode pathList:
             {
-                var path = RewriteContextPath(pathList.Path, contextAliases);
-                var value = RewriteContextAliases(pathList.ListValueSelection, contextAliases);
+                var path = rewritePath(pathList.Path);
+                var value = RewriteContextAliases(pathList.ListValueSelection, rewritePath);
 
                 return ReferenceEquals(path, pathList.Path)
                     && ReferenceEquals(value, pathList.ListValueSelection)
@@ -425,7 +429,7 @@ public sealed partial class OperationPlanner
             }
 
             case ListValueSelectionNode list:
-                var element = RewriteContextAliases(list.ElementSelection, contextAliases);
+                var element = RewriteContextAliases(list.ElementSelection, rewritePath);
 
                 return ReferenceEquals(element, list.ElementSelection)
                     ? list
@@ -437,7 +441,7 @@ public sealed partial class OperationPlanner
 
                 for (var i = 0; i < choice.Branches.Length; i++)
                 {
-                    var branch = RewriteContextAliases(choice.Branches[i], contextAliases);
+                    var branch = RewriteContextAliases(choice.Branches[i], rewritePath);
 
                     if (branches is null && !ReferenceEquals(branch, choice.Branches[i]))
                     {
@@ -464,7 +468,7 @@ public sealed partial class OperationPlanner
 
                     if (field.ValueSelection is { } valueSelection)
                     {
-                        var value = RewriteContextAliases(valueSelection, contextAliases);
+                        var value = RewriteContextAliases(valueSelection, rewritePath);
 
                         if (!ReferenceEquals(value, valueSelection))
                         {
@@ -491,14 +495,14 @@ public sealed partial class OperationPlanner
             }
 
             case CoalesceValueSelectionNode coalesce:
-                return RewriteContextAliases(coalesce.Branches, contextAliases) is { } coalesceBranches
+                return RewriteContextAliases(coalesce.Branches, rewritePath) is { } coalesceBranches
                     ? new CoalesceValueSelectionNode(coalesce.Location, coalesceBranches)
                     : coalesce;
 
             case FunctionCallNode call:
             {
-                var receiver = RewriteContextAliases(call.Receiver, contextAliases);
-                var arguments = RewriteContextAliases(call.Arguments, contextAliases);
+                var receiver = RewriteContextAliases(call.Receiver, rewritePath);
+                var arguments = RewriteContextAliases(call.Arguments, rewritePath);
 
                 return ReferenceEquals(receiver, call.Receiver) && arguments is null
                     ? call
@@ -507,7 +511,7 @@ public sealed partial class OperationPlanner
 
             case FunctionCallPathNode path:
             {
-                var receiver = RewriteContextAliases(path.Receiver, contextAliases);
+                var receiver = RewriteContextAliases(path.Receiver, rewritePath);
                 return ReferenceEquals(receiver, path.Receiver)
                     ? path
                     : new FunctionCallPathNode(path.Location, receiver, path.PathSegment);
@@ -515,8 +519,8 @@ public sealed partial class OperationPlanner
 
             case FunctionCallObjectValueSelectionNode obj:
             {
-                var receiver = RewriteContextAliases(obj.Receiver, contextAliases);
-                var selection = RewriteContextAliases(obj.ObjectValueSelection, contextAliases);
+                var receiver = RewriteContextAliases(obj.Receiver, rewritePath);
+                var selection = RewriteContextAliases(obj.ObjectValueSelection, rewritePath);
                 return ReferenceEquals(receiver, obj.Receiver) && ReferenceEquals(selection, obj.ObjectValueSelection)
                     ? obj
                     : new FunctionCallObjectValueSelectionNode(obj.Location, receiver, selection);
@@ -524,32 +528,32 @@ public sealed partial class OperationPlanner
 
             case FunctionCallListValueSelectionNode list:
             {
-                var receiver = RewriteContextAliases(list.Receiver, contextAliases);
-                var selection = RewriteContextAliases(list.ListValueSelection, contextAliases);
+                var receiver = RewriteContextAliases(list.Receiver, rewritePath);
+                var selection = RewriteContextAliases(list.ListValueSelection, rewritePath);
                 return ReferenceEquals(receiver, list.Receiver) && ReferenceEquals(selection, list.ListValueSelection)
                     ? list
                     : new FunctionCallListValueSelectionNode(list.Location, receiver, selection);
             }
 
             case LambdaNode lambda:
-                var body = RewriteContextAliases(lambda.Body, contextAliases);
+                var body = RewriteContextAliases(lambda.Body, rewritePath);
                 return ReferenceEquals(body, lambda.Body)
                     ? lambda
                     : new LambdaNode(lambda.Location, lambda.Parameter, body);
 
             case FunctionArgumentListNode list:
-                return RewriteContextAliases(list.Items, contextAliases) is { } items
+                return RewriteContextAliases(list.Items, rewritePath) is { } items
                     ? new FunctionArgumentListNode(list.Location, items)
                     : list;
 
             case FunctionArgumentObjectNode obj:
-                return RewriteContextAliases(obj.Fields, contextAliases) is { } argumentFields
+                return RewriteContextAliases(obj.Fields, rewritePath) is { } argumentFields
                     ? new FunctionArgumentObjectNode(obj.Location, argumentFields)
                     : obj;
 
             case FunctionArgumentObjectFieldNode field:
             {
-                var value = RewriteContextAliases(field.Value, contextAliases);
+                var value = RewriteContextAliases(field.Value, rewritePath);
                 return ReferenceEquals(value, field.Value)
                     ? field
                     : new FunctionArgumentObjectFieldNode(field.Location, field.Name, value);
@@ -562,14 +566,14 @@ public sealed partial class OperationPlanner
 
     private static ImmutableArray<T>? RewriteContextAliases<T>(
         ImmutableArray<T> nodes,
-        Dictionary<string, ImmutableArray<RequirementFieldAlias>> contextAliases)
+        Func<PathNode, PathNode> rewritePath)
         where T : IFieldSelectionMapSyntaxNode
     {
         ImmutableArray<T>.Builder? rewritten = null;
 
         for (var i = 0; i < nodes.Length; i++)
         {
-            var node = RewriteContextAliases(nodes[i], contextAliases);
+            var node = RewriteContextAliases(nodes[i], rewritePath);
 
             if (rewritten is null && !ReferenceEquals(node, nodes[i]))
             {
@@ -581,6 +585,83 @@ public sealed partial class OperationPlanner
         }
 
         return rewritten?.MoveToImmutable();
+    }
+
+    private static OperationRequirement BindRequirement(OperationRequirement requirement, Operation operation)
+    {
+        var bound = requirement.Bind(operation);
+        if (requirement.AuthoredContextMap is null)
+        {
+            return bound;
+        }
+
+        return bound with { Map = RewriteContextAliases(requirement.Map, RewritePath) };
+
+        PathNode RewritePath(PathNode path)
+        {
+            if (path.ContextName is not { } name || !ValueSelectionToSelectionSetRewriter.IsParentContext(name.Value))
+            {
+                return path;
+            }
+
+            var parents = new List<Fusion.Execution.Nodes.SelectionSet>();
+            foreach (var root in requirement.ContextRoots)
+            {
+                if (root.Name != name.Value)
+                {
+                    continue;
+                }
+
+                var candidates = OperationRequirement.ResolveReadParents(operation, root.Path);
+                if (!root.TypeNames.IsEmpty)
+                {
+                    candidates.RemoveAll(candidate => !root.TypeNames.Contains(candidate.Type.Name));
+                }
+
+                parents.AddRange(candidates);
+            }
+
+            parents = OperationRequirement.NarrowReadParents(parents, path.TypeName?.Value);
+            return RewriteSegments(path.PathSegment, parents, isRoot: true) is { } segments
+                ? new PathNode(path.Location, path.ContextName, segments, path.TypeName)
+                : path;
+        }
+
+        static PathSegmentNode? RewriteSegments(
+            PathSegmentNode segment, List<Fusion.Execution.Nodes.SelectionSet> parents, bool isRoot)
+        {
+            var read = new FieldNode(new HotChocolate.Language.NameNode(segment.FieldName.Value), null, [],
+                FieldSelectionMapValueNodeConverter.Convert(segment.Arguments), null);
+            var matches = new List<Selection>();
+            foreach (var parent in parents)
+            {
+                if (OperationRequirement.MatchRead(parent, read, expectedKey: null, responsePath: isRoot) is not { } match)
+                {
+                    return null;
+                }
+
+                matches.Add(match);
+            }
+
+            if (matches.Count == 0 || matches.Any(match => match.ResponseName != matches[0].ResponseName))
+            {
+                return null;
+            }
+
+            var tail = segment.PathSegment is { } child
+                ? RewriteSegments(child, OperationRequirement.GetReadChildren(matches, segment.TypeName?.Value), isRoot: false)
+                : null;
+            if (segment.PathSegment is not null && tail is null)
+            {
+                return null;
+            }
+
+            var key = matches[0].ResponseName;
+            var aliased = key != segment.FieldName.Value;
+            return new PathSegmentNode(segment.Location,
+                aliased ? new FusionNameNode(key) : segment.FieldName,
+                aliased ? [] : segment.Arguments, segment.TypeName, tail);
+        }
     }
 
     private static PathNode RewriteContextPath(

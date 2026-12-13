@@ -2605,11 +2605,9 @@ AddErrors_Next:
                 if (!TryGetRequirementAnchor(result, requirementAnchorSegments, out var anchor)
                     || !ResultDataMapper.TryMap(
                         anchor,
-                        requirement.Map,
-                        requirement.Type,
+                        requirement,
                         _schema,
                         contextRoots,
-                        requirement.InternalAlias,
                         _jsonWriter))
                 {
                     failed = true;
@@ -2702,7 +2700,7 @@ AddErrors_Next:
 
             if (!contextRoots.IsDefaultOrEmpty)
             {
-                resolvers[i] = new ContextRootResolver(contextRoots, targetDepth);
+                resolvers[i] = new ContextRootResolver(contextRoots, requiredData[i].ContextReadBindings, targetDepth);
             }
         }
 
@@ -2833,14 +2831,13 @@ AddErrors_Next:
         var additionalPaths = new AdditionalPathAccumulator(elements.Length);
         var nextIndex = 0;
         var isNonNullRequirement = requirement.Type.Kind is SyntaxKind.NonNullType;
-        var lookupName = requirement.InternalAlias ?? fieldName;
         var lookupMemo = default(PropertyLookupMemo);
 
         for (var i = 0; i < elements.Length; i++)
         {
             var result = elements[i];
 
-            if (!result.TryGetProperty(lookupName, ref lookupMemo, out var value))
+            if (!result.TryGetProperty(fieldName, ref lookupMemo, out var value))
             {
                 continue;
             }
@@ -2905,7 +2902,6 @@ AddErrors_Next:
         VariableValues[]? variableValueSets = null;
         var additionalPaths = new AdditionalPathAccumulator(elements.Length);
         var nextIndex = 0;
-        var requirementType = requirement.Type;
 
         foreach (var result in elements)
         {
@@ -2918,11 +2914,9 @@ AddErrors_Next:
 
             if (!ResultDataMapper.TryMap(
                 result,
-                requirement.Map,
-                requirementType,
+                requirement,
                 _schema,
                 [],
-                requirement.InternalAlias,
                 _jsonWriter))
             {
                 _variableWriter.ResetTo(startPosition);
@@ -2983,14 +2977,12 @@ AddErrors_Next:
         VariableValues[]? variableValueSets = null;
         var additionalPaths = new AdditionalPathAccumulator(elements.Length);
         var nextIndex = 0;
-        var lookupName1 = requirement1.InternalAlias ?? fieldName1;
-        var lookupName2 = requirement2.InternalAlias ?? fieldName2;
         var lookupMemo1 = default(PropertyLookupMemo);
         var lookupMemo2 = default(PropertyLookupMemo);
 
         foreach (var result in elements)
         {
-            if (!result.TryGetProperty(lookupName1, ref lookupMemo1, out var value1)
+            if (!result.TryGetProperty(fieldName1, ref lookupMemo1, out var value1)
                 || value1.ValueKind is JsonValueKind.Undefined
                 || (value1.ValueKind is JsonValueKind.Null
                     && requirement1.Type.Kind == SyntaxKind.NonNullType))
@@ -2998,7 +2990,7 @@ AddErrors_Next:
                 continue;
             }
 
-            if (!result.TryGetProperty(lookupName2, ref lookupMemo2, out var value2)
+            if (!result.TryGetProperty(fieldName2, ref lookupMemo2, out var value2)
                 || value2.ValueKind is JsonValueKind.Undefined
                 || (value2.ValueKind is JsonValueKind.Null
                     && requirement2.Type.Kind == SyntaxKind.NonNullType))
@@ -3050,8 +3042,6 @@ AddErrors_Next:
         VariableValues[]? variableValueSets = null;
         var additionalPaths = new AdditionalPathAccumulator(elements.Length);
         var nextIndex = 0;
-        var requirementType1 = requirement1.Type;
-        var requirementType2 = requirement2.Type;
 
         foreach (var result in elements)
         {
@@ -3065,11 +3055,9 @@ AddErrors_Next:
 
             if (!ResultDataMapper.TryMap(
                 result,
-                requirement1.Map,
-                requirementType1,
+                requirement1,
                 _schema,
                 [],
-                requirement1.InternalAlias,
                 _jsonWriter))
             {
                 _variableWriter.ResetTo(startPosition);
@@ -3080,11 +3068,9 @@ AddErrors_Next:
 
             if (!ResultDataMapper.TryMap(
                 result,
-                requirement2.Map,
-                requirementType2,
+                requirement2,
                 _schema,
                 [],
-                requirement2.InternalAlias,
                 _jsonWriter))
             {
                 _variableWriter.ResetTo(startPosition);
@@ -3152,16 +3138,13 @@ AddErrors_Next:
         VariableValues[]? variableValueSets = null;
         var additionalPaths = new AdditionalPathAccumulator(elements.Length);
         var nextIndex = 0;
-        var lookupName1 = requirement1.InternalAlias ?? fieldName1;
-        var lookupName2 = requirement2.InternalAlias ?? fieldName2;
-        var lookupName3 = requirement3.InternalAlias ?? fieldName3;
         var lookupMemo1 = default(PropertyLookupMemo);
         var lookupMemo2 = default(PropertyLookupMemo);
         var lookupMemo3 = default(PropertyLookupMemo);
 
         foreach (var result in elements)
         {
-            if (!result.TryGetProperty(lookupName1, ref lookupMemo1, out var value1)
+            if (!result.TryGetProperty(fieldName1, ref lookupMemo1, out var value1)
                 || value1.ValueKind is JsonValueKind.Undefined
                 || (value1.ValueKind is JsonValueKind.Null
                     && requirement1.Type.Kind == SyntaxKind.NonNullType))
@@ -3169,7 +3152,7 @@ AddErrors_Next:
                 continue;
             }
 
-            if (!result.TryGetProperty(lookupName2, ref lookupMemo2, out var value2)
+            if (!result.TryGetProperty(fieldName2, ref lookupMemo2, out var value2)
                 || value2.ValueKind is JsonValueKind.Undefined
                 || (value2.ValueKind is JsonValueKind.Null
                     && requirement2.Type.Kind == SyntaxKind.NonNullType))
@@ -3177,7 +3160,7 @@ AddErrors_Next:
                 continue;
             }
 
-            if (!result.TryGetProperty(lookupName3, ref lookupMemo3, out var value3)
+            if (!result.TryGetProperty(fieldName3, ref lookupMemo3, out var value3)
                 || value3.ValueKind is JsonValueKind.Undefined
                 || (value3.ValueKind is JsonValueKind.Null
                     && requirement3.Type.Kind == SyntaxKind.NonNullType))
@@ -3233,9 +3216,6 @@ AddErrors_Next:
         VariableValues[]? variableValueSets = null;
         var additionalPaths = new AdditionalPathAccumulator(elements.Length);
         var nextIndex = 0;
-        var requirementType1 = requirement1.Type;
-        var requirementType2 = requirement2.Type;
-        var requirementType3 = requirement3.Type;
 
         foreach (var result in elements)
         {
@@ -3249,11 +3229,9 @@ AddErrors_Next:
 
             if (!ResultDataMapper.TryMap(
                 result,
-                requirement1.Map,
-                requirementType1,
+                requirement1,
                 _schema,
                 [],
-                requirement1.InternalAlias,
                 _jsonWriter))
             {
                 _variableWriter.ResetTo(startPosition);
@@ -3264,11 +3242,9 @@ AddErrors_Next:
 
             if (!ResultDataMapper.TryMap(
                 result,
-                requirement2.Map,
-                requirementType2,
+                requirement2,
                 _schema,
                 [],
-                requirement2.InternalAlias,
                 _jsonWriter))
             {
                 _variableWriter.ResetTo(startPosition);
@@ -3279,11 +3255,9 @@ AddErrors_Next:
 
             if (!ResultDataMapper.TryMap(
                 result,
-                requirement3.Map,
-                requirementType3,
+                requirement3,
                 _schema,
                 [],
-                requirement3.InternalAlias,
                 _jsonWriter))
             {
                 _variableWriter.ResetTo(startPosition);
@@ -3431,6 +3405,18 @@ AddErrors_Next:
                 } pathSegment
             })
         {
+            if (requirement.ReadBindings is { } reads)
+            {
+                if (reads.Selections is not [FieldNode read])
+                {
+                    fieldName = null;
+                    return false;
+                }
+
+                fieldName = read.Alias?.Value ?? read.Name.Value;
+                return true;
+            }
+
             fieldName = requirement.InternalAlias ?? pathSegment.FieldName.Value;
             return true;
         }
@@ -4517,12 +4503,17 @@ AddErrors_Next:
         private readonly ContextRootCandidates[] _contexts;
         private readonly ContextRootElement[] _resolved;
 
-        public ContextRootResolver(ImmutableArray<RequirementContextRoot> contextRoots, int targetDepth)
+        public ContextRootResolver(
+            ImmutableArray<RequirementContextRoot> contextRoots,
+            ImmutableArray<SelectionSetNode?> readBindings,
+            int targetDepth)
         {
             var contexts = new List<ContextRootCandidates>();
 
-            foreach (var contextRoot in contextRoots)
+            for (var i = 0; i < contextRoots.Length; i++)
             {
+                var contextRoot = contextRoots[i];
+
                 // A context root is an ancestor of the target or the target itself.
                 var levelsUp = targetDepth - CountFieldSegments(contextRoot.Path);
 
@@ -4531,7 +4522,8 @@ AddErrors_Next:
                     continue;
                 }
 
-                var candidate = new ContextRootCandidate(levelsUp, contextRoot.TypeNames);
+                var candidate = new ContextRootCandidate(levelsUp, contextRoot.TypeNames,
+                    readBindings.IsDefaultOrEmpty ? null : readBindings[i]);
                 var index = contexts.FindIndex(t => t.Name.Equals(contextRoot.Name, StringComparison.Ordinal));
 
                 if (index < 0)
@@ -4562,7 +4554,7 @@ AddErrors_Next:
                 {
                     if (TryGetRoot(target, candidate, out var root))
                     {
-                        _resolved[count++] = new ContextRootElement(context.Name, root);
+                        _resolved[count++] = new ContextRootElement(context.Name, root, candidate.ReadBindings);
                         break;
                     }
                 }
@@ -4614,7 +4606,8 @@ AddErrors_Next:
 
         private readonly record struct ContextRootCandidates(string Name, List<ContextRootCandidate> Candidates);
 
-        private readonly record struct ContextRootCandidate(int LevelsUp, ImmutableArray<string> TypeNames);
+        private readonly record struct ContextRootCandidate(
+            int LevelsUp, ImmutableArray<string> TypeNames, SelectionSetNode? ReadBindings);
     }
 
     private readonly record struct LeafValue(Selection Selection, CompositeResultElement Value);
