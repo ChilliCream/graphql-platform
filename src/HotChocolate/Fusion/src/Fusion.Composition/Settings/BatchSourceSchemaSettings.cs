@@ -21,20 +21,11 @@ internal static class BatchSourceSchemaSettings
     public const string SatisfiabilityPropertyName = "satisfiability";
 
     /// <summary>
-    /// Determines whether the settings document is a batch. A document with a top-level string
-    /// <c>name</c> is a single source schema settings file. A document without any top-level
-    /// property that could name an entry is no batch either, so a single source schema settings
-    /// file with a missing <c>name</c> keeps being reported as such.
+    /// Determines whether the settings document contains at least one batch entry.
     /// </summary>
     public static bool IsBatch(JsonElement settings)
     {
         if (settings.ValueKind is not JsonValueKind.Object)
-        {
-            return false;
-        }
-
-        if (settings.TryGetProperty(NamePropertyName, out var name)
-            && name.ValueKind is JsonValueKind.String)
         {
             return false;
         }

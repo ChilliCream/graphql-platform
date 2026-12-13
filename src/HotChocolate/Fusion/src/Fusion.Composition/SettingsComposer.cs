@@ -130,6 +130,8 @@ internal sealed partial class SettingsComposer
         bool preferDevUrls,
         ICompositionLog compositionLog)
     {
+        GetSourceSchemaName(settings);
+
         // the environments and the extensions of a batch are shared by all of its entries.
         var environmentVariables = ExtractEnvironmentVariables(settings, environment);
         JsonElement? sharedExtensions = settings.TryGetProperty(
@@ -141,7 +143,8 @@ internal sealed partial class SettingsComposer
         foreach (var entry in settings.EnumerateObject())
         {
             // the schema-level options are no entries and do not reach the gateway settings.
-            if (BatchSourceSchemaSettings.IsSharedProperty(entry.Name)
+            if (entry.Name is BatchSourceSchemaSettings.NamePropertyName
+                || BatchSourceSchemaSettings.IsSharedProperty(entry.Name)
                 || BatchSourceSchemaSettings.IsSchemaLevelOption(entry.Name))
             {
                 continue;
@@ -194,17 +197,7 @@ internal sealed partial class SettingsComposer
         bool preferDevUrls,
         ICompositionLog compositionLog)
     {
-        // first we will get the source schema name.
-        if (!settings.TryGetProperty("name", out var nameElement))
-        {
-            throw new InvalidOperationException("Source schema missing required 'name' property");
-        }
-
-        var schemaName = nameElement.GetString();
-        if (string.IsNullOrWhiteSpace(schemaName))
-        {
-            throw new InvalidOperationException("Source schema 'name' property cannot be empty");
-        }
+        var schemaName = GetSourceSchemaName(settings);
 
         if (!definedNames.Add(schemaName))
         {
@@ -224,6 +217,22 @@ internal sealed partial class SettingsComposer
             urlOverrides,
             preferDevUrls,
             compositionLog);
+    }
+
+    private static string GetSourceSchemaName(JsonElement settings)
+    {
+        if (!settings.TryGetProperty("name", out var nameElement))
+        {
+            throw new InvalidOperationException("Source schema missing required 'name' property");
+        }
+
+        var schemaName = nameElement.ValueKind is JsonValueKind.String ? nameElement.GetString() : null;
+        if (string.IsNullOrWhiteSpace(schemaName))
+        {
+            throw new InvalidOperationException("Source schema 'name' property cannot be empty");
+        }
+
+        return schemaName;
     }
 
     private static void WriteSourceSchema(
