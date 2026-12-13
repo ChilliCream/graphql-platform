@@ -30,7 +30,7 @@ internal sealed class AsyncCondition
                 return;
             }
 
-            await next.WaitAsync(cancellationToken);
+            await next.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 }

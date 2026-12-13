@@ -6,7 +6,9 @@ internal sealed class StagesClient(IApiClient apiClient) : IStagesClient
         string apiId,
         CancellationToken cancellationToken)
     {
-        var result = await apiClient.ListStagesQuery.ExecuteAsync(apiId, cancellationToken);
+        var result = await apiClient.ListStagesQuery
+            .ExecuteAsync(apiId, cancellationToken)
+            .ConfigureAwait(false);
 
         var data = OperationResultHelper.EnsureData(result);
         return (data.Node as IListStagesQuery_Node_Api)?.Stages;
@@ -23,9 +25,9 @@ internal sealed class StagesClient(IApiClient apiClient) : IStagesClient
             StageName = stageName
         };
 
-        var result = await apiClient.ForceDeleteStageByApiIdCommandMutation.ExecuteAsync(
-            input,
-            cancellationToken);
+        var result = await apiClient.ForceDeleteStageByApiIdCommandMutation
+            .ExecuteAsync(input, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).ForceDeleteStageByApiId;
     }
@@ -50,7 +52,9 @@ internal sealed class StagesClient(IApiClient apiClient) : IStagesClient
                 .ToArray()
         };
 
-        var result = await apiClient.UpdateStages.ExecuteAsync(input, cancellationToken);
+        var result = await apiClient.UpdateStages
+            .ExecuteAsync(input, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).UpdateStages;
     }

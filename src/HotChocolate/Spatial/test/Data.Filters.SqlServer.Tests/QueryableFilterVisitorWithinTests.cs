@@ -49,7 +49,8 @@ public class QueryableFilterVisitorWithinTests : SchemaCache
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"{
+                    """
+                    {
                         root(where: {
                             bar: {
                                 within: {
@@ -70,14 +71,16 @@ public class QueryableFilterVisitorWithinTests : SchemaCache
                         }){
                             id
                         }
-                    }")
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
         var res2 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"{
+                    """
+                    {
                         root(where: {
                             bar: {
                                 nwithin: {
@@ -98,7 +101,8 @@ public class QueryableFilterVisitorWithinTests : SchemaCache
                         }){
                             id
                         }
-                    }")
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 

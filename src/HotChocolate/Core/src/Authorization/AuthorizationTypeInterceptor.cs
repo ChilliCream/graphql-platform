@@ -573,7 +573,7 @@ internal sealed partial class AuthorizationTypeInterceptor : TypeInterceptor
                     next,
                     directive);
 
-                return async context => await auth.InvokeAsync(context);
+                return async context => await auth.InvokeAsync(context).ConfigureAwait(false);
             },
             isRepeatable: true,
             key: WellKnownMiddleware.Authorization);

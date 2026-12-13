@@ -60,7 +60,7 @@ internal sealed class Batch<TKey> : Batch where TKey : notnull
 
     public override async Task DispatchAsync()
     {
-        await _dispatch(this, _ct);
+        await _dispatch(this, _ct).ConfigureAwait(false);
         _promiseCancellationRegistration.Dispose();
     }
 

@@ -30,7 +30,9 @@ public sealed class HttpGetSemanticNonNullSchemaMiddleware : MiddlewareBase
     {
         if (context.Request.IsGetOrHeadMethod())
         {
-            var session = await Executor.GetOrCreateSessionAsync(context.RequestAborted);
+            var session = await Executor
+                .GetOrCreateSessionAsync(context.RequestAborted)
+                .ConfigureAwait(false);
             var options = GetOptions(context);
 
             if (options.EnableSchemaRequests)
@@ -45,7 +47,9 @@ public sealed class HttpGetSemanticNonNullSchemaMiddleware : MiddlewareBase
 
                     if (!context.Request.Query.TryGetValue("spec-version", out var specVersionValue))
                     {
-                        await session.WriteSemanticNonNullSchemaAsync(context);
+                        await session
+                            .WriteSemanticNonNullSchemaAsync(context)
+                            .ConfigureAwait(false);
                         return;
                     }
 
@@ -53,21 +57,25 @@ public sealed class HttpGetSemanticNonNullSchemaMiddleware : MiddlewareBase
 
                     if (!GraphQLSpecVersions.TryParse(requestedSpecVersion, out var specVersion))
                     {
-                        await session.WriteResultAsync(
-                            context,
-                            InvalidSpecVersion(requestedSpecVersion),
-                            s_mediaTypes,
-                            BadRequest);
+                        await session
+                            .WriteResultAsync(
+                                context,
+                                InvalidSpecVersion(requestedSpecVersion),
+                                s_mediaTypes,
+                                BadRequest)
+                            .ConfigureAwait(false);
                         return;
                     }
 
-                    await session.WriteSemanticNonNullSchemaAsync(context, specVersion);
+                    await session
+                        .WriteSemanticNonNullSchemaAsync(context, specVersion)
+                        .ConfigureAwait(false);
                 }
 
                 return;
             }
         }
 
-        await NextAsync(context);
+        await NextAsync(context).ConfigureAwait(false);
     }
 }

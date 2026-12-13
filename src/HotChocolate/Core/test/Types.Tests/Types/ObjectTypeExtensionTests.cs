@@ -428,9 +428,11 @@ public class ObjectTypeExtensionTests
             .AddGraphQL()
             .AddQueryType<FooType>()
             .AddDocumentFromString(
-                @"extend type Foo {
-                        name(a: String @dummy): String
-                    }")
+                """
+                extend type Foo {
+                    name(a: String @dummy): String
+                }
+                """)
             .AddDirectiveType<DummyDirective>()
             .BuildSchemaAsync(cancellationToken: TestContext.Current.CancellationToken);
 

@@ -62,7 +62,7 @@ internal sealed class VariableCoercionPlan
             return;
         }
 
-        _slotByName = new Dictionary<string, int>(count);
+        _slotByName = [with(count)];
         _slots = new int[count];
 
         for (var i = 0; i < count; i++)

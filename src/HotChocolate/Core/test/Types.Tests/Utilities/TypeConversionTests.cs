@@ -300,8 +300,8 @@ public class TypeConverterTests
         // assert
         Assert.True(success);
         Assert.Null(conversionException);
-        Assert.IsType<List<string>>(output);
-        Assert.Collection((List<string>)output,
+        var convertedValue = Assert.IsType<List<string>>(output);
+        Assert.Collection(convertedValue,
             t => Assert.Equal("a", t),
             t => Assert.Equal("b", t),
             t => Assert.Equal("c", t));
@@ -322,8 +322,8 @@ public class TypeConverterTests
         // assert
         Assert.True(success);
         Assert.Null(conversionException);
-        Assert.IsType<List<int>>(output);
-        Assert.Collection((List<int>)output,
+        var convertedValue = Assert.IsType<List<int>>(output);
+        Assert.Collection(convertedValue,
             t => Assert.Equal(1, t),
             t => Assert.Equal(2, t),
             t => Assert.Equal(3, t));
@@ -344,8 +344,8 @@ public class TypeConverterTests
         // assert
         Assert.True(success);
         Assert.Null(conversionException);
-        Assert.IsType<int[]>(output);
-        Assert.Collection((int[])output,
+        var convertedValue = Assert.IsType<int[]>(output);
+        Assert.Collection(convertedValue,
             t => Assert.Equal(1, t),
             t => Assert.Equal(2, t),
             t => Assert.Equal(3, t));
@@ -366,8 +366,8 @@ public class TypeConverterTests
         // assert
         Assert.True(success);
         Assert.Null(conversionException);
-        Assert.IsType<List<int>>(output);
-        Assert.Collection((List<int>)output,
+        var convertedValue = Assert.IsType<List<int>>(output);
+        Assert.Collection(convertedValue,
             t => Assert.Equal(1, t),
             t => Assert.Equal(2, t),
             t => Assert.Equal(3, t));
@@ -388,8 +388,8 @@ public class TypeConverterTests
         // assert
         Assert.True(success);
         Assert.Null(conversionException);
-        Assert.IsType<List<int>>(output);
-        Assert.Collection((List<int>)output,
+        var convertedValue = Assert.IsType<List<int>>(output);
+        Assert.Collection(convertedValue,
             t => Assert.Equal(1, t),
             t => Assert.Equal(2, t),
             t => Assert.Equal(3, t));
@@ -429,8 +429,8 @@ public class TypeConverterTests
         // assert
         Assert.True(success);
         Assert.Null(conversionException);
-        Assert.IsType<List<FooOrBar?>>(output);
-        Assert.Collection((List<FooOrBar?>)output,
+        var convertedValue = Assert.IsType<List<FooOrBar?>>(output);
+        Assert.Collection(convertedValue,
             t => Assert.Equal(FooOrBar.Foo, t),
             t => Assert.Equal(FooOrBar.Bar, t));
     }

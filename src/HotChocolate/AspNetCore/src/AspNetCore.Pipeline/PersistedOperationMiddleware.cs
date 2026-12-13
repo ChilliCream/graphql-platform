@@ -46,17 +46,20 @@ internal static class PersistedOperationMiddleware
                 if (string.IsNullOrEmpty(operationId))
                 {
                     context.Response.StatusCode = StatusCodes.Status400BadRequest;
-                    await context.Response.WriteAsync("Missing operationId", context.RequestAborted);
+                    await context.Response
+                        .WriteAsync("Missing operationId", context.RequestAborted)
+                        .ConfigureAwait(false);
                     return;
                 }
 
                 await ExecuteGetRequestAsync(
-                    context,
-                    executorProxy,
-                    serverOptions,
-                    operationId,
-                    operationName: null,
-                    requireOperationName);
+                        context,
+                        executorProxy,
+                        serverOptions,
+                        operationId,
+                        operationName: null,
+                        requireOperationName)
+                    .ConfigureAwait(false);
             });
 
         groupBuilder
@@ -71,24 +74,29 @@ internal static class PersistedOperationMiddleware
                     if (string.IsNullOrEmpty(operationId))
                     {
                         context.Response.StatusCode = StatusCodes.Status400BadRequest;
-                        await context.Response.WriteAsync("Missing operationId", context.RequestAborted);
+                        await context.Response
+                            .WriteAsync("Missing operationId", context.RequestAborted)
+                            .ConfigureAwait(false);
                         return;
                     }
 
                     if (string.IsNullOrEmpty(operationName))
                     {
                         context.Response.StatusCode = StatusCodes.Status400BadRequest;
-                        await context.Response.WriteAsync("Missing operationName", context.RequestAborted);
+                        await context.Response
+                            .WriteAsync("Missing operationName", context.RequestAborted)
+                            .ConfigureAwait(false);
                         return;
                     }
 
                     await ExecuteGetRequestAsync(
-                        context,
-                        executorProxy,
-                        serverOptions,
-                        operationId,
-                        operationName,
-                        requireOperationName);
+                            context,
+                            executorProxy,
+                            serverOptions,
+                            operationId,
+                            operationName,
+                            requireOperationName)
+                        .ConfigureAwait(false);
                 });
 
         groupBuilder
@@ -101,18 +109,21 @@ internal static class PersistedOperationMiddleware
                     if (string.IsNullOrEmpty(operationId))
                     {
                         context.Response.StatusCode = StatusCodes.Status400BadRequest;
-                        await context.Response.WriteAsync("Missing operationId", context.RequestAborted);
+                        await context.Response
+                            .WriteAsync("Missing operationId", context.RequestAborted)
+                            .ConfigureAwait(false);
                         return;
                     }
 
                     await ExecuteBodyRequestAsync(
-                        context,
-                        executorProxy,
-                        serverOptions,
-                        HttpRequestKind.HttpPost,
-                        operationId,
-                        operationName: null,
-                        requireOperationName);
+                            context,
+                            executorProxy,
+                            serverOptions,
+                            HttpRequestKind.HttpPost,
+                            operationId,
+                            operationName: null,
+                            requireOperationName)
+                        .ConfigureAwait(false);
                 });
 
         groupBuilder
@@ -126,25 +137,30 @@ internal static class PersistedOperationMiddleware
                     if (string.IsNullOrEmpty(operationId))
                     {
                         context.Response.StatusCode = StatusCodes.Status400BadRequest;
-                        await context.Response.WriteAsync("Missing operationId", context.RequestAborted);
+                        await context.Response
+                            .WriteAsync("Missing operationId", context.RequestAborted)
+                            .ConfigureAwait(false);
                         return;
                     }
 
                     if (string.IsNullOrEmpty(operationName))
                     {
                         context.Response.StatusCode = StatusCodes.Status400BadRequest;
-                        await context.Response.WriteAsync("Missing operationName", context.RequestAborted);
+                        await context.Response
+                            .WriteAsync("Missing operationName", context.RequestAborted)
+                            .ConfigureAwait(false);
                         return;
                     }
 
                     await ExecuteBodyRequestAsync(
-                        context,
-                        executorProxy,
-                        serverOptions,
-                        HttpRequestKind.HttpPost,
-                        operationId,
-                        operationName,
-                        requireOperationName);
+                            context,
+                            executorProxy,
+                            serverOptions,
+                            HttpRequestKind.HttpPost,
+                            operationId,
+                            operationName,
+                            requireOperationName)
+                        .ConfigureAwait(false);
                 });
 
         if (serverOptions.EnableQueryRequests)
@@ -159,20 +175,21 @@ internal static class PersistedOperationMiddleware
                     if (string.IsNullOrEmpty(operationId))
                     {
                         context.Response.StatusCode = StatusCodes.Status400BadRequest;
-                        await context.Response.WriteAsync(
-                            "Missing operationId",
-                            context.RequestAborted);
+                        await context.Response
+                            .WriteAsync("Missing operationId", context.RequestAborted)
+                            .ConfigureAwait(false);
                         return;
                     }
 
                     await ExecuteBodyRequestAsync(
-                        context,
-                        executorProxy,
-                        serverOptions,
-                        HttpRequestKind.HttpQuery,
-                        operationId,
-                        operationName: null,
-                        requireOperationName);
+                            context,
+                            executorProxy,
+                            serverOptions,
+                            HttpRequestKind.HttpQuery,
+                            operationId,
+                            operationName: null,
+                            requireOperationName)
+                        .ConfigureAwait(false);
                 });
 
             groupBuilder.MapMethods(
@@ -186,29 +203,30 @@ internal static class PersistedOperationMiddleware
                     if (string.IsNullOrEmpty(operationId))
                     {
                         context.Response.StatusCode = StatusCodes.Status400BadRequest;
-                        await context.Response.WriteAsync(
-                            "Missing operationId",
-                            context.RequestAborted);
+                        await context.Response
+                            .WriteAsync("Missing operationId", context.RequestAborted)
+                            .ConfigureAwait(false);
                         return;
                     }
 
                     if (string.IsNullOrEmpty(operationName))
                     {
                         context.Response.StatusCode = StatusCodes.Status400BadRequest;
-                        await context.Response.WriteAsync(
-                            "Missing operationName",
-                            context.RequestAborted);
+                        await context.Response
+                            .WriteAsync("Missing operationName", context.RequestAborted)
+                            .ConfigureAwait(false);
                         return;
                     }
 
                     await ExecuteBodyRequestAsync(
-                        context,
-                        executorProxy,
-                        serverOptions,
-                        HttpRequestKind.HttpQuery,
-                        operationId,
-                        operationName,
-                        requireOperationName);
+                            context,
+                            executorProxy,
+                            serverOptions,
+                            HttpRequestKind.HttpQuery,
+                            operationId,
+                            operationName,
+                            requireOperationName)
+                        .ConfigureAwait(false);
                 });
         }
 
@@ -237,7 +255,7 @@ internal static class PersistedOperationMiddleware
         HttpStatusCode? statusCode;
         IExecutionResult? result;
         var ct = context.RequestAborted;
-        var executorSession = await executorProxy.GetOrCreateSessionAsync(ct);
+        var executorSession = await executorProxy.GetOrCreateSessionAsync(ct).ConfigureAwait(false);
 
         using (executorSession.DiagnosticEvents.ExecuteHttpRequest(context, HttpRequestKind.HttpGet))
         {
@@ -284,12 +302,9 @@ internal static class PersistedOperationMiddleware
 
             // next, we will execute the request.
             var executionResult =
-                await MiddlewareHelper.ExecuteRequestAsync(
-                    request,
-                    requestFlags,
-                    options,
-                    context,
-                    executorSession);
+                await MiddlewareHelper
+                    .ExecuteRequestAsync(request, requestFlags, options, context, executorSession)
+                    .ConfigureAwait(false);
             statusCode = executionResult.StatusCode;
             result = executionResult.Result;
 
@@ -299,12 +314,9 @@ internal static class PersistedOperationMiddleware
             }
 
 HANDLE_RESULT:
-            await MiddlewareHelper.WriteResultAsync(
-                result!,
-                acceptMediaTypes,
-                statusCode,
-                context,
-                executorSession);
+            await MiddlewareHelper
+                .WriteResultAsync(result!, acceptMediaTypes, statusCode, context, executorSession)
+                .ConfigureAwait(false);
         }
     }
 
@@ -320,7 +332,7 @@ HANDLE_RESULT:
         HttpStatusCode? statusCode;
         IExecutionResult? result;
         var ct = context.RequestAborted;
-        var executorSession = await executorProxy.GetOrCreateSessionAsync(ct);
+        var executorSession = await executorProxy.GetOrCreateSessionAsync(ct).ConfigureAwait(false);
 
         // first, we refuse a request whose body is not JSON.
         if (context.ParseContentType() is not RequestContentType.Json)
@@ -362,11 +374,13 @@ HANDLE_RESULT:
 
             // next, we parse the GraphQL request.
             var parserResult =
-                await MiddlewareHelper.ParseSingleRequestFromBodyAsync(
-                    operationId,
-                    operationName,
-                    context,
-                    executorSession);
+                await MiddlewareHelper
+                    .ParseSingleRequestFromBodyAsync(
+                        operationId,
+                        operationName,
+                        context,
+                        executorSession)
+                    .ConfigureAwait(false);
 
             if (!parserResult.IsValid)
             {
@@ -390,12 +404,9 @@ HANDLE_RESULT:
 
             // after successfully parsing the request, we now will attempt to execute the request.
             var executionResult =
-                await MiddlewareHelper.ExecuteRequestAsync(
-                    request,
-                    requestFlags,
-                    options,
-                    context,
-                    executorSession);
+                await MiddlewareHelper
+                    .ExecuteRequestAsync(request, requestFlags, options, context, executorSession)
+                    .ConfigureAwait(false);
             statusCode = kind is HttpRequestKind.HttpQuery
                 ? MiddlewareHelper.DetermineHttpQueryStatusCode(executionResult)
                 : executionResult.StatusCode;
@@ -407,12 +418,9 @@ HANDLE_RESULT:
             }
 
 HANDLE_RESULT:
-            await MiddlewareHelper.WriteResultAsync(
-                result!,
-                acceptMediaTypes,
-                statusCode,
-                context,
-                executorSession);
+            await MiddlewareHelper
+                .WriteResultAsync(result!, acceptMediaTypes, statusCode, context, executorSession)
+                .ConfigureAwait(false);
         }
     }
 
@@ -422,7 +430,9 @@ HANDLE_RESULT:
         string allow,
         GraphQLServerOptions options)
     {
-        var executorSession = await executorProxy.GetOrCreateSessionAsync(context.RequestAborted);
+        var executorSession = await executorProxy
+            .GetOrCreateSessionAsync(context.RequestAborted)
+            .ConfigureAwait(false);
 
         if (!executorSession.ReportsUnsupportedMethodOrMediaType)
         {

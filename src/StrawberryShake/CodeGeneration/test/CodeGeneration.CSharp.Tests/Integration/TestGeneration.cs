@@ -31,17 +31,20 @@ public class TestGeneration
     public void StarWarsGetHero() =>
         AssertStarWarsResult(
             CreateIntegrationTest(),
-            @"query GetHero {
+            """
+            query GetHero {
                 hero(episode: NEW_HOPE) {
                     name
                 }
-            }");
+            }
+            """);
 
     [Fact]
     public void StarWarsGetHeroWithFragmentIncludeAndSkipDirective() =>
         AssertStarWarsResult(
             CreateIntegrationTest(),
-            @"query GetHeroWithFragmentIncludeAndSkipDirective($includePageInfo: Boolean = false, $skipPageInfo: Boolean = true) {
+            """
+            query GetHeroWithFragmentIncludeAndSkipDirective($includePageInfo: Boolean = false, $skipPageInfo: Boolean = true) {
                 hero(episode: NEW_HOPE) {
                     ...HeroFragment
                 }
@@ -65,13 +68,15 @@ public class TestGeneration
 
             fragment PageInfoFragment on PageInfo {
                 hasNextPage
-            }");
+            }
+            """);
 
     [Fact]
     public void StarWarsGetFriendsNoStore() =>
         AssertStarWarsResult(
             CreateIntegrationTest(noStore: true),
-            @"query GetHero {
+            """
+            query GetHero {
                 hero(episode: NEW_HOPE) {
                     name
                     friends {
@@ -80,13 +85,15 @@ public class TestGeneration
                         }
                     }
                 }
-            }");
+            }
+            """);
 
     [Fact]
     public void StarWarsGetFriends() =>
         AssertStarWarsResult(
             CreateIntegrationTest(),
-            @"query GetHero {
+            """
+            query GetHero {
                 hero(episode: NEW_HOPE) {
                     name
                     friends {
@@ -95,7 +102,8 @@ public class TestGeneration
                         }
                     }
                 }
-            }");
+            }
+            """);
 
     [Fact]
     public void MultiProfile() =>
@@ -105,7 +113,8 @@ public class TestGeneration
                 new TransportProfile("InMemory", TransportType.InMemory),
                 TransportProfile.Default
             ]),
-            @"query GetHero {
+            """
+            query GetHero {
                 hero(episode: NEW_HOPE) {
                     name
                     friends {
@@ -114,43 +123,53 @@ public class TestGeneration
                         }
                     }
                 }
-            }",
-            @"subscription OnReviewSub {
-                onReview(episode: NEW_HOPE) {
-                  __typename
-                  stars
-                  commentary
-                }
+            }
+            """,
+            """
+            subscription OnReviewSub {
+              onReview(episode: NEW_HOPE) {
+                __typename
+                stars
+                commentary
               }
-            ",
-            @"mutation createReviewMut($episode: Episode!, $review: ReviewInput!) {
+            }
+            """,
+            """
+            mutation createReviewMut($episode: Episode!, $review: ReviewInput!) {
                 createReview(episode: $episode, review: $review) {
                     stars
                     commentary
                 }
-            }");
+            }
+            """);
 
     [Fact]
     public void AnyScalarDefaultSerialization() =>
         AssertResult(
             CreateIntegrationTest(),
             skipWarnings: true,
-            @"query GetJson {
+            """
+            query GetJson {
                 json
-            }",
-            @"type Query {
+            }
+            """,
+            """
+            type Query {
                 json: Any!
-            }");
+            }
+            """);
 
     [Fact]
     public void StarWarsTypeNameOnInterfaces() =>
         AssertStarWarsResult(
             CreateIntegrationTest(),
-            @"query GetHero {
+            """
+            query GetHero {
                 hero(episode: NEW_HOPE) {
                     __typename
                 }
-            }");
+            }
+            """);
 
     [Fact]
     public void StarWarsTypeNameOnUnions() =>
@@ -190,12 +209,14 @@ public class TestGeneration
     public void StarWarsGetHeroTraits() =>
         AssertStarWarsResult(
             CreateIntegrationTest(),
-            @"query GetHero {
+            """
+            query GetHero {
                 hero(episode: NEW_HOPE) {
                     name
                     traits
                 }
-            }");
+            }
+            """);
 
     [Fact]
     public void EntityIdOrData() =>
@@ -205,47 +226,47 @@ public class TestGeneration
                 new TransportProfile("Default", TransportType.InMemory)
             ]),
             skipWarnings: true,
-            @"
-                query GetFoo {
-                    foo {
-                        ... on Baz {
-                            id
-                        }
-                        ... on Quox {
-                            foo
-                        }
-                        ... on Baz2 {
-                            id
-                        }
-                        ... on Quox2 {
-                            foo
-                        }
+            """
+            query GetFoo {
+                foo {
+                    ... on Baz {
+                        id
+                    }
+                    ... on Quox {
+                        foo
+                    }
+                    ... on Baz2 {
+                        id
+                    }
+                    ... on Quox2 {
+                        foo
                     }
                 }
-                ",
-            @"
-                type Query {
-                    foo: [Bar]
-                }
+            }
+            """,
+            """
+            type Query {
+                foo: [Bar]
+            }
 
-                type Baz {
-                    id: String
-                }
+            type Baz {
+                id: String
+            }
 
-                type Baz2 {
-                    id: String
-                }
+            type Baz2 {
+                id: String
+            }
 
-                type Quox {
-                    foo: String
-                }
+            type Quox {
+                foo: String
+            }
 
-                type Quox2 {
-                    foo: String
-                }
+            type Quox2 {
+                foo: String
+            }
 
-                union Bar = Baz | Quox | Baz2 | Quox2
-                ",
+            union Bar = Baz | Quox | Baz2 | Quox2
+            """,
             "extend schema @key(fields: \"id\")");
 
     [Fact]
@@ -303,25 +324,29 @@ public class TestGeneration
                 new TransportProfile("InMemory", TransportType.InMemory),
                 TransportProfile.Default
             ]),
-            @"subscription OnReviewSub {
+            """
+            subscription OnReviewSub {
                 onReview(episode: NEW_HOPE) {
                     __typename
                     stars
                     commentary
                 }
-            }");
+            }
+            """);
 
     [Fact]
     public void StarWarsOnReviewSubNoStore() =>
         AssertStarWarsResult(
             CreateIntegrationTest(noStore: true),
-            @"subscription OnReviewSub {
+            """
+            subscription OnReviewSub {
                 onReview(episode: NEW_HOPE) {
                     __typename
                     stars
                     commentary
                 }
-            }");
+            }
+            """);
 
     [Fact]
     public void StarWarsOnReviewSubGraphQLSSE() =>
@@ -330,24 +355,27 @@ public class TestGeneration
             [
                 new TransportProfile("default", TransportType.Http)
             ]),
-            @"subscription OnReviewSub {
+            """
+            subscription OnReviewSub {
                 onReview(episode: NEW_HOPE) {
                     __typename
                     stars
                     commentary
                 }
-            }");
+            }
+            """);
 
     /*
     [Fact]
     public void StarWarsGetFriendsDeferredData() =>
         AssertStarWarsResult(
             CreateIntegrationTest(),
-            @"query GetHero {
+            """
+            query GetHero {
                 hero(episode: NEW_HOPE) {
                     name
                     friends {
-                        ... FriendsList @defer(label: ""FriendsListLabel"")
+                        ... FriendsList @defer(label: "FriendsListLabel")
                     }
                 }
             }
@@ -356,9 +384,11 @@ public class TestGeneration
                 nodes {
                     name
                 }
-            }");
+            }
+            """);
             */
-    private const string UploadQueries = @"
+    private const string UploadQueries =
+        """
         query TestUpload(
                 $nonUpload: String
                 $single: Upload
@@ -375,8 +405,10 @@ public class TestGeneration
                 object: $object
                 objectList: $objectList
                 objectNested: $objectNested)
-        }";
-    private const string UploadSchema = @"
+        }
+        """;
+    private const string UploadSchema =
+        """
         type Query {
             upload(
                 nonUpload: String
@@ -401,7 +433,7 @@ public class TestGeneration
         }
 
         scalar Upload
-        ";
+        """;
 
     [Fact]
     public void UploadScalar() =>

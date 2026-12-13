@@ -112,18 +112,15 @@ public sealed class OperationPlanContextResetTests : FusionTestBase
         context.TrackVariableValueSets(dynamicNode, variableValueSets);
         context.TrackTransport(dynamicNode, firstTransportUri, "application/json");
 
-        Assert.Collection(
-            context.GetDependentsToExecute(batchNode),
-            dependent => Assert.Same(dynamicNode, dependent));
+        var firstDependent = Assert.Single(context.GetDependentsToExecute(batchNode));
+        Assert.Same(dynamicNode, firstDependent);
         Assert.Equal("first-schema", context.GetDynamicSchemaName(dynamicNode));
-        Assert.Collection(
-            context.GetSkippedDefinitions(batchNode),
-            definition => Assert.Same(skippedDefinition, definition));
+        var firstDefinition = Assert.Single(context.GetSkippedDefinitions(batchNode));
+        Assert.Same(skippedDefinition, firstDefinition);
         Assert.True(context.TryGetBatchRequestError(batchNode, 0, out var storedFirstError));
         Assert.Same(firstError, storedFirstError);
-        Assert.Collection(
-            context.GetVariableValueSets(dynamicNode),
-            values => Assert.Equal(VariableValues.Empty, values));
+        var firstValues = Assert.Single(context.GetVariableValueSets(dynamicNode));
+        Assert.Equal(VariableValues.Empty, firstValues);
         var firstTransport = context.GetTransportDetails(dynamicNode);
         Assert.Same(firstTransportUri, firstTransport.Uri);
         Assert.Equal("application/json", firstTransport.ContentType);
@@ -148,18 +145,15 @@ public sealed class OperationPlanContextResetTests : FusionTestBase
         context.TrackVariableValueSets(dynamicNode, variableValueSets);
         context.TrackTransport(dynamicNode, secondTransportUri, "application/graphql-response+json");
 
-        Assert.Collection(
-            context.GetDependentsToExecute(batchNode),
-            dependent => Assert.Same(dynamicNode, dependent));
+        var secondDependent = Assert.Single(context.GetDependentsToExecute(batchNode));
+        Assert.Same(dynamicNode, secondDependent);
         Assert.Equal("second-schema", context.GetDynamicSchemaName(dynamicNode));
-        Assert.Collection(
-            context.GetSkippedDefinitions(batchNode),
-            definition => Assert.Same(skippedDefinition, definition));
+        var secondDefinition = Assert.Single(context.GetSkippedDefinitions(batchNode));
+        Assert.Same(skippedDefinition, secondDefinition);
         Assert.True(context.TryGetBatchRequestError(batchNode, 0, out var storedSecondError));
         Assert.Same(secondError, storedSecondError);
-        Assert.Collection(
-            context.GetVariableValueSets(dynamicNode),
-            values => Assert.Equal(VariableValues.Empty, values));
+        var secondValues = Assert.Single(context.GetVariableValueSets(dynamicNode));
+        Assert.Equal(VariableValues.Empty, secondValues);
         var secondTransport = context.GetTransportDetails(dynamicNode);
         Assert.Same(secondTransportUri, secondTransport.Uri);
         Assert.Equal("application/graphql-response+json", secondTransport.ContentType);

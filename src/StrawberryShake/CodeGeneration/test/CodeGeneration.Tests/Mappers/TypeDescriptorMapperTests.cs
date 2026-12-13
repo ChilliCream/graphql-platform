@@ -13,11 +13,13 @@ public class TypeDescriptorMapperTests
     {
         // arrange
         var clientModel = await CreateClientModelAsync(
-            @"query GetHero {
-                    hero(episode: NEW_HOPE) {
-                        name
-                    }
-                }");
+            """
+            query GetHero {
+                hero(episode: NEW_HOPE) {
+                    name
+                }
+            }
+            """);
 
         // act
         var context = new MapperContext(
@@ -37,28 +39,20 @@ public class TypeDescriptorMapperTests
                 Assert.Equal("Foo.Bar", type.RuntimeType.NamespaceWithoutGlobal);
                 Assert.True(type.IsEntity());
 
-                Assert.Collection(
-                    type.Properties,
-                    property =>
-                    {
-                        Assert.Equal("Name", property.Name);
-                        Assert.Equal("String", property.Type.Name);
-                        Assert.False(property.Type.IsNullable());
-                    });
+                var property = Assert.Single(type.Properties);
+                Assert.Equal("Name", property.Name);
+                Assert.Equal("String", property.Type.Name);
+                Assert.False(property.Type.IsNullable());
             },
             type =>
             {
                 Assert.Equal("GetHero_Hero_Droid", type.RuntimeType.Name);
                 Assert.Equal("Foo.Bar", type.RuntimeType.NamespaceWithoutGlobal);
 
-                Assert.Collection(
-                    type.Properties,
-                    property =>
-                    {
-                        Assert.Equal("Name", property.Name);
-                        Assert.Equal("String", property.Type.Name);
-                        Assert.False(property.Type.IsNullable());
-                    });
+                var property = Assert.Single(type.Properties);
+                Assert.Equal("Name", property.Name);
+                Assert.Equal("String", property.Type.Name);
+                Assert.False(property.Type.IsNullable());
             },
             type =>
             {
@@ -71,14 +65,10 @@ public class TypeDescriptorMapperTests
                 Assert.Equal("GetHero_Hero_Human", type.RuntimeType.Name);
                 Assert.Equal("Foo.Bar", type.RuntimeType.NamespaceWithoutGlobal);
 
-                Assert.Collection(
-                    type.Properties,
-                    property =>
-                    {
-                        Assert.Equal("Name", property.Name);
-                        Assert.Equal("String", property.Type.Name);
-                        Assert.False(property.Type.IsNullable());
-                    });
+                var property = Assert.Single(type.Properties);
+                Assert.Equal("Name", property.Name);
+                Assert.Equal("String", property.Type.Name);
+                Assert.False(property.Type.IsNullable());
             },
             type =>
             {
@@ -91,32 +81,24 @@ public class TypeDescriptorMapperTests
                 Assert.Equal("GetHeroResult", type.RuntimeType.Name);
                 Assert.Equal("Foo.Bar", type.RuntimeType.NamespaceWithoutGlobal);
 
-                Assert.Collection(
-                    type.Properties,
-                    property =>
-                    {
-                        Assert.Equal("Hero", property.Name);
-                        Assert.Equal("IGetHero_Hero",
-                            Assert.IsType<InterfaceTypeDescriptor>(property.Type)
-                                .RuntimeType.Name);
-                        Assert.True(property.Type.IsNullable());
-                    });
+                var property = Assert.Single(type.Properties);
+                Assert.Equal("Hero", property.Name);
+                Assert.Equal("IGetHero_Hero",
+                    Assert.IsType<InterfaceTypeDescriptor>(property.Type)
+                        .RuntimeType.Name);
+                Assert.True(property.Type.IsNullable());
             },
             type =>
             {
                 Assert.Equal("IGetHeroResult", type.RuntimeType.Name);
                 Assert.Equal("Foo.Bar", type.RuntimeType.NamespaceWithoutGlobal);
 
-                Assert.Collection(
-                    type.Properties,
-                    property =>
-                    {
-                        Assert.Equal("Hero", property.Name);
-                        Assert.Equal("IGetHero_Hero",
-                            Assert.IsType<InterfaceTypeDescriptor>(property.Type)
-                                .RuntimeType.Name);
-                        Assert.True(property.Type.IsNullable());
-                    });
+                var property = Assert.Single(type.Properties);
+                Assert.Equal("Hero", property.Name);
+                Assert.Equal("IGetHero_Hero",
+                    Assert.IsType<InterfaceTypeDescriptor>(property.Type)
+                        .RuntimeType.Name);
+                Assert.True(property.Type.IsNullable());
             });
     }
 }
