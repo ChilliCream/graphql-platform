@@ -404,8 +404,8 @@ public class AnnotationBasedSchemaTests
                 .BuildSchemaAsync();
 
         var exception = await Assert.ThrowsAsync<SchemaException>(Error);
-        Assert.Single(exception.Errors);
-        exception.Errors[0].Message.MatchSnapshot();
+        var error = Assert.Single(exception.Errors);
+        error.Message.MatchSnapshot();
     }
 
     [Fact]

@@ -109,7 +109,7 @@ internal sealed class FusionSourceSchemaInitCommand : Command
             exists,
             cancellationToken);
 
-        settings ??= new JsonObject();
+        settings ??= [];
 
         ApplySettings(
             settings,

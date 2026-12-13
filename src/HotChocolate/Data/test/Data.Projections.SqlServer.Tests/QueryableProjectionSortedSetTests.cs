@@ -45,19 +45,20 @@ public class QueryableProjectionSortedSetTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        {
-                            root {
-                                foo {
-                                    objectSet {
-                                        foo {
-                                            barString
-                                            barShort
-                                        }
+                    """
+                    {
+                        root {
+                            foo {
+                                objectSet {
+                                    foo {
+                                        barString
+                                        barShort
                                     }
                                 }
                             }
-                        }")
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
@@ -78,20 +79,21 @@ public class QueryableProjectionSortedSetTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        {
-                            root {
-                                foo {
-                                    barString
-                                    objectSet {
-                                        foo {
-                                            barString
-                                            barShort
-                                        }
+                    """
+                    {
+                        root {
+                            foo {
+                                barString
+                                objectSet {
+                                    foo {
+                                        barString
+                                        barShort
                                     }
                                 }
                             }
-                        }")
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 

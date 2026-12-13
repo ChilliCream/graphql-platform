@@ -16,13 +16,14 @@ public class SortingContextParameterExpressionBuilderTests
             .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         // act
-        const string query = @"
+        const string query =
+            """
             {
                 books(order: { title: DESC }) {
                     title
                 }
             }
-        ";
+            """;
 
         await executor.ExecuteAsync(query, TestContext.Current.CancellationToken);
 

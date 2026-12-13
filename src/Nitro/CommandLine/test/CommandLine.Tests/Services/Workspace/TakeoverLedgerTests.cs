@@ -230,7 +230,7 @@ public sealed class TakeoverLedgerTests : IDisposable
                 cancellationTokenSource.Token));
 
         // assert
-        Assert.IsAssignableFrom<OperationCanceledException>(exception);
+        Assert.IsType<OperationCanceledException>(exception, exactMatch: false);
         await using var connection = await new AgentDatabase().ConnectAsync(
             _workspaceDirectory,
             testCancellationToken);

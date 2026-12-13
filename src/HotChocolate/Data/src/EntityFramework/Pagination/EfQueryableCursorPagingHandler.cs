@@ -97,7 +97,9 @@ internal sealed class EfQueryableCursorPagingHandler<TEntity>(PagingOptions opti
         {
             if (countRequired)
             {
-                totalCount ??= await executable.CountAsync(context.RequestAborted);
+                totalCount ??= await executable
+                    .CountAsync(context.RequestAborted)
+                    .ConfigureAwait(false);
             }
 
             return new Connection<TEntity>(ConnectionPageInfo.Empty, totalCount ?? -1);

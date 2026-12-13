@@ -88,8 +88,8 @@
                       "Key": "graphql.document.locations",
                       "Value": [
                         {
-                          "line": 10,
-                          "column": 37
+                          "line": 9,
+                          "column": 21
                         }
                       ]
                     }

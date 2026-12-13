@@ -6,7 +6,7 @@ namespace HotChocolate.Fusion.Policies.InMemory;
 public sealed class InMemoryPolicyBuilder
 {
     private readonly Dictionary<string, Func<PolicyEvaluationContext, PolicyEvaluationEntry, PolicyVerdict>> _evaluators =
-        new(StringComparer.Ordinal);
+        [with(StringComparer.Ordinal)];
 
     /// <summary>
     /// Allows every entry of the policy.

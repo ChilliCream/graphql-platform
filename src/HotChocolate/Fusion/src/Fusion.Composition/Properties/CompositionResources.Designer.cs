@@ -159,6 +159,78 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The name of the environment variable..
+        /// </summary>
+        internal static string FromEnvironmentVariableMutableDirectiveDefinition_Argument_Name_Description {
+            get {
+                return ResourceManager.GetString("FromEnvironmentVariableMutableDirectiveDefinition_Argument_Name_Description", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The @fromEnvironmentVariable directive binds a router context field to an environment variable..
+        /// </summary>
+        internal static string FromEnvironmentVariableMutableDirectiveDefinition_Description {
+            get {
+                return ResourceManager.GetString("FromEnvironmentVariableMutableDirectiveDefinition_Description", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The @fromHttpContext directive binds a router context field to the context of the incoming HTTP request..
+        /// </summary>
+        internal static string FromHttpContextMutableDirectiveDefinition_Description {
+            get {
+                return ResourceManager.GetString("FromHttpContextMutableDirectiveDefinition_Description", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The path of the router context value, starting with &apos;$&apos;..
+        /// </summary>
+        internal static string FromRouterContextMutableDirectiveDefinition_Argument_Path_Description {
+            get {
+                return ResourceManager.GetString("FromRouterContextMutableDirectiveDefinition_Argument_Path_Description", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The @fromRouterContext directive binds a router context field to another value of the router context..
+        /// </summary>
+        internal static string FromRouterContextMutableDirectiveDefinition_Description {
+            get {
+                return ResourceManager.GetString("FromRouterContextMutableDirectiveDefinition_Description", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The path of the settings value, starting with &apos;$&apos;..
+        /// </summary>
+        internal static string FromSettingsMutableDirectiveDefinition_Argument_Path_Description {
+            get {
+                return ResourceManager.GetString("FromSettingsMutableDirectiveDefinition_Argument_Path_Description", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The @fromSettings directive binds a router context field to a value of the settings..
+        /// </summary>
+        internal static string FromSettingsMutableDirectiveDefinition_Description {
+            get {
+                return ResourceManager.GetString("FromSettingsMutableDirectiveDefinition_Description", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The @routerContext directive marks an input object type as part of the router context..
+        /// </summary>
+        internal static string RouterContextMutableDirectiveDefinition_Description {
+            get {
+                return ResourceManager.GetString("RouterContextMutableDirectiveDefinition_Description", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The @cost directive must have a &apos;weight&apos; argument of type String..
         /// </summary>
         internal static string CostDirective_WeightArgument_Invalid {
@@ -200,6 +272,15 @@ namespace HotChocolate.Fusion.Properties {
         internal static string ErrorHelper_PreMergeValidationFailed {
             get {
                 return ResourceManager.GetString("ErrorHelper_PreMergeValidationFailed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Router context composition failed..
+        /// </summary>
+        internal static string ErrorHelper_RouterContextCompositionFailed {
+            get {
+                return ResourceManager.GetString("ErrorHelper_RouterContextCompositionFailed", resourceCulture);
             }
         }
 
@@ -944,11 +1025,137 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Schema &apos;{0}&apos; uses connectors and declares its own @{1} directive with a different signature. Rename the directive or remove the declaration..
+        /// </summary>
+        internal static string LogEntryHelper_ConnectorDirectiveRedefined {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ConnectorDirectiveRedefined", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The connector on &apos;{0}.{1}&apos; in schema &apos;{2}&apos; needs a key for &apos;{0}&apos;: require a field of &apos;{0}&apos; or declare a @lookup for it..
+        /// </summary>
+        internal static string LogEntryHelper_ConnectorParentKeyMissing {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ConnectorParentKeyMissing", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The type name &apos;{0}&apos; is reserved in schema &apos;{1}&apos; because it uses connectors..
+        /// </summary>
+        internal static string LogEntryHelper_ConnectorTypeNameReserved {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ConnectorTypeNameReserved", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The source schema &apos;{0}&apos; generated for the connector on &apos;{1}.{2}&apos; in schema &apos;{3}&apos; conflicts with the source schema name &apos;{4}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_ConnectorSchemaNameConflict {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ConnectorSchemaNameConflict", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The source &apos;{0}&apos; is declared more than once in schema &apos;{1}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_ConnectorSourceDuplicated {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ConnectorSourceDuplicated", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The connector on &apos;{0}&apos; in schema &apos;{1}&apos; references the unknown source &apos;{2}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_ConnectorSourceUnknown {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ConnectorSourceUnknown", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The connector on &apos;{0}&apos; in schema &apos;{1}&apos; has no source, so its route must be an absolute http or https URL..
+        /// </summary>
+        internal static string LogEntryHelper_ConnectorRouteNotAbsolute {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ConnectorRouteNotAbsolute", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The header &apos;{0}&apos; on &apos;{1}&apos; in schema &apos;{2}&apos; must set exactly one of &apos;value&apos; or &apos;from&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_ConnectorHeaderInvalid {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ConnectorHeaderInvalid", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to No connector provides the field &apos;{0}.{1}&apos; in schema &apos;{2}&apos;. Add @http or @map to it, or list it in the selection of a connector that returns &apos;{0}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_ConnectorFieldNotProvided {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ConnectorFieldNotProvided", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Schema &apos;{0}&apos; uses connectors and cannot define a Subscription type..
+        /// </summary>
+        internal static string LogEntryHelper_ConnectorSubscriptionNotSupported {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ConnectorSubscriptionNotSupported", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The selection of the connector on &apos;{0}&apos; in schema &apos;{1}&apos; provides &apos;{2}&apos;, which declares arguments. A connector cannot provide a field with arguments..
+        /// </summary>
+        internal static string LogEntryHelper_ConnectorSelectionProvidesFieldWithArguments {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ConnectorSelectionProvidesFieldWithArguments", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The @override on &apos;{0}&apos; in schema &apos;{1}&apos; names the connector schema &apos;{2}&apos;. Overriding from a connector schema is not supported..
+        /// </summary>
+        internal static string LogEntryHelper_ConnectorOverrideFromConnectorSchema {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ConnectorOverrideFromConnectorSchema", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The @{0} directive on &apos;{1}&apos; in schema &apos;{2}&apos; is not on a field of an object type. Connector directives can only be applied to fields of object types..
+        /// </summary>
+        internal static string LogEntryHelper_ConnectorDirectiveMisplaced {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ConnectorDirectiveMisplaced", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The @context directive on type &apos;{0}&apos; in schema &apos;{1}&apos; has the invalid name &apos;{2}&apos;. A context name must start with a letter and contain only letters and digits..
         /// </summary>
         internal static string LogEntryHelper_ContextNameInvalid {
             get {
                 return ResourceManager.GetString("LogEntryHelper_ContextNameInvalid", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The @context directive on type &apos;{0}&apos; in schema &apos;{1}&apos; has the reserved name &apos;{2}&apos;. The names &apos;args&apos;, &apos;context&apos; and &apos;response&apos; are reserved..
+        /// </summary>
+        internal static string LogEntryHelper_ContextNameReserved {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ContextNameReserved", resourceCulture);
             }
         }
 
@@ -2398,6 +2605,69 @@ namespace HotChocolate.Fusion.Properties {
         internal static string TypeDefinitionExtensions_TheSpecifiedTypeIsNotAnAbstractType {
             get {
                 return ResourceManager.GetString("TypeDefinitionExtensions_TheSpecifiedTypeIsNotAnAbstractType", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The router context field &apos;{0}&apos; is declared by &apos;{1}&apos; and &apos;{2}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_RouterContextFieldDeclaredTwice {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_RouterContextFieldDeclaredTwice", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The router context field &apos;{0}&apos; has more than one binding directive ({1}). A field can have at most one binding directive..
+        /// </summary>
+        internal static string LogEntryHelper_RouterContextFieldMultipleBindings {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_RouterContextFieldMultipleBindings", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The router context field &apos;{0}&apos; has no binding directive. Only a field with a nested router context input type can omit it..
+        /// </summary>
+        internal static string LogEntryHelper_RouterContextFieldUnbound {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_RouterContextFieldUnbound", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The router context definitions contain invalid GraphQL: {0}.
+        /// </summary>
+        internal static string LogEntryHelper_RouterContextInvalidGraphQL {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_RouterContextInvalidGraphQL", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The path &apos;{0}&apos; of the @{1} directive on the router context field &apos;{2}&apos; is invalid. A path is &apos;$&apos; followed by &apos;.name&apos; segments, where a segment can be quoted, and must not contain functions, wildcards or indexes..
+        /// </summary>
+        internal static string LogEntryHelper_RouterContextPathInvalid {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_RouterContextPathInvalid", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The input type &apos;{0}&apos; in schema &apos;{1}&apos; is marked @routerContext but is used as the type of router context field &apos;{2}&apos;. Remove the marker..
+        /// </summary>
+        internal static string LogEntryHelper_RouterContextNestedRoot {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_RouterContextNestedRoot", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The input type &apos;{0}&apos; in schema &apos;{1}&apos; is used by the router context and by the schema itself. Use a separate type for the router context..
+        /// </summary>
+        internal static string LogEntryHelper_RouterContextTypeShared {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_RouterContextTypeShared", resourceCulture);
             }
         }
     }

@@ -15,7 +15,7 @@ public sealed class EfCoreSagaTransaction(IDbContextTransaction transaction) : I
     /// <param name="cancellationToken">A token to observe for cancellation.</param>
     public async Task CommitAsync(CancellationToken cancellationToken)
     {
-        await transaction.CommitAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -24,7 +24,7 @@ public sealed class EfCoreSagaTransaction(IDbContextTransaction transaction) : I
     /// <param name="cancellationToken">A token to observe for cancellation.</param>
     public async Task RollbackAsync(CancellationToken cancellationToken)
     {
-        await transaction.RollbackAsync(cancellationToken);
+        await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -32,6 +32,6 @@ public sealed class EfCoreSagaTransaction(IDbContextTransaction transaction) : I
     /// </summary>
     public async ValueTask DisposeAsync()
     {
-        await transaction.DisposeAsync();
+        await transaction.DisposeAsync().ConfigureAwait(false);
     }
 }

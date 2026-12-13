@@ -29,14 +29,10 @@ public class SchemaParserTests
             {
                 var fooType = Assert.IsType<MutableObjectTypeDefinition>(type);
                 Assert.Equal("Foo", fooType.Name);
-                Assert.Collection(
-                    fooType.Fields.AsEnumerable(),
-                    field =>
-                    {
-                        Assert.Equal("field", field.Name);
-                        var fieldType = Assert.IsType<MutableScalarTypeDefinition>(field.Type);
-                        Assert.Equal("String", fieldType.Name);
-                    });
+                var field = Assert.Single(fooType.Fields.AsEnumerable());
+                Assert.Equal("field", field.Name);
+                var fieldType = Assert.IsType<MutableScalarTypeDefinition>(field.Type);
+                Assert.Equal("String", fieldType.Name);
             },
             type =>
             {
@@ -71,14 +67,10 @@ public class SchemaParserTests
             {
                 var fooType = Assert.IsType<MutableObjectTypeDefinition>(type);
                 Assert.Equal("Foo", fooType.Name);
-                Assert.Collection(
-                    fooType.Fields.AsEnumerable(),
-                    field =>
-                    {
-                        Assert.Equal("field", field.Name);
-                        var fieldType = Assert.IsType<MissingType>(field.Type);
-                        Assert.Equal("Bar", fieldType.Name);
-                    });
+                var field = Assert.Single(fooType.Fields.AsEnumerable());
+                Assert.Equal("field", field.Name);
+                var fieldType = Assert.IsType<MissingType>(field.Type);
+                Assert.Equal("Bar", fieldType.Name);
             });
     }
 
@@ -109,14 +101,10 @@ public class SchemaParserTests
                 var fooType = Assert.IsType<MutableObjectTypeDefinition>(type);
                 Assert.Equal("Foo", fooType.Name);
                 Assert.True(fooType.IsTypeExtension());
-                Assert.Collection(
-                    fooType.Fields.AsEnumerable(),
-                    field =>
-                    {
-                        Assert.Equal("field", field.Name);
-                        var fieldType = Assert.IsType<MissingType>(field.Type);
-                        Assert.Equal("Bar", fieldType.Name);
-                    });
+                var field = Assert.Single(fooType.Fields.AsEnumerable());
+                Assert.Equal("field", field.Name);
+                var fieldType = Assert.IsType<MissingType>(field.Type);
+                Assert.Equal("Bar", fieldType.Name);
             });
     }
 

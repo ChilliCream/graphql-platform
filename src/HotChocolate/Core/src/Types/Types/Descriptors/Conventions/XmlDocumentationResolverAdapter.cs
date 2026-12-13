@@ -9,7 +9,7 @@ internal sealed class XmlDocumentationResolverAdapter(
     IXmlDocumentationFileResolver fileResolver)
     : IXmlDocumentationResolver
 {
-    private readonly ConditionalWeakTable<XDocument, IReadOnlyDictionary<string, XElement>> _cache = new();
+    private readonly ConditionalWeakTable<XDocument, IReadOnlyDictionary<string, XElement>> _cache = [];
 
     public bool TryGetMemberLookup(
         Assembly assembly,

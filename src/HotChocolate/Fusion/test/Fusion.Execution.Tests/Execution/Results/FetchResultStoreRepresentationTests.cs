@@ -1175,48 +1175,41 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
         var shape = RepresentationShapeBuilder.Build(lookupField, requirements, s_schema, "Foo");
 
         // assert
+        var node = Assert.Single(shape);
+        node.Name.MatchInlineSnapshot(
+            """
+            data
+            """);
+        var child = Assert.Single(node.Nodes);
+        $"{child.Name}:{child.Nodes.IsDefault}".MatchInlineSnapshot(
+            """
+            foo:True
+            """);
         Assert.Collection(
-            shape,
-            node =>
+            node.Branches,
+            branch =>
             {
-                node.Name.MatchInlineSnapshot(
+                branch.TypeCondition.MatchInlineSnapshot(
                     """
-                    data
+                    Bar
                     """);
-                Assert.Collection(
-                    node.Nodes,
-                    child => $"{child.Name}:{child.Nodes.IsDefault}".MatchInlineSnapshot(
-                        """
-                        foo:True
-                        """));
-                Assert.Collection(
-                    node.Branches,
-                    branch =>
-                    {
-                        branch.TypeCondition.MatchInlineSnapshot(
-                            """
-                            Bar
-                            """);
-                        Assert.Collection(
-                            branch.Nodes,
-                            child => $"{child.Name}:{child.Nodes.IsDefault}".MatchInlineSnapshot(
-                                """
-                                bar:True
-                                """));
-                    },
-                    branch =>
-                    {
-                        branch.TypeCondition.MatchInlineSnapshot(
-                            """
-                            Qux
-                            """);
-                        Assert.Collection(
-                            branch.Nodes,
-                            child => $"{child.Name}:{child.Nodes.IsDefault}".MatchInlineSnapshot(
-                                """
-                                qux:True
-                                """));
-                    });
+                var barChild = Assert.Single(branch.Nodes);
+                $"{barChild.Name}:{barChild.Nodes.IsDefault}".MatchInlineSnapshot(
+                    """
+                    bar:True
+                    """);
+            },
+            branch =>
+            {
+                branch.TypeCondition.MatchInlineSnapshot(
+                    """
+                    Qux
+                    """);
+                var quxChild = Assert.Single(branch.Nodes);
+                $"{quxChild.Name}:{quxChild.Nodes.IsDefault}".MatchInlineSnapshot(
+                    """
+                    qux:True
+                    """);
             });
     }
 
@@ -1234,36 +1227,28 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
         var shape = RepresentationShapeBuilder.Build(lookupField, requirements, s_schema, "Foo");
 
         // assert
+        var node = Assert.Single(shape);
+        node.Name.MatchInlineSnapshot(
+            """
+            data
+            """);
+        Assert.False(node.Nodes.IsDefault);
+        Assert.Empty(node.Nodes);
+        var branch = Assert.Single(node.Branches);
+        branch.TypeCondition.MatchInlineSnapshot(
+            """
+            Bar
+            """);
         Assert.Collection(
-            shape,
-            node =>
-            {
-                node.Name.MatchInlineSnapshot(
-                    """
-                    data
-                    """);
-                Assert.False(node.Nodes.IsDefault);
-                Assert.Empty(node.Nodes);
-                Assert.Collection(
-                    node.Branches,
-                    branch =>
-                    {
-                        branch.TypeCondition.MatchInlineSnapshot(
-                            """
-                            Bar
-                            """);
-                        Assert.Collection(
-                            branch.Nodes,
-                            child => $"{child.Name}:{child.Nodes.IsDefault}".MatchInlineSnapshot(
-                                """
-                                bar:True
-                                """),
-                            child => $"{child.Name}:{child.Nodes.IsDefault}".MatchInlineSnapshot(
-                                """
-                                baz:True
-                                """));
-                    });
-            });
+            branch.Nodes,
+            child => $"{child.Name}:{child.Nodes.IsDefault}".MatchInlineSnapshot(
+                """
+                bar:True
+                """),
+            child => $"{child.Name}:{child.Nodes.IsDefault}".MatchInlineSnapshot(
+                """
+                baz:True
+                """));
     }
 
     [Fact]

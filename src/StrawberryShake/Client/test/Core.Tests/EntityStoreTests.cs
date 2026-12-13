@@ -24,13 +24,9 @@ public class EntityStoreTests
         await Task.Delay(250, TestContext.Current.CancellationToken);
 
         // assert
-        Assert.Collection(
-            updated,
-            item =>
-            {
-                Assert.Equal("abc", item.Foo);
-                Assert.Equal(1, item.Bar);
-            });
+        var updatedEntity = Assert.Single(updated);
+        Assert.Equal("abc", updatedEntity.Foo);
+        Assert.Equal(1, updatedEntity.Bar);
         Assert.Equal(1ul, version);
     }
 
@@ -91,14 +87,10 @@ public class EntityStoreTests
                 Assert.Equal(2, entity.Bar);
             });
 
-        Assert.Collection(
-            mockEntities.OrderBy(t => t.Id.Value),
-            item =>
-            {
-                var entity = Assert.IsType<MockEntity>(item.Entity);
-                Assert.Equal("abc", entity.Foo);
-                Assert.Equal(1, entity.Bar);
-            });
+        var entry = Assert.Single(mockEntities.OrderBy(t => t.Id.Value));
+        var mockEntity = Assert.IsType<MockEntity>(entry.Entity);
+        Assert.Equal("abc", mockEntity.Foo);
+        Assert.Equal(1, mockEntity.Bar);
     }
 
     public class MockEntity

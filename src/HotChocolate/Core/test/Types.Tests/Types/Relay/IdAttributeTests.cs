@@ -103,10 +103,13 @@ public class IdAttributeTests
                 .AddGlobalObjectIdentification(false)
                 .ExecuteRequestAsync(
                     OperationRequestBuilder.New()
-                        .SetDocument(@"query foo {
+                        .SetDocument(
+                            """
+                            query foo {
                                 interceptedId(id: 1)
                                 interceptedIds(ids: [1, 2])
-                            }")
+                            }
+                            """)
                         .Build(),
                     cancellationToken: TestContext.Current.CancellationToken);
 
@@ -250,19 +253,21 @@ public class IdAttributeTests
             .ExecuteAsync(
                 OperationRequestBuilder.New()
                     .SetDocument(
-                        @"query foo($someId: ID! $someIntId: ID!) {
-                                foo(input: {
-                                    someId: $someId
-                                    someIds: [$someIntId]
-                                    interceptedId: 1
-                                    interceptedIds: [1, 2] })
-                                {
-                                    someId
-                                    someIds
-                                    interceptedId
-                                    interceptedIds
-                                }
-                            }")
+                        """
+                        query foo($someId: ID! $someIntId: ID!) {
+                            foo(input: {
+                                someId: $someId
+                                someIds: [$someIntId]
+                                interceptedId: 1
+                                interceptedIds: [1, 2] })
+                            {
+                                someId
+                                someIds
+                                interceptedId
+                                interceptedIds
+                            }
+                        }
+                        """)
                     .SetVariableValues(
                         new Dictionary<string, object?>
                         {
