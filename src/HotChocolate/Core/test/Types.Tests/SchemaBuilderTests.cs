@@ -1036,13 +1036,15 @@ public class SchemaBuilderTests
         // arrange
         // act
         Action action = () => SchemaBuilder.New()
-            .AddDocumentFromString(@"
-                    type Query {
-                        foo : Bar
-                    }
-                    interface Bar {
-                        baz: String
-                    }")
+            .AddDocumentFromString(
+                """
+                type Query {
+                    foo : Bar
+                }
+                interface Bar {
+                    baz: String
+                }
+                """)
             .AddResolver("Query", "foo", "bar")
             .Create();
 
@@ -1056,7 +1058,8 @@ public class SchemaBuilderTests
         // arrange
         // act
         var schema = SchemaBuilder.New()
-            .AddDocumentFromString(@"
+            .AddDocumentFromString(
+                """
                 type Query {
                     foo : Baz
                 }
@@ -1067,7 +1070,8 @@ public class SchemaBuilderTests
 
                 interface Bar {
                     baz: String
-                }")
+                }
+                """)
             .AddResolver("Query", "foo", "bar")
             .AddResolver("Baz", "baz", "baz")
             .Create();
@@ -1082,13 +1086,15 @@ public class SchemaBuilderTests
         // arrange
         // act
         var schema = SchemaBuilder.New()
-            .AddDocumentFromString(@"
-                    type Query {
-                        foo : Bar
-                    }
-                    interface Bar {
-                        baz: String
-                    }")
+            .AddDocumentFromString(
+                """
+                type Query {
+                    foo : Bar
+                }
+                interface Bar {
+                    baz: String
+                }
+                """)
             .AddResolver("Query", "foo", "bar")
             .ModifyOptions(o => o.StrictValidation = false)
             .Create();
@@ -1102,13 +1108,15 @@ public class SchemaBuilderTests
     {
         // arrange
         var schema = SchemaBuilder.New()
-            .AddDocumentFromString(@"
-                    type Query {
-                        foo : Bar
-                    }
-                    interface Bar {
-                        baz: String
-                    }")
+            .AddDocumentFromString(
+                """
+                type Query {
+                    foo : Bar
+                }
+                interface Bar {
+                    baz: String
+                }
+                """)
             .AddResolver("Query", "foo", "bar")
             .ModifyOptions(o => o.StrictValidation = false)
             .Create();

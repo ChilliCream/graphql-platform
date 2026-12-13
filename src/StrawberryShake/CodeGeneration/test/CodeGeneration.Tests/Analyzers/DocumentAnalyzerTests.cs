@@ -25,16 +25,18 @@ public class DocumentAnalyzerTests
                 [
                     new(schema.ToSyntaxNode()),
                     new(Utf8GraphQLParser.Parse(
-                        @"extend scalar String @runtimeType(name: ""Abc"")"))
+                        """extend scalar String @runtimeType(name: "Abc")"""))
                 ]);
 
         var document =
-            Utf8GraphQLParser.Parse(@"
+            Utf8GraphQLParser.Parse(
+                """
                 query GetHero {
                     hero(episode: NEW_HOPE) {
                         name
                     }
-                }");
+                }
+                """);
 
         // act
         var clientModel =
@@ -78,7 +80,7 @@ public class DocumentAnalyzerTests
                 [
                     new(schema.ToSyntaxNode()),
                     new(Utf8GraphQLParser.Parse(
-                        @"extend scalar String @runtimeType(name: ""Abc"")")),
+                        """extend scalar String @runtimeType(name: "Abc")""")),
                     new(Utf8GraphQLParser.Parse(
                         "extend schema @key(fields: \"id\")"))
                 ]);

@@ -697,12 +697,14 @@ public class DirectiveTypeTests : TypeTestBase
     public void Directive_ValidateArgs_InvalidArg()
     {
         // arrange
-        const string sourceText = @"
+        const string sourceText =
+            """
             type Query {
                 foo: String @a(d:1 e:true)
             }
 
-            directive @a(c:Int d:Int! e:Int) on FIELD_DEFINITION";
+            directive @a(c:Int d:Int! e:Int) on FIELD_DEFINITION
+            """;
 
         // act
         void Action() =>
@@ -722,12 +724,14 @@ public class DirectiveTypeTests : TypeTestBase
     public void Directive_ValidateArgs_ArgMissing()
     {
         // arrange
-        const string sourceText = @"
+        const string sourceText =
+            """
             type Query {
                 foo: String @a
             }
 
-            directive @a(c:Int d:Int! e:Int) on FIELD_DEFINITION";
+            directive @a(c:Int d:Int! e:Int) on FIELD_DEFINITION
+            """;
 
         // act
         void Action() =>
@@ -747,12 +751,14 @@ public class DirectiveTypeTests : TypeTestBase
     public void Directive_ValidateArgs_NonNullArgIsNull()
     {
         // arrange
-        const string sourceText = @"
+        const string sourceText =
+            """
             type Query {
                 foo: String @a(d: null)
             }
 
-            directive @a(c:Int d:Int! e:Int) on FIELD_DEFINITION";
+            directive @a(c:Int d:Int! e:Int) on FIELD_DEFINITION
+            """;
 
         // act
         void Action() =>

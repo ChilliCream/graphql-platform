@@ -290,13 +290,15 @@ public class QueryableProjectionFilterTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"{
+                    """
+                    {
                         root {
                             foo {
                                 id
                             }
                         }
-                    }")
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
@@ -317,7 +319,8 @@ public class QueryableProjectionFilterTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"{
+                    """
+                    {
                         root {
                             id
                             foo {
@@ -325,7 +328,8 @@ public class QueryableProjectionFilterTests
                                 barEnum
                             }
                         }
-                    }")
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
@@ -346,7 +350,8 @@ public class QueryableProjectionFilterTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"{
+                    """
+                    {
                         root {
                             id
                             foo {
@@ -359,7 +364,8 @@ public class QueryableProjectionFilterTests
                                 }
                             }
                         }
-                    }")
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 

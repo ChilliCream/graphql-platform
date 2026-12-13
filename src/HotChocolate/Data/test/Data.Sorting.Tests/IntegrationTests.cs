@@ -18,13 +18,14 @@ public class IntegrationTests
             .AddSorting()
             .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
 
-        const string query = @"
-        {
-            foos(order: { createdUtc: DESC }) {
-                createdUtc
+        const string query =
+            """
+            {
+                foos(order: { createdUtc: DESC }) {
+                    createdUtc
+                }
             }
-        }
-        ";
+            """;
 
         // act
         var result = await executor.ExecuteAsync(query, TestContext.Current.CancellationToken);
@@ -43,16 +44,17 @@ public class IntegrationTests
             .AddSorting()
             .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
 
-        const string query = @"
-        {
-            books(order: [{ author: { name: ASC, age: ASC }, title: DESC }]) {
-                title
-                author {
-                    name
+        const string query =
+            """
+            {
+                books(order: [{ author: { name: ASC, age: ASC }, title: DESC }]) {
+                    title
+                    author {
+                        name
+                    }
                 }
             }
-        }
-        ";
+            """;
 
         // act
         var result = await executor.ExecuteAsync(query, TestContext.Current.CancellationToken);

@@ -186,14 +186,15 @@ public class SubscriptionSingleRootFieldRuleTests
     [Fact]
     public void DisallowedSkipDirectiveOnRootField()
     {
-        ExpectErrors(@"
-                subscription requiredRuntimeValidation($bool: Boolean!) {
-                    newMessage @skip(if: $bool) {
-                        body
-                        sender
-                    }
+        ExpectErrors(
+            """
+            subscription requiredRuntimeValidation($bool: Boolean!) {
+                newMessage @skip(if: $bool) {
+                    body
+                    sender
                 }
-            ",
+            }
+            """,
             t => Assert.Equal(
                 "The skip and include directives are not allowed to be used on root fields of "
                 + "the subscription type.",
@@ -203,14 +204,15 @@ public class SubscriptionSingleRootFieldRuleTests
     [Fact]
     public void DisallowedIncludeDirectiveOnRootField()
     {
-        ExpectErrors(@"
-                subscription requiredRuntimeValidation($bool: Boolean!) {
-                    newMessage @include(if: $bool) {
-                        body
-                        sender
-                    }
+        ExpectErrors(
+            """
+            subscription requiredRuntimeValidation($bool: Boolean!) {
+                newMessage @include(if: $bool) {
+                    body
+                    sender
                 }
-            ",
+            }
+            """,
             t => Assert.Equal(
                 "The skip and include directives are not allowed to be used on root fields of "
                 + "the subscription type.",
@@ -221,18 +223,19 @@ public class SubscriptionSingleRootFieldRuleTests
     public void DisallowedSkipDirectiveOnRootFieldWithinFragment()
     {
         // arrange
-        ExpectErrors(@"
-                subscription sub {
-                    ...newMessageFields
-                }
+        ExpectErrors(
+            """
+            subscription sub {
+                ...newMessageFields
+            }
 
-                fragment newMessageFields on Subscription {
-                    newMessage @skip(if: true) {
-                        body
-                        sender
-                    }
+            fragment newMessageFields on Subscription {
+                newMessage @skip(if: true) {
+                    body
+                    sender
                 }
-            ",
+            }
+            """,
             t => Assert.Equal(
                 "The skip and include directives are not allowed to be used on root fields of "
                 + "the subscription type.",
@@ -267,18 +270,19 @@ public class SubscriptionSingleRootFieldRuleTests
     public void DisallowedIncludeDirectiveOnRootFieldWithinFragment()
     {
         // arrange
-        ExpectErrors(@"
-                subscription sub {
-                    ...newMessageFields
-                }
+        ExpectErrors(
+            """
+            subscription sub {
+                ...newMessageFields
+            }
 
-                fragment newMessageFields on Subscription {
-                    newMessage @include(if: true) {
-                        body
-                        sender
-                    }
+            fragment newMessageFields on Subscription {
+                newMessage @include(if: true) {
+                    body
+                    sender
                 }
-            ",
+            }
+            """,
             t => Assert.Equal(
                 "The skip and include directives are not allowed to be used on root fields of "
                 + "the subscription type.",
@@ -289,16 +293,17 @@ public class SubscriptionSingleRootFieldRuleTests
     public void DisallowedSkipDirectiveOnRootFieldWithinInlineFragment()
     {
         // arrange
-        ExpectErrors(@"
-                subscription sub {
-                    ...on Subscription {
-                        newMessage @skip(if: true) {
-                            body
-                            sender
-                        }
+        ExpectErrors(
+            """
+            subscription sub {
+                ...on Subscription {
+                    newMessage @skip(if: true) {
+                        body
+                        sender
                     }
                 }
-            ",
+            }
+            """,
             t => Assert.Equal(
                 "The skip and include directives are not allowed to be used on root fields of "
                 + "the subscription type.",
@@ -309,16 +314,17 @@ public class SubscriptionSingleRootFieldRuleTests
     public void DisallowedIncludeDirectiveOnRootFieldWithinInlineFragment()
     {
         // arrange
-        ExpectErrors(@"
-                subscription sub {
-                    ...on Subscription {
-                        newMessage @include(if: true) {
-                            body
-                            sender
-                        }
+        ExpectErrors(
+            """
+            subscription sub {
+                ...on Subscription {
+                    newMessage @include(if: true) {
+                        body
+                        sender
                     }
                 }
-            ",
+            }
+            """,
             t => Assert.Equal(
                 "The skip and include directives are not allowed to be used on root fields of "
                 + "the subscription type.",
