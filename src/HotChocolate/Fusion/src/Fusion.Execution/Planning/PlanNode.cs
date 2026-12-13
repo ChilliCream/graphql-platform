@@ -146,13 +146,9 @@ internal sealed record PlanNode
     /// The cost estimate compared with the best complete plan during pruning.
     /// </summary>
     public double BestCaseCost
-        => Options.CostKeptSteps
-            ? PlannerCostEstimator.EstimateKeptStepPruneCost(this)
-            : Options.PruneOnPathCostOnly
-                ? PathCost
-                : Options.UseExactPruneBound
-                    ? PlannerCostEstimator.EstimatePruneCost(this)
-                    : PathCost + RemainingCost;
+        => Options.PruneOnPathCostOnly
+            ? PathCost
+            : PlannerCostEstimator.EstimateKeptStepPruneCost(this);
 
     public string CreateOperationName(int stepId)
     {
@@ -182,21 +178,6 @@ internal sealed record PlanNode
                 yield return (step, i, step.SchemaName);
             }
         }
-    }
-
-    /// <summary>
-    /// Gets the names of the source schemas of the candidate steps for the selection set.
-    /// </summary>
-    internal ImmutableHashSet<string> GetCandidateSchemas(uint selectionSetId)
-    {
-        var schemaNames = ImmutableHashSet.CreateBuilder<string>();
-
-        foreach (var (_, _, schema) in GetCandidateSteps(selectionSetId))
-        {
-            schemaNames.Add(schema);
-        }
-
-        return schemaNames.ToImmutable();
     }
 
     /// <summary>

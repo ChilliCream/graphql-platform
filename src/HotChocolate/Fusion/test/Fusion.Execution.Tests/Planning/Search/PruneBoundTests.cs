@@ -50,12 +50,15 @@ public sealed class PruneBoundTests(ITestOutputHelper output) : FusionTestBase
         var seeds = PlannerSearchTests.GetBaselineSeeds(expansionLimit: 2_000).ToArray();
         var referenceOptions = new OperationPlannerOptions
         {
-            PruneOnPathCostOnly = true,
+            ReduceLookupOrder = false,
+            DeduplicateStates = false,
+            DisableKeptStepCoverBound = true,
             MaxExpandedNodes = 200_000
         };
         var exactOptions = new OperationPlannerOptions
         {
-            UseExactPruneBound = true,
+            ReduceLookupOrder = false,
+            DeduplicateStates = false,
             MaxExpandedNodes = 2_000_000
         };
         var compared = 0;
@@ -79,12 +82,12 @@ public sealed class PruneBoundTests(ITestOutputHelper output) : FusionTestBase
 
             var (_, exact) = DependencyDepthTests.PlanWithCost(schema, operation, exactOptions);
             Assert.True(exact.PathCost.Equals(reference.PathCost),
-                $"Seed {seed}: exact {exact.PathCost:R}, path-cost-only {reference.PathCost:R}.");
+                $"Seed {seed}: cover bound {exact.PathCost:R}, conservative bound {reference.PathCost:R}.");
             compared++;
         }
 
         // assert
-        var summary = $"Compared {compared}/{seeds.Length} seeds against path-cost-only search "
+        var summary = $"Compared {compared}/{seeds.Length} seeds against search without the cover bound "
             + $"with limit {referenceOptions.MaxExpandedNodes}; {seeds.Length - compared} not comparable.";
         output.WriteLine(summary);
         Assert.True(seeds.Length > 0 && compared * 5 >= seeds.Length * 4, summary);

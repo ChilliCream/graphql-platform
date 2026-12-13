@@ -141,11 +141,29 @@ public class OperationPlannerCostModelTests : FusionTestBase
     [Theory]
     [InlineData(1.5)]
     [InlineData(10.0)]
-    public void PruneCost_Should_MatchCompletionCost_When_OneOperationRemains(double operationWeight)
+    public void PruneCost_Should_MatchCompletionCost_When_OneRootOperationIsKept(double operationWeight)
     {
         // arrange
-        var options = new OperationPlannerOptions { OperationWeight = operationWeight, UseExactPruneBound = true };
-        var pending = CreateNode(0, 0, 0, options) with { Backlog = CreateBacklog(1) };
+        var options = new OperationPlannerOptions { OperationWeight = operationWeight };
+        var pending = CreateNode(1, 1, 0, options) with
+        {
+            Backlog = CreateBacklog(1),
+            Steps =
+            [
+                new OperationPlanStep
+                {
+                    Id = 1,
+                    Definition = Utf8GraphQLParser.Parse("{ product }").Definitions
+                        .OfType<OperationDefinitionNode>().Single(),
+                    Type = CreateCompositeSchema().QueryType,
+                    RootSelectionSetId = 1,
+                    SelectionSets = [1u],
+                    SchemaName = "a",
+                    Target = SelectionPath.Root,
+                    Source = SelectionPath.Root
+                }
+            ]
+        };
         var completed = CreateNode(1, 1, 0, options);
 
         // act
@@ -188,7 +206,7 @@ public class OperationPlannerCostModelTests : FusionTestBase
                 f6: Int
             }
             """);
-        var options = new OperationPlannerOptions { OperationWeight = operationWeight, UseExactPruneBound = operationWeight == 1.5 };
+        var options = new OperationPlannerOptions { OperationWeight = operationWeight };
 
         // act
         var plan = PlanOperation(schema, "{ f1 f2 f3 f4 f5 f6 }", options);

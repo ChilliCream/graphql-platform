@@ -12,9 +12,7 @@ namespace HotChocolate.Fusion.Planning;
 public sealed partial class OperationPlanner
 {
     private Backlog CreateBacklog()
-        => _options.UseExactPruneBound
-            ? Backlog.Create(new LookupOperationBoundCache(_schema))
-            : Backlog.Empty;
+        => Backlog.Create(new LookupOperationBoundCache(_schema));
 
     private (PlanNode Node, SelectionSet First) CreateQueryPlanBase(
         OperationDefinitionNode operationDefinition,

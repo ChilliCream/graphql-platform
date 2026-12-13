@@ -15,9 +15,6 @@ public sealed partial class OperationPlanner
         double PathCost,
         ImmutableDictionary<int, int> StepDepths);
 
-    private static List<(int Provider, int Dependent)>? CreateDependencyDepthUpdates(PlanNode current)
-        => current.Options.UseDependencyDepth ? [] : null;
-
     private static int GetNewStepDepth(
         PlanNode current,
         int stepId,
@@ -44,12 +41,6 @@ public sealed partial class OperationPlanner
         List<(int Provider, int Dependent)>? depthUpdates,
         OperationPlanStep? provider)
     {
-        if (!next.Options.UseDependencyDepth)
-        {
-            queue.EnqueueBranches(next);
-            return;
-        }
-
         if (provider?.Dependents.IsEmpty == false)
         {
             depthUpdates ??= [];
