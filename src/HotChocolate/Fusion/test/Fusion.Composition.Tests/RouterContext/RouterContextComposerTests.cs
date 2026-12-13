@@ -16,13 +16,13 @@ public sealed class RouterContextComposerTests
         {
             RouterContextSourceText =
                 """
-                extend input RouterContext {
+                input ShopContext @routerContext {
                     tenant: String @fromEnvironmentVariable(name: "TENANT")
                     region: String @fromSettings(path: "$.sourceSchemas.orders.region")
                     auth: AuthContext
                 }
 
-                input AuthContext @routerContext {
+                input AuthContext {
                     issuer: String @fromRouterContext(path: "$.http.request.headers")
                 }
                 """
@@ -34,18 +34,19 @@ public sealed class RouterContextComposerTests
             """
             type Query { orders: [String] }
 
-            extend input RouterContext {
+            input ShopContext @routerContext {
                 orderLimit: Int @fromSettings(path: "$.limits.\"max orders\"")
             }
             """,
             """
             type Query { users: [String] }
 
-            extend input RouterContext {
+            input ShopContext @routerContext {
                 userHeader: String @fromRouterContext(path: "$.http.request.headers")
+                userAuth: AuthContext
             }
 
-            extend input AuthContext @routerContext {
+            input AuthContext {
                 audience: String @fromEnvironmentVariable(name: "AUDIENCE")
             }
             """);
@@ -55,13 +56,14 @@ public sealed class RouterContextComposerTests
         Format(GetRouterContext(result.Value)).MatchInlineSnapshot(
             """
             scalars: HttpHeaders
-            input RouterContext
+            input fusion__RouterContext
               http: HttpContext @fromHttpContext (built-in)
               tenant: String @fromEnvironmentVariable(TENANT) (gateway)
               region: String @fromSettings($.sourceSchemas.orders.region, root: gateway) (gateway)
               auth: AuthContext (gateway)
               orderLimit: Int @fromSettings($.limits."max orders", root: schema A) (A)
               userHeader: String @fromRouterContext($.http.request.headers) (B)
+              userAuth: AuthContext (B)
             input HttpContext
               request: HttpRequest (built-in)
             input HttpRequest
@@ -80,7 +82,7 @@ public sealed class RouterContextComposerTests
         {
             RouterContextSourceText =
                 """
-                extend input RouterContext {
+                input ShopContext @routerContext {
                     tenant: String @fromEnvironmentVariable(name: "TENANT")
                 }
                 """
@@ -92,7 +94,7 @@ public sealed class RouterContextComposerTests
             """
             type Query { orders: [String] }
 
-            extend input RouterContext {
+            input OtherContext @routerContext {
                 tenant: String @fromEnvironmentVariable(name: "OTHER")
             }
             """);
@@ -102,10 +104,10 @@ public sealed class RouterContextComposerTests
         log.Single().ToString().MatchInlineSnapshot(
             """
             {
-              "message": "The router context field 'RouterContext.tenant' is declared by 'gateway' and 'A'.",
+              "message": "The router context field 'OtherContext.tenant' is declared by 'gateway' and 'A'.",
               "code": "ROUTER_CONTEXT_FIELD_DECLARED_TWICE",
               "severity": "Error",
-              "coordinate": "RouterContext.tenant",
+              "coordinate": "OtherContext.tenant",
               "schema": "A",
               "extensions": {}
             }
@@ -120,7 +122,7 @@ public sealed class RouterContextComposerTests
             """
             type Query { ping: String }
 
-            extend input RouterContext {
+            input ShopContext @routerContext {
                 tenant: String @fromEnvironmentVariable(name: "TENANT")
             }
             """;
@@ -131,28 +133,30 @@ public sealed class RouterContextComposerTests
         // assert
         Assert.True(result.IsFailure);
         Assert.Equal(
-            "The router context field 'RouterContext.tenant' is declared by 'A' and 'B'.",
+            "The router context field 'ShopContext.tenant' is declared by 'A' and 'B'.",
             log.Single().Message);
     }
 
     [Fact]
     public void RouterContext_Should_Fail_When_SchemaRedeclaresBuiltInField()
     {
-        // arrange & act
-        var (result, log) = Compose(
-            new SchemaComposerOptions(),
+        // arrange
+        const string schema =
             """
             type Query { ping: String }
 
-            extend input RouterContext {
+            input ShopContext @routerContext {
                 http: String @fromEnvironmentVariable(name: "HTTP")
             }
-            """);
+            """;
+
+        // act
+        var (result, log) = Compose(new SchemaComposerOptions(), schema);
 
         // assert
         Assert.True(result.IsFailure);
         Assert.Equal(
-            "The router context field 'RouterContext.http' is declared by 'built-in' and 'A'.",
+            "The router context field 'ShopContext.http' is declared by 'built-in' and 'A'.",
             log.Single().Message);
     }
 
@@ -164,11 +168,11 @@ public sealed class RouterContextComposerTests
         {
             RouterContextSourceText =
                 """
-                input AuthContext @routerContext {
+                input AuthContext {
                     issuer: String @fromEnvironmentVariable(name: "ISSUER")
                 }
 
-                extend input RouterContext {
+                input ShopContext @routerContext {
                     auth: AuthContext
                 }
                 """
@@ -180,11 +184,12 @@ public sealed class RouterContextComposerTests
             """
             type Query { orders: [String] }
 
-            extend input RouterContext {
+            input ShopContext @routerContext {
                 tenant: String @fromEnvironmentVariable(name: "TENANT")
+                order: [OrderContext!]!
             }
 
-            input OrderContext @routerContext {
+            input OrderContext {
                 limit: Int @fromSettings(path: "$.limit")
             }
             """);
@@ -195,22 +200,26 @@ public sealed class RouterContextComposerTests
             ["Query", "String"],
             result.Value.Types.AsEnumerable().Select(t => t.Name).Where(n => !n.StartsWith("fusion__")));
         Assert.Equal(
-            ["RouterContext", "HttpContext", "HttpRequest", "AuthContext", "OrderContext"],
+            ["fusion__RouterContext", "HttpContext", "HttpRequest", "AuthContext", "OrderContext"],
             GetRouterContext(result.Value).Types.Select(t => t.Name));
     }
 
     [Fact]
     public void RouterContext_Should_ComposeDefaultOnly_When_NoSourceSchemaContributes()
     {
-        // arrange & act
-        var (result, _) = Compose(new SchemaComposerOptions(), "type Query { ping: String }");
+        // arrange
+        var options = new SchemaComposerOptions();
+        const string schema = "type Query { ping: String }";
+
+        // act
+        var (result, _) = Compose(options, schema);
 
         // assert
         Assert.True(result.IsSuccess);
         Format(GetRouterContext(result.Value)).MatchInlineSnapshot(
             """
             scalars: HttpHeaders
-            input RouterContext
+            input fusion__RouterContext
               http: HttpContext @fromHttpContext (built-in)
             input HttpContext
               request: HttpRequest (built-in)
@@ -222,28 +231,30 @@ public sealed class RouterContextComposerTests
     [Fact]
     public void RouterContext_Should_Fail_When_FieldHasMultipleBindings()
     {
-        // arrange & act
-        var (result, log) = Compose(
-            new SchemaComposerOptions(),
+        // arrange
+        const string schema =
             """
             type Query { ping: String }
 
-            extend input RouterContext {
+            input ShopContext @routerContext {
                 tenant: String
                     @fromEnvironmentVariable(name: "TENANT")
                     @fromSettings(path: "$.tenant")
             }
-            """);
+            """;
+
+        // act
+        var (result, log) = Compose(new SchemaComposerOptions(), schema);
 
         // assert
         Assert.True(result.IsFailure);
         log.Single().ToString().MatchInlineSnapshot(
             """
             {
-              "message": "The router context field 'RouterContext.tenant' has more than one binding directive (@fromEnvironmentVariable, @fromSettings). A field can have at most one binding directive.",
+              "message": "The router context field 'ShopContext.tenant' has more than one binding directive (@fromEnvironmentVariable, @fromSettings). A field can have at most one binding directive.",
               "code": "ROUTER_CONTEXT_FIELD_MULTIPLE_BINDINGS",
               "severity": "Error",
-              "coordinate": "RouterContext.tenant",
+              "coordinate": "ShopContext.tenant",
               "member": "tenant",
               "schema": "A",
               "extensions": {}
@@ -259,22 +270,24 @@ public sealed class RouterContextComposerTests
     [InlineData("fromRouterContext", "$..tenant")]
     public void RouterContext_Should_Fail_When_PathIsInvalid(string directive, string path)
     {
-        // arrange & act
-        var (result, log) = Compose(
-            new SchemaComposerOptions(),
+        // arrange
+        var schema =
             $$"""
             type Query { ping: String }
 
-            extend input RouterContext {
+            input ShopContext @routerContext {
                 tenant: String @{{directive}}(path: "{{path}}")
             }
-            """);
+            """;
+
+        // act
+        var (result, log) = Compose(new SchemaComposerOptions(), schema);
 
         // assert
         Assert.True(result.IsFailure);
         Assert.Equal(
             $"The path '{path}' of the @{directive} directive on the router context field "
-            + "'RouterContext.tenant' is invalid. A path is '$' followed by '.name' segments, "
+            + "'ShopContext.tenant' is invalid. A path is '$' followed by '.name' segments, "
             + "where a segment can be quoted, and must not contain functions, wildcards or "
             + "indexes.",
             log.Single().Message);
@@ -313,26 +326,28 @@ public sealed class RouterContextComposerTests
     [Fact]
     public void RouterContext_Should_Fail_When_FieldWithoutBindingIsNotANestedRouterContextType()
     {
-        // arrange & act
-        var (result, log) = Compose(
-            new SchemaComposerOptions(),
+        // arrange
+        const string schema =
             """
             type Query { ping: String }
 
-            extend input RouterContext {
+            input ShopContext @routerContext {
                 tenant: String
             }
-            """);
+            """;
+
+        // act
+        var (result, log) = Compose(new SchemaComposerOptions(), schema);
 
         // assert
         Assert.True(result.IsFailure);
         log.Single().ToString().MatchInlineSnapshot(
             """
             {
-              "message": "The router context field 'RouterContext.tenant' has no binding directive. Only a field of a nested @routerContext type can omit it.",
+              "message": "The router context field 'ShopContext.tenant' has no binding directive. Only a field with a nested router context input type can omit it.",
               "code": "ROUTER_CONTEXT_FIELD_UNBOUND",
               "severity": "Error",
-              "coordinate": "RouterContext.tenant",
+              "coordinate": "ShopContext.tenant",
               "member": "tenant",
               "schema": "A",
               "extensions": {}
@@ -344,7 +359,7 @@ public sealed class RouterContextComposerTests
     public void RouterContext_Should_Fail_When_GatewayDefinitionsAreInvalidGraphQL()
     {
         // arrange
-        var options = new SchemaComposerOptions { RouterContextSourceText = "extend input RouterContext {" };
+        var options = new SchemaComposerOptions { RouterContextSourceText = "input ShopContext @routerContext {" };
 
         // act
         var (result, log) = Compose(options, "type Query { ping: String }");
@@ -377,6 +392,127 @@ public sealed class RouterContextComposerTests
             $"The @context directive on type 'User' in schema 'A' has the reserved name '{name}'. "
             + "The names 'args', 'context' and 'response' are reserved.",
             log.Single().Message);
+    }
+
+    [Fact]
+    public void Compose_Should_KeepType_When_UnmarkedInputIsNamedRouterContext()
+    {
+        // arrange
+        const string schema =
+            """
+            type Query { ping(input: RouterContext): String }
+            input RouterContext { message: String }
+            """;
+
+        // act
+        var (result, log) = Compose(new SchemaComposerOptions(), schema);
+
+        // assert
+        Assert.True(result.IsSuccess, string.Join(Environment.NewLine, log));
+        var input = Assert.IsType<MutableInputObjectTypeDefinition>(result.Value.Types["RouterContext"]);
+        Assert.Equal("message", Assert.Single(input.Fields.AsEnumerable()).Name);
+    }
+
+    [Fact]
+    public void Compose_Should_UseDifferentRootName_When_AnAuthorUsesTheInternalName()
+    {
+        // arrange
+        const string schema =
+            """
+            type Query { ping(input: fusion__RouterContext): String }
+            input fusion__RouterContext { message: String }
+            input ShopContext @routerContext { details: fusion__RouterContext1 }
+            input fusion__RouterContext1 {
+                label: String @fromEnvironmentVariable(name: "LABEL")
+            }
+            """;
+
+        // act
+        var (result, _) = Compose(new SchemaComposerOptions(), schema);
+
+        // assert
+        Assert.True(result.IsSuccess);
+        Assert.IsType<MutableInputObjectTypeDefinition>(result.Value.Types["fusion__RouterContext"]);
+        var definition = GetRouterContext(result.Value);
+        Assert.Equal("fusion__RouterContext2", definition.Root.Name);
+        Assert.True(definition.TryGetType("fusion__RouterContext1", out _));
+    }
+
+    [Fact]
+    public void Compose_Should_MergeFields_When_MarkedTypesHaveDifferentNames()
+    {
+        // arrange
+        const string schema =
+            """
+            type Query { ping: String }
+            input ShopContext @routerContext {
+                currency: String @fromEnvironmentVariable(name: "CURRENCY")
+            }
+            input LocaleContext @routerContext {
+                language: String @fromEnvironmentVariable(name: "LANGUAGE")
+            }
+            """;
+
+        // act
+        var (result, _) = Compose(new SchemaComposerOptions(), schema);
+
+        // assert
+        Assert.True(result.IsSuccess);
+        var definition = GetRouterContext(result.Value);
+        Assert.Equal(["http", "currency", "language"], definition.Root.Fields.Select(f => f.Name));
+        Assert.Equal(["HttpContext", "HttpRequest"], definition.Types.Skip(1).Select(t => t.Name));
+    }
+
+    [Theory]
+    [InlineData("type Query { ping(input: [ContextDetails!]!): String }")]
+    [InlineData("type Query { ping(input: OtherInput): String } input OtherInput { details: ContextDetails }")]
+    [InlineData("type Query { ping: String } directive @other(details: ContextDetails) on FIELD_DEFINITION")]
+    public void Compose_Should_ReportError_When_ContextTypeIsSharedWithSchema(string schemaTypes)
+    {
+        // arrange
+        var schema =
+            $$"""
+            {{schemaTypes}}
+            input ShopContext @routerContext { details: ContextDetails }
+            input ContextDetails { label: String @fromEnvironmentVariable(name: "LABEL") }
+            """;
+
+        // act
+        var (result, log) = Compose(new SchemaComposerOptions(), schema);
+
+        // assert
+        Assert.True(result.IsFailure);
+        var error = Assert.Single(log);
+        Assert.Equal("ROUTER_CONTEXT_TYPE_SHARED", error.Code);
+        Assert.Equal(
+            "The input type 'ContextDetails' in schema 'A' is used by the router context and by the schema itself. Use a separate type for the router context.",
+            error.Message);
+    }
+
+    [Fact]
+    public void Compose_Should_ReportError_When_NestedTypeIsMarked()
+    {
+        // arrange
+        const string schema =
+            """
+            type Query { ping: String }
+            input ShopContext @routerContext { options: ContextOptions }
+            input ContextOptions { details: [ContextDetails!]! }
+            input ContextDetails @routerContext {
+                label: String @fromEnvironmentVariable(name: "LABEL")
+            }
+            """;
+
+        // act
+        var (result, log) = Compose(new SchemaComposerOptions(), schema);
+
+        // assert
+        Assert.True(result.IsFailure);
+        var error = Assert.Single(log);
+        Assert.Equal("ROUTER_CONTEXT_NESTED_ROOT", error.Code);
+        Assert.Equal(
+            "The input type 'ContextDetails' in schema 'A' is marked @routerContext but is used as the type of router context field 'ContextOptions.details'. Remove the marker.",
+            error.Message);
     }
 
     private static (CompositionResult<MutableSchemaDefinition> Result, CompositionLog Log) Compose(
