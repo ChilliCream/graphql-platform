@@ -4,7 +4,6 @@ using HotChocolate.Execution;
 using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Fusion.Policies;
 using HotChocolate.Fusion.Types;
-using HotChocolate.Fusion.Types.Rewriters;
 using HotChocolate.Language;
 using HotChocolate.Language.Visitors;
 using HotChocolate.Types;
@@ -391,7 +390,10 @@ internal sealed class PolicyMarker
                     return;
                 }
 
-                var gate = analysis.GetGate(requirement.Key);
+                // A requirement with a client-visible dependency is not an exclusive read.
+                var gate = selections.TrueForAll(static selection => selection.IsInternal)
+                    ? analysis.GetGate(requirement.Key)
+                    : null;
 
                 foreach (var selection in selections)
                 {
@@ -421,10 +423,14 @@ internal sealed class PolicyMarker
             return null;
         }
 
-        var map = ValueSelectionToSelectionSetRewriter.Rewrite([requirement.Map]);
+        if (requirement.ReadBindings is not { } map)
+        {
+            return null;
+        }
+
         var selections = new List<Selection>();
 
-        return CollectRequirementSelections(map, contexts, requirement.InternalAlias, selections)
+        return CollectRequirementSelections(map, contexts, selections)
             ? selections
             : null;
     }
@@ -432,30 +438,18 @@ internal sealed class PolicyMarker
     private bool CollectRequirementSelections(
         SelectionSetNode selectionSet,
         List<OperationSelectionSet> contexts,
-        string? internalAlias,
         List<Selection> selections)
     {
-        if (internalAlias is not null && selectionSet.Selections.Count != 1)
-        {
-            (FieldNode Field, List<OperationSelectionSet> Contexts)? root = null;
-
-            if (!MatchAliasedRequirementRoots(selectionSet, contexts, ref root)
-                || root is null)
-            {
-                return false;
-            }
-        }
-
         foreach (var selection in selectionSet.Selections)
         {
             if (selection is FieldNode field)
             {
-                var responseName = internalAlias ?? field.Alias?.Value ?? field.Name.Value;
+                var responseName = field.Alias?.Value ?? field.Name.Value;
                 var children = new List<Selection>();
 
                 foreach (var context in contexts)
                 {
-                    if (context.TryGetSelection(responseName, out var match))
+                    if (context.TryGetSelection(responseName, out var match) && match.Field.Name == field.Name.Value)
                     {
                         if (!selections.Contains(match))
                         {
@@ -475,7 +469,6 @@ internal sealed class PolicyMarker
                     && !CollectRequirementSelections(
                         field.SelectionSet,
                         GetChildContexts(children),
-                        internalAlias: null,
                         selections))
                 {
                     return false;
@@ -485,41 +478,9 @@ internal sealed class PolicyMarker
                 && !CollectRequirementSelections(
                     fragment.SelectionSet,
                     NarrowContexts(fragment.TypeCondition, contexts),
-                    internalAlias,
                     selections))
             {
                 return false;
-            }
-        }
-
-        return true;
-    }
-
-    private bool MatchAliasedRequirementRoots(
-        SelectionSetNode selectionSet,
-        List<OperationSelectionSet> contexts,
-        ref (FieldNode Field, List<OperationSelectionSet> Contexts)? root)
-    {
-        foreach (var selection in selectionSet.Selections)
-        {
-            switch (selection)
-            {
-                case FieldNode field when root is null:
-                    root = (field, contexts);
-                    break;
-
-                case FieldNode field when root is { } first
-                    && SyntaxComparer.BySyntax.Equals(field.Name, first.Field.Name)
-                    && field.Arguments.SequenceEqual(first.Field.Arguments, SyntaxComparer.BySyntax)
-                    && contexts.SequenceEqual(first.Contexts):
-                    break;
-
-                case InlineFragmentNode { Directives.Count: 0 } fragment when MatchAliasedRequirementRoots(
-                    fragment.SelectionSet, NarrowContexts(fragment.TypeCondition, contexts), ref root):
-                    break;
-
-                default:
-                    return false;
             }
         }
 

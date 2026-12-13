@@ -126,6 +126,7 @@ public sealed partial class OperationPlanner
         string shortHash,
         ImmutableArray<DeferRoutingState> routingStates,
         PlanContextGraph contextGraph,
+        Operation rootOperation,
         PolicyPlanContext? policyContext,
         CancellationToken cancellationToken)
     {
@@ -136,6 +137,8 @@ public sealed partial class OperationPlanner
 
         var incrementalPlansBuilder = ImmutableArray.CreateBuilder<IncrementalPlan>(routingStates.Length);
 
+        var operations = new Dictionary<IncrementalPlanDescriptor, Operation>();
+
         foreach (var routingState in routingStates)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -144,7 +147,6 @@ public sealed partial class OperationPlanner
 
             // Use the registered scope state because nested descriptors may
             // have added parent-scope requirements.
-            var finalSteps = contextGraph.GetRegisteredSteps(descriptor);
             var registeredInternalOp = contextGraph.GetRegisteredInternalOperation(descriptor);
 
             var compiledOp = AddTypeNameToAbstractSelections(
@@ -155,6 +157,20 @@ public sealed partial class OperationPlanner
                 hash + "#defer_" + routingState.Index,
                 shortHash,
                 compiledOp);
+
+            operations.Add(descriptor, deferredOperation);
+        }
+
+        foreach (var routingState in routingStates)
+        {
+            var descriptor = routingState.Descriptor;
+            var registeredInternalOp = contextGraph.GetRegisteredInternalOperation(descriptor);
+            var finalSteps = contextGraph.GetRegisteredSteps(descriptor);
+            var deferredOperation = operations[descriptor];
+            var enclosing = descriptor.Parent is { } parent ? operations[parent] : rootOperation;
+            var imports = descriptor.Requirements.ToImmutableDictionary(
+                entry => entry.Key, entry => BindRequirement(entry.Value, enclosing));
+            finalSteps = BindPlanStepRequirements(finalSteps, deferredOperation, imports);
 
             var marker = policyContext is null
                 ? null
@@ -174,7 +190,7 @@ public sealed partial class OperationPlanner
 
             var planScopeRequirements = descriptor.Requirements.Count == 0
                 ? ImmutableArray<OperationRequirement>.Empty
-                : [.. descriptor.Requirements.Values];
+                : [.. descriptor.Requirements.Keys.Select(key => imports[key])];
 
             var incrementalPlan = new IncrementalPlan(
                 deferredOperation,

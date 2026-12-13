@@ -66,7 +66,7 @@ public sealed partial class OperationPlanner
             ? null
             : PolicyMarker.TryCreate(_schema, policyContext, operation);
 
-        planSteps = TransformPlanSteps(planSteps, operationDefinition, marker);
+        planSteps = TransformPlanSteps(BindPlanStepRequirements(planSteps, operation, []), operationDefinition, marker);
 
         var hasVariables = operationDefinition.VariableDefinitions.Count > 0
             || marker is { HasVariables: true };
@@ -528,6 +528,32 @@ public sealed partial class OperationPlanner
         }
 
         return directives;
+    }
+
+    private static ImmutableList<PlanStep> BindPlanStepRequirements(
+        ImmutableList<PlanStep> steps,
+        Operation operation,
+        ImmutableDictionary<string, OperationRequirement> imported)
+    {
+        for (var i = 0; i < steps.Count; i++)
+        {
+            if (steps[i] is not OperationPlanStep { Requirements.Count: > 0 } step)
+            {
+                continue;
+            }
+
+            var requirements = step.Requirements.ToBuilder();
+            foreach (var (key, requirement) in step.Requirements)
+            {
+                requirements[key] = imported.TryGetValue(key, out var bound)
+                    ? bound
+                    : BindRequirement(requirement, operation);
+            }
+
+            steps = steps.SetItem(i, step with { Requirements = requirements.ToImmutable() });
+        }
+
+        return steps;
     }
 
     private static ImmutableList<PlanStep> TransformPlanSteps(
