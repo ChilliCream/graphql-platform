@@ -110,9 +110,9 @@ public class BM25IndexTests
         var results = index.Search(["product"], TestContext.Current.CancellationToken);
 
         // assert
-        Assert.Single(results);
-        Assert.Equal(0, results[0].DocumentId);
-        Assert.True(results[0].Score > 0f);
+        var result = Assert.Single(results);
+        Assert.Equal(0, result.DocumentId);
+        Assert.True(result.Score > 0f);
     }
 
     [Fact]
@@ -179,11 +179,11 @@ public class BM25IndexTests
         // assert
         // "rare" has higher IDF, so a single match for "rare" should have higher
         // score than a single match for "common" (all else being equal).
-        Assert.Single(rareResults);
+        var rareResult = Assert.Single(rareResults);
         Assert.Equal(3, commonResults.Count);
 
         // The rare term match should score higher than the best common match.
-        Assert.True(rareResults[0].Score > commonResults[0].Score);
+        Assert.True(rareResult.Score > commonResults[0].Score);
     }
 
     [Fact]

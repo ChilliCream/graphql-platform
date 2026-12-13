@@ -12,25 +12,27 @@ public class DataTypeMapperTests
     {
         // arrange
         var clientModel = await CreateClientModelAsync(
-            @"query GetHeroNodes {
-                  hero(episode: NEW_HOPE) {
-                    friends {
-                      nodes {
-                        name
-                      }
-                    }
+            """
+            query GetHeroNodes {
+              hero(episode: NEW_HOPE) {
+                friends {
+                  nodes {
+                    name
                   }
                 }
+              }
+            }
 
-                query GetHeroEdges {
-                  hero(episode: NEW_HOPE) {
-                    friends {
-                      edges {
-                        cursor
-                      }
-                    }
+            query GetHeroEdges {
+              hero(episode: NEW_HOPE) {
+                friends {
+                  edges {
+                    cursor
                   }
-                }");
+                }
+              }
+            }
+            """);
 
         // act
         var context = new MapperContext(
@@ -92,17 +94,13 @@ public class DataTypeMapperTests
                     "Foo.Bar.State",
                     type.RuntimeType.NamespaceWithoutGlobal);
 
-                Assert.Collection(
-                    type.Properties,
-                    property =>
-                    {
-                        Assert.Equal(
-                            "Cursor",
-                            property.Name);
-                        Assert.Equal(
-                            "String",
-                            property.Type.GetRuntimeType().Name);
-                    });
+                var property = Assert.Single(type.Properties);
+                Assert.Equal(
+                    "Cursor",
+                    property.Name);
+                Assert.Equal(
+                    "String",
+                    property.Type.GetRuntimeType().Name);
             });
     }
 

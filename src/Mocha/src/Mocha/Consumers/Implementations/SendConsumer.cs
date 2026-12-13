@@ -32,7 +32,7 @@ internal sealed class SendConsumer<THandler, TRequest> : Consumer
 
         var message = context.GetMessage<TRequest>();
 
-        await handler.HandleAsync(message!, context.CancellationToken);
+        await handler.HandleAsync(message!, context.CancellationToken).ConfigureAwait(false);
 
         // Preserve correlation metadata and acknowledge completion when a reply path is present.
         if (context.TryCreateResponseOptions(out var options) && options.CorrelationId is not null)
@@ -41,7 +41,9 @@ internal sealed class SendConsumer<THandler, TRequest> : Consumer
 
             var response = new AcknowledgedEvent(options.CorrelationId, context.MessageId);
 
-            await dispatcher.ReplyAsync(response, options, context.CancellationToken);
+            await dispatcher
+                .ReplyAsync(response, options, context.CancellationToken)
+                .ConfigureAwait(false);
         }
     }
 }

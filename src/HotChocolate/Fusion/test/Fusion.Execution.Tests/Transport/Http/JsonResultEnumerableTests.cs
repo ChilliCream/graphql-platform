@@ -42,7 +42,7 @@ public class JsonResultEnumerableTests
         var exception = await Record.ExceptionAsync(() => ReadElementsAsync(body, arena: null));
 
         // assert
-        Assert.IsAssignableFrom<JsonException>(exception);
+        Assert.IsType<JsonException>(exception, exactMatch: false);
     }
 
     [Fact]
@@ -58,7 +58,7 @@ public class JsonResultEnumerableTests
 
         // assert
         Assert.Equal(2, elements.Count);
-        Assert.IsAssignableFrom<JsonException>(exception);
+        Assert.IsType<JsonException>(exception, exactMatch: false);
     }
 
     [Theory]

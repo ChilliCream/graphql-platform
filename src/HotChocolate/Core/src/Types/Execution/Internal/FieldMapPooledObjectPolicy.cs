@@ -6,7 +6,7 @@ namespace HotChocolate.Execution;
 internal sealed class FieldMapPooledObjectPolicy
     : DefaultPooledObjectPolicy<OrderedDictionary<string, List<FieldSelectionNode>>>
 {
-    public override OrderedDictionary<string, List<FieldSelectionNode>> Create() => new(StringComparer.Ordinal);
+    public override OrderedDictionary<string, List<FieldSelectionNode>> Create() => [with(StringComparer.Ordinal)];
 
     public override bool Return(OrderedDictionary<string, List<FieldSelectionNode>> obj)
     {

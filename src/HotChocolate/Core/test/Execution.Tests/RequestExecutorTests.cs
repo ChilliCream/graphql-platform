@@ -142,19 +142,21 @@ public class RequestExecutorTests
             .AddGraphQL()
             .AddQueryType(d => d.Name("abc").Field("a").Resolve("a"))
             .AddMutationType<Mutation>()
-            .ExecuteRequestAsync(@"
-                    mutation
+            .ExecuteRequestAsync(
+                """
+                mutation
+                {
+                    test
                     {
                         test
                         {
-                            test
-                            {
-                                bar
-                                __typename
-                            }
+                            bar
                             __typename
                         }
-                    }",
+                        __typename
+                    }
+                }
+                """,
                 cancellationToken: TestContext.Current.CancellationToken)
             .MatchSnapshotAsync();
     }

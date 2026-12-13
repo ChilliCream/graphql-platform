@@ -217,7 +217,7 @@ public class DependencyInjectionTests
                         serviceProvider.GetRequiredService<IServiceProviderIsKeyedService>();
 
                     Assert.Same(serviceInspector, keyedServiceInspector);
-                    Assert.IsAssignableFrom<IServiceProviderIsKeyedService>(serviceInspector);
+                    Assert.IsType<IServiceProviderIsKeyedService>(serviceInspector, exactMatch: false);
                     Assert.True(keyedServiceInspector.IsKeyedService(typeof(KeyedService), "keyed"));
 
                     return ActivatorUtilities.CreateInstance<KeyedDataLoader>(serviceProvider);

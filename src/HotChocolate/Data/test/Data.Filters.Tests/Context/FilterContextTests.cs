@@ -453,13 +453,14 @@ public class FilterContextTests
             .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         // act
-        const string query = @"
+        const string query =
+            """
             {
                 test {
                     title
                 }
             }
-        ";
+            """;
 
         await executor.ExecuteAsync(query, TestContext.Current.CancellationToken);
 
@@ -488,13 +489,14 @@ public class FilterContextTests
             .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         // act
-        const string query = @"
+        const string query =
+            """
             {
                 test {
                     title
                 }
             }
-        ";
+            """;
 
         await executor.ExecuteAsync(query, TestContext.Current.CancellationToken);
 

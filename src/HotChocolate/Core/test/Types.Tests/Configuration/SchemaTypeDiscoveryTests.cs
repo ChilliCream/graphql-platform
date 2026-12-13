@@ -36,9 +36,8 @@ public class SchemaTypeDiscoveryTests
         // assert
         var query = schema.Types.GetType<ObjectType>("QueryField");
         Assert.NotNull(query);
-        Assert.Collection(
-            query.Fields.Where(t => !t.IsIntrospectionField),
-            t => Assert.Equal("foo", t.Name));
+        var field = Assert.Single(query.Fields, candidate => !candidate.IsIntrospectionField);
+        Assert.Equal("foo", field.Name);
         Assert.NotNull(schema.Types.GetType<ObjectType>("Foo"));
         Assert.NotNull(schema.Types.GetType<ObjectType>("Bar"));
     }
@@ -55,9 +54,8 @@ public class SchemaTypeDiscoveryTests
         // assert
         var query = schema.Types.GetType<ObjectType>("QueryProperty");
         Assert.NotNull(query);
-        Assert.Collection(
-            query.Fields.Where(t => !t.IsIntrospectionField),
-            t => Assert.Equal("foo", t.Name));
+        var field = Assert.Single(query.Fields, candidate => !candidate.IsIntrospectionField);
+        Assert.Equal("foo", field.Name);
         Assert.NotNull(schema.Types.GetType<ObjectType>("Foo"));
         Assert.NotNull(schema.Types.GetType<ObjectType>("Bar"));
     }
@@ -74,8 +72,8 @@ public class SchemaTypeDiscoveryTests
         // assert
         var query = schema.Types.GetType<ObjectType>("QueryMethodVoid");
         Assert.NotNull(query);
-        Assert.Collection(query.Fields.Where(t => !t.IsIntrospectionField),
-            t => Assert.Equal("foo", t.Name));
+        var field = Assert.Single(query.Fields, candidate => !candidate.IsIntrospectionField);
+        Assert.Equal("foo", field.Name);
         Assert.NotNull(schema.Types.GetType<ObjectType>("Foo"));
         Assert.NotNull(schema.Types.GetType<ObjectType>("Bar"));
     }
