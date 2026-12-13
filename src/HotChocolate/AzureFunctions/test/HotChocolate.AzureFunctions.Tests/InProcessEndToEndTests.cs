@@ -88,9 +88,11 @@ public class InProcessEndToEndTests
         var requestExecutor = serviceProvider.GetRequiredService<IGraphQLRequestExecutor>();
 
         var httpContext = TestHttpContextHelper.NewGraphQLHttpContext(
-            @"query {
+            """
+            query {
                 person
-            }");
+            }
+            """);
 
         // Execute Query Test for end-to-end validation...
         await requestExecutor.ExecuteAsync(httpContext.Request);

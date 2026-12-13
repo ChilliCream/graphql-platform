@@ -143,7 +143,10 @@ internal sealed class DefaultAuthorizationHandler : IAuthorizationHandler
 
             if (authorizationPolicy is null)
             {
-                authorizationPolicy = await BuildAuthorizationPolicy(directive.Policy, directive.Roles);
+                authorizationPolicy = await BuildAuthorizationPolicy(
+                        directive.Policy,
+                        directive.Roles)
+                    .ConfigureAwait(false);
 
                 if (_canCachePolicies)
                 {

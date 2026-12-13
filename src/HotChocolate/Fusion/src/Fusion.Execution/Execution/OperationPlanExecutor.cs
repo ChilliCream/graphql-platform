@@ -23,7 +23,10 @@ internal static partial class OperationPlanExecutor
         OperationPlan operationPlan,
         CancellationToken cancellationToken)
     {
-        await using var context = requestContext.Schema.Services.GetRequiredService<OperationPlanContextPool>().Rent();
+        var context = requestContext.Schema.Services
+            .GetRequiredService<OperationPlanContextPool>()
+            .Rent();
+        await using var contextDisposal = context.ConfigureAwait(false);
 
         // We reuse a pooled CancellationTokenSource that can halt the execution engine without
         // cancelling the entire request pipeline. The request token is linked in so that
@@ -49,11 +52,13 @@ internal static partial class OperationPlanExecutor
             switch (operationPlan.Operation.Definition.Operation)
             {
                 case OperationType.Query:
-                    await ExecuteQueryAsync(context, operationPlan, executionCts.Token);
+                    await ExecuteQueryAsync(context, operationPlan, executionCts.Token)
+                        .ConfigureAwait(false);
                     break;
 
                 case OperationType.Mutation:
-                    await ExecuteMutationAsync(context, operationPlan, executionCts.Token);
+                    await ExecuteMutationAsync(context, operationPlan, executionCts.Token)
+                        .ConfigureAwait(false);
                     break;
 
                 default:
@@ -72,7 +77,7 @@ internal static partial class OperationPlanExecutor
             // Dispose the parent-token registration BEFORE returning the source for reuse so a
             // stale registration can never fire into a reset source. DisposeAsync waits for an
             // in-flight cancel callback to finish.
-            await cancellationRegistration.DisposeAsync();
+            await cancellationRegistration.DisposeAsync().ConfigureAwait(false);
             context.ReturnEngineCancellation();
         }
     }
@@ -104,11 +109,13 @@ internal static partial class OperationPlanExecutor
             switch (operationPlan.Operation.Definition.Operation)
             {
                 case OperationType.Query:
-                    await ExecuteQueryAsync(rootContext, operationPlan, executionCts.Token);
+                    await ExecuteQueryAsync(rootContext, operationPlan, executionCts.Token)
+                        .ConfigureAwait(false);
                     break;
 
                 case OperationType.Mutation:
-                    await ExecuteMutationAsync(rootContext, operationPlan, executionCts.Token);
+                    await ExecuteMutationAsync(rootContext, operationPlan, executionCts.Token)
+                        .ConfigureAwait(false);
                     break;
 
                 default:
@@ -158,7 +165,7 @@ internal static partial class OperationPlanExecutor
                 // result resources to the initial result.
                 rootContext.TransferRetainedMemoryTo(initialResult);
                 executionCts.Dispose();
-                await rootContext.DisposeAsync();
+                await rootContext.DisposeAsync().ConfigureAwait(false);
                 return initialResult;
             }
 
@@ -187,7 +194,7 @@ internal static partial class OperationPlanExecutor
 
             if (rootContext is not null)
             {
-                await rootContext.DisposeAsync();
+                await rootContext.DisposeAsync().ConfigureAwait(false);
             }
 
             throw;
@@ -285,7 +292,9 @@ internal static partial class OperationPlanExecutor
             // Yield results as they complete.
             while (pendingIncrementalPlanCount > 0 && !cancellationToken.IsCancellationRequested)
             {
-                var (incrementalPlan, incrementalPlanContext, result, error) = await channel.Reader.ReadAsync(cancellationToken);
+                var (incrementalPlan, incrementalPlanContext, result, error) = await channel.Reader
+                    .ReadAsync(cancellationToken)
+                    .ConfigureAwait(false);
                 pendingIncrementalPlanCount--;
 
                 // Register the completed incremental plan's context so any nested
@@ -473,7 +482,7 @@ internal static partial class OperationPlanExecutor
             // finishes. The root context is owned by the surrounding stream.
             foreach (var incrementalPlanContext in incrementalPlanContexts.Values)
             {
-                await incrementalPlanContext.DisposeAsync();
+                await incrementalPlanContext.DisposeAsync().ConfigureAwait(false);
             }
         }
     }
@@ -542,28 +551,34 @@ internal static partial class OperationPlanExecutor
         {
             context.Begin();
 
-            await ExecuteQueryAsync(context, plan, executionCts.Token);
+            await ExecuteQueryAsync(context, plan, executionCts.Token).ConfigureAwait(false);
 
             // Keep result resources available for nested incremental plans.
             var deferredResult = context.Complete(retainMemoryForDefer: true);
-            await completion.WriteAsync(
-                new IncrementalPlanResult(incrementalPlan, context, deferredResult, null),
-                cancellationToken);
+            await completion
+                .WriteAsync(
+                    new IncrementalPlanResult(incrementalPlan, context, deferredResult, null),
+                    cancellationToken)
+                .ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
             // Signal cancellation so the consumer's counter balances; the
             // context is handed back on the channel so the iterator can
             // dispose it as part of its finally-block cleanup.
-            await completion.WriteAsync(
-                new IncrementalPlanResult(incrementalPlan, context, null, null),
-                CancellationToken.None);
+            await completion
+                .WriteAsync(
+                    new IncrementalPlanResult(incrementalPlan, context, null, null),
+                    CancellationToken.None)
+                .ConfigureAwait(false);
         }
         catch (Exception ex)
         {
-            await completion.WriteAsync(
-                new IncrementalPlanResult(incrementalPlan, context, null, ex),
-                CancellationToken.None);
+            await completion
+                .WriteAsync(
+                    new IncrementalPlanResult(incrementalPlan, context, null, ex),
+                    CancellationToken.None)
+                .ConfigureAwait(false);
         }
         finally
         {
@@ -957,12 +972,12 @@ internal static partial class OperationPlanExecutor
 
             if (cancellationRegistration is { } r)
             {
-                await r.DisposeAsync();
+                await r.DisposeAsync().ConfigureAwait(false);
             }
 
             if (context is { } c)
             {
-                await c.DisposeAsync();
+                await c.DisposeAsync().ConfigureAwait(false);
             }
 
             throw;
@@ -976,90 +991,23 @@ internal static partial class OperationPlanExecutor
     {
         var executionState = context.ExecutionState;
 
-        await using var cancellationRegistration = cancellationToken.Register(
+        var cancellationRegistration = cancellationToken.Register(
             static state => Unsafe.As<AsyncAutoResetEvent>(state)!.TryResetToIdle(),
             executionState.Signal);
 
-        // GraphQL queries allow us to execute the plan by using full parallelism.
-        // We fill the backlog with all nodes from the operation plan.
-        executionState.FillBacklog(plan);
-
-        // Then we start all root nodes as they can be processed in parallel.
-        foreach (var root in plan.RootNodes)
+        try
         {
-            executionState.StartNode(context, root, cancellationToken);
-        }
+            // GraphQL queries allow us to execute the plan by using full parallelism.
+            // We fill the backlog with all nodes from the operation plan.
+            executionState.FillBacklog(plan);
 
-        while (!cancellationToken.IsCancellationRequested && executionState.IsProcessing())
-        {
-            while (executionState.TryDequeuePendingMerge(out var merge))
+            // Then we start all root nodes as they can be processed in parallel.
+            foreach (var root in plan.RootNodes)
             {
-                executionState.ApplyMerge(context, merge);
+                executionState.StartNode(context, root, cancellationToken);
             }
 
-            while (executionState.TryDequeueCompletedResult(out var result))
-            {
-                while (executionState.TryDequeuePendingMerge(out var merge))
-                {
-                    executionState.ApplyMerge(context, merge);
-                }
-
-                result = executionState.ApplyPendingMergeFailure(result);
-                var node = plan.GetNodeById(result.Id);
-                executionState.CompleteNode(plan, node, result);
-            }
-
-            if (!cancellationToken.IsCancellationRequested)
-            {
-                executionState.EnqueueNextNodes(context, cancellationToken);
-            }
-
-            if (cancellationToken.IsCancellationRequested || !executionState.IsProcessing())
-            {
-                break;
-            }
-
-            // The signal will be set every time a node completes and will release the executor
-            // from the async wait to go through the completed results.
-            await executionState.Signal;
-        }
-
-        await DrainActiveNodesAsync(plan, executionState);
-        executionState.ThrowIfFailed();
-
-        if (context.CollectTelemetry)
-        {
-            context.Traces = executionState.Traces.ToImmutableDictionary();
-        }
-    }
-
-    private static async Task ExecuteMutationAsync(
-        OperationPlanContext context,
-        IOperationPlan plan,
-        CancellationToken cancellationToken)
-    {
-        var executionState = context.ExecutionState;
-
-        await using var cancellationRegistration = cancellationToken.Register(
-            static state => Unsafe.As<AsyncAutoResetEvent>(state)!.TryResetToIdle(),
-            executionState.Signal);
-
-        // For mutations, we fill the backlog with all nodes from the operation plan just like for queries.
-        executionState.FillBacklog(plan);
-
-        // The difference here is that the planner has one root node for each mutation field.
-        // We execute the root nodes one after the other to cater for the GraphQL spec mutation algorithm
-        // that requires sequential execution the roots but allows for parallel execution of their subtrees.
-        foreach (var root in plan.RootNodes)
-        {
-            // We start the first root ...
-            executionState.StartNode(context, root, cancellationToken);
-
-            // ... and then process the subtree until its complete.
-            // This is why in the mutation algorithm check for `HasActiveNodes` instead of `IsProcessing` which
-            // would be true as long as there are items on the backlog. `HasActiveNodes` however will be true
-            // as long as there are active nodes that result from processing the current subtree.
-            while (!cancellationToken.IsCancellationRequested && executionState.HasActiveNodes())
+            while (!cancellationToken.IsCancellationRequested && executionState.IsProcessing())
             {
                 while (executionState.TryDequeuePendingMerge(out var merge))
                 {
@@ -1083,7 +1031,7 @@ internal static partial class OperationPlanExecutor
                     executionState.EnqueueNextNodes(context, cancellationToken);
                 }
 
-                if (cancellationToken.IsCancellationRequested || !executionState.HasActiveNodes())
+                if (cancellationToken.IsCancellationRequested || !executionState.IsProcessing())
                 {
                     break;
                 }
@@ -1093,18 +1041,104 @@ internal static partial class OperationPlanExecutor
                 await executionState.Signal;
             }
 
-            if (cancellationToken.IsCancellationRequested)
+            await DrainActiveNodesAsync(plan, executionState).ConfigureAwait(false);
+            executionState.ThrowIfFailed();
+
+            if (context.CollectTelemetry)
             {
-                break;
+                context.Traces = executionState.Traces.ToImmutableDictionary();
             }
         }
-
-        await DrainActiveNodesAsync(plan, executionState);
-        executionState.ThrowIfFailed();
-
-        if (context.CollectTelemetry)
+        finally
         {
-            context.Traces = executionState.Traces.ToImmutableDictionary();
+            await cancellationRegistration.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    private static async Task ExecuteMutationAsync(
+        OperationPlanContext context,
+        IOperationPlan plan,
+        CancellationToken cancellationToken)
+    {
+        var executionState = context.ExecutionState;
+
+        var cancellationRegistration = cancellationToken.Register(
+            static state => Unsafe.As<AsyncAutoResetEvent>(state)!.TryResetToIdle(),
+            executionState.Signal);
+
+        try
+        {
+            // For mutations, we fill the backlog with all nodes from the operation plan just like
+            // for queries.
+            executionState.FillBacklog(plan);
+
+            // The difference here is that the planner has one root node for each mutation field.
+            // We execute the root nodes one after the other to cater for the GraphQL spec mutation
+            // algorithm that requires sequential execution the roots but allows for parallel
+            // execution of their subtrees.
+            foreach (var root in plan.RootNodes)
+            {
+                // We start the first root ...
+                executionState.StartNode(context, root, cancellationToken);
+
+                // ... and then process the subtree until its complete.
+                // This is why in the mutation algorithm check for `HasActiveNodes` instead of
+                // `IsProcessing` which would be true as long as there are items on the backlog.
+                // `HasActiveNodes` however will be true as long as there are active nodes that
+                // result from processing the current subtree.
+                while (!cancellationToken.IsCancellationRequested
+                    && executionState.HasActiveNodes())
+                {
+                    while (executionState.TryDequeuePendingMerge(out var merge))
+                    {
+                        executionState.ApplyMerge(context, merge);
+                    }
+
+                    while (executionState.TryDequeueCompletedResult(out var result))
+                    {
+                        while (executionState.TryDequeuePendingMerge(out var merge))
+                        {
+                            executionState.ApplyMerge(context, merge);
+                        }
+
+                        result = executionState.ApplyPendingMergeFailure(result);
+                        var node = plan.GetNodeById(result.Id);
+                        executionState.CompleteNode(plan, node, result);
+                    }
+
+                    if (!cancellationToken.IsCancellationRequested)
+                    {
+                        executionState.EnqueueNextNodes(context, cancellationToken);
+                    }
+
+                    if (cancellationToken.IsCancellationRequested
+                        || !executionState.HasActiveNodes())
+                    {
+                        break;
+                    }
+
+                    // The signal will be set every time a node completes and will release the
+                    // executor from the async wait to go through the completed results.
+                    await executionState.Signal;
+                }
+
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    break;
+                }
+            }
+
+            await DrainActiveNodesAsync(plan, executionState).ConfigureAwait(false);
+            executionState.ThrowIfFailed();
+
+            if (context.CollectTelemetry)
+            {
+                context.Traces = executionState.Traces.ToImmutableDictionary();
+            }
+        }
+        finally
+        {
+            await cancellationRegistration.DisposeAsync().ConfigureAwait(false);
         }
     }
 
@@ -1120,202 +1154,217 @@ internal static partial class OperationPlanExecutor
         var plan = context.OperationPlan;
         var executionState = context.ExecutionState;
 
-        await using var cancellationRegistration = executionCancellationToken.Register(
+        var cancellationRegistration = executionCancellationToken.Register(
             static state => Unsafe.As<AsyncAutoResetEvent>(state)!.TryResetToIdle(),
             executionState.Signal);
 
-        // We allocate one CancellationTokenSource per subscription and reuse it across
-        // healthy events via TryReset(). If a cancellation is requested because of
-        // null-propagation to the root, we replace the source before the next event.
-        // The execution token is linked in so that client-abort / server-shutdown still
-        // propagates.
-        var (eventCts, eventCtsRegistration) = CreateEventCancellation();
-
-        var schemaName = GetSubscriptionSchemaName(context, subscriptionNode);
-
         try
         {
-            await foreach (var eventArgs in subscriptionResult.ReadStreamAsync()
-                .WithCancellation(executionCancellationToken))
+            // We allocate one CancellationTokenSource per subscription and reuse it across
+            // healthy events via TryReset(). If a cancellation is requested because of
+            // null-propagation to the root, we replace the source before the next event.
+            // The execution token is linked in so that client-abort / server-shutdown still
+            // propagates.
+            var (eventCts, eventCtsRegistration) = CreateEventCancellation();
+
+            var schemaName = GetSubscriptionSchemaName(context, subscriptionNode);
+
+            try
             {
-                using var scope = context.DiagnosticEvents.OnSubscriptionEvent(
-                    context,
-                    subscriptionNode,
-                    schemaName,
-                    subscriptionResult.Id);
-
-                OperationResult result;
-
-                var gateAcquired = false;
-
-                // An error reported between events (a failed source read) can null-propagate
-                // to the root and cancel the shared event source before this event is armed.
-                // A cancelled source cannot be reset, so swap in a fresh one (and re-link
-                // client-abort / shutdown) so that the event starts with a live timeout budget.
-                if (eventCts.IsCancellationRequested && !executionCancellationToken.IsCancellationRequested)
+                await foreach (var eventArgs in subscriptionResult
+                    .ReadStreamAsync()
+                    .WithCancellation(executionCancellationToken)
+                    .ConfigureAwait(false))
                 {
-                    await eventCtsRegistration.DisposeAsync();
-                    eventCts.Dispose();
-                    (eventCts, eventCtsRegistration) = CreateEventCancellation();
-                }
+                    using var scope = context.DiagnosticEvents.OnSubscriptionEvent(
+                        context,
+                        subscriptionNode,
+                        schemaName,
+                        subscriptionResult.Id);
 
-                // Arm the shared CTS for this event and derive the per-event token so
-                // that each event is bounded by the configured execution timeout.
-                eventCts.CancelAfter(eventTimeout);
-                var eventToken = eventCts.Token;
+                    OperationResult result;
 
-                try
-                {
-                    if (concurrencyGate is { IsEnabled: true })
+                    var gateAcquired = false;
+
+                    // An error reported between events (a failed source read) can null-propagate
+                    // to the root and cancel the shared event source before this event is armed.
+                    // A cancelled source cannot be reset, so swap in a fresh one (and re-link
+                    // client-abort / shutdown) so that the event starts with a live timeout budget.
+                    if (eventCts.IsCancellationRequested
+                        && !executionCancellationToken.IsCancellationRequested)
                     {
-                        await concurrencyGate.WaitAsync(eventToken).ConfigureAwait(false);
-                        gateAcquired = true;
+                        await eventCtsRegistration.DisposeAsync().ConfigureAwait(false);
+                        eventCts.Dispose();
+                        (eventCts, eventCtsRegistration) = CreateEventCancellation();
                     }
 
-                    context.Begin(eventArgs.StartTimestamp, eventArgs.Activity?.TraceId.ToHexString());
+                    // Arm the shared CTS for this event and derive the per-event token so
+                    // that each event is bounded by the configured execution timeout.
+                    eventCts.CancelAfter(eventTimeout);
+                    var eventToken = eventCts.Token;
 
-                    executionState.Reset();
-
-                    executionState.FillBacklog(plan);
-                    executionState.EnqueueForCompletion(
-                        new ExecutionNodeResult(
-                            subscriptionNode.Id,
-                            eventArgs.Activity,
-                            eventArgs.Status,
-                            eventArgs.Duration,
-                            Exception: null,
-                            DependentsToExecute: eventArgs.DependentsToExecute,
-                            SkippedDefinitions: [],
-                            VariableValueSets: eventArgs.VariableValueSets));
-
-                    while (!eventToken.IsCancellationRequested && executionState.IsProcessing())
+                    try
                     {
-                        while (executionState.TryDequeuePendingMerge(out var merge))
+                        if (concurrencyGate is { IsEnabled: true })
                         {
-                            executionState.ApplyMerge(context, merge);
+                            await concurrencyGate.WaitAsync(eventToken).ConfigureAwait(false);
+                            gateAcquired = true;
                         }
 
-                        while (executionState.TryDequeueCompletedResult(out var nodeResult))
+                        context.Begin(
+                            eventArgs.StartTimestamp,
+                            eventArgs.Activity?.TraceId.ToHexString());
+
+                        executionState.Reset();
+
+                        executionState.FillBacklog(plan);
+                        executionState.EnqueueForCompletion(
+                            new ExecutionNodeResult(
+                                subscriptionNode.Id,
+                                eventArgs.Activity,
+                                eventArgs.Status,
+                                eventArgs.Duration,
+                                Exception: null,
+                                DependentsToExecute: eventArgs.DependentsToExecute,
+                                SkippedDefinitions: [],
+                                VariableValueSets: eventArgs.VariableValueSets));
+
+                        while (!eventToken.IsCancellationRequested && executionState.IsProcessing())
                         {
                             while (executionState.TryDequeuePendingMerge(out var merge))
                             {
                                 executionState.ApplyMerge(context, merge);
                             }
 
-                            nodeResult = executionState.ApplyPendingMergeFailure(nodeResult);
-                            var node = plan.GetNodeById(nodeResult.Id);
-                            executionState.CompleteNode(plan, node, nodeResult);
+                            while (executionState.TryDequeueCompletedResult(out var nodeResult))
+                            {
+                                while (executionState.TryDequeuePendingMerge(out var merge))
+                                {
+                                    executionState.ApplyMerge(context, merge);
+                                }
+
+                                nodeResult = executionState.ApplyPendingMergeFailure(nodeResult);
+                                var node = plan.GetNodeById(nodeResult.Id);
+                                executionState.CompleteNode(plan, node, nodeResult);
+                            }
+
+                            if (!eventToken.IsCancellationRequested)
+                            {
+                                executionState.EnqueueNextNodes(context, eventToken);
+                            }
+
+                            if (eventToken.IsCancellationRequested
+                                || !executionState.IsProcessing())
+                            {
+                                break;
+                            }
+
+                            // The signal will be set every time a node completes and will release
+                            // the executor from the async wait to go through the completed results.
+                            await executionState.Signal;
                         }
 
-                        if (!eventToken.IsCancellationRequested)
+                        // The context is shared across events and the next event resets the
+                        // execution state, so we must let this event's in-flight sibling nodes
+                        // finish and account for their completions before that reset. Otherwise
+                        // a late completion would poison the next event.
+                        await DrainActiveNodesAsync(plan, executionState).ConfigureAwait(false);
+                        executionState.ThrowIfFailed();
+
+                        // If the original CancellationToken of the request was cancelled,
+                        // the Execution nodes and the PlanExecutor should have been gracefully
+                        // cancelled, so we throw here to properly cancel the request execution.
+                        requestCancellationToken.ThrowIfCancellationRequested();
+
+                        // If the event token was cancelled by a genuine timeout or abort, tear
+                        // the stream down. A root-null halt also cancels the event token, but
+                        // that is benign (the result is a settled {data: null, errors: [...]}),
+                        // so we keep the stream alive and let context.Complete() produce it.
+                        if (!executionState.ProcessingCompletedEarly)
                         {
-                            executionState.EnqueueNextNodes(context, eventToken);
+                            eventToken.ThrowIfCancellationRequested();
                         }
 
-                        if (eventToken.IsCancellationRequested || !executionState.IsProcessing())
-                        {
-                            break;
-                        }
-
-                        // The signal will be set every time a node completes and will release the executor
-                        // from the async wait to go through the completed results.
-                        await executionState.Signal;
+                        result = context.Complete(reusable: true);
                     }
-
-                    // The context is shared across events and the next event resets the
-                    // execution state, so we must let this event's in-flight sibling nodes
-                    // finish and account for their completions before that reset. Otherwise
-                    // a late completion would poison the next event.
-                    await DrainActiveNodesAsync(plan, executionState);
-                    executionState.ThrowIfFailed();
-
-                    // If the original CancellationToken of the request was cancelled,
-                    // the Execution nodes and the PlanExecutor should have been gracefully cancelled,
-                    // so we throw here to properly cancel the request execution.
-                    requestCancellationToken.ThrowIfCancellationRequested();
-
-                    // If the event token was cancelled by a genuine timeout or abort, tear the
-                    // stream down. A root-null halt also cancels the event token, but that is benign
-                    // (the result is a settled {data: null, errors: [...]}), so we keep the stream
-                    // alive and let context.Complete() produce it.
-                    if (!executionState.ProcessingCompletedEarly)
+                    catch (Exception ex) when (ex is not OperationCanceledException)
                     {
-                        eventToken.ThrowIfCancellationRequested();
+                        context.DiagnosticEvents.SubscriptionEventError(
+                            context,
+                            subscriptionNode,
+                            schemaName,
+                            subscriptionResult.Id,
+                            ex);
+                        throw;
+                    }
+                    finally
+                    {
+                        // disposing the eventArgs disposes the telemetry scope.
+                        eventArgs.Dispose();
+
+                        if (gateAcquired)
+                        {
+                            concurrencyGate!.Release();
+                        }
+
+                        if (executionState.ProcessingCompletedEarly)
+                        {
+                            // A root-null halt cancelled the event source. A cancelled source
+                            // cannot be reset, so swap in a fresh one (and re-link client-abort /
+                            // shutdown) for the next event. This only happens on events that
+                            // null-propagate to the root.
+                            await eventCtsRegistration.DisposeAsync().ConfigureAwait(false);
+                            eventCts.Dispose();
+                            (eventCts, eventCtsRegistration) = CreateEventCancellation();
+                        }
+                        else
+                        {
+                            // Healthy event: reset the shared source so the next event starts
+                            // with a fresh timeout budget and no allocation. If TryReset() returns
+                            // false the source was cancelled by a timeout or client-abort; the
+                            // thrown OperationCanceledException has already propagated and the
+                            // enumerator surfaces the teardown.
+                            eventCts.TryReset();
+                        }
                     }
 
-                    result = context.Complete(reusable: true);
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    context.DiagnosticEvents.SubscriptionEventError(
+                    yield return result;
+
+                    // Execution resumes here only after the consumer finished writing the
+                    // yielded result to the client and asked for the next event. Record the
+                    // delivery before the event scope is disposed at the end of this loop
+                    // iteration, so a client abort that races the resume cannot erase the
+                    // delivered event's success status. An event whose write failed never
+                    // resumes the stream and therefore is never reported as delivered.
+                    context.DiagnosticEvents.SubscriptionEventDelivered(
                         context,
                         subscriptionNode,
                         schemaName,
-                        subscriptionResult.Id,
-                        ex);
-                    throw;
+                        subscriptionResult.Id);
                 }
-                finally
-                {
-                    // disposing the eventArgs disposes the telemetry scope.
-                    eventArgs.Dispose();
+            }
+            finally
+            {
+                await eventCtsRegistration.DisposeAsync().ConfigureAwait(false);
+                eventCts?.Dispose();
+            }
 
-                    if (gateAcquired)
-                    {
-                        concurrencyGate!.Release();
-                    }
-
-                    if (executionState.ProcessingCompletedEarly)
-                    {
-                        // A root-null halt cancelled the event source. A cancelled source cannot be
-                        // reset, so swap in a fresh one (and re-link client-abort / shutdown) for the
-                        // next event. This only happens on events that null-propagate to the root.
-                        await eventCtsRegistration.DisposeAsync();
-                        eventCts.Dispose();
-                        (eventCts, eventCtsRegistration) = CreateEventCancellation();
-                    }
-                    else
-                    {
-                        // Healthy event: reset the shared source so the next event starts with a
-                        // fresh timeout budget and no allocation. If TryReset() returns false the
-                        // source was cancelled by a timeout or client-abort; the thrown
-                        // OperationCanceledException has already propagated and the enumerator
-                        // surfaces the teardown.
-                        eventCts.TryReset();
-                    }
-                }
-
-                yield return result;
-
-                // Execution resumes here only after the consumer finished writing the
-                // yielded result to the client and asked for the next event. Record the
-                // delivery before the event scope is disposed at the end of this loop
-                // iteration, so a client abort that races the resume cannot erase the
-                // delivered event's success status. An event whose write failed never
-                // resumes the stream and therefore is never reported as delivered.
-                context.DiagnosticEvents.SubscriptionEventDelivered(
-                    context,
-                    subscriptionNode,
-                    schemaName,
-                    subscriptionResult.Id);
+            // Creates a fresh event-scoped cancellation source, links client-abort / shutdown into
+            // it, and installs it as the engine's cancellation source for the next event.
+            (CancellationTokenSource Source, CancellationTokenRegistration Registration)
+                CreateEventCancellation()
+            {
+                var cts = new CancellationTokenSource();
+                var registration = executionCancellationToken.UnsafeRegister(
+                    static state => Unsafe.As<CancellationTokenSource>(state)!.Cancel(),
+                    cts);
+                executionState.SetCancellationSource(cts);
+                return (cts, registration);
             }
         }
         finally
         {
-            await eventCtsRegistration.DisposeAsync();
-            eventCts?.Dispose();
-        }
-
-        // Creates a fresh event-scoped cancellation source, links client-abort / shutdown into it,
-        // and installs it as the engine's cancellation source for the next event.
-        (CancellationTokenSource Source, CancellationTokenRegistration Registration) CreateEventCancellation()
-        {
-            var cts = new CancellationTokenSource();
-            var registration = executionCancellationToken.UnsafeRegister(
-                static state => Unsafe.As<CancellationTokenSource>(state)!.Cancel(),
-                cts);
-            executionState.SetCancellationSource(cts);
-            return (cts, registration);
+            await cancellationRegistration.DisposeAsync().ConfigureAwait(false);
         }
     }
 

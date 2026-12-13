@@ -279,8 +279,16 @@ internal sealed class FusionRequestExecutorManager
             onNext: s => documentPromise.TrySetResult(s),
             onError: ex => documentPromise.TrySetException(ex),
             onCompleted: () => documentPromise.TrySetCanceled());
-        await using var cancellation = cancellationToken.Register(() => documentPromise.TrySetCanceled());
-        return (await documentPromise.Task.ConfigureAwait(false), documentProvider);
+        var cancellation = cancellationToken.Register(() => documentPromise.TrySetCanceled());
+
+        try
+        {
+            return (await documentPromise.Task.ConfigureAwait(false), documentProvider);
+        }
+        finally
+        {
+            await cancellation.DisposeAsync().ConfigureAwait(false);
+        }
     }
 
     public static FusionOptions CreateOptions(FusionGatewaySetup setup)
@@ -895,7 +903,7 @@ internal sealed class FusionRequestExecutorManager
 
             _currentConfiguration.Dispose();
 
-            await Executor.DisposeAsync();
+            await Executor.DisposeAsync().ConfigureAwait(false);
         }
     }
 

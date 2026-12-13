@@ -62,7 +62,7 @@ public class OperationMessagesTest
     public void JsonDocumentOperationMessage_FromBytes_IsMatch()
     {
         // arrange
-        var message = JsonDocument.Parse(@"{ ""Foo"": ""Bar""}");
+        var message = JsonDocument.Parse("""{ "Foo": "Bar" }""");
 
         // act
         OperationMessage operationMessage =

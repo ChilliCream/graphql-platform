@@ -7,8 +7,8 @@
       "message": "Unexpected character `Ã` (195).",
       "locations": [
         {
-          "line": 3,
-          "column": 25
+          "line": 2,
+          "column": 5
         }
       ],
       "extensions": {
