@@ -30,6 +30,51 @@ public sealed class PlannerSearchTests(ITestOutputHelper output) : FusionTestBas
         AssertNoWorseThanBaseline(options);
     }
 
+    [Fact]
+    public void Fuzz_Should_NotExceedBaseline_When_CostingKeptSteps()
+    {
+        // arrange
+        var options = KeptStepCostTests.CreateOptions();
+
+        // act and assert
+        AssertNoWorseThanBaseline(options);
+    }
+
+    [Fact]
+    public void Fuzz_Should_ReachSameKeptCost_When_UsingTheCoverBound()
+    {
+        // arrange
+        var full = Environment.GetEnvironmentVariable("PLANNER_FUZZ_FULL") == "1";
+        var seeds = GetBaselineSeeds(full ? int.MaxValue : FastExpansionLimit).ToArray();
+        var bounded = KeptStepCostTests.CreateOptions();
+        var reference = KeptStepCostTests.CreateOptions();
+        reference.DisableKeptStepCoverBound = true;
+        var boundedExpansions = 0L;
+        var referenceExpansions = 0L;
+        var failures = new List<string>();
+
+        // act
+        foreach (var seed in seeds)
+        {
+            var (schemas, operation) = PlannerFuzzGenerator.Generate(seed);
+            var schema = ComposeSchema(schemas);
+            var (expectedPlan, expected) = DependencyDepthTests.PlanWithCost(schema, operation, reference);
+            var (actualPlan, actual) = DependencyDepthTests.PlanWithCost(schema, operation, bounded);
+            referenceExpansions += expectedPlan.ExpandedNodes;
+            boundedExpansions += actualPlan.ExpandedNodes;
+            if (!expected.PathCost.Equals(actual.PathCost))
+            {
+                failures.Add($"Seed {seed}: kept cost {expected.PathCost:R} -> {actual.PathCost:R}.");
+            }
+        }
+
+        // assert
+        output.WriteLine($"Compared winning kept costs for {seeds.Length} seeds: "
+            + $"expanded nodes {referenceExpansions} -> {boundedExpansions}.");
+        Assert.NotEmpty(seeds);
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
     internal void AssertNoWorseThanBaseline(OperationPlannerOptions options)
     {
         var lines = File.ReadAllLines(s_baselinePath);

@@ -44,6 +44,8 @@ public record OperationPlanStep : PlanStep
 
     public Lookup? Lookup { get; init; }
 
+    internal SelectionSetNode? UnresolvedLookupKey { get; init; }
+
     internal EventStreamPlan? EventStreamPlan { get; init; }
 
     public bool DependsOn(OperationPlanStep otherStep, ImmutableList<PlanStep> allSteps)

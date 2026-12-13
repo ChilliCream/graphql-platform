@@ -68,10 +68,11 @@ public sealed class StateDeduplicationTests(ITestOutputHelper output) : FusionTe
         var schema = ComposeSchema(schemas);
 
         // act
-        var plan = PlanOperation(schema, operation, CreateOptions(deduplicate: true));
+        var options = KeptStepCostTests.CreateOptions();
+        var (plan, cost) = DependencyDepthTests.PlanWithCost(schema, operation, options);
 
         // assert
-        output.WriteLine($"Shareable N = 12: {plan.ExpandedNodes} expanded nodes.");
+        output.WriteLine($"Shareable N = 12: {plan.ExpandedNodes} expanded nodes at cost {cost.PathCost:R}.");
         Assert.InRange(plan.ExpandedNodes, 1, 15_000);
     }
 
@@ -90,10 +91,37 @@ public sealed class StateDeduplicationTests(ITestOutputHelper output) : FusionTe
         var (deduplicated, deduplicatedCost) = DependencyDepthTests.PlanWithCost(
             schema, operation, CreateOptions(deduplicate: true));
 
+        var (kept, keptCost) = DependencyDepthTests.PlanWithCost(schema, operation, KeptStepCostTests.CreateOptions());
+
         // assert
         output.WriteLine($"Two root fields, N = 12: {reference.ExpandedNodes} to {deduplicated.ExpandedNodes} expansions.");
+        output.WriteLine($"All five: {kept.ExpandedNodes} expansions at {keptCost.PathCost:R}.");
         Assert.Equal(referenceCost.PathCost, deduplicatedCost.PathCost);
         Assert.True(deduplicated.ExpandedNodes < reference.ExpandedNodes);
+        Assert.InRange(kept.ExpandedNodes, 1, 15_000);
+    }
+
+    [Theory]
+    [InlineData(0, 3)]
+    [InlineData(1, 4)]
+    public void Plan_Should_ReachSameKeptCost_When_ScalarSiblingsShareASource(int source, int expectedOperations)
+    {
+        // arrange
+        var (schemas, operation) = PlannerShapes.Shareable(4);
+        schemas[source] = schemas[source].Replace(
+            "type Query {", "type Query { health: String status: String", StringComparison.Ordinal);
+        var schema = ComposeSchema(schemas);
+        operation = "{ health status " + operation[1..];
+        var referenceOptions = KeptStepCostTests.CreateOptions();
+        referenceOptions.DisableKeptStepCoverBound = true;
+
+        // act
+        var (_, referenceCost) = DependencyDepthTests.PlanWithCost(schema, operation, referenceOptions);
+        var (plan, cost) = DependencyDepthTests.PlanWithCost(schema, operation, KeptStepCostTests.CreateOptions());
+
+        // assert
+        Assert.Equal(referenceCost.PathCost, cost.PathCost);
+        Assert.Equal(expectedOperations, PlanMeasures.Measure(plan).Operations);
     }
 
     [Fact]

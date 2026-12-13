@@ -39,6 +39,9 @@ internal sealed class PolicyPlanContext
     /// </summary>
     public FrozenSet<string> ProtectedFieldNames { get; }
 
+    public PolicyPlanContext CreatePreview()
+        => new(_resolver, ProtectedFieldNames, _reservedVariableNames);
+
     public IPolicy GetPolicy(string directiveName, string? policyName)
     {
         if (!_policies.TryGetValue((directiveName, policyName), out var policy))
