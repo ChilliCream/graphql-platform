@@ -152,6 +152,38 @@ public sealed class FusionComposeCommandTests(NitroCommandFixture fixture)
     }
 
     [Fact]
+    public async Task Compose_Should_SkipRouterContextFile_When_DiscoveringSchemaInExplicitDirectory()
+    {
+        // arrange
+        var archiveFileName = CreateTempFile();
+        var schemaDirectory = Path.Combine(s_resourcesDir, "valid-example-1");
+        var contextFile = Path.Combine(schemaDirectory, "context.graphqls");
+        SetupSourceSchemaFromResources("valid-example-1/source-schema-1.graphqls");
+        SetupDirectory(schemaDirectory, contextFile, Path.Combine(schemaDirectory, "source-schema-1.graphqls"));
+        SetupFile(
+            contextFile,
+            """
+            input GatewayContext @routerContext {
+                tenant: String @fromEnvironmentVariable(name: "TENANT")
+            }
+            """);
+
+        // act
+        var result = await ExecuteCommandAsync(
+            "fusion", "compose",
+            "-f", schemaDirectory,
+            "--router-context-file", Path.Combine(schemaDirectory, ".", "context.graphqls"),
+            "--archive", archiveFileName);
+
+        // assert
+        Assert.Equal(0, result.ExitCode);
+        using var archive = FusionArchive.Open(archiveFileName);
+        Assert.Equal(["Schema1"], await archive.GetSourceSchemaNamesAsync(TestContext.Current.CancellationToken));
+        var schema = await GetFusionSchemaAsync(archive);
+        Assert.Contains("tenant: String @fusion__from_environment_variable(name: \"TENANT\")", schema);
+    }
+
+    [Fact]
     public async Task Compose_Should_ReportMissingFile_When_RouterContextFileDoesNotExist()
     {
         // arrange

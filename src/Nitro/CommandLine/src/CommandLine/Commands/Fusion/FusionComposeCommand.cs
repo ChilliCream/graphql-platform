@@ -242,6 +242,7 @@ internal sealed class FusionComposeCommand : Command
                 archiveFile,
                 environment,
                 compositionSettings,
+                routerContextFile,
                 routerContextSourceText,
                 httpClient,
                 cancellationToken);
@@ -257,6 +258,7 @@ internal sealed class FusionComposeCommand : Command
             archiveFile,
             environment,
             compositionSettings,
+            routerContextFile,
             routerContextSourceText,
             httpClient,
             watchedSourceSchemaNames: null,
@@ -274,6 +276,7 @@ internal sealed class FusionComposeCommand : Command
         string archiveFile,
         string? environment,
         CompositionSettings compositionSettings,
+        string? routerContextFile,
         string? routerContextSourceText,
         HttpClient? httpClient,
         CancellationToken cancellationToken)
@@ -292,6 +295,7 @@ internal sealed class FusionComposeCommand : Command
             archiveFile,
             environment,
             compositionSettings,
+            routerContextFile,
             routerContextSourceText,
             httpClient,
             watchedSourceSchemaNames,
@@ -324,6 +328,7 @@ internal sealed class FusionComposeCommand : Command
             archiveFile,
             environment,
             compositionSettings,
+            routerContextFile,
             routerContextSourceText,
             httpClient,
             watchedSourceSchemaNames,
@@ -492,6 +497,7 @@ internal sealed class FusionComposeCommand : Command
         string archiveFile,
         string? environment,
         CompositionSettings compositionSettings,
+        string? routerContextFile,
         string? routerContextSourceText,
         HttpClient? httpClient,
         HashSet<string> watchedSourceSchemaNames,
@@ -530,6 +536,7 @@ internal sealed class FusionComposeCommand : Command
                     archiveFile,
                     environment,
                     compositionSettings,
+                    routerContextFile,
                     routerContextSourceText,
                     httpClient,
                     watchedSourceSchemaNames,
@@ -557,6 +564,7 @@ internal sealed class FusionComposeCommand : Command
         string archiveFile,
         string? environment,
         CompositionSettings compositionSettings,
+        string? routerContextFile,
         string? routerContextSourceText,
         HttpClient? httpClient,
         HashSet<string>? watchedSourceSchemaNames,
@@ -568,10 +576,14 @@ internal sealed class FusionComposeCommand : Command
 
         try
         {
+            IReadOnlyList<string> compositionFiles = routerContextFile is null
+                ? sourceSchemaFiles
+                : sourceSchemaFiles.Select(ResolveSourceSchemaFile).ToArray();
+
             var sourceSchemas = await FusionCompositionHelpers.ReadSourceSchemasAsync(
                 fileSystem,
                 workingDirectory,
-                sourceSchemaFiles,
+                compositionFiles,
                 cancellationToken);
             ownedSettings.AddRange(sourceSchemas.Values.Select(value => value.Settings));
 
@@ -703,6 +715,24 @@ internal sealed class FusionComposeCommand : Command
             {
                 settings.Dispose();
             }
+        }
+
+        string ResolveSourceSchemaFile(string input)
+        {
+            var path = Path.Combine(workingDirectory, input);
+            if (!fileSystem.DirectoryExists(path))
+            {
+                return input;
+            }
+
+            var schemaFile = fileSystem.GetFiles(path, "*.graphql*", SearchOption.AllDirectories)
+                .FirstOrDefault(f => FusionCompositionHelpers.IsSchemaFile(Path.GetFileName(f))
+                    && !FusionCompositionHelpers.IsExtensionsFile(Path.GetFileName(f))
+                    && Path.GetFullPath(f) != routerContextFile);
+
+            return schemaFile is null
+                ? throw new ExitException(Messages.SchemaFileDoesNotExist(path))
+                : Path.GetFullPath(schemaFile);
         }
     }
 
