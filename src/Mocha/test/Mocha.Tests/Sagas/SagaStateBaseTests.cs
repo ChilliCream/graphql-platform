@@ -66,8 +66,8 @@ public class SagaStateBaseTests
         state.Errors.Add(error);
 
         // assert
-        Assert.Single(state.Errors);
-        Assert.Equal("Processing", state.Errors[0].CurrentState);
-        Assert.Equal("Error occurred", state.Errors[0].Message);
+        var recordedError = Assert.Single(state.Errors);
+        Assert.Equal("Processing", recordedError.CurrentState);
+        Assert.Equal("Error occurred", recordedError.Message);
     }
 }

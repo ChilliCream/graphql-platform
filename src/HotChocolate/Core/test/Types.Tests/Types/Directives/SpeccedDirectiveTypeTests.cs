@@ -21,8 +21,8 @@ public class SpeccedDirectiveTypeTests : TypeTestBase
         Assert.Equal("skip", directive.Name);
         var argument = Assert.Single(directive.Arguments);
         Assert.Equal("if", argument.Name);
-        Assert.IsType<NonNullType>(argument.Type);
-        Assert.IsType<BooleanType>(((NonNullType)argument.Type).NullableType);
+        var nonNullType = Assert.IsType<NonNullType>(argument.Type);
+        Assert.IsType<BooleanType>(nonNullType.NullableType);
         Assert.Collection(directive.Locations.AsEnumerable(),
             t => Assert.Equal(DirectiveLocation.Field, t),
             t => Assert.Equal(DirectiveLocation.FragmentSpread, t),
@@ -46,8 +46,8 @@ public class SpeccedDirectiveTypeTests : TypeTestBase
         Assert.Equal("include", directive.Name);
         var argument = Assert.Single(directive.Arguments);
         Assert.Equal("if", argument.Name);
-        Assert.IsType<NonNullType>(argument.Type);
-        Assert.IsType<BooleanType>(((NonNullType)argument.Type).NullableType);
+        var nonNullType = Assert.IsType<NonNullType>(argument.Type);
+        Assert.IsType<BooleanType>(nonNullType.NullableType);
         Assert.Collection(directive.Locations.AsEnumerable(),
             t => Assert.Equal(DirectiveLocation.Field, t),
             t => Assert.Equal(DirectiveLocation.FragmentSpread, t),

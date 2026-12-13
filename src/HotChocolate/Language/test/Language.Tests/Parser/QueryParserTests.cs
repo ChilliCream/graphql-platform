@@ -314,8 +314,7 @@ public class QueryParserTests
         Assert.Equal(2, document.FieldsCount);
 
         var definition = Assert.Single(document.Definitions);
-        Assert.IsType<OperationDefinitionNode>(definition);
-        var operationDefinition = (OperationDefinitionNode)definition;
+        var operationDefinition = Assert.IsType<OperationDefinitionNode>(definition);
         Assert.Equal(SyntaxKind.OperationDefinition, operationDefinition.Kind);
         Assert.Null(operationDefinition.Name);
         Assert.Equal(OperationType.Query, operationDefinition.Operation);
@@ -323,18 +322,14 @@ public class QueryParserTests
         Assert.Empty(operationDefinition.Directives);
 
         var selection = Assert.Single(operationDefinition.SelectionSet.Selections);
-        Assert.IsType<FieldNode>(selection);
-
-        var field1 = (FieldNode)selection;
+        var field1 = Assert.IsType<FieldNode>(selection);
         Assert.Null(field1.Alias);
         Assert.Equal("x", field1.Name.Value);
         Assert.Empty(field1.Arguments);
         Assert.Empty(field1.Directives);
 
         var nestedSelection = Assert.Single(field1.SelectionSet!.Selections);
-        Assert.IsType<FieldNode>(nestedSelection);
-
-        var field2 = (FieldNode)nestedSelection;
+        var field2 = Assert.IsType<FieldNode>(nestedSelection);
         Assert.Null(field2.Alias);
         Assert.Equal("y", field2.Name.Value);
         Assert.Empty(field2.Arguments);
@@ -359,8 +354,7 @@ public class QueryParserTests
 
         // assert
         var definition = Assert.Single(document.Definitions);
-        Assert.IsType<OperationDefinitionNode>(definition);
-        var operationDefinition = (OperationDefinitionNode)definition;
+        var operationDefinition = Assert.IsType<OperationDefinitionNode>(definition);
         Assert.Equal(SyntaxKind.OperationDefinition, operationDefinition.Kind);
         Assert.Equal("a", operationDefinition.Name!.Value);
         Assert.Equal(expectedOperation, operationDefinition.Operation);
@@ -372,18 +366,14 @@ public class QueryParserTests
         Assert.IsType<StringValueNode>(variableDefinition.DefaultValue);
 
         var selection = Assert.Single(operationDefinition.SelectionSet.Selections);
-        Assert.IsType<FieldNode>(selection);
-
-        var field1 = (FieldNode)selection;
+        var field1 = Assert.IsType<FieldNode>(selection);
         Assert.Null(field1.Alias);
         Assert.Equal("x", field1.Name.Value);
         Assert.Empty(field1.Arguments);
         Assert.Empty(field1.Directives);
 
         var nestedSelection = Assert.Single(field1.SelectionSet!.Selections);
-        Assert.IsType<FieldNode>(nestedSelection);
-
-        var field2 = (FieldNode)nestedSelection;
+        var field2 = Assert.IsType<FieldNode>(nestedSelection);
         Assert.Null(field2.Alias);
         Assert.Equal("y", field2.Name.Value);
         Assert.Empty(field2.Arguments);
@@ -406,8 +396,7 @@ public class QueryParserTests
         Assert.Collection(document.Definitions,
             t =>
             {
-                Assert.IsType<OperationDefinitionNode>(t);
-                var operationDefinition = (OperationDefinitionNode)t;
+                var operationDefinition = Assert.IsType<OperationDefinitionNode>(t);
                 Assert.Equal(SyntaxKind.OperationDefinition, operationDefinition.Kind);
                 Assert.Equal("a", operationDefinition.Name!.Value);
                 Assert.Equal(OperationType.Query, operationDefinition.Operation);
@@ -415,25 +404,20 @@ public class QueryParserTests
                 Assert.Empty(operationDefinition.Directives);
 
                 var selection = Assert.Single(operationDefinition.SelectionSet.Selections);
-                Assert.IsType<FieldNode>(selection);
-
-                var field1 = (FieldNode)selection;
+                var field1 = Assert.IsType<FieldNode>(selection);
                 Assert.Null(field1.Alias);
                 Assert.Equal("x", field1.Name.Value);
                 Assert.Empty(field1.Arguments);
                 Assert.Empty(field1.Directives);
 
                 var nestedSelection = Assert.Single(field1.SelectionSet!.Selections);
-                Assert.IsType<FragmentSpreadNode>(nestedSelection);
-
-                var spread = (FragmentSpreadNode)nestedSelection;
+                var spread = Assert.IsType<FragmentSpreadNode>(nestedSelection);
                 Assert.Equal("y", spread.Name.Value);
                 Assert.Empty(spread.Directives);
             },
             t =>
             {
-                Assert.IsType<FragmentDefinitionNode>(t);
-                var fragmentDefinition = (FragmentDefinitionNode)t;
+                var fragmentDefinition = Assert.IsType<FragmentDefinitionNode>(t);
                 Assert.Equal("y", fragmentDefinition.Name.Value);
                 Assert.Equal("Type", fragmentDefinition.TypeCondition.Name.Value);
                 Assert.Empty(fragmentDefinition.VariableDefinitions);
@@ -441,8 +425,8 @@ public class QueryParserTests
 
                 var selectionNode = fragmentDefinition
                     .SelectionSet.Selections.Single();
-                Assert.IsType<FieldNode>(selectionNode);
-                Assert.Equal("z", ((FieldNode)selectionNode).Name.Value);
+                var field = Assert.IsType<FieldNode>(selectionNode);
+                Assert.Equal("z", field.Name.Value);
             });
     }
 

@@ -29,9 +29,9 @@ public sealed class BatchConsumerIntegrationTests : ConsumerIntegrationTestsBase
         Assert.True(await recorder.WaitAsync(Timeout), "Batch handler was not invoked within timeout");
 
         var batch = Assert.IsAssignableFrom<IMessageBatch<TestBatchEvent>>(Assert.Single(recorder.Batches));
-        Assert.Single(batch);
+        var message = Assert.Single(batch);
         Assert.Equal(BatchCompletionMode.Size, batch.CompletionMode);
-        Assert.Equal("1", batch[0].Id);
+        Assert.Equal("1", message.Id);
     }
 
     [Fact]

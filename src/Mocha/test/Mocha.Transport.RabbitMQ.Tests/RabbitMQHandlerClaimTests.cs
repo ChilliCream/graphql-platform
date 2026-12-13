@@ -75,9 +75,9 @@ public class RabbitMQHandlerClaimTests
             .ToList();
 
         // assert
-        Assert.Single(endpoints);
-        Assert.Contains(typeof(OrderCreatedHandler), endpoints[0].Configuration.ConsumerIdentities);
-        Assert.Equal(10, endpoints[0].Configuration.MaxConcurrency);
+        var endpoint = Assert.Single(endpoints);
+        Assert.Contains(typeof(OrderCreatedHandler), endpoint.Configuration.ConsumerIdentities);
+        Assert.Equal(10, endpoint.Configuration.MaxConcurrency);
     }
 
     [Fact]

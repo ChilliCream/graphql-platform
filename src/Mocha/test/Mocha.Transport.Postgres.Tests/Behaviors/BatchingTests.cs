@@ -41,9 +41,9 @@ public class BatchingTests
         Assert.True(await recorder.WaitAsync(s_timeout), "Batch handler was not invoked within timeout");
 
         var batch = Assert.IsAssignableFrom<IMessageBatch<OrderCreated>>(Assert.Single(recorder.Batches));
-        Assert.Single(batch);
+        var order = Assert.Single(batch);
         Assert.Equal(BatchCompletionMode.Size, batch.CompletionMode);
-        Assert.Equal("1", batch[0].OrderId);
+        Assert.Equal("1", order.OrderId);
     }
 
     [Fact]

@@ -713,9 +713,9 @@ public class DirectiveTypeTests : TypeTestBase
 
         // assert
         var errors = Assert.Throws<SchemaException>(Action).Errors;
-        Assert.Single(errors);
-        Assert.Equal(ErrorCodes.Schema.InvalidArgument, errors[0].Code);
-        errors[0].Message.MatchSnapshot();
+        var error = Assert.Single(errors);
+        Assert.Equal(ErrorCodes.Schema.InvalidArgument, error.Code);
+        error.Message.MatchSnapshot();
     }
 
     [Fact]
@@ -738,9 +738,9 @@ public class DirectiveTypeTests : TypeTestBase
 
         // assert
         var errors = Assert.Throws<SchemaException>(Action).Errors;
-        Assert.Single(errors);
-        Assert.Equal(ErrorCodes.Schema.InvalidArgument, errors[0].Code);
-        errors[0].Message.MatchSnapshot();
+        var error = Assert.Single(errors);
+        Assert.Equal(ErrorCodes.Schema.InvalidArgument, error.Code);
+        error.Message.MatchSnapshot();
     }
 
     [Fact]
@@ -763,9 +763,9 @@ public class DirectiveTypeTests : TypeTestBase
 
         // assert
         var errors = Assert.Throws<SchemaException>(Action).Errors;
-        Assert.Single(errors);
-        Assert.Equal(ErrorCodes.Schema.InvalidArgument, errors[0].Code);
-        errors[0].Message.MatchSnapshot();
+        var error = Assert.Single(errors);
+        Assert.Equal(ErrorCodes.Schema.InvalidArgument, error.Code);
+        error.Message.MatchSnapshot();
     }
 
     [Fact]
@@ -790,9 +790,9 @@ public class DirectiveTypeTests : TypeTestBase
 
         // assert
         var errors = Assert.Throws<SchemaException>(Action).Errors;
-        Assert.Single(errors);
-        Assert.Equal(ErrorCodes.Schema.InvalidArgument, errors[0].Code);
-        errors[0].Message.MatchSnapshot();
+        var error = Assert.Single(errors);
+        Assert.Equal(ErrorCodes.Schema.InvalidArgument, error.Code);
+        error.Message.MatchSnapshot();
     }
 
     [Fact]
