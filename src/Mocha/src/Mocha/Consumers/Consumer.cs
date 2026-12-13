@@ -88,7 +88,7 @@ public abstract class Consumer
             throw ThrowHelper.InvalidHandlerContext();
         }
 
-        await Pipeline(handlerContext);
+        await Pipeline(handlerContext).ConfigureAwait(false);
     }
 
     /// <summary>

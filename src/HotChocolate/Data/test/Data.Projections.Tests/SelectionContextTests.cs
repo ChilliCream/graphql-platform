@@ -16,18 +16,19 @@ public class SelectionContextTests
         var executor = await new ServiceCollection()
             .AddGraphQL()
             .AddDocumentFromString(
-                @"
-                    type Query {
-                        foo: Foo
-                    }
+                """
+                type Query {
+                    foo: Foo
+                }
 
-                    type Foo {
-                        bar: Bar
-                    }
+                type Foo {
+                    bar: Bar
+                }
 
-                    type Bar {
-                        baz: String
-                    }")
+                type Bar {
+                    baz: String
+                }
+                """)
             .UseField(_ => context =>
             {
                 if (list.Count > 0)
@@ -56,14 +57,15 @@ public class SelectionContextTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"
+            """
             {
                 foo {
                     bar {
                         baz
                     }
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -80,18 +82,19 @@ public class SelectionContextTests
         var executor = await new ServiceCollection()
             .AddGraphQL()
             .AddDocumentFromString(
-                @"
-                    type Query {
-                        foo: Foo
-                    }
+                """
+                type Query {
+                    foo: Foo
+                }
 
-                    type Foo {
-                        bar: Bar
-                    }
+                type Foo {
+                    bar: Bar
+                }
 
-                    type Bar {
-                        baz: String
-                    }")
+                type Bar {
+                    baz: String
+                }
+                """)
             .UseField(_ => context =>
             {
                 if (list.Count > 0)
@@ -120,7 +123,7 @@ public class SelectionContextTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"
+            """
             {
                 foo {
                     bar {
@@ -129,7 +132,8 @@ public class SelectionContextTests
                         c: baz
                     }
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -146,20 +150,21 @@ public class SelectionContextTests
         var executor = await new ServiceCollection()
             .AddGraphQL()
             .AddDocumentFromString(
-                @"
-                    type Query {
-                        foo: Qux
-                    }
+                """
+                type Query {
+                    foo: Qux
+                }
 
-                    union Qux = Foo | Bar
+                union Qux = Foo | Bar
 
-                    type Foo {
-                        bar: Bar
-                    }
+                type Foo {
+                    bar: Bar
+                }
 
-                    type Bar {
-                        baz: String
-                    }")
+                type Bar {
+                    baz: String
+                }
+                """)
             .UseField(_ => context =>
             {
                 if (list.Count > 0)
@@ -204,7 +209,7 @@ public class SelectionContextTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"
+            """
             {
                 foo {
                     ... on Foo {
@@ -216,7 +221,8 @@ public class SelectionContextTests
                         baz
                     }
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -234,20 +240,21 @@ public class SelectionContextTests
         var executor = await new ServiceCollection()
             .AddGraphQL()
             .AddDocumentFromString(
-                @"
-                    type Query {
-                        foo: Qux
-                    }
+                """
+                type Query {
+                    foo: Qux
+                }
 
-                    union Qux = Foo | Bar
+                union Qux = Foo | Bar
 
-                    type Foo {
-                        bar: Bar
-                    }
+                type Foo {
+                    bar: Bar
+                }
 
-                    type Bar {
-                        baz: String
-                    }")
+                type Bar {
+                    baz: String
+                }
+                """)
             .UseField(_ => context =>
             {
                 if (ex is not null)
@@ -278,7 +285,7 @@ public class SelectionContextTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"
+            """
             {
                 foo {
                     ... on Foo {
@@ -290,7 +297,8 @@ public class SelectionContextTests
                         baz
                     }
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -311,18 +319,19 @@ public class SelectionContextTests
         var executor = await new ServiceCollection()
             .AddGraphQL()
             .AddDocumentFromString(
-                @"
-                    type Query {
-                        foo: Foo
-                    }
+                """
+                type Query {
+                    foo: Foo
+                }
 
-                    type Foo {
-                        bar: Bar
-                    }
+                type Foo {
+                    bar: Bar
+                }
 
-                    type Bar {
-                        baz: String
-                    }")
+                type Bar {
+                    baz: String
+                }
+                """)
             .UseField(_ => context =>
             {
                 if (list.Count > 0)
@@ -355,14 +364,15 @@ public class SelectionContextTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"
+            """
             {
                 foo {
                     bar {
                         baz
                     }
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert

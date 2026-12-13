@@ -62,7 +62,7 @@ public sealed class ReviewsBookType : ObjectType<ReviewBookEntity>
 
                 if (book.Similar is null)
                 {
-                    return new List<ReviewResult>();
+                    return [];
                 }
 
                 var similarIds = book.Similar.Select(s => s.Id).ToList();

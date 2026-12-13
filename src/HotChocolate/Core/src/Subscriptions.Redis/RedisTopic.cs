@@ -61,7 +61,7 @@ internal sealed class RedisTopic<TMessage> : DefaultTopic<TMessage>
                 return;
             }
 
-            await _connection.GetSubscriber().UnsubscribeAsync(_name);
+            await _connection.GetSubscriber().UnsubscribeAsync(_name).ConfigureAwait(false);
             _diagnosticEvents.ProviderTopicInfo(_name, RedisTopic_UnsubscribedFromRedis);
             _disposed = true;
         }

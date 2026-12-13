@@ -591,38 +591,44 @@ public class OneOfIntegrationTests : TypeValidationTestBase
     [Fact]
     public void OneOf_Input_Objects_that_is_Valid()
         => ExpectValid(
-            @"type Query {
+            """
+            type Query {
                 foo(f: FooInput): String
             }
 
             input FooInput @oneOf {
                 a: String
                 b: Int
-            }");
+            }
+            """);
 
     [Fact]
     public void OneOf_Input_Objects_must_have_nullable_fields()
         => ExpectError(
-            @"type Query {
+            """
+            type Query {
                 foo(f: FooInput): String
             }
 
             input FooInput @oneOf {
                 a: String!
                 b: Int
-            }");
+            }
+            """);
 
     [Fact]
     public void OneOf_Input_Objects_must_have_nullable_fields_with_two_fields_non_null()
         => ExpectError(
-            @"type Query {
+            """
+            type Query {
                 foo(f: FooInput): String
             }
 
             input FooInput @oneOf {
                 a: String!
                 b: Int!
-            }");
+            }
+            """);
 
     [Fact]
     public void OneOf_Input_Objects_must_have_nullable_fields_with_one_field_has_default()

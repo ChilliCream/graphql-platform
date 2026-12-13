@@ -33,15 +33,11 @@ public class DirectiveTests : TypeTestBase
             t =>
             {
                 Assert.Equal("child", t.Name.Value);
-                Assert.Collection(
-                    ((ObjectValueNode)t.Value).Fields,
-                    x =>
-                    {
-                        Assert.Equal("bar", x.Name.Value);
-                        Assert.Equal(
-                            "456",
-                            ((StringValueNode)x.Value).Value);
-                    });
+                var field = Assert.Single(((ObjectValueNode)t.Value).Fields);
+                Assert.Equal("bar", field.Name.Value);
+                Assert.Equal(
+                    "456",
+                    ((StringValueNode)field.Value).Value);
             });
     }
 

@@ -25,5 +25,5 @@ internal sealed class RavenOffsetPagination<TEntity>
     protected override async ValueTask<IReadOnlyList<TEntity>> ExecuteAsync(
         RavenPagingContainer<TEntity> query,
         CancellationToken cancellationToken)
-        => await query.ToListAsync(cancellationToken);
+        => await query.ToListAsync(cancellationToken).ConfigureAwait(false);
 }

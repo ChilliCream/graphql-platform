@@ -135,8 +135,9 @@ public sealed class SourceSchemaMergerConnectorKindTests
         MutableSchemaDefinition mergedSchema,
         string valueName)
     {
-        var schemaEnum = Assert.IsAssignableFrom<MutableEnumTypeDefinition>(
-            mergedSchema.Types["fusion__Schema"]);
+        var schemaEnum = Assert.IsType<MutableEnumTypeDefinition>(
+            mergedSchema.Types["fusion__Schema"],
+            exactMatch: false);
         Assert.True(schemaEnum.Values.TryGetValue(valueName, out var enumValue));
         return enumValue.Directives.FirstOrDefault("fusion__schema_metadata");
     }

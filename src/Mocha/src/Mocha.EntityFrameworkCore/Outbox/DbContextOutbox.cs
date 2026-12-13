@@ -46,15 +46,17 @@ public sealed class DbContextOutbox
 
         try
         {
-            await _bus.PublishAsync(
-                message,
-                (options, operation),
-                static (context, state) =>
-                {
-                    context.Apply(state.options);
-                    context.Features.Set<IMessageOutbox>(state.operation);
-                },
-                cancellationToken);
+            await _bus
+                .PublishAsync(
+                    message,
+                    (options, operation),
+                    static (context, state) =>
+                    {
+                        context.Apply(state.options);
+                        context.Features.Set<IMessageOutbox>(state.operation);
+                    },
+                    cancellationToken)
+                .ConfigureAwait(false);
         }
         catch
         {
@@ -85,16 +87,18 @@ public sealed class DbContextOutbox
 
         try
         {
-            await _bus.SendAsync(
-                message,
-                options.Endpoint,
-                (options, operation),
-                static (context, state) =>
-                {
-                    context.Apply(state.options);
-                    context.Features.Set<IMessageOutbox>(state.operation);
-                },
-                cancellationToken);
+            await _bus
+                .SendAsync(
+                    message,
+                    options.Endpoint,
+                    (options, operation),
+                    static (context, state) =>
+                    {
+                        context.Apply(state.options);
+                        context.Features.Set<IMessageOutbox>(state.operation);
+                    },
+                    cancellationToken)
+                .ConfigureAwait(false);
         }
         catch
         {

@@ -18,7 +18,7 @@ public sealed partial class OperationStore
         {
             while (!ct.IsCancellationRequested || !_updates.Reader.Completion.IsCompleted)
             {
-                var update = await _updates.Reader.ReadAsync(ct);
+                var update = await _updates.Reader.ReadAsync(ct).ConfigureAwait(false);
                 _operationStoreObservable.Next(update);
             }
         }

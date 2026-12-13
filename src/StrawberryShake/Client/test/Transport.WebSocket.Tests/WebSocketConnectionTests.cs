@@ -73,7 +73,7 @@ public class WebSocketConnectionTests
 #pragma warning disable CS1998
         async IAsyncEnumerable<OperationMessage> Producer()
         {
-            var messageData = JsonDocument.Parse(@"{""Foo"": ""Bar""}");
+            var messageData = JsonDocument.Parse("""{ "Foo": "Bar" }""");
             var msg =
                 new DataDocumentOperationMessage<JsonDocument>(messageData);
             yield return msg;
@@ -206,7 +206,8 @@ public class WebSocketConnectionTests
     private sealed class GetHeroQueryDocument : IDocument
     {
         private const string BodyString =
-            @"query GetHero {
+            """
+            query GetHero {
                 hero {
                     __typename
                     id
@@ -221,7 +222,8 @@ public class WebSocketConnectionTests
                     }
                 }
                 version
-            }";
+            }
+            """;
 
         private static readonly byte[] s_body = Encoding.UTF8.GetBytes(BodyString);
 

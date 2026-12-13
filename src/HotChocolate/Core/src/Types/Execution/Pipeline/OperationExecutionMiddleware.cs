@@ -147,10 +147,9 @@ internal sealed class OperationExecutionMiddleware
 
         try
         {
-            await _queryExecutor.ExecuteBatchAsync(
-                operationContextBuffer,
-                resultBuffer,
-                variableSets.Length);
+            await _queryExecutor
+                .ExecuteBatchAsync(operationContextBuffer, resultBuffer, variableSets.Length)
+                .ConfigureAwait(false);
 
             // Incremental batch items return response streams that are consumed after the request
             // pipeline has completed. We transfer ownership of each streamed item's operation

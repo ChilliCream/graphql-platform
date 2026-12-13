@@ -12,9 +12,11 @@ public class SyntaxVisitorTests
         var list = new List<string>();
 
         var schema = Parse(
-            @"type Foo {
+            """
+            type Foo {
                 field(a: String!): String!
-            }");
+            }
+            """);
 
         var visitor =
             CreateWithNavigator<NavigatorContext>(
