@@ -59,11 +59,11 @@ public class OperationCompilerTests
 
         // assert
         Assert.Equal("Query", selectionSet.Type.Name);
-        Assert.IsAssignableFrom<IObjectTypeDefinition>(selectionSet.Type);
+        Assert.IsType<IObjectTypeDefinition>(selectionSet.Type, exactMatch: false);
 
         var selection = Assert.Single(selectionSet.GetSelections());
         Assert.Equal("Query", selection.DeclaringSelectionSet.Type.Name);
-        Assert.IsAssignableFrom<IObjectTypeDefinition>(selection.DeclaringSelectionSet.Type);
+        Assert.IsType<IObjectTypeDefinition>(selection.DeclaringSelectionSet.Type, exactMatch: false);
     }
 
     [Fact]

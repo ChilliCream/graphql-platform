@@ -75,8 +75,9 @@ public class IntegrationTests
 
         // assert
         Assert.NotNull(schema);
-        var sortType = Assert.IsAssignableFrom<InputObjectType>(
-            schema.Types["EntityWithIgnoredUnsupportedFieldSortInput"]);
+        var sortType = Assert.IsType<InputObjectType>(
+            schema.Types["EntityWithIgnoredUnsupportedFieldSortInput"],
+            exactMatch: false);
         var field = Assert.Single(sortType.Fields);
         Assert.Equal("name", field.Name);
     }
@@ -95,8 +96,9 @@ public class IntegrationTests
 
         // assert
         Assert.NotNull(schema);
-        var sortType = Assert.IsAssignableFrom<InputObjectType>(
-            schema.Types["EntityWithIgnoredFieldSortInput"]);
+        var sortType = Assert.IsType<InputObjectType>(
+            schema.Types["EntityWithIgnoredFieldSortInput"],
+            exactMatch: false);
         Assert.Contains(sortType.Fields, field => field.Name == "id");
         Assert.Contains(sortType.Fields, field => field.Name == "name");
         Assert.DoesNotContain(sortType.Fields, field => field.Name == "internalData");
@@ -116,8 +118,9 @@ public class IntegrationTests
 
         // assert
         Assert.NotNull(schema);
-        var sortType = Assert.IsAssignableFrom<InputObjectType>(
-            schema.Types["EntityWithIgnoredFieldSortInput"]);
+        var sortType = Assert.IsType<InputObjectType>(
+            schema.Types["EntityWithIgnoredFieldSortInput"],
+            exactMatch: false);
         Assert.Contains(sortType.Fields, field => field.Name == "internalData");
     }
 }
