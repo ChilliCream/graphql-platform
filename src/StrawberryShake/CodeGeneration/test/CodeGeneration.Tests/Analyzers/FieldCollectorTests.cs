@@ -42,9 +42,8 @@ public class FieldCollectorTests
                 .CollectFields(operation.SelectionSet, schema.QueryType, Path.Root);
 
         // assert
-        Assert.Collection(
-            selectionSetVariants.ReturnType.Fields,
-            field => Assert.Equal("hero", field.ResponseName));
+        var field = Assert.Single(selectionSetVariants.ReturnType.Fields);
+        Assert.Equal("hero", field.ResponseName);
     }
 
     [Fact]
@@ -91,15 +90,13 @@ public class FieldCollectorTests
                     Path.Root.Append("hero"));
 
         // assert
-        Assert.Collection(
-            selectionSetVariants.ReturnType.Fields,
-            field => Assert.Equal("name", field.ResponseName));
+        var field = Assert.Single(selectionSetVariants.ReturnType.Fields);
+        Assert.Equal("name", field.ResponseName);
         Assert.Equal("Character", selectionSetVariants.ReturnType.Type.Name);
         Assert.Equal("Human", selectionSetVariants.Variants[0].Type.Name);
         Assert.Equal("Droid", selectionSetVariants.Variants[1].Type.Name);
 
-        Assert.Collection(
-            selectionSetVariants.Variants[1].FragmentNodes,
-            fragmentNode => Assert.Equal(FragmentKind.Inline, fragmentNode.Fragment.Kind));
+        var fragmentNode = Assert.Single(selectionSetVariants.Variants[1].FragmentNodes);
+        Assert.Equal(FragmentKind.Inline, fragmentNode.Fragment.Kind);
     }
 }

@@ -341,7 +341,8 @@ public sealed class FetchResultStoreTests : FusionTestBase
 
             // assert
             AssertDataElementStagingCleared(store, results.Length);
-            Assert.Collection(store.MemoryOwners, memory => Assert.Same(store.Result, memory));
+            var memory = Assert.Single(store.MemoryOwners);
+            Assert.Same(store.Result, memory);
         }
         finally
         {
@@ -579,13 +580,9 @@ public sealed class FetchResultStoreTests : FusionTestBase
         // assert
         Assert.True(added);
         Assert.True(completed);
-        Assert.Collection(
-            store.Errors!,
-            error =>
-            {
-                Assert.Equal("boom", error.Message);
-                Assert.Equal("foo.value", error.Path?.Print());
-            });
+        var storedError = Assert.Single(store.Errors!);
+        Assert.Equal("boom", storedError.Message);
+        Assert.Equal("foo.value", storedError.Path?.Print());
         RenderData(store).MatchInlineSnapshot(
             """
             {"foo":{"id":"1","value":null},"sibling":"sibling"}
@@ -1058,9 +1055,8 @@ public sealed class FetchResultStoreTests : FusionTestBase
         // assert
         Assert.True(added);
         Assert.True(completed);
-        Assert.Collection(
-            store.Errors!,
-            error => Assert.Equal("aliasedFoo.aliasedValue", error.Path?.Print()));
+        var storedError = Assert.Single(store.Errors!);
+        Assert.Equal("aliasedFoo.aliasedValue", storedError.Path?.Print());
     }
 
     [Fact]
@@ -1091,9 +1087,8 @@ public sealed class FetchResultStoreTests : FusionTestBase
             pathSegmentLocalPoolCapacity: 16);
 
         store.AddError(ErrorBuilder.New().SetMessage("event 1").Build());
-        Assert.Collection(
-            store.Errors!,
-            static error => Assert.Equal("event 1", error.Message));
+        var firstError = Assert.Single(store.Errors!);
+        Assert.Equal("event 1", firstError.Message);
 
         // act
         store.Reset(new MemoryArena());
@@ -1102,9 +1097,8 @@ public sealed class FetchResultStoreTests : FusionTestBase
         Assert.Empty(store.Errors!);
 
         store.AddError(ErrorBuilder.New().SetMessage("event 2").Build());
-        Assert.Collection(
-            store.Errors!,
-            static error => Assert.Equal("event 2", error.Message));
+        var secondError = Assert.Single(store.Errors!);
+        Assert.Equal("event 2", secondError.Message);
     }
 
     [Fact]
@@ -2459,12 +2453,11 @@ public sealed class FetchResultStoreTests : FusionTestBase
             [requirement]);
 
         // assert
-        Assert.Collection(
-            result,
-            entry => Normalize(entry.Values).MatchInlineSnapshot(
-                """
-                {"__fusion_1_id":"1"}
-                """));
+        var entry = Assert.Single(result);
+        Normalize(entry.Values).MatchInlineSnapshot(
+            """
+            {"__fusion_1_id":"1"}
+            """);
     }
 
     [Fact]

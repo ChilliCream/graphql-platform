@@ -77,7 +77,8 @@ public class IntegrationTests
         Assert.NotNull(schema);
         var sortType = Assert.IsAssignableFrom<InputObjectType>(
             schema.Types["EntityWithIgnoredUnsupportedFieldSortInput"]);
-        Assert.Collection(sortType.Fields, field => Assert.Equal("name", field.Name));
+        var field = Assert.Single(sortType.Fields);
+        Assert.Equal("name", field.Name);
     }
 
     [Fact]

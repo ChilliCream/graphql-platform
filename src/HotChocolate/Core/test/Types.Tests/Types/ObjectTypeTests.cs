@@ -1203,9 +1203,8 @@ public class ObjectTypeTests : TypeTestBase
                 }));
 
         // assert
-        Assert.Collection(
-            fooType.Fields.Where(t => !t.IsIntrospectionField),
-            t => Assert.Equal("foo", t.Name));
+        var field = Assert.Single(fooType.Fields, candidate => !candidate.IsIntrospectionField);
+        Assert.Equal("foo", field.Name);
     }
 
     [Fact]

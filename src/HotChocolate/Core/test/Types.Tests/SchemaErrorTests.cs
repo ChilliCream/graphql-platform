@@ -93,12 +93,9 @@ public class SchemaErrorTests
         // assert
         Assert.Equal(message, schemaError.Message);
         Assert.Empty(schemaError.SyntaxNodes);
-        Assert.Collection(schemaError.Extensions,
-            t =>
-            {
-                Assert.Equal(key, t.Key);
-                Assert.Equal(value, t.Value);
-            });
+        var extension = Assert.Single(schemaError.Extensions);
+        Assert.Equal(key, extension.Key);
+        Assert.Equal(value, extension.Value);
         Assert.Null(schemaError.Exception);
         Assert.Null(schemaError.TypeSystemObject);
         Assert.Null(schemaError.Path);
@@ -120,8 +117,8 @@ public class SchemaErrorTests
 
         // assert
         Assert.Equal(message, schemaError.Message);
-        Assert.Collection(schemaError.SyntaxNodes,
-            t => Assert.Equal(node, t));
+        var syntaxNode = Assert.Single(schemaError.SyntaxNodes);
+        Assert.Equal(node, syntaxNode);
         Assert.Empty(schemaError.Extensions);
         Assert.Null(schemaError.Exception);
         Assert.Null(schemaError.TypeSystemObject);
@@ -142,9 +139,8 @@ public class SchemaErrorTests
 
         // assert
         Assert.Throws<SchemaException>(Action);
-        Assert.Collection(
-            errorInterceptor.Exceptions,
-            ex => Assert.IsType<SchemaException>(ex));
+        var exception = Assert.Single(errorInterceptor.Exceptions);
+        Assert.IsType<SchemaException>(exception);
     }
 
     [Fact]

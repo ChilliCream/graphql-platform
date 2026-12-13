@@ -14,7 +14,8 @@ public class JsonErrorParserTests
         var errors = JsonErrorParser.ParseErrors(result.RootElement);
 
         // assert
-        Assert.Collection(errors!, error => Assert.Equal("errors", error.Message));
+        var error = Assert.Single(errors!);
+        Assert.Equal("errors", error.Message);
     }
 
     [Fact]
@@ -27,11 +28,10 @@ public class JsonErrorParserTests
         var errors = JsonErrorParser.ParseErrors(result.RootElement);
 
         // assert
-        Assert.Collection(
-            errors!,
-            error => Assert.Equal(
-                "The error format is invalid and was missing the property `message`.",
-                error.Message));
+        var error = Assert.Single(errors!);
+        Assert.Equal(
+            "The error format is invalid and was missing the property `message`.",
+            error.Message);
     }
 
     [Fact]
@@ -52,18 +52,14 @@ public class JsonErrorParserTests
         var errors = JsonErrorParser.ParseErrors(result.RootElement);
 
         // assert
+        var error = Assert.Single(errors!);
+        Assert.Equal("errors", error.Message);
         Assert.Collection(
-            errors!,
-            error =>
-            {
-                Assert.Equal("errors", error.Message);
-                Assert.Collection(
-                    error.Path!,
-                    element => Assert.Equal(1, Assert.IsType<int>(element)),
-                    element => Assert.Equal("foo", Assert.IsType<string>(element)),
-                    element => Assert.Equal(2, Assert.IsType<int>(element)),
-                    element => Assert.Equal("bar", Assert.IsType<string>(element)));
-            });
+            error.Path!,
+            element => Assert.Equal(1, Assert.IsType<int>(element)),
+            element => Assert.Equal("foo", Assert.IsType<string>(element)),
+            element => Assert.Equal(2, Assert.IsType<int>(element)),
+            element => Assert.Equal("bar", Assert.IsType<string>(element)));
     }
 
     [Fact]
@@ -84,17 +80,10 @@ public class JsonErrorParserTests
         var errors = JsonErrorParser.ParseErrors(result.RootElement);
 
         // assert
-        Assert.Collection(
-            errors!,
-            error =>
-            {
-                Assert.Equal("errors", error.Message);
-                Assert.Collection(
-                    error.Path!,
-                    element => Assert.Equal(
-                        "NOT_SUPPORTED_VALUE",
-                        Assert.IsType<string>(element)));
-            });
+        var error = Assert.Single(errors!);
+        Assert.Equal("errors", error.Message);
+        var element = Assert.Single(error.Path!);
+        Assert.Equal("NOT_SUPPORTED_VALUE", Assert.IsType<string>(element));
     }
 
     [Fact]
@@ -115,19 +104,11 @@ public class JsonErrorParserTests
         var errors = JsonErrorParser.ParseErrors(result.RootElement);
 
         // assert
-        Assert.Collection(
-            errors!,
-            error =>
-            {
-                Assert.Equal("errors", error.Message);
-                Assert.Collection(
-                    error.Locations!,
-                    location =>
-                    {
-                        Assert.Equal(1, location.Line);
-                        Assert.Equal(5, location.Column);
-                    });
-            });
+        var error = Assert.Single(errors!);
+        Assert.Equal("errors", error.Message);
+        var location = Assert.Single(error.Locations!);
+        Assert.Equal(1, location.Line);
+        Assert.Equal(5, location.Column);
     }
 
     [Fact]
@@ -159,13 +140,9 @@ public class JsonErrorParserTests
         var errors = JsonErrorParser.ParseErrors(result.RootElement);
 
         // assert
-        Assert.Collection(
-            errors!,
-            error =>
-            {
-                Assert.Equal("errors", error.Message);
-                error.Extensions.MatchSnapshot();
-            });
+        var error = Assert.Single(errors!);
+        Assert.Equal("errors", error.Message);
+        error.Extensions.MatchSnapshot();
     }
 
     [Fact]
@@ -189,14 +166,10 @@ public class JsonErrorParserTests
         var errors = JsonErrorParser.ParseErrors(result.RootElement);
 
         // assert
-        Assert.Collection(
-            errors!,
-            error =>
-            {
-                Assert.Equal("errors", error.Message);
-                Assert.Equal("CS1234", error.Code);
-                error.Extensions.MatchSnapshot();
-            });
+        var error = Assert.Single(errors!);
+        Assert.Equal("errors", error.Message);
+        Assert.Equal("CS1234", error.Code);
+        error.Extensions.MatchSnapshot();
     }
 
     [Fact]
@@ -217,13 +190,9 @@ public class JsonErrorParserTests
         var errors = JsonErrorParser.ParseErrors(result.RootElement);
 
         // assert
-        Assert.Collection(
-            errors!,
-            error =>
-            {
-                Assert.Equal("errors", error.Message);
-                Assert.Equal("CS1234", error.Code);
-            });
+        var error = Assert.Single(errors!);
+        Assert.Equal("errors", error.Message);
+        Assert.Equal("CS1234", error.Code);
     }
 
     [Fact]
@@ -248,14 +217,10 @@ public class JsonErrorParserTests
         var errors = JsonErrorParser.ParseErrors(result.RootElement);
 
         // assert
-        Assert.Collection(
-            errors!,
-            error =>
-            {
-                Assert.Equal("errors", error.Message);
-                Assert.Equal("CSROOT", error.Code);
-                error.Extensions.MatchSnapshot();
-            });
+        var error = Assert.Single(errors!);
+        Assert.Equal("errors", error.Message);
+        Assert.Equal("CSROOT", error.Code);
+        error.Extensions.MatchSnapshot();
     }
 
     [Fact]

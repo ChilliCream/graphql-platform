@@ -37,8 +37,8 @@ public class ErrorBuilderTests
 
         // assert
         Assert.Equal("123", error.Message);
-        Assert.Collection(error.Extensions!,
-            t => Assert.Equal("bar", t.Value));
+        var extension = Assert.Single(error.Extensions!);
+        Assert.Equal("bar", extension.Value);
     }
 
     [Fact]
@@ -83,8 +83,8 @@ public class ErrorBuilderTests
 
         // assert
         Assert.Equal("123", error.Message);
-        Assert.Collection(error.Extensions!,
-            t => Assert.Equal("bar", t.Value));
+        var extension = Assert.Single(error.Extensions!);
+        Assert.Equal("bar", extension.Value);
     }
 
     [Fact]
@@ -105,9 +105,8 @@ public class ErrorBuilderTests
 
         // assert
         Assert.Equal("123", error.Message);
-        Assert.Collection(
-            error.Locations!,
-            t => Assert.Equal(1, t.Line));
+        var location = Assert.Single(error.Locations!);
+        Assert.Equal(1, location.Line);
     }
 
     [Fact]
@@ -177,8 +176,8 @@ public class ErrorBuilderTests
 
         // assert
         Assert.Equal("foo", error.Code);
-        Assert.Collection(error.Extensions!,
-            t => Assert.Equal("foo", t.Value));
+        var extension = Assert.Single(error.Extensions!);
+        Assert.Equal("foo", extension.Value);
     }
 
     [Fact]
@@ -220,9 +219,8 @@ public class ErrorBuilderTests
             .Build();
 
         // assert
-        Assert.Collection(
-            error.Locations!,
-            t => Assert.Equal(2, t.Line));
+        var location = Assert.Single(error.Locations!);
+        Assert.Equal(2, location.Line);
     }
 
     [Fact]
@@ -277,9 +275,8 @@ public class ErrorBuilderTests
             .Build();
 
         // assert
-        Assert.Collection(
-            error.Locations!,
-            t => Assert.Equal(3, t.Line));
+        var location = Assert.Single(error.Locations!);
+        Assert.Equal(3, location.Line);
     }
 
     [Fact]

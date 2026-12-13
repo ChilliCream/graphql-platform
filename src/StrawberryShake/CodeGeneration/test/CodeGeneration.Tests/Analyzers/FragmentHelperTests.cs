@@ -234,17 +234,15 @@ public class FragmentHelperTests
 
                 Assert.Empty(type.Implements);
 
-                Assert.Collection(
-                    type.Fields,
-                    field => Assert.Equal("Name", field.Name));
+                var field = Assert.Single(type.Fields);
+                Assert.Equal("Name", field.Name);
             },
             type =>
             {
                 Assert.Equal("IGetHero_Hero_Droid", type.Name);
 
-                Assert.Collection(
-                    type.Implements,
-                    impl => Assert.Equal("IGetHero_Hero", impl.Name));
+                var implementation = Assert.Single(type.Implements);
+                Assert.Equal("IGetHero_Hero", implementation.Name);
 
                 Assert.Empty(type.Fields);
             },
@@ -252,21 +250,18 @@ public class FragmentHelperTests
             {
                 Assert.Equal("GetHero_Hero_Droid", type.Name);
 
-                Assert.Collection(
-                    type.Implements,
-                    impl => Assert.Equal("IGetHero_Hero_Droid", impl.Name));
+                var implementation = Assert.Single(type.Implements);
+                Assert.Equal("IGetHero_Hero_Droid", implementation.Name);
 
-                Assert.Collection(
-                    type.Fields,
-                    field => Assert.Equal("Name", field.Name));
+                var field = Assert.Single(type.Fields);
+                Assert.Equal("Name", field.Name);
             },
             type =>
             {
                 Assert.Equal("IGetHero_Hero_Human", type.Name);
 
-                Assert.Collection(
-                    type.Implements,
-                    impl => Assert.Equal("IGetHero_Hero", impl.Name));
+                var implementation = Assert.Single(type.Implements);
+                Assert.Equal("IGetHero_Hero", implementation.Name);
 
                 Assert.Empty(type.Fields);
             },
@@ -274,13 +269,11 @@ public class FragmentHelperTests
             {
                 Assert.Equal("GetHero_Hero_Human", type.Name);
 
-                Assert.Collection(
-                    type.Implements,
-                    impl => Assert.Equal("IGetHero_Hero_Human", impl.Name));
+                var implementation = Assert.Single(type.Implements);
+                Assert.Equal("IGetHero_Hero_Human", implementation.Name);
 
-                Assert.Collection(
-                    type.Fields,
-                    field => Assert.Equal("Name", field.Name));
+                var field = Assert.Single(type.Fields);
+                Assert.Equal("Name", field.Name);
             });
     }
 
@@ -362,9 +355,8 @@ public class FragmentHelperTests
             {
                 Assert.Equal("IGetHero_Hero", type.Name);
 
-                Assert.Collection(
-                    type.Implements,
-                    impl => Assert.Equal("IHero", impl.Name));
+                var implementation = Assert.Single(type.Implements);
+                Assert.Equal("IHero", implementation.Name);
 
                 Assert.Empty(type.Fields);
             },
@@ -383,9 +375,8 @@ public class FragmentHelperTests
             {
                 Assert.Equal("GetHero_Hero_Droid", type.Name);
 
-                Assert.Collection(
-                    type.Implements,
-                    impl => Assert.Equal("IGetHero_Hero_Droid", impl.Name));
+                var implementation = Assert.Single(type.Implements);
+                Assert.Equal("IGetHero_Hero_Droid", implementation.Name);
 
                 Assert.Collection(
                     type.Fields,
@@ -407,9 +398,8 @@ public class FragmentHelperTests
             {
                 Assert.Equal("GetHero_Hero_Human", type.Name);
 
-                Assert.Collection(
-                    type.Implements,
-                    impl => Assert.Equal("IGetHero_Hero_Human", impl.Name));
+                var implementation = Assert.Single(type.Implements);
+                Assert.Equal("IGetHero_Hero_Human", implementation.Name);
 
                 Assert.Collection(
                     type.Fields,
@@ -512,17 +502,15 @@ public class FragmentHelperTests
 
                 Assert.Empty(type.Implements);
 
-                Assert.Collection(
-                    type.Fields,
-                    field => Assert.Equal("Name", field.Name));
+                var field = Assert.Single(type.Fields);
+                Assert.Equal("Name", field.Name);
             },
             type =>
             {
                 Assert.Equal("IGetHero_Hero_Droid", type.Name);
 
-                Assert.Collection(
-                    type.Implements,
-                    impl => Assert.Equal("ICharacters_Droid", impl.Name));
+                var implementation = Assert.Single(type.Implements);
+                Assert.Equal("ICharacters_Droid", implementation.Name);
 
                 Assert.Empty(type.Fields);
             },
@@ -530,9 +518,8 @@ public class FragmentHelperTests
             {
                 Assert.Equal("GetHero_Hero_Droid", type.Name);
 
-                Assert.Collection(
-                    type.Implements,
-                    impl => Assert.Equal("IGetHero_Hero_Droid", impl.Name));
+                var implementation = Assert.Single(type.Implements);
+                Assert.Equal("IGetHero_Hero_Droid", implementation.Name);
 
                 Assert.Collection(
                     type.Fields,
@@ -543,9 +530,8 @@ public class FragmentHelperTests
             {
                 Assert.Equal("IGetHero_Hero_Human", type.Name);
 
-                Assert.Collection(
-                    type.Implements,
-                    impl => Assert.Equal("ICharacters_Human", impl.Name));
+                var implementation = Assert.Single(type.Implements);
+                Assert.Equal("ICharacters_Human", implementation.Name);
 
                 Assert.Empty(type.Fields);
             },
@@ -553,9 +539,8 @@ public class FragmentHelperTests
             {
                 Assert.Equal("GetHero_Hero_Human", type.Name);
 
-                Assert.Collection(
-                    type.Implements,
-                    impl => Assert.Equal("IGetHero_Hero_Human", impl.Name));
+                var implementation = Assert.Single(type.Implements);
+                Assert.Equal("IGetHero_Hero_Human", implementation.Name);
 
                 Assert.Collection(
                     type.Fields,
