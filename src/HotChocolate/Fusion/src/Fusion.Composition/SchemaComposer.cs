@@ -10,6 +10,7 @@ using HotChocolate.Fusion.Options;
 using HotChocolate.Fusion.PostMergeValidationRules;
 using HotChocolate.Fusion.PreMergeValidationRules;
 using HotChocolate.Fusion.Results;
+using HotChocolate.Fusion.RouterContext;
 using HotChocolate.Fusion.SourceSchemaValidationRules;
 using HotChocolate.Types.Mutable;
 using LogSeverity = HotChocolate.Fusion.Logging.LogSeverity;
@@ -88,6 +89,18 @@ internal sealed class SchemaComposer
 
         var schemas =
             parsingResult.Value.ToImmutableSortedSet(new SchemaByNameComparer<MutableSchemaDefinition>());
+
+        // Compose Router Context
+        var routerContextResult =
+            new RouterContextComposer(
+                schemas,
+                _schemaComposerOptions.RouterContextSourceText,
+                _log).Compose();
+
+        if (routerContextResult.IsFailure)
+        {
+            return routerContextResult.Errors;
+        }
 
         // Preprocess Source Schemas
         var preprocessingResult =
@@ -242,6 +255,8 @@ internal sealed class SchemaComposer
         {
             return mergeErrors;
         }
+
+        mergedSchema.Features.Set(routerContextResult.Value);
 
         // Post Merge Validation
         var postMergeValidationResult =
