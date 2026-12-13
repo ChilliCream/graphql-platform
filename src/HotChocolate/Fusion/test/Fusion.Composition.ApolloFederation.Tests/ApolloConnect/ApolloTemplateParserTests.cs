@@ -40,13 +40,19 @@ public sealed class ApolloTemplateParserTests
         var parts = ApolloTemplateParser.Parse(text, ConnectVersion.V04);
 
         // assert
-        Assert.Collection(parts,
-            part => Assert.Equal(new ApolloTemplateLiteral(0, 3, "  a"), part),
-            part => Assert.Equal((3, 13, "$args.id"),
-                (part.Start, part.End, Assert.IsType<ApolloTemplateExpression>(part).Text)),
-            part => Assert.Equal((13, 25, "$args.name"),
-                (part.Start, part.End, Assert.IsType<ApolloTemplateExpression>(part).Text)),
-            part => Assert.Equal(new ApolloTemplateLiteral(25, 28, " } "), part));
+        Assert.Equal(
+            [
+                (typeof(ApolloTemplateLiteral), 0, 3, "  a"),
+                (typeof(ApolloTemplateExpression), 3, 13, "$args.id"),
+                (typeof(ApolloTemplateExpression), 13, 25, "$args.name"),
+                (typeof(ApolloTemplateLiteral), 25, 28, " } ")
+            ],
+            parts.Select(part => (part.GetType(), part.Start, part.End, part switch
+            {
+                ApolloTemplateLiteral literal => literal.Text,
+                ApolloTemplateExpression expression => expression.Text,
+                _ => null
+            })));
     }
 
     [Theory]
