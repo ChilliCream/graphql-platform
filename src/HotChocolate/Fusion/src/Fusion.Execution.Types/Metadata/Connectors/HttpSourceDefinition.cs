@@ -10,9 +10,9 @@ public sealed record HttpSourceDefinition(
     ConnectorMapping<MappingTemplateNode> BaseUrl)
 {
     public ImmutableArray<HttpHeaderDefinition> Headers { get; init; } = [];
-    public ConnectorMapping<MappingTemplateNode>? PathSegments { get; init; }
-    public ConnectorMapping<MappingTemplateNode>? QueryParams { get; init; }
-    public string? IsSuccess { get; init; }
+    public ConnectorMapping<IValueSelectionNode>? PathSegments { get; init; }
+    public ConnectorMapping<IValueSelectionNode>? QueryParams { get; init; }
+    public ConnectorMapping<IValueSelectionNode>? IsSuccess { get; init; }
     public ConnectorErrorDefinition? Errors { get; init; }
 }
 

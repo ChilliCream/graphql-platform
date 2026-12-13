@@ -33,9 +33,6 @@ internal readonly struct ConnectorDirectiveArguments(DirectiveNode directive, st
     public ConnectorMapping<IValueSelectionNode>? GetMap(string name)
         => ParseOptional(name, GetString(name), ParseMap);
 
-    public ConnectorMapping<MappingTemplateNode>? GetTemplate(string name)
-        => ParseOptional(name, GetString(name), MappingTemplateParser.Parse);
-
     public ImmutableArray<ConnectorRequirement> GetRequirements()
     {
         var requirements = ImmutableArray.CreateBuilder<ConnectorRequirement>();
