@@ -73,7 +73,7 @@ public sealed partial class OperationPlanner
         }
     }
 
-    public static Version Version { get; } = new(2, 17, 0);
+    public static Version Version { get; } = new(2, 18, 0);
 
     private static FrozenSet<string> CollectProtectedFieldNames(FusionSchemaDefinition schema)
     {
@@ -2177,6 +2177,8 @@ public sealed partial class OperationPlanner
             if (existingSelectionSet is not null
                 && HasArgumentConflict(selectionNode, existingSelectionSet.Selections))
             {
+                requirementAliases.Adopt(
+                    requirementAliases.Registry.WithClientSelections(current.OperationDefinition.SelectionSet));
                 selectionNode = CreateFieldWithAlias(
                     selectionNode,
                     requirementAliases.MintAlias(selectionNode));
@@ -3095,10 +3097,19 @@ public sealed partial class OperationPlanner
         // sibling selections and mint an alias so the requirement carries a distinct
         // response name through partitioning, leftover re-rooting and the internal
         // operation.
+        requirementAliases.Adopt(
+            requirementAliases.Registry.WithClientSelections(current.OperationDefinition.SelectionSet));
         MintSiblingCollisionAliases(requirements, target.SelectionSetId, index, requirementAliases);
 
-        // Applies the aliases settled for the context.
-        requirements = requirementAliases.ApplyAliases(requirements);
+        var existingRequirements = FindSelectionSet(
+            current.InternalOperationDefinition.SelectionSet,
+            index,
+            target.SelectionSetId);
+        requirements = SeparateRequirementCollisions(
+            requirements,
+            existingRequirements?.Selections,
+            requirementAliases,
+            index);
 
         var fullRequirements = requirements;
 
@@ -3546,7 +3557,79 @@ public sealed partial class OperationPlanner
         }
     }
 
-    // Mints and applies the aliases of requirement fields that collide with client selections. With
+    private static SelectionSetNode SeparateRequirementCollisions(
+        SelectionSetNode requirements,
+        IReadOnlyList<ISelectionNode>? existingSelections,
+        RequirementAliasContext aliases,
+        SelectionSetIndexBuilder index)
+    {
+        List<ISelectionNode>? unaliased = null;
+
+        foreach (var selection in requirements.Selections)
+        {
+            if (selection is not FieldNode { Alias: null } field || aliases.TryGetAlias(field, out _))
+            {
+                continue;
+            }
+
+            if ((existingSelections is not null
+                    && HasArgumentConflict(field, existingSelections, aliases.AliasTypeConditions))
+                || (unaliased is not null && HasArgumentConflict(field, unaliased)))
+            {
+                aliases.MintAlias(field);
+            }
+            else
+            {
+                (unaliased ??= []).Add(field);
+            }
+        }
+
+        requirements = aliases.ApplyAliases(requirements);
+        List<ISelectionNode>? rewritten = null;
+
+        for (var i = 0; i < requirements.Selections.Count; i++)
+        {
+            if (requirements.Selections[i] is not FieldNode { SelectionSet: { } children } field)
+            {
+                continue;
+            }
+
+            List<ISelectionNode>? existingChildren = null;
+            if (existingSelections is not null)
+            {
+                var key = new RequirementFieldSelectionKey(field);
+                foreach (var sibling in existingSelections)
+                {
+                    if (sibling is FieldNode { SelectionSet: { } siblingChildren } siblingField
+                        && (siblingField.Alias?.Value ?? siblingField.Name.Value).Equals(
+                            field.Alias?.Value ?? field.Name.Value, StringComparison.Ordinal)
+                        && key.Matches(siblingField))
+                    {
+                        (existingChildren ??= []).AddRange(siblingChildren.Selections);
+                    }
+                }
+            }
+
+            var childAliases = new RequirementAliasContext([], aliases.Registry, aliases.AliasTypeConditions);
+            var rewrittenChildren = SeparateRequirementCollisions(children, existingChildren, childAliases, index);
+            aliases.Adopt(childAliases.Registry);
+
+            if (!ReferenceEquals(children, rewrittenChildren))
+            {
+                if (index.IsRegistered(children))
+                {
+                    index.Register(children, rewrittenChildren);
+                }
+
+                rewritten ??= [.. requirements.Selections];
+                rewritten[i] = field.WithSelectionSet(rewrittenChildren);
+            }
+        }
+
+        return rewritten is null ? requirements : requirements.WithSelections(rewritten);
+    }
+
+    // Mints and applies the aliases of requirement fields that collide with sibling selections. With
     // aliasTypeConditions set, fields inside inline fragments with a type condition are aliased too.
     private sealed class RequirementAliasContext(
         ImmutableArray<IValueSelectionNode?> fieldSelectionMaps,
@@ -3635,7 +3718,7 @@ public sealed partial class OperationPlanner
             return selections is null ? selectionSet : selectionSet.WithSelections(selections);
         }
 
-        private bool TryGetAlias(
+        public bool TryGetAlias(
             FieldNode field,
             [NotNullWhen(true)] out string? alias)
         {
@@ -3823,11 +3906,23 @@ public sealed partial class OperationPlanner
     {
         private readonly ImmutableArray<RequirementFieldAlias> _entries;
 
-        private RequirementAliasRegistry(
-            ImmutableArray<RequirementFieldAlias> entries)
-            => _entries = entries;
+        private readonly SelectionSetNode? _clientSelections;
+        private readonly int _nextAliasId;
 
-        public static RequirementAliasRegistry Empty { get; } = new([]);
+        private RequirementAliasRegistry(
+            ImmutableArray<RequirementFieldAlias> entries,
+            SelectionSetNode? clientSelections,
+            int nextAliasId)
+        {
+            _entries = entries;
+            _clientSelections = clientSelections;
+            _nextAliasId = nextAliasId;
+        }
+
+        public static RequirementAliasRegistry Empty { get; } = new([], null, 0);
+
+        public RequirementAliasRegistry WithClientSelections(SelectionSetNode clientSelections)
+            => _clientSelections is null ? new(_entries, clientSelections, _nextAliasId) : this;
 
         public RequirementAliasRegistry GetOrAdd(FieldNode field, out string alias)
         {
@@ -3842,8 +3937,42 @@ public sealed partial class OperationPlanner
                 }
             }
 
-            alias = $"fusion__requirement_{field.Name.Value}_{entries.Length}";
-            return new(entries.Add(new RequirementFieldAlias(new RequirementFieldSelectionKey(field), alias)));
+            var nextAliasId = _nextAliasId;
+            do
+            {
+                alias = $"fusion__requirement_{field.Name.Value}_{nextAliasId++}";
+            } while (ContainsResponseName(_clientSelections, alias));
+
+            return new(
+                entries.Add(new RequirementFieldAlias(new RequirementFieldSelectionKey(field), alias)),
+                _clientSelections,
+                nextAliasId);
+        }
+
+        private static bool ContainsResponseName(SelectionSetNode? selectionSet, string responseName)
+        {
+            if (selectionSet is null)
+            {
+                return false;
+            }
+
+            foreach (var selection in selectionSet.Selections)
+            {
+                if (selection is FieldNode field
+                    && (responseName.Equals(field.Alias?.Value ?? field.Name.Value, StringComparison.Ordinal)
+                        || ContainsResponseName(field.SelectionSet, responseName)))
+                {
+                    return true;
+                }
+
+                if (selection is InlineFragmentNode fragment
+                    && ContainsResponseName(fragment.SelectionSet, responseName))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 
@@ -3897,19 +4026,9 @@ public sealed partial class OperationPlanner
                 continue;
             }
 
-            if (requirementField.Arguments.Count != existingField.Arguments.Count)
+            if (!new RequirementFieldSelectionKey(requirementField).Matches(existingField))
             {
                 return true;
-            }
-
-            for (var i = 0; i < requirementField.Arguments.Count; i++)
-            {
-                if (!SyntaxComparer.BySyntax.Equals(
-                    requirementField.Arguments[i],
-                    existingField.Arguments[i]))
-                {
-                    return true;
-                }
             }
         }
 
