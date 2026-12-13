@@ -92,7 +92,7 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, IDisposable
             throw ThrowHelper.OutboxRequiresTransaction(_originalDbContext.GetType());
         }
 
-        await _semaphore.WaitAsync(cancellationToken);
+        await _semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             _arrayWriter ??= new PooledArrayWriter();
@@ -101,9 +101,12 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, IDisposable
 
             try
             {
-                await _originalDbContext.Database.OpenConnectionAsync(cancellationToken);
+                await _originalDbContext.Database
+                    .OpenConnectionAsync(cancellationToken)
+                    .ConfigureAwait(false);
 
-                await using var writer = new Utf8JsonWriter(_arrayWriter);
+                var writer = new Utf8JsonWriter(_arrayWriter);
+                await using var writerDisposal = writer.ConfigureAwait(false);
                 writer.WriteEnvelope(envelope);
                 writer.Flush(); // we know it's not async
 
@@ -114,15 +117,16 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, IDisposable
                     .GetTransactionId(_originalDbContext, id);
 
                 // Execute the INSERT command
-                await using var command = connection.CreateCommand();
+                var command = connection.CreateCommand();
+                await using var commandDisposal = command.ConfigureAwait(false);
                 command.CommandText = _insertSql;
                 command.Parameters.AddWithValue("@id", id);
                 command.Parameters.Add(
                     new NpgsqlParameter("@envelope", NpgsqlDbType.Json) { Value = _arrayWriter.WrittenMemory });
                 command.Parameters.AddWithValue("@transactionId", transactionId);
-                await command.PrepareAsync(cancellationToken);
+                await command.PrepareAsync(cancellationToken).ConfigureAwait(false);
 
-                await command.ExecuteNonQueryAsync(cancellationToken);
+                await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
 
                 if (_originalDbContext.Database.CurrentTransaction?.GetDbTransaction() is NpgsqlTransaction)
                 {
@@ -135,7 +139,7 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, IDisposable
             }
             finally
             {
-                await _originalDbContext.Database.CloseConnectionAsync();
+                await _originalDbContext.Database.CloseConnectionAsync().ConfigureAwait(false);
             }
         }
         finally

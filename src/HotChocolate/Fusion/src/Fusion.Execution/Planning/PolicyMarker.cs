@@ -24,8 +24,8 @@ internal sealed class PolicyMarker
     private readonly Operation _operation;
     private readonly ImmutableArray<PolicyDescriptor> _descriptors;
     private readonly List<PolicyVariable> _variables = [];
-    private readonly Dictionary<string, PolicyVariable> _variablesByKey = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, PolicyVariable> _variablesByName = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, PolicyVariable> _variablesByKey = [with(StringComparer.Ordinal)];
+    private readonly Dictionary<string, PolicyVariable> _variablesByName = [with(StringComparer.Ordinal)];
     private readonly Dictionary<int, PolicyVariable> _requirementGates = [];
 
     private PolicyMarker(
@@ -1014,8 +1014,8 @@ internal sealed class PolicyMarker
                     continue;
                 }
 
-                _usages ??= new Dictionary<string, List<PolicyVariable?>>(StringComparer.Ordinal);
-                _usageCounts ??= new Dictionary<string, int>(StringComparer.Ordinal);
+                _usages ??= [with(StringComparer.Ordinal)];
+                _usageCounts ??= [with(StringComparer.Ordinal)];
 
                 if (!_usages.TryGetValue(name, out var variables))
                 {
@@ -1043,7 +1043,7 @@ internal sealed class PolicyMarker
 
             if (_totalCounts is null)
             {
-                _totalCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+                _totalCounts = [with(StringComparer.Ordinal)];
                 VariableUsageCounter.Instance.Visit(Step.Definition, _totalCounts);
             }
 

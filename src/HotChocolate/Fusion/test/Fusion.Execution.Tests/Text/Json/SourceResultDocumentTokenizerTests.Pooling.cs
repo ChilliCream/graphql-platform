@@ -31,7 +31,7 @@ public partial class SourceResultDocumentTokenizerTests
         }
         else
         {
-            Assert.IsAssignableFrom<JsonException>(exception);
+            Assert.IsType<JsonException>(exception, exactMatch: false);
         }
 
         Assert.True(pool.RentCount > 0);

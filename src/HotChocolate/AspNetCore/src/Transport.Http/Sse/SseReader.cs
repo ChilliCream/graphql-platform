@@ -43,9 +43,10 @@ internal sealed class SseReader(HttpResponseMessage message, TimeSpan readTimeou
         CancellationToken cancellationToken = default)
     {
         var responseStream = await message.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        await using var stream = readTimeout == Timeout.InfiniteTimeSpan
+        var stream = readTimeout == Timeout.InfiniteTimeSpan
             ? responseStream
             : new ReadTimeoutStream(responseStream, readTimeout);
+        await using var streamDisposal = stream.ConfigureAwait(false);
 
 #if FUSION
         // Only a "next" event produces a document: its payload bytes are filled exactly once into a

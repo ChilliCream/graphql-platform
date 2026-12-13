@@ -93,7 +93,7 @@ public sealed class OpencodeHooksSidecarStoreTests : IDisposable
         var exception = await Record.ExceptionAsync(() => write);
 
         // assert
-        Assert.IsAssignableFrom<OperationCanceledException>(exception);
+        Assert.IsType<OperationCanceledException>(exception, exactMatch: false);
         Assert.Equal(content, await File.ReadAllTextAsync(_sidecarPath, ct));
     }
 

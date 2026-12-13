@@ -13,8 +13,8 @@ internal sealed class FederationVocabulary
 
     private readonly string[] _directiveNames;
     private readonly string[] _scalarNames;
-    private readonly Dictionary<string, string> _canonicalNames = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _resolvedScalarNames = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _canonicalNames = [with(StringComparer.Ordinal)];
+    private readonly HashSet<string> _resolvedScalarNames = [with(StringComparer.Ordinal)];
 
     private FederationVocabulary(string[] directiveNames, string[] scalarNames)
     {
