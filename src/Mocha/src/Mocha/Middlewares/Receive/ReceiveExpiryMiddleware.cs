@@ -24,7 +24,7 @@ internal sealed class ReceiveExpiryMiddleware(TimeProvider timeProvider)
             return;
         }
 
-        await next(context);
+        await next(context).ConfigureAwait(false);
     }
 
     public static ReceiveMiddlewareConfiguration Create()

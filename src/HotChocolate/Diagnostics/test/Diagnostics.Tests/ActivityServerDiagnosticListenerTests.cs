@@ -42,12 +42,13 @@ public class ActivityServerDiagnosticListenerTests(TestServerFactory serverFacto
 
             // act
             var request = new OperationRequest(
-                @"
+                """
                 {
                     hero {
                         name
                     }
-                }");
+                }
+                """);
             using var result = await client.PostAsync(request, s_url, TestContext.Current.CancellationToken);
             await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
 
@@ -68,12 +69,13 @@ public class ActivityServerDiagnosticListenerTests(TestServerFactory serverFacto
 
             // act
             var request = new OperationRequest(
-                @"
+                """
                 {
                     hero {
                         name
                     }
-                }");
+                }
+                """);
             using var result = await client.PostAsync(request, s_url, TestContext.Current.CancellationToken);
             await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
 
@@ -94,12 +96,13 @@ public class ActivityServerDiagnosticListenerTests(TestServerFactory serverFacto
 
             // act
             var request = new OperationRequest(
-                @"
+                """
                 {
                     hero {
                         name
                     }
-                }");
+                }
+                """);
             using var result = await client.GetAsync(request, s_url, TestContext.Current.CancellationToken);
             await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
 
@@ -121,12 +124,13 @@ public class ActivityServerDiagnosticListenerTests(TestServerFactory serverFacto
 
             // act
             var request = new OperationRequest(
-                @"
+                """
                 {
                     hero {
                         name
                     }
-                }");
+                }
+                """);
             using var result = await client.QueryAsync(
                 request,
                 s_url,
@@ -253,12 +257,14 @@ public class ActivityServerDiagnosticListenerTests(TestServerFactory serverFacto
 
             // act
             var request = new OperationRequest(
-                query: @"
-                query ($episode: Episode!) {
-                    hero(episode: $episode) {
-                        name
+                query:
+                    """
+                    query ($episode: Episode!) {
+                        hero(episode: $episode) {
+                            name
+                        }
                     }
-                }",
+                    """,
                 variables: new Dictionary<string, object?> { { "episode", "NEW_HOPE" } });
             using var result = await client.PostAsync(request, s_url, TestContext.Current.CancellationToken);
             await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
@@ -284,12 +290,14 @@ public class ActivityServerDiagnosticListenerTests(TestServerFactory serverFacto
 
             // act
             var request = new OperationRequest(
-                query: @"
-                query ($episode: Episode!) {
-                    hero(episode: $episode) {
-                        name
+                query:
+                    """
+                    query ($episode: Episode!) {
+                        hero(episode: $episode) {
+                            name
+                        }
                     }
-                }",
+                    """,
                 variables: new Dictionary<string, object?> { { "episode", "NEW_HOPE" } });
             using var result = await client.PostAsync(request, s_url, TestContext.Current.CancellationToken);
             await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
@@ -311,12 +319,14 @@ public class ActivityServerDiagnosticListenerTests(TestServerFactory serverFacto
 
             // act
             var request = new OperationRequest(
-                query: @"
-                query ($episode: Episode!) {
-                    hero(episode: $episode) {
-                        name
+                query:
+                    """
+                    query ($episode: Episode!) {
+                        hero(episode: $episode) {
+                            name
+                        }
                     }
-                }",
+                    """,
                 variables: new Dictionary<string, object?> { { "episode", "NEW_HOPE" } },
                 extensions: new Dictionary<string, object?> { { "test", "abc" } });
             using var result = await client.PostAsync(request, s_url, TestContext.Current.CancellationToken);
@@ -388,23 +398,25 @@ public class ActivityServerDiagnosticListenerTests(TestServerFactory serverFacto
             // act
             await server.PostRawAsync(new ClientQueryRequest
             {
-                Query = @"
-                {
-                    hero(episode: NEW_HOPE)
+                Query =
+                    """
                     {
-                        name
-                        friends {
-                            nodes {
-                                name
-                                friends {
-                                    nodes {
-                                        name
+                        hero(episode: NEW_HOPE)
+                        {
+                            name
+                            friends {
+                                nodes {
+                                    name
+                                    friends {
+                                        nodes {
+                                            name
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                }"
+                    """
             });
 
             // assert
@@ -424,23 +436,25 @@ public class ActivityServerDiagnosticListenerTests(TestServerFactory serverFacto
             await server.PostRawAsync(new ClientQueryRequest
             {
                 // lang=text
-                Query = @"
-                {
-                    hero(episode: NEW_HOPE)
+                Query =
+                    """
                     {
-                        name
-                        friends {
-                            nodes {
-                                name
-                                friends {
-                                    1nodes {
-                                        name
+                        hero(episode: NEW_HOPE)
+                        {
+                            name
+                            friends {
+                                nodes {
+                                    name
+                                    friends {
+                                        1nodes {
+                                            name
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                }"
+                    """
             });
 
             // assert
@@ -464,12 +478,14 @@ public class ActivityServerDiagnosticListenerTests(TestServerFactory serverFacto
 
             // act
             var request = new OperationRequest(
-                query: @"
-                query GetHero($episode: Episode!) {
-                    hero(episode: $episode) {
-                        name
+                query:
+                    """
+                    query GetHero($episode: Episode!) {
+                        hero(episode: $episode) {
+                            name
+                        }
                     }
-                }",
+                    """,
                 variables: new Dictionary<string, object?> { { "episode", "NEW_HOPE" } },
                 extensions: new Dictionary<string, object?> { { "test", "abc" } });
             using var result = await client.PostAsync(request, s_url, TestContext.Current.CancellationToken);
@@ -496,12 +512,14 @@ public class ActivityServerDiagnosticListenerTests(TestServerFactory serverFacto
 
             // act
             var request = new OperationRequest(
-                query: @"
-                query GetHero($episode: Episode!) {
-                    hero(episode: $episode) {
-                        name
+                query:
+                    """
+                    query GetHero($episode: Episode!) {
+                        hero(episode: $episode) {
+                            name
+                        }
                     }
-                }",
+                    """,
                 variables: new Dictionary<string, object?> { { "episode", "NEW_HOPE" } },
                 extensions: new Dictionary<string, object?> { { "test", "abc" } });
             using var result = await client.PostAsync(request, s_url, TestContext.Current.CancellationToken);
@@ -528,12 +546,13 @@ public class ActivityServerDiagnosticListenerTests(TestServerFactory serverFacto
 
             // act
             var request = new OperationRequest(
-                @"
+                """
                 {
                     hero {
                         name
                     }
-                }");
+                }
+                """);
             using var result = await client.PostAsync(request, s_url, TestContext.Current.CancellationToken);
             await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
 
@@ -554,12 +573,14 @@ public class ActivityServerDiagnosticListenerTests(TestServerFactory serverFacto
 
             // act
             var request = new OperationRequest(
-                query: @"
-                query GetHero {
-                    hero {
-                        name
+                query:
+                    """
+                    query GetHero {
+                        hero {
+                            name
+                        }
                     }
-                }",
+                    """,
                 extensions: new Dictionary<string, object?> { { "test", "abc" } });
             using var result = await client.PostAsync(request, s_url, TestContext.Current.CancellationToken);
             await result.ReadAsResultAsync(TestContext.Current.CancellationToken);

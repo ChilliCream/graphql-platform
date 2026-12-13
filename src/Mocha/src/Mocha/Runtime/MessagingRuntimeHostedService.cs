@@ -11,11 +11,11 @@ internal sealed class MessagingRuntimeHostedService(IMessagingRuntime runtime) :
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
-        await _runtime.StartAsync(cancellationToken);
+        await _runtime.StartAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task StopAsync(CancellationToken cancellationToken)
     {
-        await _runtime.StopAsync(cancellationToken);
+        await _runtime.StopAsync(cancellationToken).ConfigureAwait(false);
     }
 }

@@ -49,39 +49,43 @@ public class QueryableFilterVisitorContainsTests : SchemaCache
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"{
-                            root(where: {
-                                bar: {
-                                    contains: {
-                                        geometry: {
-                                            type: Point,
-                                            coordinates: [1, 1]
-                                        }
+                    """
+                    {
+                        root(where: {
+                            bar: {
+                                contains: {
+                                    geometry: {
+                                        type: Point,
+                                        coordinates: [1, 1]
                                     }
                                 }
-                            }){
-                                id
                             }
-                        }")
+                        }){
+                            id
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
         var res2 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"{
-                        root(where: {
-                            bar: {
-                                contains: {
-                                    geometry: {
-                                        type: Point,
-                                        coordinates: [-1, -1]
-                                    }
+                    """
+                    {
+                    root(where: {
+                        bar: {
+                            contains: {
+                                geometry: {
+                                    type: Point,
+                                    coordinates: [-1, -1]
                                 }
-                            }}){
-                                id
                             }
-                        }")
+                        }}){
+                            id
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
@@ -103,7 +107,8 @@ public class QueryableFilterVisitorContainsTests : SchemaCache
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"{
+                    """
+                    {
                         root(where: {
                             bar: {
                                 ncontains: {
@@ -116,14 +121,16 @@ public class QueryableFilterVisitorContainsTests : SchemaCache
                         }){
                             id
                         }
-                    }")
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
         var res2 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"{
+                    """
+                    {
                         root(where: {
                             bar: {
                                 ncontains: {
@@ -136,7 +143,8 @@ public class QueryableFilterVisitorContainsTests : SchemaCache
                         }){
                             id
                         }
-                    }")
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 

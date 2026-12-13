@@ -13,8 +13,8 @@ public class CopyOnWriteListTests
         cowList.Add(itemToAdd);
 
         // Assert
-        Assert.Single(cowList.Items);
-        Assert.Equal(itemToAdd, cowList.Items[0]);
+        var item = Assert.Single(cowList.Items);
+        Assert.Equal(itemToAdd, item);
     }
 
     [Fact]

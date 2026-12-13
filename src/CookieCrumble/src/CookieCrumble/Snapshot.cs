@@ -233,22 +233,28 @@ public class Snapshot
         {
             CheckStrictMode();
             EnsureDirectoryExists(snapshotFile);
-            await using var stream = File.Create(snapshotFile);
-            await stream.WriteAsync(writer.WrittenMemory, cancellationToken);
+            var stream = File.Create(snapshotFile);
+            await using var streamDisposal = stream.ConfigureAwait(false);
+            await stream.WriteAsync(writer.WrittenMemory, cancellationToken).ConfigureAwait(false);
         }
         else
         {
             var mismatchFile = Combine(CreateMismatchDirectoryName(), CreateSnapshotFileName());
             EnsureFileDoesNotExist(mismatchFile);
 
-            var before = await File.ReadAllTextAsync(snapshotFile, cancellationToken);
+            var before = await File
+                .ReadAllTextAsync(snapshotFile, cancellationToken)
+                .ConfigureAwait(false);
             var after = s_utf8.GetString(writer.WrittenSpan);
 
             if (!MatchSnapshot(before, after, false, out var diff))
             {
                 EnsureDirectoryExists(mismatchFile);
-                await using var stream = File.Create(mismatchFile);
-                await stream.WriteAsync(writer.WrittenMemory, cancellationToken);
+                var stream = File.Create(mismatchFile);
+                await using var streamDisposal = stream.ConfigureAwait(false);
+                await stream
+                    .WriteAsync(writer.WrittenMemory, cancellationToken)
+                    .ConfigureAwait(false);
                 s_testFramework.ThrowTestException(diff);
             }
         }
@@ -304,14 +310,17 @@ public class Snapshot
         {
             CheckStrictMode();
             EnsureDirectoryExists(snapshotFile);
-            await using var stream = File.Create(snapshotFile);
-            await stream.WriteAsync(writer.WrittenMemory, cancellationToken);
+            var stream = File.Create(snapshotFile);
+            await using var streamDisposal = stream.ConfigureAwait(false);
+            await stream.WriteAsync(writer.WrittenMemory, cancellationToken).ConfigureAwait(false);
         }
         else
         {
             var mismatchFile = Combine(CreateMismatchDirectoryName(), CreateMarkdownSnapshotFileName());
             EnsureFileDoesNotExist(mismatchFile);
-            var before = await File.ReadAllTextAsync(snapshotFile, cancellationToken);
+            var before = await File
+                .ReadAllTextAsync(snapshotFile, cancellationToken)
+                .ConfigureAwait(false);
             var after = s_utf8.GetString(writer.WrittenSpan);
 
             if (MatchSnapshot(before, after, false, out var diff))
@@ -320,8 +329,9 @@ public class Snapshot
             }
 
             EnsureDirectoryExists(mismatchFile);
-            await using var stream = File.Create(mismatchFile);
-            await stream.WriteAsync(writer.WrittenMemory, cancellationToken);
+            var stream = File.Create(mismatchFile);
+            await using var streamDisposal = stream.ConfigureAwait(false);
+            await stream.WriteAsync(writer.WrittenMemory, cancellationToken).ConfigureAwait(false);
             s_testFramework.ThrowTestException(diff);
         }
     }

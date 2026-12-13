@@ -42,7 +42,7 @@ internal sealed class AuthorizeRequestMiddleware(
             }
         }
 
-        await next(context);
+        await next(context).ConfigureAwait(false);
     }
 
     private static OperationResult CreateErrorResult(AuthorizeResult authorizeResult)

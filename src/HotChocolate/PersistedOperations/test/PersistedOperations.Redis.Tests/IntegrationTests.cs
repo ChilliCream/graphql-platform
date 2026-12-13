@@ -101,13 +101,9 @@ public class IntegrationTests
             TestContext.Current.CancellationToken);
 
         // assert
-        Assert.Collection(
-            result.ExpectOperationResult().Errors,
-            error =>
-            {
-                Assert.Equal("The specified persisted operation key is invalid.", error.Message);
-                Assert.Equal("HC0020", error.Code);
-            });
+        var error = Assert.Single(result.ExpectOperationResult().Errors);
+        Assert.Equal("The specified persisted operation key is invalid.", error.Message);
+        Assert.Equal("HC0020", error.Code);
     }
 
     [Fact]

@@ -46,7 +46,7 @@ public class JsonOperationRequestSerializerTests
     public void Serialize_Request_With_Json()
     {
         // arrange
-        var json = JsonDocument.Parse(@"{ ""abc"": { ""def"": ""def"" } }");
+        var json = JsonDocument.Parse("""{ "abc": { "def": "def" } }""");
 
         // act
         using var stream = new MemoryStream();
@@ -68,7 +68,7 @@ public class JsonOperationRequestSerializerTests
     public void Serialize_Request_With_Id_And_Empty_Query()
     {
         // arrange
-        var json = JsonDocument.Parse(@"{ ""abc"": { ""def"": ""def"" } }");
+        var json = JsonDocument.Parse("""{ "abc": { "def": "def" } }""");
 
         // act
         using var stream = new MemoryStream();

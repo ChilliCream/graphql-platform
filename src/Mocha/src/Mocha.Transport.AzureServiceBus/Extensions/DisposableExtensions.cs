@@ -22,7 +22,7 @@ internal static class DisposableExtensions
 
         try
         {
-            await disposable.DisposeAsync();
+            await disposable.DisposeAsync().ConfigureAwait(false);
         }
         catch
         {

@@ -14,7 +14,7 @@ internal sealed class FieldDepthCycleTracker : ValidatorFeature
     private readonly Stack<Dictionary<SchemaCoordinate, int>> _countsPool = [];
     private readonly List<(SchemaCoordinate Coordinate, int Added)> _fragmentEntries = [];
     private readonly Dictionary<string, (int Start, int Length)> _fragmentRanges =
-        new(StringComparer.Ordinal);
+        [with(StringComparer.Ordinal)];
     private readonly List<CoordinateLimit> _limits = [];
     private readonly Stack<FragmentMeasure> _measuring = [];
     private ushort? _defaultMaxAllowed;

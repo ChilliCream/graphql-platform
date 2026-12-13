@@ -44,10 +44,13 @@ internal sealed class JsonLinesReader(
     public async IAsyncEnumerator<SourceResultDocument> GetAsyncEnumerator(
         CancellationToken cancellationToken = default)
     {
-        var responseStream = await message.Content.ReadAsStreamAsync(cancellationToken);
-        await using var stream = readTimeout == Timeout.InfiniteTimeSpan
+        var responseStream = await message.Content
+            .ReadAsStreamAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var stream = readTimeout == Timeout.InfiniteTimeSpan
             ? responseStream
             : new ReadTimeoutStream(responseStream, readTimeout);
+        await using var streamDisposal = stream.ConfigureAwait(false);
 
         // An arena is the memory that parsed documents live in. A batch response keeps all its results
         // in the arena of one request, while a subscription gives every event an arena of its own.
@@ -362,10 +365,13 @@ internal class JsonLinesReader(HttpResponseMessage message, TimeSpan readTimeout
     public async IAsyncEnumerator<OperationResult> GetAsyncEnumerator(
         CancellationToken cancellationToken = default)
     {
-        var responseStream = await message.Content.ReadAsStreamAsync(cancellationToken);
-        await using var stream = readTimeout == Timeout.InfiniteTimeSpan
+        var responseStream = await message.Content
+            .ReadAsStreamAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var stream = readTimeout == Timeout.InfiniteTimeSpan
             ? responseStream
             : new ReadTimeoutStream(responseStream, readTimeout);
+        await using var streamDisposal = stream.ConfigureAwait(false);
         var reader = PipeReader.Create(stream, s_options);
 
         try

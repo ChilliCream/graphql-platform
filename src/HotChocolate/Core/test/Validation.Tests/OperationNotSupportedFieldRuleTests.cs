@@ -22,11 +22,10 @@ public class OperationNotSupportedFieldRuleTests()
         Rule.Validate(context, document);
 
         // assert
-        Assert.Collection(
-            context.Errors,
-            t => Assert.Equal(
-                "This GraphQL schema does not support `Subscription` operations.",
-                t.Message));
+        var error = Assert.Single(context.Errors);
+        Assert.Equal(
+            "This GraphQL schema does not support `Subscription` operations.",
+            error.Message);
     }
 
     private static ISchemaDefinition CreateQueryOnlySchema()

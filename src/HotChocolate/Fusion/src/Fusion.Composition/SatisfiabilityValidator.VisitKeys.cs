@@ -23,7 +23,7 @@ internal sealed partial class SatisfiabilityValidator
     private readonly Dictionary<LookupEntryKey, bool> _lookupEntries = [];
     private readonly List<int> _schemaIndexes = [];
     private readonly List<int> _compositeFieldSchemaIndexes = [];
-    private readonly HashSet<string> _lookupSchemaNames = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _lookupSchemaNames = [with(StringComparer.Ordinal)];
     private readonly Stack<ReachAnchor> _reachAnchors = new();
 
     /// <summary>
