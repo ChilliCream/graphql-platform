@@ -279,7 +279,7 @@ internal sealed partial class FetchResultStore
     {
         if (set.Count > maxRetainCapacity)
         {
-            set = new HashSet<TKey>(comparer);
+            set = [with(comparer)];
         }
         else
         {
@@ -296,8 +296,8 @@ internal sealed partial class FetchResultStore
         if (dict.Count > maxRetainCapacity)
         {
             dict = comparer is null
-                ? new Dictionary<TKey, TValue>()
-                : new Dictionary<TKey, TValue>(comparer);
+                ? []
+                : [with(comparer)];
         }
         else
         {

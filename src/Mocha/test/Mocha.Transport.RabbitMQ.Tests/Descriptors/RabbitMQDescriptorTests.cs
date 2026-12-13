@@ -71,8 +71,7 @@ public class RabbitMQDescriptorTests
 
         // assert
         var endpoint = transport.DispatchEndpoints.OfType<RabbitMQDispatchEndpoint>().Single(e => e.Name == "ep");
-        Assert.IsType<RabbitMQQueue>(endpoint.Destination);
-        Assert.Equal("my-q", ((RabbitMQQueue)endpoint.Destination).Name);
+        Assert.Equal("my-q", Assert.IsType<RabbitMQQueue>(endpoint.Destination).Name);
         Assert.NotNull(endpoint.Queue);
         Assert.Equal("my-q", endpoint.Queue.Name);
     }
@@ -90,8 +89,7 @@ public class RabbitMQDescriptorTests
 
         // assert
         var endpoint = transport.DispatchEndpoints.OfType<RabbitMQDispatchEndpoint>().Single(e => e.Name == "ep");
-        Assert.IsType<RabbitMQExchange>(endpoint.Destination);
-        Assert.Equal("my-ex", ((RabbitMQExchange)endpoint.Destination).Name);
+        Assert.Equal("my-ex", Assert.IsType<RabbitMQExchange>(endpoint.Destination).Name);
         Assert.NotNull(endpoint.Exchange);
         Assert.Equal("my-ex", endpoint.Exchange.Name);
     }

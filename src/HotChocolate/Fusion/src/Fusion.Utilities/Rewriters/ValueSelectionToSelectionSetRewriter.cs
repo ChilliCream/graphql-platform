@@ -523,7 +523,7 @@ public sealed class ValueSelectionToSelectionSetRewriter(
 
         private List<ISelectionNode> GetContextSelections(string name)
         {
-            ContextSelections ??= new Dictionary<string, List<ISelectionNode>>(StringComparer.Ordinal);
+            ContextSelections ??= [with(StringComparer.Ordinal)];
 
             if (!ContextSelections.TryGetValue(name, out var selections))
             {

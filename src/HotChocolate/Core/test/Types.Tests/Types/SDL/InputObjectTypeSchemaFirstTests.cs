@@ -7,13 +7,15 @@ public class InputObjectTypeSchemaFirstTests
     {
         // arrange
         const string sdl =
-            @"type Query {
-                    hello(input: HelloInput): String
-                }
+            """
+            type Query {
+                hello(input: HelloInput): String
+            }
 
-                input HelloInput {
-                    hello: String
-                }";
+            input HelloInput {
+                hello: String
+            }
+            """;
 
         // act
         // assert
@@ -30,17 +32,19 @@ public class InputObjectTypeSchemaFirstTests
     {
         // arrange
         const string sdl =
-            @"type Query {
-                    hello(input: HelloInput): String
-                }
+            """
+            type Query {
+                hello(input: HelloInput): String
+            }
 
-                input HelloInput {
-                    hello: String
-                }
+            input HelloInput {
+                hello: String
+            }
 
-                extend input HelloInput {
-                    world: String
-                }";
+            extend input HelloInput {
+                world: String
+            }
+            """;
 
         // act
         // assert
@@ -57,19 +61,21 @@ public class InputObjectTypeSchemaFirstTests
     {
         // arrange
         const string sdl =
-            @"type Query {
-                    hello(input: HelloInput): String
-                }
+            """
+            type Query {
+                hello(input: HelloInput): String
+            }
 
-                input HelloInput {
-                    hello: String
-                }
+            input HelloInput {
+                hello: String
+            }
 
-                extend input HelloInput {
-                    world: String @foo
-                }
+            extend input HelloInput {
+                world: String @foo
+            }
 
-                directive @foo on INPUT_FIELD_DEFINITION";
+            directive @foo on INPUT_FIELD_DEFINITION
+            """;
 
         // act
         // assert
@@ -86,17 +92,19 @@ public class InputObjectTypeSchemaFirstTests
     {
         // arrange
         const string sdl =
-            @"type Query {
-                    hello(input: HelloInput): String
-                }
+            """
+            type Query {
+                hello(input: HelloInput): String
+            }
 
-                input HelloInput {
-                    hello: String
-                }
+            input HelloInput {
+                hello: String
+            }
 
-                extend input HelloInput @foo
+            extend input HelloInput @foo
 
-                directive @foo on INPUT_OBJECT";
+            directive @foo on INPUT_OBJECT
+            """;
 
         // act
         // assert

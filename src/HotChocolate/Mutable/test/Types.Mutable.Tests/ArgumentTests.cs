@@ -16,8 +16,8 @@ public class ArgumentTests
 
         // assert
         Assert.Equal(name, argument.Name);
-        Assert.IsType<StringValueNode>(argument.Value);
-        Assert.Equal(value, ((StringValueNode)argument.Value).Value);
+        var valueNode = Assert.IsType<StringValueNode>(argument.Value);
+        Assert.Equal(value, valueNode.Value);
     }
 
     [Fact]
@@ -32,8 +32,8 @@ public class ArgumentTests
 
         // assert
         Assert.Equal(name, argument.Name);
-        Assert.IsType<IntValueNode>(argument.Value);
-        Assert.Equal(value, ((IntValueNode)argument.Value).ToInt32());
+        var valueNode = Assert.IsType<IntValueNode>(argument.Value);
+        Assert.Equal(value, valueNode.ToInt32());
     }
 
     [Fact]
@@ -48,8 +48,8 @@ public class ArgumentTests
 
         // assert
         Assert.Equal(name, argument.Name);
-        Assert.IsType<FloatValueNode>(argument.Value);
-        Assert.Equal(value, ((FloatValueNode)argument.Value).ToDouble());
+        var valueNode = Assert.IsType<FloatValueNode>(argument.Value);
+        Assert.Equal(value, valueNode.ToDouble());
     }
 
     [Fact]
@@ -64,8 +64,8 @@ public class ArgumentTests
 
         // assert
         Assert.Equal(name, argument.Name);
-        Assert.IsType<BooleanValueNode>(argument.Value);
-        Assert.Equal(value, ((BooleanValueNode)argument.Value).Value);
+        var valueNode = Assert.IsType<BooleanValueNode>(argument.Value);
+        Assert.Equal(value, valueNode.Value);
     }
 
     [Fact]

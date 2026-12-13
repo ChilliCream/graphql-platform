@@ -58,7 +58,8 @@ public class StreamFile : IFile
         Stream target,
         CancellationToken cancellationToken = default)
     {
-        await using var stream = OpenReadStream();
+        var stream = OpenReadStream();
+        await using var streamDisposal = stream.ConfigureAwait(false);
 
         await stream.CopyToAsync(target, cancellationToken).ConfigureAwait(false);
     }

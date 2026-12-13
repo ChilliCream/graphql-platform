@@ -69,7 +69,7 @@ public sealed class Session : ISession
     }
 
     private void BeginStopOperation(string operationId) =>
-        Task.Run(async () => await StopOperationAsync(operationId));
+        Task.Run(async () => await StopOperationAsync(operationId).ConfigureAwait(false));
 
     /// <inheritdoc />
     public async Task StopOperationAsync(
@@ -92,7 +92,7 @@ public sealed class Session : ISession
     {
         foreach (var operation in _operations)
         {
-            await operation.Value.CompleteAsync(cancellationToken);
+            await operation.Value.CompleteAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -143,7 +143,7 @@ public sealed class Session : ISession
     {
         if (_operations.TryGetValue(operationId, out var operation))
         {
-            await operation.ReceiveMessageAsync(message, cancellationToken);
+            await operation.ReceiveMessageAsync(message, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -165,7 +165,7 @@ public sealed class Session : ISession
 
                 for (var i = 0; i < operations.Length; i++)
                 {
-                    await operations[i].DisposeAsync();
+                    await operations[i].DisposeAsync().ConfigureAwait(false);
                 }
 
                 _operations.Clear();
@@ -173,7 +173,7 @@ public sealed class Session : ISession
 
             _socketClient.OnConnectionClosed -= ReceiveFinishHandler;
             _socketProtocol?.Unsubscribe(ReceiveMessage);
-            await _socketClient.DisposeAsync();
+            await _socketClient.DisposeAsync().ConfigureAwait(false);
         }
     }
 }

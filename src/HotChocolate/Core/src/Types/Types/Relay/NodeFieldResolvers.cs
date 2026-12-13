@@ -33,7 +33,7 @@ internal static class NodeFieldResolvers
             var typeConverter = context.Service<ITypeConverter>();
             SetLocalContext(context, nodeId, deserializedId, type);
             TryReplaceArguments(context, feature.NodeResolver, Id, nodeId);
-            await feature.NodeResolver.Pipeline.Invoke(context);
+            await feature.NodeResolver.Pipeline.Invoke(context).ConfigureAwait(false);
             context.Result = CoerceResult(context.Result, type, typeConverter);
         }
         else
@@ -132,7 +132,7 @@ internal static class NodeFieldResolvers
                     {
                         try
                         {
-                            results[i] = await task;
+                            results[i] = await task.ConfigureAwait(false);
                         }
                         catch (Exception ex)
                         {
@@ -172,7 +172,12 @@ internal static class NodeFieldResolvers
                 SetLocalContext(nodeContext, nodeId, deserializedId, type);
                 TryReplaceArguments(nodeContext, feature.NodeResolver, Ids, nodeId);
 
-                var result = await ExecutePipelineAsync(nodeContext, type, feature.NodeResolver, typeConverter);
+                var result = await ExecutePipelineAsync(
+                        nodeContext,
+                        type,
+                        feature.NodeResolver,
+                        typeConverter)
+                    .ConfigureAwait(false);
 
                 if (result is IError error)
                 {

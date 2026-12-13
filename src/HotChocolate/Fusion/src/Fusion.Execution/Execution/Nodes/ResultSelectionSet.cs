@@ -503,8 +503,7 @@ internal sealed class ResultSelectionSet
 
                     if (field.Alias is not null && responseName is not null)
                     {
-                        sourceAliases ??= new Dictionary<FieldNode, string>(
-                            ReferenceEqualityComparer.Instance);
+                        sourceAliases ??= [with(ReferenceEqualityComparer.Instance)];
                         sourceAliases.Add(normalized, field.Alias.Value);
                     }
 

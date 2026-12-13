@@ -51,7 +51,8 @@ public class QueryableFilterVisitorOverlapsTests : SchemaCache
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"{
+                    """
+                    {
                         root(where: {
                             bar: {
                                 overlaps: {
@@ -74,14 +75,16 @@ public class QueryableFilterVisitorOverlapsTests : SchemaCache
                         }){
                             id
                         }
-                    }")
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
         var res2 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"{
+                    """
+                    {
                         root(where: {
                             bar: {
                                 noverlaps: {
@@ -104,7 +107,8 @@ public class QueryableFilterVisitorOverlapsTests : SchemaCache
                         }){
                             id
                         }
-                    }")
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 

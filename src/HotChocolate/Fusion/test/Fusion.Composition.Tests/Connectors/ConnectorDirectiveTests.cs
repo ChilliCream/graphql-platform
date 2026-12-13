@@ -126,7 +126,7 @@ public sealed class ConnectorDirectiveTests
 
         // assert
         Assert.True(compositionLog.IsEmpty);
-        var method = Assert.IsAssignableFrom<MutableEnumTypeDefinition>(schema.Types["HttpMethod"]);
+        var method = Assert.IsType<MutableEnumTypeDefinition>(schema.Types["HttpMethod"], exactMatch: false);
         Assert.Equal(["GET", "HEAD"], method.Values.AsEnumerable().Select(v => v.Name));
     }
 
@@ -228,7 +228,7 @@ public sealed class ConnectorDirectiveTests
         // assert
         Assert.True(result.IsSuccess);
         Assert.True(log.IsEmpty);
-        var method = Assert.IsAssignableFrom<MutableEnumTypeDefinition>(result.Value.Types["HttpMethod"]);
+        var method = Assert.IsType<MutableEnumTypeDefinition>(result.Value.Types["HttpMethod"], exactMatch: false);
         Assert.Equal(["GET", "HEAD"], method.Values.AsEnumerable().Select(v => v.Name));
     }
 
@@ -274,7 +274,9 @@ public sealed class ConnectorDirectiveTests
         // assert
         Assert.True(result.IsSuccess);
         Assert.True(log.IsEmpty);
-        var header = Assert.IsAssignableFrom<MutableInputObjectTypeDefinition>(result.Value.Types["HttpHeaderInput"]);
+        var header = Assert.IsType<MutableInputObjectTypeDefinition>(
+            result.Value.Types["HttpHeaderInput"],
+            exactMatch: false);
         Assert.Equal(["key"], header.Fields.AsEnumerable().Select(f => f.Name));
     }
 

@@ -116,37 +116,44 @@ internal sealed partial class DeferExecutionCoordinator
         AssertInitialized();
 
         List<OperationResult>? snapshot = null;
-        await using var registration = cancellationToken.Register(_signal.Set);
+        var registration = cancellationToken.Register(_signal.Set);
 
-        while (!cancellationToken.IsCancellationRequested)
+        try
         {
-            await _signal;
-
-            cancellationToken.ThrowIfCancellationRequested();
-
-            // Read both the results and the completion flag inside the same lock
-            // to avoid a race where a final delivery sets _isComplete between
-            // the snapshot read and the completion check.
-            bool isComplete;
-
-            lock (_sync)
+            while (!cancellationToken.IsCancellationRequested)
             {
-                snapshot ??= [];
-                snapshot.Clear();
-                snapshot.AddRange(_results);
-                _results.Clear();
-                isComplete = _isComplete;
-            }
+                await _signal;
 
-            foreach (var result in snapshot)
-            {
-                yield return result;
-            }
+                cancellationToken.ThrowIfCancellationRequested();
 
-            if (isComplete)
-            {
-                yield break;
+                // Read both the results and the completion flag inside the same lock
+                // to avoid a race where a final delivery sets _isComplete between
+                // the snapshot read and the completion check.
+                bool isComplete;
+
+                lock (_sync)
+                {
+                    snapshot ??= [];
+                    snapshot.Clear();
+                    snapshot.AddRange(_results);
+                    _results.Clear();
+                    isComplete = _isComplete;
+                }
+
+                foreach (var result in snapshot)
+                {
+                    yield return result;
+                }
+
+                if (isComplete)
+                {
+                    yield break;
+                }
             }
+        }
+        finally
+        {
+            await registration.DisposeAsync().ConfigureAwait(false);
         }
     }
 

@@ -36,7 +36,8 @@ public class SyntaxRewriterTests
     public void Remove_Field()
     {
         // arrange
-        var schema = Parse(@"
+        var schema = Parse(
+            """
             schema {
               query: QueryType
               mutation: MutationType
@@ -53,7 +54,7 @@ public class SyntaxRewriterTests
               two: Int
               three: String!
             }
-            ");
+            """);
 
         // act
         var rewriter =
@@ -79,11 +80,12 @@ public class SyntaxRewriterTests
     public void Remove_StringValueField_ExceptionThrown()
     {
         // arrange
-        var schema = Parse(@"
+        var schema = Parse(
+            """
             type Foo {
                 abc : String
             }
-            ");
+            """);
 
         // act
         var rewriter =

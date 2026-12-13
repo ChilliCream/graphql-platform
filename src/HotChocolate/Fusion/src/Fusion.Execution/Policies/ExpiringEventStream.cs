@@ -93,7 +93,7 @@ internal sealed class ExpiringEventStream : IAsyncEnumerable<OperationResult>
         var scope = _trail.BeginRequest(_info, _user);
 
         _evaluator.RecordDenied(scope, _plan, _variables, ExpiredReason);
-        await scope.CommitAsync(cancellationToken);
+        await scope.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private sealed class Enumerator : IAsyncEnumerator<OperationResult>
@@ -134,7 +134,7 @@ internal sealed class ExpiringEventStream : IAsyncEnumerable<OperationResult>
 
             try
             {
-                hasNext = await _inner.MoveNextAsync();
+                hasNext = await _inner.MoveNextAsync().ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (IsExpired)
             {
@@ -158,13 +158,13 @@ internal sealed class ExpiringEventStream : IAsyncEnumerable<OperationResult>
                 ExecutionContextData.HttpStatusCode,
                 HttpStatusCode.Unauthorized);
 
-            await _stream.RecordExpiryAsync(_callerToken);
+            await _stream.RecordExpiryAsync(_callerToken).ConfigureAwait(false);
             return false;
         }
 
         public async ValueTask DisposeAsync()
         {
-            await _inner.DisposeAsync();
+            await _inner.DisposeAsync().ConfigureAwait(false);
             _linked.Dispose();
             _expired.Dispose();
         }
