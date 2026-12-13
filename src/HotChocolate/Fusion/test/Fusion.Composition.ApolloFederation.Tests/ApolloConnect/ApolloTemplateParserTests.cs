@@ -77,19 +77,81 @@ public sealed class ApolloTemplateParserTests
     }
 
     [Fact]
-    public void Parse_Should_MatchNestedBracesAndIgnoreComments()
+    public void Parse_Should_MatchNestedBraces()
     {
         // arrange
-        const string text = "pre{$args.items { # } {\n id }}post";
+        const string text = "pre{$args.items { id }}post";
 
         // act
         var parts = ApolloTemplateParser.Parse(text, ConnectVersion.V04);
 
         // assert
         var part = Assert.IsType<ApolloTemplateExpression>(parts[1]);
-        Assert.Equal("$args.items { # } {\n id }", part.Text);
+        Assert.Equal("$args.items { id }", part.Text);
         Assert.Equal(new ApolloTemplateLiteral(text.Length - 4, text.Length, "post"), parts[2]);
         Assert.IsType<ApolloPathNode>(part.Mapping.Value);
+    }
+
+    [Theory]
+    [InlineData("V02", "# comment")]
+    [InlineData("V03", "# comment")]
+    [InlineData("V04", "# comment")]
+    [InlineData("V02", "# \"unterminated quote")]
+    [InlineData("V03", "# \"unterminated quote")]
+    [InlineData("V04", "# \"unterminated quote")]
+    public void Parse_Should_CloseExpression_When_ClosingBraceFollowsComment(
+        string versionText,
+        string comment)
+    {
+        // arrange
+        var expressionText = $"$args.id {comment}";
+        var text = $"pre{{{expressionText}}}post";
+
+        // act
+        var parts = ApolloTemplateParser.Parse(text, Enum.Parse<ConnectVersion>(versionText));
+
+        // assert
+        Assert.Collection(parts,
+            part => Assert.Equal(new ApolloTemplateLiteral(0, 3, "pre"), part),
+            part =>
+            {
+                var expression = Assert.IsType<ApolloTemplateExpression>(part);
+                Assert.Equal((3, text.Length - 4, expressionText),
+                    (expression.Start, expression.End, expression.Text));
+                Assert.IsType<ApolloPathNode>(expression.Mapping.Value);
+            },
+            part => Assert.Equal(new ApolloTemplateLiteral(text.Length - 4, text.Length, "post"), part));
+    }
+
+    [Fact]
+    public void Parse_Should_RecognizeQuotedStrings_AfterCommentEnds()
+    {
+        // arrange
+        const string text = "{$args # \"\n .\"}\"}";
+
+        // act
+        var parts = ApolloTemplateParser.Parse(text, ConnectVersion.V04);
+
+        // assert
+        var expression = Assert.IsType<ApolloTemplateExpression>(Assert.Single(parts));
+        Assert.Equal(text[1..^1], expression.Text);
+        Assert.IsType<ApolloPathNode>(expression.Mapping.Value);
+    }
+
+    [Theory]
+    [InlineData("V02")]
+    [InlineData("V03")]
+    [InlineData("V04")]
+    public void Parse_Should_RejectUnterminatedExpression_When_CommentContainsOpeningBrace(
+        string versionText)
+    {
+        // act
+        var error = Assert.Throws<ApolloMappingSyntaxException>(
+            () => ApolloTemplateParser.Parse("x{$args.id # {\n}", Enum.Parse<ConnectVersion>(versionText)));
+
+        // assert
+        Assert.Equal((1, 1, 2, "Expected '}'."),
+            (error.Position, error.Line, error.Column, error.Message));
     }
 
     [Fact]

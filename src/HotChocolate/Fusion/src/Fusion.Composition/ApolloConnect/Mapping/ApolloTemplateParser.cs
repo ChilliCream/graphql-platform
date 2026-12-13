@@ -52,22 +52,25 @@ internal static class ApolloTemplateParser
             reader.Position++;
             var expressionStart = reader.Position;
             var depth = 1;
+            var inComment = false;
 
             while (!reader.IsEnd && depth > 0)
             {
-                if (reader.Current is '\'' or '"')
+                if (!inComment && reader.Current is '\'' or '"')
                 {
                     reader.TryReadString(out _);
                 }
-                else if (reader.Current == '#')
-                {
-                    while (!reader.IsEnd && reader.Current != '\n')
-                    {
-                        reader.Position++;
-                    }
-                }
                 else
                 {
+                    if (reader.Current == '#')
+                    {
+                        inComment = true;
+                    }
+                    else if (reader.Current == '\n')
+                    {
+                        inComment = false;
+                    }
+
                     if (reader.Current == '{')
                     {
                         depth++;
