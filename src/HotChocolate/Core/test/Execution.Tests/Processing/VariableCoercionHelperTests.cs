@@ -116,16 +116,13 @@ public class VariableCoercionHelperTests
             schema, variableDefinitions, variableValues.RootElement, coercedValues, featureProvider);
 
         // assert
-        Assert.Collection(coercedValues,
-            t =>
-            {
-                Assert.Equal("abc", t.Key);
-                Assert.Equal("String", Assert.IsType<StringType>(t.Value.Type).Name);
-                Assert.Equal("tag:\"type_portable-lamp\"", t.Value.RuntimeValue);
-                Assert.Equal(
-                    "tag:\"type_portable-lamp\"",
-                    Assert.IsType<StringValueNode>(t.Value.ValueLiteral).Value);
-            });
+        var coercedValue = Assert.Single(coercedValues);
+        Assert.Equal("abc", coercedValue.Key);
+        Assert.Equal("String", Assert.IsType<StringType>(coercedValue.Value.Type).Name);
+        Assert.Equal("tag:\"type_portable-lamp\"", coercedValue.Value.RuntimeValue);
+        Assert.Equal(
+            "tag:\"type_portable-lamp\"",
+            Assert.IsType<StringValueNode>(coercedValue.Value.ValueLiteral).Value);
     }
 
     [Fact]
@@ -154,14 +151,11 @@ public class VariableCoercionHelperTests
             schema, variableDefinitions, default, coercedValues, featureProvider);
 
         // assert
-        Assert.Collection(coercedValues,
-            t =>
-            {
-                Assert.Equal("abc", t.Key);
-                Assert.Equal("String", Assert.IsType<StringType>(t.Value.Type).Name);
-                Assert.Equal("def", t.Value.RuntimeValue);
-                Assert.Equal("def", Assert.IsType<StringValueNode>(t.Value.ValueLiteral).Value);
-            });
+        var coercedValue = Assert.Single(coercedValues);
+        Assert.Equal("abc", coercedValue.Key);
+        Assert.Equal("String", Assert.IsType<StringType>(coercedValue.Value.Type).Name);
+        Assert.Equal("def", coercedValue.Value.RuntimeValue);
+        Assert.Equal("def", Assert.IsType<StringValueNode>(coercedValue.Value.ValueLiteral).Value);
     }
 
     [Fact]
@@ -252,14 +246,11 @@ public class VariableCoercionHelperTests
             schema, variableDefinitions, variableValues.RootElement, coercedValues, featureProvider);
 
         // assert
-        Assert.Collection(coercedValues,
-            t =>
-            {
-                Assert.Equal("abc", t.Key);
-                Assert.Equal("String", Assert.IsType<StringType>(t.Value.Type).Name);
-                Assert.Equal("xyz", t.Value.RuntimeValue);
-                Assert.Equal("xyz", Assert.IsType<StringValueNode>(t.Value.ValueLiteral).Value);
-            });
+        var coercedValue = Assert.Single(coercedValues);
+        Assert.Equal("abc", coercedValue.Key);
+        Assert.Equal("String", Assert.IsType<StringType>(coercedValue.Value.Type).Name);
+        Assert.Equal("xyz", coercedValue.Value.RuntimeValue);
+        Assert.Equal("xyz", Assert.IsType<StringValueNode>(coercedValue.Value.ValueLiteral).Value);
     }
 
     [Fact]
@@ -289,14 +280,11 @@ public class VariableCoercionHelperTests
             schema, variableDefinitions, variableValues.RootElement, coercedValues, featureProvider);
 
         // assert
-        Assert.Collection(coercedValues,
-            t =>
-            {
-                Assert.Equal("abc", t.Key);
-                Assert.Equal("String", Assert.IsType<StringType>(t.Value.Type).Name);
-                Assert.Equal("xyz", t.Value.RuntimeValue);
-                t.Value.ValueLiteral.MatchInlineSnapshot("\"xyz\"");
-            });
+        var coercedValue = Assert.Single(coercedValues);
+        Assert.Equal("abc", coercedValue.Key);
+        Assert.Equal("String", Assert.IsType<StringType>(coercedValue.Value.Type).Name);
+        Assert.Equal("xyz", coercedValue.Value.RuntimeValue);
+        coercedValue.Value.ValueLiteral.MatchInlineSnapshot("\"xyz\"");
     }
 
     [Fact]
@@ -326,14 +314,11 @@ public class VariableCoercionHelperTests
             schema, variableDefinitions, variableValues.RootElement, coercedValues, featureProvider);
 
         // assert
-        Assert.Collection(coercedValues,
-            t =>
-            {
-                Assert.Equal("abc", t.Key);
-                Assert.Equal("String", Assert.IsType<StringType>(t.Value.Type).Name);
-                Assert.Null(t.Value.RuntimeValue);
-                Assert.IsType<NullValueNode>(t.Value.ValueLiteral);
-            });
+        var coercedValue = Assert.Single(coercedValues);
+        Assert.Equal("abc", coercedValue.Key);
+        Assert.Equal("String", Assert.IsType<StringType>(coercedValue.Value.Type).Name);
+        Assert.Null(coercedValue.Value.RuntimeValue);
+        Assert.IsType<NullValueNode>(coercedValue.Value.ValueLiteral);
     }
 
     [Fact]
@@ -367,14 +352,11 @@ public class VariableCoercionHelperTests
             featureProvider);
 
         // assert
-        Assert.Collection(coercedValues,
-            t =>
-            {
-                Assert.Equal("abc", t.Key);
-                Assert.Equal("ReviewInput", Assert.IsType<ReviewInputType>(t.Value.Type).Name);
-                Assert.Equal(5, Assert.IsType<Review>(t.Value.RuntimeValue).Stars);
-                Assert.IsType<ObjectValueNode>(t.Value.ValueLiteral);
-            });
+        var coercedValue = Assert.Single(coercedValues);
+        Assert.Equal("abc", coercedValue.Key);
+        Assert.Equal("ReviewInput", Assert.IsType<ReviewInputType>(coercedValue.Value.Type).Name);
+        Assert.Equal(5, Assert.IsType<Review>(coercedValue.Value.RuntimeValue).Stars);
+        Assert.IsType<ObjectValueNode>(coercedValue.Value.ValueLiteral);
     }
 
     [Fact]
@@ -408,17 +390,14 @@ public class VariableCoercionHelperTests
             featureProvider);
 
         // assert
-        Assert.Collection(coercedValues,
-            t =>
-            {
-                Assert.Equal("input", t.Key);
-                Assert.IsType<InputObjectType<SomeInput>>(t.Value.Type);
-                Assert.False(Assert.IsType<SomeInput>(t.Value.RuntimeValue).OptionalField.HasValue);
-                t.Value.ValueLiteral.MatchInlineSnapshot(
-                    """
-                    { field: true }
-                    """);
-            });
+        var coercedValue = Assert.Single(coercedValues);
+        Assert.Equal("input", coercedValue.Key);
+        Assert.IsType<InputObjectType<SomeInput>>(coercedValue.Value.Type);
+        Assert.False(Assert.IsType<SomeInput>(coercedValue.Value.RuntimeValue).OptionalField.HasValue);
+        coercedValue.Value.ValueLiteral.MatchInlineSnapshot(
+            """
+            { field: true }
+            """);
     }
 
     public sealed class SomeQuery

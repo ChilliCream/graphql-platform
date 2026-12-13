@@ -41,18 +41,15 @@ public sealed class OperationPlanContextPoolingTests : FusionTestBase
             large.Context.TrackVariableValueSets(fallback, variableValueSets);
             large.Context.TrackTransport(fallback, transportUri, "application/json");
 
-            Assert.Collection(
-                large.Context.GetDependentsToExecute(fallback),
-                dependent => Assert.Same(nodeField, dependent));
+            var largeDependent = Assert.Single(large.Context.GetDependentsToExecute(fallback));
+            Assert.Same(nodeField, largeDependent);
             Assert.Equal("large", large.Context.GetDynamicSchemaName(fallback));
-            Assert.Collection(
-                large.Context.GetSkippedDefinitions(batch),
-                definition => Assert.Same(batchDefinition, definition));
+            var definition = Assert.Single(large.Context.GetSkippedDefinitions(batch));
+            Assert.Same(batchDefinition, definition);
             Assert.True(large.Context.TryGetBatchRequestError(batch, 3, out var trackedError));
             Assert.Same(batchError, trackedError);
-            Assert.Collection(
-                large.Context.GetVariableValueSets(fallback),
-                values => Assert.Equal(VariableValues.Empty, values));
+            var values = Assert.Single(large.Context.GetVariableValueSets(fallback));
+            Assert.Equal(VariableValues.Empty, values);
             var trackedTransport = large.Context.GetTransportDetails(fallback);
             Assert.Same(transportUri, trackedTransport.Uri);
             Assert.Equal("application/json", trackedTransport.ContentType);
@@ -79,9 +76,8 @@ public sealed class OperationPlanContextPoolingTests : FusionTestBase
 
         small.Context.EnqueueForExecution(smallNode, smallDependent);
 
-        Assert.Collection(
-            small.Context.GetDependentsToExecute(smallNode),
-            dependent => Assert.Same(smallDependent, dependent));
+        var dependent = Assert.Single(small.Context.GetDependentsToExecute(smallNode));
+        Assert.Same(smallDependent, dependent);
     }
 
     [Fact]
@@ -121,9 +117,8 @@ public sealed class OperationPlanContextPoolingTests : FusionTestBase
 
         recovered.Context.EnqueueForExecution(smallNode, smallDependent);
 
-        Assert.Collection(
-            recovered.Context.GetDependentsToExecute(smallNode),
-            dependent => Assert.Same(smallDependent, dependent));
+        var dependent = Assert.Single(recovered.Context.GetDependentsToExecute(smallNode));
+        Assert.Same(smallDependent, dependent);
     }
 
     private static (

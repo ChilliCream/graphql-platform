@@ -2614,14 +2614,10 @@ public class JsonOperationPlanSerializationTests : FusionTestBase
         Assert.Equal(entityTypeName, lookup.EntityTypeName);
         Assert.False(lookup.RepresentationShape.IsDefault);
         Assert.NotNull(lookup.OperationDocument);
-        Assert.Collection(
-            lookup.RepresentationShape,
-            node =>
-            {
-                Assert.Equal("id", node.Name);
-                Assert.Equal("id", node.ResponseName);
-                Assert.Equal(0, node.RequirementIndex);
-            });
+        var node = Assert.Single(lookup.RepresentationShape);
+        Assert.Equal("id", node.Name);
+        Assert.Equal("id", node.ResponseName);
+        Assert.Equal(0, node.RequirementIndex);
         Assert.Contains("_entities", Encoding.UTF8.GetString(lookup.Operation.Value.Span));
     }
 

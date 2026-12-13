@@ -53,8 +53,7 @@ public class EnumTypeExtensionTests
 
         // assert
         var type = schema.Types.GetType<FooType>("Foo");
-        Assert.Collection(type.Directives["dummy"],
-            t => { });
+        Assert.Single(type.Directives["dummy"]);
     }
 
     [Fact]

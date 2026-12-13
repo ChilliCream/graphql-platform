@@ -303,17 +303,12 @@ public class TypeFactoryTests : TypeTestBase
         Assert.Equal("foo", type.Name);
         Assert.False(type.IsRepeatable);
 
-        Assert.Collection(
-            type.Locations.AsEnumerable(),
-            t => Assert.Equal(DirectiveLocation.Query, t));
+        var location = Assert.Single(type.Locations.AsEnumerable());
+        Assert.Equal(DirectiveLocation.Query, location);
 
-        Assert.Collection(
-            type.Arguments,
-            t =>
-            {
-                Assert.Equal("a", t.Name);
-                Assert.IsType<StringType>(t.Type);
-            });
+        var argument = Assert.Single(type.Arguments);
+        Assert.Equal("a", argument.Name);
+        Assert.IsType<StringType>(argument.Type);
     }
 
     [Fact]
@@ -334,15 +329,12 @@ public class TypeFactoryTests : TypeTestBase
         Assert.Equal("foo", type.Name);
         Assert.True(type.IsRepeatable);
 
-        Assert.Collection(type.Locations.AsEnumerable(),
-            t => Assert.Equal(DirectiveLocation.Query, t));
+        var location = Assert.Single(type.Locations.AsEnumerable());
+        Assert.Equal(DirectiveLocation.Query, location);
 
-        Assert.Collection(type.Arguments,
-            t =>
-            {
-                Assert.Equal("a", t.Name);
-                Assert.IsType<StringType>(t.Type);
-            });
+        var argument = Assert.Single(type.Arguments);
+        Assert.Equal("a", argument.Name);
+        Assert.IsType<StringType>(argument.Type);
     }
 
     public class SimpleInputObject

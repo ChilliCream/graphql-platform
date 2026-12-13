@@ -60,9 +60,8 @@ public class CodeFirstTests
         var result = await executor.ExecuteAsync("{ a: test b: test }", TestContext.Current.CancellationToken);
 
         // assert
-        Assert.Collection(
-            Assert.IsType<OperationResult>(result).Errors,
-            e => Assert.Equal("Document contains more than 5 tokens. Parsing aborted.", e.Message));
+        var error = Assert.Single(Assert.IsType<OperationResult>(result).Errors);
+        Assert.Equal("Document contains more than 5 tokens. Parsing aborted.", error.Message);
     }
 
     [Fact]
@@ -98,9 +97,8 @@ public class CodeFirstTests
         var result = await executor.ExecuteAsync("{ a: test b: test }", TestContext.Current.CancellationToken);
 
         // assert
-        Assert.Collection(
-            Assert.IsType<OperationResult>(result).Errors,
-            e => Assert.Equal("Document contains more than 6 nodes. Parsing aborted.", e.Message));
+        var error = Assert.Single(Assert.IsType<OperationResult>(result).Errors);
+        Assert.Equal("Document contains more than 6 nodes. Parsing aborted.", error.Message);
     }
 
     [Fact]

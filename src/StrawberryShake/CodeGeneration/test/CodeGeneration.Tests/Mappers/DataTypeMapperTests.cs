@@ -92,17 +92,13 @@ public class DataTypeMapperTests
                     "Foo.Bar.State",
                     type.RuntimeType.NamespaceWithoutGlobal);
 
-                Assert.Collection(
-                    type.Properties,
-                    property =>
-                    {
-                        Assert.Equal(
-                            "Cursor",
-                            property.Name);
-                        Assert.Equal(
-                            "String",
-                            property.Type.GetRuntimeType().Name);
-                    });
+                var property = Assert.Single(type.Properties);
+                Assert.Equal(
+                    "Cursor",
+                    property.Name);
+                Assert.Equal(
+                    "String",
+                    property.Type.GetRuntimeType().Name);
             });
     }
 

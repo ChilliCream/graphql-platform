@@ -27,14 +27,10 @@ public class NodeTypeTests : TypeTestBase
             + "a global unique identifier.",
             nodeInterface.Description);
 
-        Assert.Collection(
-            nodeInterface.Fields,
-            t =>
-            {
-                Assert.Equal("id", t.Name);
-                Assert.IsType<IdType>(
-                    Assert.IsType<NonNullType>(t.Type).NullableType);
-            });
+        var field = Assert.Single(nodeInterface.Fields);
+        Assert.Equal("id", field.Name);
+        Assert.IsType<IdType>(
+            Assert.IsType<NonNullType>(field.Type).NullableType);
     }
 
     [Fact]
