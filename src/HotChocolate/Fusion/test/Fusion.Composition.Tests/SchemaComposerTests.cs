@@ -32,7 +32,7 @@ public sealed class SchemaComposerTests
                 label(locale: String! @require(field: "{{map}}")): String!
             }
 
-            extend input RouterContext {
+            input RouterContext @routerContext {
                 locale: String @fromEnvironmentVariable(name: "LOCALE")
             }
             """);
