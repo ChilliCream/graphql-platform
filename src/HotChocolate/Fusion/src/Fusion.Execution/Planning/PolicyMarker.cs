@@ -437,7 +437,13 @@ internal sealed class PolicyMarker
     {
         if (internalAlias is not null && selectionSet.Selections.Count != 1)
         {
-            return false;
+            (FieldNode Field, List<OperationSelectionSet> Contexts)? root = null;
+
+            if (!MatchAliasedRequirementRoots(selectionSet, contexts, ref root)
+                || root is null)
+            {
+                return false;
+            }
         }
 
         foreach (var selection in selectionSet.Selections)
@@ -483,6 +489,37 @@ internal sealed class PolicyMarker
                     selections))
             {
                 return false;
+            }
+        }
+
+        return true;
+    }
+
+    private bool MatchAliasedRequirementRoots(
+        SelectionSetNode selectionSet,
+        List<OperationSelectionSet> contexts,
+        ref (FieldNode Field, List<OperationSelectionSet> Contexts)? root)
+    {
+        foreach (var selection in selectionSet.Selections)
+        {
+            switch (selection)
+            {
+                case FieldNode field when root is null:
+                    root = (field, contexts);
+                    break;
+
+                case FieldNode field when root is { } first
+                    && SyntaxComparer.BySyntax.Equals(field.Name, first.Field.Name)
+                    && field.Arguments.SequenceEqual(first.Field.Arguments, SyntaxComparer.BySyntax)
+                    && contexts.SequenceEqual(first.Contexts):
+                    break;
+
+                case InlineFragmentNode { Directives.Count: 0 } fragment when MatchAliasedRequirementRoots(
+                    fragment.SelectionSet, NarrowContexts(fragment.TypeCondition, contexts), ref root):
+                    break;
+
+                default:
+                    return false;
             }
         }
 

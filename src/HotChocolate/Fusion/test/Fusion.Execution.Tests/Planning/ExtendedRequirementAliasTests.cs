@@ -7,9 +7,11 @@ namespace HotChocolate.Fusion.Planning;
 public class ExtendedRequirementAliasTests : FusionTestBase
 {
     internal const string TrimMap = "name(short: true)->trim()";
+    internal const string RepeatedNameMap = "name(short: true) ?? name(short: true)";
     internal const string ConflictingNameQuery = "{ profile { name(short: false) display } }";
     internal const string InlineMap = "$context.name->trim()";
     internal const string InlineQuery = "{ display }";
+    internal const string NestedInlineQuery = "{ products { details { name(short: false) display } } }";
 
     [Theory]
     [InlineData(TrimMap)]
@@ -98,6 +100,150 @@ public class ExtendedRequirementAliasTests : FusionTestBase
         Assert.Equal(map, requirement.Map.ToString());
     }
 
+    [Theory]
+    [InlineData(RepeatedNameMap, true)]
+    [InlineData("name(short: true) ?? name(short: false)", false)]
+    public void Plan_Should_PreserveIndependentGate_When_ProtectedMapRepeatsField(string map, bool sameKey)
+    {
+        // arrange
+        var schema = ComposeProtectedProfileSchema(map);
+
+        // act
+        var plan = PlanOperation(schema, ConflictingNameQuery);
+        var producer = plan.AllNodes.OfType<OperationExecutionNode>().Single(n => n.SchemaName == "a");
+        var fields = GetProfileFields(producer).ToArray();
+        var name = fields.Single(n =>
+            n.Name.Value == "name" && n.Arguments.Single().Value is BooleanValueNode { Value: true });
+        var weight = fields.Single(n => n.Name.Value == "weight");
+        var consumer = plan.AllNodes.OfType<OperationExecutionNode>().Single(n => n.SchemaName == "b");
+        var requirement = GetDisplayRequirement(consumer);
+        var gate = consumer.Conditions.ToArray().Single();
+
+        // assert
+        Assert.Equal(sameKey ? name.Alias?.Value : null, requirement.InternalAlias);
+        Assert.Equal("fusion__requirement_name_0", name.Alias?.Value);
+        Assert.Equal(map, requirement.Map.ToString());
+        GetGate(weight).MatchInlineSnapshot($"@skip(if: ${gate.VariableName})");
+        GetGate(name).MatchInlineSnapshot(sameKey ? $"@skip(if: ${gate.VariableName})" : "");
+    }
+
+    [Fact]
+    public void Plan_Should_GateEachNestedDependency_When_ProtectedMapRepeatsAliasedRoot()
+    {
+        // arrange
+        const string map = "labels(short: true).first ?? labels(short: true).last";
+        var schema = ComposeProtectedProfileSchema(map);
+
+        // act
+        var plan = PlanOperation(schema, "{ profile { labels(short: false) { first } display } }");
+        var producer = plan.AllNodes.OfType<OperationExecutionNode>().Single(n => n.SchemaName == "a");
+        var labels = GetProfileFields(producer).Single(n =>
+            n.Name.Value == "labels" && n.Arguments.Single().Value is BooleanValueNode { Value: true });
+        var consumer = plan.AllNodes.OfType<OperationExecutionNode>().Single(n => n.SchemaName == "b");
+        var requirement = GetDisplayRequirement(consumer);
+        var gate = consumer.Conditions.ToArray().Single();
+
+        // assert
+        Assert.Equal("fusion__requirement_labels_0", requirement.InternalAlias);
+        Assert.Equal(requirement.InternalAlias, labels.Alias?.Value);
+        labels.SelectionSet!.ToString(indented: false).MatchInlineSnapshot(
+            $"{{ first @skip(if: ${gate.VariableName}) last @skip(if: ${gate.VariableName}) }}");
+    }
+
+    [Fact]
+    public void Plan_Should_BindExtendedRead_When_RequirementIsInlinedBelowLookupTarget()
+    {
+        // arrange
+        var schema = ComposeNestedInlineSchema();
+
+        // act
+        var plan = PlanOperation(schema, NestedInlineQuery);
+        var producer = plan.AllNodes.OfType<OperationExecutionNode>().Single(n => n.SchemaName == "a");
+        var details = GetRootFields(producer).Single(n => n.Name.Value == "products")
+            .SelectionSet!.Selections.OfType<FieldNode>().Single(n => n.Name.Value == "details");
+        var requiredName = details.SelectionSet!.Selections.OfType<FieldNode>().Single(n =>
+            n.Name.Value == "name" && n.Arguments.Single().Value is BooleanValueNode { Value: true });
+        var consumer = plan.AllNodes.OfType<OperationExecutionNode>().Single(n => n.SchemaName == "b");
+        var requirement = GetDisplayRequirement(consumer);
+
+        // assert
+        Assert.Equal("$.products", consumer.Target.ToString());
+        Assert.Equal("$.products.details", requirement.Path.ToString());
+        Assert.Equal("fusion__requirement_name_0", requiredName.Alias?.Value);
+        Assert.Equal(requiredName.Alias?.Value, requirement.InternalAlias);
+        Assert.Equal(TrimMap, requirement.Map.ToString());
+    }
+
+    internal static FusionSchemaDefinition ComposeProtectedProfileSchema(string map)
+        => ComposeSchema(
+            """
+            # name: a
+            type Query {
+                profile: Profile
+            }
+
+            type Profile {
+                id: ID! @shareable
+                name(short: Boolean!): String
+                weight: Int
+                labels(short: Boolean!): Labels
+            }
+
+            type Labels {
+                first: String
+                last: String
+            }
+            """,
+            $$"""
+            # name: b
+            directive @authenticated on FIELD_DEFINITION | OBJECT | INTERFACE | ENUM | SCALAR
+
+            type Query {
+                profileById(id: ID!): Profile @lookup @internal
+            }
+
+            type Profile {
+                id: ID! @shareable
+                display(
+                    value: String @require(field: "{{map}}")
+                    weight: Int @require(field: "weight")
+                ): String @authenticated
+            }
+            """);
+
+    internal static FusionSchemaDefinition ComposeNestedInlineSchema()
+        => ComposeSchema(
+            """
+            # name: a
+            type Query {
+                products: [Product]
+            }
+
+            type Product {
+                id: Int! @shareable
+                details: Details @shareable
+            }
+
+            type Details {
+                name(short: Boolean!): String
+            }
+            """,
+            $$"""
+            # name: b
+            type Query {
+                productById(id: Int!): Product @lookup @internal
+            }
+
+            type Product {
+                id: Int! @shareable
+                details: Details @shareable
+            }
+
+            type Details {
+                display(value: String @require(field: "{{TrimMap}}")): String
+            }
+            """);
+
     internal static FusionSchemaDefinition ComposeInlineSchema()
         => ComposeSchema(
             $$"""
@@ -153,6 +299,9 @@ public class ExtendedRequirementAliasTests : FusionTestBase
 
     internal static OperationRequirement GetDisplayRequirement(OperationExecutionNode consumer)
         => consumer.GetRequirementsArray().Single(r => r.Key.EndsWith("_value", StringComparison.Ordinal));
+
+    private static string GetGate(FieldNode field)
+        => field.Directives.SingleOrDefault(d => d.Name.Value == "skip")?.ToString() ?? "";
 
     private static IEnumerable<FieldNode> GetProfileFields(OperationExecutionNode producer)
         => GetRootFields(producer).Single().SelectionSet!.Selections.OfType<FieldNode>();
