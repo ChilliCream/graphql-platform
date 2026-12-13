@@ -15,9 +15,9 @@ public sealed record HttpConnectorDefinition(
     public string? Source { get; init; }
     public ImmutableArray<HttpHeaderDefinition> Headers { get; init; } = [];
     public ConnectorMapping<IValueSelectionNode>? Body { get; init; }
-    public ConnectorMapping<MappingTemplateNode>? QueryParams { get; init; }
-    public ConnectorMapping<MappingTemplateNode>? PathSegments { get; init; }
-    public string? IsSuccess { get; init; }
+    public ConnectorMapping<IValueSelectionNode>? QueryParams { get; init; }
+    public ConnectorMapping<IValueSelectionNode>? PathSegments { get; init; }
+    public ConnectorMapping<IValueSelectionNode>? IsSuccess { get; init; }
     public ConnectorErrorDefinition? Errors { get; init; }
     public string? BatchArgument { get; init; }
     public ConnectorMapping<IValueSelectionNode>? BatchKey { get; init; }
