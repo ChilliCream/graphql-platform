@@ -13,11 +13,13 @@ public class TypeDescriptorMapperTests
     {
         // arrange
         var clientModel = await CreateClientModelAsync(
-            @"query GetHero {
-                    hero(episode: NEW_HOPE) {
-                        name
-                    }
-                }");
+            """
+            query GetHero {
+                hero(episode: NEW_HOPE) {
+                    name
+                }
+            }
+            """);
 
         // act
         var context = new MapperContext(

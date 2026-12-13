@@ -8,7 +8,7 @@ public class JsonErrorParserTests
     public void Error_With_Message()
     {
         // arrange
-        var result = JsonDocument.Parse(@" [ { ""message"": ""errors"" } ] ");
+        var result = JsonDocument.Parse("""[{ "message": "errors" }]""");
 
         // act
         var errors = JsonErrorParser.ParseErrors(result.RootElement);

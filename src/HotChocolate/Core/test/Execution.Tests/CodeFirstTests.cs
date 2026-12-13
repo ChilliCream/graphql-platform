@@ -145,14 +145,14 @@ public class CodeFirstTests
         var result =
             await schema.MakeExecutable()
                 .ExecuteAsync(
-                    @"
-                        {
-                            fooOrBar {
-                                ... on Bar { nameBar }
-                                ... on Foo { nameFoo }
-                            }
+                    """
+                    {
+                        fooOrBar {
+                            ... on Bar { nameBar }
+                            ... on Foo { nameFoo }
                         }
-                        ",
+                    }
+                    """,
                     TestContext.Current.CancellationToken);
 
         // assert

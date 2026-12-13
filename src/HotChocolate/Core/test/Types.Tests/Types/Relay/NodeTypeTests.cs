@@ -216,7 +216,8 @@ public class NodeTypeTests : TypeTestBase
         await executor.ExecuteAsync(
             OperationRequestBuilder.New()
                     .SetDocument(
-                        @"query ($id: ID!) {
+                        """
+                        query ($id: ID!) {
                             node(id: $id) {
                                 id
                                 __typename
@@ -224,7 +225,8 @@ public class NodeTypeTests : TypeTestBase
                                     clearTextId
                                 }
                             }
-                        }")
+                        }
+                        """)
                     .SetVariableValues(new Dictionary<string, object?> { { "id", id } })
                     .Build(),
             TestContext.Current.CancellationToken)
@@ -272,7 +274,8 @@ public class NodeTypeTests : TypeTestBase
         await executor.ExecuteAsync(
             OperationRequestBuilder.New()
                     .SetDocument(
-                        @"query ($id: ID!) {
+                        """
+                        query ($id: ID!) {
                             node(id: $id) {
                                 id
                                 __typename
@@ -280,7 +283,8 @@ public class NodeTypeTests : TypeTestBase
                                     clearTextId
                                 }
                             }
-                        }")
+                        }
+                        """)
                     .SetVariableValues(new Dictionary<string, object?> { { "id", id } })
                     .Build(),
             TestContext.Current.CancellationToken)

@@ -21,7 +21,8 @@ public class FieldCollectorTests
                 .BuildSchemaAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         var document =
-            Utf8GraphQLParser.Parse(@"
+            Utf8GraphQLParser.Parse(
+                """
                 {
                     hero(episode: NEW_HOPE) {
                         name
@@ -29,7 +30,8 @@ public class FieldCollectorTests
                             primaryFunction
                         }
                     }
-                }");
+                }
+                """);
 
         var operation = document
             .Definitions
@@ -60,7 +62,8 @@ public class FieldCollectorTests
         var character = schema.Types.GetType<InterfaceType>("Character");
 
         var document =
-            Utf8GraphQLParser.Parse(@"
+            Utf8GraphQLParser.Parse(
+                """
                 {
                     hero(episode: NEW_HOPE) {
                         name
@@ -68,7 +71,8 @@ public class FieldCollectorTests
                             primaryFunction
                         }
                     }
-                }");
+                }
+                """);
 
         var operation = document
             .Definitions
