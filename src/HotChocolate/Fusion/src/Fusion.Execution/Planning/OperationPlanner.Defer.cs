@@ -1245,7 +1245,7 @@ public sealed partial class OperationPlanner
             if (!replaced
                 && segment.Kind == SelectionPathSegmentKind.Field
                 && selection is FieldNode { SelectionSet: { } fieldSelectionSet } field
-                && (field.Alias?.Value == segment.Name || field.Name.Value == segment.Name))
+                && (field.Alias?.Value ?? field.Name.Value) == segment.Name)
             {
                 selections.Add(
                     field.WithSelectionSet(
@@ -1461,7 +1461,7 @@ public sealed partial class OperationPlanner
                     foreach (var selection in currentSet.Selections)
                     {
                         if (selection is FieldNode candidate
-                            && (candidate.Alias?.Value == segment.Name || candidate.Name.Value == segment.Name))
+                            && (candidate.Alias?.Value ?? candidate.Name.Value) == segment.Name)
                         {
                             fieldNode = candidate;
                             break;
@@ -2109,7 +2109,7 @@ public sealed partial class OperationPlanner
                     foreach (var selection in currentSet.Selections)
                     {
                         if (selection is FieldNode candidate
-                            && (candidate.Alias?.Value == segment.Name || candidate.Name.Value == segment.Name))
+                            && (candidate.Alias?.Value ?? candidate.Name.Value) == segment.Name)
                         {
                             fieldNode = candidate;
                             break;
