@@ -62,7 +62,7 @@ internal sealed class OpaAuthorizationHandler : IAuthorizationHandler
             .ToArray();
 
         var first = await Task.WhenAny(tasks).ConfigureAwait(false);
-        var firstResult = await first;
+        var firstResult = await first.ConfigureAwait(false);
 
         if (firstResult is not AuthorizeResult.Allowed)
         {

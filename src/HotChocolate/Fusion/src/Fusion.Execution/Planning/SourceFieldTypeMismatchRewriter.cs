@@ -23,7 +23,7 @@ internal static class SourceFieldTypeMismatchRewriter
                 continue;
             }
 
-            aliasedFields ??= new HashSet<FieldNode>(ReferenceEqualityComparer.Instance);
+            aliasedFields ??= [with(ReferenceEqualityComparer.Instance)];
             aliasedFields.UnionWith(result.Aliases.Keys);
         }
 
@@ -417,7 +417,7 @@ internal static class SourceFieldTypeMismatchRewriter
                         out _,
                         out var source):
                         var responseName = field.Alias?.Value ?? field.Name.Value;
-                        fields ??= new Dictionary<string, List<FieldOccurrence>>(StringComparer.Ordinal);
+                        fields ??= [with(StringComparer.Ordinal)];
 
                         if (!fields.TryGetValue(responseName, out var occurrences))
                         {
@@ -477,7 +477,7 @@ internal static class SourceFieldTypeMismatchRewriter
 
         private void AddAlias(FieldNode field)
         {
-            Aliases ??= new Dictionary<FieldNode, string>(ReferenceEqualityComparer.Instance);
+            Aliases ??= [with(ReferenceEqualityComparer.Instance)];
 
             if (Aliases.ContainsKey(field))
             {

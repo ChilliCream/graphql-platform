@@ -8,11 +8,9 @@ internal sealed class ApiKeysClient(IApiClient apiClient) : IApiKeysClient
         int? first,
         CancellationToken cancellationToken)
     {
-        var result = await apiClient.ListApiKeyCommandQuery.ExecuteAsync(
-            workspaceId,
-            after,
-            first,
-            cancellationToken);
+        var result = await apiClient.ListApiKeyCommandQuery
+            .ExecuteAsync(workspaceId, after, first, cancellationToken)
+            .ConfigureAwait(false);
 
         var data = OperationResultHelper.EnsureData(result);
         var connection = data.WorkspaceById?.ApiKeys;
@@ -53,7 +51,9 @@ internal sealed class ApiKeysClient(IApiClient apiClient) : IApiKeysClient
             RoleAssigmentCondition = condition
         };
 
-        var result = await apiClient.CreateApiKeyCommandMutation.ExecuteAsync(input, cancellationToken);
+        var result = await apiClient.CreateApiKeyCommandMutation
+            .ExecuteAsync(input, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).CreateApiKey;
     }
@@ -63,7 +63,9 @@ internal sealed class ApiKeysClient(IApiClient apiClient) : IApiKeysClient
         CancellationToken cancellationToken)
     {
         var input = new DeleteApiKeyInput { ApiKeyId = keyId };
-        var result = await apiClient.DeleteApiKeyCommandMutation.ExecuteAsync(input, cancellationToken);
+        var result = await apiClient.DeleteApiKeyCommandMutation
+            .ExecuteAsync(input, cancellationToken)
+            .ConfigureAwait(false);
 
         return OperationResultHelper.EnsureData(result).DeleteApiKey;
     }

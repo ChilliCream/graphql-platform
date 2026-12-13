@@ -1030,7 +1030,7 @@ public class VariableCoercionHelperTests : FusionTestBase
 
         Assert.False(success);
         Assert.Null(coercedVariableValues);
-        return Assert.IsAssignableFrom<IError>(error);
+        return Assert.IsType<IError>(error, exactMatch: false);
     }
 
     private const string OneOfSchema =

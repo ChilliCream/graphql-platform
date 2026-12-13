@@ -125,7 +125,7 @@ public sealed class FileEntryBuilderPathTests
         var exception = Record.Exception(() => FileEntryBuilder.Build(writer, variables, lookup, prefix));
 
         // assert
-        Assert.IsAssignableFrom<ArgumentException>(exception);
+        Assert.IsType<ArgumentException>(exception, exactMatch: false);
         Assert.Empty(lookup.Calls);
     }
 

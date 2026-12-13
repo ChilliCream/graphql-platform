@@ -54,9 +54,9 @@ public class QueryableFilterVisitorBooleanTests : FilterVisitorTestBase
         // assert - the in-memory context wraps with NotNullAndAlso(x, condition),
         // so the body is AndAlso(x != null, condition). The right side should be
         // a direct property access (MemberExpression), not an Equal comparison.
-        var andAlso = Assert.IsAssignableFrom<BinaryExpression>(expr.Body);
+        var andAlso = Assert.IsType<BinaryExpression>(expr.Body, exactMatch: false);
         Assert.Equal(ExpressionType.AndAlso, andAlso.NodeType);
-        Assert.IsAssignableFrom<MemberExpression>(andAlso.Right);
+        Assert.IsType<MemberExpression>(andAlso.Right, exactMatch: false);
     }
 
     [Fact]
@@ -70,11 +70,11 @@ public class QueryableFilterVisitorBooleanTests : FilterVisitorTestBase
         var expr = tester.BuildExpression<Foo>(value);
 
         // assert - right side of AndAlso should be Not(property)
-        var andAlso = Assert.IsAssignableFrom<BinaryExpression>(expr.Body);
+        var andAlso = Assert.IsType<BinaryExpression>(expr.Body, exactMatch: false);
         Assert.Equal(ExpressionType.AndAlso, andAlso.NodeType);
         var not = Assert.IsType<UnaryExpression>(andAlso.Right);
         Assert.Equal(ExpressionType.Not, not.NodeType);
-        Assert.IsAssignableFrom<MemberExpression>(not.Operand);
+        Assert.IsType<MemberExpression>(not.Operand, exactMatch: false);
     }
 
     [Fact]
@@ -88,11 +88,11 @@ public class QueryableFilterVisitorBooleanTests : FilterVisitorTestBase
         var expr = tester.BuildExpression<Foo>(value);
 
         // assert - right side of AndAlso should be Not(property)
-        var andAlso = Assert.IsAssignableFrom<BinaryExpression>(expr.Body);
+        var andAlso = Assert.IsType<BinaryExpression>(expr.Body, exactMatch: false);
         Assert.Equal(ExpressionType.AndAlso, andAlso.NodeType);
         var not = Assert.IsType<UnaryExpression>(andAlso.Right);
         Assert.Equal(ExpressionType.Not, not.NodeType);
-        Assert.IsAssignableFrom<MemberExpression>(not.Operand);
+        Assert.IsType<MemberExpression>(not.Operand, exactMatch: false);
     }
 
     [Fact]
@@ -106,9 +106,9 @@ public class QueryableFilterVisitorBooleanTests : FilterVisitorTestBase
         var expr = tester.BuildExpression<Foo>(value);
 
         // assert - right side of AndAlso should be direct property access
-        var andAlso = Assert.IsAssignableFrom<BinaryExpression>(expr.Body);
+        var andAlso = Assert.IsType<BinaryExpression>(expr.Body, exactMatch: false);
         Assert.Equal(ExpressionType.AndAlso, andAlso.NodeType);
-        Assert.IsAssignableFrom<MemberExpression>(andAlso.Right);
+        Assert.IsType<MemberExpression>(andAlso.Right, exactMatch: false);
     }
 
     [Fact]
@@ -123,7 +123,7 @@ public class QueryableFilterVisitorBooleanTests : FilterVisitorTestBase
 
         // assert - nullable bool should still use Equal (not optimized).
         // The body is AndAlso(x != null, condition) where condition is Equal.
-        var andAlso = Assert.IsAssignableFrom<BinaryExpression>(expr.Body);
+        var andAlso = Assert.IsType<BinaryExpression>(expr.Body, exactMatch: false);
         Assert.Equal(ExpressionType.AndAlso, andAlso.NodeType);
         Assert.Equal(ExpressionType.Equal, andAlso.Right.NodeType);
     }

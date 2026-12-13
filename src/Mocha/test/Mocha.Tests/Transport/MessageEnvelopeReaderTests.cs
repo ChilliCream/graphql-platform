@@ -115,8 +115,8 @@ public class MessageEnvelopeReaderTests
         var envelope = MessageEnvelopeReader.Parse(ToBytes(json));
 
         Assert.NotNull(envelope.EnclosedMessageTypes);
-        Assert.Single(envelope.EnclosedMessageTypes.Value);
-        Assert.Equal("urn:message:Foo", envelope.EnclosedMessageTypes.Value[0]);
+        var messageType = Assert.Single(envelope.EnclosedMessageTypes.Value);
+        Assert.Equal("urn:message:Foo", messageType);
     }
 
     [Fact]

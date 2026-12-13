@@ -76,14 +76,16 @@ public class MongoDbProjectionObjectTests(MongoResource resource)
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"{
+                    """
+                    {
                         root {
                             number
                             foo {
                                 barEnum
                             }
                         }
-                    }")
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
@@ -104,7 +106,8 @@ public class MongoDbProjectionObjectTests(MongoResource resource)
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"{
+                    """
+                    {
                         root {
                             number
                             foo {
@@ -116,7 +119,8 @@ public class MongoDbProjectionObjectTests(MongoResource resource)
                                 }
                             }
                         }
-                    }")
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
