@@ -111,16 +111,14 @@ public sealed class ApolloTemplateParserTests
         var parts = ApolloTemplateParser.Parse(text, Enum.Parse<ConnectVersion>(versionText));
 
         // assert
-        Assert.Collection(parts,
-            part => Assert.Equal(new ApolloTemplateLiteral(0, 3, "pre"), part),
-            part =>
-            {
-                var expression = Assert.IsType<ApolloTemplateExpression>(part);
-                Assert.Equal((3, text.Length - 4, expressionText),
-                    (expression.Start, expression.End, expression.Text));
-                Assert.IsType<ApolloPathNode>(expression.Mapping.Value);
-            },
-            part => Assert.Equal(new ApolloTemplateLiteral(text.Length - 4, text.Length, "post"), part));
+        Assert.Equal(3, parts.Length);
+        Assert.Equal(
+            (new ApolloTemplateLiteral(0, 3, "pre"), new ApolloTemplateLiteral(text.Length - 4, text.Length, "post")),
+            (parts[0], parts[2]));
+        var expression = Assert.IsType<ApolloTemplateExpression>(parts[1]);
+        Assert.Equal((3, text.Length - 4, expressionText),
+            (expression.Start, expression.End, expression.Text));
+        Assert.IsType<ApolloPathNode>(expression.Mapping.Value);
     }
 
     [Fact]
