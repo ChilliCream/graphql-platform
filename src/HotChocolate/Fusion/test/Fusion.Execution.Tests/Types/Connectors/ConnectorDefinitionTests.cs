@@ -73,6 +73,56 @@ public sealed class ConnectorDefinitionTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Create_Should_ParseQueryParamsPathSegmentsAndIsSuccessAsMappings(bool useHttpSource)
+    {
+        // arrange
+        const string mappings = """
+            queryParams: "{ tenant: $context.tenant }",
+            pathSegments: "$args.items[id]",
+            isSuccess: "$response.status->lt(400)"
+            """;
+        var schemaText = useHttpSource
+            ? $$"""
+                schema @fusion__http_source(schema: "crm", name: "api", baseUrl: "https://crm.example.com", {{mappings}}) { query: Query }
+                enum fusion__Schema { CRM }
+                type Query { value: Int }
+                """
+            : $$"""
+                enum fusion__Schema { CRM @fusion__schema_metadata(name: "crm_value", kind: "Http") }
+                type Query {
+                  value: Int @fusion__http(schema: CRM, method: "GET", route: "/value", selection: "value", {{mappings}})
+                }
+                """;
+
+        // act
+        var schema = Create(schemaText);
+        (ConnectorMapping<IValueSelectionNode>? QueryParams,
+            ConnectorMapping<IValueSelectionNode>? PathSegments,
+            ConnectorMapping<IValueSelectionNode>? IsSuccess) options;
+        if (useHttpSource)
+        {
+            var source = schema.GetHttpSource("crm", "api")!;
+            options = (source.QueryParams, source.PathSegments, source.IsSuccess);
+        }
+        else
+        {
+            schema.TryGetConnector("crm_value", out var connector);
+            var http = (HttpConnectorDefinition)connector!;
+            options = (http.QueryParams, http.PathSegments, http.IsSuccess);
+        }
+
+        // assert
+        Assert.Equal(("{ tenant: $context.tenant }", FieldSelectionMapSyntaxKind.ObjectValueSelection), ReadMapping(options.QueryParams));
+        Assert.Equal(("$args.items[id]", FieldSelectionMapSyntaxKind.PathListValueSelection), ReadMapping(options.PathSegments));
+        Assert.Equal(("$response.status->lt(400)", FieldSelectionMapSyntaxKind.FunctionCall), ReadMapping(options.IsSuccess));
+
+        static (string?, FieldSelectionMapSyntaxKind?) ReadMapping(ConnectorMapping<IValueSelectionNode>? mapping)
+            => (mapping?.Text, mapping?.Syntax.Kind);
+    }
+
+    [Theory]
     [InlineData("type Result DIRECTIVES { id: ID! }")]
     [InlineData("interface Result DIRECTIVES { id: ID! }")]
     [InlineData("union Result DIRECTIVES = Item")]
@@ -128,8 +178,8 @@ public sealed class ConnectorDefinitionTests
         // arrange
         const string schemaText = """
             schema @fusion__http_source(
-              schema: "crm", name: "api", baseUrl: "https://{$context.crmHost}", pathSegments: "v1",
-              queryParams: "tenant={$context.tenant}", isSuccess: "status < 400",
+              schema: "crm", name: "api", baseUrl: "https://{$context.crmHost}", pathSegments: "$([\"v1\"])",
+              queryParams: "{ tenant: $context.tenant }", isSuccess: "$response.status->lt(400)",
               headers: [{ name: "X-Tenant", from: "tenant" }], errors: { message: "error.message", extensions: "{ code: error.code }" }
             ) { query: Query }
             extend schema @fusion__http_source(schema: "erp", name: "api", baseUrl: "https://erp.example.com")
@@ -145,12 +195,134 @@ public sealed class ConnectorDefinitionTests
         Assert.Equal("https://erp.example.com", schema.GetHttpSource("erp", "api")?.BaseUrl.Text);
         Assert.Null(schema.GetHttpSource("missing", "api"));
         Assert.Equal(
-            ("https://{$context.crmHost}", "v1", "tenant={$context.tenant}", "status < 400"),
-            (crm?.BaseUrl.Text, crm?.PathSegments?.Text, crm?.QueryParams?.Text, crm?.IsSuccess));
+            ("https://{$context.crmHost}", "$([\"v1\"])", "{ tenant: $context.tenant }", "$response.status->lt(400)"),
+            (crm?.BaseUrl.Text, crm?.PathSegments?.Text, crm?.QueryParams?.Text,
+                crm?.IsSuccess?.Text));
         Assert.Equal(("X-Tenant", "tenant"), (crm?.Headers[0].Name, crm?.Headers[0].From));
         Assert.Equal(
             ("error.message", "{ code: error.code }"),
             (crm?.Errors?.Message?.Text, crm?.Errors?.Extensions?.Text));
+    }
+
+    [Fact]
+    public void Create_Should_ReadRouterContext_When_RootIsFusionRouterContext()
+    {
+        // arrange
+        const string schemaText = """
+            enum fusion__Schema { CRM }
+            type Query { value: Int }
+            input RouterContext @fusion__inaccessible { http: HttpContext @fusion__from_http_context }
+            input fusion__RouterContext @fusion__inaccessible { http: HttpContext @fusion__from_http_context }
+            input HttpContext @fusion__inaccessible { method: String }
+            """;
+
+        // act
+        var context = Create(schemaText).RouterContext;
+
+        // assert
+        Assert.Equal("fusion__RouterContext", context?.RootType.Name.Value);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Create_Should_ReadRouterContext_When_RootHasNumericSuffix(bool nestedFirst)
+    {
+        // arrange
+        const string schemaText = """
+            enum fusion__Schema { CRM }
+            type Query { ping: String }
+            input fusion__RouterContext { message: String }
+            input HttpContext @fusion__inaccessible { method: String }
+            """;
+        const string root = """
+            input fusion__RouterContext2 @fusion__inaccessible {
+              details: fusion__RouterContext1 @fusion__inaccessible
+              http: HttpContext @fusion__inaccessible @fusion__from_http_context
+            }
+            """;
+        const string nested = """
+            input fusion__RouterContext1 @fusion__inaccessible {
+              label: String @fusion__inaccessible @fusion__from_environment_variable(name: "LABEL", schema: "crm")
+            }
+            """;
+
+        // act
+        var context = Create(nestedFirst ? $"{schemaText}\n{nested}\n{root}" : $"{schemaText}\n{root}\n{nested}").RouterContext;
+
+        // assert
+        Assert.Equal("fusion__RouterContext2", context?.RootType.Name.Value);
+        Assert.Equal(["HttpContext", "fusion__RouterContext1", "fusion__RouterContext2"],
+            context?.InputTypes.Keys.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void Create_Should_IgnoreOtherCandidates_When_TheyAreTransitivelyNested()
+    {
+        // arrange
+        const string schemaText = """
+            enum fusion__Schema { CRM }
+            type Query { value: Int }
+            input fusion__RouterContext1 @fusion__inaccessible {
+              http: HttpContext @fusion__from_http_context
+            }
+            input fusion__Intermediate @fusion__inaccessible { nested: [fusion__RouterContext1!]! }
+            input fusion__RouterContext2 @fusion__inaccessible {
+              intermediate: fusion__Intermediate
+              http: HttpContext @fusion__from_http_context
+            }
+            input HttpContext @fusion__inaccessible { method: String }
+            """;
+
+        // act
+        var context = Create(schemaText).RouterContext;
+
+        // assert
+        Assert.Equal("fusion__RouterContext2", context?.RootType.Name.Value);
+    }
+
+    [Fact]
+    public void Create_Should_NotExposeRouterContext_When_NoCandidateMatches()
+    {
+        // arrange
+        const string schemaText = """
+            enum fusion__Schema { CRM }
+            type Query { value: Int }
+            input RouterContext @fusion__inaccessible { http: HttpContext @fusion__from_http_context }
+            input fusion__RouterContext { http: HttpContext @fusion__from_http_context }
+            input fusion__RouterContext1x @fusion__inaccessible { http: HttpContext @fusion__from_http_context }
+            input fusion__RouterContext2 @fusion__inaccessible { http: HttpContext }
+            input fusion__RouterContext3 @fusion__inaccessible { http: String @fusion__from_http_context }
+            input HttpContext @fusion__inaccessible { method: String }
+            """;
+
+        // act
+        var context = Create(schemaText).RouterContext;
+
+        // assert
+        Assert.Null(context);
+    }
+
+    [Fact]
+    public void Create_Should_RejectRouterContext_When_RootsAreUnrelated()
+    {
+        // arrange
+        const string schemaText = """
+            enum fusion__Schema { CRM }
+            type Query { value: Int }
+            input fusion__RouterContext @fusion__inaccessible { http: HttpContext @fusion__from_http_context }
+            input fusion__RouterContext1 @fusion__inaccessible { http: HttpContext @fusion__from_http_context }
+            input HttpContext @fusion__inaccessible { method: String }
+            """;
+
+        // act
+        var error = Record.Exception(() => Create(schemaText));
+
+        // assert
+        var invalid = Assert.IsType<InvalidOperationException>(error);
+        Assert.Equal(
+            "The execution schema must have exactly one router context root when router context candidates are present.",
+            invalid.Message);
     }
 
     [Fact]
@@ -160,14 +332,14 @@ public sealed class ConnectorDefinitionTests
         const string schemaText = """
             enum fusion__Schema { CRM }
             type Query { value: Int }
-            input RouterContext @fusion__inaccessible {
+            input fusion__RouterContext @fusion__inaccessible {
               claims: [Claims!]!
               tenant: String @fusion__from_environment_variable(name: "TENANT")
               limit: Int = 10 @fusion__from_settings(path: "$.limits.default", schema: "crm")
               http: HttpContext @fusion__from_http_context
             }
             input Claims @fusion__inaccessible {
-              parent: RouterContext
+              parent: Claims
               issuer: String @fusion__from_router_context(path: "$.http.request.headers.'x-issuer'")
               visible: Visible
             }
@@ -181,8 +353,8 @@ public sealed class ConnectorDefinitionTests
         var context = schema.RouterContext!;
 
         // assert
-        Assert.Equal("RouterContext", context.RootType.Name.Value);
-        Assert.Equal(["Claims", "HttpContext", "RouterContext"], context.InputTypes.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal("fusion__RouterContext", context.RootType.Name.Value);
+        Assert.Equal(["Claims", "HttpContext", "fusion__RouterContext"], context.InputTypes.Keys.Order(StringComparer.Ordinal));
         Assert.Equal(
             ["fusion__from_environment_variable", "fusion__from_settings", "fusion__from_http_context"],
             context.RootType.Fields.SelectMany(field => field.Directives).Select(binding => binding.Name.Value));
@@ -199,7 +371,8 @@ public sealed class ConnectorDefinitionTests
         const string schemaText = """
             enum fusion__Schema { CRM }
             type Query { value: Int }
-            input RouterContext @fusion__inaccessible { child: Child }
+            input fusion__RouterContext @fusion__inaccessible { http: HttpContext @fusion__from_http_context, child: Child }
+            input HttpContext @fusion__inaccessible { method: String }
             input Child @fusion__inaccessible { value: Int }
             input Visible { value: Int }
             """;
@@ -250,7 +423,7 @@ public sealed class ConnectorDefinitionTests
         const string schemaText = """
             enum fusion__Schema { CRM }
             type Query { value: HttpVisible }
-            input RouterContext @fusion__inaccessible { http: HttpContext @fusion__from_http_context }
+            input fusion__RouterContext @fusion__inaccessible { http: HttpContext @fusion__from_http_context }
             input HttpContext @fusion__inaccessible { request: HttpRequest }
             input HttpRequest @fusion__inaccessible { headers: HttpHeaders, visible: HttpVisible }
             scalar HttpHeaders @fusion__inaccessible

@@ -93,7 +93,8 @@ internal sealed record ConnectorMetadata(
             .Where(type => type.Directives.Any(d => d.Name.Value == FusionBuiltIns.Inaccessible))
             .ToDictionary(type => type.Name.Value, StringComparer.Ordinal);
 
-        if (!types.TryGetValue("RouterContext", out var root))
+        var root = FindRouterContextRoot(document, types.Values);
+        if (root is null)
         {
             return null;
         }
@@ -134,5 +135,81 @@ internal sealed record ConnectorMetadata(
         {
             ScalarTypes = reachableScalars.ToImmutable()
         };
+    }
+
+    private static InputObjectTypeDefinitionNode? FindRouterContextRoot(
+        DocumentNode document,
+        IEnumerable<InputObjectTypeDefinitionNode> inaccessibleTypes)
+    {
+        var candidates = inaccessibleTypes.Where(IsRouterContextCandidate).ToArray();
+        if (candidates.Length <= 1)
+        {
+            return candidates.Length == 0 ? null : candidates[0];
+        }
+
+        var inputTypes = document.Definitions.OfType<InputObjectTypeDefinitionNode>()
+            .ToDictionary(type => type.Name.Value, StringComparer.Ordinal);
+        var nested = new HashSet<string>(StringComparer.Ordinal);
+        var visited = new HashSet<string>(StringComparer.Ordinal);
+        var pending = new Stack<InputObjectTypeDefinitionNode>();
+
+        foreach (var candidate in candidates)
+        {
+            visited.Clear();
+            visited.Add(candidate.Name.Value);
+            pending.Push(candidate);
+
+            while (pending.TryPop(out var current))
+            {
+                foreach (var field in current.Fields)
+                {
+                    var name = field.Type.NamedType().Name.Value;
+                    if (inputTypes.TryGetValue(name, out var next) && visited.Add(name))
+                    {
+                        nested.Add(name);
+                        pending.Push(next);
+                    }
+                }
+            }
+        }
+
+        InputObjectTypeDefinitionNode? root = null;
+        foreach (var candidate in candidates)
+        {
+            if (!nested.Contains(candidate.Name.Value))
+            {
+                if (root is not null)
+                {
+                    throw ThrowHelper.InvalidRouterContextRoot();
+                }
+
+                root = candidate;
+            }
+        }
+
+        return root ?? throw ThrowHelper.InvalidRouterContextRoot();
+    }
+
+    private static bool IsRouterContextCandidate(InputObjectTypeDefinitionNode type)
+    {
+        const string rootName = "fusion__RouterContext";
+        var name = type.Name.Value;
+        if (!name.StartsWith(rootName, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        foreach (var c in name.AsSpan(rootName.Length))
+        {
+            if (!char.IsAsciiDigit(c))
+            {
+                return false;
+            }
+        }
+
+        return type.Fields.Any(field =>
+            field.Name.Value == "http"
+            && field.Type is NamedTypeNode { Name.Value: "HttpContext" }
+            && field.Directives.Any(d => d.Name.Value == "fusion__from_http_context"));
     }
 }
