@@ -43,9 +43,8 @@ public class InterfaceTypeSelectionSetAnalyzerTests
             model => Assert.Equal("IGetHero_Hero_Droid", model.Name),
             model => Assert.Equal("IGetHero_Hero_Human", model.Name));
 
-        Assert.Collection(
-            result.Fields,
-            field => Assert.Equal("Name", field.Name));
+        var field = Assert.Single(result.Fields);
+        Assert.Equal("Name", field.Name);
     }
 
     [Fact]
@@ -87,9 +86,8 @@ public class InterfaceTypeSelectionSetAnalyzerTests
             model => Assert.Equal("IGetHero_Hero_Human", model.Name),
             model => Assert.Equal("IGetHero_Hero_Droid", model.Name));
 
-        Assert.Collection(
-            result.Fields,
-            field => Assert.Equal("Name", field.Name));
+        var field = Assert.Single(result.Fields);
+        Assert.Equal("Name", field.Name);
     }
 
     [Fact]

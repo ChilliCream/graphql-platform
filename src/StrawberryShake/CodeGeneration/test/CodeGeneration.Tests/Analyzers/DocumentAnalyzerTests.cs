@@ -47,28 +47,19 @@ public class DocumentAnalyzerTests
         // assert
         Assert.Empty(clientModel.InputObjectTypes);
 
-        Assert.Collection(
-            clientModel.LeafTypes,
-            type =>
-            {
-                Assert.Equal("String", type.Name);
-                Assert.Equal("Abc", type.RuntimeType);
-            });
+        var leafType = Assert.Single(clientModel.LeafTypes);
+        Assert.Equal("String", leafType.Name);
+        Assert.Equal("Abc", leafType.RuntimeType);
 
-        Assert.Collection(
-            clientModel.Operations,
-            op =>
-            {
-                Assert.Equal("IGetHero", op.ResultType.Name);
+        var operation = Assert.Single(clientModel.Operations);
+        Assert.Equal("IGetHero", operation.ResultType.Name);
 
-                Assert.Collection(
-                    op.GetImplementations(op.ResultType),
-                    model => Assert.Equal("GetHero", model.Name));
+        var implementation = Assert.Single(operation.GetImplementations(operation.ResultType));
+        Assert.Equal("GetHero", implementation.Name);
 
-                var fieldResultType = op.GetFieldResultType(
-                    op.ResultType.Fields.Single().SyntaxNode);
-                Assert.Equal("IGetHero_Hero", fieldResultType.Name);
-            });
+        var fieldResultType = operation.GetFieldResultType(
+            operation.ResultType.Fields.Single().SyntaxNode);
+        Assert.Equal("IGetHero_Hero", fieldResultType.Name);
     }
 
     [Fact(Skip = "We need to reimplement defer for the client.")]
@@ -127,8 +118,7 @@ public class DocumentAnalyzerTests
             human.Deferred.ContainsKey("HeroAppearsIn"),
             "Human does not contain deferred model `HeroAppearsIn`.");
 
-        Assert.Collection(
-            human.Deferred["HeroAppearsIn"].Class.Fields,
-            field => Assert.Equal("AppearsIn", field.Name));
+        var field = Assert.Single(human.Deferred["HeroAppearsIn"].Class.Fields);
+        Assert.Equal("AppearsIn", field.Name);
     }
 }
