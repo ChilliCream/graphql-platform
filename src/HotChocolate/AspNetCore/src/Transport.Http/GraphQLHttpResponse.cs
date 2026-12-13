@@ -436,7 +436,8 @@ public sealed class GraphQLHttpResponse : IDisposable
     private async ValueTask<OperationResult> ReadAsResultInternalAsync(string? charSet, CancellationToken ct)
 #endif
     {
-        await using var contentStream = await _message.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+        var contentStream = await _message.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+        await using var contentStreamDisposal = contentStream.ConfigureAwait(false);
 
         var stream = contentStream;
 
@@ -473,7 +474,7 @@ public sealed class GraphQLHttpResponse : IDisposable
             {
                 while (true)
                 {
-                    var probe = await reader.ReadAsync(ct);
+                    var probe = await reader.ReadAsync(ct).ConfigureAwait(false);
                     var probeBuffer = probe.Buffer;
 
                     if (probe.IsCompleted && probeBuffer.Length == contentLength.Value)
@@ -520,7 +521,7 @@ public sealed class GraphQLHttpResponse : IDisposable
 
             while (true)
             {
-                var result = await reader.ReadAsync(ct);
+                var result = await reader.ReadAsync(ct).ConfigureAwait(false);
                 var buffer = result.Buffer;
 
                 if (buffer.IsEmpty && result.IsCompleted)
@@ -629,10 +630,12 @@ public sealed class GraphQLHttpResponse : IDisposable
         }
         finally
         {
-            await reader.CompleteAsync();
+            await reader.CompleteAsync().ConfigureAwait(false);
         }
 #else
-        var document = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
+        var document = await JsonDocument
+            .ParseAsync(stream, cancellationToken: ct)
+            .ConfigureAwait(false);
 
         try
         {

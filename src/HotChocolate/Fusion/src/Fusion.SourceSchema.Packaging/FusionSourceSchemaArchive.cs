@@ -123,14 +123,15 @@ public sealed class FusionSourceSchemaArchive : IDisposable
 
         Exception? exception = null;
 
-        await using var stream = _session.OpenWrite(FileNames.ArchiveMetadata);
+        var stream = _session.OpenWrite(FileNames.ArchiveMetadata);
+        await using var streamDisposal = stream.ConfigureAwait(false);
 
         var writer = PipeWriter.Create(stream);
 
         try
         {
             ArchiveMetadataSerializer.Format(metadata, writer);
-            await writer.FlushAsync(cancellationToken);
+            await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
             _metadata = metadata;
         }
         catch (Exception ex)
@@ -140,7 +141,7 @@ public sealed class FusionSourceSchemaArchive : IDisposable
         }
         finally
         {
-            await writer.CompleteAsync(exception);
+            await writer.CompleteAsync(exception).ConfigureAwait(false);
         }
     }
 
@@ -161,7 +162,9 @@ public sealed class FusionSourceSchemaArchive : IDisposable
             return _metadata;
         }
 
-        if (!await _session.ExistsAsync(FileNames.ArchiveMetadata, FileKind.Metadata, cancellationToken))
+        if (!await _session
+            .ExistsAsync(FileNames.ArchiveMetadata, FileKind.Metadata, cancellationToken)
+            .ConfigureAwait(false))
         {
             return null;
         }
@@ -170,11 +173,11 @@ public sealed class FusionSourceSchemaArchive : IDisposable
 
         try
         {
-            await using var stream = await _session.OpenReadAsync(
-                FileNames.ArchiveMetadata,
-                FileKind.Metadata,
-                cancellationToken);
-            await stream.CopyToAsync(buffer, cancellationToken);
+            var stream = await _session
+                .OpenReadAsync(FileNames.ArchiveMetadata, FileKind.Metadata, cancellationToken)
+                .ConfigureAwait(false);
+            await using var streamDisposal = stream.ConfigureAwait(false);
+            await stream.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
             var metadata = ArchiveMetadataSerializer.Parse(buffer.WrittenMemory);
             _metadata = metadata;
             return metadata;
@@ -202,9 +205,10 @@ public sealed class FusionSourceSchemaArchive : IDisposable
 
         EnsureMutable();
 
-        await using (var stream = _session.OpenWrite(FileNames.GraphQLSchema))
+        var stream = _session.OpenWrite(FileNames.GraphQLSchema);
+        await using (stream.ConfigureAwait(false))
         {
-            await stream.WriteAsync(schema, cancellationToken);
+            await stream.WriteAsync(schema, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -230,11 +234,11 @@ public sealed class FusionSourceSchemaArchive : IDisposable
 
         try
         {
-            await using var schemaStream = await _session.OpenReadAsync(
-                schemaPath,
-                FileKind.GraphQLSchema,
-                cancellationToken);
-            await schemaStream.CopyToAsync(buffer, cancellationToken);
+            var schemaStream = await _session
+                .OpenReadAsync(schemaPath, FileKind.GraphQLSchema, cancellationToken)
+                .ConfigureAwait(false);
+            await using var schemaStreamDisposal = schemaStream.ConfigureAwait(false);
+            await schemaStream.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
 
             return buffer.WrittenMemory.ToArray();
         }
@@ -261,9 +265,10 @@ public sealed class FusionSourceSchemaArchive : IDisposable
 
         EnsureMutable();
 
-        await using (var stream = _session.OpenWrite(FileNames.GraphQLSchemaExtensions))
+        var stream = _session.OpenWrite(FileNames.GraphQLSchemaExtensions);
+        await using (stream.ConfigureAwait(false))
         {
-            await stream.WriteAsync(schemaExtensions, cancellationToken);
+            await stream.WriteAsync(schemaExtensions, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -289,11 +294,11 @@ public sealed class FusionSourceSchemaArchive : IDisposable
 
         try
         {
-            await using var extensionsStream = await _session.OpenReadAsync(
-                extensionsPath,
-                FileKind.GraphQLSchema,
-                cancellationToken);
-            await extensionsStream.CopyToAsync(buffer, cancellationToken);
+            var extensionsStream = await _session
+                .OpenReadAsync(extensionsPath, FileKind.GraphQLSchema, cancellationToken)
+                .ConfigureAwait(false);
+            await using var extensionsStreamDisposal = extensionsStream.ConfigureAwait(false);
+            await extensionsStream.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
 
             return buffer.WrittenMemory.ToArray();
         }
@@ -320,11 +325,13 @@ public sealed class FusionSourceSchemaArchive : IDisposable
 
         EnsureMutable();
 
-        await using (var stream = _session.OpenWrite(FileNames.Settings))
+        var stream = _session.OpenWrite(FileNames.Settings);
+        await using (stream.ConfigureAwait(false))
         {
-            await using var jsonWriter = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true });
+            var jsonWriter = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true });
+            await using var jsonWriterDisposal = jsonWriter.ConfigureAwait(false);
             settings.WriteTo(jsonWriter);
-            await jsonWriter.FlushAsync(cancellationToken);
+            await jsonWriter.FlushAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -350,11 +357,13 @@ public sealed class FusionSourceSchemaArchive : IDisposable
 
         try
         {
-            await using var settingsStream = await _session.OpenReadAsync(
-                settingsPath,
-                FileKind.Settings,
-                cancellationToken);
-            var settings = await JsonDocument.ParseAsync(settingsStream, cancellationToken: cancellationToken);
+            var settingsStream = await _session
+                .OpenReadAsync(settingsPath, FileKind.Settings, cancellationToken)
+                .ConfigureAwait(false);
+            await using var settingsStreamDisposal = settingsStream.ConfigureAwait(false);
+            var settings = await JsonDocument
+                .ParseAsync(settingsStream, cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
 
             return settings;
         }
@@ -393,9 +402,9 @@ public sealed class FusionSourceSchemaArchive : IDisposable
 
         if (_session.HasUncommittedChanges)
         {
-            await _session.CommitAsync(cancellationToken);
+            await _session.CommitAsync(cancellationToken).ConfigureAwait(false);
 #if NET10_0_OR_GREATER
-            await _archive.DisposeAsync();
+            await _archive.DisposeAsync().ConfigureAwait(false);
 #else
             _archive.Dispose();
 #endif
@@ -492,7 +501,7 @@ file static class Extensions
         do
         {
             var memory = buffer.GetMemory(bufferSize);
-            bytesRead = await stream.ReadAsync(memory, cancellationToken);
+            bytesRead = await stream.ReadAsync(memory, cancellationToken).ConfigureAwait(false);
             if (bytesRead > 0)
             {
                 buffer.Advance(bytesRead);

@@ -94,7 +94,7 @@ public class FilterInfo : FilterValueNode, IFilterInfo
             && normalizedType.IsListType()
             && normalizedType.NamedType() is IFilterInputType)
         {
-            List<IFilterValueNode> values = new(listValueNode.Items.Count);
+            List<IFilterValueNode> values = [with(listValueNode.Items.Count)];
 
             foreach (var item in listValueNode.Items)
             {

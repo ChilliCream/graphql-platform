@@ -52,18 +52,19 @@ public class QueryableProjectionInterfaceTypeTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        {
-                            root {
-                                name
-                                ... on Foo {
-                                    fooProp
-                                }
-                                ... on Bar {
-                                    barProp
-                                }
+                    """
+                    {
+                        root {
+                            name
+                            ... on Foo {
+                                fooProp
                             }
-                        }")
+                            ... on Bar {
+                                barProp
+                            }
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
@@ -137,20 +138,21 @@ public class QueryableProjectionInterfaceTypeTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        {
-                            root {
-                                nodes {
-                                    name
-                                    ... on Foo {
-                                        fooProp
-                                    }
-                                    ... on Bar {
-                                        barProp
-                                    }
+                    """
+                    {
+                        root {
+                            nodes {
+                                name
+                                ... on Foo {
+                                    fooProp
+                                }
+                                ... on Bar {
+                                    barProp
                                 }
                             }
-                        }")
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
@@ -172,20 +174,21 @@ public class QueryableProjectionInterfaceTypeTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        {
-                            root {
-                                nested {
-                                    name
-                                    ... on Foo {
-                                        fooProp
-                                    }
-                                    ... on Bar {
-                                        barProp
-                                    }
+                    """
+                    {
+                        root {
+                            nested {
+                                name
+                                ... on Foo {
+                                    fooProp
+                                }
+                                ... on Bar {
+                                    barProp
                                 }
                             }
-                        }")
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
@@ -207,20 +210,21 @@ public class QueryableProjectionInterfaceTypeTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        {
-                            root {
-                                list {
-                                    name
-                                    ... on Foo {
-                                        fooProp
-                                    }
-                                    ... on Bar {
-                                        barProp
-                                    }
+                    """
+                    {
+                        root {
+                            list {
+                                name
+                                ... on Foo {
+                                    fooProp
+                                }
+                                ... on Bar {
+                                    barProp
                                 }
                             }
-                        }")
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
@@ -247,20 +251,21 @@ public class QueryableProjectionInterfaceTypeTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        {
-                            root {
-                                nodes {
-                                    name
-                                    ... on Foo {
-                                        fooProp
-                                    }
-                                    ... on Bar {
-                                        barProp
-                                    }
+                    """
+                    {
+                        root {
+                            nodes {
+                                name
+                                ... on Foo {
+                                    fooProp
+                                }
+                                ... on Bar {
+                                    barProp
                                 }
                             }
-                        }")
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
@@ -287,20 +292,21 @@ public class QueryableProjectionInterfaceTypeTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        {
-                            root {
-                                items {
-                                    name
-                                    ... on Foo {
-                                        fooProp
-                                    }
-                                    ... on Bar {
-                                        barProp
-                                    }
+                    """
+                    {
+                        root {
+                            items {
+                                name
+                                ... on Foo {
+                                    fooProp
+                                }
+                                ... on Bar {
+                                    barProp
                                 }
                             }
-                        }")
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
@@ -322,14 +328,15 @@ public class QueryableProjectionInterfaceTypeTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        {
-                            root {
-                                ... on Foo {
-                                    fooProp
-                                }
+                    """
+                    {
+                        root {
+                            ... on Foo {
+                                fooProp
                             }
-                        }")
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 

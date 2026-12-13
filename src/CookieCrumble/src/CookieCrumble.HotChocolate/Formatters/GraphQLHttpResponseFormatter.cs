@@ -38,18 +38,19 @@ internal sealed class GraphQLHttpResponseFormatter : SnapshotValueFormatter<Grap
 
             while (section is not null)
             {
-                await using var sectionBody = section.Body;
+                var sectionBody = section.Body;
+                await using var sectionBodyDisposal = sectionBody.ConfigureAwait(false);
 
                 if (first)
                 {
-                    var doc = await JsonDocument.ParseAsync(sectionBody);
+                    var doc = await JsonDocument.ParseAsync(sectionBody).ConfigureAwait(false);
                     docs.Add(doc);
                     patcher.SetResponse(doc);
                     first = false;
                 }
                 else
                 {
-                    var doc = await JsonDocument.ParseAsync(sectionBody);
+                    var doc = await JsonDocument.ParseAsync(sectionBody).ConfigureAwait(false);
                     docs.Add(doc);
                     patcher.ApplyPatch(doc);
                 }

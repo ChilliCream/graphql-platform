@@ -66,6 +66,44 @@ internal sealed class RabbitMQConnection : IRabbitMQConnection, IAsyncDisposable
         }
     }
 
+    public async Task<IChannel> CreateChannelAsync(CancellationToken cancellationToken)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        var connection = await GetConnectionAsync(cancellationToken).ConfigureAwait(false);
+        return await connection.CreateChannelAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<IConnection> GetConnectionAsync(CancellationToken cancellationToken)
+    {
+        if (_connection?.IsOpen is true)
+        {
+            return _connection;
+        }
+
+        await _semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (_connection?.IsOpen is true)
+            {
+                return _connection;
+            }
+
+            if (_connection is { IsOpen: false })
+            {
+                await _connection.DisposeAsync().ConfigureAwait(false);
+                _connection = null;
+            }
+
+            _connection ??= await CreateConnectionAsync(cancellationToken).ConfigureAwait(false);
+            return _connection;
+        }
+        finally
+        {
+            _semaphore.Release();
+        }
+    }
+
     public async ValueTask DisposeAsync()
     {
         if (_disposed)

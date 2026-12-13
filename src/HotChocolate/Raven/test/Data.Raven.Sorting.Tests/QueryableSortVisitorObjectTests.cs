@@ -414,18 +414,18 @@ public class QueryableSortVisitorObjectTests
         var res2 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        {
-                            root(order: [
-                                { foo: { barBool: ASC } },
-                                { foo: { barShort: ASC } }]) {
-                                foo {
-                                    barBool
-                                    barShort
-                                }
+                    """
+                    {
+                        root(order: [
+                            { foo: { barBool: ASC } },
+                            { foo: { barShort: ASC } }]) {
+                            foo {
+                                barBool
+                                barShort
                             }
                         }
-                        ")
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
@@ -440,18 +440,18 @@ public class QueryableSortVisitorObjectTests
         var res4 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        {
-                            root(order: [
-                                { foo: { barBool: DESC } },
-                                { foo: { barShort: DESC } }]) {
-                                foo {
-                                    barBool
-                                    barShort
-                                }
+                    """
+                    {
+                        root(order: [
+                            { foo: { barBool: DESC } },
+                            { foo: { barShort: DESC } }]) {
+                            foo {
+                                barBool
+                                barShort
                             }
                         }
-                        ")
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
@@ -475,15 +475,16 @@ public class QueryableSortVisitorObjectTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        query testSort($order: [BarSortInput!]) {
-                            root(order: $order) {
-                                foo {
-                                    barBool
-                                    barShort
-                                }
+                    """
+                    query testSort($order: [BarSortInput!]) {
+                        root(order: $order) {
+                            foo {
+                                barBool
+                                barShort
                             }
-                        }")
+                        }
+                    }
+                    """)
                 .SetVariableValues(
                     new Dictionary<string, object?>
                     {
@@ -507,15 +508,16 @@ public class QueryableSortVisitorObjectTests
         var res2 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        query testSort($order: [BarSortInput!]) {
-                            root(order: $order) {
-                                foo {
-                                    barBool
-                                    barShort
-                                }
+                    """
+                    query testSort($order: [BarSortInput!]) {
+                        root(order: $order) {
+                            foo {
+                                barBool
+                                barShort
                             }
-                        }")
+                        }
+                    }
+                    """)
                 .SetVariableValues(
                     new Dictionary<string, object?>
                     {
@@ -541,15 +543,16 @@ public class QueryableSortVisitorObjectTests
         var res3 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        query testSort($order: [BarSortInput!]) {
-                            root(order: $order) {
-                                foo {
-                                    barBool
-                                    barShort
-                                }
+                    """
+                    query testSort($order: [BarSortInput!]) {
+                        root(order: $order) {
+                            foo {
+                                barBool
+                                barShort
                             }
-                        }")
+                        }
+                    }
+                    """)
                 .SetVariableValues(
                     new Dictionary<string, object?>
                     {
@@ -573,15 +576,16 @@ public class QueryableSortVisitorObjectTests
         var res4 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        query testSort($order: [BarSortInput!]) {
-                            root(order: $order) {
-                                foo {
-                                    barBool
-                                    barShort
-                                }
+                    """
+                    query testSort($order: [BarSortInput!]) {
+                        root(order: $order) {
+                            foo {
+                                barBool
+                                barShort
                             }
-                        }")
+                        }
+                    }
+                    """)
                 .SetVariableValues(
                     new Dictionary<string, object?>
                     {

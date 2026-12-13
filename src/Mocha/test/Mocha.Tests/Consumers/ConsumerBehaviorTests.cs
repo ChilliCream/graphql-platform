@@ -65,8 +65,8 @@ public sealed class ConsumerBehaviorTests
         var runtime = CreateRuntime(_ => { });
 
         // assert
-        Assert.Single(runtime.Consumers);
-        Assert.Equal("Reply", runtime.Consumers.First().Name);
+        var consumer = Assert.Single(runtime.Consumers);
+        Assert.Equal("Reply", consumer.Name);
     }
 
     [Fact]

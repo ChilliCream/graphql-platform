@@ -53,12 +53,14 @@ public sealed class HttpMultipartMiddleware : HttpPostMiddlewareBase
         if (HttpMethods.IsPost(context.Request.Method)
             && context.ParseContentType() == RequestContentType.Form)
         {
-            var session = await Executor.GetOrCreateSessionAsync(context.RequestAborted);
+            var session = await Executor
+                .GetOrCreateSessionAsync(context.RequestAborted)
+                .ConfigureAwait(false);
             var options = GetOptions(context);
 
             if (!options.EnableMultipartRequests)
             {
-                await NextAsync(context);
+                await NextAsync(context).ConfigureAwait(false);
                 return;
             }
 
@@ -69,24 +71,27 @@ public sealed class HttpMultipartMiddleware : HttpPostMiddlewareBase
                 // negotiation, so the status stays 400. The client's media types still travel
                 // with it so the formatter can tell whether the error body would be readable.
                 var headerResult = HeaderUtilities.GetAcceptHeader(context.Request);
-                await session.WriteResultAsync(
-                    context,
-                    _multipartRequestError,
-                    headerResult.AcceptMediaTypes,
-                    BadRequest);
+                await session
+                    .WriteResultAsync(
+                        context,
+                        _multipartRequestError,
+                        headerResult.AcceptMediaTypes,
+                        BadRequest)
+                    .ConfigureAwait(false);
                 return;
             }
 
             using (session.DiagnosticEvents.ExecuteHttpRequest(context, HttpRequestKind.HttpMultiPart))
             {
-                await HandleRequestAsync(context, session, context.RequestAborted);
+                await HandleRequestAsync(context, session, context.RequestAborted)
+                    .ConfigureAwait(false);
             }
         }
         else
         {
             // if the request is not a post multipart request or multipart requests are not enabled
             // we will just invoke the next middleware and do nothing:
-            await NextAsync(context);
+            await NextAsync(context).ConfigureAwait(false);
         }
     }
 
@@ -98,11 +103,13 @@ public sealed class HttpMultipartMiddleware : HttpPostMiddlewareBase
 
         try
         {
-            form = await MultipartFormReader.ReadAsync(
-                context.Request,
-                _formOptions,
-                session.MaxRequestSize,
-                context.RequestAborted);
+            form = await MultipartFormReader
+                .ReadAsync(
+                    context.Request,
+                    _formOptions,
+                    session.MaxRequestSize,
+                    context.RequestAborted)
+                .ConfigureAwait(false);
         }
         catch (GraphQLRequestException)
         {
@@ -174,7 +181,8 @@ public sealed class HttpMultipartMiddleware : HttpPostMiddlewareBase
             var expectedBufferSize = json.Length + (json.Length / 5);
             var bufferWriter = new PooledArrayWriter(expectedBufferSize);
             var variablesReader = new Utf8JsonReader(json, s_variablesReaderOptions);
-            await using var variablesWriter = new Utf8JsonWriter(bufferWriter, s_variableWriterOptions);
+            var variablesWriter = new Utf8JsonWriter(bufferWriter, s_variableWriterOptions);
+            await using var variablesWriterDisposal = variablesWriter.ConfigureAwait(false);
 
             try
             {
@@ -183,7 +191,7 @@ public sealed class HttpMultipartMiddleware : HttpPostMiddlewareBase
                     variablesWriter,
                     operationRoot,
                     options.EnforceNullVariableValuesForMultipartFileUpload);
-                await variablesWriter.FlushAsync();
+                await variablesWriter.FlushAsync().ConfigureAwait(false);
 
                 current = current with
                 {

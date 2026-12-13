@@ -61,8 +61,8 @@ public class MessageStoreTests
         using var batch = await messageStore.ReadMessagesAsync(10, "read-queue", consumerId, CancellationToken.None);
 
         // assert
-        Assert.Single(batch.Messages);
-        Assert.Equal(1, batch.Messages[0].DeliveryCount);
+        var message = Assert.Single(batch.Messages);
+        Assert.Equal(1, message.DeliveryCount);
 
         await connectionManager.DisposeAsync();
     }
@@ -237,8 +237,8 @@ public class MessageStoreTests
         using var batch = await messageStore.ReadMessagesAsync(10, "maxdc-queue", consumerId, CancellationToken.None);
 
         // assert
-        Assert.Single(batch.Messages);
-        Assert.True(batch.Messages[0].MaxDeliveryCount > 0, "MaxDeliveryCount should be set");
+        var message = Assert.Single(batch.Messages);
+        Assert.True(message.MaxDeliveryCount > 0, "MaxDeliveryCount should be set");
     }
 
     [Fact]
@@ -331,8 +331,8 @@ public class MessageStoreTests
         using var batch = await messageStore.ReadMessagesAsync(10, "exceed-queue", consumerId, CancellationToken.None);
 
         // assert
-        Assert.Single(batch.Messages);
-        Assert.True(batch.Messages[0].ExceededMaxDelivery);
+        var message = Assert.Single(batch.Messages);
+        Assert.True(message.ExceededMaxDelivery);
 
         await connectionManager.DisposeAsync();
     }
@@ -403,8 +403,8 @@ public class MessageStoreTests
             CancellationToken.None);
 
         // assert
-        Assert.Single(batch2.Messages);
-        Assert.Equal(2, batch2.Messages[0].DeliveryCount);
+        var message = Assert.Single(batch2.Messages);
+        Assert.Equal(2, message.DeliveryCount);
 
         await connectionManager.DisposeAsync();
     }

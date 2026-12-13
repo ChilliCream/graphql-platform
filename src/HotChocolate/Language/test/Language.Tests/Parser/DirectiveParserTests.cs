@@ -107,11 +107,12 @@ public class DirectiveParserTests
     public void ParseQueryDirective()
     {
         // arrange
-        const string text = @"
-                query ($var: Boolean) @onQuery {
-                    field
-                }
-            ";
+        const string text =
+            """
+            query ($var: Boolean) @onQuery {
+                field
+            }
+            """;
 
         // act
         var document = Utf8GraphQLParser.Parse(

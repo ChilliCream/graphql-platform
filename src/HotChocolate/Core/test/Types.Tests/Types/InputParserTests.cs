@@ -416,7 +416,8 @@ public class InputParserTests
             parser.ParseInputValue(inputValue.RootElement, type, context.Object, Path.Root.Append("root"));
 
         // assert
-        Assert.Collection(Assert.IsType<List<bool?>>(runtimeValue), Assert.True);
+        var value = Assert.Single(Assert.IsType<List<bool?>>(runtimeValue));
+        Assert.True(value);
     }
 
     [Fact]
@@ -509,9 +510,8 @@ public class InputParserTests
         var runtimeValue = parser.ParseLiteral(singleData, type, Path.Root.Append("root"));
 
         // assert
-        Assert.Collection(
-            Assert.IsType<List<Link>>(runtimeValue),
-            t => Assert.Equal("https://a", t.Url));
+        var link = Assert.Single(Assert.IsType<List<Link>>(runtimeValue));
+        Assert.Equal("https://a", link.Url);
     }
 
     [Fact]
@@ -540,9 +540,8 @@ public class InputParserTests
             inputValue.RootElement, type, context.Object, Path.Root.Append("root"));
 
         // assert
-        Assert.Collection(
-            Assert.IsType<List<Link>>(runtimeValue),
-            t => Assert.Equal("https://a", t.Url));
+        var link = Assert.Single(Assert.IsType<List<Link>>(runtimeValue));
+        Assert.Equal("https://a", link.Url);
     }
 
     [Fact]
@@ -980,7 +979,7 @@ public class InputParserTests
 #else
         private readonly object _lock = new();
 #endif
-        internal SortedDictionary<string, IDictionary<string, object?>?> Arguments { get; } = new();
+        internal SortedDictionary<string, IDictionary<string, object?>?> Arguments { get; } = [];
 
         internal string? ResolveWith(IDictionary<string, object?> args)
         {

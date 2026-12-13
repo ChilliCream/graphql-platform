@@ -44,8 +44,8 @@ public class SagaTransitionDescriptorTests
 
         // Assert
         var definition = transitionDescriptor.CreateConfiguration();
-        Assert.Single(definition.Publish);
-        Assert.Equal(typeof(SagaTimedOutEvent), definition.Publish[0].MessageType);
+        var publish = Assert.Single(definition.Publish);
+        Assert.Equal(typeof(SagaTimedOutEvent), publish.MessageType);
     }
 
     [Fact]

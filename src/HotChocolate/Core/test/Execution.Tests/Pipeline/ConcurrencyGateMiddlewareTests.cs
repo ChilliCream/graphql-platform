@@ -334,9 +334,8 @@ public sealed class ConcurrencyGateMiddlewareTests
         // assert
         // clean timeout error, and the slot is still held by the in-flight query (not leaked)
         var timedOutResult = timedOut.ExpectOperationResult();
-        Assert.Collection(
-            timedOutResult.Errors,
-            e => Assert.Equal(ErrorCodes.Execution.Timeout, e.Code));
+        var error = Assert.Single(timedOutResult.Errors);
+        Assert.Equal(ErrorCodes.Execution.Timeout, error.Code);
         Assert.True(await IsSlotHeldAsync(gate));
 
         // drain the blocking query, under the shared ExecutionTimeout its own execution

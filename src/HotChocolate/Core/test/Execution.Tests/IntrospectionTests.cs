@@ -240,7 +240,8 @@ public class IntrospectionTests
                 .UseField(next => next)
                 .ModifyOptions(o => o.EnableDirectiveIntrospection = true)
                 .ExecuteRequestAsync(
-                    @"{
+                    """
+                    {
                         __schema {
                             types {
                                 fields {
@@ -254,7 +255,8 @@ public class IntrospectionTests
                                 }
                             }
                         }
-                    }",
+                    }
+                    """,
                     cancellationToken: TestContext.Current.CancellationToken);
 
         result.MatchSnapshot();
@@ -290,7 +292,8 @@ public class IntrospectionTests
                 .ModifyOptions(o => o.EnableDirectiveIntrospection = true)
                 .ModifyOptions(o => o.DefaultDirectiveVisibility = DirectiveVisibility.Internal)
                 .ExecuteRequestAsync(
-                    @"{
+                    """
+                    {
                         __schema {
                             types {
                                 fields {
@@ -304,7 +307,8 @@ public class IntrospectionTests
                                 }
                             }
                         }
-                    }",
+                    }
+                    """,
                     cancellationToken: TestContext.Current.CancellationToken);
 
         result.MatchSnapshot();
@@ -343,7 +347,8 @@ public class IntrospectionTests
                     d.Internal();
                 })
                 .ExecuteRequestAsync(
-                    @"{
+                    """
+                    {
                         __schema {
                             types {
                                 fields {
@@ -357,7 +362,8 @@ public class IntrospectionTests
                                 }
                             }
                         }
-                    }",
+                    }
+                    """,
                     cancellationToken: TestContext.Current.CancellationToken);
 
         result.MatchSnapshot();
@@ -398,7 +404,8 @@ public class IntrospectionTests
                     d.Internal();
                 })
                 .ExecuteRequestAsync(
-                    @"{
+                    """
+                    {
                         __schema {
                             types {
                                 fields {
@@ -412,7 +419,8 @@ public class IntrospectionTests
                                 }
                             }
                         }
-                    }",
+                    }
+                    """,
                     cancellationToken: TestContext.Current.CancellationToken);
 
         result.MatchSnapshot();

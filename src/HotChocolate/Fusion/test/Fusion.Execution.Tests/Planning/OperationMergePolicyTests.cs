@@ -77,8 +77,8 @@ public class OperationMergePolicyTests : FusionTestBase
 
         // assert
         var batchOps = GetBatchOperationsForSchema(plan, "b");
-        Assert.Single(batchOps);
-        Assert.Equal(2, batchOps[0].Targets.Length);
+        var batchOp = Assert.Single(batchOps);
+        Assert.Equal(2, batchOp.Targets.Length);
     }
 
     [Fact]
@@ -92,8 +92,8 @@ public class OperationMergePolicyTests : FusionTestBase
 
         // assert
         var batchOps = GetBatchOperationsForSchema(plan, "b");
-        Assert.Single(batchOps);
-        Assert.Equal(2, batchOps[0].Targets.Length);
+        var batchOp = Assert.Single(batchOps);
+        Assert.Equal(2, batchOp.Targets.Length);
     }
 
     [Fact]
@@ -107,8 +107,8 @@ public class OperationMergePolicyTests : FusionTestBase
 
         // assert
         var batchOps = GetBatchOperationsForSchema(plan, "b");
-        Assert.Single(batchOps);
-        Assert.Equal(2, batchOps[0].Targets.Length);
+        var batchOp = Assert.Single(batchOps);
+        Assert.Equal(2, batchOp.Targets.Length);
     }
 
     [Fact]
@@ -126,9 +126,9 @@ public class OperationMergePolicyTests : FusionTestBase
 
         // assert
         var batchOps = GetBatchOperationsForSchema(plan, "b");
-        Assert.Single(batchOps);
-        Assert.Equal(2, batchOps[0].Targets.Length);
-        Assert.Contains("café", Encoding.UTF8.GetString(batchOps[0].SourceText.Value.Span));
+        var batchOp = Assert.Single(batchOps);
+        Assert.Equal(2, batchOp.Targets.Length);
+        Assert.Contains("café", Encoding.UTF8.GetString(batchOp.SourceText.Value.Span));
     }
 
     [Fact]

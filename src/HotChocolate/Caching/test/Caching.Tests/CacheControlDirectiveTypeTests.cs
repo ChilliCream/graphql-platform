@@ -104,7 +104,7 @@ public class CacheControlDirectiveTypeTests
     {
         var schema = SchemaBuilder.New()
             .AddDocumentFromString(
-            @"
+            """
             type Query {
                 field: ObjectType
             }
@@ -112,7 +112,7 @@ public class CacheControlDirectiveTypeTests
             type ObjectType {
                 field: String @cacheControl(maxAge: 500 scope: PRIVATE inheritMaxAge: true)
             }
-            ")
+            """)
             .AddDirectiveType<CacheControlDirectiveType>()
             .Use(_ => _)
             .Create();
@@ -172,7 +172,7 @@ public class CacheControlDirectiveTypeTests
     {
         var schema = SchemaBuilder.New()
             .AddDocumentFromString(
-            @"
+            """
             type Query {
                 field: ObjectType
             }
@@ -180,7 +180,7 @@ public class CacheControlDirectiveTypeTests
             type ObjectType @cacheControl(maxAge: 500 scope: PRIVATE inheritMaxAge: true) {
                 field: String
             }
-            ")
+            """)
             .AddDirectiveType<CacheControlDirectiveType>()
             .Use(_ => _)
             .Create();
@@ -217,7 +217,7 @@ public class CacheControlDirectiveTypeTests
     {
         var schema = SchemaBuilder.New()
             .AddDocumentFromString(
-            @"
+            """
             type Query {
                 field: InterfaceType
             }
@@ -229,7 +229,7 @@ public class CacheControlDirectiveTypeTests
             type ObjectType implements InterfaceType {
                 field: String
             }
-            ")
+            """)
             .AddDirectiveType<CacheControlDirectiveType>()
             .Use(_ => _)
             .Create();
@@ -293,7 +293,7 @@ public class CacheControlDirectiveTypeTests
     {
         var schema = SchemaBuilder.New()
             .AddDocumentFromString(
-            @"
+            """
             type Query {
                 field: InterfaceType
             }
@@ -305,7 +305,7 @@ public class CacheControlDirectiveTypeTests
             type ObjectType implements InterfaceType {
                 field: String
             }
-            ")
+            """)
             .AddDirectiveType<CacheControlDirectiveType>()
             .Use(_ => _)
             .Create();
@@ -372,7 +372,7 @@ public class CacheControlDirectiveTypeTests
     {
         var schema = SchemaBuilder.New()
             .AddDocumentFromString(
-            @"
+            """
             type Query {
                 field: UnionType
             }
@@ -382,7 +382,7 @@ public class CacheControlDirectiveTypeTests
             type ObjectType {
                 field: String
             }
-            ")
+            """)
             .AddDirectiveType<CacheControlDirectiveType>()
             .Use(_ => _)
             .Create();

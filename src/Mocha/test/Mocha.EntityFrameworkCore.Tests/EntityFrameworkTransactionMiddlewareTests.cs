@@ -71,8 +71,8 @@ public sealed class EntityFrameworkTransactionMiddlewareTests : IDisposable
 
         // Verify the item was persisted (transaction committed)
         var items = await _dbContext.Items.ToListAsync(TestContext.Current.CancellationToken);
-        Assert.Single(items);
-        Assert.Equal("Test Item", items[0].Name);
+        var item = Assert.Single(items);
+        Assert.Equal("Test Item", item.Name);
     }
 
     [Fact]
@@ -150,8 +150,8 @@ public sealed class EntityFrameworkTransactionMiddlewareTests : IDisposable
         await mediator.SendAsync(new CreateItemCommand("Via Mediator"), TestContext.Current.CancellationToken);
 
         var items = await _dbContext.Items.ToListAsync(TestContext.Current.CancellationToken);
-        Assert.Single(items);
-        Assert.Equal("Via Mediator", items[0].Name);
+        var item = Assert.Single(items);
+        Assert.Equal("Via Mediator", item.Name);
     }
 
     [Fact]

@@ -15,14 +15,18 @@ internal sealed class StreamableHttpHandlerProxy
     public async Task HandlePostRequestAsync(HttpContext context)
     {
         var handler =
-            await _mcpRequestExecutor.GetStreamableHttpHandlerAsync(context.RequestAborted);
-        await handler.HandlePostRequestAsync(context);
+            await _mcpRequestExecutor
+                .GetStreamableHttpHandlerAsync(context.RequestAborted)
+                .ConfigureAwait(false);
+        await handler.HandlePostRequestAsync(context).ConfigureAwait(false);
     }
 
     public async Task HandleGetRequestAsync(HttpContext context)
     {
         var handler =
-            await _mcpRequestExecutor.GetStreamableHttpHandlerAsync(context.RequestAborted);
+            await _mcpRequestExecutor
+                .GetStreamableHttpHandlerAsync(context.RequestAborted)
+                .ConfigureAwait(false);
 
         if (handler.HttpServerTransportOptions.Stateless)
         {
@@ -31,13 +35,15 @@ internal sealed class StreamableHttpHandlerProxy
             return;
         }
 
-        await handler.HandleGetRequestAsync(context);
+        await handler.HandleGetRequestAsync(context).ConfigureAwait(false);
     }
 
     public async Task HandleDeleteRequestAsync(HttpContext context)
     {
         var handler =
-            await _mcpRequestExecutor.GetStreamableHttpHandlerAsync(context.RequestAborted);
+            await _mcpRequestExecutor
+                .GetStreamableHttpHandlerAsync(context.RequestAborted)
+                .ConfigureAwait(false);
 
         if (handler.HttpServerTransportOptions.Stateless)
         {
@@ -46,7 +52,7 @@ internal sealed class StreamableHttpHandlerProxy
             return;
         }
 
-        await handler.HandleDeleteRequestAsync(context);
+        await handler.HandleDeleteRequestAsync(context).ConfigureAwait(false);
     }
 
     private static void WriteMethodNotAllowed(HttpContext context)

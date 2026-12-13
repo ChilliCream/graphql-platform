@@ -40,10 +40,14 @@ internal sealed class NitroCompositionSettingsClient(GraphQLHttpClient client)
                 NitroRequestHeaders.Apply(requestMessage, connection.Credential)
         };
 
-        using var response = await client.SendAsync(request, cancellationToken);
+        using var response = await client
+            .SendAsync(request, cancellationToken)
+            .ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
 
-        using var result = await response.ReadAsResultAsync(cancellationToken);
+        using var result = await response
+            .ReadAsResultAsync(cancellationToken)
+            .ConfigureAwait(false);
         if (result.Errors.ValueKind is JsonValueKind.Array
             && result.Errors.GetArrayLength() > 0)
         {

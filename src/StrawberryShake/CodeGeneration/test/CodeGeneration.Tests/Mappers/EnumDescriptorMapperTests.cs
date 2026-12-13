@@ -12,12 +12,14 @@ public class EnumDescriptorMapperTests
     {
         // arrange
         var clientModel = await CreateClientModelAsync(
-            @"query GetHero {
-                    hero(episode: NEW_HOPE) {
-                        name
-                        appearsIn
-                    }
-                }");
+            """
+            query GetHero {
+                hero(episode: NEW_HOPE) {
+                    name
+                    appearsIn
+                }
+            }
+            """);
 
         // act
         var context = new MapperContext(
@@ -29,29 +31,25 @@ public class EnumDescriptorMapperTests
         TypeDescriptorMapper.Map(clientModel, context);
 
         // assert
-        Assert.Collection(
-            context.Types.OfType<EnumTypeDescriptor>().OrderBy(t => t.Name),
-            enumType =>
-            {
-                Assert.Equal("Episode", enumType.Name);
+        var enumType = Assert.Single(context.Types.OfType<EnumTypeDescriptor>().OrderBy(t => t.Name));
+        Assert.Equal("Episode", enumType.Name);
 
-                Assert.Collection(
-                    enumType.Values.OrderBy(t => t.RuntimeValue),
-                    value =>
-                    {
-                        Assert.Equal("Empire", value.RuntimeValue);
-                        Assert.Null(value.Value);
-                    },
-                    value =>
-                    {
-                        Assert.Equal("Jedi", value.RuntimeValue);
-                        Assert.Null(value.Value);
-                    },
-                    value =>
-                    {
-                        Assert.Equal("NewHope", value.RuntimeValue);
-                        Assert.Null(value.Value);
-                    });
+        Assert.Collection(
+            enumType.Values.OrderBy(t => t.RuntimeValue),
+            value =>
+            {
+                Assert.Equal("Empire", value.RuntimeValue);
+                Assert.Null(value.Value);
+            },
+            value =>
+            {
+                Assert.Equal("Jedi", value.RuntimeValue);
+                Assert.Null(value.Value);
+            },
+            value =>
+            {
+                Assert.Equal("NewHope", value.RuntimeValue);
+                Assert.Null(value.Value);
             });
     }
 }
