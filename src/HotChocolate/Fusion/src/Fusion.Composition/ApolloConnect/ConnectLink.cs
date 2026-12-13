@@ -31,9 +31,9 @@ internal sealed class ConnectLink
         "URLPathTemplate"
     ];
 
-    private readonly HashSet<string> _connectNames = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _sourceNames = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _typeNames = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _connectNames = [with(StringComparer.Ordinal)];
+    private readonly HashSet<string> _sourceNames = [with(StringComparer.Ordinal)];
+    private readonly HashSet<string> _typeNames = [with(StringComparer.Ordinal)];
 
     private ConnectLink(ConnectVersion version, string @namespace)
     {
