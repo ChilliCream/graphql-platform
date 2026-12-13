@@ -184,8 +184,8 @@ public class ReaderTests
         }
 
         // assert
-        Assert.Collection(tokens,
-            t => Assert.Equal(TokenKind.Name, t.Kind));
+        var token = Assert.Single(tokens);
+        Assert.Equal(TokenKind.Name, token.Kind);
     }
 
     [Fact]

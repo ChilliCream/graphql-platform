@@ -22,7 +22,7 @@ internal struct VariableValueCostCache
             return;
         }
 
-        _otherCosts ??= new Dictionary<(string VariableName, string TypeName), double>();
+        _otherCosts ??= [];
         _otherCosts[(variableName, typeName)] = cost;
     }
 

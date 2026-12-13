@@ -54,7 +54,9 @@ public sealed class ContinuousTask : IAsyncDisposable
             {
                 // we don't know if the handler awaits the cancellation token and therefore we
                 // chain a WaitAsync to sure we cancel on dispose
-                await _handler(_completion.Token).WaitAsync(_completion.Token);
+                await _handler(_completion.Token)
+                    .WaitAsync(_completion.Token)
+                    .ConfigureAwait(false);
 
                 // we yield so that even a sync handler can be executed in the background without
                 // a never ending loop
@@ -68,7 +70,7 @@ public sealed class ContinuousTask : IAsyncDisposable
 
                 if (!_completion.IsCancellationRequested)
                 {
-                    await _backoff.WaitAsync(_completion.Token);
+                    await _backoff.WaitAsync(_completion.Token).ConfigureAwait(false);
                 }
             }
         }
@@ -85,7 +87,7 @@ public sealed class ContinuousTask : IAsyncDisposable
         if (!_completion.IsCancellationRequested)
         {
 #if NET8_0_OR_GREATER
-            await _completion.CancelAsync();
+            await _completion.CancelAsync().ConfigureAwait(false);
 #else
             _completion.Cancel();
 #endif

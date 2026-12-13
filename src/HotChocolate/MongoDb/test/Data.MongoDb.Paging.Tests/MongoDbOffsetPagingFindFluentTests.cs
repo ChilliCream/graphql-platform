@@ -36,7 +36,7 @@ public class MongoDbOffsetPagingFindFluentTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"
+            """
                 foos {
                     items {
                         bar
@@ -47,7 +47,8 @@ public class MongoDbOffsetPagingFindFluentTests
                     }
                     totalCount
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -65,7 +66,8 @@ public class MongoDbOffsetPagingFindFluentTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 foos(take: 2) {
                     items {
                         bar
@@ -75,7 +77,8 @@ public class MongoDbOffsetPagingFindFluentTests
                         hasPreviousPage
                     }
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -93,7 +96,8 @@ public class MongoDbOffsetPagingFindFluentTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 foos(take: 2 skip: 2) {
                     items {
                         bar
@@ -103,7 +107,8 @@ public class MongoDbOffsetPagingFindFluentTests
                         hasPreviousPage
                     }
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -121,7 +126,8 @@ public class MongoDbOffsetPagingFindFluentTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 foos {
                     items {
                         bar
@@ -131,7 +137,8 @@ public class MongoDbOffsetPagingFindFluentTests
                         hasPreviousPage
                     }
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -149,11 +156,13 @@ public class MongoDbOffsetPagingFindFluentTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 foos {
                     totalCount
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert

@@ -59,9 +59,11 @@ public sealed class MessagePipeline
     /// <returns>A task that represents the asynchronous operation.</returns>
     public async Task RunAsync(CancellationToken cancellationToken)
     {
-        await Task.WhenAll(
-            _messageReceiver.ReceiveMessagesAsync(cancellationToken),
-            _messageProcessor.ProcessMessagesAsync(cancellationToken));
+        await Task
+            .WhenAll(
+                _messageReceiver.ReceiveMessagesAsync(cancellationToken),
+                _messageProcessor.ProcessMessagesAsync(cancellationToken))
+            .ConfigureAwait(false);
 
         foreach (var (action, state) in _subscribers)
         {

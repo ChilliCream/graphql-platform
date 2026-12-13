@@ -33,11 +33,13 @@ internal sealed class GraphQLOverWebSocketProtocolHandler(
     {
         try
         {
-            await OnReceiveInternalAsync(session, message, cancellationToken);
+            await OnReceiveInternalAsync(session, message, cancellationToken).ConfigureAwait(false);
         }
         catch
         {
-            await session.Connection.CloseUnexpectedErrorAsync(cancellationToken);
+            await session.Connection
+                .CloseUnexpectedErrorAsync(cancellationToken)
+                .ConfigureAwait(false);
         }
     }
 
@@ -58,7 +60,7 @@ internal sealed class GraphQLOverWebSocketProtocolHandler(
         }
         catch (JsonException)
         {
-            await connection.CloseInvalidMessageAsync(cancellationToken);
+            await connection.CloseInvalidMessageAsync(cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -68,14 +70,18 @@ internal sealed class GraphQLOverWebSocketProtocolHandler(
 
         if (root.ValueKind is not JsonValueKind.Object)
         {
-            await connection.CloseMessageMustBeJsonObjectAsync(cancellationToken);
+            await connection
+                .CloseMessageMustBeJsonObjectAsync(cancellationToken)
+                .ConfigureAwait(false);
             return;
         }
 
         if (!root.TryGetProperty(Utf8MessageProperties.Type, out var type)
             || type.ValueKind is not JsonValueKind.String)
         {
-            await connection.CloseMessageTypeIsMandatoryAsync(cancellationToken);
+            await connection
+                .CloseMessageTypeIsMandatoryAsync(cancellationToken)
+                .ConfigureAwait(false);
             return;
         }
 
@@ -87,9 +93,12 @@ internal sealed class GraphQLOverWebSocketProtocolHandler(
                     : PingMessage.Default;
 
             var responsePayload =
-                await interceptor.OnPingAsync(session, operationMessageObj, cancellationToken);
+                await interceptor
+                    .OnPingAsync(session, operationMessageObj, cancellationToken)
+                    .ConfigureAwait(false);
 
-            await SendPongMessageAsync(session, responsePayload, cancellationToken);
+            await SendPongMessageAsync(session, responsePayload, cancellationToken)
+                .ConfigureAwait(false);
             return;
         }
 
@@ -100,7 +109,9 @@ internal sealed class GraphQLOverWebSocketProtocolHandler(
                     ? new PongMessage(payload)
                     : PongMessage.Default;
 
-            await interceptor.OnPongAsync(session, operationMessageObj, cancellationToken);
+            await interceptor
+                .OnPongAsync(session, operationMessageObj, cancellationToken)
+                .ConfigureAwait(false);
             return;
         }
 
@@ -108,7 +119,9 @@ internal sealed class GraphQLOverWebSocketProtocolHandler(
         {
             if (connected)
             {
-                await connection.CloseToManyInitializationsAsync(cancellationToken);
+                await connection
+                    .CloseToManyInitializationsAsync(cancellationToken)
+                    .ConfigureAwait(false);
                 return;
             }
 
@@ -122,31 +135,31 @@ internal sealed class GraphQLOverWebSocketProtocolHandler(
                     : ConnectionInitMessage.Default;
 
             var connectionStatus =
-                await interceptor.OnConnectAsync(
-                    session,
-                    operationMessageObj,
-                    cancellationToken);
+                await interceptor
+                    .OnConnectAsync(session, operationMessageObj, cancellationToken)
+                    .ConfigureAwait(false);
 
             if (connectionStatus.Accepted)
             {
                 ((WebSocketConnection)connection).IsConnected = true;
                 diagnosticEvents.WebSocketConnectionInitialized(session, operationMessageObj);
                 await SendConnectionAcceptMessage(
-                    session,
-                    connectionStatus.Extensions,
-                    cancellationToken);
+                        session,
+                        connectionStatus.Extensions,
+                        cancellationToken)
+                    .ConfigureAwait(false);
             }
             else if (connectionStatus.IsUnauthorized)
             {
-                await connection.CloseUnauthorizedAsync(
-                    connectionStatus.Message,
-                    cancellationToken);
+                await connection
+                    .CloseUnauthorizedAsync(connectionStatus.Message, cancellationToken)
+                    .ConfigureAwait(false);
             }
             else
             {
-                await connection.CloseConnectionRefusedAsync(
-                    connectionStatus.Message,
-                    cancellationToken);
+                await connection
+                    .CloseConnectionRefusedAsync(connectionStatus.Message, cancellationToken)
+                    .ConfigureAwait(false);
             }
 
             return;
@@ -156,7 +169,7 @@ internal sealed class GraphQLOverWebSocketProtocolHandler(
         // then we will close the connection with an unauthorized error.
         if (!connected)
         {
-            await connection.CloseUnauthorizedAsync(cancellationToken);
+            await connection.CloseUnauthorizedAsync(cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -171,7 +184,9 @@ internal sealed class GraphQLOverWebSocketProtocolHandler(
             {
                 if (!TryParseSubscribeMessage(root, out var subscribeId, out requests))
                 {
-                    await connection.CloseInvalidSubscribeMessageAsync(cancellationToken);
+                    await connection
+                        .CloseInvalidSubscribeMessageAsync(cancellationToken)
+                        .ConfigureAwait(false);
                     return;
                 }
 
@@ -214,7 +229,9 @@ internal sealed class GraphQLOverWebSocketProtocolHandler(
                 }
                 else
                 {
-                    await connection.CloseSubscriptionIdNotUniqueAsync(cancellationToken);
+                    await connection
+                        .CloseSubscriptionIdNotUniqueAsync(cancellationToken)
+                        .ConfigureAwait(false);
                 }
             }
             catch (GraphQLRequestException ex)
@@ -223,15 +240,18 @@ internal sealed class GraphQLOverWebSocketProtocolHandler(
                     || idProp.ValueKind is not JsonValueKind.String
                     || string.IsNullOrEmpty(idProp.GetString()))
                 {
-                    await connection.CloseInvalidSubscribeMessageAsync(cancellationToken);
+                    await connection
+                        .CloseInvalidSubscribeMessageAsync(cancellationToken)
+                        .ConfigureAwait(false);
                     return;
                 }
 
                 await SendErrorMessageAsync(
-                    session,
-                    idProp.GetString()!,
-                    ex.Errors,
-                    cancellationToken);
+                        session,
+                        idProp.GetString()!,
+                        ex.Errors,
+                        cancellationToken)
+                    .ConfigureAwait(false);
             }
             catch (SyntaxException ex)
             {
@@ -239,17 +259,20 @@ internal sealed class GraphQLOverWebSocketProtocolHandler(
                     || idProp.ValueKind is not JsonValueKind.String
                     || string.IsNullOrEmpty(idProp.GetString()))
                 {
-                    await connection.CloseInvalidSubscribeMessageAsync(cancellationToken);
+                    await connection
+                        .CloseInvalidSubscribeMessageAsync(cancellationToken)
+                        .ConfigureAwait(false);
                     return;
                 }
 
                 var syntaxError = new Error { Message = ex.Message, Locations = [new Location(ex.Line, ex.Column)] };
 
                 await SendErrorMessageAsync(
-                    session,
-                    idProp.GetString()!,
-                    [syntaxError],
-                    cancellationToken);
+                        session,
+                        idProp.GetString()!,
+                        [syntaxError],
+                        cancellationToken)
+                    .ConfigureAwait(false);
             }
             finally
             {
@@ -275,7 +298,7 @@ internal sealed class GraphQLOverWebSocketProtocolHandler(
             return;
         }
 
-        await connection.CloseInvalidMessageTypeAsync(cancellationToken);
+        await connection.CloseInvalidMessageTypeAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public ValueTask SendKeepAliveMessageAsync(
@@ -299,7 +322,9 @@ internal sealed class GraphQLOverWebSocketProtocolHandler(
         jsonWriter.WritePropertyName(Payload);
         formatter.Format(result, jsonWriter);
         jsonWriter.WriteEndObject();
-        await session.Connection.SendAsync(arrayWriter.WrittenMemory, cancellationToken);
+        await session.Connection
+            .SendAsync(arrayWriter.WrittenMemory, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     public async ValueTask SendErrorMessageAsync(
@@ -318,7 +343,9 @@ internal sealed class GraphQLOverWebSocketProtocolHandler(
         jsonWriter.WritePropertyName(Payload);
         formatter.Format(errors, jsonWriter);
         jsonWriter.WriteEndObject();
-        await session.Connection.SendAsync(arrayWriter.WrittenMemory, cancellationToken);
+        await session.Connection
+            .SendAsync(arrayWriter.WrittenMemory, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     public async ValueTask SendCompleteMessageAsync(
@@ -328,7 +355,9 @@ internal sealed class GraphQLOverWebSocketProtocolHandler(
     {
         using var writer = new PooledArrayWriter();
         SerializeMessage(writer, formatter, Utf8Messages.Complete, id: operationSessionId);
-        await session.Connection.SendAsync(writer.WrittenMemory, cancellationToken);
+        await session.Connection
+            .SendAsync(writer.WrittenMemory, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     public async ValueTask SendPingMessageAsync(
@@ -338,13 +367,17 @@ internal sealed class GraphQLOverWebSocketProtocolHandler(
     {
         if (payload is null)
         {
-            await session.Connection.SendAsync(Utf8MessageBodies.DefaultPing, cancellationToken);
+            await session.Connection
+                .SendAsync(Utf8MessageBodies.DefaultPing, cancellationToken)
+                .ConfigureAwait(false);
         }
         else
         {
             using var writer = new PooledArrayWriter();
             SerializeMessage(writer, formatter, Utf8Messages.Ping, payload);
-            await session.Connection.SendAsync(writer.WrittenMemory, cancellationToken);
+            await session.Connection
+                .SendAsync(writer.WrittenMemory, cancellationToken)
+                .ConfigureAwait(false);
         }
     }
 
@@ -355,13 +388,17 @@ internal sealed class GraphQLOverWebSocketProtocolHandler(
     {
         if (payload is null)
         {
-            await session.Connection.SendAsync(Utf8MessageBodies.DefaultPong, cancellationToken);
+            await session.Connection
+                .SendAsync(Utf8MessageBodies.DefaultPong, cancellationToken)
+                .ConfigureAwait(false);
         }
         else
         {
             using var writer = new PooledArrayWriter();
             SerializeMessage(writer, formatter, Utf8Messages.Pong, payload);
-            await session.Connection.SendAsync(writer.WrittenMemory, cancellationToken);
+            await session.Connection
+                .SendAsync(writer.WrittenMemory, cancellationToken)
+                .ConfigureAwait(false);
         }
     }
 
@@ -372,7 +409,9 @@ internal sealed class GraphQLOverWebSocketProtocolHandler(
     {
         using var writer = new PooledArrayWriter();
         SerializeMessage(writer, formatter, Utf8Messages.ConnectionAccept, payload);
-        await session.Connection.SendAsync(writer.WrittenMemory, cancellationToken);
+        await session.Connection
+            .SendAsync(writer.WrittenMemory, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     public ValueTask OnConnectionInitTimeoutAsync(

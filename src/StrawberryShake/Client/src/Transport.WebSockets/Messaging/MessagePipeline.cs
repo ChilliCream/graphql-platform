@@ -74,7 +74,7 @@ internal sealed class MessagePipeline : IAsyncDisposable
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
-        await Stop();
+        await Stop().ConfigureAwait(false);
         _cts.Dispose();
     }
 

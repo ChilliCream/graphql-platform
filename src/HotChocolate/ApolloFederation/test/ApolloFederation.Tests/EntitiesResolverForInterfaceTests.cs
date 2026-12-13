@@ -40,7 +40,7 @@ public class EntitiesResolverForInterfaceTests
             await EntitiesResolver.ResolveAsync(schema, representations, context);
 
         // assert
-        var obj = Assert.IsAssignableFrom<IForeignType>(result[0]);
+        var obj = Assert.IsType<IForeignType>(result[0], exactMatch: false);
         Assert.Equal("1", obj.Id);
         Assert.Equal("someExternalField", obj.SomeExternalField);
         Assert.Equal("InternalValue", obj.InternalField);
@@ -75,7 +75,7 @@ public class EntitiesResolverForInterfaceTests
         // assert
         var result =
             await EntitiesResolver.ResolveAsync(schema, representations, context);
-        var obj = Assert.IsAssignableFrom<IMixedFieldTypes>(result[0]);
+        var obj = Assert.IsType<IMixedFieldTypes>(result[0], exactMatch: false);
         Assert.Equal("1", obj.Id);
         Assert.Equal(25, obj.IntField);
         Assert.Equal("InternalValue", obj.InternalField);
@@ -106,7 +106,7 @@ public class EntitiesResolverForInterfaceTests
 
         // assert
         var result = await EntitiesResolver.ResolveAsync(schema, representations, context);
-        var obj = Assert.IsAssignableFrom<ITypeWithReferenceResolver>(result[0]);
+        var obj = Assert.IsType<ITypeWithReferenceResolver>(result[0], exactMatch: false);
         Assert.Equal("1", obj.Id);
         Assert.Equal("SomeField", obj.SomeField);
     }
@@ -238,7 +238,7 @@ public class EntitiesResolverForInterfaceTests
         var result = await EntitiesResolver.ResolveAsync(schema, representations, context);
 
         var single = Assert.Single(result);
-        var obj = Assert.IsAssignableFrom<IFederatedTypeWithRequiredDetail>(single);
+        var obj = Assert.IsType<IFederatedTypeWithRequiredDetail>(single, exactMatch: false);
 
         Assert.Equal("testId", obj.Id);
         Assert.Equal("testId", obj.Detail.Id);
@@ -278,7 +278,7 @@ public class EntitiesResolverForInterfaceTests
         var result = await EntitiesResolver.ResolveAsync(schema, representations, context);
 
         var single = Assert.Single(result);
-        var obj = Assert.IsAssignableFrom<IFederatedTypeWithOptionalDetail>(single);
+        var obj = Assert.IsType<IFederatedTypeWithOptionalDetail>(single, exactMatch: false);
 
         Assert.Equal("testId", obj.Id);
         Assert.Equal("testId", obj.Detail!.Id);

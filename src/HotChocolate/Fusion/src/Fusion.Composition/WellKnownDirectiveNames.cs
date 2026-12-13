@@ -5,6 +5,7 @@ namespace HotChocolate.Fusion;
 internal static class WellKnownDirectiveNames
 {
     public const string Authenticated = DirectiveNames.Authenticated.Name;
+    public const string Batch = "batch";
     public const string CacheControl = DirectiveNames.CacheControl.Name;
     public const string Context = DirectiveNames.Context.Name;
     public const string Cost = DirectiveNames.Cost.Name;
@@ -29,6 +30,8 @@ internal static class WellKnownDirectiveNames
     public const string FusionEventStream = "fusion__eventStream";
     public const string FusionType = "fusion__type";
     public const string FusionUnionMember = "fusion__unionMember";
+    public const string Http = "http";
+    public const string HttpSource = "httpSource";
     public const string Implement = DirectiveNames.Implement.Name;
     public const string Inaccessible = DirectiveNames.Inaccessible.Name;
     public const string InterfaceObject = DirectiveNames.InterfaceObject.Name;
@@ -37,6 +40,7 @@ internal static class WellKnownDirectiveNames
     public const string Key = DirectiveNames.Key.Name;
     public const string ListSize = DirectiveNames.ListSize.Name;
     public const string Lookup = DirectiveNames.Lookup.Name;
+    public const string Map = "map";
     public const string McpToolAnnotations = "mcpToolAnnotations";
     public const string OneOf = DirectiveNames.OneOf.Name;
     public const string OptInFeatureStability = DirectiveNames.OptInFeatureStability.Name;

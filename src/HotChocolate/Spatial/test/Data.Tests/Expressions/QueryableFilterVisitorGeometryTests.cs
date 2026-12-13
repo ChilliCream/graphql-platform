@@ -16,16 +16,18 @@ public static class QueryableFilterVisitorGeometryTests
         {
             // arrange
             var value = Utf8GraphQLParser.Syntax.ParseValueLiteral(
-                @"{
-                        bar: {
-                            contains: {
-                                geometry: {
-                                    type: Point
-                                    coordinates: [20, 20]
-                                }
+                """
+                {
+                    bar: {
+                        contains: {
+                            geometry: {
+                                type: Point
+                                coordinates: [20, 20]
                             }
                         }
-                    }");
+                    }
+                }
+                """);
             var tester = CreateProviderTester(new FilterInputType<Foo>());
 
             // act
@@ -60,17 +62,19 @@ public static class QueryableFilterVisitorGeometryTests
         {
             // arrange
             var value = Utf8GraphQLParser.Syntax.ParseValueLiteral(
-                @"{
-                        bar: {
-                            contains: {
-                                geometry: {
-                                    type: Point
-                                    coordinates: [3, 3]
-                                }
-                                buffer: 2
+                """
+                {
+                    bar: {
+                        contains: {
+                            geometry: {
+                                type: Point
+                                coordinates: [3, 3]
                             }
+                            buffer: 2
                         }
-                    }");
+                    }
+                }
+                """);
 
             var tester = CreateProviderTester(new FilterInputType<Foo>());
 
@@ -117,17 +121,19 @@ public static class QueryableFilterVisitorGeometryTests
         {
             // arrange
             var value = Utf8GraphQLParser.Syntax.ParseValueLiteral(
-                @"{
-                        bar: {
-                            distance: {
-                                geometry: {
-                                    type: Point
-                                    coordinates: [1, 1]
-                                }
-                                eq: 1
+                """
+                {
+                    bar: {
+                        distance: {
+                            geometry: {
+                                type: Point
+                                coordinates: [1, 1]
                             }
+                            eq: 1
                         }
-                    }");
+                    }
+                }
+                """);
             var tester = CreateProviderTester(new FilterInputType<Foo>());
 
             // act
@@ -162,17 +168,19 @@ public static class QueryableFilterVisitorGeometryTests
         {
             // arrange
             var value = Utf8GraphQLParser.Syntax.ParseValueLiteral(
-                @"{
-                        bar: {
-                            distance: {
-                                geometry: {
-                                    type: LineString
-                                    coordinates: [[0, 1], [1, 1], [2, 1]]
-                                }
-                                eq: 1
+                """
+                {
+                    bar: {
+                        distance: {
+                            geometry: {
+                                type: LineString
+                                coordinates: [[0, 1], [1, 1], [2, 1]]
                             }
+                            eq: 1
                         }
-                    }");
+                    }
+                }
+                """);
             var tester = CreateProviderTester(new FilterInputType<Foo>());
 
             // act
@@ -231,16 +239,18 @@ public static class QueryableFilterVisitorGeometryTests
         public void Point_in_Poly()
         {
             var value = Utf8GraphQLParser.Syntax.ParseValueLiteral(
-                @"{
-                        bar: {
-                            intersects: {
-                                geometry: {
-                                    type: Point
-                                    coordinates: [1, 1]
-                                }
+                """
+                {
+                    bar: {
+                        intersects: {
+                            geometry: {
+                                type: Point
+                                coordinates: [1, 1]
                             }
                         }
-                    }");
+                    }
+                }
+                """);
             var tester = CreateProviderTester(new FilterInputType<Foo>());
 
             // act
@@ -276,16 +286,18 @@ public static class QueryableFilterVisitorGeometryTests
         public void Line_in_Poly()
         {
             var value = Utf8GraphQLParser.Syntax.ParseValueLiteral(
-                @"{
-                        bar: {
-                            intersects: {
-                                geometry: {
-                                    type: LineString
-                                    coordinates: [[1, 1], [3, 1]]
-                                }
+                """
+                {
+                    bar: {
+                        intersects: {
+                            geometry: {
+                                type: LineString
+                                coordinates: [[1, 1], [3, 1]]
                             }
                         }
-                    }");
+                    }
+                }
+                """);
             var tester = CreateProviderTester(new FilterInputType<Foo>());
 
             // act
@@ -321,16 +333,18 @@ public static class QueryableFilterVisitorGeometryTests
         public void Poly_in_Poly()
         {
             var value = Utf8GraphQLParser.Syntax.ParseValueLiteral(
-                @"{
-                        bar: {
-                            intersects: {
-                                geometry: {
-                                    type: Polygon
-                                    coordinates: [[[1, 1], [3, 1], [2, 0], [1, 1]]]
-                                }
+                """
+                {
+                    bar: {
+                        intersects: {
+                            geometry: {
+                                type: Polygon
+                                coordinates: [[[1, 1], [3, 1], [2, 0], [1, 1]]]
                             }
                         }
-                    }");
+                    }
+                }
+                """);
             var tester = CreateProviderTester(new FilterInputType<Foo>());
 
             // act
@@ -369,16 +383,18 @@ public static class QueryableFilterVisitorGeometryTests
         public void Line_and_Line()
         {
             var value = Utf8GraphQLParser.Syntax.ParseValueLiteral(
-                @"{
-                        bar: {
-                            overlaps: {
-                                geometry: {
-                                    type: LineString
-                                    coordinates: [[0, 0], [1, 2], [3, 1]]
-                                }
+                """
+                {
+                    bar: {
+                        overlaps: {
+                            geometry: {
+                                type: LineString
+                                coordinates: [[0, 0], [1, 2], [3, 1]]
                             }
                         }
-                    }");
+                    }
+                }
+                """);
             var tester = CreateProviderTester(new FilterInputType<Foo>());
 
             // act
@@ -412,16 +428,18 @@ public static class QueryableFilterVisitorGeometryTests
         public void Poly_and_Poly()
         {
             var value = Utf8GraphQLParser.Syntax.ParseValueLiteral(
-                @"{
-                        bar: {
-                            overlaps: {
-                                geometry: {
-                                    type: Polygon
-                                    coordinates: [[[1, 1], [3, 1], [2, 0], [1, 1]]]
-                                }
+                """
+                {
+                    bar: {
+                        overlaps: {
+                            geometry: {
+                                type: Polygon
+                                coordinates: [[[1, 1], [3, 1], [2, 0], [1, 1]]]
                             }
                         }
-                    }");
+                    }
+                }
+                """);
             var tester = CreateProviderTester(new FilterInputType<Foo>());
 
             // act
@@ -461,16 +479,18 @@ public static class QueryableFilterVisitorGeometryTests
         {
             // arrange
             var value = Utf8GraphQLParser.Syntax.ParseValueLiteral(
-                @"{
-                        bar: {
-                            within: {
-                                geometry: {
-                                    type: LineString
-                                    coordinates: [[10, 20], [20, 20], [30, 20]]
-                                }
+                """
+                {
+                    bar: {
+                        within: {
+                            geometry: {
+                                type: LineString
+                                coordinates: [[10, 20], [20, 20], [30, 20]]
                             }
                         }
-                    }");
+                    }
+                }
+                """);
             var tester = CreateProviderTester(new FilterInputType<Foo>());
 
             // act
@@ -495,17 +515,19 @@ public static class QueryableFilterVisitorGeometryTests
         {
             // arrange
             var value = Utf8GraphQLParser.Syntax.ParseValueLiteral(
-                @"{
-                        bar: {
-                            within: {
-                                geometry: {
-                                    type: Point
-                                    coordinates: [3, 3]
-                                }
-                                buffer: 5
+                """
+                {
+                    bar: {
+                        within: {
+                            geometry: {
+                                type: Point
+                                coordinates: [3, 3]
                             }
+                            buffer: 5
                         }
-                    }");
+                    }
+                }
+                """);
 
             var tester = CreateProviderTester(new FilterInputType<Foo>());
 

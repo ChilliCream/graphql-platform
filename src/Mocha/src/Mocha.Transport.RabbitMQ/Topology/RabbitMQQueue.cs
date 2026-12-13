@@ -121,12 +121,14 @@ public sealed class RabbitMQQueue : TopologyResource<RabbitMQQueueConfiguration>
             arguments = arguments.Remove("x-delivery-limit");
         }
 
-        await channel.QueueDeclareAsync(
-            CachedName.Value,
-            Durable,
-            Exclusive,
-            AutoDelete,
-            arguments,
-            cancellationToken: cancellationToken);
+        await channel
+            .QueueDeclareAsync(
+                CachedName.Value,
+                Durable,
+                Exclusive,
+                AutoDelete,
+                arguments,
+                cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
     }
 }

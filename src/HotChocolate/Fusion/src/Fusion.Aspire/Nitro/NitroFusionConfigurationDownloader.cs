@@ -96,7 +96,8 @@ internal sealed class NitroFusionConfigurationDownloader
         for (var attempt = 1; attempt <= attempts; attempt++)
         {
             var (status, statusCode, message) =
-                await SendAsync(requestUri, connection, destination, cancellationToken);
+                await SendAsync(requestUri, connection, destination, cancellationToken)
+                    .ConfigureAwait(false);
 
             result = new NitroDownloadResult(status, statusCode, attempt, message);
 
@@ -117,7 +118,9 @@ internal sealed class NitroFusionConfigurationDownloader
 
             if (attempt < attempts)
             {
-                await Task.Delay(_retryPolicy.Delay, _timeProvider, cancellationToken);
+                await Task
+                    .Delay(_retryPolicy.Delay, _timeProvider, cancellationToken)
+                    .ConfigureAwait(false);
             }
         }
 
@@ -135,10 +138,9 @@ internal sealed class NitroFusionConfigurationDownloader
 
         try
         {
-            using var response = await _httpClient.SendAsync(
-                request,
-                HttpCompletionOption.ResponseHeadersRead,
-                cancellationToken);
+            using var response = await _httpClient
+                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+                .ConfigureAwait(false);
 
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
             {
@@ -174,8 +176,10 @@ internal sealed class NitroFusionConfigurationDownloader
 
             Truncate(destination);
 
-            await response.Content.CopyToAsync(destination, cancellationToken);
-            await destination.FlushAsync(cancellationToken);
+            await response.Content
+                .CopyToAsync(destination, cancellationToken)
+                .ConfigureAwait(false);
+            await destination.FlushAsync(cancellationToken).ConfigureAwait(false);
 
             return new AttemptResult(
                 NitroDownloadStatus.Success,

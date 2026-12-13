@@ -108,12 +108,14 @@ public class InputObjectTypeAttributeTests
             .MakeExecutable()
             .ExecuteAsync(
                 OperationRequestBuilder.New()
-                    .SetDocument(@"
-                            query($q: InputWithDefaultsInput) {
-                                foo(a: $q) {
-                                    foo bar baz qux quux
-                                }
-                            }")
+                    .SetDocument(
+                        """
+                        query($q: InputWithDefaultsInput) {
+                            foo(a: $q) {
+                                foo bar baz qux quux
+                            }
+                        }
+                        """)
                     .SetVariableValues(new Dictionary<string, object?> { { "q", new Dictionary<string, object>() } })
                     .Build(),
                 TestContext.Current.CancellationToken)

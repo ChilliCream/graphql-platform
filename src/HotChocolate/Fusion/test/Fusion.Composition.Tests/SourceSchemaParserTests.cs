@@ -18,8 +18,8 @@ public sealed class SourceSchemaParserTests
 
         // assert
         Assert.True(result.IsFailure);
-        Assert.Single(result.Errors);
-        Assert.Equal("Source schema parsing failed.", result.Errors[0].Message);
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("Source schema parsing failed.", error.Message);
         var entry = Assert.Single(log);
         Assert.Equal(
             "Invalid GraphQL in source schema. Exception message: Expected a `Name`-token, "

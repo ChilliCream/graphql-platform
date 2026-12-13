@@ -41,7 +41,7 @@ internal sealed class DataTypeInterceptor : TypeInterceptor
 
         if (!_objectFieldIgnores.TryGetValue(runtimeType, out var ignoredFields))
         {
-            ignoredFields = new HashSet<string>(StringComparer.Ordinal);
+            ignoredFields = [with(StringComparer.Ordinal)];
             _objectFieldIgnores.Add(runtimeType, ignoredFields);
         }
 

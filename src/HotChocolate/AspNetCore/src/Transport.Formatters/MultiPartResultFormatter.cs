@@ -177,7 +177,8 @@ public sealed class MultiPartResultFormatter : IExecutionResultFormatter
         CancellationToken ct)
     {
         // first, we create the iterator.
-        await using var enumerator = responseStream.ReadResultsAsync().GetAsyncEnumerator(ct);
+        var enumerator = responseStream.ReadResultsAsync().GetAsyncEnumerator(ct);
+        await using var enumeratorDisposal = enumerator.ConfigureAwait(false);
         OperationResultFormatterContext? formatContext = null;
         var first = true;
 

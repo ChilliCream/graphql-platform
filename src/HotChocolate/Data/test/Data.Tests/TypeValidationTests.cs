@@ -19,9 +19,8 @@ public class TypeValidationTests
 
         var exception = Assert.Throws<SchemaException>(Action);
 
-        Assert.Collection(
-            exception.Errors,
-            error => Assert.Equal("HC0050", error.Code));
+        var error = Assert.Single(exception.Errors);
+        Assert.Equal("HC0050", error.Code);
 
         exception.MatchSnapshot();
     }
@@ -39,9 +38,8 @@ public class TypeValidationTests
 
         var exception = Assert.Throws<SchemaException>(Action);
 
-        Assert.Collection(
-            exception.Errors,
-            error => Assert.Equal("HC0050", error.Code));
+        var error = Assert.Single(exception.Errors);
+        Assert.Equal("HC0050", error.Code);
 
         exception.Message.MatchSnapshot();
     }
@@ -59,9 +57,8 @@ public class TypeValidationTests
 
         var exception = Assert.Throws<SchemaException>(Action);
 
-        Assert.Collection(
-            exception.Errors,
-            error => Assert.Equal("HC0050", error.Code));
+        var error = Assert.Single(exception.Errors);
+        Assert.Equal("HC0050", error.Code);
 
         exception.Message.MatchSnapshot();
     }

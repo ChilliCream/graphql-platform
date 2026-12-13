@@ -255,7 +255,7 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
         TState? state;
         if (context.TryGetSagaId(@event, out var correlationId))
         {
-            state = await LoadStateAsync(correlationId, context, ct);
+            state = await LoadStateAsync(correlationId, context, ct).ConfigureAwait(false);
             if (state is null)
             {
                 return HandleMissingInstance(@event, correlationId);
@@ -279,7 +279,7 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
 
             _logger!.CreatedSagaState(Name, state.Id);
 
-            await OnEnterStateAsync(state, _initialState, context);
+            await OnEnterStateAsync(state, _initialState, context).ConfigureAwait(false);
 
             // Schedule timeout if configured
             if (Configuration.Timeout is { } timeout)
@@ -290,7 +290,9 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
 
                 var scheduledTime = timeProvider.GetUtcNow().Add(timeout);
 
-                var result = await bus.ScheduleSendAsync(new SagaTimedOutEvent(state.Id), scheduledTime, ct);
+                var result = await bus
+                    .ScheduleSendAsync(new SagaTimedOutEvent(state.Id), scheduledTime, ct)
+                    .ConfigureAwait(false);
 
                 if (result.Token is not null)
                 {
@@ -299,11 +301,11 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
             }
         }
 
-        await OnHandleTransitionAsync(state, @event, context);
+        await OnHandleTransitionAsync(state, @event, context).ConfigureAwait(false);
 
         if (_states.TryGetValue(state.State, out var nextState))
         {
-            await OnEnterStateAsync(state, nextState, context);
+            await OnEnterStateAsync(state, nextState, context).ConfigureAwait(false);
 
             if (nextState.IsFinal)
             {
@@ -314,7 +316,7 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
 
         using var __ = OpenTelemetry.Source.StartActivity($"{Name} persist");
 
-        await context.GetSagaFeature().Store.SaveAsync(this, state, ct);
+        await context.GetSagaFeature().Store.SaveAsync(this, state, ct).ConfigureAwait(false);
 
         return true;
     }
@@ -469,7 +471,10 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
             {
                 try
                 {
-                    await context.GetBus().CancelScheduledMessageAsync(timeoutToken, ct);
+                    await context
+                        .GetBus()
+                        .CancelScheduledMessageAsync(timeoutToken, ct)
+                        .ConfigureAwait(false);
                 }
                 catch (Exception ex)
                 {
@@ -500,7 +505,8 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
                 context.GetSagaFeature().PendingDispatches.Add((bus, ct) => bus.ReplyAsync(response, options, ct));
             }
 
-            await context.GetSagaFeature().Store.DeleteAsync(this, state.Id, ct);
+            var store = context.GetSagaFeature().Store;
+            await store.DeleteAsync(this, state.Id, ct).ConfigureAwait(false);
 
             // TODO this needs to be done differently
             // var cleanup = context.Services.GetRequiredService<ISagaCleanup>();
@@ -541,7 +547,8 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
         IConsumeContext context,
         CancellationToken ct)
     {
-        return await context.GetSagaFeature().Store.LoadAsync<TState>(this, correlationId, ct);
+        var store = context.GetSagaFeature().Store;
+        return await store.LoadAsync<TState>(this, correlationId, ct).ConfigureAwait(false);
     }
 
     private bool HandleMissingInstance(object @event, Guid correlationId)

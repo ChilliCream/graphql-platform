@@ -192,8 +192,7 @@ public class ReceivesTests
 
         // assert
         Assert.True(received);
-        Assert.Single(recorder.Messages);
-        var message = Assert.IsType<OrderCreated>(recorder.Messages.First());
+        var message = Assert.IsType<OrderCreated>(Assert.Single(recorder.Messages));
         Assert.Equal("123", message.OrderId);
     }
 

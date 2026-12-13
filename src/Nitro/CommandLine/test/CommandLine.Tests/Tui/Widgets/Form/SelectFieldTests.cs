@@ -164,10 +164,10 @@ public sealed class SelectFieldTests
             .Split('\n')
             .Where(line => line.Contains("(o)") || line.Contains("( )"))
             .ToArray();
-        Assert.Single(interiorLines);
-        Assert.Contains("Open", interiorLines[0]);
-        Assert.Contains("Closed", interiorLines[0]);
-        Assert.Contains("Blocked", interiorLines[0]);
+        var interiorLine = Assert.Single(interiorLines);
+        Assert.Contains("Open", interiorLine);
+        Assert.Contains("Closed", interiorLine);
+        Assert.Contains("Blocked", interiorLine);
     }
 
     [Fact]
