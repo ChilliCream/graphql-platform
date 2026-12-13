@@ -16,13 +16,14 @@ internal sealed class MappingPlaceValidator(
     SchemaCoordinate coordinate,
     Action<LogEntry> write)
 {
-    private static readonly HashSet<string> s_functions = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> s_functions =
+    [
+        with(StringComparer.Ordinal),
         "first", "last", "slice", "size", "entries", "get", "jsonStringify", "jsonParse",
         "joinNotNull", "filter", "find", "match", "eq", "ne", "gt", "gte", "lt", "lte", "in",
         "contains", "or", "and", "not", "add", "sub", "mul", "div", "mod", "parseInt",
         "toString", "split", "trim", "trimStart", "trimEnd", "keysToCamelCase", "keysToCamelCaseDeep"
-    };
+    ];
 
     public bool UsesExtendedSyntax { get; private set; }
 
