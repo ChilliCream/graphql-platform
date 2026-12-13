@@ -21,7 +21,9 @@ using HotChocolate.Fusion.Configuration.Parsers;
 #endif
 using HotChocolate.Fusion.Diagnostics;
 using HotChocolate.Fusion.Execution.Caching;
+#if !NITRO
 using HotChocolate.Fusion.Execution.Clients;
+#endif
 using HotChocolate.Fusion.Execution.Introspection;
 using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Fusion.Execution.Pipeline;
