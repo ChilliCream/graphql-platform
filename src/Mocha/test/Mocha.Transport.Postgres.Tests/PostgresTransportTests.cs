@@ -55,8 +55,7 @@ public class PostgresTransportTests
         // assert
         Assert.True(found, "TryGetDispatchEndpoint should resolve queue:// URI");
         Assert.NotNull(endpoint);
-        Assert.IsType<PostgresQueue>(endpoint.Destination);
-        Assert.Equal("payment", ((PostgresQueue)endpoint.Destination).Name);
+        Assert.Equal("payment", Assert.IsType<PostgresQueue>(endpoint.Destination).Name);
     }
 
     [Fact]
@@ -78,8 +77,7 @@ public class PostgresTransportTests
         // assert
         Assert.True(found, "TryGetDispatchEndpoint should resolve topic:// URI");
         Assert.NotNull(endpoint);
-        Assert.IsType<PostgresTopic>(endpoint.Destination);
-        Assert.Equal("events", ((PostgresTopic)endpoint.Destination).Name);
+        Assert.Equal("events", Assert.IsType<PostgresTopic>(endpoint.Destination).Name);
     }
 
     [Fact]
@@ -340,8 +338,7 @@ public class PostgresTransportTests
             .FirstOrDefault(e => e.Destination is PostgresQueue && e.Kind == DispatchEndpointKind.Default);
 
         Assert.NotNull(queueEndpoint);
-        Assert.IsType<PostgresQueue>(queueEndpoint.Destination);
-        Assert.Equal("process-payment", ((PostgresQueue)queueEndpoint.Destination).Name);
+        Assert.Equal("process-payment", Assert.IsType<PostgresQueue>(queueEndpoint.Destination).Name);
     }
 
     [Fact]
@@ -360,8 +357,7 @@ public class PostgresTransportTests
             .FirstOrDefault(e => e.Destination is PostgresTopic);
 
         Assert.NotNull(topicEndpoint);
-        Assert.IsType<PostgresTopic>(topicEndpoint.Destination);
-        Assert.Equal("order-created", ((PostgresTopic)topicEndpoint.Destination).Name);
+        Assert.Equal("order-created", Assert.IsType<PostgresTopic>(topicEndpoint.Destination).Name);
     }
 
     [Fact]

@@ -29,18 +29,18 @@ public abstract class HttpPostMiddlewareBase : MiddlewareBase
             && context.ParseContentType() is RequestContentType.Json)
         {
             var ct = context.RequestAborted;
-            var session = await Executor.GetOrCreateSessionAsync(ct);
+            var session = await Executor.GetOrCreateSessionAsync(ct).ConfigureAwait(false);
 
             using (session.DiagnosticEvents.ExecuteHttpRequest(context, HttpRequestKind.HttpPost))
             {
-                await HandleRequestAsync(context, session, ct);
+                await HandleRequestAsync(context, session, ct).ConfigureAwait(false);
             }
         }
         else
         {
             // if the request is not a post request, we will just invoke the next
             // middleware and do nothing:
-            await NextAsync(context);
+            await NextAsync(context).ConfigureAwait(false);
         }
     }
 
@@ -93,7 +93,7 @@ public abstract class HttpPostMiddlewareBase : MiddlewareBase
         {
             try
             {
-                requests = await ParseRequestsFromBodyAsync(context, session);
+                requests = await ParseRequestsFromBodyAsync(context, session).ConfigureAwait(false);
             }
             catch (GraphQLRequestException ex)
             {
@@ -179,12 +179,14 @@ public abstract class HttpPostMiddlewareBase : MiddlewareBase
                     }
                     else
                     {
-                        result = await session.ExecuteOperationBatchAsync(
-                            context,
-                            requests[0],
-                            requestFlags,
-                            ops,
-                            options);
+                        result = await session
+                            .ExecuteOperationBatchAsync(
+                                context,
+                                requests[0],
+                                requestFlags,
+                                ops,
+                                options)
+                            .ConfigureAwait(false);
                     }
 
                     break;
@@ -197,7 +199,9 @@ public abstract class HttpPostMiddlewareBase : MiddlewareBase
                 // Most GraphQL requests will be of this type where we want to execute
                 // a single GraphQL query or mutation.
                 case 1:
-                    result = await session.ExecuteSingleAsync(context, requests[0], requestFlags, options);
+                    result = await session
+                        .ExecuteSingleAsync(context, requests[0], requestFlags, options)
+                        .ConfigureAwait(false);
 
                     if (!options.EnableQueriesOverPost)
                     {
@@ -215,7 +219,9 @@ public abstract class HttpPostMiddlewareBase : MiddlewareBase
                 default:
                     if (options.Batching.HasFlag(AllowedBatching.RequestBatching))
                     {
-                        result = await session.ExecuteBatchAsync(context, requests, requestFlags, options);
+                        result = await session
+                            .ExecuteBatchAsync(context, requests, requestFlags, options)
+                            .ConfigureAwait(false);
                     }
                     else
                     {
@@ -269,7 +275,9 @@ HANDLE_RESULT:
                 formatScope = session.DiagnosticEvents.FormatHttpResponse(context, operationResult);
             }
 
-            await session.WriteResultAsync(context, result, acceptMediaTypes, statusCode);
+            await session
+                .WriteResultAsync(context, result, acceptMediaTypes, statusCode)
+                .ConfigureAwait(false);
         }
         finally
         {
@@ -280,7 +288,7 @@ HANDLE_RESULT:
             // used them.
             if (result is not null)
             {
-                await result.DisposeAsync();
+                await result.DisposeAsync().ConfigureAwait(false);
             }
         }
     }
@@ -290,9 +298,9 @@ HANDLE_RESULT:
         ExecutorSession session)
     {
         var requests =
-            await session.ParseRequestAsync(
-                context.Request.BodyReader,
-                context.RequestAborted);
+            await session
+                .ParseRequestAsync(context.Request.BodyReader, context.RequestAborted)
+                .ConfigureAwait(false);
 
         foreach (var request in requests)
         {

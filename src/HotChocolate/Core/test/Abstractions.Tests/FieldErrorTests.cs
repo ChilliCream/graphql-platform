@@ -24,8 +24,8 @@ public class FieldErrorTests
 
         // Act & Assert
         var mutationError = new FieldError(error);
-        Assert.Single(mutationError.Errors);
-        Assert.Equal(error, mutationError.Errors[0]);
+        var singleError = Assert.Single(mutationError.Errors);
+        Assert.Equal(error, singleError);
     }
 
     [Fact]

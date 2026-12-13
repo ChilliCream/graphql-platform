@@ -62,7 +62,7 @@ public sealed class ReviewsMagazineType : ObjectType<ReviewMagazineEntity>
 
                 if (magazine.Similar is null)
                 {
-                    return new List<ReviewResult>();
+                    return [];
                 }
 
                 var similarIds = magazine.Similar.Select(s => s.Id).ToList();

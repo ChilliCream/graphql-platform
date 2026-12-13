@@ -98,10 +98,11 @@ public class FieldMustBeDefinedRuleTests()
         Rule.Validate(context, document);
 
         // assert
-        Assert.Collection(context.Errors,
-            t => Assert.Equal(
-                "The field `nickname` does not exist "
-                + "on the type `Pet`.", t.Message));
+        var error = Assert.Single(context.Errors);
+        Assert.Equal(
+            "The field `nickname` does not exist "
+            + "on the type `Pet`.",
+            error.Message);
         context.Errors[0].MatchSnapshot();
     }
 
@@ -159,10 +160,11 @@ public class FieldMustBeDefinedRuleTests()
         Rule.Validate(context, document);
 
         // assert
-        Assert.Collection(context.Errors,
-            t => Assert.Equal(
-                "A union type cannot declare a field directly. "
-                + "Use inline fragments or fragments instead.", t.Message));
+        var error = Assert.Single(context.Errors);
+        Assert.Equal(
+            "A union type cannot declare a field directly. "
+            + "Use inline fragments or fragments instead.",
+            error.Message);
         context.Errors[0].MatchSnapshot();
     }
 
