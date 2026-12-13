@@ -620,10 +620,10 @@ internal static partial class OperationPlanExecutor
             keys.Add(collected[i].Key);
         }
 
-        var parentValues = parentResultStore.CreateVariableValueSets(
+        var parentValues = parentResultStore.CreateIncrementalVariableValues(
             anchor,
-            requestVariables: [],
-            requirementSpan);
+            requirementSpan,
+            incrementalPlan.Operation);
 
         childContext.SetRequirements(parentValues, keys);
     }

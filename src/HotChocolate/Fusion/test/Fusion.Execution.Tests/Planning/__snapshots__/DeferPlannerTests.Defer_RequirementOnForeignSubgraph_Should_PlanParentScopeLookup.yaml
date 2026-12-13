@@ -1,10 +1,11 @@
-id: ee2d2ed08ff9bdbb12c0877d68c11fafd78c6020148f56bd992678807f30f6cf
+id: bbd157f2c7a78d2e0d5284cae3d3b9b46b4f56751b2ad75b67c2ca2df4420077
 operation:
   - document: |
       {
         product(id: "1") {
           name
           id @fusion__requirement
+          productSku @fusion__requirement
         }
       }
     kind: Query
@@ -58,6 +59,8 @@ nodes:
         path: $.product
         selectionMap: >-
           id
+    dependencies:
+      - id: 1
 deliveryGroups:
   - id: 0
     path: $.product
