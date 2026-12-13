@@ -171,12 +171,14 @@ public class GeoJsonMultiPointInputTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
-                    test(arg: {
-                        type: MultiPoint,
-                        coordinates:[[10, 40], [40, 30], [20, 20], [30, 10]]
-                    })
-                }",
+            """
+            {
+                test(arg: {
+                    type: MultiPoint,
+                    coordinates:[[10, 40], [40, 30], [20, 20], [30, 10]]
+                })
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert

@@ -129,7 +129,7 @@ public class PropertyNameLengthPrefilterBenchmark
     public void Setup()
     {
         _arena = new MemoryArena();
-        _workloads = new Dictionary<PropertyNameShape, Workload>();
+        _workloads = [];
 
         foreach (var shape in new[]
         {

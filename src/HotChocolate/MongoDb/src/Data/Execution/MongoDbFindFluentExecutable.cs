@@ -48,7 +48,7 @@ public class MongoDbFindFluentExecutable<T>(IFindFluent<T, T> findFluent) : Mong
 
     public override async ValueTask<int> CountAsync(
         CancellationToken cancellationToken) =>
-        (int)await findFluent.CountDocumentsAsync(cancellationToken);
+        (int)await findFluent.CountDocumentsAsync(cancellationToken).ConfigureAwait(false);
 
     /// <inheritdoc />
     public override string Print() => BuildPipeline().ToString() ?? "";

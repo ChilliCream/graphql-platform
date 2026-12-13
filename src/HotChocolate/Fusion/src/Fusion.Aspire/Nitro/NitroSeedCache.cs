@@ -80,7 +80,8 @@ internal sealed class NitroSeedCache
             return null;
         }
 
-        var metadata = await TryReadMetadataAsync(GetMetadataPath(key), cancellationToken);
+        var metadata = await TryReadMetadataAsync(GetMetadataPath(key), cancellationToken)
+            .ConfigureAwait(false);
 
         if (metadata is null)
         {
@@ -106,13 +107,14 @@ internal sealed class NitroSeedCache
             return null;
         }
 
-        if (!await IsFusionArchiveAsync(archivePath, cancellationToken))
+        if (!await IsFusionArchiveAsync(archivePath, cancellationToken).ConfigureAwait(false))
         {
             Discard(key, logger, "it is not a valid fusion archive");
             return null;
         }
 
-        var contentMarker = await TryCreateContentMarkerAsync(archivePath, cancellationToken);
+        var contentMarker = await TryCreateContentMarkerAsync(archivePath, cancellationToken)
+            .ConfigureAwait(false);
 
         if (contentMarker is null
             || !string.Equals(metadata.ContentMarker, contentMarker, StringComparison.Ordinal))
@@ -175,7 +177,7 @@ internal sealed class NitroSeedCache
         ArgumentException.ThrowIfNullOrWhiteSpace(tempFilePath);
         ArgumentNullException.ThrowIfNull(logger);
 
-        if (!await IsFusionArchiveAsync(tempFilePath, cancellationToken))
+        if (!await IsFusionArchiveAsync(tempFilePath, cancellationToken).ConfigureAwait(false))
         {
             logger.LogWarning(
                 "The fusion configuration that was downloaded for the api {ApiId} and the stage "
@@ -190,7 +192,8 @@ internal sealed class NitroSeedCache
         }
 
         var downloadedAt = _timeProvider.GetUtcNow();
-        var contentMarker = await TryCreateContentMarkerAsync(tempFilePath, cancellationToken);
+        var contentMarker = await TryCreateContentMarkerAsync(tempFilePath, cancellationToken)
+            .ConfigureAwait(false);
 
         if (contentMarker is null)
         {
@@ -219,12 +222,15 @@ internal sealed class NitroSeedCache
             ContentMarker = contentMarker
         };
 
-        await using var stream = File.Create(GetMetadataPath(key));
-        await JsonSerializer.SerializeAsync(
-            stream,
-            metadata,
-            NitroJsonContext.Default.NitroSeedMetadata,
-            cancellationToken);
+        var stream = File.Create(GetMetadataPath(key));
+        await using var streamDisposal = stream.ConfigureAwait(false);
+        await JsonSerializer
+            .SerializeAsync(
+                stream,
+                metadata,
+                NitroJsonContext.Default.NitroSeedMetadata,
+                cancellationToken)
+            .ConfigureAwait(false);
 
         return new NitroSeedCacheEntry(GetArchivePath(key), downloadedAt);
     }
@@ -276,12 +282,15 @@ internal sealed class NitroSeedCache
 
         try
         {
-            await using var stream = File.OpenRead(metadataPath);
+            var stream = File.OpenRead(metadataPath);
+            await using var streamDisposal = stream.ConfigureAwait(false);
 
-            return await JsonSerializer.DeserializeAsync(
-                stream,
-                NitroJsonContext.Default.NitroSeedMetadata,
-                cancellationToken);
+            return await JsonSerializer
+                .DeserializeAsync(
+                    stream,
+                    NitroJsonContext.Default.NitroSeedMetadata,
+                    cancellationToken)
+                .ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
@@ -300,8 +309,9 @@ internal sealed class NitroSeedCache
     {
         try
         {
-            await using var stream = File.OpenRead(filePath);
-            var hash = await SHA256.HashDataAsync(stream, cancellationToken);
+            var stream = File.OpenRead(filePath);
+            await using var streamDisposal = stream.ConfigureAwait(false);
+            var hash = await SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false);
 
             return Convert.ToHexStringLower(hash);
         }
@@ -322,7 +332,9 @@ internal sealed class NitroSeedCache
         try
         {
             using var archive = FusionArchive.Open(archivePath);
-            var sourceSchemaNames = await archive.GetSourceSchemaNamesAsync(cancellationToken);
+            var sourceSchemaNames = await archive
+                .GetSourceSchemaNamesAsync(cancellationToken)
+                .ConfigureAwait(false);
 
             return sourceSchemaNames.Any();
         }

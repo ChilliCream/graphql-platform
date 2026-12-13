@@ -84,12 +84,9 @@ public class EnumTypeDescriptorTests : DescriptorTestBase
 
         // assert
         var description = descriptor.CreateConfiguration();
-        Assert.Collection(description.Values,
-            t =>
-            {
-                Assert.Equal("FOOBAR", t.Name);
-                Assert.Equal(FooEnum.Bar1, t.RuntimeValue);
-            });
+        var value = Assert.Single(description.Values);
+        Assert.Equal("FOOBAR", value.Name);
+        Assert.Equal(FooEnum.Bar1, value.RuntimeValue);
     }
 
     [Fact]
@@ -104,9 +101,8 @@ public class EnumTypeDescriptorTests : DescriptorTestBase
 
         // assert
         var description = descriptor.CreateConfiguration();
-        Assert.Collection(
-            description.Directives,
-            t => Assert.Equal("Bar", Assert.IsType<DirectiveNode>(t.Value).Name.Value));
+        var directive = Assert.Single(description.Directives);
+        Assert.Equal("Bar", Assert.IsType<DirectiveNode>(directive.Value).Name.Value);
     }
 
     [Fact]
@@ -121,8 +117,8 @@ public class EnumTypeDescriptorTests : DescriptorTestBase
 
         // assert
         var description = descriptor.CreateConfiguration();
-        Assert.Collection(description.Directives,
-            t => Assert.Equal("Bar", Assert.IsType<DirectiveNode>(t.Value).Name.Value));
+        var directive = Assert.Single(description.Directives);
+        Assert.Equal("Bar", Assert.IsType<DirectiveNode>(directive.Value).Name.Value);
     }
 
     [Fact]
@@ -138,19 +134,12 @@ public class EnumTypeDescriptorTests : DescriptorTestBase
 
         // assert
         var description = descriptor.CreateConfiguration();
-        Assert.Collection(description.Directives,
-            t =>
-            {
-                Assert.Equal("Bar", Assert.IsType<DirectiveNode>(t.Value).Name.Value);
-                Assert.Collection(
-                    Assert.IsType<DirectiveNode>(t.Value).Arguments,
-                    x =>
-                    {
-                        Assert.Equal("a", x.Name.Value);
-                        Assert.IsType<StringValueNode>(x.Value);
-                        Assert.Equal("b", ((StringValueNode)x.Value).Value);
-                    });
-            });
+        var directive = Assert.Single(description.Directives);
+        Assert.Equal("Bar", Assert.IsType<DirectiveNode>(directive.Value).Name.Value);
+        var argument = Assert.Single(Assert.IsType<DirectiveNode>(directive.Value).Arguments);
+        Assert.Equal("a", argument.Name.Value);
+        var argumentValue = Assert.IsType<StringValueNode>(argument.Value);
+        Assert.Equal("b", argumentValue.Value);
     }
 
     private enum FooEnum

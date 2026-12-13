@@ -65,7 +65,7 @@ internal sealed class PropertyNode : TypeContainer
 
         if (Nodes.Count > 0)
         {
-            nodes = new(Nodes.Count);
+            nodes = [with(Nodes.Count)];
             foreach (var node in Nodes)
             {
                 nodes.Add(node.Clone());

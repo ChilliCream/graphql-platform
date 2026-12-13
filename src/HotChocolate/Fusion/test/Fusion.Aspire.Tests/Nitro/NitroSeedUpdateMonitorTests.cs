@@ -413,7 +413,7 @@ public sealed class NitroSeedUpdateMonitorTests : IAsyncLifetime
     private static NitroStageSnapshot Snapshot(string? configurationId)
         => new(
             configurationId,
-            new Dictionary<string, HashSet<string>>(StringComparer.Ordinal));
+            [with(StringComparer.Ordinal)]);
 
     private static Task<byte[]> CreateArchiveAsync(string schema)
         => NitroTestArchive.CreateAsync(

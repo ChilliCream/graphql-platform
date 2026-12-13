@@ -50,7 +50,8 @@ public class QueryableFilterVisitorIntersectsTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"{
+                    """
+                    {
                         root(where: {
                             bar: {
                                 intersects: {
@@ -71,14 +72,16 @@ public class QueryableFilterVisitorIntersectsTests
                         }){
                             id
                         }
-                    }")
+                    }
+                    """)
             .Build(),
             TestContext.Current.CancellationToken);
 
         var res2 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"{
+                    """
+                    {
                         root(where: {
                             bar: {
                                 nintersects: {
@@ -99,7 +102,8 @@ public class QueryableFilterVisitorIntersectsTests
                         }){
                             id
                         }
-                    }")
+                    }
+                    """)
             .Build(),
             TestContext.Current.CancellationToken);
 

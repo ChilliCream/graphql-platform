@@ -60,7 +60,7 @@ public sealed class IgnoredObjectFieldIntegrationTests(PostgreSqlResource resour
 
         Assert.Equal(ids.OrderByDescending(t => t).ToArray(), ids);
 
-        var sortType = Assert.IsAssignableFrom<InputObjectType>(executor.Schema.Types["ProductTypeSortInput"]);
+        var sortType = Assert.IsType<InputObjectType>(executor.Schema.Types["ProductTypeSortInput"], exactMatch: false);
         Assert.DoesNotContain(sortType.Fields, field => field.Name == "name");
 
         Assert.DoesNotContain(
@@ -113,7 +113,9 @@ public sealed class IgnoredObjectFieldIntegrationTests(PostgreSqlResource resour
 
         Assert.Contains(1, ids);
 
-        var filterType = Assert.IsAssignableFrom<InputObjectType>(executor.Schema.Types["ProductTypeFilterInput"]);
+        var filterType = Assert.IsType<InputObjectType>(
+            executor.Schema.Types["ProductTypeFilterInput"],
+            exactMatch: false);
         Assert.DoesNotContain(filterType.Fields, field => field.Name == "name");
 
         Assert.DoesNotContain(
