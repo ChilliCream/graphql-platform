@@ -96,13 +96,15 @@ public class MiddlewareContextTests
 
         // act
         await schema.MakeExecutable().ExecuteAsync(
-            @"{
+            """
+            {
                 foo {
                     bar {
                         baz
                     }
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert

@@ -14,8 +14,10 @@ public sealed class AzureHeaderDictionaryTests
         using var functionContext = new MockFunctionContext(
             new ServiceCollection().BuildServiceProvider());
         using var responseData = new MockHttpResponseData(functionContext);
-        var headers = new AzureHeaderDictionary(new DefaultHttpContext().Response, responseData);
-        headers["Vary"] = "Accept";
+        var headers = new AzureHeaderDictionary(new DefaultHttpContext().Response, responseData)
+        {
+            ["Vary"] = "Accept"
+        };
 
         // act
         headers["Vary"] = new StringValues(["Accept", "x-foo"]);

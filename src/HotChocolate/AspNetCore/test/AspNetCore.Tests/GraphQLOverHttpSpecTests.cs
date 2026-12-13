@@ -112,15 +112,16 @@ public class GraphQLOverHttpSpecTests(TestServerFactory serverFactory) : ServerT
             .Create()
             .Add(response)
             .MatchInline(
-                @$"Headers:
+                $$$"""
+                Headers:
                 Vary: Accept
-                Content-Type: {expectedContentType}
+                Content-Type: {{{expectedContentType}}}
                 Content-Length: 31
                 -------------------------->
                 Status Code: OK
                 -------------------------->
-                "
-                + @"{""data"":{""__typename"":""Query""}}");
+                {"data":{"__typename":"Query"}}
+                """);
     }
 
     [Theory]
@@ -285,17 +286,19 @@ public class GraphQLOverHttpSpecTests(TestServerFactory serverFactory) : ServerT
             .Create()
             .Add(response)
             .MatchInline(
-                @$"Headers:
+                $"""
+                Headers:
                 Vary: Accept
                 Content-Type: {expectedContentType}
                 Content-Length: 146
                 -------------------------->
                 Status Code: {expectedStatusCode}
                 -------------------------->
-                "
-                + @"{""errors"":[{""message"":""Expected a `Name`-token, but found a "
-                + @"`Dollar`-token."",""locations"":[{""line"":1,""column"":8}],"
-                + @"""extensions"":{""code"":""HC0011""}}]}");
+
+                """
+                + """{"errors":[{"message":"Expected a `Name`-token, but found a """
+                + """`Dollar`-token.","locations":[{"line":1,"column":8}],"extensions":"""
+                + """{"code":"HC0011"}}]}""");
     }
 
     [Theory]

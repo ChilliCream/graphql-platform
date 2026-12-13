@@ -106,7 +106,7 @@ internal sealed partial class FetchResultStore : IDisposable
     private LeafValue[] _leafValues = [];
     private PathSegmentLocalPool _pathPool = default!;
     private IMemoryArena _arena = default!;
-    private HashSet<int[]> _seenPaths = new(ReferenceEqualityComparer.Instance);
+    private HashSet<int[]> _seenPaths = [with(ReferenceEqualityComparer.Instance)];
     private CompositeResultDocument _result = default!;
     private readonly ValueCompletion _valueCompletion;
     private List<IError>? _errors;
@@ -4341,7 +4341,7 @@ AddErrors_Next:
                 var index = ~seg;
                 var cursorKey = element.Cursor.Index;
 
-                containers ??= new Dictionary<int, (CompositeResultElement, int)>();
+                containers ??= [];
 
                 if (containers.TryGetValue(cursorKey, out var existing))
                 {

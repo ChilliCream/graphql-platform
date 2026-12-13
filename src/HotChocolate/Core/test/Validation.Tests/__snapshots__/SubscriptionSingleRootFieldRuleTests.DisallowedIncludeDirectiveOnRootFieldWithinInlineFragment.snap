@@ -2,8 +2,8 @@
   "message": "The skip and include directives are not allowed to be used on root fields of the subscription type.",
   "locations": [
     {
-      "line": 4,
-      "column": 25
+      "line": 3,
+      "column": 9
     }
   ],
   "extensions": {

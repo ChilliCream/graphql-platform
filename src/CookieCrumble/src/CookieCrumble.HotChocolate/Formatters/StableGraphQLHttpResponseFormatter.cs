@@ -62,8 +62,9 @@ internal sealed class StableGraphQLHttpResponseFormatter
         IBufferWriter<byte> snapshot,
         Stream body)
     {
-        using var doc = await JsonDocument.ParseAsync(body);
-        await using var writer = new Utf8JsonWriter(snapshot, IndentedWriterOptions);
+        using var doc = await JsonDocument.ParseAsync(body).ConfigureAwait(false);
+        var writer = new Utf8JsonWriter(snapshot, IndentedWriterOptions);
+        await using var writerDisposal = writer.ConfigureAwait(false);
         WriteCanonicalResponseObject(writer, doc.RootElement);
         writer.Flush();
         snapshot.AppendLine();
@@ -104,7 +105,8 @@ internal sealed class StableGraphQLHttpResponseFormatter
                 }
             }
 
-            await using var writer = new Utf8JsonWriter(snapshot, IndentedWriterOptions);
+            var writer = new Utf8JsonWriter(snapshot, IndentedWriterOptions);
+            await using var writerDisposal = writer.ConfigureAwait(false);
 
             if (patcher is null)
             {
@@ -148,8 +150,9 @@ internal sealed class StableGraphQLHttpResponseFormatter
 
             while (section is not null)
             {
-                await using var sectionBody = section.Body;
-                var doc = await JsonDocument.ParseAsync(sectionBody);
+                var sectionBody = section.Body;
+                await using var sectionBodyDisposal = sectionBody.ConfigureAwait(false);
+                var doc = await JsonDocument.ParseAsync(sectionBody).ConfigureAwait(false);
                 docs.Add(doc);
 
                 acc.AddPayload(doc.RootElement);
@@ -167,7 +170,8 @@ internal sealed class StableGraphQLHttpResponseFormatter
                 section = await reader.ReadNextSectionAsync().ConfigureAwait(false);
             }
 
-            await using var writer = new Utf8JsonWriter(snapshot, IndentedWriterOptions);
+            var writer = new Utf8JsonWriter(snapshot, IndentedWriterOptions);
+            await using var writerDisposal = writer.ConfigureAwait(false);
 
             if (patcher is null)
             {

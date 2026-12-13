@@ -8,19 +8,21 @@ public class ScopedContextDataTests
         // arrange
         var schema = SchemaBuilder.New()
             .AddDocumentFromString(
-                @"type Query {
-                        root: Level1
-                    }
+                """
+                type Query {
+                    root: Level1
+                }
 
-                    type Level1 {
-                        a: Level2
-                        b: Level2
-                    }
+                type Level1 {
+                    a: Level2
+                    b: Level2
+                }
 
-                    type Level2
-                    {
-                        foo: String
-                    }")
+                type Level2
+                {
+                    foo: String
+                }
+                """)
             .Use(_ => context =>
             {
                 if (context.ScopedContextData.TryGetValue("field", out var o)

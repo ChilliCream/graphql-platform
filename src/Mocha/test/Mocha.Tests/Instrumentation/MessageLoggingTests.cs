@@ -34,8 +34,9 @@ public sealed class MessageLoggingTests
             new("CausationId", "causation-1"),
             new("DeliveryCount", 2)
         ];
-        var scope = Assert.IsAssignableFrom<IReadOnlyList<KeyValuePair<string, object?>>>(
-            Assert.Single(logger.LatestRecord.Scopes));
+        var scope = Assert.IsType<IReadOnlyList<KeyValuePair<string, object?>>>(
+            Assert.Single(logger.LatestRecord.Scopes),
+            exactMatch: false);
         Assert.Equal(expected, scope);
     }
 
@@ -113,8 +114,9 @@ public sealed class MessageLoggingTests
             new("ConversationId", "envelope-conversation"),
             new("CausationId", "envelope-causation")
         ];
-        var scope = Assert.IsAssignableFrom<IReadOnlyList<KeyValuePair<string, object?>>>(
-            Assert.Single(logger.LatestRecord.Scopes));
+        var scope = Assert.IsType<IReadOnlyList<KeyValuePair<string, object?>>>(
+            Assert.Single(logger.LatestRecord.Scopes),
+            exactMatch: false);
         Assert.Equal(expected, scope);
     }
 

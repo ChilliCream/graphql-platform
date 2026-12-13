@@ -166,7 +166,8 @@ public class InputCoercionTests
             inputParser.ParseLiteral(element, type, Path.Root.Append("root"));
 
         // assert
-        Assert.Collection(Assert.IsType<List<bool?>>(coercedValue), Assert.True);
+        var value = Assert.Single(Assert.IsType<List<bool?>>(coercedValue));
+        Assert.True(value);
     }
 
     [Fact]

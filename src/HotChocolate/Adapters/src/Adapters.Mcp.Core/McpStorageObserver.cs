@@ -58,7 +58,7 @@ internal sealed class McpStorageObserver : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        await _semaphore.WaitAsync(cancellationToken);
+        await _semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
 
         try
         {
@@ -79,9 +79,11 @@ internal sealed class McpStorageObserver : IDisposable
                 .Where(batch => batch.Count > 0)
                 .Subscribe(_ => HandleToolsChangedAsync().FireAndForget());
 
-            await Task.WhenAll(
-                InitializePromptsAsync(cancellationToken),
-                InitializeToolsAsync(cancellationToken));
+            await Task
+                .WhenAll(
+                    InitializePromptsAsync(cancellationToken),
+                    InitializeToolsAsync(cancellationToken))
+                .ConfigureAwait(false);
         }
         finally
         {
@@ -99,13 +101,13 @@ internal sealed class McpStorageObserver : IDisposable
     private async Task InitializePromptsAsync(CancellationToken cancellationToken)
     {
         using var scope = _diagnosticEvents.InitializePrompts();
-        await RebuildPromptsAsync(cancellationToken);
+        await RebuildPromptsAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private async Task InitializeToolsAsync(CancellationToken cancellationToken)
     {
         using var scope = _diagnosticEvents.InitializeTools();
-        await RebuildToolsAsync(cancellationToken);
+        await RebuildToolsAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private async Task HandlePromptsChangedAsync()
@@ -117,7 +119,7 @@ internal sealed class McpStorageObserver : IDisposable
 
         try
         {
-            await _semaphore.WaitAsync(_ct);
+            await _semaphore.WaitAsync(_ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -137,7 +139,7 @@ internal sealed class McpStorageObserver : IDisposable
             }
 
             using var scope = _diagnosticEvents.UpdatePrompts();
-            await RebuildPromptsAsync(_ct);
+            await RebuildPromptsAsync(_ct).ConfigureAwait(false);
             rebuildSucceeded = true;
         }
         catch
@@ -175,7 +177,7 @@ internal sealed class McpStorageObserver : IDisposable
 
         try
         {
-            await _semaphore.WaitAsync(_ct);
+            await _semaphore.WaitAsync(_ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -195,7 +197,7 @@ internal sealed class McpStorageObserver : IDisposable
             }
 
             using var scope = _diagnosticEvents.UpdateTools();
-            await RebuildToolsAsync(_ct);
+            await RebuildToolsAsync(_ct).ConfigureAwait(false);
             rebuildSucceeded = true;
         }
         catch
@@ -228,7 +230,9 @@ internal sealed class McpStorageObserver : IDisposable
     {
         var prompts = ImmutableDictionary.CreateBuilder<string, (Prompt, ImmutableArray<PromptMessage>)>();
 
-        foreach (var promptDefinition in await _storage.GetPromptDefinitionsAsync(cancellationToken))
+        foreach (var promptDefinition in await _storage
+            .GetPromptDefinitionsAsync(cancellationToken)
+            .ConfigureAwait(false))
         {
             // When multiple definitions share a name (e.g. across collections published to the
             // same stage), the first one wins in storage iteration order.
@@ -250,7 +254,9 @@ internal sealed class McpStorageObserver : IDisposable
         var tools = ImmutableDictionary.CreateBuilder<string, OperationTool>();
         var invalidFallbacks = new Dictionary<string, OperationToolDefinition>(StringComparer.Ordinal);
 
-        foreach (var toolDefinition in await _storage.GetOperationToolDefinitionsAsync(cancellationToken))
+        foreach (var toolDefinition in await _storage
+            .GetOperationToolDefinitionsAsync(cancellationToken)
+            .ConfigureAwait(false))
         {
             // When multiple definitions share a name (e.g. across collections published to
             // the same stage), the first valid one wins. A later valid duplicate is skipped
