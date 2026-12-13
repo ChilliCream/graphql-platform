@@ -50,7 +50,7 @@ public class IntegrationTests
 
         (await executor
             .ExecuteAsync(
-                @"
+                """
                 {
                     letters {
                         items
@@ -59,7 +59,8 @@ public class IntegrationTests
                             hasPreviousPage
                         }
                     }
-                }",
+                }
+                """,
                 TestContext.Current.CancellationToken))
             .MatchSnapshot();
     }
@@ -78,7 +79,7 @@ public class IntegrationTests
 
         await executor
             .ExecuteAsync(
-                @"
+                """
                 {
                     letters {
                         items
@@ -87,7 +88,8 @@ public class IntegrationTests
                             hasPreviousPage
                         }
                     }
-                }",
+                }
+                """,
                 TestContext.Current.CancellationToken)
             .MatchSnapshotAsync();
     }
@@ -106,16 +108,17 @@ public class IntegrationTests
 
         await executor
             .ExecuteAsync(
-                $@"
-                {{
-                    letters(take: {51}) {{
+                $$"""
+                {
+                    letters(take: {{51}}) {
                         items
-                        pageInfo {{
+                        pageInfo {
                             hasNextPage
                             hasPreviousPage
-                        }}
-                    }}
-                }}",
+                        }
+                    }
+                }
+                """,
                 TestContext.Current.CancellationToken)
             .MatchSnapshotAsync();
     }
@@ -133,7 +136,7 @@ public class IntegrationTests
 
         (await executor
             .ExecuteAsync(
-                @"
+                """
                 {
                     letters {
                         items
@@ -142,7 +145,8 @@ public class IntegrationTests
                             hasPreviousPage
                         }
                     }
-                }",
+                }
+                """,
                 TestContext.Current.CancellationToken))
             .MatchSnapshot();
     }
@@ -160,7 +164,7 @@ public class IntegrationTests
 
         (await executor
             .ExecuteAsync(
-                @"
+                """
                 {
                     letters(take: 2) {
                         items
@@ -169,7 +173,8 @@ public class IntegrationTests
                             hasPreviousPage
                         }
                     }
-                }",
+                }
+                """,
                 TestContext.Current.CancellationToken))
             .MatchSnapshot();
     }
@@ -187,7 +192,7 @@ public class IntegrationTests
 
         (await executor
             .ExecuteAsync(
-                @"
+                """
                 {
                     letters(take: 2) {
                         items
@@ -196,7 +201,8 @@ public class IntegrationTests
                             hasPreviousPage
                         }
                     }
-                }",
+                }
+                """,
                 TestContext.Current.CancellationToken))
             .MatchSnapshot();
     }
@@ -214,7 +220,7 @@ public class IntegrationTests
 
         (await executor
             .ExecuteAsync(
-                @"
+                """
                 {
                     letters(take: 2 skip: 2) {
                         items
@@ -223,7 +229,8 @@ public class IntegrationTests
                             hasPreviousPage
                         }
                     }
-                }",
+                }
+                """,
                 TestContext.Current.CancellationToken))
             .MatchSnapshot();
     }
@@ -241,7 +248,7 @@ public class IntegrationTests
 
         (await executor
             .ExecuteAsync(
-                @"
+                """
                 {
                     letters(take: 2 skip: 2) {
                         items
@@ -250,7 +257,8 @@ public class IntegrationTests
                             hasPreviousPage
                         }
                     }
-                }",
+                }
+                """,
                 TestContext.Current.CancellationToken))
             .MatchSnapshot();
     }
@@ -269,7 +277,7 @@ public class IntegrationTests
 
         (await executor
             .ExecuteAsync(
-                @"
+                """
                 {
                     letters {
                         items
@@ -278,7 +286,8 @@ public class IntegrationTests
                             hasPreviousPage
                         }
                     }
-                }",
+                }
+                """,
                 TestContext.Current.CancellationToken))
             .MatchSnapshot();
     }
@@ -297,7 +306,7 @@ public class IntegrationTests
 
         (await executor
             .ExecuteAsync(
-                @"
+                """
                 {
                     letters {
                         items
@@ -306,7 +315,8 @@ public class IntegrationTests
                             hasPreviousPage
                         }
                     }
-                }",
+                }
+                """,
                 TestContext.Current.CancellationToken))
             .MatchSnapshot();
     }
@@ -325,7 +335,7 @@ public class IntegrationTests
 
         (await executor
             .ExecuteAsync(
-                @"
+                """
                 {
                     letters(take: 2) {
                         items
@@ -334,7 +344,8 @@ public class IntegrationTests
                             hasPreviousPage
                         }
                     }
-                }",
+                }
+                """,
                 TestContext.Current.CancellationToken))
             .MatchSnapshot();
     }
@@ -352,7 +363,7 @@ public class IntegrationTests
 
         (await executor
             .ExecuteAsync(
-                @"
+                """
                 {
                     explicitType(take: 2) {
                         items
@@ -361,7 +372,8 @@ public class IntegrationTests
                             hasPreviousPage
                         }
                     }
-                }",
+                }
+                """,
                 TestContext.Current.CancellationToken))
             .MatchSnapshot();
     }
@@ -379,7 +391,7 @@ public class IntegrationTests
 
         (await executor
             .ExecuteAsync(
-                @"
+                """
                 {
                     explicitType(take: 2) {
                         items
@@ -388,7 +400,8 @@ public class IntegrationTests
                             hasPreviousPage
                         }
                     }
-                }",
+                }
+                """,
                 TestContext.Current.CancellationToken))
             .MatchSnapshot();
     }
@@ -406,7 +419,7 @@ public class IntegrationTests
 
         (await executor
             .ExecuteAsync(
-                @"
+                """
                 {
                     nestedObjectList {
                         items {
@@ -418,7 +431,8 @@ public class IntegrationTests
                         }
                         totalCount
                     }
-                }",
+                }
+                """,
                 TestContext.Current.CancellationToken))
             .MatchSnapshot();
     }
@@ -436,7 +450,7 @@ public class IntegrationTests
 
         (await executor
             .ExecuteAsync(
-                @"
+                """
                 {
                     fooExecutable {
                         items {
@@ -448,7 +462,8 @@ public class IntegrationTests
                         }
                         totalCount
                     }
-                }",
+                }
+                """,
                 TestContext.Current.CancellationToken))
             .MatchSnapshot();
     }
@@ -500,7 +515,7 @@ public class IntegrationTests
 
         (await executor
             .ExecuteAsync(
-                @"
+                """
                 {
                     nestedObjectList {
                         items {
@@ -512,7 +527,8 @@ public class IntegrationTests
                         }
                         totalCount
                     }
-                }",
+                }
+                """,
                 TestContext.Current.CancellationToken)).MatchSnapshot();
     }
 
@@ -529,7 +545,7 @@ public class IntegrationTests
 
         (await executor
             .ExecuteAsync(
-                @"
+                """
                 {
                     nestedObjectList(skip: 2) {
                         items {
@@ -541,7 +557,8 @@ public class IntegrationTests
                         }
                         totalCount
                     }
-                }",
+                }
+                """,
                 TestContext.Current.CancellationToken))
             .MatchSnapshot();
     }
@@ -559,7 +576,7 @@ public class IntegrationTests
 
         (await executor
             .ExecuteAsync(
-                @"
+                """
                 {
                     nestedObjectList(skip: 2) {
                         items {
@@ -571,7 +588,8 @@ public class IntegrationTests
                         }
                         totalCount
                     }
-                }",
+                }
+                """,
                 TestContext.Current.CancellationToken))
             .MatchSnapshot();
     }
@@ -589,12 +607,13 @@ public class IntegrationTests
 
         (await executor
             .ExecuteAsync(
-                @"
+                """
                 {
                     extendedTypeRef {
                         items
                     }
-                }",
+                }
+                """,
                 TestContext.Current.CancellationToken))
             .MatchSnapshot();
     }
@@ -612,12 +631,13 @@ public class IntegrationTests
 
         (await executor
             .ExecuteAsync(
-                @"
+                """
                 {
                     extendedTypeRefNested {
                         items
                     }
-                }",
+                }
+                """,
                 TestContext.Current.CancellationToken))
             .MatchSnapshot();
     }
@@ -702,13 +722,14 @@ public class IntegrationTests
             .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         // act
-        const string query = @"
+        const string query =
+            """
             {
                 foos {
                     totalCount
                 }
             }
-            ";
+            """;
 
         var result = await executor.ExecuteAsync(query, TestContext.Current.CancellationToken);
 

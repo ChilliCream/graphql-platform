@@ -54,8 +54,12 @@ public sealed class PostgresSubscription : TopologyResource<PostgresSubscription
             return;
         }
 
-        await using var connection = await connectionManager.OpenConnectionAsync(cancellationToken);
-        await using var command = connection.CreateCommand();
+        var connection = await connectionManager
+            .OpenConnectionAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await using var connectionDisposal = connection.ConfigureAwait(false);
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
 
         command.CommandText =
             $"""
@@ -73,6 +77,6 @@ public sealed class PostgresSubscription : TopologyResource<PostgresSubscription
 
         command.Parameters.AddWithValue("source_name", Source.Name);
         command.Parameters.AddWithValue("destination_name", Destination.Name);
-        await command.ExecuteNonQueryAsync(cancellationToken);
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 }

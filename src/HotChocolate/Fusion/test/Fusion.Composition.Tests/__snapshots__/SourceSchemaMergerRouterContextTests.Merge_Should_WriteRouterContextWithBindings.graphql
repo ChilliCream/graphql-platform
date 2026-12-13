@@ -14,21 +14,21 @@ input ClaimsContext @fusion__inaccessible {
   issuer: String @fusion__from_router_context(path: "$.http.request.headers.'x-issuer'")
 }
 
-input HttpContext @fusion__inaccessible {
-  request: HttpRequest @fusion__inaccessible
-}
-
-input HttpRequest @fusion__inaccessible {
-  headers: HttpHeaders @fusion__inaccessible
-}
-
-input RouterContext @fusion__inaccessible {
+input fusion__RouterContext @fusion__inaccessible {
   claims: ClaimsContext @fusion__inaccessible
   crmUrl: String @fusion__from_settings(path: "$.transports.http.url", schema: "crm")
   http: HttpContext @fusion__inaccessible @fusion__from_http_context
   limit: Int = 10 @fusion__from_settings(path: "$.limits.default")
   settings: String @fusion__from_settings(path: "$")
   tenant: String @fusion__from_environment_variable(name: "TENANT")
+}
+
+input HttpContext @fusion__inaccessible {
+  request: HttpRequest @fusion__inaccessible
+}
+
+input HttpRequest @fusion__inaccessible {
+  headers: HttpHeaders @fusion__inaccessible
 }
 
 enum fusion__CaseBudgetExceededBehavior {

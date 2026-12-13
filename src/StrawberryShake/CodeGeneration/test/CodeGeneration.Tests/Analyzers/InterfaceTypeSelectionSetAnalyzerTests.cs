@@ -19,12 +19,14 @@ public class InterfaceTypeSelectionSetAnalyzerTests
                 .BuildSchemaAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         var document =
-            Utf8GraphQLParser.Parse(@"
+            Utf8GraphQLParser.Parse(
+                """
                 query GetHero {
                     hero(episode: NEW_HOPE) {
                         name
                     }
-                }");
+                }
+                """);
 
         var context = new DocumentAnalyzerContext(schema, document);
         var selectionSetVariants = context.CollectFields();
@@ -43,9 +45,8 @@ public class InterfaceTypeSelectionSetAnalyzerTests
             model => Assert.Equal("IGetHero_Hero_Droid", model.Name),
             model => Assert.Equal("IGetHero_Hero_Human", model.Name));
 
-        Assert.Collection(
-            result.Fields,
-            field => Assert.Equal("Name", field.Name));
+        var field = Assert.Single(result.Fields);
+        Assert.Equal("Name", field.Name);
     }
 
     [Fact]
@@ -60,7 +61,8 @@ public class InterfaceTypeSelectionSetAnalyzerTests
                 .BuildSchemaAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         var document =
-            Utf8GraphQLParser.Parse(@"
+            Utf8GraphQLParser.Parse(
+                """
                 query GetHero {
                     hero(episode: NEW_HOPE) {
                         name
@@ -68,7 +70,8 @@ public class InterfaceTypeSelectionSetAnalyzerTests
                             primaryFunction
                         }
                     }
-                }");
+                }
+                """);
 
         var context = new DocumentAnalyzerContext(schema, document);
         var selectionSetVariants = context.CollectFields();
@@ -87,9 +90,8 @@ public class InterfaceTypeSelectionSetAnalyzerTests
             model => Assert.Equal("IGetHero_Hero_Human", model.Name),
             model => Assert.Equal("IGetHero_Hero_Droid", model.Name));
 
-        Assert.Collection(
-            result.Fields,
-            field => Assert.Equal("Name", field.Name));
+        var field = Assert.Single(result.Fields);
+        Assert.Equal("Name", field.Name);
     }
 
     [Fact]
@@ -104,7 +106,8 @@ public class InterfaceTypeSelectionSetAnalyzerTests
                 .BuildSchemaAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         var document =
-            Utf8GraphQLParser.Parse(@"
+            Utf8GraphQLParser.Parse(
+                """
                 query GetHero {
                     hero(episode: NEW_HOPE) {
                         ... Hero
@@ -113,7 +116,8 @@ public class InterfaceTypeSelectionSetAnalyzerTests
 
                 fragment Hero on Character {
                     name
-                }");
+                }
+                """);
 
         var context = new DocumentAnalyzerContext(schema, document);
         var selectionSetVariants = context.CollectFields();
@@ -147,7 +151,8 @@ public class InterfaceTypeSelectionSetAnalyzerTests
                 .BuildSchemaAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         var document =
-            Utf8GraphQLParser.Parse(@"
+            Utf8GraphQLParser.Parse(
+                """
                 query GetHero {
                     hero(episode: NEW_HOPE) {
                         ... Hero
@@ -166,7 +171,8 @@ public class InterfaceTypeSelectionSetAnalyzerTests
 
                 fragment Droid on Droid {
                     primaryFunction
-                }");
+                }
+                """);
 
         var context = new DocumentAnalyzerContext(schema, document);
         var selectionSetVariants = context.CollectFields();

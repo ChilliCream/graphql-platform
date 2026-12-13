@@ -38,9 +38,8 @@ public class HttpConnectionTests : ServerTestBase
         }
 
         // assert
-        Assert.Collection(
-            results,
-            t => t.RootElement.ToString().MatchSnapshot());
+        var responseBody = Assert.Single(results);
+        responseBody.RootElement.ToString().MatchSnapshot();
     }
 
     [Fact(Skip = "We are postponing defer integration until spec is more stable.")]

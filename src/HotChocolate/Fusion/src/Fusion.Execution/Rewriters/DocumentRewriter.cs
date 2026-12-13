@@ -1095,7 +1095,7 @@ public sealed partial class DocumentRewriter(
                 return false;
             }
 
-            _collectedSelectionSets ??= new HashSet<SelectionSetNode>(ReferenceEqualityComparer.Instance);
+            _collectedSelectionSets ??= [with(ReferenceEqualityComparer.Instance)];
             return _collectedSelectionSets.Add(selectionSet);
         }
 
@@ -1217,7 +1217,7 @@ public sealed partial class DocumentRewriter(
         /// </summary>
         public void RecordReferenceInConditionalContext(ISelectionNode selectionNode, Context conditionalContext)
         {
-            ReferencesInConditionalContexts ??= new(SyntaxNodeComparer.Instance);
+            ReferencesInConditionalContexts ??= [with(SyntaxNodeComparer.Instance)];
 
             if (!ReferencesInConditionalContexts.TryGetValue(selectionNode, out var conditionalContexts))
             {
@@ -1253,7 +1253,7 @@ public sealed partial class DocumentRewriter(
         /// </summary>
         public void RecordReferenceInDeferContext(ISelectionNode selectionNode, Context deferContext)
         {
-            ReferencesInDeferContexts ??= new(SyntaxNodeComparer.Instance);
+            ReferencesInDeferContexts ??= [with(SyntaxNodeComparer.Instance)];
 
             if (!ReferencesInDeferContexts.TryGetValue(selectionNode, out var deferContexts))
             {
@@ -1331,7 +1331,7 @@ public sealed partial class DocumentRewriter(
 
             if (!Fields.TryGetValue(responseName, out var existingFieldContextLookup))
             {
-                existingFieldContextLookup = new(FieldNodeComparer.Instance);
+                existingFieldContextLookup = [with(FieldNodeComparer.Instance)];
                 Fields[responseName] = existingFieldContextLookup;
             }
 
@@ -1400,7 +1400,7 @@ public sealed partial class DocumentRewriter(
 
             if (!Fragments.TryGetValue(typeName, out var existingFragmentContextLookup))
             {
-                existingFragmentContextLookup = new(InlineFragmentNodeComparer.Instance);
+                existingFragmentContextLookup = [with(InlineFragmentNodeComparer.Instance)];
                 Fragments[typeName] = existingFragmentContextLookup;
             }
 

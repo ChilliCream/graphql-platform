@@ -82,11 +82,11 @@ internal sealed class QueueHeartbeat : IAsyncDisposable
 
         _disposed = true;
 
-        await _cts.CancelAsync();
+        await _cts.CancelAsync().ConfigureAwait(false);
 
         try
         {
-            await _runningTask.WaitAsync(s_stopTimeout);
+            await _runningTask.WaitAsync(s_stopTimeout).ConfigureAwait(false);
         }
         catch (TimeoutException) { }
         catch (OperationCanceledException) { }
@@ -95,7 +95,7 @@ internal sealed class QueueHeartbeat : IAsyncDisposable
 
         if (_receiver is not null)
         {
-            await _receiver.DisposeAsync();
+            await _receiver.DisposeAsync().ConfigureAwait(false);
         }
     }
 }

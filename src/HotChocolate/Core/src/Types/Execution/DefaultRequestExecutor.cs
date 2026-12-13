@@ -190,7 +190,7 @@ internal sealed class DefaultRequestExecutor : IRequestExecutor
 
             if (scope is IAsyncDisposable asyncScope)
             {
-                await asyncScope.DisposeAsync();
+                await asyncScope.DisposeAsync().ConfigureAwait(false);
             }
             else
             {
@@ -268,7 +268,7 @@ internal sealed class DefaultRequestExecutor : IRequestExecutor
         {
             if (scope is IAsyncDisposable asyncScope)
             {
-                await asyncScope.DisposeAsync();
+                await asyncScope.DisposeAsync().ConfigureAwait(false);
             }
             else
             {
@@ -285,7 +285,7 @@ internal sealed class DefaultRequestExecutor : IRequestExecutor
     {
         var requests = requestBatch.Requests;
         var requestCount = requests.Count;
-        var tasks = Interlocked.Exchange(ref _taskList, null) ?? new List<Task>(requestCount);
+        var tasks = Interlocked.Exchange(ref _taskList, null) ?? [with(requestCount)];
 
         var completed = new BatchResultQueue(requestCount);
 
@@ -364,7 +364,8 @@ internal sealed class DefaultRequestExecutor : IRequestExecutor
         try
         {
             var result = await ExecuteAsync(request, false, requestIndex, cancellationToken).ConfigureAwait(false);
-            await UnwrapBatchItemResultAsync(result, completed, unwrappedResults, cancellationToken);
+            await UnwrapBatchItemResultAsync(result, completed, unwrappedResults, cancellationToken)
+                .ConfigureAwait(false);
             failed = false;
         }
         finally
@@ -391,7 +392,10 @@ internal sealed class DefaultRequestExecutor : IRequestExecutor
                 // is disposed with the batch response stream, not here.
                 unwrappedResults.Enqueue(stream);
 
-                await foreach (var item in stream.ReadResultsAsync().WithCancellation(cancellationToken))
+                await foreach (var item in stream
+                    .ReadResultsAsync()
+                    .WithCancellation(cancellationToken)
+                    .ConfigureAwait(false))
                 {
                     completed.Enqueue(item);
                 }
@@ -425,7 +429,7 @@ internal sealed class DefaultRequestExecutor : IRequestExecutor
 
                 if (tasks is not null)
                 {
-                    await Task.WhenAll(tasks);
+                    await Task.WhenAll(tasks).ConfigureAwait(false);
                 }
 
                 break;

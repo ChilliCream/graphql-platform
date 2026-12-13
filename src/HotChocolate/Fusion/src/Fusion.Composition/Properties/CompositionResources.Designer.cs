@@ -2690,7 +2690,7 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to The router context field &apos;{0}&apos; has no binding directive. Only a field of a nested @routerContext type can omit it..
+        ///   Looks up a localized string similar to The router context field &apos;{0}&apos; has no binding directive. Only a field with a nested router context input type can omit it..
         /// </summary>
         internal static string LogEntryHelper_RouterContextFieldUnbound {
             get {
@@ -2717,11 +2717,29 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The input type &apos;{0}&apos; in schema &apos;{1}&apos; is marked @routerContext but is used as the type of router context field &apos;{2}&apos;. Remove the marker..
+        /// </summary>
+        internal static string LogEntryHelper_RouterContextNestedRoot {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_RouterContextNestedRoot", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The type &apos;{0}&apos; is used by the router context and by the composite schema..
         /// </summary>
         internal static string LogEntryHelper_RouterContextTypeClash {
             get {
                 return ResourceManager.GetString("LogEntryHelper_RouterContextTypeClash", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The input type &apos;{0}&apos; in schema &apos;{1}&apos; is used by the router context and by the schema itself. Use a separate type for the router context..
+        /// </summary>
+        internal static string LogEntryHelper_RouterContextTypeShared {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_RouterContextTypeShared", resourceCulture);
             }
         }
     }

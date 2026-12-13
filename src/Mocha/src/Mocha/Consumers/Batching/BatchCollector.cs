@@ -55,7 +55,7 @@ internal sealed class BatchCollector<TEvent> : IAsyncDisposable
 
         if (batch is not null)
         {
-            await _onBatchReady(batch);
+            await _onBatchReady(batch).ConfigureAwait(false);
         }
 
         return entry;
@@ -102,7 +102,7 @@ internal sealed class BatchCollector<TEvent> : IAsyncDisposable
             batch = FlushBufferLocked(BatchCompletionMode.Time);
         }
 
-        await _onBatchReady(batch);
+        await _onBatchReady(batch).ConfigureAwait(false);
     }
 
     private MessageBatch<TEvent> FlushBufferLocked(BatchCompletionMode mode)
@@ -133,11 +133,11 @@ internal sealed class BatchCollector<TEvent> : IAsyncDisposable
             }
         }
 
-        await _delay.DisposeAsync();
+        await _delay.DisposeAsync().ConfigureAwait(false);
 
         if (remaining is not null)
         {
-            await _onBatchReady(remaining);
+            await _onBatchReady(remaining).ConfigureAwait(false);
         }
     }
 }

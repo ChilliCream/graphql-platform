@@ -259,10 +259,12 @@ public class HttpMultipartMiddlewareTests(TestServerFactory serverFactory) : Ser
         // arrange
         var server = CreateStarWarsServer();
 
-        const string query = @"
-                query ($upload: Upload!) {
-                    singleUpload(file: $upload)
-                }";
+        const string query =
+            """
+            query ($upload: Upload!) {
+                singleUpload(file: $upload)
+            }
+            """;
 
         var request = JsonConvert.SerializeObject(
             new ClientQueryRequest
@@ -296,10 +298,12 @@ public class HttpMultipartMiddlewareTests(TestServerFactory serverFactory) : Ser
         // arrange
         var server = CreateStarWarsServer();
 
-        const string query = @"
-                query ($upload: Upload) {
-                    optionalUpload(file: $upload)
-                }";
+        const string query =
+            """
+            query ($upload: Upload) {
+                optionalUpload(file: $upload)
+            }
+            """;
 
         var request = JsonConvert.SerializeObject(
             new ClientQueryRequest
@@ -337,10 +341,12 @@ public class HttpMultipartMiddlewareTests(TestServerFactory serverFactory) : Ser
         var result = await server.PostAsync(
             new ClientQueryRequest
             {
-                Query = @"
+                Query =
+                    """
                     query ($upload: Upload) {
                         optionalUpload(file: $upload)
-                    }",
+                    }
+                    """,
                 Variables = new Dictionary<string, object?>
                 {
                     { "upload", null }
@@ -369,10 +375,12 @@ public class HttpMultipartMiddlewareTests(TestServerFactory serverFactory) : Ser
         // arrange
         var server = CreateStarWarsServer();
 
-        const string query = @"
-                query ($upload: Upload!, $text: String!) {
-                    uploadWithText(file: $upload, text: $text)
-                }";
+        const string query =
+            """
+            query ($upload: Upload!, $text: String!) {
+                uploadWithText(file: $upload, text: $text)
+            }
+            """;
 
         var request = JsonConvert.SerializeObject(
             new ClientQueryRequest
@@ -418,10 +426,12 @@ public class HttpMultipartMiddlewareTests(TestServerFactory serverFactory) : Ser
         // arrange
         var server = CreateStarWarsServer();
 
-        const string query = @"
-                query ($upload: Upload!, $text: String!) {
-                    uploadWithText(file: $upload, text: $text)
-                }";
+        const string query =
+            """
+            query ($upload: Upload!, $text: String!) {
+                uploadWithText(file: $upload, text: $text)
+            }
+            """;
 
         var request = JsonConvert.SerializeObject(
             new ClientQueryRequest
@@ -467,10 +477,12 @@ public class HttpMultipartMiddlewareTests(TestServerFactory serverFactory) : Ser
         // arrange
         var server = CreateStarWarsServer();
 
-        const string query = @"
-                query ($upload: Upload) {
-                    nullableUpload(file: $upload)
-                }";
+        const string query =
+            """
+            query ($upload: Upload) {
+                nullableUpload(file: $upload)
+            }
+            """;
 
         var request = JsonConvert.SerializeObject(
             new ClientQueryRequest
@@ -508,10 +520,12 @@ public class HttpMultipartMiddlewareTests(TestServerFactory serverFactory) : Ser
         var result = await server.PostAsync(
             new ClientQueryRequest
             {
-                Query = @"
+                Query =
+                    """
                     query ($upload: Upload) {
                         nullableUpload(file: $upload)
-                    }",
+                    }
+                    """,
                 Variables = new Dictionary<string, object?>
                 {
                     { "upload", null }
@@ -540,10 +554,12 @@ public class HttpMultipartMiddlewareTests(TestServerFactory serverFactory) : Ser
         // arrange
         var server = CreateStarWarsServer();
 
-        const string query = @"
-                query ($input: InputWithOptionalFileInput!) {
-                    optionalObjectUpload(input: $input)
-                }";
+        const string query =
+            """
+            query ($input: InputWithOptionalFileInput!) {
+                optionalObjectUpload(input: $input)
+            }
+            """;
 
         var request = JsonConvert.SerializeObject(
             new ClientQueryRequest
@@ -577,10 +593,12 @@ public class HttpMultipartMiddlewareTests(TestServerFactory serverFactory) : Ser
         // arrange
         var server = CreateStarWarsServer();
 
-        const string query = @"
-                query ($upload: Upload!) {
-                    optionalObjectUpload(input: { file: $upload })
-                }";
+        const string query =
+            """
+            query ($upload: Upload!) {
+                optionalObjectUpload(input: { file: $upload })
+            }
+            """;
 
         var request = JsonConvert.SerializeObject(
             new ClientQueryRequest
@@ -614,10 +632,12 @@ public class HttpMultipartMiddlewareTests(TestServerFactory serverFactory) : Ser
         // arrange
         var server = CreateStarWarsServer();
 
-        const string query = @"
-                query ($input: InputWithFileInput!) {
-                    objectUpload(input: $input)
-                }";
+        const string query =
+            """
+            query ($input: InputWithFileInput!) {
+                objectUpload(input: $input)
+            }
+            """;
 
         var request = JsonConvert.SerializeObject(
             new ClientQueryRequest
@@ -651,10 +671,12 @@ public class HttpMultipartMiddlewareTests(TestServerFactory serverFactory) : Ser
         // arrange
         var server = CreateStarWarsServer();
 
-        const string query = @"
-                query ($input: InputWithFileInput!) {
-                    objectUpload(input: $input)
-                }";
+        const string query =
+            """
+            query ($input: InputWithFileInput!) {
+                objectUpload(input: $input)
+            }
+            """;
 
         var request = JsonConvert.SerializeObject(
             new ClientQueryRequest
@@ -694,10 +716,12 @@ public class HttpMultipartMiddlewareTests(TestServerFactory serverFactory) : Ser
         // arrange
         var server = CreateStarWarsServer();
 
-        const string query = @"
+        const string query =
+            """
             query ($upload: Upload!) {
                 objectUpload(input: { file: $upload })
-            }";
+            }
+            """;
 
         var request = JsonConvert.SerializeObject(
             new ClientQueryRequest
@@ -732,9 +756,11 @@ public class HttpMultipartMiddlewareTests(TestServerFactory serverFactory) : Ser
         var server = CreateStarWarsServer();
 
         const string query =
-            @"query ($input: [[InputWithFileInput!]!]!) {
+            """
+            query ($input: [[InputWithFileInput!]!]!) {
                 listUpload(input: $input)
-            }";
+            }
+            """;
 
         var request = JsonConvert.SerializeObject(
             new ClientQueryRequest
@@ -777,10 +803,12 @@ public class HttpMultipartMiddlewareTests(TestServerFactory serverFactory) : Ser
         // arrange
         var server = CreateStarWarsServer();
 
-        const string query = @"
-                query ($upload: Upload!) {
-                    singleUpload(file: $upload)
-                }";
+        const string query =
+            """
+            query ($upload: Upload!) {
+                singleUpload(file: $upload)
+            }
+            """;
 
         var request = JsonConvert.SerializeObject(
             new ClientQueryRequest

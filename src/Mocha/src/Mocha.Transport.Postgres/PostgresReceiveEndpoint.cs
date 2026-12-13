@@ -100,16 +100,18 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
         {
             try
             {
-                await _signal.WaitAsync(cancellationToken);
+                await _signal.WaitAsync(cancellationToken).ConfigureAwait(false);
 
                 var hasMore = true;
                 while (hasMore && !cancellationToken.IsCancellationRequested)
                 {
-                    using var batch = await transport.MessageStore.ReadMessagesAsync(
-                        _maxBatchSize,
-                        Queue.Name,
-                        _consumerId,
-                        cancellationToken);
+                    using var batch = await transport.MessageStore
+                        .ReadMessagesAsync(
+                            _maxBatchSize,
+                            Queue.Name,
+                            _consumerId,
+                            cancellationToken)
+                        .ConfigureAwait(false);
 
                     if (batch.Count == 0)
                     {
@@ -119,20 +121,23 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
 
                     try
                     {
-                        await Parallel.ForEachAsync(
-                            batch.Messages,
-                            new ParallelOptions
-                            {
-                                MaxDegreeOfParallelism = _maxConcurrency,
-                                CancellationToken = cancellationToken
-                            },
-                            (message, ct) => new ValueTask(ProcessMessageAsync(message, logger, ct)));
+                        await Parallel
+                            .ForEachAsync(
+                                batch.Messages,
+                                new ParallelOptions
+                                {
+                                    MaxDegreeOfParallelism = _maxConcurrency,
+                                    CancellationToken = cancellationToken
+                                },
+                                (message, ct) =>
+                                    new ValueTask(ProcessMessageAsync(message, logger, ct)))
+                            .ConfigureAwait(false);
                     }
                     finally
                     {
                         if (cancellationToken.IsCancellationRequested)
                         {
-                            await ReleaseLeasedMessagesAsync(batch, logger);
+                            await ReleaseLeasedMessagesAsync(batch, logger).ConfigureAwait(false);
                         }
                     }
 
@@ -143,7 +148,7 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
                 consecutiveFailures = 0;
 
                 // After draining all messages, check for future scheduled messages
-                await UpdateScheduledTriggerAsync(cancellationToken);
+                await UpdateScheduledTriggerAsync(cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -166,13 +171,19 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
 
                 try
                 {
-                    await Task.Delay(TimeSpan.FromSeconds(backoffSeconds), cancellationToken);
+                    await Task
+                        .Delay(TimeSpan.FromSeconds(backoffSeconds), cancellationToken)
+                        .ConfigureAwait(false);
 
                     // Wait for the database to become reachable before resuming the polling loop.
-                    while (!await transport.ConnectionManager.IsHealthyAsync())
+                    while (!await transport.ConnectionManager
+                        .IsHealthyAsync()
+                        .ConfigureAwait(false))
                     {
                         logger.WaitingForDatabase(Queue.Name);
-                        await Task.Delay(TimeSpan.FromSeconds(maxBackoffSeconds), cancellationToken);
+                        await Task
+                            .Delay(TimeSpan.FromSeconds(maxBackoffSeconds), cancellationToken)
+                            .ConfigureAwait(false);
                     }
                 }
                 catch (OperationCanceledException)
@@ -191,14 +202,15 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
         try
         {
             await ExecuteAsync(
-                static (context, state) =>
-                {
-                    var feature = context.Features.GetOrSet<PostgresReceiveFeature>();
-                    feature.MessageItem = state;
-                    feature.TransportMessageId = state.TransportMessageId;
-                },
-                message,
-                cancellationToken);
+                    static (context, state) =>
+                    {
+                        var feature = context.Features.GetOrSet<PostgresReceiveFeature>();
+                        feature.MessageItem = state;
+                        feature.TransportMessageId = state.TransportMessageId;
+                    },
+                    message,
+                    cancellationToken)
+                .ConfigureAwait(false);
         }
         catch (Exception) when (cancellationToken.IsCancellationRequested)
         {
@@ -208,20 +220,20 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
         }
         catch (Exception ex)
         {
-            await ReleaseFailedMessageAsync(message, ex, logger);
+            await ReleaseFailedMessageAsync(message, ex, logger).ConfigureAwait(false);
             return;
         }
 
         try
         {
             // The message was handled, so it is deleted even when the endpoint is stopping.
-            await transport.MessageStore.DeleteMessageAsync(
-                message.TransportMessageId,
-                CancellationToken.None);
+            await transport.MessageStore
+                .DeleteMessageAsync(message.TransportMessageId, CancellationToken.None)
+                .ConfigureAwait(false);
         }
         catch (Exception ex)
         {
-            await ReleaseFailedMessageAsync(message, ex, logger);
+            await ReleaseFailedMessageAsync(message, ex, logger).ConfigureAwait(false);
         }
     }
 
@@ -232,10 +244,9 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
         try
         {
             var errorInfo = ErrorInfo.From(exception);
-            await transport.MessageStore.ReleaseMessageAsync(
-                message.TransportMessageId,
-                errorInfo,
-                CancellationToken.None);
+            await transport.MessageStore
+                .ReleaseMessageAsync(message.TransportMessageId, errorInfo, CancellationToken.None)
+                .ConfigureAwait(false);
         }
         catch (Exception releaseEx)
         {
@@ -253,10 +264,12 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
 
         try
         {
-            await transport.MessageStore.ReleaseLeasedMessagesAsync(
-                transportMessageIds,
-                _consumerId,
-                CancellationToken.None);
+            await transport.MessageStore
+                .ReleaseLeasedMessagesAsync(
+                    transportMessageIds,
+                    _consumerId,
+                    CancellationToken.None)
+                .ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -266,9 +279,9 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
 
     private async Task UpdateScheduledTriggerAsync(CancellationToken cancellationToken)
     {
-        var scheduledAt = await transport.MessageStore.GetNextScheduledTimeAsync(
-            Queue.Name,
-            cancellationToken);
+        var scheduledAt = await transport.MessageStore
+            .GetNextScheduledTimeAsync(Queue.Name, cancellationToken)
+            .ConfigureAwait(false);
 
         if (scheduledAt is null)
         {
@@ -288,7 +301,7 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
                 return;
             }
 
-            await _delayedTrigger.DisposeAsync();
+            await _delayedTrigger.DisposeAsync().ConfigureAwait(false);
         }
 
         _delayedTrigger = new PostgresDelayedTrigger(scheduledAt.Value, _signal!);
@@ -303,7 +316,7 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
 
         if (_cts is not null)
         {
-            await _cts.CancelAsync();
+            await _cts.CancelAsync().ConfigureAwait(false);
         }
 
         if (_pollingTask is not null)
@@ -312,7 +325,7 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
             {
                 // The loop is already cancelled. The wait covers its unwinding and the release of its
                 // leased messages, so it does not observe the stop token.
-                await _pollingTask.WaitAsync(TimeSpan.FromSeconds(5));
+                await _pollingTask.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
             }
             catch (TimeoutException)
             {
@@ -328,7 +341,7 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
 
         if (_delayedTrigger is not null)
         {
-            await _delayedTrigger.DisposeAsync();
+            await _delayedTrigger.DisposeAsync().ConfigureAwait(false);
             _delayedTrigger = null;
         }
 

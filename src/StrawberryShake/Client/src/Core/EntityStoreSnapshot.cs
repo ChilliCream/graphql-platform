@@ -19,7 +19,7 @@ internal sealed class EntityStoreSnapshot : IEntityStoreSnapshot
 
     internal Dictionary<EntityId, object> Copy()
     {
-        return new(_entities);
+        return [with(_entities)];
     }
 
     public ulong Version { get; }
