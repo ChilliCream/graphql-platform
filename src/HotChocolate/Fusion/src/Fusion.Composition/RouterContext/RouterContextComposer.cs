@@ -442,7 +442,7 @@ internal sealed class RouterContextComposer
 
     private sealed class TypeBuilder(string name)
     {
-        public Dictionary<string, RouterContextField> Fields { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, RouterContextField> Fields { get; } = [];
 
         public RouterContextType ToType() => new(name, [.. Fields.Values]);
     }

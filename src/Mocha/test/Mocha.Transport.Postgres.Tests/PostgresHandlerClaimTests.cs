@@ -75,8 +75,8 @@ public class PostgresHandlerClaimTests
             .Where(e => e.Queue.Name == "merged-queue")
             .ToList();
 
-        Assert.Single(endpoints);
-        Assert.Equal("merged-queue", endpoints[0].Queue.Name);
+        var endpoint = Assert.Single(endpoints);
+        Assert.Equal("merged-queue", endpoint.Queue.Name);
     }
 
     [Fact]

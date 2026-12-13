@@ -37,7 +37,8 @@ public class MongoDbCursorPagingAggregateFluentTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 foos {
                     edges {
                         node {
@@ -55,7 +56,8 @@ public class MongoDbCursorPagingAggregateFluentTests
                         endCursor
                     }
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -73,7 +75,8 @@ public class MongoDbCursorPagingAggregateFluentTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 foos(first: 2) {
                     edges {
                         node {
@@ -91,7 +94,8 @@ public class MongoDbCursorPagingAggregateFluentTests
                         endCursor
                     }
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -147,7 +151,8 @@ public class MongoDbCursorPagingAggregateFluentTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 foos {
                     edges {
                         node {
@@ -165,7 +170,8 @@ public class MongoDbCursorPagingAggregateFluentTests
                         endCursor
                     }
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -183,11 +189,13 @@ public class MongoDbCursorPagingAggregateFluentTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 foos {
                     totalCount
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert
@@ -205,14 +213,16 @@ public class MongoDbCursorPagingAggregateFluentTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"{
+            """
+            {
                 foos(first:1) {
                     nodes {
                         bar
                     }
                     totalCount
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // assert

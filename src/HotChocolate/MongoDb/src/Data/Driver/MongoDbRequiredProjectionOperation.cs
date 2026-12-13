@@ -19,7 +19,7 @@ internal sealed class MongoDbRequiredProjectionOperation(string path) : MongoDbP
         IBsonSerializerRegistry serializerRegistry,
         out BsonDocument document)
     {
-        document = new BsonDocument();
+        document = [];
         var serializer = documentSerializer;
         string? resolvedPath = null;
 

@@ -123,8 +123,8 @@ public class SortConventionTests
         var error =
             Assert.Throws<SchemaException>(() => CreateSchemaWith(type, convention));
 
-        Assert.Single(error.Errors);
-        error.Errors[0].Message.MatchSnapshot();
+        var schemaError = Assert.Single(error.Errors);
+        schemaError.Message.MatchSnapshot();
     }
 
     [Fact]
@@ -171,8 +171,8 @@ public class SortConventionTests
         var error =
             Assert.Throws<SchemaException>(() => CreateSchemaWith(type, convention));
 
-        Assert.Single(error.Errors);
-        error.Errors[0].Message.MatchSnapshot();
+        var schemaError = Assert.Single(error.Errors);
+        schemaError.Message.MatchSnapshot();
     }
 
     [Fact]
@@ -199,8 +199,8 @@ public class SortConventionTests
         var error =
             Assert.Throws<SchemaException>(() => CreateSchemaWith(type, convention));
 
-        Assert.Single(error.Errors);
-        error.Errors[0].Message.MatchSnapshot();
+        var schemaError = Assert.Single(error.Errors);
+        schemaError.Message.MatchSnapshot();
     }
 
     [Fact]

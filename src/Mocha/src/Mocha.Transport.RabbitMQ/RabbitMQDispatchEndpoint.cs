@@ -45,29 +45,33 @@ public sealed class RabbitMQDispatchEndpoint(RabbitMQMessagingTransport transpor
         if (transport.ReplyReceiveEndpoint is RabbitMQReceiveEndpoint replyEndpoint
             && envelope.ResponseAddress == replyEndpoint.Source.Address.ToString())
         {
-            await replyEndpoint.WaitUntilAttachedAsync(cancellationToken);
+            await replyEndpoint.WaitUntilAttachedAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        using var lease = await dispatcher.RentChannelAsync(cancellationToken);
+        using var lease = await dispatcher
+            .RentChannelAsync(cancellationToken)
+            .ConfigureAwait(false);
 
         try
         {
-            await EnsureProvisionedAsync(lease, cancellationToken);
+            await EnsureProvisionedAsync(lease, cancellationToken).ConfigureAwait(false);
 
             var properties = RabbitMQMessageEnvelopeFormatter.Format(envelope, timeProvider);
             properties.EnsureHeadersFit(lease.Connection);
 
             try
             {
-                await PublishAsync(lease.Channel, envelope, properties, cancellationToken);
+                await PublishAsync(lease.Channel, envelope, properties, cancellationToken)
+                    .ConfigureAwait(false);
             }
             catch (PublishException ex)
                 when (ex.IsReturn && Queue is { Exclusive: false } queue && transport.Topology.ShouldProvision(queue))
             {
                 // The queue of the endpoint does not exist. It is declared again with its bindings, and the
                 // message is sent once more.
-                await ProvisionQueueAsync(lease, queue, cancellationToken);
-                await PublishAsync(lease.Channel, envelope, properties, cancellationToken);
+                await ProvisionQueueAsync(lease, queue, cancellationToken).ConfigureAwait(false);
+                await PublishAsync(lease.Channel, envelope, properties, cancellationToken)
+                    .ConfigureAwait(false);
             }
 
             // The channel is used again only when the broker answered the publish. A late answer must not
@@ -110,18 +114,20 @@ public sealed class RabbitMQDispatchEndpoint(RabbitMQMessagingTransport transpor
         // An exclusive queue belongs to the connection that declares it, which must be the consumer's.
         if (Queue is { Exclusive: false } queue && topology.ShouldProvision(queue))
         {
-            await ProvisionQueueAsync(lease, queue, cancellationToken);
+            await ProvisionQueueAsync(lease, queue, cancellationToken).ConfigureAwait(false);
         }
 
         if (Exchange is { } exchange && topology.ShouldProvision(exchange))
         {
             await exchange
                 .ProvisionAsync(lease.Channel, lease.Connection, cancellationToken)
-                .WaitOrAbandonAsync(cancellationToken);
+                .WaitOrAbandonAsync(cancellationToken)
+                .ConfigureAwait(false);
 
             if (_isExchangeMissing)
             {
-                await ProvisionBindingsAsync(lease, exchange, cancellationToken);
+                await ProvisionBindingsAsync(lease, exchange, cancellationToken)
+                    .ConfigureAwait(false);
                 _isExchangeMissing = false;
             }
         }
@@ -145,7 +151,8 @@ public sealed class RabbitMQDispatchEndpoint(RabbitMQMessagingTransport transpor
             {
                 await binding
                     .ProvisionAsync(lease.Channel, lease.Connection, cancellationToken)
-                    .WaitOrAbandonAsync(cancellationToken);
+                    .WaitOrAbandonAsync(cancellationToken)
+                    .ConfigureAwait(false);
             }
         }
     }

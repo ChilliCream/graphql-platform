@@ -39,7 +39,7 @@ public static class EntityTypeDescriptorMapper
                         namedType.Name,
                         out var components))
                     {
-                        components = new Dictionary<string, bool>(StringComparer.Ordinal);
+                        components = [with(StringComparer.Ordinal)];
                         entityTypes.Add(namedType.Name, components);
                     }
 

@@ -33,16 +33,16 @@ internal sealed class ResilientNpgsqlConnection : IAsyncDisposable
 
     public async Task Initialize(CancellationToken cancellationToken)
     {
-        await _asyncTaskDispatcher.Initialize(cancellationToken);
+        await _asyncTaskDispatcher.Initialize(cancellationToken).ConfigureAwait(false);
     }
 
     private async Task OnReconnectAsync(CancellationToken cancellationToken)
     {
-        await _sync.WaitAsync(cancellationToken);
+        await _sync.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            await Disconnect(cancellationToken);
-            await Connect(cancellationToken);
+            await Disconnect(cancellationToken).ConfigureAwait(false);
+            await Connect(cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -58,7 +58,7 @@ internal sealed class ResilientNpgsqlConnection : IAsyncDisposable
 
             try
             {
-                await Task.Delay(WaitOnFailureInMs, cancellationToken);
+                await Task.Delay(WaitOnFailureInMs, cancellationToken).ConfigureAwait(false);
             }
             catch
             {
@@ -76,16 +76,16 @@ internal sealed class ResilientNpgsqlConnection : IAsyncDisposable
 
     private async Task Connect(CancellationToken cancellationToken)
     {
-        var connection = await _connectionFactory(cancellationToken);
+        var connection = await _connectionFactory(cancellationToken).ConfigureAwait(false);
         if (connection.State == ConnectionState.Closed)
         {
-            await connection.OpenAsync(cancellationToken);
+            await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
         }
 
         connection.StateChange += OnConnectionStateChanged;
         Connection = connection;
 
-        await _onConnect(cancellationToken);
+        await _onConnect(cancellationToken).ConfigureAwait(false);
     }
 
     private async Task Disconnect(CancellationToken cancellationToken)
@@ -98,14 +98,14 @@ internal sealed class ResilientNpgsqlConnection : IAsyncDisposable
 
                 try
                 {
-                    await _onDisconnect(cancellationToken);
+                    await _onDisconnect(cancellationToken).ConfigureAwait(false);
                 }
                 catch
                 {
                     // on disconnect we ignore all exceptions
                 }
 
-                await Connection.DisposeAsync();
+                await Connection.DisposeAsync().ConfigureAwait(false);
             }
         }
         catch
@@ -142,12 +142,12 @@ internal sealed class ResilientNpgsqlConnection : IAsyncDisposable
     /// </summary>
     public async ValueTask DisposeAsync()
     {
-        await _asyncTaskDispatcher.DisposeAsync();
+        await _asyncTaskDispatcher.DisposeAsync().ConfigureAwait(false);
 
-        await _sync.WaitAsync();
+        await _sync.WaitAsync().ConfigureAwait(false);
         try
         {
-            await Disconnect(CancellationToken.None);
+            await Disconnect(CancellationToken.None).ConfigureAwait(false);
         }
         finally
         {

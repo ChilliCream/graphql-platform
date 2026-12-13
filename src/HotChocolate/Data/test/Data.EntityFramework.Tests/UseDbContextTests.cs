@@ -191,18 +191,20 @@ public class UseDbContextTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"query Test {
-                    authorOffsetPaging {
-                        items {
-                            name
-                        }
-                        pageInfo {
-                            hasNextPage
-                            hasPreviousPage
-                        }
-                        totalCount
+            """
+            query Test {
+                authorOffsetPaging {
+                    items {
+                        name
                     }
-                }",
+                    pageInfo {
+                        hasNextPage
+                        hasPreviousPage
+                    }
+                    totalCount
+                }
+            }
+            """,
             Xunit.TestContext.Current.CancellationToken);
 
         // assert
@@ -240,18 +242,20 @@ public class UseDbContextTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"query Test {
-                    queryableExtensionsOffset {
-                        items {
-                            name
-                        }
-                        pageInfo {
-                            hasNextPage
-                            hasPreviousPage
-                        }
-                        totalCount
+            """
+            query Test {
+                queryableExtensionsOffset {
+                    items {
+                        name
                     }
-                }",
+                    pageInfo {
+                        hasNextPage
+                        hasPreviousPage
+                    }
+                    totalCount
+                }
+            }
+            """,
             Xunit.TestContext.Current.CancellationToken);
 
         // assert
@@ -340,17 +344,19 @@ public class UseDbContextTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"query Test {
-                    authorOffsetPaging {
-                        items {
-                            name
-                        }
-                        pageInfo {
-                            hasNextPage
-                            hasPreviousPage
-                        }
+            """
+            query Test {
+                authorOffsetPaging {
+                    items {
+                        name
                     }
-                }",
+                    pageInfo {
+                        hasNextPage
+                        hasPreviousPage
+                    }
+                }
+            }
+            """,
             Xunit.TestContext.Current.CancellationToken);
 
         // assert
@@ -388,17 +394,19 @@ public class UseDbContextTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"query Test {
-                    authorOffsetPaging {
-                        items {
-                            name
-                        }
-                        pageInfo {
-                            hasNextPage
-                            hasPreviousPage
-                        }
+            """
+            query Test {
+                authorOffsetPaging {
+                    items {
+                        name
                     }
-                }",
+                    pageInfo {
+                        hasNextPage
+                        hasPreviousPage
+                    }
+                }
+            }
+            """,
             Xunit.TestContext.Current.CancellationToken);
 
         // assert
@@ -613,18 +621,20 @@ public class UseDbContextTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"query Test {
-                    authorCursorPaging {
-                        nodes {
-                            name
-                        }
-                        pageInfo {
-                            hasNextPage
-                            hasPreviousPage
-                        }
-                        totalCount
+            """
+            query Test {
+                authorCursorPaging {
+                    nodes {
+                        name
                     }
-                }",
+                    pageInfo {
+                        hasNextPage
+                        hasPreviousPage
+                    }
+                    totalCount
+                }
+            }
+            """,
             Xunit.TestContext.Current.CancellationToken);
 
         // assert
@@ -662,18 +672,20 @@ public class UseDbContextTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"query Test {
-                    authorCursorPaging {
-                        nodes {
-                            name
-                        }
-                        pageInfo {
-                            hasNextPage
-                            hasPreviousPage
-                        }
-                        totalCount
+            """
+            query Test {
+                authorCursorPaging {
+                    nodes {
+                        name
                     }
-                }",
+                    pageInfo {
+                        hasNextPage
+                        hasPreviousPage
+                    }
+                    totalCount
+                }
+            }
+            """,
             Xunit.TestContext.Current.CancellationToken);
 
         // assert
@@ -762,18 +774,20 @@ public class UseDbContextTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"query Test {
-                    authorCursorPaging {
-                        nodes {
-                            name
-                        }
-                        pageInfo {
-                            hasNextPage
-                            hasPreviousPage
-                        }
-                        totalCount
+            """
+            query Test {
+                authorCursorPaging {
+                    nodes {
+                        name
                     }
-                }",
+                    pageInfo {
+                        hasNextPage
+                        hasPreviousPage
+                    }
+                    totalCount
+                }
+            }
+            """,
             Xunit.TestContext.Current.CancellationToken);
 
         // assert
@@ -811,17 +825,19 @@ public class UseDbContextTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"query Test {
-                    authorCursorPaging {
-                        nodes {
-                            name
-                        }
-                        pageInfo {
-                            hasNextPage
-                            hasPreviousPage
-                        }
+            """
+            query Test {
+                authorCursorPaging {
+                    nodes {
+                        name
                     }
-                }",
+                    pageInfo {
+                        hasNextPage
+                        hasPreviousPage
+                    }
+                }
+            }
+            """,
             Xunit.TestContext.Current.CancellationToken);
 
         // assert
@@ -859,17 +875,19 @@ public class UseDbContextTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"query Test {
-                    authorCursorPaging {
-                        nodes {
-                            name
-                        }
-                        pageInfo {
-                            hasNextPage
-                            hasPreviousPage
-                        }
+            """
+            query Test {
+                authorCursorPaging {
+                    nodes {
+                        name
                     }
-                }",
+                    pageInfo {
+                        hasNextPage
+                        hasPreviousPage
+                    }
+                }
+            }
+            """,
             Xunit.TestContext.Current.CancellationToken);
 
         // assert
@@ -907,17 +925,19 @@ public class UseDbContextTests
 
         // act
         var result = await executor.ExecuteAsync(
-            @"query Test {
-                    authorCursorPaging {
-                        nodes {
-                            name
-                        }
-                        pageInfo {
-                            hasNextPage
-                            hasPreviousPage
-                        }
+            """
+            query Test {
+                authorCursorPaging {
+                    nodes {
+                        name
                     }
-                }",
+                    pageInfo {
+                        hasNextPage
+                        hasPreviousPage
+                    }
+                }
+            }
+            """,
             Xunit.TestContext.Current.CancellationToken);
 
         // assert

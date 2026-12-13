@@ -28,7 +28,7 @@ internal static class CompositionHelper
         string? routerContextSourceText = null)
     {
         var existingSourceSchemaNames = new SortedSet<string>(
-            await archive.GetSourceSchemaNamesAsync(cancellationToken),
+            await archive.GetSourceSchemaNamesAsync(cancellationToken).ConfigureAwait(false),
             StringComparer.Ordinal);
 
         var normalizedToRealExistingSchemaNameLookup =
@@ -82,7 +82,9 @@ internal static class CompositionHelper
                 continue;
             }
 
-            var configuration = await archive.TryGetSourceSchemaConfigurationAsync(schemaName, cancellationToken);
+            var configuration = await archive
+                .TryGetSourceSchemaConfigurationAsync(schemaName, cancellationToken)
+                .ConfigureAwait(false);
 
             if (configuration is null)
             {
@@ -91,8 +93,12 @@ internal static class CompositionHelper
 
             carriedSourceSchemaConfigurations.Add(configuration);
 
-            var sourceText = await ReadSchemaSourceTextAsync(configuration, cancellationToken);
-            var extensionsSourceText = await TryReadSchemaExtensionsTextAsync(configuration, cancellationToken);
+            var sourceText = await ReadSchemaSourceTextAsync(configuration, cancellationToken)
+                .ConfigureAwait(false);
+            var extensionsSourceText = await TryReadSchemaExtensionsTextAsync(
+                    configuration,
+                    cancellationToken)
+                .ConfigureAwait(false);
 
             allSourceSchemas[schemaName] = (
                 new SourceSchemaText(schemaName, sourceText, extensionsSourceText),
@@ -100,7 +106,8 @@ internal static class CompositionHelper
         }
 
         var (compositionSettingsRead, existingCompositionSettings) =
-            await TryGetCompositionSettingsAsync(archive, compositionLog, cancellationToken);
+            await TryGetCompositionSettingsAsync(archive, compositionLog, cancellationToken)
+                .ConfigureAwait(false);
 
         if (!compositionSettingsRead)
         {
@@ -212,7 +219,7 @@ internal static class CompositionHelper
             SourceSchemas = [.. allSourceSchemas.Keys]
         };
 
-        await archive.SetArchiveMetadataAsync(metadata, cancellationToken);
+        await archive.SetArchiveMetadataAsync(metadata, cancellationToken).ConfigureAwait(false);
 
         foreach (var (schemaName, (schema, settings)) in allSourceSchemas)
         {
@@ -220,23 +227,28 @@ internal static class CompositionHelper
                 ? default
                 : Encoding.UTF8.GetBytes(schema.ExtensionsSourceText);
 
-            await archive.SetSourceSchemaConfigurationAsync(
-                schemaName,
-                Encoding.UTF8.GetBytes(schema.SourceText),
-                settings,
-                schemaExtensions,
-                cancellationToken);
+            await archive
+                .SetSourceSchemaConfigurationAsync(
+                    schemaName,
+                    Encoding.UTF8.GetBytes(schema.SourceText),
+                    settings,
+                    schemaExtensions,
+                    cancellationToken)
+                .ConfigureAwait(false);
         }
 
         using var gatewaySettings = JsonDocument.Parse(bufferWriter.WrittenMemory);
 
-        await archive.SetGatewayConfigurationAsync(
-            result.Value + Environment.NewLine,
-            gatewaySettings,
-            gatewayFormatVersion,
-            cancellationToken);
+        await archive
+            .SetGatewayConfigurationAsync(
+                result.Value + Environment.NewLine,
+                gatewaySettings,
+                gatewayFormatVersion,
+                cancellationToken)
+            .ConfigureAwait(false);
 
-        await SaveCompositionSettingsAsync(archive, mergedCompositionSettings, cancellationToken);
+        await SaveCompositionSettingsAsync(archive, mergedCompositionSettings, cancellationToken)
+            .ConfigureAwait(false);
 
         if (legacyArchive is not null)
         {
@@ -245,10 +257,12 @@ internal static class CompositionHelper
                 legacyArchive.Position = 0;
             }
 
-            await archive.SetLegacyArchiveFileAsync(legacyArchive, cancellationToken);
+            await archive
+                .SetLegacyArchiveFileAsync(legacyArchive, cancellationToken)
+                .ConfigureAwait(false);
         }
 
-        await archive.CommitAsync(cancellationToken);
+        await archive.CommitAsync(cancellationToken).ConfigureAwait(false);
 
         return result;
     }
@@ -307,7 +321,9 @@ internal static class CompositionHelper
         ICompositionLog compositionLog,
         CancellationToken cancellationToken)
     {
-        using var rawCompositionSettings = await archive.GetCompositionSettingsAsync(cancellationToken);
+        using var rawCompositionSettings = await archive
+            .GetCompositionSettingsAsync(cancellationToken)
+            .ConfigureAwait(false);
 
         if (rawCompositionSettings is null)
         {
@@ -443,31 +459,39 @@ internal static class CompositionHelper
             settings,
             SettingsJsonSerializerContext.Default.CompositionSettings);
 
-        await archive.SetCompositionSettingsAsync(settingsJson, cancellationToken);
+        await archive
+            .SetCompositionSettingsAsync(settingsJson, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private static async Task<string> ReadSchemaSourceTextAsync(
         SourceSchemaConfiguration configuration,
         CancellationToken cancellationToken)
     {
-        await using var stream = await configuration.OpenReadSchemaAsync(cancellationToken);
+        var stream = await configuration
+            .OpenReadSchemaAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await using var streamDisposal = stream.ConfigureAwait(false);
         using var reader = new StreamReader(stream, Encoding.UTF8);
-        return await reader.ReadToEndAsync(cancellationToken);
+        return await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task<string?> TryReadSchemaExtensionsTextAsync(
         SourceSchemaConfiguration configuration,
         CancellationToken cancellationToken)
     {
-        await using var stream = await configuration.TryOpenReadSchemaExtensionsAsync(cancellationToken);
+        var stream = await configuration
+            .TryOpenReadSchemaExtensionsAsync(cancellationToken)
+            .ConfigureAwait(false);
 
         if (stream is null)
         {
             return null;
         }
 
+        await using var streamDisposal = stream.ConfigureAwait(false);
         using var reader = new StreamReader(stream, Encoding.UTF8);
-        return await reader.ReadToEndAsync(cancellationToken);
+        return await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private sealed class CarriedSourceSchemaConfigurationCollection : IDisposable

@@ -229,13 +229,13 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
 
         try
         {
-            await OnBeforeStartAsync(context, cancellationToken);
+            await OnBeforeStartAsync(context, cancellationToken).ConfigureAwait(false);
 
             foreach (var endpoint in ReceiveEndpoints)
             {
                 if (endpoint.Kind == ReceiveEndpointKind.Reply)
                 {
-                    await endpoint.StartAsync(context, cancellationToken);
+                    await endpoint.StartAsync(context, cancellationToken).ConfigureAwait(false);
                 }
             }
 
@@ -245,7 +245,7 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
                 {
                     if (endpoint.Kind != ReceiveEndpointKind.Reply)
                     {
-                        await endpoint.StartAsync(context, cancellationToken);
+                        await endpoint.StartAsync(context, cancellationToken).ConfigureAwait(false);
                     }
                 }
             }
@@ -253,7 +253,8 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
         catch
         {
             // A failure while stopping is dropped, so that the caller sees why the start failed.
-            await StopCoreAsync(context, new CancellationToken(canceled: true));
+            await StopCoreAsync(context, new CancellationToken(canceled: true))
+                .ConfigureAwait(false);
             throw;
         }
 
@@ -274,7 +275,7 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
             throw ThrowHelper.TransportNotStarted();
         }
 
-        var failure = await StopCoreAsync(context, cancellationToken);
+        var failure = await StopCoreAsync(context, cancellationToken).ConfigureAwait(false);
         failure?.Throw();
 
         IsStarted = false;
@@ -288,24 +289,30 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
 
         try
         {
-            await OnBeforeStopAsync(cancellationToken);
+            await OnBeforeStopAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
             failure = ExceptionDispatchInfo.Capture(ex);
         }
 
-        await Task.WhenAll(ReceiveEndpoints
-            .Where(static endpoint => endpoint.Kind != ReceiveEndpointKind.Reply)
-            .Select(StopEndpointAsync));
+        await Task
+            .WhenAll(
+                ReceiveEndpoints
+                    .Where(static endpoint => endpoint.Kind != ReceiveEndpointKind.Reply)
+                    .Select(StopEndpointAsync))
+            .ConfigureAwait(false);
 
-        await Task.WhenAll(ReceiveEndpoints
-            .Where(static endpoint => endpoint.Kind == ReceiveEndpointKind.Reply)
-            .Select(StopEndpointAsync));
+        await Task
+            .WhenAll(
+                ReceiveEndpoints
+                    .Where(static endpoint => endpoint.Kind == ReceiveEndpointKind.Reply)
+                    .Select(StopEndpointAsync))
+            .ConfigureAwait(false);
 
         try
         {
-            await OnAfterStopAsync(cancellationToken);
+            await OnAfterStopAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -318,7 +325,7 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
         {
             try
             {
-                await endpoint.StopAsync(context, cancellationToken);
+                await endpoint.StopAsync(context, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception ex)
             {

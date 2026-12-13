@@ -32,8 +32,13 @@ internal sealed class OpaService : IOpaService
 
         using var response = await _client.PostAsync(policyPath, body, cancellationToken).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
-        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        var document = await JsonDocument.ParseAsync(stream, default, cancellationToken);
+        var stream = await response.Content
+            .ReadAsStreamAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await using var streamDisposal = stream.ConfigureAwait(false);
+        var document = await JsonDocument
+            .ParseAsync(stream, default, cancellationToken)
+            .ConfigureAwait(false);
         return new OpaQueryResponse(document);
     }
 }

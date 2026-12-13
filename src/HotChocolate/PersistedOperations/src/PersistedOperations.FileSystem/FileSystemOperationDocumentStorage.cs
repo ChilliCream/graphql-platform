@@ -47,7 +47,8 @@ public class FileSystemOperationDocumentStorage : IOperationDocumentStorage
         CancellationToken cancellationToken)
     {
         const int chunkSize = 4096;
-        await using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read);
+        var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read);
+        await using var streamDisposal = stream.ConfigureAwait(false);
         using var writer = new PooledArrayWriter();
         int read;
 
@@ -89,7 +90,8 @@ public class FileSystemOperationDocumentStorage : IOperationDocumentStorage
             return;
         }
 
-        await using var stream = new FileStream(filePath, FileMode.CreateNew, FileAccess.Write);
+        var stream = new FileStream(filePath, FileMode.CreateNew, FileAccess.Write);
+        await using var streamDisposal = stream.ConfigureAwait(false);
         await document.WriteToAsync(stream, cancellationToken).ConfigureAwait(false);
         await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
     }

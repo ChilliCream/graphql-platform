@@ -135,7 +135,7 @@ public sealed class NitroExtensionsTests
         var exception = Record.Exception(() => builder.AddNitroComposition(stage));
 
         // assert
-        Assert.Equal("stage", Assert.IsAssignableFrom<ArgumentException>(exception).ParamName);
+        Assert.Equal("stage", Assert.IsType<ArgumentException>(exception, exactMatch: false).ParamName);
     }
 
     [Fact]
@@ -222,7 +222,7 @@ public sealed class NitroExtensionsTests
         var exception = Record.Exception(() => gateway.WithNitroApiId(apiId!));
 
         // assert
-        Assert.Equal("apiId", Assert.IsAssignableFrom<ArgumentException>(exception).ParamName);
+        Assert.Equal("apiId", Assert.IsType<ArgumentException>(exception, exactMatch: false).ParamName);
     }
 
     [Fact]

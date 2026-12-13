@@ -116,18 +116,19 @@ public sealed class SagaConsumer(Saga saga) : Consumer(saga.GetType())
         // a retried attempt starts without the messages of the failed attempt
         sagaFeature.PendingDispatches.Clear();
 
-        await using var transaction = await sagaFeature.Store.StartTransactionAsync(ct);
+        var transaction = await sagaFeature.Store.StartTransactionAsync(ct).ConfigureAwait(false);
+        await using var transactionDisposal = transaction.ConfigureAwait(false);
 
-        await saga.HandleEvent(context);
+        await saga.HandleEvent(context).ConfigureAwait(false);
 
-        await transaction.CommitAsync(ct);
+        await transaction.CommitAsync(ct).ConfigureAwait(false);
 
         // The messages leave after the state is committed, so a reply cannot arrive before the state
         // that handles it exists.
         var bus = context.GetBus();
         foreach (var dispatch in sagaFeature.PendingDispatches)
         {
-            await dispatch(bus, ct);
+            await dispatch(bus, ct).ConfigureAwait(false);
         }
     }
 }
