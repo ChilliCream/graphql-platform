@@ -23,11 +23,13 @@ public class IdDescriptorTests
                 .ExecuteRequestAsync(
                     OperationRequestBuilder.New()
                         .SetDocument(
-                            @"query foo ($intId: ID! $stringId: ID! $guidId: ID!) {
-                                    intId(id: $intId)
-                                    stringId(id: $stringId)
-                                    guidId(id: $guidId)
-                                }")
+                            """
+                            query foo ($intId: ID! $stringId: ID! $guidId: ID!) {
+                                intId(id: $intId)
+                                stringId(id: $stringId)
+                                guidId(id: $guidId)
+                            }
+                            """)
                         .SetVariableValues(
                             new Dictionary<string, object?>
                             {

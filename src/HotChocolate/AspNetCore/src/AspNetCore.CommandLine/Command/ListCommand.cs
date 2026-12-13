@@ -26,13 +26,13 @@ internal sealed class ListCommand : Command
 
         if (schemaNames.IsEmpty)
         {
-            await output.WriteLineAsync("No schemas registered.");
+            await output.WriteLineAsync("No schemas registered.").ConfigureAwait(false);
             return;
         }
 
         foreach (var name in schemaNames)
         {
-            await output.WriteLineAsync(name);
+            await output.WriteLineAsync(name).ConfigureAwait(false);
         }
     }
 }

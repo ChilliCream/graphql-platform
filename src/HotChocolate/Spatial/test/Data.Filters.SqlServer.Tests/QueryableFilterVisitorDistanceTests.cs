@@ -51,42 +51,46 @@ public class QueryableFilterVisitorDistanceTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"{
-                            root(where: {
-                                bar: {
-                                    distance: {
-                                        geometry: {
-                                            type: Point,
-                                            coordinates: [1, 1]
-                                        },
-                                        gt: 1
-                                    }
+                    """
+                    {
+                        root(where: {
+                            bar: {
+                                distance: {
+                                    geometry: {
+                                        type: Point,
+                                        coordinates: [1, 1]
+                                    },
+                                    gt: 1
                                 }
-                            }){
-                                id
                             }
-                        }")
+                        }){
+                            id
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
         var res2 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"{
-                            root(where: {
-                                bar: {
-                                    distance: {
-                                        geometry: {
-                                            type: Point,
-                                            coordinates: [-1, -1]
-                                        },
-                                        gt: 1
-                                    }
+                    """
+                    {
+                        root(where: {
+                            bar: {
+                                distance: {
+                                    geometry: {
+                                        type: Point,
+                                        coordinates: [-1, -1]
+                                    },
+                                    gt: 1
                                 }
-                            }){
-                                id
                             }
-                        }")
+                        }){
+                            id
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 

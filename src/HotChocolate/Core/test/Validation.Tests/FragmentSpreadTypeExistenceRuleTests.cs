@@ -116,13 +116,10 @@ public class FragmentSpreadTypeExistenceRuleTests
         Rule.Validate(context, document);
 
         // assert
-        Assert.Collection(context.Errors,
-            t =>
-            {
-                Assert.Equal(
-                    "Unknown type `NotInSchema`.",
-                    t.Message);
-            });
+        var error = Assert.Single(context.Errors);
+        Assert.Equal(
+            "Unknown type `NotInSchema`.",
+            error.Message);
         context.Errors.MatchSnapshot();
     }
 
@@ -151,13 +148,10 @@ public class FragmentSpreadTypeExistenceRuleTests
         Rule.Validate(context, document);
 
         // assert
-        Assert.Collection(context.Errors,
-            t =>
-            {
-                Assert.Equal(
-                    "Unknown type `NotInSchema`.",
-                    t.Message);
-            });
+        var error = Assert.Single(context.Errors);
+        Assert.Equal(
+            "Unknown type `NotInSchema`.",
+            error.Message);
         context.Errors.MatchSnapshot();
     }
 }

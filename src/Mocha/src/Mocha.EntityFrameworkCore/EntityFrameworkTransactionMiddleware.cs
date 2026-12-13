@@ -20,7 +20,7 @@ internal sealed class EntityFrameworkTransactionMiddleware(
     {
         if (shouldCreateTransaction is not null && !shouldCreateTransaction(context))
         {
-            await next(context);
+            await next(context).ConfigureAwait(false);
             return;
         }
 
@@ -29,39 +29,49 @@ internal sealed class EntityFrameworkTransactionMiddleware(
 
         if (strategy.RetriesOnFailure)
         {
-            await strategy.ExecuteAsync(async ct =>
-            {
-                await using var transaction =
-                    await dbContext.Database.BeginTransactionAsync(ct);
+            await strategy
+                .ExecuteAsync(
+                    async ct =>
+                    {
+                        var transaction =
+                            await dbContext.Database
+                                .BeginTransactionAsync(ct)
+                                .ConfigureAwait(false);
+                        await using var transactionDisposal = transaction.ConfigureAwait(false);
 
-                try
-                {
-                    await next(context);
+                        try
+                        {
+                            await next(context).ConfigureAwait(false);
 
-                    await transaction.CommitAsync(ct);
-                }
-                catch
-                {
-                    await transaction.RollbackAsync(ct);
+                            await transaction.CommitAsync(ct).ConfigureAwait(false);
+                        }
+                        catch
+                        {
+                            await transaction.RollbackAsync(ct).ConfigureAwait(false);
 
-                    throw;
-                }
-            }, context.CancellationToken);
+                            throw;
+                        }
+                    },
+                    context.CancellationToken)
+                .ConfigureAwait(false);
         }
         else
         {
-            await using var transaction =
-                await dbContext.Database.BeginTransactionAsync(context.CancellationToken);
+            var transaction =
+                await dbContext.Database
+                    .BeginTransactionAsync(context.CancellationToken)
+                    .ConfigureAwait(false);
+            await using var transactionDisposal = transaction.ConfigureAwait(false);
 
             try
             {
-                await next(context);
+                await next(context).ConfigureAwait(false);
 
-                await transaction.CommitAsync(context.CancellationToken);
+                await transaction.CommitAsync(context.CancellationToken).ConfigureAwait(false);
             }
             catch
             {
-                await transaction.RollbackAsync(context.CancellationToken);
+                await transaction.RollbackAsync(context.CancellationToken).ConfigureAwait(false);
 
                 throw;
             }

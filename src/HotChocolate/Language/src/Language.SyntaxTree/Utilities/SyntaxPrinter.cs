@@ -66,10 +66,11 @@ public static class SyntaxPrinter
             -1,
             leaveOpen: true);
 #else
-        await using var streamWriter = new StreamWriter(
+        var streamWriter = new StreamWriter(
             stream,
             new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true),
             leaveOpen: true);
+        await using var streamWriterDisposal = streamWriter.ConfigureAwait(false);
 #endif
 
         var syntaxWriter = StringSyntaxWriter.Rent();

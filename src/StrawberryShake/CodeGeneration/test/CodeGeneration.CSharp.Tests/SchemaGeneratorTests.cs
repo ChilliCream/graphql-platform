@@ -53,16 +53,16 @@ public class SchemaGeneratorTests
     {
         AssertResult(
             strictValidation: false,
-            @"
-                    query getListingsCount {
-                        listings {
-                        ... ListingsPayload
-                        }
-                    }
-                    fragment ListingsPayload on ListingsPayload{
-                        count
-                    }
-                ",
+            """
+            query getListingsCount {
+                listings {
+                ... ListingsPayload
+                }
+            }
+            fragment ListingsPayload on ListingsPayload{
+                count
+            }
+            """,
             FileResource.Open("BridgeClientDemo.graphql"),
             "extend schema @key(fields: \"id\")");
     }
@@ -72,29 +72,29 @@ public class SchemaGeneratorTests
     {
         AssertResult(
             strictValidation: true,
-            @"
-                    query getAll(){
-                        listings{
-                            ... ListingsPayload
-                        }
-                    }
-                    fragment ListingsPayload on ListingsPayload{
-                        items{
-                            ... HasListingId
-                            ... Offer
-                            ... Auction
-                        }
-                    }
-                    fragment HasListingId on Listing{
-                        listingId
-                    }
-                    fragment Offer on Offer{
-                        price
-                    }
-                    fragment Auction on Auction{
-                        startingPrice
-                    }
-                ",
+            """
+            query getAll(){
+                listings{
+                    ... ListingsPayload
+                }
+            }
+            fragment ListingsPayload on ListingsPayload{
+                items{
+                    ... HasListingId
+                    ... Offer
+                    ... Auction
+                }
+            }
+            fragment HasListingId on Listing{
+                listingId
+            }
+            fragment Offer on Offer{
+                price
+            }
+            fragment Auction on Auction{
+                startingPrice
+            }
+            """,
             FileResource.Open("MultipleInterfaceSchema.graphql"),
             "extend schema @key(fields: \"id\")");
     }
@@ -103,15 +103,17 @@ public class SchemaGeneratorTests
     public void Create_Query_With_Skip_Take()
     {
         AssertResult(
-            @"query SearchNewsItems($query: String! $skip: Int $take: Int) {
-                    newsItems(skip: $skip take: $take query: $query) {
-                        items {
-                            id
-                            title
-                            summary
-                        }
+            """
+            query SearchNewsItems($query: String! $skip: Int $take: Int) {
+                newsItems(skip: $skip take: $take query: $query) {
+                    items {
+                        id
+                        title
+                        summary
                     }
-                }",
+                }
+            }
+            """,
             """
             schema {
                 query: Query
@@ -161,42 +163,44 @@ public class SchemaGeneratorTests
     public void Create_PeopleSearch_From_ActiveDirectory_Schema()
     {
         AssertResult(
-            @"query PeopleSearch($term:String! $skip:Int $take:Int $inactive:Boolean) {
-                  people: peopleSearch(
-                    term: $term
-                    includeInactive: $inactive
-                    skip: $skip
-                    take: $take
-                  )
-                  {
-                    totalCount
-                    pageInfo {
-                        hasNextPage
-                        hasPreviousPage
-                    }
-                    items {
-                      ...PeopleSearchResult
-                    }
-                  }
+            """
+            query PeopleSearch($term:String! $skip:Int $take:Int $inactive:Boolean) {
+              people: peopleSearch(
+                term: $term
+                includeInactive: $inactive
+                skip: $skip
+                take: $take
+              )
+              {
+                totalCount
+                pageInfo {
+                    hasNextPage
+                    hasPreviousPage
                 }
+                items {
+                  ...PeopleSearchResult
+                }
+              }
+            }
 
-                fragment PeopleSearchResult on Person {
-                  id
-                  key
-                  displayName
-                  isActive
-                  department {
-                    id
-                    name
-                  }
-                  image
-                  title
-                  manager {
-                    id
-                    key
-                    displayName
-                  }
-                }",
+            fragment PeopleSearchResult on Person {
+              id
+              key
+              displayName
+              isActive
+              department {
+                id
+                name
+              }
+              image
+              title
+              manager {
+                id
+                key
+                displayName
+              }
+            }
+            """,
             "extend schema @key(fields: \"id\")",
             FileResource.Open("ActiveDirectory.Schema.graphql"));
     }
@@ -205,18 +209,20 @@ public class SchemaGeneratorTests
     public void Create_GetFeatsPage()
     {
         AssertResult(
-            @"query GetFeatsPage($skip: Int, $take: Int) {
-                    feats(skip: $skip, take: $take) {
-                        items {
-                            name,
-                            level,
-                            canBeLearnedMoreThanOnce,
-                            actionType {
-                                name
-                            }
+            """
+            query GetFeatsPage($skip: Int, $take: Int) {
+                feats(skip: $skip, take: $take) {
+                    items {
+                        name,
+                        level,
+                        canBeLearnedMoreThanOnce,
+                        actionType {
+                            name
                         }
                     }
-                }",
+                }
+            }
+            """,
             "extend schema @key(fields: \"id\")",
             FileResource.Open("Schema_Bug_1.graphql"));
     }
@@ -225,18 +231,20 @@ public class SchemaGeneratorTests
     public void Create_GetFeatById()
     {
         AssertResult(
-            @"query GetFeatById($id: UUID!) {
-                    feats(where: {id: {eq: $id}}) {
-                        items {
-                            id,
-                            name,
-                            level,
-                            details {
-                                text
-                            }
+            """
+            query GetFeatById($id: UUID!) {
+                feats(where: {id: {eq: $id}}) {
+                    items {
+                        id,
+                        name,
+                        level,
+                        details {
+                            text
                         }
                     }
-                }",
+                }
+            }
+            """,
             "extend schema @key(fields: \"id\")",
             FileResource.Open("Schema_Bug_1.graphql"));
     }
@@ -245,43 +253,49 @@ public class SchemaGeneratorTests
     public void Create_DataType_Query()
     {
         AssertResult(
-            @"query GetAllFoos {
-                    test {
-                        profile {
-                            name
-                        }
+            """
+            query GetAllFoos {
+                test {
+                    profile {
+                        name
                     }
-                }",
+                }
+            }
+            """,
             "extend schema @key(fields: \"id\")",
-            @"schema {
-                    query: Query
-                }
+            """
+            schema {
+                query: Query
+            }
 
-                type Query {
-                    test: [Foo!]!
-                }
+            type Query {
+                test: [Foo!]!
+            }
 
-                type Foo {
-                    profile: Profile!
-                }
+            type Foo {
+                profile: Profile!
+            }
 
-                type Profile {
-                    # id: ID! # Can no longer generate if no id is present
-                    name: String
-                }");
+            type Profile {
+                # id: ID! # Can no longer generate if no id is present
+                name: String
+            }
+            """);
     }
 
     [Fact]
     public void Create_UpdateMembers_Mutation()
     {
         AssertResult(
-            @"mutation UpdateMembers($input: UpdateProjectMembersInput!) {
-                    project {
-                        updateMembers(input: $input) {
-                            correlationId
-                        }
+            """
+            mutation UpdateMembers($input: UpdateProjectMembersInput!) {
+                project {
+                    updateMembers(input: $input) {
+                        correlationId
                     }
-                }",
+                }
+            }
+            """,
             "extend schema @key(fields: \"id\")",
             FileResource.Open("Schema_Bug_2.graphql"));
     }
@@ -325,27 +339,29 @@ public class SchemaGeneratorTests
               }
             }
             """,
-            @"query GetFeatById($id: UUID!) {
-                  feats(where: { id: { eq: $id } }) {
-                    items {
-                      ...FeatById
-                    }
-                  }
+            """
+            query GetFeatById($id: UUID!) {
+              feats(where: { id: { eq: $id } }) {
+                items {
+                  ...FeatById
                 }
+              }
+            }
 
-                fragment FeatById on Feat {
-                  id
-                  name
-                  level
-                  special
-                  trigger
-                  details {
-                    text
-                  }
-                  actionType {
-                    name
-                  }
-                }",
+            fragment FeatById on Feat {
+              id
+              name
+              level
+              special
+              trigger
+              details {
+                text
+              }
+              actionType {
+                name
+              }
+            }
+            """,
             "extend schema @key(fields: \"id\")",
             FileResource.Open("Schema_Bug_1.graphql"));
     }
@@ -354,31 +370,32 @@ public class SchemaGeneratorTests
     public void NodeTypenameCollision()
     {
         AssertResult(
-            @"
-                type Query {
-                    node(id: ID!): Node
-                    workspaces: [Workspace!]!
-                }
+            """
+            type Query {
+                node(id: ID!): Node
+                workspaces: [Workspace!]!
+            }
 
-                interface Node {
-                    id: ID!
-                }
+            interface Node {
+                id: ID!
+            }
 
-                type Workspace implements Node {
-                    id: ID!
-                    name: String!
-                    url: String!
-                    workspaceId: String!
-                    description: String
+            type Workspace implements Node {
+                id: ID!
+                name: String!
+                url: String!
+                workspaceId: String!
+                description: String
+            }
+            """,
+            """
+            query Nodes($id: ID!) {
+                node(id: $id) {
+                    __typename
+                    id
                 }
-                ",
-            @"
-                query Nodes($id: ID!) {
-                    node(id: $id) {
-                        __typename
-                        id
-                    }
-                }",
+            }
+            """,
             "extend schema @key(fields: \"id\")");
     }
 
@@ -387,16 +404,16 @@ public class SchemaGeneratorTests
     {
         AssertResult(
             strictValidation: false,
-            @"
-                    query getListingsCount {
-                        listings {
-                        ... ListingsPayload
-                        }
-                    }
-                    fragment ListingsPayload on ListingsPayload{
-                        count
-                    }
-                ",
+            """
+            query getListingsCount {
+                listings {
+                ... ListingsPayload
+                }
+            }
+            fragment ListingsPayload on ListingsPayload{
+                count
+            }
+            """,
             FileResource.Open("BridgeClientDemo.graphql"),
             """
             scalar _KeyFieldSet
@@ -419,48 +436,49 @@ public class SchemaGeneratorTests
     public void NonNullLists()
     {
         AssertResult(
-            @"
-                query getAll {
-                  listings {
-                    ...Offer
-                  }
-                }
-                fragment Offer on Offer {
-                  amenities1
-                  amenities2
-                  amenities3
-                  amenities4
-                  amenities5
-                  amenities6
-                  amenities7
-                }
-                ",
-            @"
-                schema {
-                  query: Query
-                  mutation: null
-                  subscription: null
-                }
-                type Query {
-                  listings: [Listing!]!
-                }
-                interface Listing{
-                  listingId: ID!
-                }
-                type Offer implements Listing{
-                  listingId: ID!
-                  amenities1: [Amenity!]!
-                  amenities2: [Amenity!]
-                  amenities3: [Amenity]!
-                  amenities4: [Amenity]
-                  amenities5: [[Amenity!]!]!
-                  amenities6: [[Amenity!]!]
-                  amenities7: [[Amenity!]]!
-                }
-                enum Amenity {
-                  ITEM1
-                  ITEM2
-                }",
+            """
+            query getAll {
+              listings {
+                ...Offer
+              }
+            }
+            fragment Offer on Offer {
+              amenities1
+              amenities2
+              amenities3
+              amenities4
+              amenities5
+              amenities6
+              amenities7
+            }
+            """,
+            """
+            schema {
+              query: Query
+              mutation: null
+              subscription: null
+            }
+            type Query {
+              listings: [Listing!]!
+            }
+            interface Listing{
+              listingId: ID!
+            }
+            type Offer implements Listing{
+              listingId: ID!
+              amenities1: [Amenity!]!
+              amenities2: [Amenity!]
+              amenities3: [Amenity]!
+              amenities4: [Amenity]
+              amenities5: [[Amenity!]!]!
+              amenities6: [[Amenity!]!]
+              amenities7: [[Amenity!]]!
+            }
+            enum Amenity {
+              ITEM1
+              ITEM2
+            }
+            """,
             "extend schema @key(fields: \"id\")");
     }
 
@@ -468,9 +486,11 @@ public class SchemaGeneratorTests
     public void MultiLineDocumentation()
     {
         AssertResult(
-            @"query Foo {
-                    abc
-                }",
+            """
+            query Foo {
+                abc
+            }
+            """,
             """"
             type Query {
                 """
@@ -487,63 +507,65 @@ public class SchemaGeneratorTests
     {
         AssertResult(
             FileResource.Open("IntrospectionQuery.graphql"),
-            @"type Query {
-                    abc: String
-                }");
+            """
+            type Query {
+                abc: String
+            }
+            """);
     }
 
     [Fact]
     public void FieldsWithUnderlineInName()
     {
         AssertResult(
-            @"
-                    query GetBwr_TimeSeries(
-                      $where: bwr_TimeSeriesFilterInput
-                      $readDataInput: ReadDataInput!
-                    ) {
-                      bwr_TimeSeries(where: $where) {
-                        nodes {
-                          ...Bwr_TimeSeries
-                        }
-                      }
-                    }
+            """
+            query GetBwr_TimeSeries(
+              $where: bwr_TimeSeriesFilterInput
+              $readDataInput: ReadDataInput!
+            ) {
+              bwr_TimeSeries(where: $where) {
+                nodes {
+                  ...Bwr_TimeSeries
+                }
+              }
+            }
 
-                    fragment Bwr_TimeSeries on bwr_TimeSeries {
-                      inventoryId: _inventoryItemId
-                      area
-                      source
-                      type
-                      name
-                      category
-                      specification
-                      commodity
-                      resolution {
-                        timeUnit
-                        factor
-                      }
-                      unit
-                      validationCriteria {
-                        ...Bwr_ValidationCriteria
-                      }
-                      importSpecification {
-                        fromPeriod
-                        toPeriod
-                      }
-                      _dataPoints(input: $readDataInput) {
-                        timestamp
-                        value
-                        flag
-                      }
-                    }
+            fragment Bwr_TimeSeries on bwr_TimeSeries {
+              inventoryId: _inventoryItemId
+              area
+              source
+              type
+              name
+              category
+              specification
+              commodity
+              resolution {
+                timeUnit
+                factor
+              }
+              unit
+              validationCriteria {
+                ...Bwr_ValidationCriteria
+              }
+              importSpecification {
+                fromPeriod
+                toPeriod
+              }
+              _dataPoints(input: $readDataInput) {
+                timestamp
+                value
+                flag
+              }
+            }
 
-                    fragment Bwr_ValidationCriteria on bwr_ValidationCriteria {
-                      _inventoryItemId
-                      name
-                      completeness
-                      lowerBound
-                      upperBound
-                    }
-                ",
+            fragment Bwr_ValidationCriteria on bwr_ValidationCriteria {
+              _inventoryItemId
+              name
+              completeness
+              lowerBound
+              upperBound
+            }
+            """,
             "extend schema @key(fields: \"id\")",
             FileResource.Open("FieldsWithUnderlinePrefix.graphql"));
     }
@@ -552,14 +574,14 @@ public class SchemaGeneratorTests
     public void HasuraMutation()
     {
         AssertResult(
-            @"
-                    mutation insertPeople($people: [people_insert_input!]!) {
-                        insert_people(objects: $people)
-                        {
-                            affected_rows
-                        }
-                    }
-                ",
+            """
+            mutation insertPeople($people: [people_insert_input!]!) {
+                insert_people(objects: $people)
+                {
+                    affected_rows
+                }
+            }
+            """,
             "extend schema @key(fields: \"id\")",
             FileResource.Open("HasuraSchema.graphql"));
     }
@@ -568,15 +590,15 @@ public class SchemaGeneratorTests
     public void LowerCaseScalarArgument()
     {
         AssertResult(
-            @"
-                    query GetPeopleByPk($id: uuid!) {
-                        people_by_pk(id: $id) {
-                            id
-                            firstName
-                            lastName
-                        }
-                    }
-                ",
+            """
+            query GetPeopleByPk($id: uuid!) {
+                people_by_pk(id: $id) {
+                    id
+                    firstName
+                    lastName
+                }
+            }
+            """,
             "extend schema @key(fields: \"id\")",
             FileResource.Open("HasuraSchema.graphql"));
     }

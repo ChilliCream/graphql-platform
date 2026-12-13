@@ -17,7 +17,7 @@ public sealed class HttpRequestExecutorProxy(
             return _session;
         }
 
-        var executor = await GetExecutorAsync(cancellationToken);
+        var executor = await GetExecutorAsync(cancellationToken).ConfigureAwait(false);
 
         return GetSession(executor);
     }

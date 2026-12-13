@@ -68,7 +68,7 @@ internal static class MultipartFormReader
         var fields = new KeyValueAccumulator();
         FormFileCollection? files = null;
         var sectionCount = 0;
-        var section = await reader.ReadNextSectionAsync(cancellationToken);
+        var section = await reader.ReadNextSectionAsync(cancellationToken).ConfigureAwait(false);
 
         while (section is not null)
         {
@@ -91,11 +91,12 @@ internal static class MultipartFormReader
             if (contentDisposition.IsFileDisposition())
             {
                 var file = await ReadFileAsync(
-                    section,
-                    contentDisposition,
-                    options,
-                    request,
-                    cancellationToken);
+                        section,
+                        contentDisposition,
+                        options,
+                        request,
+                        cancellationToken)
+                    .ConfigureAwait(false);
                 files ??= [];
                 files.Add(file);
             }
@@ -114,7 +115,9 @@ internal static class MultipartFormReader
                         section.Body,
                         options.MultipartBodyLengthLimit,
                         () => ThrowHelper.MultipartFormReader_SectionTooLarge(name));
-                fields.Append(name, await formSection.GetValueAsync(cancellationToken));
+                fields.Append(name, await formSection
+                    .GetValueAsync(cancellationToken)
+                    .ConfigureAwait(false));
             }
             else
             {
@@ -123,10 +126,10 @@ internal static class MultipartFormReader
                     section.Body,
                     options.MultipartBodyLengthLimit,
                     () => ThrowHelper.MultipartFormReader_SectionTooLarge(name));
-                await skippedBody.DrainAsync(cancellationToken);
+                await skippedBody.DrainAsync(cancellationToken).ConfigureAwait(false);
             }
 
-            section = await reader.ReadNextSectionAsync(cancellationToken);
+            section = await reader.ReadNextSectionAsync(cancellationToken).ConfigureAwait(false);
         }
 
         if (request.Body.CanSeek)
@@ -184,7 +187,7 @@ internal static class MultipartFormReader
 
         if (section.BaseStreamOffset is { } offset)
         {
-            await limitedBody.DrainAsync(cancellationToken);
+            await limitedBody.DrainAsync(cancellationToken).ConfigureAwait(false);
             file = new FormFile(
                 request.Body,
                 offset,
@@ -200,7 +203,7 @@ internal static class MultipartFormReader
                 bufferLimit: null,
                 s_tempDirectoryAccessor);
             request.HttpContext.Response.RegisterForDispose(bufferedBody);
-            await bufferedBody.DrainAsync(cancellationToken);
+            await bufferedBody.DrainAsync(cancellationToken).ConfigureAwait(false);
             file = new FormFile(
                 bufferedBody,
                 0,

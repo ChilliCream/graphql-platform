@@ -52,7 +52,7 @@ internal class MongoDbCursorPagingHandler<TEntity>(PagingOptions options)
         public async ValueTask<int> CountAsync(
             IMongoPagingContainer<TEntity> originalQuery,
             CancellationToken cancellationToken)
-            => await originalQuery.CountAsync(cancellationToken);
+            => await originalQuery.CountAsync(cancellationToken).ConfigureAwait(false);
 
         public async ValueTask<CursorPaginationData<TEntity>> QueryAsync(
             IMongoPagingContainer<TEntity> slicedQuery,
@@ -77,7 +77,9 @@ internal class MongoDbCursorPagingHandler<TEntity>(PagingOptions options)
 
                 // if the tasks were not completed successfully we need to await them again
                 // to propagate exceptions.
-                return new(await itemsTask, await countTask);
+                return new(
+                    await itemsTask.ConfigureAwait(false),
+                    await countTask.ConfigureAwait(false));
             }
 
             var items = await slicedQuery.QueryAsync(offset, cancellationToken).ConfigureAwait(false);
