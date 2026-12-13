@@ -1,4 +1,4 @@
-id: c107273ed40b7ee20a71bbfc038b8f08c79db23b5f930a14e3d8b6bd92d66bb7
+id: 294579ef3fc1cfefb2ff1b87600677d050c1e84f8cf6f3b485453dcda10d3254
 operation:
   - document: |
       {
@@ -52,17 +52,15 @@ nodes:
           _entities(representations: $representations) {
             ... on Product {
               volume
-              fusion__requirement_volume_0: volume
-              fusion__requirement_volume_1: volume
             }
           }
         }
-      hash: 47690e12882163f7f9f01434b474904997a711c90d789dd1c0d0060ae09a2316
-      shortHash: "47690e12"
-      xxHash: 3791910180906472142
+      hash: 2862809bfa3a12d2dc4671f6d697167ca29911ba26cc517e2c88bfb364f8045b
+      shortHash: 2862809b
+      xxHash: 9710860504998307168
     entityType: Product
     resultSelectionSet: >-
-      { volume fusion__requirement_volume_0 fusion__requirement_volume_1 }
+      { volume }
     source: $._entities
     target: $.products
     requirements:
@@ -71,17 +69,7 @@ nodes:
         path: $.products
         selectionMap: >-
           id
-      - name: __fusion_14_dimensions
-        type: "[Int!]"
-        path: $.products
-        selectionMap: >-
-          dimensions
       - name: __fusion_2_dimensions
-        type: "[Int!]"
-        path: $.products
-        selectionMap: >-
-          dimensions
-      - name: __fusion_7_dimensions
         type: "[Int!]"
         path: $.products
         selectionMap: >-

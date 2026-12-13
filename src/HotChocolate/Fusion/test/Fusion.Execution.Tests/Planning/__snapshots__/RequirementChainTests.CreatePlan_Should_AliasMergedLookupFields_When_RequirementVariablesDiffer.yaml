@@ -1,4 +1,4 @@
-id: 60b9eb309a14cebaa4eac1ef4ddb95fd04b3b856bab8b41283d2da4466e5c2ac
+id: 8b7bce0e522f9bfc137a6b7ca74452261613405d8758b1a373132bfd3b7db9a7
 operation:
   - document: |
       {
@@ -80,51 +80,24 @@ nodes:
       kind: Query
       document: |
         query Op_123456789101112_3(
-          $__fusion_12_hasDiscount: Boolean!
-          $__fusion_15_price: Float!
-          $__fusion_18_price: Float!
           $__fusion_2_id: ID!
           $__fusion_3_hasDiscount: Boolean!
           $__fusion_4_price: Float!
-          $__fusion_9_hasDiscount: Boolean!
         ) {
           productById(id: $__fusion_2_id) {
             isExpensiveWithDiscount(hasDiscount: $__fusion_3_hasDiscount)
             isExpensive(price: $__fusion_4_price)
-            fusion__requirement_isExpensiveWithDiscount_0: isExpensiveWithDiscount(
-              hasDiscount: $__fusion_9_hasDiscount
-            )
-            fusion__requirement_isExpensiveWithDiscount_1: isExpensiveWithDiscount(
-              hasDiscount: $__fusion_12_hasDiscount
-            )
-            fusion__requirement_isExpensive_2: isExpensive(price: $__fusion_15_price)
-            fusion__requirement_isExpensive_3: isExpensive(price: $__fusion_18_price)
           }
         }
-      hash: 970f42cb29ec8b3082564a38092bf55eb08c0b41a4eeed5c2ce466f5956f7d42
-      shortHash: 970f42cb
-      xxHash: 3270821407531725668
+      hash: aa9a9df982156e66af0f45a752b1d79f2ef9c8a8f2875b1b3a2e4c7511f5b6ba
+      shortHash: aa9a9df9
+      xxHash: 13841914065801201185
     lookupTypeName: Product
     resultSelectionSet: >-
-      { isExpensiveWithDiscount isExpensive fusion__requirement_isExpensiveWithDiscount_0 fusion__requirement_isExpensiveWithDiscount_1 fusion__requirement_isExpensive_2 fusion__requirement_isExpensive_3 }
+      { isExpensiveWithDiscount isExpensive }
     source: $.productById
     target: $.product
     requirements:
-      - name: __fusion_12_hasDiscount
-        type: Boolean!
-        path: $.product
-        selectionMap: >-
-          hasDiscount
-      - name: __fusion_15_price
-        type: Float!
-        path: $.product
-        selectionMap: >-
-          price
-      - name: __fusion_18_price
-        type: Float!
-        path: $.product
-        selectionMap: >-
-          price
       - name: __fusion_2_id
         type: ID!
         path: $.product
@@ -140,11 +113,6 @@ nodes:
         path: $.product
         selectionMap: >-
           price
-      - name: __fusion_9_hasDiscount
-        type: Boolean!
-        path: $.product
-        selectionMap: >-
-          hasDiscount
     dependencies:
       - id: 1
       - id: 2

@@ -139,7 +139,7 @@ public class RequirementReentrancyTests : FusionTestBase
         MatchInline(
             plan,
             """
-            id: 62beb13401aeef5b650b299d0d226f12fdcb0fd639c4d70ed45376fc17c0e4ae
+            id: 604f63bc7c24760e027a04b805860929db18e9dde64f198f95d9d20968aa92d7
             operation:
               - document: |
                   query getProducts {
@@ -191,29 +191,21 @@ public class RequirementReentrancyTests : FusionTestBase
                     query getProducts_123456789101112_2(
                       $__fusion_1_id: ID!
                       $__fusion_2_category: ProductCategory!
-                      $__fusion_5_category: ProductCategory!
                     ) {
                       productById(id: $__fusion_1_id) {
                         recommendations(category: $__fusion_2_category) {
-                          product {
-                            __typename
-                          }
-                        }
-                        fusion__requirement_recommendations_0: recommendations(
-                          category: $__fusion_5_category
-                        ) {
                           product {
                             id
                           }
                         }
                       }
                     }
-                  hash: ebab249d6f768b490cd63864c7656e053b6cbb2394d23600815314bbb645f92d
-                  shortHash: ebab249d
-                  xxHash: 1991344015210619485
+                  hash: 7a4b1c0b5e0f082a8fafcca7779fbb92ed66debd7fe146754f94437c118a01da
+                  shortHash: 7a4b1c0b
+                  xxHash: 3626431443235961226
                 lookupTypeName: Product
                 resultSelectionSet: >-
-                  { recommendations fusion__requirement_recommendations_0 }
+                  { recommendations }
                 source: $.productById
                 target: $.products
                 requirements:
@@ -223,11 +215,6 @@ public class RequirementReentrancyTests : FusionTestBase
                     selectionMap: >-
                       id
                   - name: __fusion_2_category
-                    type: ProductCategory!
-                    path: $.products
-                    selectionMap: >-
-                      category
-                  - name: __fusion_5_category
                     type: ProductCategory!
                     path: $.products
                     selectionMap: >-
@@ -602,7 +589,7 @@ public class RequirementReentrancyTests : FusionTestBase
         MatchInline(
             plan,
             """
-            id: ca3a6f73945610dd384fe7322dfc176d89c0b765cf9af079ea84525100a77e10
+            id: 410286d010a01f381b08df75b9a0240412f8401319997f39b59da0f49c0a4a75
             operation:
               - document: |
                   query GetSupplier {
@@ -667,24 +654,10 @@ public class RequirementReentrancyTests : FusionTestBase
                     query GetSupplier_123456789101112_2(
                       $__fusion_1_dbId: Int!
                       $__fusion_2_isEligibleForHighlyRecommended: Boolean!
-                      $__fusion_5_isEligibleForHighlyRecommended: Boolean!
                     ) {
                       supplierByDbId(dbId: $__fusion_1_dbId) {
                         rating(
                           isEligibleForHighlyRecommended: $__fusion_2_isEligibleForHighlyRecommended
-                        ) {
-                          reviews(first: 20) {
-                            edges {
-                              node {
-                                booking {
-                                  __typename
-                                }
-                              }
-                            }
-                          }
-                        }
-                        fusion__requirement_rating_0: rating(
-                          isEligibleForHighlyRecommended: $__fusion_5_isEligibleForHighlyRecommended
                         ) {
                           reviews(first: 20) {
                             edges {
@@ -698,12 +671,12 @@ public class RequirementReentrancyTests : FusionTestBase
                         }
                       }
                     }
-                  hash: 0c0f72396ecd920a9c9dacadd6e245767cc3cecccf2c7ce75602472df49ec386
-                  shortHash: 0c0f7239
-                  xxHash: 8913525019133613492
+                  hash: becb73e52363fea69089e7f3de54cb06f31c5ebb0db8eeff867f00f00b9e76c3
+                  shortHash: becb73e5
+                  xxHash: 10284274609220685454
                 lookupTypeName: Supplier
                 resultSelectionSet: >-
-                  { rating fusion__requirement_rating_0 }
+                  { rating }
                 source: $.supplierByDbId
                 target: $.supplierBySlug<Supplier>
                 requirements:
@@ -713,11 +686,6 @@ public class RequirementReentrancyTests : FusionTestBase
                     selectionMap: >-
                       dbId
                   - name: __fusion_2_isEligibleForHighlyRecommended
-                    type: Boolean!
-                    path: $.supplierBySlug<Supplier>
-                    selectionMap: >-
-                      _isEligibleForHighlyRecommended
-                  - name: __fusion_5_isEligibleForHighlyRecommended
                     type: Boolean!
                     path: $.supplierBySlug<Supplier>
                     selectionMap: >-

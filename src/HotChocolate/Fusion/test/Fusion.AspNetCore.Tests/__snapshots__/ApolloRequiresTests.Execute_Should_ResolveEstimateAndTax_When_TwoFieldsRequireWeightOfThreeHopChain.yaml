@@ -217,7 +217,6 @@ sourceSchemas:
               _entities(representations: $representations) {
                 ... on Product {
                   volume
-                  fusion__requirement_volume_0: volume
                 }
               }
             }
@@ -226,30 +225,30 @@ sourceSchemas:
               "representations": [
                 {
                   "__typename": "Product",
+                  "id": "A",
                   "dimensions": [
                     1,
                     2,
                     3
-                  ],
-                  "id": "A"
+                  ]
                 },
                 {
                   "__typename": "Product",
+                  "id": "B",
                   "dimensions": [
                     2,
                     2,
                     2
-                  ],
-                  "id": "B"
+                  ]
                 },
                 {
                   "__typename": "Product",
+                  "id": "C",
                   "dimensions": [
                     2,
                     3,
                     4
-                  ],
-                  "id": "C"
+                  ]
                 }
               ]
             }
@@ -263,14 +262,6 @@ sourceSchemas:
                     "path": [
                       "_entities",
                       1,
-                      "fusion__requirement_volume_0"
-                    ]
-                  },
-                  {
-                    "message": "volume unavailable for product B",
-                    "path": [
-                      "_entities",
-                      1,
                       "volume"
                     ]
                   }
@@ -278,13 +269,11 @@ sourceSchemas:
                 "data": {
                   "_entities": [
                     {
-                      "volume": 6,
-                      "fusion__requirement_volume_0": 6
+                      "volume": 6
                     },
                     null,
                     {
-                      "volume": 24,
-                      "fusion__requirement_volume_0": 24
+                      "volume": 24
                     }
                   ]
                 }
@@ -617,7 +606,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: c9b7d8a6b46bf44fde0a90ef613f2bc16246b4af89768871f6f3dfcbad111fef
+  id: eff39daa49ecb4963bee840fdc27623f3d7ccb8c95a463ff22801a9bfb0a0a12
   operation:
     - document: |
         {
@@ -703,24 +692,18 @@ operationPlan:
             _entities(representations: $representations) {
               ... on Product {
                 volume
-                fusion__requirement_volume_0: volume
               }
             }
           }
-        hash: 0014b64aefcb5b016561e7b9c0fd4ac4e0f1df80a00c548047e5a44c49e7ab2f
-        shortHash: 0014b64a
-        xxHash: 6963615450100452938
+        hash: 2862809bfa3a12d2dc4671f6d697167ca29911ba26cc517e2c88bfb364f8045b
+        shortHash: 2862809b
+        xxHash: 9710860504998307168
       entityType: Product
       resultSelectionSet: >-
-        { volume fusion__requirement_volume_0 }
+        { volume }
       source: $._entities
       target: $.products
       requirements:
-        - name: __fusion_15_dimensions
-          type: "[Int!]"
-          path: $.products
-          selectionMap: >-
-            dimensions
         - name: __fusion_7_id
           type: ID!
           path: $.products
