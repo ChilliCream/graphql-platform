@@ -28,6 +28,6 @@ internal sealed class SubscribeConsumer<THandler, TEvent> : Consumer
 
         var message = context.GetMessage<TEvent>();
 
-        await handler.HandleAsync(message!, context.CancellationToken);
+        await handler.HandleAsync(message!, context.CancellationToken).ConfigureAwait(false);
     }
 }

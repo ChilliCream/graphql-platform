@@ -8,6 +8,6 @@ internal sealed class OpenApiWarmupTask(OpenApiDefinitionRegistry registry) : IR
 
     public async Task WarmupAsync(IRequestExecutor executor, CancellationToken cancellationToken)
     {
-        await registry.UpdateSchemaAsync(executor.Schema, cancellationToken);
+        await registry.UpdateSchemaAsync(executor.Schema, cancellationToken).ConfigureAwait(false);
     }
 }

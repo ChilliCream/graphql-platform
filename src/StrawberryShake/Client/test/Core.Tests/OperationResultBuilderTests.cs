@@ -17,7 +17,8 @@ public class OperationResultBuilderTests
         // including Response.Extensions. It is therefore safe to assume that, at
         // least for now, OperationResultBuilder is the best place to actually parse
         // and extract "extensions".
-        var body = JsonDocument.Parse(@"{""data"": { }, ""extensions"": { ""a"": 1, ""b"": { ""c"": ""Strawberry"" }, ""d"": 3.14 } }");
+        var body = JsonDocument.Parse(
+            """{ "data": {}, "extensions": { "a": 1, "b": { "c": "Strawberry" }, "d": 3.14 } }""");
         var response = new Response<JsonDocument>(body, null);
 
         // act

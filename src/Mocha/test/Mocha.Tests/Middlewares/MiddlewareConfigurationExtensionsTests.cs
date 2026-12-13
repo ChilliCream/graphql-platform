@@ -15,8 +15,8 @@ public class MiddlewareConfigurationExtensionsTests
         // assert
         var pipeline = new List<DispatchMiddlewareConfiguration>();
         configurations[0](pipeline);
-        Assert.Single(pipeline);
-        Assert.Equal("test-key", pipeline[0].Key);
+        var configuration = Assert.Single(pipeline);
+        Assert.Equal("test-key", configuration.Key);
     }
 
     [Fact]
@@ -155,8 +155,8 @@ public class MiddlewareConfigurationExtensionsTests
             Array.Empty<Action<List<DispatchMiddlewareConfiguration>>>());
 
         // assert
-        Assert.Single(result);
-        Assert.Equal("base1", result[0].Key);
+        var configuration = Assert.Single(result);
+        Assert.Equal("base1", configuration.Key);
     }
 
     [Fact]

@@ -55,8 +55,7 @@ public class PostgresDescriptorTests
         var endpoint = transport.DispatchEndpoints
             .OfType<PostgresDispatchEndpoint>()
             .Single(e => e.Name == "ep");
-        Assert.IsType<PostgresQueue>(endpoint.Destination);
-        Assert.Equal("my-q", ((PostgresQueue)endpoint.Destination).Name);
+        Assert.Equal("my-q", Assert.IsType<PostgresQueue>(endpoint.Destination).Name);
         Assert.NotNull(endpoint.Queue);
         Assert.Equal("my-q", endpoint.Queue.Name);
     }
@@ -76,8 +75,7 @@ public class PostgresDescriptorTests
         var endpoint = transport.DispatchEndpoints
             .OfType<PostgresDispatchEndpoint>()
             .Single(e => e.Name == "ep");
-        Assert.IsType<PostgresTopic>(endpoint.Destination);
-        Assert.Equal("my-t", ((PostgresTopic)endpoint.Destination).Name);
+        Assert.Equal("my-t", Assert.IsType<PostgresTopic>(endpoint.Destination).Name);
         Assert.NotNull(endpoint.Topic);
         Assert.Equal("my-t", endpoint.Topic.Name);
     }

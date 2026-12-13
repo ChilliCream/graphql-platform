@@ -29,7 +29,7 @@ internal sealed class DispatchInstrumentationMiddleware(IMessagingDiagnosticEven
 
         try
         {
-            await next(context);
+            await next(context).ConfigureAwait(false);
         }
         catch (Exception ex)
         {

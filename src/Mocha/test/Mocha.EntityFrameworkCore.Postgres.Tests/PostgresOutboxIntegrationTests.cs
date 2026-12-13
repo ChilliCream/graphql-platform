@@ -67,6 +67,7 @@ public sealed class PostgresOutboxIntegrationTests(PostgresFixture fixture) : IC
                         after: "Outbox");
                 });
             },
+            static _ => { },
             static _ => { });
 
         using var scope = env.Provider.CreateScope();
@@ -383,7 +384,7 @@ public sealed class PostgresOutboxIntegrationTests(PostgresFixture fixture) : IC
         // arrange
         const int count = 50;
         var recorder = new MessageRecorder();
-        await using var env = await CreateBusWithOrderedEndpointAsync(recorder);
+        await using var env = await CreateBusWithOrderedEndpointAsync(recorder, static _ => { });
         await using var scope = env.Provider.CreateAsyncScope();
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
         var db = scope.ServiceProvider.GetRequiredService<TestDbContext>();
@@ -407,12 +408,14 @@ public sealed class PostgresOutboxIntegrationTests(PostgresFixture fixture) : IC
     }
 
     [Fact]
-    public async Task Outbox_Should_DeliverMessagesInPublishOrder_When_EachPublishedInOwnTransaction()
+    public async Task Outbox_Should_DeliverMessagesInPublishOrder_When_EachPublishedInOwnTransactionAndMaxConcurrencyIsOne()
     {
         // arrange
         const int count = 50;
         var recorder = new MessageRecorder();
-        await using var env = await CreateBusWithOrderedEndpointAsync(recorder);
+        await using var env = await CreateBusWithOrderedEndpointAsync(
+            recorder,
+            static o => o.MaxConcurrency = 1);
         await using var scope = env.Provider.CreateAsyncScope();
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
         var db = scope.ServiceProvider.GetRequiredService<TestDbContext>();
@@ -436,19 +439,24 @@ public sealed class PostgresOutboxIntegrationTests(PostgresFixture fixture) : IC
         => CreateBusWithOutboxAsync(
             recorder,
             static b => b.AddEventHandler<TestEventHandler>(),
+            static _ => { },
             static _ => { });
 
     // a single consumer keeps the received order equal to the order the outbox dispatches in
-    private Task<TestEnvironment> CreateBusWithOrderedEndpointAsync(MessageRecorder recorder)
+    private Task<TestEnvironment> CreateBusWithOrderedEndpointAsync(
+        MessageRecorder recorder,
+        Action<PostgresOutboxOptions> configureOutbox)
         => CreateBusWithOutboxAsync(
             recorder,
             static b => b.AddEventHandler<SequencedEventHandler>(),
-            static t => t.Endpoint("sequenced").Handler<SequencedEventHandler>().MaxConcurrency(1));
+            static t => t.Endpoint("sequenced").Handler<SequencedEventHandler>().MaxConcurrency(1),
+            configureOutbox);
 
     private async Task<TestEnvironment> CreateBusWithOutboxAsync(
         MessageRecorder recorder,
         Action<IMessageBusHostBuilder> configureBus,
-        Action<IInMemoryMessagingTransportDescriptor> configureTransport)
+        Action<IInMemoryMessagingTransportDescriptor> configureTransport,
+        Action<PostgresOutboxOptions> configureOutbox)
     {
         var connectionString = await fixture.CreateDatabaseAsync();
 
@@ -458,7 +466,11 @@ public sealed class PostgresOutboxIntegrationTests(PostgresFixture fixture) : IC
         services.AddDbContext<TestDbContext>(o => o.UseTestNpgsql(connectionString));
 
         var builder = services.AddMessageBus();
-        builder.AddEntityFramework<TestDbContext>(ef => ef.UsePostgresOutbox(o => o.RequireTransaction = false));
+        builder.AddEntityFramework<TestDbContext>(ef => ef.UsePostgresOutbox(o =>
+        {
+            o.RequireTransaction = false;
+            configureOutbox(o);
+        }));
         configureBus(builder);
         builder.AddInMemory(configureTransport);
 

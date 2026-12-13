@@ -126,24 +126,25 @@ public class QueryableProjectionSortingTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        {
-                            root {
-                                foo {
-                                    objectArray(
-                                        order: {
-                                            foo: {
-                                                barShort: ASC
-                                            }
-                                        }) {
-                                        foo {
-                                            barString
-                                            barShort
+                    """
+                    {
+                        root {
+                            foo {
+                                objectArray(
+                                    order: {
+                                        foo: {
+                                            barShort: ASC
                                         }
+                                    }) {
+                                    foo {
+                                        barString
+                                        barShort
                                     }
                                 }
                             }
-                        }")
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
@@ -164,25 +165,26 @@ public class QueryableProjectionSortingTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        {
-                            root {
-                                foo {
-                                    barString
-                                    objectArray(
-                                        order: {
-                                            foo: {
-                                                barShort: ASC
-                                            }
-                                        }) {
-                                        foo {
-                                            barString
-                                            barShort
+                    """
+                    {
+                        root {
+                            foo {
+                                barString
+                                objectArray(
+                                    order: {
+                                        foo: {
+                                            barShort: ASC
                                         }
+                                    }) {
+                                    foo {
+                                        barString
+                                        barShort
                                     }
                                 }
                             }
-                        }")
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
@@ -205,24 +207,25 @@ public class QueryableProjectionSortingTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        {
-                            root {
-                                foo {
-                                    objectArray(
-                                        order: {
-                                            foo: {
-                                                barShort: ASC
-                                            }
-                                        }) {
-                                        foo {
-                                            barString
-                                            barShort
+                    """
+                    {
+                        root {
+                            foo {
+                                objectArray(
+                                    order: {
+                                        foo: {
+                                            barShort: ASC
                                         }
+                                    }) {
+                                    foo {
+                                        barString
+                                        barShort
                                     }
                                 }
                             }
-                        }")
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
@@ -245,25 +248,26 @@ public class QueryableProjectionSortingTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        {
-                            root {
-                                foo {
-                                    barString
-                                    objectArray(
-                                        order: {
-                                            foo: {
-                                                barShort: ASC
-                                            }
-                                        }) {
-                                        foo {
-                                            barString
-                                            barShort
+                    """
+                    {
+                        root {
+                            foo {
+                                barString
+                                objectArray(
+                                    order: {
+                                        foo: {
+                                            barShort: ASC
                                         }
+                                    }) {
+                                    foo {
+                                        barString
+                                        barShort
                                     }
                                 }
                             }
-                        }")
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 

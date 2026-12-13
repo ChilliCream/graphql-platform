@@ -86,8 +86,8 @@ public class ConsumeInboxMiddlewareTests
 
         // Assert
         Assert.True(nextCalled, "Next delegate should be called for new messages");
-        Assert.Single(inbox.RecordedEnvelopes);
-        Assert.Equal(messageId, inbox.RecordedEnvelopes.First().MessageId);
+        var recordedEnvelope = Assert.Single(inbox.RecordedEnvelopes);
+        Assert.Equal(messageId, recordedEnvelope.MessageId);
     }
 
     [Fact]
@@ -175,8 +175,8 @@ public class ConsumeInboxMiddlewareTests
 
         // Assert - exactly one consumer should have processed the message
         Assert.Equal(1, processedCount);
-        Assert.Single(inbox.RecordedEnvelopes);
-        Assert.Equal(messageId, inbox.RecordedEnvelopes.First().MessageId);
+        var recordedEnvelope = Assert.Single(inbox.RecordedEnvelopes);
+        Assert.Equal(messageId, recordedEnvelope.MessageId);
     }
 
     /// <summary>

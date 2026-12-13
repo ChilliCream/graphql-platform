@@ -432,18 +432,18 @@ public class QueryableSortVisitorObjectTests : IClassFixture<SchemaCache>
         var res2 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        {
-                            root(order: [
-                                { foo: { barBool: ASC } },
-                                { foo: { barShort: ASC } }]) {
-                                foo {
-                                    barBool
-                                    barShort
-                                }
+                    """
+                    {
+                        root(order: [
+                            { foo: { barBool: ASC } },
+                            { foo: { barShort: ASC } }]) {
+                            foo {
+                                barBool
+                                barShort
                             }
                         }
-                        ")
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
@@ -458,7 +458,8 @@ public class QueryableSortVisitorObjectTests : IClassFixture<SchemaCache>
         var res4 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"{
+                    """
+                    {
                         root(order: [
                             { foo: { barBool: DESC } },
                             { foo: { barShort: DESC } }]) {
@@ -467,7 +468,8 @@ public class QueryableSortVisitorObjectTests : IClassFixture<SchemaCache>
                                 barShort
                             }
                         }
-                    }")
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 

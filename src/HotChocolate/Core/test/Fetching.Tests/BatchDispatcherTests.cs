@@ -65,9 +65,8 @@ public class BatchDispatcherTests
             }
         }
 
-        Assert.Collection(
-            observer.Events,
-            t => Assert.Equal(BatchDispatchEventType.Enqueued, t));
+        var dispatchEvent = Assert.Single(observer.Events);
+        Assert.Equal(BatchDispatchEventType.Enqueued, dispatchEvent);
     }
 
     [Fact]

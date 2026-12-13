@@ -53,9 +53,8 @@ public class InboxTests
         Assert.False(
             await recorder.WaitAsync(TimeSpan.FromMilliseconds(500), expectedCount: 2),
             "Handler should not have received the duplicate message");
-        Assert.Single(recorder.Messages);
 
-        var handled = Assert.IsType<InboxEvent>(recorder.Messages.First());
+        var handled = Assert.IsType<InboxEvent>(Assert.Single(recorder.Messages));
         Assert.Equal("first", handled.Payload);
     }
 

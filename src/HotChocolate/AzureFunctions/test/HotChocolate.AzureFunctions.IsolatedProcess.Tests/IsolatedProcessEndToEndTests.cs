@@ -138,9 +138,11 @@ public class IsolatedProcessEndToEndTests
         // Build an HttpRequestData that is valid for the Isolated Process to execute with...
         var request = TestHttpRequestDataHelper.NewGraphQLHttpRequestData(
             host.Services,
-            @"query {
+            """
+            query {
                 person
-            }");
+            }
+            """);
 
         //Set Up our global Items now available from the Functions Context...
         request.FunctionContext.Items.Add(darkSideLeaderKey, "Darth Vader");

@@ -11,10 +11,12 @@ public class SchemaFirstTests
         // arrange
         var schema = SchemaBuilder.New()
             .AddDocumentFromString(
-                @"type Query {
+                """
+                type Query {
                     test: String
                     testProp: String
-                }")
+                }
+                """)
             .AddResolver<Query>()
             .Create();
 
@@ -35,7 +37,8 @@ public class SchemaFirstTests
         // arrange
         var schema = SchemaBuilder.New()
             .AddDocumentFromString(
-                @"schema {
+                """
+                schema {
                     query: FooQuery
                 }
 
@@ -46,7 +49,8 @@ public class SchemaFirstTests
                 input Bar
                 {
                     baz: String
-                }")
+                }
+                """)
             .AddResolver<FooQuery>()
             .AddResolver<Bar>()
             .Create();
@@ -68,14 +72,16 @@ public class SchemaFirstTests
         // arrange
         var schema = SchemaBuilder.New()
             .AddDocumentFromString(
-                @"type Query {
+                """
+                type Query {
                     enumValue: FooEnum
                 }
 
                 enum FooEnum {
                     BAR
                     BAZ
-                }")
+                }
+                """)
             .AddResolver<EnumQuery>("Query")
             .Create();
 
@@ -96,14 +102,16 @@ public class SchemaFirstTests
         // arrange
         var schema = SchemaBuilder.New()
             .AddDocumentFromString(
-                @"type Query {
-                        setEnumValue(value:FooEnum) : String
-                    }
+                """
+                type Query {
+                    setEnumValue(value:FooEnum) : String
+                }
 
-                    enum FooEnum {
-                        BAR
-                        BAZ_BAR
-                    }")
+                enum FooEnum {
+                    BAR
+                    BAZ_BAR
+                }
+                """)
             .AddResolver<EnumQuery>("Query")
             .Create();
 
