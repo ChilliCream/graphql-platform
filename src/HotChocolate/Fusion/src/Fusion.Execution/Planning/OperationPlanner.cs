@@ -73,7 +73,7 @@ public sealed partial class OperationPlanner
         }
     }
 
-    public static Version Version { get; } = new(2, 16, 0);
+    public static Version Version { get; } = new(2, 17, 0);
 
     private static FrozenSet<string> CollectProtectedFieldNames(FusionSchemaDefinition schema)
     {
@@ -3660,14 +3660,53 @@ public sealed partial class OperationPlanner
 
                 if (map is null
                     || _aliasesByMap.ContainsKey(map)
-                    || !TryCreateRootFieldSelectionKey(map, out var mapKey)
-                    || !key.Equals(mapKey))
+                    || !MatchesSingleParentSelection(map, key))
                 {
                     continue;
                 }
 
                 _aliasesByMap.Add(map, alias);
             }
+        }
+
+        private static bool MatchesSingleParentSelection(
+            IValueSelectionNode map,
+            RequirementFieldSelectionKey key)
+        {
+            if (!UsesExtendedRequirementSyntax(map))
+            {
+                return TryCreateRootFieldSelectionKey(map, out var mapKey) && key.Equals(mapKey);
+            }
+
+            // Inspect the same parent dependencies used to plan the producer, not the nested reads.
+            var selections = ValueSelectionToSelectionSetRewriter.Rewrite([map]);
+            var matched = false;
+            return MatchesRootSelections(selections, key, ref matched) && matched;
+        }
+
+        private static bool MatchesRootSelections(
+            SelectionSetNode selections,
+            RequirementFieldSelectionKey key,
+            ref bool matched)
+        {
+            foreach (var selection in selections.Selections)
+            {
+                switch (selection)
+                {
+                    case FieldNode field when key.Matches(field):
+                        matched = true;
+                        break;
+
+                    case InlineFragmentNode fragment
+                        when MatchesRootSelections(fragment.SelectionSet, key, ref matched):
+                        break;
+
+                    default:
+                        return false;
+                }
+            }
+
+            return true;
         }
 
         private static bool TryCreateRootFieldSelectionKey(
