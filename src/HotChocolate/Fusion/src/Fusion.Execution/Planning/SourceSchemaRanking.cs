@@ -1,3 +1,4 @@
+using HotChocolate.Fusion.Planning.Partitioners;
 using HotChocolate.Fusion.Types;
 using HotChocolate.Language;
 using HotChocolate.Types;
@@ -13,6 +14,12 @@ internal static class SourceSchemaRanking
     {
         ArgumentNullException.ThrowIfNull(compositeSchema);
         ArgumentNullException.ThrowIfNull(selectionSet);
+
+        if (selectionSet is OwnedMutationSelectionSet owned)
+        {
+            yield return (owned.Owner, 0);
+            yield break;
+        }
 
         var candidateSchemas = new HashSet<string>(StringComparer.Ordinal);
         var fieldResolutions = new List<FieldResolutionInfo>(selectionSet.Selections.Count);
