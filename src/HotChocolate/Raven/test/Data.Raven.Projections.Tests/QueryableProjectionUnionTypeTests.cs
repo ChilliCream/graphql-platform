@@ -59,17 +59,18 @@ public class QueryableProjectionUnionTypeTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        {
-                            root {
-                                ... on Foo {
-                                    fooProp
-                                }
-                                ... on Bar {
-                                    barProp
-                                }
+                    """
+                    {
+                        root {
+                            ... on Foo {
+                                fooProp
                             }
-                        }")
+                            ... on Bar {
+                                barProp
+                            }
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
@@ -104,19 +105,20 @@ public class QueryableProjectionUnionTypeTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        {
-                            root {
-                                nodes {
-                                    ... on Foo {
-                                        fooProp
-                                    }
-                                    ... on Bar {
-                                        barProp
-                                    }
+                    """
+                    {
+                        root {
+                            nodes {
+                                ... on Foo {
+                                    fooProp
+                                }
+                                ... on Bar {
+                                    barProp
                                 }
                             }
-                        }")
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
@@ -137,19 +139,20 @@ public class QueryableProjectionUnionTypeTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        {
-                            root {
-                                nested {
-                                    ... on Foo {
-                                        fooProp
-                                    }
-                                    ... on Bar {
-                                        barProp
-                                    }
+                    """
+                    {
+                        root {
+                            nested {
+                                ... on Foo {
+                                    fooProp
+                                }
+                                ... on Bar {
+                                    barProp
                                 }
                             }
-                        }")
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
@@ -170,19 +173,20 @@ public class QueryableProjectionUnionTypeTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        {
-                            root {
-                                list {
-                                    ... on Foo {
-                                        fooProp
-                                    }
-                                    ... on Bar {
-                                        barProp
-                                    }
+                    """
+                    {
+                        root {
+                            list {
+                                ... on Foo {
+                                    fooProp
+                                }
+                                ... on Bar {
+                                    barProp
                                 }
                             }
-                        }")
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
@@ -203,14 +207,15 @@ public class QueryableProjectionUnionTypeTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        {
-                            root {
-                                ... on Foo {
-                                    fooProp
-                                }
+                    """
+                    {
+                        root {
+                            ... on Foo {
+                                fooProp
                             }
-                        }")
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 

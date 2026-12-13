@@ -25,7 +25,7 @@ public sealed class SagaServiceRegistrationTests
         using var store = new PostgresSagaStore(context, queries, TimeProvider.System);
 
         // Assert
-        Assert.IsAssignableFrom<ISagaStore>(store);
+        Assert.IsType<ISagaStore>(store, exactMatch: false);
         Assert.IsType<PostgresSagaStore>(store);
     }
 

@@ -30,11 +30,11 @@ public class FragmentSpreadTargetDefinedRuleTests
         Rule.Validate(context, document);
 
         // assert
-        Assert.Collection(context.Errors,
-            t => Assert.Equal(
-                "The specified fragment `undefinedFragment` "
-                + "does not exist.",
-                t.Message));
+        var error = Assert.Single(context.Errors);
+        Assert.Equal(
+            "The specified fragment `undefinedFragment` "
+            + "does not exist.",
+            error.Message);
         context.Errors.MatchSnapshot();
     }
 

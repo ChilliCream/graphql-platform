@@ -66,8 +66,8 @@ public class FilterConventionTests
         var error = Assert.Throws<SchemaException>(() => CreateSchemaWith(type, convention));
 
         // assert
-        Assert.Single(error.Errors);
-        error.Errors[0].Message.MatchSnapshot();
+        var schemaError = Assert.Single(error.Errors);
+        schemaError.Message.MatchSnapshot();
     }
 
     [Fact]
@@ -91,8 +91,8 @@ public class FilterConventionTests
         var error = Assert.Throws<SchemaException>(() => CreateSchemaWith(type, convention));
 
         // assert
-        Assert.Single(error.Errors);
-        error.Errors[0].Message.MatchSnapshot();
+        var schemaError = Assert.Single(error.Errors);
+        schemaError.Message.MatchSnapshot();
     }
 
     [Fact]
@@ -119,8 +119,8 @@ public class FilterConventionTests
         var error = Assert.Throws<SchemaException>(() => CreateSchemaWith(type, convention));
 
         // assert
-        Assert.Single(error.Errors);
-        error.Errors[0].Message.MatchSnapshot();
+        var schemaError = Assert.Single(error.Errors);
+        schemaError.Message.MatchSnapshot();
     }
 
     [Fact]
@@ -164,8 +164,8 @@ public class FilterConventionTests
         //act
         var error = Assert.Throws<SchemaException>(() => CreateSchemaWith(type, convention));
 
-        Assert.Single(error.Errors);
-        error.Errors[0].Message.MatchSnapshot();
+        var schemaError = Assert.Single(error.Errors);
+        schemaError.Message.MatchSnapshot();
     }
 
     [Fact]
@@ -192,8 +192,8 @@ public class FilterConventionTests
         var error = Assert.Throws<SchemaException>(() => CreateSchemaWith(type, convention));
 
         // assert
-        Assert.Single(error.Errors);
-        error.Errors[0].Message.MatchSnapshot();
+        var schemaError = Assert.Single(error.Errors);
+        schemaError.Message.MatchSnapshot();
     }
 
     [Fact]

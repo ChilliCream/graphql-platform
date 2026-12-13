@@ -17,7 +17,7 @@ public class QueryExtension
 
     public async Task<bool> Wait(int m, CancellationToken ct)
     {
-        await Task.Delay(m, ct);
+        await Task.Delay(m, ct).ConfigureAwait(false);
         return true;
     }
 

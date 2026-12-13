@@ -21,7 +21,8 @@ internal static class SchemaHttpResponseReader
             throw ResponseTooLarge(sourceSchemaName);
         }
 
-        await using var stream = await content.ReadAsStreamAsync(cancellationToken);
+        var stream = await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        await using var streamDisposal = stream.ConfigureAwait(false);
         using var buffer = new PooledArrayWriter();
 
         while (true)
@@ -29,7 +30,7 @@ internal static class SchemaHttpResponseReader
             var remaining = MaxResponseSize - buffer.Length;
             var readSize = Math.Min(81920, remaining + 1);
             var memory = buffer.GetMemory(readSize)[..readSize];
-            var bytesRead = await stream.ReadAsync(memory, cancellationToken);
+            var bytesRead = await stream.ReadAsync(memory, cancellationToken).ConfigureAwait(false);
 
             if (bytesRead == 0)
             {

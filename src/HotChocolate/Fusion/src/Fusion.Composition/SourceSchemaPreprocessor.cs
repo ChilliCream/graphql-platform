@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text.RegularExpressions;
 using HotChocolate.Fusion.ApolloFederation;
+using HotChocolate.Fusion.Connectors;
 using HotChocolate.Fusion.Errors;
 using HotChocolate.Fusion.Extensions;
 using HotChocolate.Fusion.Language;
@@ -39,6 +40,11 @@ internal sealed partial class SourceSchemaPreprocessor(
         var fusionV1CompatibilityMode = sourceSchemaVersion?.Major == 1;
 
         SourceExternalFieldMetadata.CaptureMarker(schema);
+
+        if (ConnectorSchemaDetector.IsConnectorSchema(schema))
+        {
+            StampHttpConnectorKind.Apply(schema);
+        }
 
         var isFederationSchema = isApolloFederationV1
             || (FederationSchemaTransformer.IsFederationSchema(schema)

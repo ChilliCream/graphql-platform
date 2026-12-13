@@ -27,14 +27,10 @@ public class NodeTypeTests : TypeTestBase
             + "a global unique identifier.",
             nodeInterface.Description);
 
-        Assert.Collection(
-            nodeInterface.Fields,
-            t =>
-            {
-                Assert.Equal("id", t.Name);
-                Assert.IsType<IdType>(
-                    Assert.IsType<NonNullType>(t.Type).NullableType);
-            });
+        var field = Assert.Single(nodeInterface.Fields);
+        Assert.Equal("id", field.Name);
+        Assert.IsType<IdType>(
+            Assert.IsType<NonNullType>(field.Type).NullableType);
     }
 
     [Fact]
@@ -220,7 +216,8 @@ public class NodeTypeTests : TypeTestBase
         await executor.ExecuteAsync(
             OperationRequestBuilder.New()
                     .SetDocument(
-                        @"query ($id: ID!) {
+                        """
+                        query ($id: ID!) {
                             node(id: $id) {
                                 id
                                 __typename
@@ -228,7 +225,8 @@ public class NodeTypeTests : TypeTestBase
                                     clearTextId
                                 }
                             }
-                        }")
+                        }
+                        """)
                     .SetVariableValues(new Dictionary<string, object?> { { "id", id } })
                     .Build(),
             TestContext.Current.CancellationToken)
@@ -276,7 +274,8 @@ public class NodeTypeTests : TypeTestBase
         await executor.ExecuteAsync(
             OperationRequestBuilder.New()
                     .SetDocument(
-                        @"query ($id: ID!) {
+                        """
+                        query ($id: ID!) {
                             node(id: $id) {
                                 id
                                 __typename
@@ -284,7 +283,8 @@ public class NodeTypeTests : TypeTestBase
                                     clearTextId
                                 }
                             }
-                        }")
+                        }
+                        """)
                     .SetVariableValues(new Dictionary<string, object?> { { "id", id } })
                     .Build(),
             TestContext.Current.CancellationToken)

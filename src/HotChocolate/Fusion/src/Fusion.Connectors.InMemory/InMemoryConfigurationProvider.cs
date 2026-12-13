@@ -144,7 +144,7 @@ public sealed class InMemoryConfigurationProvider : IFusionConfigurationProvider
     {
         var defaultSettings = JsonDocument.Parse("{ }");
 
-        await foreach (var _ in _channel.Reader.ReadAllAsync(ct))
+        await foreach (var _ in _channel.Reader.ReadAllAsync(ct).ConfigureAwait(false))
         {
             try
             {

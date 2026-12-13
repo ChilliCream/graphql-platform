@@ -13,10 +13,12 @@ public class SchemaFirstMutations
         var schema =
             await new ServiceCollection()
                 .AddGraphQL()
-                .AddDocumentFromString(@"
+                .AddDocumentFromString(
+                    """
                     type Mutation {
                         doSomething(something: String) : String
-                    }")
+                    }
+                    """)
                 .BindRuntimeType<Mutation>()
                 .AddMutationConventions(
                     new MutationConventionOptions
@@ -60,11 +62,13 @@ public class SchemaFirstMutations
         async Task Error() =>
             await new ServiceCollection()
                 .AddGraphQL()
-                .AddDocumentFromString(@"
+                .AddDocumentFromString(
+                    """
                     type Mutation {
                         doSomething(something: String) : String
                             @mutation(payloadFieldName: 123)
-                    }")
+                    }
+                    """)
                 .BindRuntimeType<Mutation>()
                 .AddMutationConventions(
                     new MutationConventionOptions
@@ -84,11 +88,13 @@ public class SchemaFirstMutations
         async Task Error() =>
             await new ServiceCollection()
                 .AddGraphQL()
-                .AddDocumentFromString(@"
+                .AddDocumentFromString(
+                    """
                     type Mutation {
                         doSomething(something: String) : String
                             @mutation(enabled: 123)
-                    }")
+                    }
+                    """)
                 .BindRuntimeType<Mutation>()
                 .AddMutationConventions(
                     new MutationConventionOptions
@@ -108,11 +114,13 @@ public class SchemaFirstMutations
         async Task Error() =>
             await new ServiceCollection()
                 .AddGraphQL()
-                .AddDocumentFromString(@"
+                .AddDocumentFromString(
+                    """
                     type Mutation {
                         doSomething(something: String) : String
                             @mutation(wrong: 123)
-                    }")
+                    }
+                    """)
                 .BindRuntimeType<Mutation>()
                 .AddMutationConventions(
                     new MutationConventionOptions
@@ -132,10 +140,12 @@ public class SchemaFirstMutations
         async Task Error() =>
             await new ServiceCollection()
                 .AddGraphQL()
-                .AddDocumentFromString(@"
+                .AddDocumentFromString(
+                    """
                     type Mutation {
                         doSomething(something: String @mutation) : String
-                    }")
+                    }
+                    """)
                 .BindRuntimeType<Mutation>()
                 .AddMutationConventions(
                     new MutationConventionOptions
@@ -156,10 +166,11 @@ public class SchemaFirstMutations
             await new ServiceCollection()
                 .AddGraphQL()
                 .AddDocumentFromString(
-                    @"
+                    """
                     type Mutation {
                         doSomething(something: String) : String
-                    }")
+                    }
+                    """)
                 .AddResolver(
                     "Mutation",
                     "doSomething",
