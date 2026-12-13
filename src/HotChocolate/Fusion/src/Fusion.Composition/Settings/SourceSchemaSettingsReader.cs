@@ -37,7 +37,7 @@ internal static class SourceSchemaSettingsReader
         }
 
         var schemaSettings = BatchSourceSchemaSettings.IsBatch(sourceSchemaSettings.RootElement)
-            ? ReadBatchSettings(sourceSchemaName, sourceSchemaSettings.RootElement)
+            ? ReadBatchSettings(sourceSchemaSettings.RootElement)
             : sourceSchemaSettings.Deserialize(SettingsJsonSerializerContext.Default.SourceSchemaSettings)!;
         var options = schemaSettings.ToOptions();
 
@@ -50,16 +50,16 @@ internal static class SourceSchemaSettingsReader
     }
 
     /// <summary>
-    /// Reads the schema-level options from the top level of a batch document. The batch has no
-    /// name of its own, so the source schema name is used.
+    /// Reads the name and schema-level options from the top level of a batch document.
     /// </summary>
-    private static SourceSchemaSettings ReadBatchSettings(string sourceSchemaName, JsonElement batch)
+    private static SourceSchemaSettings ReadBatchSettings(JsonElement batch)
     {
-        var settings = new JsonObject { [BatchSourceSchemaSettings.NamePropertyName] = sourceSchemaName };
+        var settings = new JsonObject();
 
         foreach (var property in batch.EnumerateObject())
         {
-            if (BatchSourceSchemaSettings.IsSchemaLevelOption(property.Name))
+            if (property.Name is BatchSourceSchemaSettings.NamePropertyName
+                || BatchSourceSchemaSettings.IsSchemaLevelOption(property.Name))
             {
                 settings[property.Name] = JsonNode.Parse(property.Value.GetRawText());
             }

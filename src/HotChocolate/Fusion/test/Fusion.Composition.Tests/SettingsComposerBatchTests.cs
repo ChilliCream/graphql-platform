@@ -14,6 +14,7 @@ public sealed class SettingsComposerBatchTests
         var settings = Parse(
             """
             {
+              "name": "subgraph",
               "extensions": {
                 "chillicream": {
                   "owner": "{{OWNER}}"
@@ -103,6 +104,7 @@ public sealed class SettingsComposerBatchTests
         var settings = Parse(
             """
             {
+              "name": "subgraph",
               "environments": {
                 "Development": {
                   "REGION": "eu"
@@ -143,6 +145,7 @@ public sealed class SettingsComposerBatchTests
         var settings = Parse(
             """
             {
+              "name": "subgraph",
               "extensions": {
                 "chillicream": {
                   "owner": "platform",
@@ -207,6 +210,7 @@ public sealed class SettingsComposerBatchTests
         var settings = Parse(
             """
             {
+              "name": "subgraph",
               "crm": {
                 "transports": {
                   "http": {
@@ -254,14 +258,80 @@ public sealed class SettingsComposerBatchTests
         Assert.True(log.IsEmpty);
     }
 
+    [Fact]
+    public void Compose_BatchSettings_Should_AcceptTopLevelSchemaName()
+    {
+        // arrange
+        var settings = Parse("""{ "name": "subgraph", "crm": {}, "billing": {} }""");
+
+        // act
+        var result = Compose([settings], new CompositionLog());
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "sourceSchemas": {
+                "crm": {},
+                "billing": {}
+              }
+            }
+            """);
+    }
+
+    [Fact]
+    public void Compose_BatchSettings_Should_Fail_When_TopLevelNameIsMissing()
+    {
+        // arrange
+        var settings = Parse("""{ "crm": {} }""");
+
+        // act
+        void Act() => Compose([settings], new CompositionLog());
+
+        // assert
+        var exception = Assert.Throws<InvalidOperationException>(Act);
+        Assert.Equal("Source schema missing required 'name' property", exception.Message);
+    }
+
     [Theory]
-    [InlineData("name", "5")]
+    [InlineData("null")]
+    [InlineData("5")]
+    [InlineData("\"\"")]
+    [InlineData("\"  \"")]
+    public void Compose_BatchSettings_Should_Fail_When_TopLevelNameIsInvalid(string name)
+    {
+        // arrange
+        var settings = Parse($$"""{ "name": {{name}}, "crm": {} }""");
+
+        // act
+        void Act() => Compose([settings], new CompositionLog());
+
+        // assert
+        var exception = Assert.Throws<InvalidOperationException>(Act);
+        Assert.Equal("Source schema 'name' property cannot be empty", exception.Message);
+    }
+
+    [Fact]
+    public void Compose_BatchSettings_Should_Fail_When_TopLevelTransportsCombinesWithEntries()
+    {
+        // arrange
+        var settings = Parse("""{ "name": "subgraph", "transports": {}, "crm": {} }""");
+
+        // act
+        void Act() => Compose([settings], new CompositionLog());
+
+        // assert
+        var exception = Assert.Throws<InvalidOperationException>(Act);
+        Assert.Equal("'transports' cannot be used as an entry name in a batch settings file.", exception.Message);
+    }
+
+    [Theory]
     [InlineData("transports", "{}")]
     [InlineData("config", "{}")]
     public void Compose_BatchSettings_Should_Throw_When_EntryNameIsReserved(string name, string value)
     {
         // arrange
-        var settings = Parse($$"""{ "crm": {}, "{{name}}": {{value}} }""");
+        var settings = Parse($$"""{ "name": "subgraph", "crm": {}, "{{name}}": {{value}} }""");
 
         // act
         void Act() => Compose([settings], new CompositionLog());
@@ -277,8 +347,8 @@ public sealed class SettingsComposerBatchTests
     public void Compose_BatchSettings_Should_Throw_When_EntryIsDefinedInTwoDocuments()
     {
         // arrange
-        var first = Parse("""{ "crm": {}, "billing": {} }""");
-        var second = Parse("""{ "crm": {} }""");
+        var first = Parse("""{ "name": "subgraph", "crm": {}, "billing": {} }""");
+        var second = Parse("""{ "name": "subgraph", "crm": {} }""");
 
         // act
         void Act() => Compose([first, second], new CompositionLog());
@@ -293,7 +363,7 @@ public sealed class SettingsComposerBatchTests
     {
         // arrange
         var single = Parse("""{ "name": "crm" }""");
-        var batch = Parse("""{ "crm": {} }""");
+        var batch = Parse("""{ "name": "subgraph", "crm": {} }""");
 
         // act
         void Act() => Compose([single, batch], new CompositionLog());
@@ -307,7 +377,7 @@ public sealed class SettingsComposerBatchTests
     public void Compose_BatchSettings_Should_Throw_When_EntryIsNotAnObject()
     {
         // arrange
-        var settings = Parse("""{ "crm": "https://crm.example.com" }""");
+        var settings = Parse("""{ "name": "subgraph", "crm": "https://crm.example.com" }""");
 
         // act
         void Act() => Compose([settings], new CompositionLog());
@@ -335,6 +405,7 @@ public sealed class SettingsComposerBatchTests
         var batch = Parse(
             """
             {
+              "name": "subgraph",
               "crm": {
                 "transports": {
                   "http": {
@@ -379,6 +450,7 @@ public sealed class SettingsComposerBatchTests
         var settings = Parse(
             """
             {
+              "name": "subgraph",
               "environments": {
                 "Development": {
                   "CRM_URL": "https://crm.dev.example.com"
@@ -407,6 +479,7 @@ public sealed class SettingsComposerBatchTests
         using var settings = JsonDocument.Parse(
             """
             {
+              "name": "subgraph",
               "extensions": {
                 "vendor": {
                   "mode": "test"
@@ -428,7 +501,7 @@ public sealed class SettingsComposerBatchTests
 
         // assert
         Assert.True(success);
-        Assert.Equal("crm", result.Settings.Name);
+        Assert.Equal("subgraph", result.Settings.Name);
         Assert.False(result.Options.IsApolloFederationV1);
         Assert.Null(result.RuntimeSettings);
         Assert.True(log.IsEmpty);
@@ -441,6 +514,7 @@ public sealed class SettingsComposerBatchTests
         using var settings = JsonDocument.Parse(
             """
             {
+              "name": "subgraph",
               "version": "1.0.0",
               "parser": { "enableSchemaValidation": false },
               "preprocessor": { "inferShareable": true },
@@ -459,7 +533,7 @@ public sealed class SettingsComposerBatchTests
 
         // assert
         Assert.True(success);
-        Assert.Equal("crm", result.Settings.Name);
+        Assert.Equal("subgraph", result.Settings.Name);
         Assert.Equal(new Version(1, 0, 0), result.Options.Version);
     }
 
@@ -470,6 +544,7 @@ public sealed class SettingsComposerBatchTests
         using var settings = JsonDocument.Parse(
             """
             {
+              "name": "subgraph",
               "version": "1.0.0",
               "parser": { "enableSchemaValidation": false },
               "preprocessor": { "inferShareable": true },
@@ -499,6 +574,7 @@ public sealed class SettingsComposerBatchTests
         using var settings = JsonDocument.Parse(
             """
             {
+              "name": "subgraph",
               "version": "1.0.0",
               "parser": { "enableSchemaValidation": false },
               "preprocessor": { "inferShareable": true },
@@ -529,6 +605,7 @@ public sealed class SettingsComposerBatchTests
         var settings = Parse(
             """
             {
+              "name": "subgraph",
               "version": "1.0.0",
               "parser": { "enableSchemaValidation": false },
               "preprocessor": { "inferShareable": true },
@@ -571,7 +648,7 @@ public sealed class SettingsComposerBatchTests
         string value)
     {
         // arrange
-        var settings = Parse($$"""{ "crm": { "{{name}}": {{value}} } }""");
+        var settings = Parse($$"""{ "name": "subgraph", "crm": { "{{name}}": {{value}} } }""");
 
         // act
         void Act() => Compose([settings], new CompositionLog());
