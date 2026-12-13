@@ -71,7 +71,7 @@ operationPlan:
       hash: a75c6cd6e09df26c27fcf4553d2d2dbc
       shortHash: a75c6cd6
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

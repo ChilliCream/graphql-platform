@@ -125,7 +125,7 @@ operationPlan:
       hash: 28ca75a062896ca7d58cff1ce38fdcd6
       shortHash: 28ca75a0
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

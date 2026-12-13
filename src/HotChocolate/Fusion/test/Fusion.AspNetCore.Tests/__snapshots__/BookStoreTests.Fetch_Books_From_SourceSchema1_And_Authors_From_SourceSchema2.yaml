@@ -285,7 +285,7 @@ operationPlan:
       hash: e1aceb9e9e35ff2ae28cd57aff448023
       shortHash: e1aceb9e
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

@@ -128,7 +128,7 @@ operationPlan:
       hash: e567807ec1ad5128cfb566fad1645abc
       shortHash: e567807e
   searchSpace: 2
-  expandedNodes: 5
+  expandedNodes: 7
   nodes:
     - id: 1
       type: Node

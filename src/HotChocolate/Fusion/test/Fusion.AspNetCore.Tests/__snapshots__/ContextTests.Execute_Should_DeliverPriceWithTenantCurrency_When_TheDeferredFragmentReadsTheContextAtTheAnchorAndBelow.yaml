@@ -350,7 +350,7 @@ operationPlan:
       hash: 41b29884e9f588eb8b5ee3308a990567
       shortHash: 41b29884
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

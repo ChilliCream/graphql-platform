@@ -301,7 +301,7 @@ operationPlan:
       hash: 8e0a9b3ab081c53a84223f18aef33f22
       shortHash: 8e0a9b3a
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 8
   nodes:
     - id: 1
       type: Operation

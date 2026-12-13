@@ -95,7 +95,7 @@ operationPlan:
       hash: 1d43df26813648091ccf77c1c4818cf0
       shortHash: 1d43df26
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

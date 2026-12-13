@@ -1,4 +1,4 @@
-id: 6cf272b3385ba152bae383ef2f0d67dcf4e77bbf2c4c33240bf05533d6076d62
+id: 373ed9ade4d4a96a7aefa8e56ce6e07b2e9f16e17d925b18ae04603b4c9aac5c
 operation:
   - document: |
       {
@@ -14,8 +14,8 @@ operation:
     id: "123456789101112"
     hash: "123456789101112"
     shortHash: "123456789101112"
-searchSpace: 2
-expandedNodes: 5
+searchSpace: 1
+expandedNodes: 4
 nodes:
   - id: 1
     type: Operation
@@ -36,9 +36,39 @@ nodes:
       { products }
   - id: 2
     type: ApolloOperation
-    schema: b
+    schema: c
     operation:
       name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query($representations: [_Any!]!) {
+          _entities(representations: $representations) {
+            ... on Product {
+              name
+            }
+          }
+        }
+      hash: 71e4f349b922d8e41c443e24fda207515c974e6b418eeb9c318eeaa4a6457525
+      shortHash: 71e4f349
+      xxHash: 3144442904161772428
+    entityType: Product
+    resultSelectionSet: >-
+      { name }
+    source: $._entities
+    target: $.products
+    requirements:
+      - name: __fusion_1_id
+        type: ID!
+        path: $.products
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+  - id: 3
+    type: ApolloOperation
+    schema: b
+    operation:
+      name: Op_123456789101112_3
       kind: Query
       document: |
         query($representations: [_Any!]!) {
@@ -59,36 +89,6 @@ nodes:
     source: $._entities
     target: $.products
     requirements:
-      - name: __fusion_1_id
-        type: ID!
-        path: $.products
-        selectionMap: >-
-          id
-    dependencies:
-      - id: 1
-  - id: 3
-    type: ApolloOperation
-    schema: c
-    operation:
-      name: Op_123456789101112_3
-      kind: Query
-      document: |
-        query($representations: [_Any!]!) {
-          _entities(representations: $representations) {
-            ... on Product {
-              name
-            }
-          }
-        }
-      hash: 71e4f349b922d8e41c443e24fda207515c974e6b418eeb9c318eeaa4a6457525
-      shortHash: 71e4f349
-      xxHash: 3144442904161772428
-    entityType: Product
-    resultSelectionSet: >-
-      { name }
-    source: $._entities
-    target: $.products
-    requirements:
       - name: __fusion_2_id
         type: ID!
         path: $.products
@@ -103,7 +103,7 @@ deliveryGroups:
 incrementalPlans:
   - deliveryGroupIds:
       - 0
-    parentNodeId: 2
+    parentNodeId: 3
     requirements:
       - name: __fusion_2_id
         type: ID!

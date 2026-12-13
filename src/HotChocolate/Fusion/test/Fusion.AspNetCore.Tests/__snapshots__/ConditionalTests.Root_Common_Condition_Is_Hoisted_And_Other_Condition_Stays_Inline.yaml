@@ -64,7 +64,7 @@ operationPlan:
       hash: 337dd2aac6522eb1350cd6b4ea833dc0
       shortHash: 337dd2aa
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

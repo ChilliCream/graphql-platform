@@ -1,4 +1,4 @@
-id: d9791df4db4c91956b0d72870997fb32fd44d6bc6ca439ab41f37448bfd71628
+id: 8b6f60c394ef3931d2c89dae80f620689a275efca2bad636394931580f595be7
 operation:
   - document: |
       query(
@@ -238,53 +238,16 @@ operation:
     hash: "123456789101112"
     shortHash: "123456789101112"
 searchSpace: 12
-expandedNodes: 66
+expandedNodes: 350
 nodes:
   - id: 1
     type: Operation
-    schema: reviews
+    schema: products
     operation:
       name: Op_123456789101112_1
       kind: Query
       document: |
-        query Op_123456789101112_1($includeReviews: Boolean!) {
-          viewer {
-            reviews(first: 5) @include(if: $includeReviews) {
-              pageInfo {
-                hasNextPage
-                hasPreviousPage
-                startCursor
-                endCursor
-              }
-              edges {
-                cursor
-                node {
-                  id
-                  body
-                  stars
-                  author {
-                    id
-                  }
-                }
-              }
-            }
-          }
-        }
-      hash: 70aadd244e432d87ef924d34d329e3cdc0b79e3019b858dd1adecbcf31df9669
-      shortHash: 70aadd24
-      xxHash: 18208276380645330079
-    resultSelectionSet: >-
-      { viewer { reviews { pageInfo { hasNextPage hasPreviousPage startCursor endCursor } edges } } }
-    forwardedVariables:
-      - includeReviews
-  - id: 2
-    type: Operation
-    schema: products
-    operation:
-      name: Op_123456789101112_2
-      kind: Query
-      document: |
-        query Op_123456789101112_2(
+        query Op_123456789101112_1(
           $level1: Boolean!
           $level2: Boolean!
           $level3: Boolean!
@@ -316,15 +279,52 @@ nodes:
             }
           }
         }
-      hash: 00180784c5fca62a77eb4b1a5ef2a6113cb231c93ddd055affff39ee36b26026
-      shortHash: "00180784"
-      xxHash: 5050035578557775898
+      hash: 545a9f8708e38316fa026345d934d19f3592a1bf18465ad77560d2d91673e62a
+      shortHash: 545a9f87
+      xxHash: 6278094106989684737
     resultSelectionSet: >-
       { productById products }
     forwardedVariables:
       - level1
       - level2
       - level3
+  - id: 2
+    type: Operation
+    schema: reviews
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($includeReviews: Boolean!) {
+          viewer {
+            reviews(first: 5) @include(if: $includeReviews) {
+              pageInfo {
+                hasNextPage
+                hasPreviousPage
+                startCursor
+                endCursor
+              }
+              edges {
+                cursor
+                node {
+                  id
+                  body
+                  stars
+                  author {
+                    id
+                  }
+                }
+              }
+            }
+          }
+        }
+      hash: b0ef4b5da07fd48c1584fbb78f232769cf4078eebec0160ed6e251b909d56258
+      shortHash: b0ef4b5d
+      xxHash: 11463517371895050734
+    resultSelectionSet: >-
+      { viewer { reviews { pageInfo { hasNextPage hasPreviousPage startCursor endCursor } edges } } }
+    forwardedVariables:
+      - includeReviews
   - id: 3
     type: Operation
     schema: search
@@ -356,50 +356,50 @@ nodes:
       xxHash: 17980985450971573062
     resultSelectionSet: >-
       { searchContent }
-  - id: 10
+  - id: 9
     type: Operation
     schema: products
     operation:
-      name: Op_123456789101112_10
+      name: Op_123456789101112_9
       kind: Query
       document: |
-        query Op_123456789101112_10($__fusion_7_id: ID!) {
-          productById(id: $__fusion_7_id) {
+        query Op_123456789101112_9($__fusion_6_id: ID!) {
+          productById(id: $__fusion_6_id) {
             name
             price
           }
         }
-      hash: 13fe190be7dfd21cca59aa653976c631da55f77e6da01f7e50f2901afde50769
-      shortHash: 13fe190b
-      xxHash: 5452731415243763132
+      hash: 160ce32a7c60b1c0d95a251d589a2263615173424afee12338024de9adbf56c0
+      shortHash: 160ce32a
+      xxHash: 9699285765468425326
     lookupTypeName: Product
     resultSelectionSet: >-
       { name price }
     source: $.productById
     target: $.searchContent<Product>
     requirements:
-      - name: __fusion_7_id
+      - name: __fusion_6_id
         type: ID!
         path: $.searchContent<Product>
         selectionMap: >-
           id
     dependencies:
       - id: 3
-  - id: 25
+  - id: 17
     type: Operation
     schema: users
     operation:
-      name: Op_123456789101112_25
+      name: Op_123456789101112_17
       kind: Query
       document: |
-        query Op_123456789101112_25 {
+        query Op_123456789101112_17 {
           viewer {
             displayName
           }
         }
-      hash: 08a3e67637555618d54222cdbde9387e5d627c7391d404d7fa7e6903f1ed3eb8
-      shortHash: 08a3e676
-      xxHash: 15165681327325456677
+      hash: 47fa7d614cf751078bcca515e3c5e70a81be84838edee4dcc73020deb7cf9386
+      shortHash: 47fa7d61
+      xxHash: 5055058050050914369
     resultSelectionSet: >-
       { viewer { displayName } }
   - id: 4
@@ -446,15 +446,15 @@ nodes:
       - level4
     dependencies:
       - id: 3
-  - id: 26
+  - id: 18
     type: Operation
     schema: users
     operation:
-      name: Op_123456789101112_26
+      name: Op_123456789101112_18
       kind: Query
       document: |
-        query Op_123456789101112_26($level3: Boolean!, $__fusion_22_id: ID!) {
-          userById(id: $__fusion_22_id) {
+        query Op_123456789101112_18($level3: Boolean!, $__fusion_14_id: ID!) {
+          userById(id: $__fusion_14_id) {
             displayName
             reviews(first: 3) @skip(if: $level3) {
               nodes {
@@ -463,9 +463,9 @@ nodes:
             }
           }
         }
-      hash: 2ebb5a6d6c44ed3c9f4de7d92ba716994ad8e48f9fcb9202df0457e918120765
-      shortHash: 2ebb5a6d
-      xxHash: 18335825966022712204
+      hash: 61dd2d60d873219d69ffe508aac93332d9f537bc2a5556402562f15c638e17b6
+      shortHash: 61dd2d60
+      xxHash: 2262933221900124728
     lookupTypeName: User
     resultSelectionSet: >-
       { displayName reviews }
@@ -473,7 +473,7 @@ nodes:
     target: $.viewer.reviews.edges.node.author
     batchingGroupId: 30
     requirements:
-      - name: __fusion_22_id
+      - name: __fusion_14_id
         type: ID!
         path: $.viewer.reviews.edges.node.author
         selectionMap: >-
@@ -484,16 +484,16 @@ nodes:
     forwardedVariables:
       - level3
     dependencies:
-      - id: 1
-  - id: 9
+      - id: 2
+  - id: 10
     type: Operation
     schema: reviews
     operation:
-      name: Op_123456789101112_9
+      name: Op_123456789101112_10
       kind: Query
       document: |
-        query Op_123456789101112_9($level1: Boolean!, $__fusion_6_id: ID!) {
-          productById(id: $__fusion_6_id) {
+        query Op_123456789101112_10($level1: Boolean!, $__fusion_7_id: ID!) {
+          productById(id: $__fusion_7_id) {
             reviews(first: 3) {
               nodes {
                 id
@@ -506,9 +506,9 @@ nodes:
             }
           }
         }
-      hash: c66c6c5310a511d186e9d3444c65ea04b760936d36fde5aff4b307b59f930b8d
-      shortHash: c66c6c53
-      xxHash: 3089575217217223774
+      hash: 476eda2a4d6d0498609dcdfba849f6ff718569b24281945a3a27dd3f7dee0716
+      shortHash: 476eda2a
+      xxHash: 7005773111151282748
     lookupTypeName: Product
     resultSelectionSet: >-
       { reviews }
@@ -516,7 +516,7 @@ nodes:
     target: $.searchContent<Product>
     batchingGroupId: 31
     requirements:
-      - name: __fusion_6_id
+      - name: __fusion_7_id
         type: ID!
         path: $.searchContent<Product>
         selectionMap: >-
@@ -528,19 +528,19 @@ nodes:
       - level1
     dependencies:
       - id: 3
-  - id: 17
+  - id: 22
     type: Operation
     schema: reviews
     operation:
-      name: Op_123456789101112_17
+      name: Op_123456789101112_22
       kind: Query
       document: |
-        query Op_123456789101112_17(
+        query Op_123456789101112_22(
           $level1: Boolean!
           $includeReviews: Boolean!
-          $__fusion_14_id: ID!
+          $__fusion_18_id: ID!
         ) {
-          productById(id: $__fusion_14_id) {
+          productById(id: $__fusion_18_id) {
             averageRating
             reviews(first: 5) @include(if: $includeReviews) {
               nodes {
@@ -554,9 +554,9 @@ nodes:
             }
           }
         }
-      hash: 7eef9a0c3805a132b77b1546a9936a606a9343f70d2e170702216a7888b9b017
-      shortHash: 7eef9a0c
-      xxHash: 8232072516771829612
+      hash: 8bf7e059f1f9b02b6215f18cf8322c5dcbd2404241a86470820dc1b39dfbbeca
+      shortHash: 8bf7e059
+      xxHash: 15979558643206750912
     lookupTypeName: Product
     resultSelectionSet: >-
       { averageRating reviews }
@@ -564,7 +564,7 @@ nodes:
     target: $.products.edges.node
     batchingGroupId: 31
     requirements:
-      - name: __fusion_14_id
+      - name: __fusion_18_id
         type: ID!
         path: $.products.edges.node
         selectionMap: >-
@@ -573,20 +573,20 @@ nodes:
       - level1
       - includeReviews
     dependencies:
-      - id: 2
-  - id: 23
+      - id: 1
+  - id: 28
     type: Operation
     schema: reviews
     operation:
-      name: Op_123456789101112_23
+      name: Op_123456789101112_28
       kind: Query
       document: |
-        query Op_123456789101112_23(
+        query Op_123456789101112_28(
           $includeReviews: Boolean!
           $includeMetadata: Boolean!
-          $__fusion_20_id: ID!
+          $__fusion_24_id: ID!
         ) {
-          productById(id: $__fusion_20_id) {
+          productById(id: $__fusion_24_id) {
             reviews(first: 10) {
               pageInfo {
                 hasNextPage
@@ -610,9 +610,9 @@ nodes:
             }
           }
         }
-      hash: de7e570e3a2cca47f8ce43db1bd96d829d724e14bdf19c445ecbd44a46e76f14
-      shortHash: de7e570e
-      xxHash: 3574020953864281737
+      hash: 0c1d3cd1a2eada5c0478149aa75e3dcdb90c738c39ed264d902d9f7435c32ee6
+      shortHash: 0c1d3cd1
+      xxHash: 12625130386309668456
     lookupTypeName: Product
     resultSelectionSet: >-
       { reviews { pageInfo { hasNextPage ... { hasPreviousPage startCursor endCursor } } edges } }
@@ -620,7 +620,7 @@ nodes:
     target: $.productById
     batchingGroupId: 31
     requirements:
-      - name: __fusion_20_id
+      - name: __fusion_24_id
         type: ID!
         path: $.productById
         selectionMap: >-
@@ -642,7 +642,7 @@ nodes:
       - includeReviews
       - includeMetadata
     dependencies:
-      - id: 2
+      - id: 1
   - id: 5
     type: Operation
     schema: reviews
@@ -717,19 +717,19 @@ nodes:
       - level5
     dependencies:
       - id: 4
-  - id: 27
+  - id: 19
     type: Operation
     schema: reviews
     operation:
-      name: Op_123456789101112_27
+      name: Op_123456789101112_19
       kind: Query
       document: |
-        query Op_123456789101112_27(
+        query Op_123456789101112_19(
           $level4: Boolean!
           $level5: Boolean!
-          $__fusion_23_id: ID!
+          $__fusion_15_id: ID!
         ) {
-          reviewById(id: $__fusion_23_id) {
+          reviewById(id: $__fusion_15_id) {
             body
             stars
             product @include(if: $level4) {
@@ -740,9 +740,9 @@ nodes:
             }
           }
         }
-      hash: 9ee305a32b381c0e102f07d349a2c892bbeeb6b55aa124717a1cf78ae43662d7
-      shortHash: 9ee305a3
-      xxHash: 11670464787688329586
+      hash: 52e4815368e450e6acf812c020fc55aa9d95ba729769d93cd64568ba123792b6
+      shortHash: "52e48153"
+      xxHash: 11194012777780439449
     lookupTypeName: Review
     resultSelectionSet: >-
       { body stars product }
@@ -750,7 +750,7 @@ nodes:
     target: $.viewer.reviews.edges.node.author.reviews.nodes
     batchingGroupId: 32
     requirements:
-      - name: __fusion_23_id
+      - name: __fusion_15_id
         type: ID!
         path: $.viewer.reviews.edges.node.author.reviews.nodes
         selectionMap: >-
@@ -762,7 +762,7 @@ nodes:
       - level4
       - level5
     dependencies:
-      - id: 26
+      - id: 18
   - id: 11
     type: Operation
     schema: users
@@ -811,20 +811,20 @@ nodes:
       - level2
       - level3
     dependencies:
-      - id: 9
-  - id: 18
+      - id: 10
+  - id: 23
     type: Operation
     schema: users
     operation:
-      name: Op_123456789101112_18
+      name: Op_123456789101112_23
       kind: Query
       document: |
-        query Op_123456789101112_18(
+        query Op_123456789101112_23(
           $level2: Boolean!
           $level3: Boolean!
-          $__fusion_15_id: ID!
+          $__fusion_19_id: ID!
         ) {
-          userById(id: $__fusion_15_id) {
+          userById(id: $__fusion_19_id) {
             displayName
             reviews(first: 3) @include(if: $level2) {
               nodes {
@@ -836,9 +836,9 @@ nodes:
             }
           }
         }
-      hash: 76e2fdf6f2a06124da3b26c721056e46606937c2b3a50a91d47497956cc3d4b9
-      shortHash: 76e2fdf6
-      xxHash: 7521101345283813155
+      hash: 6672c40d0e34b0241d1edac4f06140976b14fa0eb03240dd0bb19723a5666f9d
+      shortHash: 6672c40d
+      xxHash: 4930396449106676942
     lookupTypeName: User
     resultSelectionSet: >-
       { displayName reviews }
@@ -846,7 +846,7 @@ nodes:
     target: $.products.edges.node.reviews.nodes.author
     batchingGroupId: 33
     requirements:
-      - name: __fusion_15_id
+      - name: __fusion_19_id
         type: ID!
         path: $.products.edges.node.reviews.nodes.author
         selectionMap: >-
@@ -860,22 +860,22 @@ nodes:
       - level2
       - level3
     dependencies:
-      - id: 17
-  - id: 24
+      - id: 22
+  - id: 29
     type: Operation
     schema: users
     operation:
-      name: Op_123456789101112_24
+      name: Op_123456789101112_29
       kind: Query
       document: |
-        query Op_123456789101112_24($__fusion_21_id: ID!) {
-          userById(id: $__fusion_21_id) {
+        query Op_123456789101112_29($__fusion_25_id: ID!) {
+          userById(id: $__fusion_25_id) {
             displayName
           }
         }
-      hash: dd9d37becaf02e69aa1b24197f191d124e3b47680739b9da67e8817a3aab2747
-      shortHash: dd9d37be
-      xxHash: 16917323918263324903
+      hash: 5ff45b6055f5ddbce54e279b1d9d7013ee1749b49f61c62e82dd54974a08e385
+      shortHash: 5ff45b60
+      xxHash: 6240742496359537088
     lookupTypeName: User
     resultSelectionSet: >-
       { displayName }
@@ -883,7 +883,7 @@ nodes:
     target: $.productById.reviews.edges.node.author
     batchingGroupId: 33
     requirements:
-      - name: __fusion_21_id
+      - name: __fusion_25_id
         type: ID!
         path: $.productById.reviews.edges.node.author
         selectionMap: >-
@@ -894,7 +894,7 @@ nodes:
       - variable: $includeReviews
         passingValue: true
     dependencies:
-      - id: 23
+      - id: 28
   - id: 7
     type: Operation
     schema: products
@@ -962,21 +962,21 @@ nodes:
       - level6
     dependencies:
       - id: 6
-  - id: 28
+  - id: 20
     type: Operation
     schema: products
     operation:
-      name: Op_123456789101112_28
+      name: Op_123456789101112_20
       kind: Query
       document: |
-        query Op_123456789101112_28($__fusion_24_id: ID!) {
-          productById(id: $__fusion_24_id) {
+        query Op_123456789101112_20($__fusion_16_id: ID!) {
+          productById(id: $__fusion_16_id) {
             name
           }
         }
-      hash: b017649242b945b185f31e934802bee1b000d0eff6bb78efcdd9c879f4fa963a
-      shortHash: b0176492
-      xxHash: 9786061836948021046
+      hash: c6a432736a5ba12ef3d1b8910d4647d472bf4547db5ca5ded3f735c9f9841e06
+      shortHash: c6a43273
+      xxHash: 11753109896385823963
     lookupTypeName: Product
     resultSelectionSet: >-
       { name }
@@ -984,7 +984,7 @@ nodes:
     target: $.viewer.reviews.edges.node.author.reviews.nodes.product
     batchingGroupId: 34
     requirements:
-      - name: __fusion_24_id
+      - name: __fusion_16_id
         type: ID!
         path: $.viewer.reviews.edges.node.author.reviews.nodes.product
         selectionMap: >-
@@ -993,16 +993,16 @@ nodes:
       - variable: $level4
         passingValue: true
     dependencies:
-      - id: 27
-  - id: 29
+      - id: 19
+  - id: 21
     type: Operation
     schema: products
     operation:
-      name: Op_123456789101112_29
+      name: Op_123456789101112_21
       kind: Query
       document: |
-        query Op_123456789101112_29($level6: Boolean!, $__fusion_25_id: ID!) {
-          productById(id: $__fusion_25_id) {
+        query Op_123456789101112_21($level6: Boolean!, $__fusion_17_id: ID!) {
+          productById(id: $__fusion_17_id) {
             price
             dimension @include(if: $level6) {
               height
@@ -1010,9 +1010,9 @@ nodes:
             }
           }
         }
-      hash: a44bdba620156a86a209df62b3438a21c36801b9e2c06b0e304b9b2ba9e19491
-      shortHash: a44bdba6
-      xxHash: 13787265162373396076
+      hash: c9f1ffd8f00e7a2decdf8b8ce90bad322b4a25ffdcb8188deeb4b9042c91b036
+      shortHash: c9f1ffd8
+      xxHash: 8509878245220241546
     lookupTypeName: Product
     resultSelectionSet: >-
       { price dimension }
@@ -1020,7 +1020,7 @@ nodes:
     target: $.viewer.reviews.edges.node.author.reviews.nodes.product
     batchingGroupId: 34
     requirements:
-      - name: __fusion_25_id
+      - name: __fusion_17_id
         type: ID!
         path: $.viewer.reviews.edges.node.author.reviews.nodes.product
         selectionMap: >-
@@ -1033,7 +1033,7 @@ nodes:
     forwardedVariables:
       - level6
     dependencies:
-      - id: 27
+      - id: 19
   - id: 12
     type: OperationBatch
     schema: reviews
@@ -1068,7 +1068,7 @@ nodes:
         passingValue: true
     dependencies:
       - id: 11
-      - id: 18
+      - id: 23
   - id: 13
     type: Operation
     schema: reviews
@@ -1128,15 +1128,15 @@ nodes:
       - level6
     dependencies:
       - id: 11
-  - id: 20
+  - id: 25
     type: Operation
     schema: reviews
     operation:
-      name: Op_123456789101112_20
+      name: Op_123456789101112_25
       kind: Query
       document: |
-        query Op_123456789101112_20($level4: Boolean!, $__fusion_17_id: ID!) {
-          reviewById(id: $__fusion_17_id) {
+        query Op_123456789101112_25($level4: Boolean!, $__fusion_21_id: ID!) {
+          reviewById(id: $__fusion_21_id) {
             stars
             product {
               id
@@ -1146,9 +1146,9 @@ nodes:
             }
           }
         }
-      hash: 751fdfe8e8df1c81b4447ed7de62c9ca06f4afbb5cf3da87e51ab8089c28b4bb
-      shortHash: 751fdfe8
-      xxHash: 4979326556832634751
+      hash: 765284bfaf22272c94b23d09b351ccd72e2b7a6e81d5928dd23eddbc94667d82
+      shortHash: 765284bf
+      xxHash: 18067089525216031092
     lookupTypeName: Review
     resultSelectionSet: >-
       { stars product }
@@ -1156,7 +1156,7 @@ nodes:
     target: $.products.edges.node.reviews.nodes.author.reviews.nodes
     batchingGroupId: 35
     requirements:
-      - name: __fusion_17_id
+      - name: __fusion_21_id
         type: ID!
         path: $.products.edges.node.reviews.nodes.author.reviews.nodes
         selectionMap: >-
@@ -1169,7 +1169,7 @@ nodes:
     forwardedVariables:
       - level4
     dependencies:
-      - id: 18
+      - id: 23
   - id: 14
     type: OperationBatch
     schema: products
@@ -1202,7 +1202,7 @@ nodes:
     dependencies:
       - id: 7
       - id: 13
-      - id: 20
+      - id: 25
   - id: 15
     type: Operation
     schema: products
@@ -1272,15 +1272,15 @@ nodes:
         passingValue: false
     dependencies:
       - id: 13
-  - id: 22
+  - id: 27
     type: Operation
     schema: products
     operation:
-      name: Op_123456789101112_22
+      name: Op_123456789101112_27
       kind: Query
       document: |
-        query Op_123456789101112_22($level5: Boolean!, $__fusion_19_id: ID!) {
-          productById(id: $__fusion_19_id) {
+        query Op_123456789101112_27($level5: Boolean!, $__fusion_23_id: ID!) {
+          productById(id: $__fusion_23_id) {
             price
             dimension @skip(if: $level5) {
               height
@@ -1288,9 +1288,9 @@ nodes:
             }
           }
         }
-      hash: e0290b2647c57aa425411b59931d186bce0b895d13ef0065bd04cf1ce2d0fa99
-      shortHash: e0290b26
-      xxHash: 7086325360457343282
+      hash: 3fe62fba312fc944aace3762d395d754f285b28d677f4cb33ed9a1945af2cdeb
+      shortHash: 3fe62fba
+      xxHash: 6732072222172595964
     lookupTypeName: Product
     resultSelectionSet: >-
       { price dimension }
@@ -1298,7 +1298,7 @@ nodes:
     target: $.products.edges.node.reviews.nodes.author.reviews.nodes.product
     batchingGroupId: 36
     requirements:
-      - name: __fusion_19_id
+      - name: __fusion_23_id
         type: ID!
         path: $.products.edges.node.reviews.nodes.author.reviews.nodes.product
         selectionMap: >-
@@ -1309,4 +1309,4 @@ nodes:
     forwardedVariables:
       - level5
     dependencies:
-      - id: 20
+      - id: 25

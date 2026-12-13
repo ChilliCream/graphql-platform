@@ -107,7 +107,7 @@ operationPlan:
       hash: 224615af2f9bd03455a4063ae5b2245b
       shortHash: 224615af
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

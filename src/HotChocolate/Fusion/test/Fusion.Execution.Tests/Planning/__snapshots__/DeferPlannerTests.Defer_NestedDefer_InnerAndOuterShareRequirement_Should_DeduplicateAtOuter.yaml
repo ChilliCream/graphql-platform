@@ -1,4 +1,4 @@
-id: ee2d2ed08ff9bdbb12c0877d68c11fafd78c6020148f56bd992678807f30f6cf
+id: 249a7b034db841aa951f3bf5c4cba96c061ae83bd7257de375f165914ce4162a
 operation:
   - document: |
       {
@@ -12,7 +12,7 @@ operation:
     hash: "123456789101112"
     shortHash: "123456789101112"
 searchSpace: 1
-expandedNodes: 1
+expandedNodes: 2
 nodes:
   - id: 1
     type: Operation
@@ -32,32 +32,6 @@ nodes:
       xxHash: 1402301291484705196
     resultSelectionSet: >-
       { product }
-  - id: 2
-    type: Operation
-    schema: b
-    operation:
-      name: Op_defer_3
-      kind: Query
-      document: |
-        query Op_defer_3($__fusion_4_id: ID!) {
-          productById(id: $__fusion_4_id) {
-            productSku
-          }
-        }
-      hash: 27acc3a0d27db7cfa3d3e824fc34906ee33628b6b096870f129fc53e34c4c36d
-      shortHash: 27acc3a0
-      xxHash: 16700288468901897692
-    lookupTypeName: Product
-    resultSelectionSet: >-
-      { productSku }
-    source: $.productById
-    target: $.product
-    requirements:
-      - name: __fusion_4_id
-        type: ID!
-        path: $.product
-        selectionMap: >-
-          id
 deliveryGroups:
   - id: 0
     path: $.product
@@ -69,14 +43,9 @@ deliveryGroups:
 incrementalPlans:
   - deliveryGroupIds:
       - 0
-    parentNodeId: 2
+    parentNodeId: 1
     requirements:
-      - name: __fusion_2_productSku
-        type: String!
-        path: $.product
-        selectionMap: >-
-          productSku
-      - name: __fusion_3_id
+      - name: __fusion_4_id
         type: ID!
         path: $.product
         selectionMap: >-
@@ -127,26 +96,8 @@ incrementalPlans:
             selectionMap: >-
               id
         dependencies:
-          - parentNodeId: 1
-          - parentNodeId: 2
+          - id: 2
       - id: 2
-        type: Operation
-        schema: a
-        operation:
-          name: Op_defer_5
-          kind: Query
-          document: |
-            query Op_defer_5 {
-              product(id: "1") {
-                id
-              }
-            }
-          hash: 5ea3a4c2a54c126d9b110b8e13029c986b83c3b624b966dd82ff4cf348905e0c
-          shortHash: 5ea3a4c2
-          xxHash: 13152987708878561869
-        resultSelectionSet: >-
-          { product }
-      - id: 3
         type: Operation
         schema: b
         operation:
@@ -156,14 +107,15 @@ incrementalPlans:
             query Op_defer_3($__fusion_4_id: ID!) {
               productById(id: $__fusion_4_id) {
                 productSku
+                id
               }
             }
-          hash: 27acc3a0d27db7cfa3d3e824fc34906ee33628b6b096870f129fc53e34c4c36d
-          shortHash: 27acc3a0
-          xxHash: 16700288468901897692
+          hash: 535368221beb16b7ddda862a06e6abe4c25d6e9e65a89f91e9121de2ae548e15
+          shortHash: "53536822"
+          xxHash: 4576278506302357651
         lookupTypeName: Product
         resultSelectionSet: >-
-          { productSku }
+          { productSku id }
         source: $.productById
         target: $.product
         requirements:
@@ -172,6 +124,8 @@ incrementalPlans:
             path: $.product
             selectionMap: >-
               id
+        dependencies:
+          - parentNodeId: 1
   - deliveryGroupIds:
       - 1
     parentNodeId: 1
@@ -233,4 +187,3 @@ incrementalPlans:
               id
         dependencies:
           - parentNodeId: 2
-          - parentNodeId: 3

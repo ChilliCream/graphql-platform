@@ -109,7 +109,7 @@ operationPlan:
       hash: 65ad0daf293954c92e5d9329ad6f5bca
       shortHash: 65ad0daf
   searchSpace: 2
-  expandedNodes: 2
+  expandedNodes: 6
   nodes:
     - id: 1
       type: Operation

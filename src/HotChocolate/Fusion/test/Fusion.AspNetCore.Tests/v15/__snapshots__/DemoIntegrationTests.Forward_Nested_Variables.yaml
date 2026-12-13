@@ -164,7 +164,7 @@ operationPlan:
       hash: f7aec035226d7806637f9ad0495e7170
       shortHash: f7aec035
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

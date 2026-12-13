@@ -87,7 +87,7 @@ operationPlan:
       hash: bcaa1f52d0d50c590e99abdf3c862694
       shortHash: bcaa1f52
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Node

@@ -101,7 +101,7 @@ operationPlan:
       hash: bcc834fd4621a90c14b517b1ca5aa99d
       shortHash: bcc834fd
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

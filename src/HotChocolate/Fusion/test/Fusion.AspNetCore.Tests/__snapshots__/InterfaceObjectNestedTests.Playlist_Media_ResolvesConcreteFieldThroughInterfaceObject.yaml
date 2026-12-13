@@ -152,7 +152,7 @@ operationPlan:
       hash: a40319aaa234c8e3c78d03216c9a7a8c
       shortHash: a40319aa
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

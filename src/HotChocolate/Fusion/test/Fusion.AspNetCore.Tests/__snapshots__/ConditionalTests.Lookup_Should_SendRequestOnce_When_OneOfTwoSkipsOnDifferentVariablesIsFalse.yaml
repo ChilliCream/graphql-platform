@@ -119,7 +119,7 @@ operationPlan:
       hash: 43df061e8f05a9d2adf31c5c6386ee88
       shortHash: 43df061e
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

@@ -351,7 +351,7 @@ operationPlan:
       hash: f023728fb4d1cbe8d380fa94a4561ff1
       shortHash: f023728f
   searchSpace: 2
-  expandedNodes: 6
+  expandedNodes: 7
   nodes:
     - id: 1
       type: Operation

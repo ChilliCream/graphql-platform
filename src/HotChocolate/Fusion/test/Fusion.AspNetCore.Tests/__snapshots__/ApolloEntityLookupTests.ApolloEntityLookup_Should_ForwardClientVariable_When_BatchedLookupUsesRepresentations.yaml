@@ -305,7 +305,7 @@ operationPlan:
       hash: 270071c252b3e4a65a6e8c7499dd9e3c
       shortHash: 270071c2
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 4
   nodes:
     - id: 1
       type: Operation

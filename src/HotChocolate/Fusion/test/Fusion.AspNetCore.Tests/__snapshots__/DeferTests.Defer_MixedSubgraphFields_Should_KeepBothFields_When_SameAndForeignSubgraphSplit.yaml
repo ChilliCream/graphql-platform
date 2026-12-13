@@ -277,7 +277,7 @@ operationPlan:
       hash: dd49dded91f543a2b995f3b26da18a2d
       shortHash: dd49dded
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

@@ -120,7 +120,7 @@ operationPlan:
       hash: 321bae46d0a9b0a456ac4c6448190698
       shortHash: 321bae46
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

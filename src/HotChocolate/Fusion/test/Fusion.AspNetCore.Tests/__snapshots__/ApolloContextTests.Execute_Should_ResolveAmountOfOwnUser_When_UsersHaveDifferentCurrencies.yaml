@@ -311,7 +311,7 @@ operationPlan:
       hash: 55e8737bfb367d5b5f15e9d3a6b64cae
       shortHash: 55e8737b
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

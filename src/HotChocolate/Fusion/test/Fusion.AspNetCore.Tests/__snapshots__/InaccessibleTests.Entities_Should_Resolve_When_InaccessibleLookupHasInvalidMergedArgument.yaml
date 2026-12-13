@@ -136,7 +136,7 @@ operationPlan:
       hash: ef67bece8daf1f7093689f3c84166c42
       shortHash: ef67bece
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

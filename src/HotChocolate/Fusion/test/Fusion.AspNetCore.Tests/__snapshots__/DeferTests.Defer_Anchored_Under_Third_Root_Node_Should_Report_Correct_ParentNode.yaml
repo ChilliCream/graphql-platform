@@ -353,8 +353,8 @@ operationPlan:
       id: 24d0cdfdb3140a5fbc2f9f0e4dbb0d40
       hash: 2e58f8041c8dd8fbcb46ec5d5e5b4350
       shortHash: 2e58f804
-  searchSpace: 3
-  expandedNodes: 3
+  searchSpace: 4
+  expandedNodes: 21
   nodes:
     - id: 1
       type: Operation

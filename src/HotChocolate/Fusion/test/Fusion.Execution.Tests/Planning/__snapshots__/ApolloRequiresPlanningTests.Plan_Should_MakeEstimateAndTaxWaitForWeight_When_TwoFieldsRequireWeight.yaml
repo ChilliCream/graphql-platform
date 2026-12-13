@@ -1,4 +1,4 @@
-id: 23bd5e17914f7bb1410533e463c61b7232a12cea68a6f40e57796354f2e99d8a
+id: 2866bc9f915bf8b55f5c4be9c57b35ad98cd4912604cbdfe723dd2b8050d5c0c
 operation:
   - document: |
       {
@@ -16,8 +16,8 @@ operation:
     id: "123456789101112"
     hash: "123456789101112"
     shortHash: "123456789101112"
-searchSpace: 4
-expandedNodes: 27
+searchSpace: 5
+expandedNodes: 63
 nodes:
   - id: 1
     type: Operation
@@ -39,45 +39,9 @@ nodes:
       { products }
   - id: 3
     type: ApolloOperation
-    schema: tax
-    operation:
-      name: Op_123456789101112_3
-      kind: Query
-      document: |
-        query($representations: [_Any!]!) {
-          _entities(representations: $representations) {
-            ... on Product {
-              tax
-            }
-          }
-        }
-      hash: 51448dcf87c15f79de69aa33d937b324b3d2c1655138e15d56cc1b495dfa0f51
-      shortHash: 51448dcf
-      xxHash: 6776010394665285456
-    entityType: Product
-    resultSelectionSet: >-
-      { tax }
-    source: $._entities
-    target: $.products
-    requirements:
-      - name: __fusion_2_weight
-        type: Int
-        path: $.products
-        selectionMap: >-
-          weight
-      - name: __fusion_3_id
-        type: ID!
-        path: $.products
-        selectionMap: >-
-          id
-    dependencies:
-      - id: 1
-      - id: 12
-  - id: 8
-    type: ApolloOperation
     schema: shipping
     operation:
-      name: Op_123456789101112_8
+      name: Op_123456789101112_3
       kind: Query
       document: |
         query($representations: [_Any!]!) {
@@ -96,21 +60,21 @@ nodes:
     source: $._entities
     target: $.products
     requirements:
-      - name: __fusion_10_weight
+      - name: __fusion_2_weight
         type: Int
         path: $.products
         selectionMap: >-
           weight
-      - name: __fusion_11_id
+      - name: __fusion_3_id
         type: ID!
         path: $.products
         selectionMap: >-
           id
     dependencies:
       - id: 1
-      - id: 12
+      - id: 11
   - id: 6
-    type: ApolloOperationBatch
+    type: ApolloOperation
     schema: geometry
     operation:
       name: Op_123456789101112_6
@@ -120,21 +84,24 @@ nodes:
           _entities(representations: $representations) {
             ... on Product {
               volume
+              fusion__requirement_volume_0: volume
             }
           }
         }
-      hash: 2862809bfa3a12d2dc4671f6d697167ca29911ba26cc517e2c88bfb364f8045b
-      shortHash: 2862809b
-      xxHash: 9710860504998307168
+      hash: 0014b64aefcb5b016561e7b9c0fd4ac4e0f1df80a00c548047e5a44c49e7ab2f
+      shortHash: 0014b64a
+      xxHash: 6963615450100452938
     entityType: Product
     resultSelectionSet: >-
-      { volume }
+      { volume fusion__requirement_volume_0 }
     source: $._entities
-    targets:
-      - $.products
-      - $.products
-    batchingGroupId: 11
+    target: $.products
     requirements:
+      - name: __fusion_15_dimensions
+        type: "[Int!]"
+        path: $.products
+        selectionMap: >-
+          dimensions
       - name: __fusion_7_id
         type: ID!
         path: $.products
@@ -147,6 +114,42 @@ nodes:
           dimensions
     dependencies:
       - id: 1
+  - id: 8
+    type: ApolloOperation
+    schema: tax
+    operation:
+      name: Op_123456789101112_8
+      kind: Query
+      document: |
+        query($representations: [_Any!]!) {
+          _entities(representations: $representations) {
+            ... on Product {
+              tax
+            }
+          }
+        }
+      hash: 51448dcf87c15f79de69aa33d937b324b3d2c1655138e15d56cc1b495dfa0f51
+      shortHash: 51448dcf
+      xxHash: 6776010394665285456
+    entityType: Product
+    resultSelectionSet: >-
+      { tax }
+    source: $._entities
+    target: $.products
+    requirements:
+      - name: __fusion_10_weight
+        type: Int
+        path: $.products
+        selectionMap: >-
+          weight
+      - name: __fusion_11_id
+        type: ID!
+        path: $.products
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+      - id: 11
   - id: 4
     type: ApolloOperationBatch
     schema: metrics
@@ -171,7 +174,7 @@ nodes:
     targets:
       - $.products
       - $.products
-    batchingGroupId: 12
+    batchingGroupId: 11
     requirements:
       - name: __fusion_13_volume
         type: Int

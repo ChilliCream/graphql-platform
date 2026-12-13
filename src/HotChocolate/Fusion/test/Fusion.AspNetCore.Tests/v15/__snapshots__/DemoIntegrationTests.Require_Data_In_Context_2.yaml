@@ -391,7 +391,7 @@ operationPlan:
       hash: b3dd796a6f5e3167e400890922f9923e
       shortHash: b3dd796a
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 4
   nodes:
     - id: 1
       type: Operation

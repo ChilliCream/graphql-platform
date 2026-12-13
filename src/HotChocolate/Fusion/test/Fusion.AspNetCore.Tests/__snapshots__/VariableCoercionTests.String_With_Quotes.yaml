@@ -57,7 +57,7 @@ operationPlan:
       hash: 9dd2f5869cf5d627883a05994b98b50a
       shortHash: 9dd2f586
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

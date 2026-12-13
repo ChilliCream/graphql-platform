@@ -185,7 +185,7 @@ operationPlan:
       hash: 648537b21567841743ca179b6f2e0c14
       shortHash: 648537b2
   searchSpace: 1
-  expandedNodes: 3
+  expandedNodes: 5
   nodes:
     - id: 1
       type: Node

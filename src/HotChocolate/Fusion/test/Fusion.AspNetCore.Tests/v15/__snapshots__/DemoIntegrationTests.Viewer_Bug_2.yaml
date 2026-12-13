@@ -127,7 +127,7 @@ operationPlan:
       hash: f3bb7334daafefafae0b10d44f0d19bc
       shortHash: f3bb7334
   searchSpace: 2
-  expandedNodes: 2
+  expandedNodes: 6
   nodes:
     - id: 1
       type: Operation

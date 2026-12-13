@@ -912,8 +912,8 @@ operationPlan:
       id: 4f94623210f21dd6188bb9f3ed313525
       hash: 62d57bc09d841d72c3b2971bc4f29f40
       shortHash: 62d57bc0
-  searchSpace: 2
-  expandedNodes: 4
+  searchSpace: 1
+  expandedNodes: 6
   nodes:
     - id: 1
       type: Operation

@@ -46,7 +46,7 @@ operationPlan:
       hash: af9d13953a7086c7b2d349841173dbe9
       shortHash: af9d1395
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Introspection

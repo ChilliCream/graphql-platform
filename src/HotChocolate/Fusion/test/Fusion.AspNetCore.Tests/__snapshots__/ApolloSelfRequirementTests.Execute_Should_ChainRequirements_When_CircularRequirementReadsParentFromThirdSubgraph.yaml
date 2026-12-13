@@ -436,7 +436,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: 88e16f73dd22cd0cf7f38d6fc11dc18253aad3aadd5cae1c5fc4034c4b1f79e0
+  id: 0d051c383cd3ede9968d011c89786bd99dce133542e9d8dcbcd74e7eba0b3547
   operation:
     - document: |
         {
@@ -456,8 +456,8 @@ operationPlan:
       id: 489935a89c943b85e8302957c24751fb
       hash: 7a8ebb169cbd3e415c3e7607c1076509
       shortHash: 7a8ebb16
-  searchSpace: 17
-  expandedNodes: 47
+  searchSpace: 8
+  expandedNodes: 90
   nodes:
     - id: 1
       type: Operation
@@ -580,11 +580,11 @@ operationPlan:
             id
       dependencies:
         - id: 5
-    - id: 4
+    - id: 3
       type: ApolloOperationBatch
       schema: c
       operation:
-        name: Op_7a8ebb16_4
+        name: Op_7a8ebb16_3
         kind: Query
         document: |
           query($representations: [_Any!]!) {
@@ -606,14 +606,14 @@ operationPlan:
         - $.feed
       batchingGroupId: 13
       requirements:
-        - name: __fusion_4_author
+        - name: __fusion_10_author
           type: AuthorInput_2497249615
           path: $.feed
           selectionMap: >-
             {
               yearsOfExperience: author.yearsOfExperience
             }
-        - name: __fusion_5_id
+        - name: __fusion_3_id
           type: ID!
           path: $.feed
           selectionMap: >-

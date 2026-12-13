@@ -1,4 +1,4 @@
-id: a2c22b8cb5709822215b70919357476e0352531c446741d2f570f5449be5802b
+id: aec4cf2d911a33090c6d8416130a90b93559698fc60ceb642fea841909bf9da8
 operation:
   - document: |
       {
@@ -15,41 +15,41 @@ operation:
     hash: "123456789101112"
     shortHash: "123456789101112"
 searchSpace: 2
-expandedNodes: 5
+expandedNodes: 8
 nodes:
   - id: 1
     type: Operation
-    schema: extra
+    schema: catalog
     operation:
       name: Op_123456789101112_1
       kind: Query
       document: |
         query Op_123456789101112_1 {
-          extraItems {
-            id
-            extra
-          }
+          alive
         }
-      hash: af8a30dab5eb5f5cc507778d59e354c5d74b3d0c8af00825b18b9dfc8ba38600
-      shortHash: af8a30da
-      xxHash: 5101960376147412568
+      hash: 267d1ef2ef9f2dbb7ee6071dabb931e717f3234c2b3993b8a496e4e58e779f2c
+      shortHash: 267d1ef2
+      xxHash: 5359534947839156607
     resultSelectionSet: >-
-      { extraItems { id extra } }
+      { alive }
   - id: 2
     type: Operation
-    schema: catalog
+    schema: extra
     operation:
       name: Op_123456789101112_2
       kind: Query
       document: |
         query Op_123456789101112_2 {
-          alive
+          extraItems {
+            id
+            extra
+          }
         }
-      hash: ee75ed219698f7492530c94fe5166b1f6bfba8d2534b33af9d2199ac0b55b75e
-      shortHash: ee75ed21
-      xxHash: 12804780957283458354
+      hash: 8780838b5d67e5d54d44a579bfa7fc8da229d0adcae21e76ad430dbf8288f452
+      shortHash: 8780838b
+      xxHash: 699935880812693398
     resultSelectionSet: >-
-      { alive }
+      { extraItems { id extra } }
   - id: 3
     type: ApolloOperation
     schema: catalog
@@ -79,4 +79,4 @@ nodes:
         selectionMap: >-
           id
     dependencies:
-      - id: 1
+      - id: 2

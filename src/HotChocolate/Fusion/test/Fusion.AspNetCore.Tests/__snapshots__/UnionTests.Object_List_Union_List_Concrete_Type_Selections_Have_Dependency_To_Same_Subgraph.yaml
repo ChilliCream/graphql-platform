@@ -386,7 +386,7 @@ operationPlan:
       hash: 42ede54588c2356a02a9e3bfb1f8a283
       shortHash: 42ede545
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 4
   nodes:
     - id: 1
       type: Operation

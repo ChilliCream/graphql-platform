@@ -167,7 +167,7 @@ operationPlan:
       hash: ba13c690662a15c32dd1889fabb7dd37
       shortHash: ba13c690
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

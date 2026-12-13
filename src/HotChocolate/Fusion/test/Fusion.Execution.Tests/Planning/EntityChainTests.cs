@@ -86,8 +86,8 @@ public class EntityChainTests : FusionTestBase
                 id: "123456789101112"
                 hash: "123456789101112"
                 shortHash: "123456789101112"
-            searchSpace: 1
-            expandedNodes: 2
+            searchSpace: 2
+            expandedNodes: 7
             nodes:
               - id: 2
                 type: Operation

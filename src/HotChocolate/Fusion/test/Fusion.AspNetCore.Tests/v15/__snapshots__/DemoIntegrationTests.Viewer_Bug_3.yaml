@@ -43,7 +43,7 @@ sourceSchemas:
       - request:
           accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
           document: |
-            query Op_dc7df637_2 {
+            query Op_dc7df637_1 {
               viewer {
                 subgraphA
               }
@@ -108,7 +108,7 @@ sourceSchemas:
       - request:
           accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
           document: |
-            query Op_dc7df637_1 {
+            query Op_dc7df637_2 {
               subgraphC {
                 someField
                 anotherField
@@ -126,7 +126,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: 564010b761413c1a5ace2fd891dd0cad8f5a9040442c1fe806b09999feab3d14
+  id: 39f05ea213b6d2d6afd0e0a1307a3509796e9aa1911bd60830f8f03173a568f4
   operation:
     - document: |
         {
@@ -143,44 +143,44 @@ operationPlan:
       id: 0a1f94255876f2cadcbe6e70fc2c6705
       hash: dc7df637dd1675fdd7b22d5092e80eaa
       shortHash: dc7df637
-  searchSpace: 3
-  expandedNodes: 3
+  searchSpace: 4
+  expandedNodes: 15
   nodes:
     - id: 1
       type: Operation
-      schema: C
+      schema: A
       operation:
         name: Op_dc7df637_1
         kind: Query
         document: |
           query Op_dc7df637_1 {
-            subgraphC {
-              someField
-              anotherField
+            viewer {
+              subgraphA
             }
           }
-        hash: ca2087b8d417f160d5d92e6f3b1f657f13e54cc877271871c737095d44d1d193
-        shortHash: ca2087b8
-        xxHash: 18203247854560933462
+        hash: e6ba80de39184e7b0e06a0a9a2b8ca34c2ed9b676444212275ba4edc2a367f6f
+        shortHash: e6ba80de
+        xxHash: 14001811254955948227
       resultSelectionSet: >-
-        { subgraphC }
+        { viewer { subgraphA } }
     - id: 2
       type: Operation
-      schema: A
+      schema: C
       operation:
         name: Op_dc7df637_2
         kind: Query
         document: |
           query Op_dc7df637_2 {
-            viewer {
-              subgraphA
+            subgraphC {
+              someField
+              anotherField
             }
           }
-        hash: 9f4e161e9d25639a869c1398ca86b32cb5684ea1509df5d98bf4a5b0417efcbb
-        shortHash: 9f4e161e
-        xxHash: 14131103963352187075
+        hash: a9ee8590be7fec1992900dbc7e0e7be33c53ce22cb713c2ac367c967e4314828
+        shortHash: a9ee8590
+        xxHash: 10269333410366072227
       resultSelectionSet: >-
-        { viewer { subgraphA } }
+        { subgraphC }
     - id: 3
       type: Operation
       schema: B

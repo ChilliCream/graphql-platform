@@ -199,7 +199,7 @@ operationPlan:
       hash: e660ead7c7869de53c2b584bd16e124e
       shortHash: e660ead7
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

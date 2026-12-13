@@ -87,7 +87,7 @@ operationPlan:
       hash: d58c3d50fb2e1f9bfa7afd1029c8933b
       shortHash: d58c3d50
   searchSpace: 2
-  expandedNodes: 2
+  expandedNodes: 6
   nodes:
     - id: 1
       type: Operation

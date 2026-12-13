@@ -87,7 +87,7 @@ operationPlan:
       hash: a088b140315a0c889324bbc829bbc277
       shortHash: a088b140
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 4
   nodes:
     - id: 1
       type: Node

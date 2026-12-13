@@ -23,8 +23,8 @@ public sealed class ApolloEntityReuseSplittingTests : FusionTestBase
         // assert
         DescribeLookups(plan, "inventory").MatchInlineSnapshot(
             """
-            3: $.topProducts depends on [1]
-            5: $.topProducts.reviews.product depends on [2, 4] runs after [3]
+            2: $.topProducts depends on [1]
+            5: $.topProducts.reviews.product depends on [3, 4] runs after [2]
             """);
     }
 
@@ -49,8 +49,8 @@ public sealed class ApolloEntityReuseSplittingTests : FusionTestBase
         // assert
         DescribeLookups(parsedPlan, "inventory").MatchInlineSnapshot(
             """
-            3: $.topProducts depends on [1]
-            5: $.topProducts.reviews.product depends on [2, 4] runs after [3]
+            2: $.topProducts depends on [1]
+            5: $.topProducts.reviews.product depends on [3, 4] runs after [2]
             """);
     }
 
@@ -69,7 +69,7 @@ public sealed class ApolloEntityReuseSplittingTests : FusionTestBase
         // assert
         DescribeLookups(plan, "inventory").MatchInlineSnapshot(
             """
-            3: $.topProducts, $.topProducts.reviews.product depends on [1, 2, 4]
+            2: $.topProducts, $.topProducts.reviews.product depends on [1, 3, 4]
             """);
     }
 

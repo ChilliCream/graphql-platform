@@ -1,4 +1,4 @@
-id: 9861b2e4fbb169202e059b0ba59acc0dd5a83f2cc25a3df9a7f830deb61836f8
+id: c107273ed40b7ee20a71bbfc038b8f08c79db23b5f930a14e3d8b6bd92d66bb7
 operation:
   - document: |
       {
@@ -19,8 +19,8 @@ operation:
     id: "123456789101112"
     hash: "123456789101112"
     shortHash: "123456789101112"
-searchSpace: 14
-expandedNodes: 88
+searchSpace: 15
+expandedNodes: 283
 nodes:
   - id: 1
     type: Operation
@@ -41,11 +41,58 @@ nodes:
       xxHash: 2597907073475640532
     resultSelectionSet: >-
       { products }
-  - id: 6
+  - id: 2
+    type: ApolloOperation
+    schema: geometry
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query($representations: [_Any!]!) {
+          _entities(representations: $representations) {
+            ... on Product {
+              volume
+              fusion__requirement_volume_0: volume
+              fusion__requirement_volume_1: volume
+            }
+          }
+        }
+      hash: 47690e12882163f7f9f01434b474904997a711c90d789dd1c0d0060ae09a2316
+      shortHash: "47690e12"
+      xxHash: 3791910180906472142
+    entityType: Product
+    resultSelectionSet: >-
+      { volume fusion__requirement_volume_0 fusion__requirement_volume_1 }
+    source: $._entities
+    target: $.products
+    requirements:
+      - name: __fusion_1_id
+        type: ID!
+        path: $.products
+        selectionMap: >-
+          id
+      - name: __fusion_14_dimensions
+        type: "[Int!]"
+        path: $.products
+        selectionMap: >-
+          dimensions
+      - name: __fusion_2_dimensions
+        type: "[Int!]"
+        path: $.products
+        selectionMap: >-
+          dimensions
+      - name: __fusion_7_dimensions
+        type: "[Int!]"
+        path: $.products
+        selectionMap: >-
+          dimensions
+    dependencies:
+      - id: 1
+  - id: 7
     type: ApolloOperation
     schema: shipping
     operation:
-      name: Op_123456789101112_6
+      name: Op_123456789101112_7
       kind: Query
       document: |
         query($representations: [_Any!]!) {
@@ -64,63 +111,24 @@ nodes:
     source: $._entities
     target: $.products
     requirements:
-      - name: __fusion_7_weight
+      - name: __fusion_10_id
+        type: ID!
+        path: $.products
+        selectionMap: >-
+          id
+      - name: __fusion_9_weight
         type: Int
         path: $.products
         selectionMap: >-
           weight
-      - name: __fusion_8_id
-        type: ID!
-        path: $.products
-        selectionMap: >-
-          id
     dependencies:
       - id: 1
-      - id: 11
-  - id: 4
-    type: ApolloOperationBatch
-    schema: geometry
-    operation:
-      name: Op_123456789101112_4
-      kind: Query
-      document: |
-        query($representations: [_Any!]!) {
-          _entities(representations: $representations) {
-            ... on Product {
-              volume
-            }
-          }
-        }
-      hash: 2862809bfa3a12d2dc4671f6d697167ca29911ba26cc517e2c88bfb364f8045b
-      shortHash: 2862809b
-      xxHash: 9710860504998307168
-    entityType: Product
-    resultSelectionSet: >-
-      { volume }
-    source: $._entities
-    targets:
-      - $.products
-      - $.products
-      - $.products
-    batchingGroupId: 10
-    requirements:
-      - name: __fusion_4_id
-        type: ID!
-        path: $.products
-        selectionMap: >-
-          id
-      - name: __fusion_5_dimensions
-        type: "[Int!]"
-        path: $.products
-        selectionMap: >-
-          dimensions
-    dependencies:
-      - id: 1
-  - id: 2
+      - id: 10
+  - id: 3
     type: ApolloOperationBatch
     schema: metrics
     operation:
-      name: Op_123456789101112_2
+      name: Op_123456789101112_3
       kind: Query
       document: |
         query($representations: [_Any!]!) {
@@ -140,18 +148,18 @@ nodes:
     targets:
       - $.products
       - $.products
-    batchingGroupId: 11
+    batchingGroupId: 10
     requirements:
-      - name: __fusion_1_id
-        type: ID!
-        path: $.products
-        selectionMap: >-
-          id
-      - name: __fusion_10_volume
+      - name: __fusion_12_volume
         type: Int
         path: $.products
         selectionMap: >-
           volume
+      - name: __fusion_3_id
+        type: ID!
+        path: $.products
+        selectionMap: >-
+          id
     dependencies:
       - id: 1
-      - id: 4
+      - id: 2

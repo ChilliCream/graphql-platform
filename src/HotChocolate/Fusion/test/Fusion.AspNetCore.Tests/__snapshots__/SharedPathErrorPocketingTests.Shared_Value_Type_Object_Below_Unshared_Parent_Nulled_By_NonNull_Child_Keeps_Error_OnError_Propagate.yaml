@@ -110,7 +110,7 @@ operationPlan:
       hash: cee47676d844b30d0f5d4e139d558060
       shortHash: cee47676
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

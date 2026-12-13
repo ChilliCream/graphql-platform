@@ -191,7 +191,7 @@ operationPlan:
       hash: 30e5fe2dd1fb5421622af65e08f7128d
       shortHash: 30e5fe2d
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

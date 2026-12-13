@@ -60,7 +60,7 @@ operationPlan:
       hash: 77cabf0dee8ded4914c8a472c2afabb0
       shortHash: 77cabf0d
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Node

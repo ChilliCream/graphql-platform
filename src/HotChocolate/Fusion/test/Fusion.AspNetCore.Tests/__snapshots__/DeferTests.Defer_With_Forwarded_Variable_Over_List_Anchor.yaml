@@ -323,7 +323,7 @@ operationPlan:
       hash: 711d06f0c0ec248b4b3b51d0eac9311e
       shortHash: 711d06f0
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

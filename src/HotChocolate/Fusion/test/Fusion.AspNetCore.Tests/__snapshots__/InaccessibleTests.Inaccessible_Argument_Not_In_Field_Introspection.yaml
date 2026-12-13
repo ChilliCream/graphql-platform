@@ -120,7 +120,7 @@ operationPlan:
       hash: 2f709cf8ae966bb22f9ce4d12c81757e
       shortHash: 2f709cf8
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Introspection

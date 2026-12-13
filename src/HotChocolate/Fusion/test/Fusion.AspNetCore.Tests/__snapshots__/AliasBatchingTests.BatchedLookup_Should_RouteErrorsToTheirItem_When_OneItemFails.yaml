@@ -176,7 +176,7 @@ operationPlan:
       hash: 628dc6ef7d5d2f822ed92d1d65e89e99
       shortHash: 628dc6ef
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

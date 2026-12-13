@@ -1,4 +1,4 @@
-id: f8285f3f79c8c03f167e293431a01e3f0eb7e08bedb20dc67f99dde47187b2f9
+id: bd5c71f9f86e7dac90ad888a9fe5f0fd0d6c5e8b9cda9212b9326f9f170966c6
 operation:
   - document: |
       {
@@ -8,16 +8,16 @@ operation:
             currency
           }
           isAvailable
-          uuid @fusion__requirement
           id @fusion__requirement
+          uuid @fusion__requirement
         }
       }
     kind: Query
     id: "123456789101112"
     hash: "123456789101112"
     shortHash: "123456789101112"
-searchSpace: 2
-expandedNodes: 5
+searchSpace: 1
+expandedNodes: 4
 nodes:
   - id: 1
     type: Operation
@@ -38,90 +38,61 @@ nodes:
       { products }
   - id: 2
     type: Operation
-    schema: cost
+    schema: info
     operation:
       name: Op_123456789101112_2
       kind: Query
       document: |
-        query Op_123456789101112_2($__fusion_1_uuid: ID!) {
-          productByUuid(uuid: $__fusion_1_uuid) {
+        query Op_123456789101112_2($__fusion_1_id: ID!) {
+          productById(id: $__fusion_1_id) {
+            isAvailable
+            uuid
+          }
+        }
+      hash: 617245f6bd379fa5bf6eb48d70e10fae773c18a8d0f5238a479603e5da2cb3a5
+      shortHash: 617245f6
+      xxHash: 6842051077000919021
+    lookupTypeName: Product
+    resultSelectionSet: >-
+      { isAvailable uuid }
+    source: $.productById
+    target: $.products
+    requirements:
+      - name: __fusion_1_id
+        type: ID!
+        path: $.products
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+  - id: 3
+    type: Operation
+    schema: cost
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3($__fusion_2_uuid: ID!) {
+          productByUuid(uuid: $__fusion_2_uuid) {
             price {
               amount
               currency
             }
           }
         }
-      hash: 16ad9f97d8e043a62be04b179a40bcb0e36803b64d123d13e11d1a6db796bf04
-      shortHash: 16ad9f97
-      xxHash: 14540145543986083876
+      hash: f6762b52674739b267c428daedb4d6ed87cc991f44469d7d61dfb38344217fc0
+      shortHash: f6762b52
+      xxHash: 8980644088557937045
     lookupTypeName: Product
     resultSelectionSet: >-
       { price }
     source: $.productByUuid
     target: $.products
     requirements:
-      - name: __fusion_1_uuid
+      - name: __fusion_2_uuid
         type: ID!
         path: $.products
         selectionMap: >-
           uuid
     dependencies:
-      - id: 5
-  - id: 3
-    type: Operation
-    schema: info
-    operation:
-      name: Op_123456789101112_3
-      kind: Query
-      document: |
-        query Op_123456789101112_3($__fusion_2_id: ID!) {
-          productById(id: $__fusion_2_id) {
-            isAvailable
-          }
-        }
-      hash: ac0ceed64fdba6716fd1d82b2aa80d967de4222c2c2705aa6892c3578f14bafd
-      shortHash: ac0ceed6
-      xxHash: 16589813646335583009
-    lookupTypeName: Product
-    resultSelectionSet: >-
-      { isAvailable }
-    source: $.productById
-    target: $.products
-    batchingGroupId: 5
-    requirements:
-      - name: __fusion_2_id
-        type: ID!
-        path: $.products
-        selectionMap: >-
-          id
-    dependencies:
-      - id: 1
-  - id: 4
-    type: Operation
-    schema: info
-    operation:
-      name: Op_123456789101112_4
-      kind: Query
-      document: |
-        query Op_123456789101112_4($__fusion_3_id: ID!) {
-          productById(id: $__fusion_3_id) {
-            uuid
-          }
-        }
-      hash: 4a99b8f2b4a2ec8495a8fb2836f59a99479cc44546e32228090e2f807a99d567
-      shortHash: 4a99b8f2
-      xxHash: 1553821185329587977
-    lookupTypeName: Product
-    resultSelectionSet: >-
-      { uuid }
-    source: $.productById
-    target: $.products
-    batchingGroupId: 5
-    requirements:
-      - name: __fusion_3_id
-        type: ID!
-        path: $.products
-        selectionMap: >-
-          id
-    dependencies:
-      - id: 1
+      - id: 2

@@ -36,7 +36,7 @@ public class RequirementReentrancyTests : FusionTestBase
         MatchInline(
             plan,
             """
-            id: 801e1a5952dbc3ded1d1ebffa965e7dae98a2207163f3780571706f687de7486
+            id: 62beb13401aeef5b650b299d0d226f12fdcb0fd639c4d70ed45376fc17c0e4ae
             operation:
               - document: |
                   query getProducts {
@@ -58,7 +58,7 @@ public class RequirementReentrancyTests : FusionTestBase
                 hash: "123456789101112"
                 shortHash: "123456789101112"
             searchSpace: 3
-            expandedNodes: 9
+            expandedNodes: 13
             nodes:
               - id: 1
                 type: Operation
@@ -78,74 +78,87 @@ public class RequirementReentrancyTests : FusionTestBase
                   xxHash: 268309587490145033
                 resultSelectionSet: >-
                   { products }
-              - id: 3
+              - id: 2
                 type: Operation
                 schema: RECOMMENDATION
                 operation:
-                  name: getProducts_123456789101112_3
+                  name: getProducts_123456789101112_2
                   kind: Query
                   document: |
-                    query getProducts_123456789101112_3(
+                    query getProducts_123456789101112_2(
+                      $__fusion_1_id: ID!
                       $__fusion_2_category: ProductCategory!
-                      $__fusion_3_id: ID!
+                      $__fusion_5_category: ProductCategory!
                     ) {
-                      productById(id: $__fusion_3_id) {
+                      productById(id: $__fusion_1_id) {
                         recommendations(category: $__fusion_2_category) {
+                          product {
+                            __typename
+                          }
+                        }
+                        fusion__requirement_recommendations_0: recommendations(
+                          category: $__fusion_5_category
+                        ) {
                           product {
                             id
                           }
                         }
                       }
                     }
-                  hash: 62ab5f2bd924ee611762bc87cb4e7d5bb7a82c9282f7905bf42988a6e4df9a87
-                  shortHash: 62ab5f2b
-                  xxHash: 18051846084359952735
+                  hash: ebab249d6f768b490cd63864c7656e053b6cbb2394d23600815314bbb645f92d
+                  shortHash: ebab249d
+                  xxHash: 1991344015210619485
                 lookupTypeName: Product
                 resultSelectionSet: >-
-                  { recommendations }
+                  { recommendations fusion__requirement_recommendations_0 }
                 source: $.productById
                 target: $.products
                 requirements:
+                  - name: __fusion_1_id
+                    type: ID!
+                    path: $.products
+                    selectionMap: >-
+                      id
                   - name: __fusion_2_category
                     type: ProductCategory!
                     path: $.products
                     selectionMap: >-
                       category
-                  - name: __fusion_3_id
-                    type: ID!
+                  - name: __fusion_5_category
+                    type: ProductCategory!
                     path: $.products
                     selectionMap: >-
-                      id
+                      category
                 dependencies:
                   - id: 1
-              - id: 4
+              - id: 3
                 type: Operation
                 schema: CATALOG
                 operation:
-                  name: getProducts_123456789101112_4
+                  name: getProducts_123456789101112_3
                   kind: Query
                   document: |
-                    query getProducts_123456789101112_4($__fusion_4_id: ID!) {
-                      productById(id: $__fusion_4_id) {
+                    query getProducts_123456789101112_3($__fusion_3_id: ID!) {
+                      productById(id: $__fusion_3_id) {
                         category
                       }
                     }
-                  hash: c3ec317c58bcd489d4ee6de43815202ed15c85b21524d97a5ae8886801738962
-                  shortHash: c3ec317c
-                  xxHash: 3278968804357444885
+                  hash: 5acfa42f4d14d14363b32844b7ec13a24e483282c6e4e4b7183f8af990018d65
+                  shortHash: 5acfa42f
+                  xxHash: 8386566027887711454
                 lookupTypeName: Product
                 resultSelectionSet: >-
                   { category }
                 source: $.productById
                 target: $.products.recommendations.product
                 requirements:
-                  - name: __fusion_4_id
+                  - name: __fusion_3_id
                     type: ID!
                     path: $.products.recommendations.product
                     selectionMap: >-
                       id
                 dependencies:
-                  - id: 3
+                  - id: 2
             """);
     }
 
@@ -486,7 +499,7 @@ public class RequirementReentrancyTests : FusionTestBase
         MatchInline(
             plan,
             """
-            id: 121a97d180604bdae65b2f707caabda1f1080b8cb8f83abf41027cb9d320763e
+            id: ca3a6f73945610dd384fe7322dfc176d89c0b765cf9af079ea84525100a77e10
             operation:
               - document: |
                   query GetSupplier {
@@ -518,7 +531,7 @@ public class RequirementReentrancyTests : FusionTestBase
                 hash: "123456789101112"
                 shortHash: "123456789101112"
             searchSpace: 3
-            expandedNodes: 9
+            expandedNodes: 13
             nodes:
               - id: 1
                 type: Operation
@@ -541,20 +554,34 @@ public class RequirementReentrancyTests : FusionTestBase
                   xxHash: 2968827130586625208
                 resultSelectionSet: >-
                   { supplierBySlug }
-              - id: 3
+              - id: 2
                 type: Operation
                 schema: RATINGS
                 operation:
-                  name: GetSupplier_123456789101112_3
+                  name: GetSupplier_123456789101112_2
                   kind: Query
                   document: |
-                    query GetSupplier_123456789101112_3(
+                    query GetSupplier_123456789101112_2(
+                      $__fusion_1_dbId: Int!
                       $__fusion_2_isEligibleForHighlyRecommended: Boolean!
-                      $__fusion_3_dbId: Int!
+                      $__fusion_5_isEligibleForHighlyRecommended: Boolean!
                     ) {
-                      supplierByDbId(dbId: $__fusion_3_dbId) {
+                      supplierByDbId(dbId: $__fusion_1_dbId) {
                         rating(
                           isEligibleForHighlyRecommended: $__fusion_2_isEligibleForHighlyRecommended
+                        ) {
+                          reviews(first: 20) {
+                            edges {
+                              node {
+                                booking {
+                                  __typename
+                                }
+                              }
+                            }
+                          }
+                        }
+                        fusion__requirement_rating_0: rating(
+                          isEligibleForHighlyRecommended: $__fusion_5_isEligibleForHighlyRecommended
                         ) {
                           reviews(first: 20) {
                             edges {
@@ -568,57 +595,62 @@ public class RequirementReentrancyTests : FusionTestBase
                         }
                       }
                     }
-                  hash: 84cc4f4a377f7cc53e96b87eae6852c20acce611e74f96a390fca767593ebca6
-                  shortHash: 84cc4f4a
-                  xxHash: 9528180627630970477
+                  hash: 0c0f72396ecd920a9c9dacadd6e245767cc3cecccf2c7ce75602472df49ec386
+                  shortHash: 0c0f7239
+                  xxHash: 8913525019133613492
                 lookupTypeName: Supplier
                 resultSelectionSet: >-
-                  { rating }
+                  { rating fusion__requirement_rating_0 }
                 source: $.supplierByDbId
                 target: $.supplierBySlug<Supplier>
                 requirements:
+                  - name: __fusion_1_dbId
+                    type: Int!
+                    path: $.supplierBySlug<Supplier>
+                    selectionMap: >-
+                      dbId
                   - name: __fusion_2_isEligibleForHighlyRecommended
                     type: Boolean!
                     path: $.supplierBySlug<Supplier>
                     selectionMap: >-
                       _isEligibleForHighlyRecommended
-                  - name: __fusion_3_dbId
-                    type: Int!
+                  - name: __fusion_5_isEligibleForHighlyRecommended
+                    type: Boolean!
                     path: $.supplierBySlug<Supplier>
                     selectionMap: >-
-                      dbId
+                      _isEligibleForHighlyRecommended
                 dependencies:
                   - id: 1
-              - id: 4
+              - id: 3
                 type: Operation
                 schema: BOOKINGS
                 operation:
-                  name: GetSupplier_123456789101112_4
+                  name: GetSupplier_123456789101112_3
                   kind: Query
                   document: |
-                    query GetSupplier_123456789101112_4($__fusion_4_dbId: Int!) {
-                      bookingByDbId(dbId: $__fusion_4_dbId) {
+                    query GetSupplier_123456789101112_3($__fusion_3_dbId: Int!) {
+                      bookingByDbId(dbId: $__fusion_3_dbId) {
                         customer {
                           firstName
                         }
                       }
                     }
-                  hash: ffd8c2a9c35df97f4e4324cc6ea4ac55475467f85173000a9459925356a6bf18
-                  shortHash: ffd8c2a9
-                  xxHash: 17488616570353774644
+                  hash: 6c29e70c070602f63029592bdb6d1f154a9bc8c5add46e17faab77bd172ea2f8
+                  shortHash: 6c29e70c
+                  xxHash: 7495537339014907364
                 lookupTypeName: Booking
                 resultSelectionSet: >-
                   { customer }
                 source: $.bookingByDbId
                 target: $.supplierBySlug<Supplier>.rating.reviews.edges.node.booking
                 requirements:
-                  - name: __fusion_4_dbId
+                  - name: __fusion_3_dbId
                     type: Int!
                     path: $.supplierBySlug<Supplier>.rating.reviews.edges.node.booking
                     selectionMap: >-
                       dbId
                 dependencies:
-                  - id: 3
+                  - id: 2
             """);
     }
 

@@ -384,8 +384,8 @@ public class RequirementTests : FusionTestBase
                 id: "123456789101112"
                 hash: "123456789101112"
                 shortHash: "123456789101112"
-            searchSpace: 4
-            expandedNodes: 9
+            searchSpace: 7
+            expandedNodes: 25
             nodes:
               - id: 1
                 type: Operation
@@ -575,7 +575,7 @@ public class RequirementTests : FusionTestBase
                 hash: "123456789101112"
                 shortHash: "123456789101112"
             searchSpace: 1
-            expandedNodes: 2
+            expandedNodes: 4
             nodes:
               - id: 1
                 type: Operation
@@ -712,8 +712,8 @@ public class RequirementTests : FusionTestBase
                 id: "123456789101112"
                 hash: "123456789101112"
                 shortHash: "123456789101112"
-            searchSpace: 1
-            expandedNodes: 2
+            searchSpace: 2
+            expandedNodes: 6
             nodes:
               - id: 1
                 type: Operation
@@ -834,8 +834,8 @@ public class RequirementTests : FusionTestBase
                 id: "123456789101112"
                 hash: "123456789101112"
                 shortHash: "123456789101112"
-            searchSpace: 1
-            expandedNodes: 2
+            searchSpace: 2
+            expandedNodes: 6
             nodes:
               - id: 1
                 type: Operation
@@ -958,8 +958,8 @@ public class RequirementTests : FusionTestBase
                 id: "123456789101112"
                 hash: "123456789101112"
                 shortHash: "123456789101112"
-            searchSpace: 1
-            expandedNodes: 2
+            searchSpace: 2
+            expandedNodes: 6
             nodes:
               - id: 1
                 type: Operation

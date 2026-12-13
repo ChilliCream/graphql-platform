@@ -149,7 +149,7 @@ operationPlan:
       hash: 5cddb45336fd254ecdaf2e7cb5e89de1
       shortHash: 5cddb453
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Introspection

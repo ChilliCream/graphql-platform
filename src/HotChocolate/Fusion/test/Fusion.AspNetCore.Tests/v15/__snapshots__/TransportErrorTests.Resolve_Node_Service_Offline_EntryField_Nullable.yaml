@@ -77,7 +77,7 @@ operationPlan:
       hash: 82e961c424bf839d2f78d75ab651ae31
       shortHash: 82e961c4
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Node
