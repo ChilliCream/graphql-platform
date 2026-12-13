@@ -71,7 +71,8 @@ public class FragmentHelperTests
                 .BuildSchemaAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         var document =
-            Utf8GraphQLParser.Parse(@"
+            Utf8GraphQLParser.Parse(
+                """
                 query GetHero {
                     hero(episode: NEW_HOPE) {
                         ... Characters
@@ -95,7 +96,8 @@ public class FragmentHelperTests
                 fragment Droid on Droid {
                     ... Hero
                     primaryFunction
-                }");
+                }
+                """);
 
         var context = new DocumentAnalyzerContext(schema, document);
         var selectionSetVariants = context.CollectFields();
@@ -180,12 +182,14 @@ public class FragmentHelperTests
                 .BuildSchemaAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         var document =
-            Utf8GraphQLParser.Parse(@"
+            Utf8GraphQLParser.Parse(
+                """
                 query GetHero {
                     hero(episode: NEW_HOPE) {
                         name
                     }
-                }");
+                }
+                """);
 
         var context = new DocumentAnalyzerContext(schema, document);
         var selectionSetVariants = context.CollectFields();
@@ -289,7 +293,8 @@ public class FragmentHelperTests
                 .BuildSchemaAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         var document =
-            Utf8GraphQLParser.Parse(@"
+            Utf8GraphQLParser.Parse(
+                """
                 query GetHero {
                     hero(episode: NEW_HOPE) {
                         ... Hero
@@ -308,7 +313,8 @@ public class FragmentHelperTests
 
                 fragment Droid on Droid {
                     primaryFunction
-                }");
+                }
+                """);
 
         var context = new DocumentAnalyzerContext(schema, document);
         var selectionSetVariants = context.CollectFields();

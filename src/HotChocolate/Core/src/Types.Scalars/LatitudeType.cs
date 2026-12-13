@@ -16,7 +16,7 @@ public partial class LatitudeType : ScalarType<double, StringValueNode>
 {
     private const string SexagesimalRegex =
         @"^([0-9]{1,3})°\s*([0-9]{1,3}(?:\.(?:[0-9]{1,}))?)['′]\s*(([0-9]{1,3}"
-        + @"(\.([0-9]{1,}))?)[""″]\s*)?([NEOSW]?)\z";
+        + """(\.([0-9]{1,}))?)["″]\s*)?([NEOSW]?)\z""";
 
     internal static Regex ValidationPattern { get; } = ValidationPatternRegex();
 

@@ -679,19 +679,20 @@ public class VariableCoercionHelperTests
         // arrange
         var schema = SchemaBuilder.New()
             .AddDocumentFromString(
-                @"
-                    type Query {
-                        test(list: [FooInput]): String
-                    }
+                """
+                type Query {
+                    test(list: [FooInput]): String
+                }
 
-                    input FooInput {
-                        enum: TestEnum
-                    }
+                input FooInput {
+                    enum: TestEnum
+                }
 
-                    enum TestEnum {
-                        Foo
-                        Bar
-                    }")
+                enum TestEnum {
+                    Foo
+                    Bar
+                }
+                """)
             .Use(_ => _ => default)
             .Create();
 
@@ -735,19 +736,20 @@ public class VariableCoercionHelperTests
         // arrange
         var schema = SchemaBuilder.New()
             .AddDocumentFromString(
-                @"
-                    type Query {
-                        test(list: [FooInput]): String
-                    }
+                """
+                type Query {
+                    test(list: [FooInput]): String
+                }
 
-                    input FooInput {
-                        enum: TestEnum
-                    }
+                input FooInput {
+                    enum: TestEnum
+                }
 
-                    enum TestEnum {
-                        Foo
-                        Bar
-                    }")
+                enum TestEnum {
+                    Foo
+                    Bar
+                }
+                """)
             .Use(_ => _ => default)
             .Create();
 
@@ -794,19 +796,20 @@ public class VariableCoercionHelperTests
         // arrange
         var schema = SchemaBuilder.New()
             .AddDocumentFromString(
-                @"
-                    type Query {
-                        test(list: [FooInput]): String
-                    }
+                """
+                type Query {
+                    test(list: [FooInput]): String
+                }
 
-                    input FooInput {
-                        enum: TestEnum!
-                    }
+                input FooInput {
+                    enum: TestEnum!
+                }
 
-                    enum TestEnum {
-                        Foo
-                        Bar
-                    }")
+                enum TestEnum {
+                    Foo
+                    Bar
+                }
+                """)
             .Use(_ => _ => default)
             .Create();
 
@@ -853,20 +856,21 @@ public class VariableCoercionHelperTests
         // arrange
         var schema = SchemaBuilder.New()
             .AddDocumentFromString(
-                @"
-                    type Query {
-                        test(list: FooInput): String
-                    }
+                """
+                type Query {
+                    test(list: FooInput): String
+                }
 
-                    input FooInput {
-                        enum: TestEnum
-                        enum2: TestEnum
-                    }
+                input FooInput {
+                    enum: TestEnum
+                    enum2: TestEnum
+                }
 
-                    enum TestEnum {
-                        Foo
-                        Bar
-                    }")
+                enum TestEnum {
+                    Foo
+                    Bar
+                }
+                """)
             .Use(_ => _ => default)
             .Create();
 
@@ -910,20 +914,21 @@ public class VariableCoercionHelperTests
         // arrange
         var schema = SchemaBuilder.New()
             .AddDocumentFromString(
-                @"
-                    type Query {
-                        test(list: FooInput): String
-                    }
+                """
+                type Query {
+                    test(list: FooInput): String
+                }
 
-                    input FooInput {
-                        enum: TestEnum!
-                        enum2: TestEnum!
-                    }
+                input FooInput {
+                    enum: TestEnum!
+                    enum2: TestEnum!
+                }
 
-                    enum TestEnum {
-                        Foo
-                        Bar
-                    }")
+                enum TestEnum {
+                    Foo
+                    Bar
+                }
+                """)
             .Use(_ => _ => default)
             .Create();
 
@@ -967,20 +972,21 @@ public class VariableCoercionHelperTests
         // arrange
         var schema = SchemaBuilder.New()
             .AddDocumentFromString(
-                @"
-                    type Query {
-                        test(list: FooInput): String
-                    }
+                """
+                type Query {
+                    test(list: FooInput): String
+                }
 
-                    input FooInput {
-                        value_a: String
-                        value_b: TestEnum
-                    }
+                input FooInput {
+                    value_a: String
+                    value_b: TestEnum
+                }
 
-                    enum TestEnum {
-                        Foo
-                        Bar
-                    }")
+                enum TestEnum {
+                    Foo
+                    Bar
+                }
+                """)
             .Use(_ => _ => default)
             .Create();
 
@@ -1024,20 +1030,21 @@ public class VariableCoercionHelperTests
         // arrange
         var schema = SchemaBuilder.New()
             .AddDocumentFromString(
-                @"
-                    type Query {
-                        test(list: [FooInput]): String
-                    }
+                """
+                type Query {
+                    test(list: [FooInput]): String
+                }
 
-                    input FooInput {
-                        value_a: String
-                        value_b: TestEnum
-                    }
+                input FooInput {
+                    value_a: String
+                    value_b: TestEnum
+                }
 
-                    enum TestEnum {
-                        Foo
-                        Bar
-                    }")
+                enum TestEnum {
+                    Foo
+                    Bar
+                }
+                """)
             .Use(_ => _ => default)
             .Create();
 

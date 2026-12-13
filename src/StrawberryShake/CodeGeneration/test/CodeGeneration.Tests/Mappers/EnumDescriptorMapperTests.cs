@@ -12,12 +12,14 @@ public class EnumDescriptorMapperTests
     {
         // arrange
         var clientModel = await CreateClientModelAsync(
-            @"query GetHero {
-                    hero(episode: NEW_HOPE) {
-                        name
-                        appearsIn
-                    }
-                }");
+            """
+            query GetHero {
+                hero(episode: NEW_HOPE) {
+                    name
+                    appearsIn
+                }
+            }
+            """);
 
         // act
         var context = new MapperContext(

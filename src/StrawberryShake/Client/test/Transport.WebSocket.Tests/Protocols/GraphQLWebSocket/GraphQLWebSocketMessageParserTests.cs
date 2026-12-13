@@ -23,7 +23,7 @@ public class GraphQLWebSocketMessageParserTests
     public void ParseMessage_OnlyId_ThrowException()
     {
         // arrange
-        var message = GetBytes(@"{""id"": ""123""}");
+        var message = GetBytes("""{ "id": "123" }""");
 
         // act
         var ex = Record.Exception(() => GraphQLWebSocketMessageParser.Parse(message));
@@ -36,7 +36,10 @@ public class GraphQLWebSocketMessageParserTests
     public void ParseMessage_IncompleteDocument_ThrowException()
     {
         // arrange
-        var message = GetBytes(@"{""id"": ""123""");
+        var message = GetBytes(
+            """
+            { "id": "123"
+            """);
 
         // act
         var ex = Record.Exception(() => GraphQLWebSocketMessageParser.Parse(message));
@@ -50,7 +53,7 @@ public class GraphQLWebSocketMessageParserTests
     public void ParseMessage_AdditionalField_ThrowException()
     {
         // arrange
-        var message = GetBytes(@"{""type"": ""ka"", ""Foo"":1}");
+        var message = GetBytes("""{ "type": "ka", "Foo": 1 }""");
 
         // act
         var ex = Record.Exception(() => GraphQLWebSocketMessageParser.Parse(message));
@@ -63,7 +66,7 @@ public class GraphQLWebSocketMessageParserTests
     public void ParseMessage_TypeIsNull_ThrowException()
     {
         // arrange
-        var message = GetBytes(@"{""type"": null, ""Foo"":1}");
+        var message = GetBytes("""{ "type": null, "Foo": 1 }""");
 
         // act
         var ex = Record.Exception(() => GraphQLWebSocketMessageParser.Parse(message));
@@ -87,7 +90,7 @@ public class GraphQLWebSocketMessageParserTests
     public void ParseMessage_UnknownType_ThrowException(string type)
     {
         // arrange
-        var message = GetBytes($@"{{""type"": ""{type}"", ""Foo"":1}}");
+        var message = GetBytes($$"""{ "type": "{{type}}", "Foo": 1 }""");
 
         // act
         var ex = Record.Exception(() => GraphQLWebSocketMessageParser.Parse(message));
@@ -101,7 +104,7 @@ public class GraphQLWebSocketMessageParserTests
     public void ParseMessage_KeepAlive_ParseMessage()
     {
         // arrange
-        var message = GetBytes(@"{""type"": ""ka""}");
+        var message = GetBytes("""{ "type": "ka" }""");
 
         // act
         var parsed = GraphQLWebSocketMessageParser.Parse(message);
@@ -115,7 +118,7 @@ public class GraphQLWebSocketMessageParserTests
     {
         // arrange
         var message =
-            GetBytes(@"{""type"": ""data"", ""id"":""123"", ""payload"": ""payload""}");
+            GetBytes("""{ "type": "data", "id": "123", "payload": "payload" }""");
 
         // act
         var parsed = GraphQLWebSocketMessageParser.Parse(message);
@@ -131,7 +134,7 @@ public class GraphQLWebSocketMessageParserTests
     {
         // arrange
         var message =
-            GetBytes(@"{""type"": ""error"", ""id"":""123"", ""payload"": ""payload""}");
+            GetBytes("""{ "type": "error", "id": "123", "payload": "payload" }""");
 
         // act
         var parsed = GraphQLWebSocketMessageParser.Parse(message);
@@ -147,7 +150,7 @@ public class GraphQLWebSocketMessageParserTests
     {
         // arrange
         var message =
-            GetBytes(@"{""type"": ""start"", ""id"":""123"", ""payload"": ""payload""}");
+            GetBytes("""{ "type": "start", "id": "123", "payload": "payload" }""");
 
         // act
         var parsed = GraphQLWebSocketMessageParser.Parse(message);
@@ -163,7 +166,7 @@ public class GraphQLWebSocketMessageParserTests
     {
         // arrange
         var message =
-            GetBytes(@"{""type"": ""stop"", ""id"":""123""}");
+            GetBytes("""{ "type": "stop", "id": "123" }""");
 
         // act
         var parsed = GraphQLWebSocketMessageParser.Parse(message);
@@ -178,7 +181,7 @@ public class GraphQLWebSocketMessageParserTests
     {
         // arrange
         var message =
-            GetBytes(@"{""type"": ""complete"", ""id"":""123""}");
+            GetBytes("""{ "type": "complete", "id": "123" }""");
 
         // act
         var parsed = GraphQLWebSocketMessageParser.Parse(message);
@@ -193,7 +196,7 @@ public class GraphQLWebSocketMessageParserTests
     {
         // arrange
         var message =
-            GetBytes(@"{""type"": ""connection_init""}");
+            GetBytes("""{ "type": "connection_init" }""");
 
         // act
         var parsed = GraphQLWebSocketMessageParser.Parse(message);
@@ -207,7 +210,7 @@ public class GraphQLWebSocketMessageParserTests
     {
         // arrange
         var message =
-            GetBytes(@"{""type"": ""connection_ack""}");
+            GetBytes("""{ "type": "connection_ack" }""");
 
         // act
         var parsed = GraphQLWebSocketMessageParser.Parse(message);
@@ -221,7 +224,7 @@ public class GraphQLWebSocketMessageParserTests
     {
         // arrange
         var message =
-            GetBytes(@"{""type"": ""connection_error"", ""payload"": ""payload""}");
+            GetBytes("""{ "type": "connection_error", "payload": "payload" }""");
 
         // act
         var parsed = GraphQLWebSocketMessageParser.Parse(message);
@@ -236,7 +239,7 @@ public class GraphQLWebSocketMessageParserTests
     {
         // arrange
         var message =
-            GetBytes(@"{""type"": ""connection_terminate"" }");
+            GetBytes("""{ "type": "connection_terminate" }""");
 
         // act
         var parsed = GraphQLWebSocketMessageParser.Parse(message);

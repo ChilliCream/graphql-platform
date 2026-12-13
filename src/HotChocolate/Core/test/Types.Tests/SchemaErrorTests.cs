@@ -149,9 +149,11 @@ public class SchemaErrorTests
         // arrange
         var schema = SchemaBuilder.New()
             .AddDocumentFromString(
-                @"type Query {
+                """
+                type Query {
                     test(bar: Input123): String
-                }")
+                }
+                """)
             .Use(_ => _ => default);
 
         // act

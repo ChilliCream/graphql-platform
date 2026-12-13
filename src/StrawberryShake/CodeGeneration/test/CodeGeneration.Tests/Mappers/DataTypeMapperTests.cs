@@ -12,25 +12,27 @@ public class DataTypeMapperTests
     {
         // arrange
         var clientModel = await CreateClientModelAsync(
-            @"query GetHeroNodes {
-                  hero(episode: NEW_HOPE) {
-                    friends {
-                      nodes {
-                        name
-                      }
-                    }
+            """
+            query GetHeroNodes {
+              hero(episode: NEW_HOPE) {
+                friends {
+                  nodes {
+                    name
                   }
                 }
+              }
+            }
 
-                query GetHeroEdges {
-                  hero(episode: NEW_HOPE) {
-                    friends {
-                      edges {
-                        cursor
-                      }
-                    }
+            query GetHeroEdges {
+              hero(episode: NEW_HOPE) {
+                friends {
+                  edges {
+                    cursor
                   }
-                }");
+                }
+              }
+            }
+            """);
 
         // act
         var context = new MapperContext(
