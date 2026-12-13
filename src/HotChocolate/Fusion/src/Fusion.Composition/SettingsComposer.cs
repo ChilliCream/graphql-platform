@@ -63,15 +63,32 @@ internal sealed partial class SettingsComposer
         writer.WritePropertyName("sourceSchemas");
         writer.WriteStartObject();
 
+        var definedNames = new HashSet<string>(StringComparer.Ordinal);
+
         foreach (var sourceSchema in sourceSchemaSettings)
         {
-            ComposeSourceSchema(
-                writer,
-                sourceSchema,
-                environment,
-                urlOverrides,
-                preferDevUrls,
-                compositionLog);
+            if (BatchSourceSchemaSettings.IsBatch(sourceSchema))
+            {
+                ComposeBatch(
+                    writer,
+                    sourceSchema,
+                    definedNames,
+                    environment,
+                    urlOverrides,
+                    preferDevUrls,
+                    compositionLog);
+            }
+            else
+            {
+                ComposeSourceSchema(
+                    writer,
+                    sourceSchema,
+                    definedNames,
+                    environment,
+                    urlOverrides,
+                    preferDevUrls,
+                    compositionLog);
+            }
         }
 
         writer.WriteEndObject();
@@ -104,29 +121,131 @@ internal sealed partial class SettingsComposer
         return TryResolveVariablesInString(value, environmentVariables, out resolvedValue);
     }
 
-    private static void ComposeSourceSchema(
+    private static void ComposeBatch(
         Utf8JsonWriter writer,
         JsonElement settings,
+        HashSet<string> definedNames,
         string environment,
         IReadOnlyDictionary<string, Uri> urlOverrides,
         bool preferDevUrls,
         ICompositionLog compositionLog)
     {
-        // first we will get the source schema name.
-        if (!settings.TryGetProperty("name", out var nameElement))
-        {
-            throw new InvalidOperationException("Source schema missing required 'name' property");
-        }
+        GetSourceSchemaName(settings);
 
-        var schemaName = nameElement.GetString();
-        if (string.IsNullOrWhiteSpace(schemaName))
+        // the environments and the extensions of a batch are shared by all of its entries.
+        var environmentVariables = ExtractEnvironmentVariables(settings, environment);
+        JsonElement? sharedExtensions = settings.TryGetProperty(
+            BatchSourceSchemaSettings.ExtensionsPropertyName,
+            out var extensions)
+            ? extensions
+            : null;
+
+        foreach (var entry in settings.EnumerateObject())
         {
-            throw new InvalidOperationException("Source schema 'name' property cannot be empty");
+            // the schema-level options are no entries and do not reach the gateway settings.
+            if (entry.Name is BatchSourceSchemaSettings.NamePropertyName
+                || BatchSourceSchemaSettings.IsSharedProperty(entry.Name)
+                || BatchSourceSchemaSettings.IsSchemaLevelOption(entry.Name))
+            {
+                continue;
+            }
+
+            if (BatchSourceSchemaSettings.IsReservedName(entry.Name))
+            {
+                throw SettingsThrowHelper.ReservedBatchEntryName(entry.Name);
+            }
+
+            if (entry.Value.ValueKind is not JsonValueKind.Object)
+            {
+                throw SettingsThrowHelper.BatchEntryMustBeObject(entry.Name);
+            }
+
+            foreach (var property in entry.Value.EnumerateObject())
+            {
+                if (BatchSourceSchemaSettings.IsSchemaLevelOption(property.Name))
+                {
+                    throw SettingsThrowHelper.SchemaLevelOptionInBatchEntry(
+                        property.Name,
+                        entry.Name);
+                }
+            }
+
+            if (!definedNames.Add(entry.Name))
+            {
+                throw SettingsThrowHelper.DuplicateSettingsEntry(entry.Name);
+            }
+
+            WriteSourceSchema(
+                writer,
+                entry.Name,
+                entry.Value,
+                sharedExtensions,
+                environmentVariables,
+                environment,
+                urlOverrides,
+                preferDevUrls,
+                compositionLog);
+        }
+    }
+
+    private static void ComposeSourceSchema(
+        Utf8JsonWriter writer,
+        JsonElement settings,
+        HashSet<string> definedNames,
+        string environment,
+        IReadOnlyDictionary<string, Uri> urlOverrides,
+        bool preferDevUrls,
+        ICompositionLog compositionLog)
+    {
+        var schemaName = GetSourceSchemaName(settings);
+
+        if (!definedNames.Add(schemaName))
+        {
+            throw SettingsThrowHelper.DuplicateSettingsEntry(schemaName);
         }
 
         // next we collect the variables
         var environmentVariables = ExtractEnvironmentVariables(settings, environment);
 
+        WriteSourceSchema(
+            writer,
+            schemaName,
+            settings,
+            sharedExtensions: null,
+            environmentVariables,
+            environment,
+            urlOverrides,
+            preferDevUrls,
+            compositionLog);
+    }
+
+    private static string GetSourceSchemaName(JsonElement settings)
+    {
+        if (!settings.TryGetProperty("name", out var nameElement))
+        {
+            throw new InvalidOperationException("Source schema missing required 'name' property");
+        }
+
+        var schemaName = nameElement.ValueKind is JsonValueKind.String ? nameElement.GetString() : null;
+        if (string.IsNullOrWhiteSpace(schemaName))
+        {
+            throw new InvalidOperationException("Source schema 'name' property cannot be empty");
+        }
+
+        return schemaName;
+    }
+
+    private static void WriteSourceSchema(
+        Utf8JsonWriter writer,
+        string schemaName,
+        JsonElement settings,
+        JsonElement? sharedExtensions,
+        Dictionary<string, JsonElement> environmentVariables,
+        string environment,
+        IReadOnlyDictionary<string, Uri> urlOverrides,
+        bool preferDevUrls,
+        ICompositionLog compositionLog)
+    {
         // a source schema with a URL override is reached through that URL instead of its
         // configured URL.
         var localUrlOverride = urlOverrides.TryGetValue(schemaName, out var urlOverride)
@@ -146,6 +265,7 @@ internal sealed partial class SettingsComposer
         writer.WriteStartObject();
 
         var hasTransports = false;
+        var hasExtensions = false;
 
         foreach (var property in settings.EnumerateObject())
         {
@@ -154,6 +274,18 @@ internal sealed partial class SettingsComposer
             if (property.Name is "name" or "environments")
             {
                 continue;
+            }
+
+            if (property.Name is BatchSourceSchemaSettings.ExtensionsPropertyName)
+            {
+                hasExtensions = true;
+
+                if (sharedExtensions is { } shared)
+                {
+                    writer.WritePropertyName(property.Name);
+                    WriteMergedExtensions(writer, shared, property.Value, environmentVariables);
+                    continue;
+                }
             }
 
             if (property.Name is TransportsPropertyName)
@@ -172,6 +304,13 @@ internal sealed partial class SettingsComposer
             WriteJsonElementWithVariableSubstitution(writer, property.Value, environmentVariables);
         }
 
+        // an entry without extensions of its own receives the shared extensions.
+        if (!hasExtensions && sharedExtensions is { } sharedOnly)
+        {
+            writer.WritePropertyName(BatchSourceSchemaSettings.ExtensionsPropertyName);
+            WriteJsonElementWithVariableSubstitution(writer, sharedOnly, environmentVariables);
+        }
+
         // the local URL must reach the gateway configuration even when the source schema
         // settings do not configure a transport at all.
         if (!hasTransports && localUrlOverride is not null)
@@ -181,6 +320,52 @@ internal sealed partial class SettingsComposer
             writer.WritePropertyName(HttpTransportName);
             WriteHttpTransport(writer, localUrlOverride);
             writer.WriteEndObject();
+        }
+
+        writer.WriteEndObject();
+    }
+
+    /// <summary>
+    /// Writes the shared extensions merged with the extensions of an entry. Objects are merged
+    /// recursively and the value of the entry wins everywhere else.
+    /// </summary>
+    private static void WriteMergedExtensions(
+        Utf8JsonWriter writer,
+        JsonElement shared,
+        JsonElement own,
+        Dictionary<string, JsonElement> environmentVariables)
+    {
+        if (shared.ValueKind is not JsonValueKind.Object || own.ValueKind is not JsonValueKind.Object)
+        {
+            WriteJsonElementWithVariableSubstitution(writer, own, environmentVariables);
+            return;
+        }
+
+        writer.WriteStartObject();
+
+        foreach (var property in shared.EnumerateObject())
+        {
+            writer.WritePropertyName(property.Name);
+
+            if (own.TryGetProperty(property.Name, out var ownValue))
+            {
+                WriteMergedExtensions(writer, property.Value, ownValue, environmentVariables);
+            }
+            else
+            {
+                WriteJsonElementWithVariableSubstitution(writer, property.Value, environmentVariables);
+            }
+        }
+
+        foreach (var property in own.EnumerateObject())
+        {
+            if (shared.TryGetProperty(property.Name, out _))
+            {
+                continue;
+            }
+
+            writer.WritePropertyName(property.Name);
+            WriteJsonElementWithVariableSubstitution(writer, property.Value, environmentVariables);
         }
 
         writer.WriteEndObject();
