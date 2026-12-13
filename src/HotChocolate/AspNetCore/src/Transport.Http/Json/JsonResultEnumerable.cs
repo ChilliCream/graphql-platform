@@ -40,7 +40,10 @@ internal sealed class JsonResultEnumerable(HttpResponseMessage message, string? 
         CancellationToken cancellationToken = default)
     {
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        await using var contentStream = await message.Content.ReadAsStreamAsync(cts.Token).ConfigureAwait(false);
+        var contentStream = await message.Content
+            .ReadAsStreamAsync(cts.Token)
+            .ConfigureAwait(false);
+        await using var contentStreamDisposal = contentStream.ConfigureAwait(false);
 
         var stream = contentStream;
         var sourceEncoding = HttpTransportUtilities.GetEncoding(charSet);

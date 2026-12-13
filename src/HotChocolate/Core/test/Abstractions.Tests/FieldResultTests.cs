@@ -55,7 +55,8 @@ public class FieldResultTests
 
         Assert.False(result.IsSuccess);
         Assert.True(result.IsError);
-        Assert.Collection(result.Errors, obj => Assert.Equal(error, obj));
+        var actualError = Assert.Single(result.Errors);
+        Assert.Equal(error, actualError);
         Assert.Equal(result.Errors, ((IFieldResult)result).Value);
     }
 
@@ -178,7 +179,8 @@ public class FieldResultTests
 
         Assert.False(result.IsSuccess);
         Assert.True(result.IsError);
-        Assert.Collection(result.Errors, err => Assert.Equal(error, err));
+        var actualError = Assert.Single(result.Errors);
+        Assert.Equal(error, actualError);
         Assert.Equal(result.Errors, ((IFieldResult)result).Value);
     }
 
@@ -208,7 +210,8 @@ public class FieldResultTests
         var result = new FieldResult<string, ErrorObj1>(error);
 
         Assert.False(result.IsSuccess);
-        Assert.Collection(result.Errors!, obj => Assert.Equal(error, obj));
+        var actualError = Assert.Single(result.Errors!);
+        Assert.Equal(error, actualError);
         Assert.Equal(result.Errors, ((IFieldResult)result).Value);
     }
 
@@ -329,7 +332,8 @@ public class FieldResultTests
         var result = new FieldResult<string, ErrorObj1, ErrorObj2>(error);
 
         Assert.False(result.IsSuccess);
-        Assert.Collection(result.Errors!, obj => Assert.Equal(error, obj));
+        var actualError = Assert.Single(result.Errors!);
+        Assert.Equal(error, actualError);
         Assert.Equal(result.Errors, ((IFieldResult)result).Value);
     }
 
@@ -417,7 +421,8 @@ public class FieldResultTests
         FieldResult<string, ErrorObj1, ErrorObj2> result = error;
 
         Assert.False(result.IsSuccess);
-        Assert.Collection(result.Errors!, err => Assert.Equal(error, err));
+        var actualError = Assert.Single(result.Errors!);
+        Assert.Equal(error, actualError);
         Assert.Equal(result.Errors, ((IFieldResult)result).Value);
     }
 
@@ -447,7 +452,8 @@ public class FieldResultTests
         var result = new FieldResult<string, ErrorObj1, ErrorObj2>(error);
 
         Assert.False(result.IsSuccess);
-        Assert.Collection(result.Errors!, obj => Assert.Equal(error, obj));
+        var actualError = Assert.Single(result.Errors!);
+        Assert.Equal(error, actualError);
         Assert.Equal(result.Errors, ((IFieldResult)result).Value);
     }
 
@@ -536,7 +542,8 @@ public class FieldResultTests
         FieldResult<string, ErrorObj1, ErrorObj2> result = error;
 
         Assert.False(result.IsSuccess);
-        Assert.Collection(result.Errors!, err => Assert.Equal(error, err));
+        var actualError = Assert.Single(result.Errors!);
+        Assert.Equal(error, actualError);
         Assert.Equal(result.Errors, ((IFieldResult)result).Value);
     }
 
@@ -566,7 +573,8 @@ public class FieldResultTests
         var result = new FieldResult<string, ErrorObj1, ErrorObj2>(error);
 
         Assert.False(result.IsSuccess);
-        Assert.Collection(result.Errors!, obj => Assert.Equal(error, obj));
+        var actualError = Assert.Single(result.Errors!);
+        Assert.Equal(error, actualError);
         Assert.Equal(result.Errors, ((IFieldResult)result).Value);
     }
 
@@ -693,7 +701,8 @@ public class FieldResultTests
         var result = new FieldResult<string, ErrorObj1, ErrorObj2, ErrorObj3>(error);
 
         Assert.False(result.IsSuccess);
-        Assert.Collection(result.Errors!, obj => Assert.Equal(error, obj));
+        var actualError = Assert.Single(result.Errors!);
+        Assert.Equal(error, actualError);
         Assert.Equal(result.Errors, ((IFieldResult)result).Value);
     }
 
@@ -789,7 +798,8 @@ public class FieldResultTests
         FieldResult<string, ErrorObj1, ErrorObj2, ErrorObj3> result = error;
 
         Assert.False(result.IsSuccess);
-        Assert.Collection(result.Errors!, err => Assert.Equal(error, err));
+        var actualError = Assert.Single(result.Errors!);
+        Assert.Equal(error, actualError);
         Assert.Equal(result.Errors, ((IFieldResult)result).Value);
     }
 
@@ -820,7 +830,8 @@ public class FieldResultTests
         var result = new FieldResult<string, ErrorObj1, ErrorObj2, ErrorObj3>(error);
 
         Assert.False(result.IsSuccess);
-        Assert.Collection(result.Errors!, obj => Assert.Equal(error, obj));
+        var actualError = Assert.Single(result.Errors!);
+        Assert.Equal(error, actualError);
         Assert.Equal(result.Errors, ((IFieldResult)result).Value);
     }
 
@@ -917,7 +928,8 @@ public class FieldResultTests
         FieldResult<string, ErrorObj1, ErrorObj2, ErrorObj3> result = error;
 
         Assert.False(result.IsSuccess);
-        Assert.Collection(result.Errors!, err => Assert.Equal(error, err));
+        var actualError = Assert.Single(result.Errors!);
+        Assert.Equal(error, actualError);
         Assert.Equal(result.Errors, ((IFieldResult)result).Value);
     }
 
@@ -948,7 +960,8 @@ public class FieldResultTests
         var result = new FieldResult<string, ErrorObj1, ErrorObj2, ErrorObj3>(error);
 
         Assert.False(result.IsSuccess);
-        Assert.Collection(result.Errors!, obj => Assert.Equal(error, obj));
+        var actualError = Assert.Single(result.Errors!);
+        Assert.Equal(error, actualError);
         Assert.Equal(result.Errors, ((IFieldResult)result).Value);
     }
 
@@ -1045,7 +1058,8 @@ public class FieldResultTests
         FieldResult<string, ErrorObj1, ErrorObj2, ErrorObj3> result = error;
 
         Assert.False(result.IsSuccess);
-        Assert.Collection(result.Errors!, err => Assert.Equal(error, err));
+        var actualError = Assert.Single(result.Errors!);
+        Assert.Equal(error, actualError);
         Assert.Equal(result.Errors, ((IFieldResult)result).Value);
     }
 
@@ -1076,7 +1090,8 @@ public class FieldResultTests
         var result = new FieldResult<string, ErrorObj1, ErrorObj2, ErrorObj3>(error);
 
         Assert.False(result.IsSuccess);
-        Assert.Collection(result.Errors!, obj => Assert.Equal(error, obj));
+        var actualError = Assert.Single(result.Errors!);
+        Assert.Equal(error, actualError);
         Assert.Equal(result.Errors, ((IFieldResult)result).Value);
     }
 
@@ -1213,7 +1228,8 @@ public class FieldResultTests
         var result = new FieldResult<string, ErrorObj1, ErrorObj2, ErrorObj3, ErrorObj4>(error);
 
         Assert.False(result.IsSuccess);
-        Assert.Collection(result.Errors!, obj => Assert.Equal(error, obj));
+        var actualError = Assert.Single(result.Errors!);
+        Assert.Equal(error, actualError);
         Assert.Equal(result.Errors, ((IFieldResult)result).Value);
     }
 
@@ -1314,7 +1330,8 @@ public class FieldResultTests
         FieldResult<string, ErrorObj1, ErrorObj2, ErrorObj3, ErrorObj4> result = error;
 
         Assert.False(result.IsSuccess);
-        Assert.Collection(result.Errors!, err => Assert.Equal(error, err));
+        var actualError = Assert.Single(result.Errors!);
+        Assert.Equal(error, actualError);
         Assert.Equal(result.Errors, ((IFieldResult)result).Value);
     }
 
@@ -1346,7 +1363,8 @@ public class FieldResultTests
         var result = new FieldResult<string, ErrorObj1, ErrorObj2, ErrorObj3, ErrorObj4>(error);
 
         Assert.False(result.IsSuccess);
-        Assert.Collection(result.Errors!, obj => Assert.Equal(error, obj));
+        var actualError = Assert.Single(result.Errors!);
+        Assert.Equal(error, actualError);
         Assert.Equal(result.Errors, ((IFieldResult)result).Value);
     }
 
@@ -1446,7 +1464,8 @@ public class FieldResultTests
         FieldResult<string, ErrorObj1, ErrorObj2, ErrorObj3, ErrorObj4> result = error;
 
         Assert.False(result.IsSuccess);
-        Assert.Collection(result.Errors!, err => Assert.Equal(error, err));
+        var actualError = Assert.Single(result.Errors!);
+        Assert.Equal(error, actualError);
         Assert.Equal(result.Errors, ((IFieldResult)result).Value);
     }
 
@@ -1478,7 +1497,8 @@ public class FieldResultTests
         var result = new FieldResult<string, ErrorObj1, ErrorObj2, ErrorObj3, ErrorObj4>(error);
 
         Assert.False(result.IsSuccess);
-        Assert.Collection(result.Errors!, obj => Assert.Equal(error, obj));
+        var actualError = Assert.Single(result.Errors!);
+        Assert.Equal(error, actualError);
         Assert.Equal(result.Errors, ((IFieldResult)result).Value);
     }
 
@@ -1578,7 +1598,8 @@ public class FieldResultTests
         FieldResult<string, ErrorObj1, ErrorObj2, ErrorObj3, ErrorObj4> result = error;
 
         Assert.False(result.IsSuccess);
-        Assert.Collection(result.Errors!, err => Assert.Equal(error, err));
+        var actualError = Assert.Single(result.Errors!);
+        Assert.Equal(error, actualError);
         Assert.Equal(result.Errors, ((IFieldResult)result).Value);
     }
 
@@ -1610,7 +1631,8 @@ public class FieldResultTests
         var result = new FieldResult<string, ErrorObj1, ErrorObj2, ErrorObj3, ErrorObj4>(error);
 
         Assert.False(result.IsSuccess);
-        Assert.Collection(result.Errors!, obj => Assert.Equal(error, obj));
+        var actualError = Assert.Single(result.Errors!);
+        Assert.Equal(error, actualError);
         Assert.Equal(result.Errors, ((IFieldResult)result).Value);
     }
 
@@ -1710,7 +1732,8 @@ public class FieldResultTests
         FieldResult<string, ErrorObj1, ErrorObj2, ErrorObj3, ErrorObj4> result = error;
 
         Assert.False(result.IsSuccess);
-        Assert.Collection(result.Errors!, err => Assert.Equal(error, err));
+        var actualError = Assert.Single(result.Errors!);
+        Assert.Equal(error, actualError);
         Assert.Equal(result.Errors, ((IFieldResult)result).Value);
     }
 
@@ -1742,7 +1765,8 @@ public class FieldResultTests
         var result = new FieldResult<string, ErrorObj1, ErrorObj2, ErrorObj3, ErrorObj4>(error);
 
         Assert.False(result.IsSuccess);
-        Assert.Collection(result.Errors!, obj => Assert.Equal(error, obj));
+        var actualError = Assert.Single(result.Errors!);
+        Assert.Equal(error, actualError);
         Assert.Equal(result.Errors, ((IFieldResult)result).Value);
     }
 
@@ -1890,7 +1914,8 @@ public class FieldResultTests
                 error);
 
         Assert.False(result.IsSuccess);
-        Assert.Collection(result.Errors!, obj => Assert.Equal(error, obj));
+        var actualError = Assert.Single(result.Errors!);
+        Assert.Equal(error, actualError);
         Assert.Equal(result.Errors, ((IFieldResult)result).Value);
     }
 
@@ -1994,7 +2019,8 @@ public class FieldResultTests
             result = error;
 
         Assert.False(result.IsSuccess);
-        Assert.Collection(result.Errors!, err => Assert.Equal(error, err));
+        var actualError = Assert.Single(result.Errors!);
+        Assert.Equal(error, actualError);
         Assert.Equal(result.Errors, ((IFieldResult)result).Value);
     }
 
@@ -2029,7 +2055,8 @@ public class FieldResultTests
                 error);
 
         Assert.False(result.IsSuccess);
-        Assert.Collection(result.Errors!, obj => Assert.Equal(error, obj));
+        var actualError = Assert.Single(result.Errors!);
+        Assert.Equal(error, actualError);
         Assert.Equal(result.Errors, ((IFieldResult)result).Value);
     }
 
@@ -2133,7 +2160,8 @@ public class FieldResultTests
             result = error;
 
         Assert.False(result.IsSuccess);
-        Assert.Collection(result.Errors!, err => Assert.Equal(error, err));
+        var actualError = Assert.Single(result.Errors!);
+        Assert.Equal(error, actualError);
         Assert.Equal(result.Errors, ((IFieldResult)result).Value);
     }
 
@@ -2168,7 +2196,8 @@ public class FieldResultTests
                 error);
 
         Assert.False(result.IsSuccess);
-        Assert.Collection(result.Errors!, obj => Assert.Equal(error, obj));
+        var actualError = Assert.Single(result.Errors!);
+        Assert.Equal(error, actualError);
         Assert.Equal(result.Errors, ((IFieldResult)result).Value);
     }
 
@@ -2272,7 +2301,8 @@ public class FieldResultTests
             result = error;
 
         Assert.False(result.IsSuccess);
-        Assert.Collection(result.Errors!, err => Assert.Equal(error, err));
+        var actualError = Assert.Single(result.Errors!);
+        Assert.Equal(error, actualError);
         Assert.Equal(result.Errors, ((IFieldResult)result).Value);
     }
 
@@ -2307,7 +2337,8 @@ public class FieldResultTests
                 error);
 
         Assert.False(result.IsSuccess);
-        Assert.Collection(result.Errors!, obj => Assert.Equal(error, obj));
+        var actualError = Assert.Single(result.Errors!);
+        Assert.Equal(error, actualError);
         Assert.Equal(result.Errors, ((IFieldResult)result).Value);
     }
 
@@ -2411,7 +2442,8 @@ public class FieldResultTests
             result = error;
 
         Assert.False(result.IsSuccess);
-        Assert.Collection(result.Errors!, err => Assert.Equal(error, err));
+        var actualError = Assert.Single(result.Errors!);
+        Assert.Equal(error, actualError);
         Assert.Equal(result.Errors, ((IFieldResult)result).Value);
     }
 
@@ -2446,7 +2478,8 @@ public class FieldResultTests
                 error);
 
         Assert.False(result.IsSuccess);
-        Assert.Collection(result.Errors!, obj => Assert.Equal(error, obj));
+        var actualError = Assert.Single(result.Errors!);
+        Assert.Equal(error, actualError);
         Assert.Equal(result.Errors, ((IFieldResult)result).Value);
     }
 
@@ -2550,7 +2583,8 @@ public class FieldResultTests
             result = error;
 
         Assert.False(result.IsSuccess);
-        Assert.Collection(result.Errors!, err => Assert.Equal(error, err));
+        var actualError = Assert.Single(result.Errors!);
+        Assert.Equal(error, actualError);
         Assert.Equal(result.Errors, ((IFieldResult)result).Value);
     }
 
@@ -2585,7 +2619,8 @@ public class FieldResultTests
                 error);
 
         Assert.False(result.IsSuccess);
-        Assert.Collection(result.Errors!, obj => Assert.Equal(error, obj));
+        var actualError = Assert.Single(result.Errors!);
+        Assert.Equal(error, actualError);
         Assert.Equal(result.Errors, ((IFieldResult)result).Value);
     }
 

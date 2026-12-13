@@ -7,7 +7,8 @@ namespace HotChocolate.Types;
 
 public class ErrorMiddlewareTests
 {
-    private const string Query = @"
+    private const string Query =
+        """
         mutation {
             throw {
                 errors {
@@ -17,7 +18,8 @@ public class ErrorMiddlewareTests
                     }
                 }
             }
-        }";
+        }
+        """;
 
     [Fact]
     public async Task ErrorMiddleware_Should_CatchException_WhenRegistered()
@@ -259,7 +261,7 @@ public class ErrorMiddlewareTests
 
         // Act
         var res = await executor.ExecuteAsync(
-            @"
+            """
             mutation {
                 throw {
                     errors {
@@ -270,7 +272,8 @@ public class ErrorMiddlewareTests
                         }
                     }
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // Assert
@@ -292,7 +295,7 @@ public class ErrorMiddlewareTests
 
         // Act
         var res = await executor.ExecuteAsync(
-            @"
+            """
             mutation {
                 throw {
                     errors {
@@ -303,7 +306,8 @@ public class ErrorMiddlewareTests
                         }
                     }
                 }
-            }",
+            }
+            """,
             TestContext.Current.CancellationToken);
 
         // Assert

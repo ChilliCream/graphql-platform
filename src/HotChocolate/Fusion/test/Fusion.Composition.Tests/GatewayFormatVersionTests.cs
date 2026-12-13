@@ -72,7 +72,7 @@ public sealed class GatewayFormatVersionTests
             field(locale: String @require(field: "$context.locale")): String
         }
 
-        extend input RouterContext {
+        input RouterContext @routerContext {
             locale: String @fromEnvironmentVariable(name: "LOCALE")
         }
         """)]

@@ -149,7 +149,7 @@ internal static class FieldSelection
 
         private void AddField(FieldNode field)
         {
-            _fieldsByResponseName ??= new(StringComparer.Ordinal);
+            _fieldsByResponseName ??= [with(StringComparer.Ordinal)];
             var responseName = field.Alias?.Value ?? field.Name.Value;
 
             if (!_fieldsByResponseName.TryGetValue(responseName, out var fields))

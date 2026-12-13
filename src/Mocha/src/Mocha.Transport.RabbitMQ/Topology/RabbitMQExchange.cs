@@ -92,12 +92,14 @@ public sealed class RabbitMQExchange : TopologyResource<RabbitMQExchangeConfigur
     /// <param name="cancellationToken">A token to cancel the provisioning operation.</param>
     public async Task ProvisionAsync(IChannel channel, IConnection connection, CancellationToken cancellationToken)
     {
-        await channel.ExchangeDeclareAsync(
-            CachedName.Value,
-            Type,
-            Durable,
-            AutoDelete,
-            Arguments,
-            cancellationToken: cancellationToken);
+        await channel
+            .ExchangeDeclareAsync(
+                CachedName.Value,
+                Type,
+                Durable,
+                AutoDelete,
+                Arguments,
+                cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
     }
 }

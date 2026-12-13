@@ -125,7 +125,9 @@ public class InboxIntegrationTests
         // assert
         Assert.True(await recorder.WaitAsync(s_timeout), "Batch handler did not receive the events within timeout");
 
-        var batch = Assert.IsAssignableFrom<IMessageBatch<InboxBatchTestEvent>>(Assert.Single(recorder.Batches));
+        var batch = Assert.IsType<IMessageBatch<InboxBatchTestEvent>>(
+            Assert.Single(recorder.Batches),
+            exactMatch: false);
         Assert.Equal(2, batch.Count);
 
         await WaitUntilAsync(() => inbox.RecordedEnvelopes.Count >= 2, s_timeout);
