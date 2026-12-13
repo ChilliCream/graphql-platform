@@ -630,8 +630,8 @@ public sealed partial class OperationPlanner
                     // selection into an existing parent-scope step that
                     // already targets the path on the same source schema.
                     if (TryInlineDeferRequirementInScope(
-                        sourceRequirement.Path,
-                        targetType => resolver.Rewrite(sourceRequirement.Map, targetType),
+                        sourceRequirement,
+                        resolver,
                         schemaHint,
                         scopeState,
                         out var parentStepId,
@@ -751,8 +751,8 @@ public sealed partial class OperationPlanner
                     .Distinct(StringComparer.Ordinal))
                 {
                     if (TryInlineDeferRequirementInScope(
-                        requirement.Path,
-                        targetType => resolver.Rewrite(requirement.Map, targetType),
+                        requirement,
+                        resolver,
                         candidateSchema!,
                         scopeState,
                         out var parentStepId,
@@ -1245,7 +1245,7 @@ public sealed partial class OperationPlanner
             if (!replaced
                 && segment.Kind == SelectionPathSegmentKind.Field
                 && selection is FieldNode { SelectionSet: { } fieldSelectionSet } field
-                && (field.Alias?.Value == segment.Name || field.Name.Value == segment.Name))
+                && (field.Alias?.Value ?? field.Name.Value) == segment.Name)
             {
                 selections.Add(
                     field.WithSelectionSet(
@@ -1272,22 +1272,38 @@ public sealed partial class OperationPlanner
         return replaced ? new SelectionSetNode(selections) : current;
     }
 
-    /// <summary>
-    /// Tries to inline the selections created for the type at <paramref name="path"/> into a
-    /// parent-scope step that already targets that path on the same source schema. Uses the
-    /// planner's same helper as intra-plan field-requirement inlining so the
-    /// operation document rewrite and selection-set index bookkeeping match.
-    /// Mirrors the inline onto the parent's internal operation so the
-    /// compiled parent Operation carries the field (the runtime composite
-    /// result document relies on that field being preserved during result
-    /// merging). Nothing is injected and <paramref name="isPartiallyResolvable"/> is set
-    /// when the step can host only part of the selections.
-    /// </summary>
     private bool TryInlineDeferRequirementInScope(
         SelectionPath path,
         Func<ITypeDefinition, SelectionSetNode> createSelections,
         string schemaName,
         ScopeState scopeState,
+        out int parentStepId,
+        out bool isPartiallyResolvable)
+        => TryInlineDeferRequirementInScope(
+            path, createSelections, schemaName, scopeState, null, out parentStepId, out isPartiallyResolvable);
+
+    private bool TryInlineDeferRequirementInScope(
+        OperationRequirement requirement,
+        ValueSelectionToSelectionSetRewriter resolver,
+        string schemaName,
+        ScopeState scopeState,
+        out int parentStepId,
+        out bool isPartiallyResolvable)
+        => TryInlineDeferRequirementInScope(
+            requirement.Path,
+            targetType => resolver.Rewrite(requirement.Map, targetType),
+            schemaName,
+            scopeState,
+            requirement,
+            out parentStepId,
+            out isPartiallyResolvable);
+
+    private bool TryInlineDeferRequirementInScope(
+        SelectionPath path,
+        Func<ITypeDefinition, SelectionSetNode> createSelections,
+        string schemaName,
+        ScopeState scopeState,
+        OperationRequirement? requirement,
         out int parentStepId,
         out bool isPartiallyResolvable)
     {
@@ -1314,7 +1330,7 @@ public sealed partial class OperationPlanner
             if (!TryLocateDeferRequirementTarget(
                 parentStep,
                 path,
-                out _,
+                out var targetSelectionSet,
                 out var targetType))
             {
                 continue;
@@ -1331,11 +1347,27 @@ public sealed partial class OperationPlanner
             }
 
             var stepIndex = SelectionSetIndexer.Create(parentStep.Definition).ToBuilder();
-            var targetId = stepIndex.GetId(
-                LocateSelectionSetAtPath(
-                    GetStepEntitySelectionSet(parentStep),
-                    path,
-                    parentStep.Target.Length));
+            var targetId = stepIndex.GetId(targetSelectionSet);
+            TryLocateInternalSelectionSetAtPath(
+                scopeState.InternalOperation.SelectionSet, path, out var internalTargetSelectionSet);
+
+            var aliases = new RequirementAliasContext(
+                requirement is null ? [] : [requirement.Map],
+                scopeState.RequirementAliases,
+                aliasTypeConditions: requirement is not null);
+
+            if (requirement is not null)
+            {
+                var siblings = new List<ScopedRequirementField>();
+                CollectRequirementFields(targetSelectionSet, siblings, targetType, default);
+                if (internalTargetSelectionSet is not null)
+                {
+                    CollectRequirementFields(internalTargetSelectionSet, siblings, targetType, default);
+                }
+
+                injectionSelections = SeparateRequirementCollisions(
+                    injectionSelections, siblings, targetType, aliases, stepIndex);
+            }
 
             var dependentsBeforeInline = parentStep.Dependents;
 
@@ -1349,10 +1381,7 @@ public sealed partial class OperationPlanner
                 injectionSelections,
                 dependentStepId: 0,
                 stepIndex,
-                new RequirementAliasContext(
-                    [],
-                    RequirementAliasRegistry.Empty,
-                    aliasTypeConditions: false),
+                aliases,
                 out var updatedParentStep,
                 out var unresolvable,
                 out var fieldsWithRequirements))
@@ -1360,7 +1389,9 @@ public sealed partial class OperationPlanner
                 continue;
             }
 
-            if (!unresolvable.IsEmpty || !fieldsWithRequirements.IsEmpty)
+            // Lifting does not rebind the consumer's existing single-root alias.
+            if (!unresolvable.IsEmpty || !fieldsWithRequirements.IsEmpty
+                || (requirement is not null && aliases.GetInternalAlias(requirement.Map) != requirement.InternalAlias))
             {
                 isPartiallyResolvable = true;
                 return false;
@@ -1373,14 +1404,12 @@ public sealed partial class OperationPlanner
             };
 
             scopeState.Steps = scopeState.Steps.SetItem(i, updatedParentStep);
+            scopeState.RequirementAliases = aliases.Registry;
 
             // Mirror the inline onto the enclosing scope's internal operation
             // so the compiled Operation (and the runtime composite result
             // document bound to it) also carries the selection.
-            if (TryLocateInternalSelectionSetAtPath(
-                scopeState.InternalOperation.SelectionSet,
-                path,
-                out var internalTargetSelectionSet))
+            if (internalTargetSelectionSet is not null)
             {
                 var overallIndex = SelectionSetIndexer.Create(scopeState.InternalOperation).ToBuilder();
                 var overallTargetId = overallIndex.GetId(internalTargetSelectionSet);
@@ -1410,6 +1439,8 @@ public sealed partial class OperationPlanner
         public ImmutableList<PlanStep> Steps { get; set; } = steps;
 
         public OperationDefinitionNode InternalOperation { get; set; } = internalOperation;
+
+        public RequirementAliasRegistry RequirementAliases { get; set; } = RequirementAliasRegistry.Empty;
     }
 
     private static bool TryLocateInternalSelectionSetAtPath(
@@ -1430,7 +1461,7 @@ public sealed partial class OperationPlanner
                     foreach (var selection in currentSet.Selections)
                     {
                         if (selection is FieldNode candidate
-                            && (candidate.Alias?.Value == segment.Name || candidate.Name.Value == segment.Name))
+                            && (candidate.Alias?.Value ?? candidate.Name.Value) == segment.Name)
                         {
                             fieldNode = candidate;
                             break;
@@ -2078,7 +2109,7 @@ public sealed partial class OperationPlanner
                     foreach (var selection in currentSet.Selections)
                     {
                         if (selection is FieldNode candidate
-                            && (candidate.Alias?.Value == segment.Name || candidate.Name.Value == segment.Name))
+                            && (candidate.Alias?.Value ?? candidate.Name.Value) == segment.Name)
                         {
                             fieldNode = candidate;
                             break;
@@ -2138,49 +2169,6 @@ public sealed partial class OperationPlanner
         targetSelectionSet = currentSet;
         targetType = currentType;
         return true;
-    }
-
-    private static SelectionSetNode LocateSelectionSetAtPath(
-        SelectionSetNode root,
-        SelectionPath path,
-        int startIndex)
-    {
-        var currentSet = root;
-
-        for (var i = startIndex; i < path.Length; i++)
-        {
-            var segment = path[i];
-
-            switch (segment.Kind)
-            {
-                case SelectionPathSegmentKind.Field:
-                    foreach (var selection in currentSet.Selections)
-                    {
-                        if (selection is FieldNode candidate
-                            && (candidate.Alias?.Value == segment.Name || candidate.Name.Value == segment.Name)
-                            && candidate.SelectionSet is { } inner)
-                        {
-                            currentSet = inner;
-                            break;
-                        }
-                    }
-                    break;
-
-                case SelectionPathSegmentKind.InlineFragment:
-                    foreach (var selection in currentSet.Selections)
-                    {
-                        if (selection is InlineFragmentNode candidate
-                            && candidate.TypeCondition?.Name.Value == segment.Name)
-                        {
-                            currentSet = candidate.SelectionSet;
-                            break;
-                        }
-                    }
-                    break;
-            }
-        }
-
-        return currentSet;
     }
 
     private static bool SelectionSetContainsField(
