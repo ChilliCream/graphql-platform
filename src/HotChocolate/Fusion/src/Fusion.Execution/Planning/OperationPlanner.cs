@@ -2270,19 +2270,36 @@ public sealed partial class OperationPlanner
 
             refreshedExistingStep = refreshedStep;
 
-            // Two merged lookups that select the same response name with different
-            // argument variables must not share a response key in the merged document.
             var existingSelectionSet = FindSelectionSet(
                 refreshedExistingStep.Definition.SelectionSet,
                 indexBuilder,
                 refreshedExistingStep.RootSelectionSetId);
 
-            if (existingSelectionSet is not null
-                && HasArgumentConflict(selectionNode, existingSelectionSet.Selections))
+            if (existingSelectionSet is not null)
             {
-                selectionNode = CreateFieldWithAlias(
-                    selectionNode,
-                    requirementAliases.MintAlias(selectionNode));
+                var matchingField = FindFieldWithEquivalentBindings(
+                    selectionNode, existingSelectionSet.Selections, requirements);
+
+                if (matchingField is not null)
+                {
+                    for (var i = 0; i < selectionNode.Arguments.Count; i++)
+                    {
+                        if (selectionNode.Arguments[i].Value is VariableNode incoming
+                            && matchingField.Arguments[i].Value is VariableNode existing
+                            && incoming.Name.Value != existing.Name.Value)
+                        {
+                            requirements = requirements.Remove(incoming.Name.Value);
+                        }
+                    }
+
+                    selectionNode = selectionNode.WithArguments(matchingField.Arguments);
+                }
+                else if (HasArgumentConflict(selectionNode, existingSelectionSet.Selections))
+                {
+                    selectionNode = CreateFieldWithAlias(
+                        selectionNode,
+                        requirementAliases.MintAlias(selectionNode));
+                }
             }
         }
 
@@ -3974,6 +3991,84 @@ public sealed partial class OperationPlanner
             alias = $"fusion__requirement_{field.Name.Value}_{entries.Length}";
             return new(entries.Add(new RequirementFieldAlias(new RequirementFieldSelectionKey(field), alias)));
         }
+    }
+
+    private static FieldNode? FindFieldWithEquivalentBindings(
+        FieldNode field,
+        IReadOnlyList<ISelectionNode> selections,
+        ImmutableDictionary<string, OperationRequirement> requirements)
+    {
+        var responseName = field.Alias?.Value ?? field.Name.Value;
+
+        foreach (var selection in selections)
+        {
+            if (selection is not FieldNode existing
+                || existing.Name.Value != field.Name.Value
+                || (existing.Alias?.Value ?? existing.Name.Value) != responseName
+                || existing.Arguments.Count != field.Arguments.Count)
+            {
+                continue;
+            }
+
+            var equivalent = true;
+
+            for (var i = 0; i < field.Arguments.Count; i++)
+            {
+                var incomingArgument = field.Arguments[i];
+                var existingArgument = existing.Arguments[i];
+
+                if (SyntaxComparer.BySyntax.Equals(incomingArgument, existingArgument))
+                {
+                    continue;
+                }
+
+                if (incomingArgument.Name.Value != existingArgument.Name.Value
+                    || incomingArgument.Value is not VariableNode incomingVariable
+                    || existingArgument.Value is not VariableNode existingVariable
+                    || !requirements.TryGetValue(incomingVariable.Name.Value, out var incomingRequirement)
+                    || !requirements.TryGetValue(existingVariable.Name.Value, out var existingRequirement)
+                    || !HaveEquivalentRequirementSources(incomingRequirement, existingRequirement))
+                {
+                    equivalent = false;
+                    break;
+                }
+            }
+
+            if (equivalent)
+            {
+                return existing;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool HaveEquivalentRequirementSources(OperationRequirement left, OperationRequirement right)
+    {
+        if (!left.Path.Equals(right.Path)
+            || !SyntaxComparer.BySyntax.Equals(left.Type, right.Type)
+            || left.InternalAlias != right.InternalAlias
+            || (!ReferenceEquals(left.Map, right.Map)
+                && left.Map.ToString(indented: false) != right.Map.ToString(indented: false))
+            || left.ContextRoots.Length != right.ContextRoots.Length)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < left.ContextRoots.Length; i++)
+        {
+            var leftRoot = left.ContextRoots[i];
+            var rightRoot = right.ContextRoots[i];
+
+            if (leftRoot.Name != rightRoot.Name
+                || !leftRoot.Path.Equals(rightRoot.Path)
+                || !leftRoot.TypeNames.AsSpan().SequenceEqual(rightRoot.TypeNames.AsSpan()))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static bool HasArgumentConflict(

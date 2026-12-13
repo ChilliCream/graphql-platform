@@ -1,10 +1,113 @@
+using System.Text;
+using System.Text.Json;
+using HotChocolate.Buffers;
+using HotChocolate.Execution;
+using HotChocolate.Execution.Errors;
+using HotChocolate.Fusion.Execution.Clients;
+using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Fusion.Execution.Nodes.Serialization;
+using HotChocolate.Fusion.Execution.Results;
+using HotChocolate.Fusion.Text.Json;
 using HotChocolate.Fusion.Types;
+using HotChocolate.Language;
 
 namespace HotChocolate.Fusion.Planning;
 
 public class RequirementReentrancyTests : FusionTestBase
 {
+    [Fact]
+    public void Execute_Should_ResolveCategory_When_ReenteringCatalogThroughRecommendations()
+    {
+        // arrange
+        var schema = CreateRecommendationSchema();
+        var plan = PlanOperation(schema, """
+            query getProducts { products { category recommendations { product { category } } } }
+            """);
+        var nodes = plan.AllNodes.OfType<OperationExecutionNode>().ToArray();
+        using var arena = new MemoryArena();
+        using var store = CreateResultStore(arena, schema, plan);
+
+        // act
+        MergeResult(store, arena, nodes[0], CompactPath.Root,
+            """{"data":{"products":[{"category":"BOOKS","id":"outer"}]}}""");
+        var recommendation = Assert.Single(store.CreateVariableValueSets(nodes[1].Target, [], nodes[1].Requirements));
+        MergeResult(store, arena, nodes[1], recommendation.Path,
+            """{"data":{"productById":{"recommendations":[{"product":{"__typename":"Product","id":"inner"}}]}}}""");
+        var catalog = Assert.Single(store.CreateVariableValueSets(nodes[2].Target, [], nodes[2].Requirements));
+        using var variables = JsonDocument.Parse(catalog.Values.AsSequence());
+        MergeResult(store, arena, nodes[2], catalog.Path,
+            """{"data":{"productById":{"category":"ELECTRONICS"}}}""");
+
+        // assert
+        Assert.Equal(2, nodes[1].Requirements.Length);
+        Assert.Equal("inner", variables.RootElement.GetProperty(nodes[2].Requirements[0].Key).GetString());
+        Assert.Equal("ELECTRONICS", store.Result.Data.GetProperty("products")[0]
+            .GetProperty("recommendations")[0].GetProperty("product").GetProperty("category").GetString());
+    }
+
+    [Fact]
+    public void Execute_Should_ResolveCustomer_When_ReenteringBookingsThroughRating()
+    {
+        // arrange
+        var schema = CreateSupplierRatingSchema();
+        var plan = PlanOperation(schema, """
+            query GetSupplier {
+              supplierBySlug(slug: "some-slug") {
+                ... on Supplier {
+                  rating { reviews(first: 20) { edges { node { booking { customer { firstName } } } } } }
+                }
+              }
+            }
+            """);
+        var nodes = plan.AllNodes.OfType<OperationExecutionNode>().ToArray();
+        using var arena = new MemoryArena();
+        using var store = CreateResultStore(arena, schema, plan);
+
+        // act
+        MergeResult(store, arena, nodes[0], CompactPath.Root,
+            """{"data":{"supplierBySlug":{"__typename":"Supplier","dbId":1,"_isEligibleForHighlyRecommended":true}}}""");
+        var rating = Assert.Single(store.CreateVariableValueSets(nodes[1].Target, [], nodes[1].Requirements));
+        MergeResult(store, arena, nodes[1], rating.Path, """
+            {"data":{"supplierByDbId":{"rating":{"reviews":{"edges":[{"node":{"booking":{"__typename":"Booking","dbId":42}}}]}}}}}
+            """);
+        var booking = Assert.Single(store.CreateVariableValueSets(nodes[2].Target, [], nodes[2].Requirements));
+        using var variables = JsonDocument.Parse(booking.Values.AsSequence());
+        MergeResult(store, arena, nodes[2], booking.Path,
+            """{"data":{"bookingByDbId":{"customer":{"firstName":"Ada"}}}}""");
+
+        // assert
+        Assert.Equal(2, nodes[1].Requirements.Length);
+        Assert.Equal(42, variables.RootElement.GetProperty(nodes[2].Requirements[0].Key).GetInt32());
+        Assert.Equal("Ada", store.Result.Data.GetProperty("supplierBySlug").GetProperty("rating")
+            .GetProperty("reviews").GetProperty("edges")[0].GetProperty("node").GetProperty("booking")
+            .GetProperty("customer").GetProperty("firstName").GetString());
+    }
+
+    private static FetchResultStore CreateResultStore(
+        MemoryArena arena,
+        FusionSchemaDefinition schema,
+        OperationPlan plan)
+    {
+        var store = new FetchResultStore();
+        store.Initialize(arena, schema, DefaultErrorHandler.Default, plan.Operation,
+            ErrorHandlingMode.Propagate, includeFlags: default, deferFlags: default, pathSegmentLocalPoolCapacity: 16);
+        return store;
+    }
+
+    private static void MergeResult(
+        FetchResultStore store,
+        MemoryArena arena,
+        OperationExecutionNode node,
+        CompactPath path,
+        string json)
+    {
+        var bytes = Encoding.UTF8.GetBytes(json);
+        var document = SourceResultDocument.Parse(arena, bytes, bytes.Length);
+        var added = store.AddPartialResult(
+            node.Source, new SourceSchemaResult(path, document), node.ResultSelectionSet, containsErrors: false);
+        Assert.True(added);
+    }
+
     [Fact]
     public void Plan_Should_Reenter_Catalog_When_InnerProductCategory_Crosses_RequireBoundary()
     {

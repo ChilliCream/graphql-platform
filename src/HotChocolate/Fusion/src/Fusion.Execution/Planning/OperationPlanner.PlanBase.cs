@@ -11,9 +11,6 @@ namespace HotChocolate.Fusion.Planning;
 
 public sealed partial class OperationPlanner
 {
-    private Backlog CreateBacklog()
-        => Backlog.Create(new LookupOperationBoundCache(_schema));
-
     private (PlanNode Node, SelectionSet First) CreateQueryPlanBase(
         OperationDefinitionNode operationDefinition,
         string shortHash,
@@ -29,7 +26,7 @@ public sealed partial class OperationPlanner
         var input = new RootSelectionSetPartitionerInput { SelectionSet = selectionSet, SelectionSetIndex = index };
         var result = _nodeFieldSelectionSetPartitioner.Partition(input);
 
-        var backlog = CreateBacklog();
+        var backlog = Backlog.Empty;
 
         if (result.SelectionSet is not null)
         {
@@ -87,7 +84,7 @@ public sealed partial class OperationPlanner
         //
         // The plan will end up with separate root nodes for each mutation field, and the
         // plan executor will execute these root nodes in document order.
-        var backlog = CreateBacklog();
+        var backlog = Backlog.Empty;
         var selectionSetId = index.GetId(operationDefinition.SelectionSet);
         var indexBuilder = index.ToBuilder();
         var operationType = _schema.GetOperationType(operationDefinition.Operation);
@@ -162,7 +159,7 @@ public sealed partial class OperationPlanner
             _schema.GetOperationType(operationDefinition.Operation),
             SelectionPath.Root);
 
-        var backlog = CreateBacklog().Push(OperationWorkItem.CreateRoot(selectionSet));
+        var backlog = Backlog.Empty.Push(OperationWorkItem.CreateRoot(selectionSet));
         var remainingCost =
             PlannerCostEstimator.EstimateRemainingCost(
                 _options,
