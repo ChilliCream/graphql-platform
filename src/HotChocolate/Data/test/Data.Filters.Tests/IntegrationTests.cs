@@ -21,8 +21,9 @@ public class IntegrationTests
 
         // assert
         Assert.NotNull(schema);
-        var filterType = Assert.IsAssignableFrom<InputObjectType>(
-            schema.Types["EntityWithIgnoredFieldFilterInput"]);
+        var filterType = Assert.IsType<InputObjectType>(
+            schema.Types["EntityWithIgnoredFieldFilterInput"],
+            exactMatch: false);
         Assert.Contains(filterType.Fields, field => field.Name == "id");
         Assert.Contains(filterType.Fields, field => field.Name == "name");
         Assert.DoesNotContain(filterType.Fields, field => field.Name == "internalData");
@@ -42,8 +43,9 @@ public class IntegrationTests
 
         // assert
         Assert.NotNull(schema);
-        var filterType = Assert.IsAssignableFrom<InputObjectType>(
-            schema.Types["EntityWithIgnoredFieldFilterInput"]);
+        var filterType = Assert.IsType<InputObjectType>(
+            schema.Types["EntityWithIgnoredFieldFilterInput"],
+            exactMatch: false);
         Assert.Contains(filterType.Fields, field => field.Name == "internalData");
     }
 }

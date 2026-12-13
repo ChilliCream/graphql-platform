@@ -62,8 +62,9 @@ public class PageConnectionTests
             TestContext.Current.CancellationToken);
 
         // assert
-        var connectionType = Assert.IsAssignableFrom<ObjectType>(
-            executor.Schema.Types.GetType<ObjectType>("Query").Fields["unknown"].Type.NamedType());
+        var connectionType = Assert.IsType<ObjectType>(
+            executor.Schema.Types.GetType<ObjectType>("Query").Fields["unknown"].Type.NamedType(),
+            exactMatch: false);
         Assert.Equal(
             "Int!",
             connectionType.Fields["totalCount"].Type.Print());

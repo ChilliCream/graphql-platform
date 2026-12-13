@@ -617,7 +617,7 @@ public class VariableCoercionHelperTests
         var entry = Assert.Single(coercedValues);
         Assert.Equal("abc", entry.Key);
 
-        var runtimeValues = Assert.IsAssignableFrom<System.Collections.IList>(entry.Value.RuntimeValue);
+        var runtimeValues = Assert.IsType<System.Collections.IList>(entry.Value.RuntimeValue, exactMatch: false);
         var runtimeValue = Assert.Single(runtimeValues.Cast<object?>());
         Assert.Equal("xyz", runtimeValue);
 
