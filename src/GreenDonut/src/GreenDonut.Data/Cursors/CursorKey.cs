@@ -48,6 +48,9 @@ public sealed class CursorKey(
     public object? Parse(ReadOnlySpan<byte> cursorValue)
         => CursorKeySerializerHelper.Parse(cursorValue, serializer);
 
+    internal object? ParseLegacy(ReadOnlySpan<byte> cursorValue)
+        => CursorKeySerializerHelper.ParseLegacy(cursorValue, serializer);
+
     /// <summary>
     /// Tries to format the key value into a cursor.
     /// </summary>

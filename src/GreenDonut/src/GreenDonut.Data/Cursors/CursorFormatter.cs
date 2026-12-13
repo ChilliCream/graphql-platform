@@ -27,6 +27,10 @@ public static class CursorFormatter
     /// <returns>
     /// Returns a cursor for the entity.
     /// </returns>
+    /// <remarks>
+    /// A cursor whose keys contain no backslash is identical to the cursors of earlier versions.
+    /// A cursor with a backslash in a key is marked with a version and is rejected by earlier versions.
+    /// </remarks>
     /// <exception cref="ArgumentNullException">
     /// If <paramref name="entity"/> or <paramref name="keys"/> is <c>null</c>.
     /// </exception>
@@ -54,6 +58,7 @@ public static class CursorFormatter
         byte[]? poolArray = null;
         var totalWritten = 0;
         var first = true;
+        var versioned = false;
 
         if (pageInfo.TotalCount == 0)
         {
@@ -89,7 +94,24 @@ public static class CursorFormatter
                 ExpandBuffer(ref poolArray, ref span, totalWritten, span.Length);
             }
 
+            // A cursor stays in the original format as long as no key contains a backslash.
+            versioned = versioned || CursorKeySerializerHelper.ContainsBackslash(span.Slice(totalWritten, written));
             totalWritten += written;
+        }
+
+        if (versioned)
+        {
+            // The marker goes right behind the opening brace of the page information.
+            var marker = pageInfo.TotalCount == 0 ? "v1"u8 : "v1|"u8;
+
+            if (totalWritten + marker.Length > span.Length)
+            {
+                ExpandBuffer(ref poolArray, ref span, totalWritten, marker.Length);
+            }
+
+            span[1..totalWritten].CopyTo(span[(1 + marker.Length)..]);
+            marker.CopyTo(span[1..]);
+            totalWritten += marker.Length;
         }
 
         var maxNeededSpace = Base64.GetMaxEncodedToUtf8Length(totalWritten);

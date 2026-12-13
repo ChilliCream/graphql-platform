@@ -190,6 +190,94 @@ public static class CursorKeySerializerHelperTests
         Assert.Equal(@"\:\:abcdefg", Encoding.UTF8.GetString(buffer[..written]));
     }
 
+    [Theory]
+    [InlineData(@"a\\b", @"a\b")]
+    [InlineData(@"a\:b", "a:b")]
+    [InlineData(@"\\\:", @"\:")]
+    [InlineData(@"\\\\null", @"\\null")]
+    [InlineData(@"a\\", @"a\")]
+    public static void Parse_Should_RestoreBackslashesAndColons_When_KeyIsEscaped(string formattedKey, string expected)
+    {
+        // arrange
+        var bytes = Encoding.UTF8.GetBytes(formattedKey);
+
+        // act
+        var result = CursorKeySerializerHelper.Parse(bytes, s_serializer);
+
+        // assert
+        Assert.Equal(expected, result);
+    }
+
+    [Theory]
+    [InlineData(@"a\b")]
+    [InlineData(@"a\")]
+    [InlineData(@"\n")]
+    public static void Parse_Should_Throw_When_EscapeSequenceIsInvalid(string formattedKey)
+    {
+        // arrange
+        var bytes = Encoding.UTF8.GetBytes(formattedKey);
+
+        // act
+        var exception = Assert.Throws<FormatException>(() => CursorKeySerializerHelper.Parse(bytes, s_serializer));
+
+        // assert
+        Assert.Equal("The cursor value contains an invalid escape sequence.", exception.Message);
+    }
+
+    [Theory]
+    [InlineData(@"a\b", @"a\\b")]
+    [InlineData(@"\", @"\\")]
+    [InlineData(@"\null", @"\\null")]
+    [InlineData(@"\:\", @"\\\:\\")]
+    public static void TryFormat_Should_EscapeBackslashes_When_KeyContainsBackslashes(string key, string expected)
+    {
+        // arrange
+        Span<byte> buffer = new byte[expected.Length];
+
+        // act
+        var success = CursorKeySerializerHelper.TryFormat(key, s_serializer, buffer, out var written);
+
+        // assert
+        Assert.True(success);
+        Assert.Equal(expected, Encoding.UTF8.GetString(buffer[..written]));
+    }
+
+    [Fact]
+    public static void TryFormat_Should_ReturnFalse_When_EscapedBackslashesExceedBuffer()
+    {
+        // arrange
+        // the key is 5 bytes, its escaped form is 8
+        object key = @"a\\b\";
+        var buffer = new byte[7];
+
+        // act
+        var success = CursorKeySerializerHelper.TryFormat(key, s_serializer, buffer, out var written);
+
+        // assert
+        Assert.False(success);
+        Assert.Equal(0, written);
+    }
+
+    [Theory]
+    [InlineData(@"a\\b", true)]
+    [InlineData(@"a\:b", false)]
+    [InlineData(@"\null", false)]
+    [InlineData(@"a\\:b", true)]
+    [InlineData("ab", false)]
+    public static void ContainsBackslash_Should_FindEscapedBackslash_When_KeyIsFormatted(
+        string formattedKey,
+        bool expected)
+    {
+        // arrange
+        var bytes = Encoding.UTF8.GetBytes(formattedKey);
+
+        // act
+        var result = CursorKeySerializerHelper.ContainsBackslash(bytes);
+
+        // assert
+        Assert.Equal(expected, result);
+    }
+
     [Fact]
     public static void String_With_Colon_Format_And_Parse()
     {
