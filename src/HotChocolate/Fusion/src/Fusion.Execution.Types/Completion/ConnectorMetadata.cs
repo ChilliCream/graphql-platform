@@ -62,7 +62,7 @@ internal sealed record ConnectorMetadata(
             {
                 if (HttpDirectiveParser.CanParse(directive))
                 {
-                    Add(HttpDirectiveParser.Parse(directive, typeName, sourceSchemas));
+                    Add(HttpDirectiveParser.Parse(directive, typeName, sourceSchemas), new SchemaCoordinate(typeName));
                 }
             }
 
@@ -72,18 +72,34 @@ internal sealed record ConnectorMetadata(
                 {
                     if (HttpDirectiveParser.CanParse(directive))
                     {
-                        Add(HttpDirectiveParser.Parse(directive, $"{typeName}.{field.Name.Value}", sourceSchemas));
+                        Add(
+                            HttpDirectiveParser.Parse(directive, $"{typeName}.{field.Name.Value}", sourceSchemas),
+                            new SchemaCoordinate(typeName, field.Name.Value));
                     }
                     else if (MapDirectiveParser.CanParse(directive))
                     {
-                        Add(MapDirectiveParser.Parse(directive, $"{typeName}.{field.Name.Value}", sourceSchemas));
+                        Add(
+                            MapDirectiveParser.Parse(directive, $"{typeName}.{field.Name.Value}", sourceSchemas),
+                            new SchemaCoordinate(typeName, field.Name.Value));
                     }
                 }
             }
         }
 
-        void Add(ConnectorDefinition connector)
-            => connectors.TryAdd(connector.SourceSchema.Name, connector);
+        void Add(ConnectorDefinition connector, SchemaCoordinate attachment)
+        {
+            var name = connector.SourceSchema.Name;
+
+            if (!connectors.TryGetValue(name, out var existing))
+            {
+                connector.SetAttachment(attachment);
+                connectors.Add(name, connector);
+            }
+            else if (!existing.HasAmbiguousAttachment)
+            {
+                existing.SetAttachment(null);
+            }
+        }
     }
 
     private static RouterContextDefinition? ReadRouterContext(DocumentNode document)
