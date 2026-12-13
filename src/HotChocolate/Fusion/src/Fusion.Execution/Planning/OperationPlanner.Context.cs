@@ -638,7 +638,7 @@ public sealed partial class OperationPlanner
 
                 foreach (var importedRoot in importedRoots)
                 {
-                    var parentStepId =
+                    var provider =
                         contextSelections.TryGetValue(importedRoot.Name, out var selections)
                             ? TryInlineContextRootInEnclosingScopes(
                                 importedRoot.Path,
@@ -649,7 +649,7 @@ public sealed partial class OperationPlanner
                                 scopeStateFor)
                             : null;
 
-                    if (parentStepId is not { } resolvedParentStepId)
+                    if (provider is not { } resolvedProvider)
                     {
                         throw CreateUnsatisfiableDeferRequirementException(
                             consumer,
@@ -657,7 +657,10 @@ public sealed partial class OperationPlanner
                             $"no parent-reachable subgraph provides the context '{importedRoot.Name}'");
                     }
 
-                    lifted.Add(new LiftedDeferRequirement(requirement, consumer.Id, resolvedParentStepId));
+                    lifted.Add(new LiftedDeferRequirement(requirement, consumer.Id, resolvedProvider.StepId)
+                    {
+                        Scope = resolvedProvider.Scope
+                    });
                     importsContext = true;
                 }
             }
@@ -666,7 +669,7 @@ public sealed partial class OperationPlanner
         return importsContext;
     }
 
-    private int? TryInlineContextRootInEnclosingScopes(
+    private (int StepId, ScopeState Scope)? TryInlineContextRootInEnclosingScopes(
         SelectionPath rootPath,
         SelectionSetNode selections,
         string? preferredSchemaName,
@@ -695,7 +698,7 @@ public sealed partial class OperationPlanner
                     out var parentStepId,
                     out _))
                 {
-                    return parentStepId;
+                    return (parentStepId, scopeState);
                 }
             }
         }
