@@ -5,18 +5,22 @@ namespace StrawberryShake.Persistence.SQLite;
 
 internal sealed class DatabaseHelper
 {
-    private const string EntitiesTable = @"
-            CREATE TABLE IF NOT EXISTS strawberryShake_Entities(
-                Id TEXT PRIMARY KEY,
-                Value TEXT NOT NULL,
-                Type TEXT NOT NULL)";
+    private const string EntitiesTable =
+        """
+        CREATE TABLE IF NOT EXISTS strawberryShake_Entities(
+            Id TEXT PRIMARY KEY,
+            Value TEXT NOT NULL,
+            Type TEXT NOT NULL)
+        """;
 
-    private const string OperationsTable = @"
-            CREATE TABLE IF NOT EXISTS strawberryShake_Operations(
-                id TEXT PRIMARY KEY,
-                Variables TEXT NULL,
-                ResultType TEXT NOT NULL,
-                DataInfo TEXT NOT NULL)";
+    private const string OperationsTable =
+        """
+        CREATE TABLE IF NOT EXISTS strawberryShake_Operations(
+            id TEXT PRIMARY KEY,
+            Variables TEXT NULL,
+            ResultType TEXT NOT NULL,
+            DataInfo TEXT NOT NULL)
+        """;
 
     private readonly SqliteCommand _updateEntity = CreateUpdateEntityCommand();
     private readonly SqliteCommand _deleteEntity = CreateDeleteEntityCommand();
@@ -155,10 +159,12 @@ internal sealed class DatabaseHelper
     private static SqliteCommand CreateUpdateEntityCommand()
     {
         var command = new SqliteCommand(
-            @"INSERT OR REPLACE INTO strawberryShake_Entities
-                    (Id, Value, Type)
-                VALUES
-                    (@Id, @Value, @Type);");
+            """
+            INSERT OR REPLACE INTO strawberryShake_Entities
+                (Id, Value, Type)
+            VALUES
+                (@Id, @Value, @Type);
+            """);
 
         command.Parameters.Add("@Id", SqliteType.Text);
         command.Parameters.Add("@Value", SqliteType.Text);
@@ -187,10 +193,12 @@ internal sealed class DatabaseHelper
     private static SqliteCommand CreateUpdateOperationCommand()
     {
         var command = new SqliteCommand(
-            @"INSERT OR REPLACE INTO strawberryShake_Operations
-                    (Id, Variables, ResultType, DataInfo)
-                VALUES
-                    (@Id, @Variables, @ResultType, @DataInfo);");
+            """
+            INSERT OR REPLACE INTO strawberryShake_Operations
+                (Id, Variables, ResultType, DataInfo)
+            VALUES
+                (@Id, @Variables, @ResultType, @DataInfo);
+            """);
 
         command.Parameters.Add("@Id", SqliteType.Text);
         command.Parameters.Add("@Variables", SqliteType.Text);

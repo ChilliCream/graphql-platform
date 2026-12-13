@@ -28,14 +28,15 @@ public class QueryableProjectionNestedTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        {
-                            root {
-                                foo {
-                                    barString
-                                }
+                    """
+                    {
+                        root {
+                            foo {
+                                barString
                             }
-                        }")
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
@@ -55,14 +56,15 @@ public class QueryableProjectionNestedTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        {
-                            root {
-                                notSettable {
-                                    barString
-                                }
+                    """
+                    {
+                        root {
+                            notSettable {
+                                barString
                             }
-                        }")
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
@@ -82,14 +84,15 @@ public class QueryableProjectionNestedTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        {
-                            root {
-                                notSettableList {
-                                    barString
-                                }
+                    """
+                    {
+                        root {
+                            notSettableList {
+                                barString
                             }
-                        }")
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
@@ -109,14 +112,15 @@ public class QueryableProjectionNestedTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        {
-                            root {
-                                method {
-                                    barString
-                                }
+                    """
+                    {
+                        root {
+                            method {
+                                barString
                             }
-                        }")
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 
@@ -136,14 +140,15 @@ public class QueryableProjectionNestedTests
         var res1 = await tester.ExecuteAsync(
             OperationRequestBuilder.New()
                 .SetDocument(
-                    @"
-                        {
-                            root {
-                                methodList {
-                                    barString
-                                }
+                    """
+                    {
+                        root {
+                            methodList {
+                                barString
                             }
-                        }")
+                        }
+                    }
+                    """)
                 .Build(),
             TestContext.Current.CancellationToken);
 

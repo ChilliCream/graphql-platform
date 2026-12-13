@@ -406,13 +406,13 @@ public class FromJsonDescriptorTests
     public class Query
     {
         [GraphQLType("Foo")]
-        public JsonElement GetFoo() => JsonDocument.Parse(@"{ ""bar"": ""abc"" }").RootElement;
+        public JsonElement GetFoo() => JsonDocument.Parse("""{ "bar": "abc" }""").RootElement;
     }
 
     public class QueryNullProp
     {
         [GraphQLType("Foo")]
-        public JsonElement GetFoo() => JsonDocument.Parse(@"{ ""bar"": null }").RootElement;
+        public JsonElement GetFoo() => JsonDocument.Parse("""{ "bar": null }""").RootElement;
     }
 
     public class FooType : ObjectType

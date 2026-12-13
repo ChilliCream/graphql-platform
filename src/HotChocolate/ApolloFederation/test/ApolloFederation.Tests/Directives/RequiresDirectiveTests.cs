@@ -46,15 +46,11 @@ public class RequiresDirectiveTests : FederationTypesTestBase
         var testType = schema.Types.GetType<ObjectType>("Review");
 
         // assert
-        Assert.Collection(testType.Fields.Single(field => field.Name == "product").Directives,
-            providesDirective =>
-            {
-                var directiveNode = providesDirective.ToSyntaxNode();
-                Assert.Equal(FederationTypeNames.RequiresDirective_Name, providesDirective.Type.Name);
-                Assert.Equal("fields", directiveNode.Arguments[0].Name.ToString());
-                Assert.Equal("\"id\"", directiveNode.Arguments[0].Value.ToString());
-            }
-        );
+        var requiresDirective = Assert.Single(testType.Fields.Single(field => field.Name == "product").Directives);
+        var directiveNode = requiresDirective.ToSyntaxNode();
+        Assert.Equal(FederationTypeNames.RequiresDirective_Name, requiresDirective.Type.Name);
+        Assert.Equal("fields", directiveNode.Arguments[0].Name.ToString());
+        Assert.Equal("\"id\"", directiveNode.Arguments[0].Value.ToString());
         schema.MatchSnapshot();
     }
 
@@ -72,15 +68,11 @@ public class RequiresDirectiveTests : FederationTypesTestBase
         var testType = schema.Types.GetType<ObjectType>("Review");
 
         // assert
-        Assert.Collection(testType.Fields.Single(field => field.Name == "product").Directives,
-            providesDirective =>
-            {
-                var directiveNode = providesDirective.ToSyntaxNode();
-                Assert.Equal(FederationTypeNames.RequiresDirective_Name, providesDirective.Type.Name);
-                Assert.Equal("fields", directiveNode.Arguments[0].Name.ToString());
-                Assert.Equal("\"id\"", directiveNode.Arguments[0].Value.ToString());
-            }
-        );
+        var requiresDirective = Assert.Single(testType.Fields.Single(field => field.Name == "product").Directives);
+        var directiveNode = requiresDirective.ToSyntaxNode();
+        Assert.Equal(FederationTypeNames.RequiresDirective_Name, requiresDirective.Type.Name);
+        Assert.Equal("fields", directiveNode.Arguments[0].Name.ToString());
+        Assert.Equal("\"id\"", directiveNode.Arguments[0].Value.ToString());
         schema.MatchSnapshot();
     }
 

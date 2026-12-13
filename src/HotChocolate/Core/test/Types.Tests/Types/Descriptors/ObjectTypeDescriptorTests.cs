@@ -161,9 +161,8 @@ public class ObjectTypeDescriptorTests : DescriptorTestBase
         desc.BindFields(BindingBehavior.Explicit);
 
         // assert
-        Assert.Collection(
-            descriptor.CreateConfiguration().Fields.Select(t => t.Name),
-            t => Assert.Equal("a", t));
+        var fieldName = Assert.Single(descriptor.CreateConfiguration().Fields.Select(t => t.Name));
+        Assert.Equal("a", fieldName);
     }
 
     [Fact]
