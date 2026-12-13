@@ -114,12 +114,12 @@ public sealed class RabbitMQConsumerManager : IAsyncDisposable
 
         try
         {
-            await consumer.Startup.WaitAsync(cancellationToken);
+            await consumer.Startup.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
         catch
         {
             // The registration was cancelled, or the first attempt failed in a way that repeats.
-            await consumer.DisposeAsync();
+            await consumer.DisposeAsync().ConfigureAwait(false);
             throw;
         }
 
@@ -147,12 +147,13 @@ public sealed class RabbitMQConsumerManager : IAsyncDisposable
         IChannel? channel = null;
         try
         {
-            channel = await opening.WaitOrAbandonAsync(deadlineToken);
+            channel = await opening.WaitOrAbandonAsync(deadlineToken).ConfigureAwait(false);
             try
             {
                 await channel
                     .QueueDeleteAsync(queueName, cancellationToken: deadlineToken)
-                    .WaitOrAbandonAsync(deadlineToken);
+                    .WaitOrAbandonAsync(deadlineToken)
+                    .ConfigureAwait(false);
             }
             finally
             {
@@ -204,15 +205,15 @@ public sealed class RabbitMQConsumerManager : IAsyncDisposable
         _isDisposed = true;
 
         // The consumers stop side by side, so a broker that does not answer delays the disposal only once.
-        await Task.WhenAll(_consumers.Select(StopConsumerAsync));
-        await _connection.DisposeAsync();
+        await Task.WhenAll(_consumers.Select(StopConsumerAsync)).ConfigureAwait(false);
+        await _connection.DisposeAsync().ConfigureAwait(false);
     }
 
     private async Task StopConsumerAsync(RabbitMQConsumer consumer)
     {
         try
         {
-            await consumer.DisposeAsync();
+            await consumer.DisposeAsync().ConfigureAwait(false);
         }
         catch (Exception ex)
         {

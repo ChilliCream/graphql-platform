@@ -658,7 +658,8 @@ public sealed class TuiShellTabsTests
         shell.Handle(new TuiEvent.KeyEvent(KeyInfo('s', ConsoleKey.S, ConsoleModifiers.Control)));
 
         // assert
-        Assert.Collection(mailMode.State.Threads, t => Assert.Equal("Status update", t.Subject));
+        var thread = Assert.Single(mailMode.State.Threads);
+        Assert.Equal("Status update", thread.Subject);
         Assert.Contains("Status update", RenderToText(shell));
     }
 
@@ -895,7 +896,8 @@ public sealed class TuiShellTabsTests
             shell.Handle(new TuiEvent.KeyEvent(KeyInfo('s', ConsoleKey.S, ConsoleModifiers.Control)));
 
             // assert
-            Assert.Collection(memoryMode.State.Rows, r => Assert.Equal("Deploy note.", r.Body));
+            var row = Assert.Single(memoryMode.State.Rows);
+            Assert.Equal("Deploy note.", row.Body);
             Assert.Contains("Memory (1) (filtered)", RenderToText(shell));
         }
         finally

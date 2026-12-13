@@ -9,10 +9,10 @@ namespace HotChocolate.Fusion.Satisfiability;
 /// </summary>
 internal sealed class SchemaSetInterner
 {
-    private readonly Dictionary<string, int> _indexes = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _indexes = [with(StringComparer.Ordinal)];
     private readonly string[] _names;
     private readonly List<ulong[]> _members = [[]];
-    private readonly Dictionary<ulong[], SchemaSetRef> _sets = new(MembersComparer.Instance);
+    private readonly Dictionary<ulong[], SchemaSetRef> _sets = [with(MembersComparer.Instance)];
     private readonly ulong[] _buffer;
     private readonly Stack<ulong[]> _bufferPool = new();
 

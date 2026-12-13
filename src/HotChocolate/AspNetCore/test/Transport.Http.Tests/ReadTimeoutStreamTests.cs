@@ -36,7 +36,7 @@ public class ReadTimeoutStreamTests
             () => stream.ReadAsync(buffer, cts.Token).AsTask());
 
         // assert
-        Assert.IsAssignableFrom<OperationCanceledException>(exception);
+        Assert.IsType<OperationCanceledException>(exception, exactMatch: false);
     }
 
     [Fact]

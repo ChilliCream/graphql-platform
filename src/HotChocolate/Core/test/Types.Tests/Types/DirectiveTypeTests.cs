@@ -20,9 +20,8 @@ public class DirectiveTypeTests : TypeTestBase
         // assert
         Assert.NotNull(directiveType.Middleware);
         Assert.Equal(typeof(CustomDirective), directiveType.RuntimeType);
-        Assert.Collection(
-            directiveType.Arguments,
-            t => Assert.Equal("argument", t.Name));
+        var argument = Assert.Single(directiveType.Arguments);
+        Assert.Equal("argument", argument.Name);
     }
 
     [Fact]
@@ -162,15 +161,11 @@ public class DirectiveTypeTests : TypeTestBase
 
         // assert
         var exception = Assert.Throws<SchemaException>(Action);
-        Assert.Collection(
-            exception.Errors,
-            t =>
-            {
-                Assert.Equal(
-                    "The specified directive `@foo` "
-                    + "is unique and cannot be added twice.",
-                    t.Message);
-            });
+        var error = Assert.Single(exception.Errors);
+        Assert.Equal(
+            "The specified directive `@foo` "
+            + "is unique and cannot be added twice.",
+            error.Message);
     }
 
     [Fact]
@@ -206,13 +201,9 @@ public class DirectiveTypeTests : TypeTestBase
                 .Where(t => t.Type.Middleware is not null)
                 .ToList();
 
-        Assert.Collection(
-            collection,
-            t =>
-            {
-                Assert.Equal("foo", t.Type.Name);
-                Assert.Equal("2", t.GetArgumentValue<string>("a"));
-            });
+        var directive = Assert.Single(collection);
+        Assert.Equal("foo", directive.Type.Name);
+        Assert.Equal("2", directive.GetArgumentValue<string>("a"));
     }
 
     [Fact]
@@ -706,12 +697,14 @@ public class DirectiveTypeTests : TypeTestBase
     public void Directive_ValidateArgs_InvalidArg()
     {
         // arrange
-        const string sourceText = @"
+        const string sourceText =
+            """
             type Query {
                 foo: String @a(d:1 e:true)
             }
 
-            directive @a(c:Int d:Int! e:Int) on FIELD_DEFINITION";
+            directive @a(c:Int d:Int! e:Int) on FIELD_DEFINITION
+            """;
 
         // act
         void Action() =>
@@ -722,21 +715,23 @@ public class DirectiveTypeTests : TypeTestBase
 
         // assert
         var errors = Assert.Throws<SchemaException>(Action).Errors;
-        Assert.Single(errors);
-        Assert.Equal(ErrorCodes.Schema.InvalidArgument, errors[0].Code);
-        errors[0].Message.MatchSnapshot();
+        var error = Assert.Single(errors);
+        Assert.Equal(ErrorCodes.Schema.InvalidArgument, error.Code);
+        error.Message.MatchSnapshot();
     }
 
     [Fact]
     public void Directive_ValidateArgs_ArgMissing()
     {
         // arrange
-        const string sourceText = @"
+        const string sourceText =
+            """
             type Query {
                 foo: String @a
             }
 
-            directive @a(c:Int d:Int! e:Int) on FIELD_DEFINITION";
+            directive @a(c:Int d:Int! e:Int) on FIELD_DEFINITION
+            """;
 
         // act
         void Action() =>
@@ -747,21 +742,23 @@ public class DirectiveTypeTests : TypeTestBase
 
         // assert
         var errors = Assert.Throws<SchemaException>(Action).Errors;
-        Assert.Single(errors);
-        Assert.Equal(ErrorCodes.Schema.InvalidArgument, errors[0].Code);
-        errors[0].Message.MatchSnapshot();
+        var error = Assert.Single(errors);
+        Assert.Equal(ErrorCodes.Schema.InvalidArgument, error.Code);
+        error.Message.MatchSnapshot();
     }
 
     [Fact]
     public void Directive_ValidateArgs_NonNullArgIsNull()
     {
         // arrange
-        const string sourceText = @"
+        const string sourceText =
+            """
             type Query {
                 foo: String @a(d: null)
             }
 
-            directive @a(c:Int d:Int! e:Int) on FIELD_DEFINITION";
+            directive @a(c:Int d:Int! e:Int) on FIELD_DEFINITION
+            """;
 
         // act
         void Action() =>
@@ -772,9 +769,9 @@ public class DirectiveTypeTests : TypeTestBase
 
         // assert
         var errors = Assert.Throws<SchemaException>(Action).Errors;
-        Assert.Single(errors);
-        Assert.Equal(ErrorCodes.Schema.InvalidArgument, errors[0].Code);
-        errors[0].Message.MatchSnapshot();
+        var error = Assert.Single(errors);
+        Assert.Equal(ErrorCodes.Schema.InvalidArgument, error.Code);
+        error.Message.MatchSnapshot();
     }
 
     [Fact]
@@ -799,9 +796,9 @@ public class DirectiveTypeTests : TypeTestBase
 
         // assert
         var errors = Assert.Throws<SchemaException>(Action).Errors;
-        Assert.Single(errors);
-        Assert.Equal(ErrorCodes.Schema.InvalidArgument, errors[0].Code);
-        errors[0].Message.MatchSnapshot();
+        var error = Assert.Single(errors);
+        Assert.Equal(ErrorCodes.Schema.InvalidArgument, error.Code);
+        error.Message.MatchSnapshot();
     }
 
     [Fact]

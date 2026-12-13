@@ -81,7 +81,7 @@ internal sealed class ScheduledMessageStoreResolver
             if (token.StartsWith(registration.TokenPrefix, StringComparison.Ordinal))
             {
                 var store = Resolve(registration);
-                if (await store.CancelAsync(token, cancellationToken))
+                if (await store.CancelAsync(token, cancellationToken).ConfigureAwait(false))
                 {
                     return true;
                 }

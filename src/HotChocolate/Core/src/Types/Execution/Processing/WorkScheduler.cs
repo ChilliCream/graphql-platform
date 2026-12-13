@@ -217,9 +217,17 @@ internal sealed partial class WorkScheduler
 
         public async ValueTask WaitForCompletionAsync(CancellationToken cancellationToken)
         {
-            await using var registration = cancellationToken.Register(_signal.Set);
-            await _signal;
-            cancellationToken.ThrowIfCancellationRequested();
+            var registration = cancellationToken.Register(_signal.Set);
+
+            try
+            {
+                await _signal;
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+            finally
+            {
+                await registration.DisposeAsync().ConfigureAwait(false);
+            }
         }
     }
 }

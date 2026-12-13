@@ -12,7 +12,8 @@ public class FromJsonDirectiveTests
     {
         await new ServiceCollection()
             .AddGraphQL()
-            .AddDocumentFromString(@"
+            .AddDocumentFromString(
+                """
                 type Query {
                     foo: Foo
                 }
@@ -20,7 +21,7 @@ public class FromJsonDirectiveTests
                 type Foo {
                     bar: String @fromJson
                 }
-                ")
+                """)
             .BindRuntimeType<Query>()
             .AddJsonSupport()
             .ExecuteRequestAsync(
@@ -133,6 +134,6 @@ public class FromJsonDirectiveTests
 
     public class Query
     {
-        public JsonElement GetFoo() => JsonDocument.Parse(@"{ ""bar"": ""abc"" }").RootElement;
+        public JsonElement GetFoo() => JsonDocument.Parse("""{ "bar": "abc" }""").RootElement;
     }
 }

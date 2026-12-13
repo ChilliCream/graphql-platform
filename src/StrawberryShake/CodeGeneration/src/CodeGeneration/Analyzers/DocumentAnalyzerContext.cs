@@ -10,9 +10,9 @@ namespace StrawberryShake.CodeGeneration.Analyzers;
 
 public class DocumentAnalyzerContext : IDocumentAnalyzerContext
 {
-    private readonly HashSet<string> _takenNames = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _takenNames = [with(StringComparer.Ordinal)];
     private readonly Dictionary<ISyntaxNode, HashSet<string>> _syntaxNodeNames = [];
-    private readonly Dictionary<string, ITypeModel> _typeModels = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ITypeModel> _typeModels = [with(StringComparer.Ordinal)];
     private readonly Dictionary<SelectionSetInfo, SelectionSetNode> _selectionSets = [];
     private readonly FieldCollector _fieldCollector;
 
@@ -173,7 +173,7 @@ public class DocumentAnalyzerContext : IDocumentAnalyzerContext
 
         if (!_syntaxNodeNames.TryGetValue(syntaxNode, out takenNames))
         {
-            takenNames = new HashSet<string>(StringComparer.Ordinal);
+            takenNames = [with(StringComparer.Ordinal)];
             _syntaxNodeNames.Add(syntaxNode, takenNames);
         }
 

@@ -21,7 +21,7 @@ internal sealed class ReceiveInstrumentationMiddleware(IMessagingDiagnosticEvent
 
         try
         {
-            await next(context);
+            await next(context).ConfigureAwait(false);
         }
         catch (Exception ex)
         {

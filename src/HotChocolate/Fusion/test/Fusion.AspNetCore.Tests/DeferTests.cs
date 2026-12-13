@@ -1000,9 +1000,9 @@ public class DeferTests : FusionTestBase
             .Select(line => JsonDocument.Parse(line))
             .ToList();
 
-        Assert.Single(payloads);
+        var payload = Assert.Single(payloads);
 
-        var initial = payloads[0].RootElement;
+        var initial = payload.RootElement;
         Assert.True(initial.TryGetProperty("data", out var data));
         Assert.Equal("User: VXNlcjox", data.GetProperty("user").GetProperty("name").GetString());
 

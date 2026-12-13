@@ -33,8 +33,12 @@ public sealed class PostgresMessageStore
         DateTimeOffset? scheduledTime,
         CancellationToken cancellationToken)
     {
-        await using var connection = await _connectionManager.OpenConnectionAsync(cancellationToken);
-        await using var command = connection.CreateCommand();
+        var connection = await _connectionManager
+            .OpenConnectionAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await using var connectionDisposal = connection.ConfigureAwait(false);
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
 
         command.CommandText = $"""
             WITH inserted_messages AS (
@@ -63,7 +67,7 @@ public sealed class PostgresMessageStore
                 Value = scheduledTime.HasValue ? scheduledTime.Value.UtcDateTime : DBNull.Value
             });
 
-        await command.ExecuteNonQueryAsync(cancellationToken);
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -76,8 +80,12 @@ public sealed class PostgresMessageStore
         DateTimeOffset? scheduledTime,
         CancellationToken cancellationToken)
     {
-        await using var connection = await _connectionManager.OpenConnectionAsync(cancellationToken);
-        await using var command = connection.CreateCommand();
+        var connection = await _connectionManager
+            .OpenConnectionAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await using var connectionDisposal = connection.ConfigureAwait(false);
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
 
         command.CommandText = $"""
             WITH queue_info AS (
@@ -107,7 +115,7 @@ public sealed class PostgresMessageStore
                 Value = scheduledTime.HasValue ? scheduledTime.Value.UtcDateTime : DBNull.Value
             });
 
-        await command.ExecuteNonQueryAsync(cancellationToken);
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -121,8 +129,12 @@ public sealed class PostgresMessageStore
         DateTimeOffset scheduledTime,
         CancellationToken cancellationToken)
     {
-        await using var connection = await _connectionManager.OpenConnectionAsync(cancellationToken);
-        await using var command = connection.CreateCommand();
+        var connection = await _connectionManager
+            .OpenConnectionAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await using var connectionDisposal = connection.ConfigureAwait(false);
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
 
         command.CommandText = $"""
             WITH inserted_messages AS (
@@ -147,8 +159,9 @@ public sealed class PostgresMessageStore
             new NpgsqlParameter("scheduled_time", NpgsqlDbType.TimestampTz) { Value = scheduledTime.UtcDateTime });
 
         var ids = new List<Guid>();
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        while (await reader.ReadAsync(cancellationToken))
+        var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        await using var readerDisposal = reader.ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
             ids.Add(reader.GetGuid(0));
         }
@@ -167,8 +180,12 @@ public sealed class PostgresMessageStore
         DateTimeOffset scheduledTime,
         CancellationToken cancellationToken)
     {
-        await using var connection = await _connectionManager.OpenConnectionAsync(cancellationToken);
-        await using var command = connection.CreateCommand();
+        var connection = await _connectionManager
+            .OpenConnectionAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await using var connectionDisposal = connection.ConfigureAwait(false);
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
 
         command.CommandText = $"""
             WITH queue_info AS (
@@ -193,7 +210,7 @@ public sealed class PostgresMessageStore
         command.Parameters.Add(
             new NpgsqlParameter("scheduled_time", NpgsqlDbType.TimestampTz) { Value = scheduledTime.UtcDateTime });
 
-        var result = await command.ExecuteScalarAsync(cancellationToken);
+        var result = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
         if (result is Guid id)
         {
             return id;
@@ -214,8 +231,12 @@ public sealed class PostgresMessageStore
             return false;
         }
 
-        await using var connection = await _connectionManager.OpenConnectionAsync(cancellationToken);
-        await using var command = connection.CreateCommand();
+        var connection = await _connectionManager
+            .OpenConnectionAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await using var connectionDisposal = connection.ConfigureAwait(false);
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
 
         command.CommandText = $"""
             DELETE FROM {_schemaOptions.MessageTable}
@@ -233,8 +254,9 @@ public sealed class PostgresMessageStore
             });
 
         var cancelled = false;
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        while (await reader.ReadAsync(cancellationToken))
+        var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        await using var readerDisposal = reader.ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
             cancelled = true;
         }
@@ -254,9 +276,16 @@ public sealed class PostgresMessageStore
         Guid consumerId,
         CancellationToken cancellationToken)
     {
-        await using var connection = await _connectionManager.OpenConnectionAsync(cancellationToken);
-        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
-        await using var command = connection.CreateCommand();
+        var connection = await _connectionManager
+            .OpenConnectionAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await using var connectionDisposal = connection.ConfigureAwait(false);
+        var transaction = await connection
+            .BeginTransactionAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await using var transactionDisposal = transaction.ConfigureAwait(false);
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
 
         command.CommandText = $"""
             WITH eligible_messages AS (
@@ -305,13 +334,18 @@ public sealed class PostgresMessageStore
         command.Parameters.Add(new NpgsqlParameter("count", NpgsqlDbType.Integer) { Value = count });
 
         var batch = new PostgresMessageBatch();
-        await using (var reader = await command.ExecuteReaderAsync(CommandBehavior.SequentialAccess, cancellationToken))
+        var reader = await command
+            .ExecuteReaderAsync(CommandBehavior.SequentialAccess, cancellationToken)
+            .ConfigureAwait(false);
+        await using (reader.ConfigureAwait(false))
         {
-            while (await reader.ReadAsync(cancellationToken))
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
                 var transportMessageId = reader.GetGuid(0);
-                var body = await ReadBytesAsync(batch, reader, 1, cancellationToken);
-                var headers = await ReadBytesAsync(batch, reader, 2, cancellationToken);
+                var body = await ReadBytesAsync(batch, reader, 1, cancellationToken)
+                    .ConfigureAwait(false);
+                var headers = await ReadBytesAsync(batch, reader, 2, cancellationToken)
+                    .ConfigureAwait(false);
                 var queueId = reader.GetInt64(3);
                 var sentTime = reader.GetDateTime(4);
                 var deliveryCount = reader.GetInt32(5);
@@ -332,7 +366,7 @@ public sealed class PostgresMessageStore
             }
         }
 
-        await transaction.CommitAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return batch;
     }
 
@@ -347,7 +381,9 @@ public sealed class PostgresMessageStore
             return ReadOnlyMemory<byte>.Empty;
         }
 
-        var bytes = await reader.GetFieldValueAsync<ReadOnlyMemory<byte>>(ordinal, cancellationToken);
+        var bytes = await reader
+            .GetFieldValueAsync<ReadOnlyMemory<byte>>(ordinal, cancellationToken)
+            .ConfigureAwait(false);
 
         if (bytes.Length == 0)
         {
@@ -364,13 +400,17 @@ public sealed class PostgresMessageStore
     /// </summary>
     public async Task DeleteMessageAsync(Guid transportMessageId, CancellationToken cancellationToken)
     {
-        await using var connection = await _connectionManager.OpenConnectionAsync(cancellationToken);
-        await using var command = connection.CreateCommand();
+        var connection = await _connectionManager
+            .OpenConnectionAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await using var connectionDisposal = connection.ConfigureAwait(false);
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
 
         command.CommandText = $"DELETE FROM {_schemaOptions.MessageTable} WHERE transport_message_id = @id";
         command.Parameters.Add(new NpgsqlParameter("id", NpgsqlDbType.Uuid) { Value = transportMessageId });
 
-        await command.ExecuteNonQueryAsync(cancellationToken);
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -384,11 +424,16 @@ public sealed class PostgresMessageStore
     {
         if (errorInfo is not null)
         {
-            await UpdateErrorReasonAsync(transportMessageId, errorInfo, cancellationToken);
+            await UpdateErrorReasonAsync(transportMessageId, errorInfo, cancellationToken)
+                .ConfigureAwait(false);
         }
 
-        await using var connection = await _connectionManager.OpenConnectionAsync(cancellationToken);
-        await using var command = connection.CreateCommand();
+        var connection = await _connectionManager
+            .OpenConnectionAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await using var connectionDisposal = connection.ConfigureAwait(false);
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
 
         command.CommandText = $"""
             WITH updated_message AS (
@@ -406,7 +451,7 @@ public sealed class PostgresMessageStore
             """;
 
         command.Parameters.Add(new NpgsqlParameter("id", NpgsqlDbType.Uuid) { Value = transportMessageId });
-        await command.ExecuteNonQueryAsync(cancellationToken);
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -425,8 +470,12 @@ public sealed class PostgresMessageStore
         Guid consumerId,
         CancellationToken cancellationToken)
     {
-        await using var connection = await _connectionManager.OpenConnectionAsync(cancellationToken);
-        await using var command = connection.CreateCommand();
+        var connection = await _connectionManager
+            .OpenConnectionAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await using var connectionDisposal = connection.ConfigureAwait(false);
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
 
         command.CommandText = $"""
             WITH released AS (
@@ -449,7 +498,7 @@ public sealed class PostgresMessageStore
         command.Parameters.Add(
             new NpgsqlParameter("ids", NpgsqlDbType.Array | NpgsqlDbType.Uuid) { Value = transportMessageIds });
         command.Parameters.Add(new NpgsqlParameter("consumer_id", NpgsqlDbType.Uuid) { Value = consumerId });
-        await command.ExecuteNonQueryAsync(cancellationToken);
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -461,8 +510,12 @@ public sealed class PostgresMessageStore
         ErrorInfo errorInfo,
         CancellationToken cancellationToken)
     {
-        await using var connection = await _connectionManager.OpenConnectionAsync(cancellationToken);
-        await using var command = connection.CreateCommand();
+        var connection = await _connectionManager
+            .OpenConnectionAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await using var connectionDisposal = connection.ConfigureAwait(false);
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
 
         command.CommandText = $"""
             UPDATE {_schemaOptions.MessageTable}
@@ -475,7 +528,7 @@ public sealed class PostgresMessageStore
         command.Parameters.Add(new NpgsqlParameter("id", NpgsqlDbType.Uuid) { Value = transportMessageId });
         command.Parameters.Add(new NpgsqlParameter("error_entry", NpgsqlDbType.Jsonb) { Value = errorEntry });
 
-        await command.ExecuteNonQueryAsync(cancellationToken);
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -484,8 +537,12 @@ public sealed class PostgresMessageStore
     /// </summary>
     public async Task<DateTimeOffset?> GetNextScheduledTimeAsync(string queueName, CancellationToken cancellationToken)
     {
-        await using var connection = await _connectionManager.OpenConnectionAsync(cancellationToken);
-        await using var command = connection.CreateCommand();
+        var connection = await _connectionManager
+            .OpenConnectionAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await using var connectionDisposal = connection.ConfigureAwait(false);
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
 
         command.CommandText = $"""
             SELECT min(
@@ -508,7 +565,7 @@ public sealed class PostgresMessageStore
 
         command.Parameters.Add(new NpgsqlParameter("queue_name", NpgsqlDbType.Text) { Value = queueName });
 
-        var result = await command.ExecuteScalarAsync(cancellationToken);
+        var result = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
 
         return result is DateTime dt ? new DateTimeOffset(dt, TimeSpan.Zero) : null;
     }

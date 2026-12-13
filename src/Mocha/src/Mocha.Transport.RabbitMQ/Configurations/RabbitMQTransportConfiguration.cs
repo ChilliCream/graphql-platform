@@ -127,7 +127,7 @@ public sealed class ConnectionFactoryRabbitMQConnectionProvider(IConnectionFacto
 
     /// <inheritdoc />
     public async ValueTask<IConnection> CreateAsync(CancellationToken cancellationToken)
-        => await factory.CreateConnectionAsync(cancellationToken);
+        => await factory.CreateConnectionAsync(cancellationToken).ConfigureAwait(false);
 
     /// <summary>
     /// Creates a new connection, named <paramref name="connectionName"/> unless the factory sets a name.
@@ -136,5 +136,7 @@ public sealed class ConnectionFactoryRabbitMQConnectionProvider(IConnectionFacto
     /// <param name="cancellationToken">A token to cancel the connection attempt.</param>
     /// <returns>A new open <see cref="IConnection"/>.</returns>
     public async ValueTask<IConnection> CreateAsync(string connectionName, CancellationToken cancellationToken)
-        => await factory.CreateConnectionAsync(factory.ClientProvidedName ?? connectionName, cancellationToken);
+        => await factory
+            .CreateConnectionAsync(factory.ClientProvidedName ?? connectionName, cancellationToken)
+            .ConfigureAwait(false);
 }
