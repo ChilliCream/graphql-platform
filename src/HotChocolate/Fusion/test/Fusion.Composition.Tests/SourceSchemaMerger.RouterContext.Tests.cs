@@ -15,14 +15,14 @@ public sealed class SourceSchemaMergerRouterContextTests
         {
             RouterContextSourceText =
                 """
-                extend input RouterContext {
+                input GatewayContext @routerContext {
                     tenant: String @fromEnvironmentVariable(name: "TENANT")
                     limit: Int = 10 @fromSettings(path: "$.limits.default")
                     settings: String @fromSettings(path: "$")
                     claims: ClaimsContext
                 }
 
-                input ClaimsContext @routerContext {
+                input ClaimsContext {
                     issuer: String @fromRouterContext(path: "$.http.request.headers.'x-issuer'")
                 }
                 """
@@ -34,7 +34,7 @@ public sealed class SourceSchemaMergerRouterContextTests
             """
             type Query { user: String }
 
-            extend input RouterContext {
+            input CrmContext @routerContext {
                 crmUrl: String @fromSettings(path: "$.transports.http.url")
             }
             """);
@@ -67,7 +67,7 @@ public sealed class SourceSchemaMergerRouterContextTests
             Merger = { AddFusionDefinitions = false },
             RouterContextSourceText =
                 """
-                extend input RouterContext {
+                input GatewayContext @routerContext {
                     tenant: String @fromEnvironmentVariable(name: "TENANT")
                 }
                 """
@@ -113,7 +113,7 @@ public sealed class SourceSchemaMergerRouterContextTests
         Assert.True(log.IsEmpty);
         Assert.True(result.IsSuccess);
         Assert.Equal(
-            ["HttpContext", "HttpHeaders", "HttpRequest", "RouterContext"],
+            ["HttpContext", "HttpHeaders", "HttpRequest", "fusion__RouterContext"],
             GetRouterContextTypeNames(result.Value));
         Assert.Equal(
             [
@@ -166,7 +166,7 @@ public sealed class SourceSchemaMergerRouterContextTests
         {
             RouterContextSourceText =
                 """
-                extend input RouterContext {
+                input GatewayContext @routerContext {
                     tenant: String @fromEnvironmentVariable(name: "TENANT")
                 }
                 """
@@ -210,8 +210,8 @@ public sealed class SourceSchemaMergerRouterContextTests
         => [.. schema.Types
             .Where(static t => t is MutableInputObjectTypeDefinition or MutableScalarTypeDefinition)
             .Select(static t => t.Name)
-            .Where(static n => n is "RouterContext" or "HttpContext" or "HttpRequest" or "HttpHeaders")
-            .Order()];
+            .Where(static n => n is "fusion__RouterContext" or "HttpContext" or "HttpRequest" or "HttpHeaders")
+            .Order(StringComparer.Ordinal)];
 
     private static string[] GetRouterContextDirectiveNames(MutableSchemaDefinition schema)
         => [.. schema.DirectiveDefinitions
