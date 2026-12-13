@@ -699,8 +699,8 @@ public class Utf8GraphQLRequestParserTests
         var batch = Utf8GraphQLRequestParser.Parse(source);
 
         // assert
-        Assert.Single(batch);
-        Assert.NotNull(batch[0].Document);
+        var request = Assert.Single(batch);
+        Assert.NotNull(request.Document);
     }
 
     [Fact]

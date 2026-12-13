@@ -20,8 +20,8 @@ public class InterfaceTypeParserTests
         Assert.NotNull(def);
         Assert.Equal("a", def.Name.Value);
         Assert.Null(def.Description);
-        Assert.Single(def.Fields);
-        Assert.Equal("b", def.Fields[0].Name.Value);
+        var field = Assert.Single(def.Fields);
+        Assert.Equal("b", field.Name.Value);
         Assert.Empty(def.Directives);
         Assert.Empty(def.Interfaces);
         Assert.Equal(SyntaxKind.InterfaceTypeDefinition, def.Kind);
@@ -43,8 +43,8 @@ public class InterfaceTypeParserTests
         Assert.NotNull(def);
         Assert.Equal("a", def.Name.Value);
         Assert.Equal("test", def.Description?.Value);
-        Assert.Single(def.Fields);
-        Assert.Equal("b", def.Fields[0].Name.Value);
+        var field = Assert.Single(def.Fields);
+        Assert.Equal("b", field.Name.Value);
         Assert.Empty(def.Directives);
         Assert.Empty(def.Interfaces);
         Assert.Equal(SyntaxKind.InterfaceTypeDefinition, def.Kind);
@@ -66,12 +66,12 @@ public class InterfaceTypeParserTests
         Assert.NotNull(def);
         Assert.Equal("a", def.Name.Value);
         Assert.Null(def.Description);
-        Assert.Single(def.Fields);
-        Assert.Equal("b", def.Fields[0].Name.Value);
-        Assert.Single(def.Directives);
-        Assert.Equal("foo", def.Directives[0].Name.Value);
-        Assert.Equal("a", def.Directives[0].Arguments[0].Name.Value);
-        Assert.Equal("123", def.Directives[0].Arguments[0].Value.Value);
+        var field = Assert.Single(def.Fields);
+        Assert.Equal("b", field.Name.Value);
+        var directive = Assert.Single(def.Directives);
+        Assert.Equal("foo", directive.Name.Value);
+        Assert.Equal("a", directive.Arguments[0].Name.Value);
+        Assert.Equal("123", directive.Arguments[0].Value.Value);
         Assert.Empty(def.Interfaces);
         Assert.Equal(SyntaxKind.InterfaceTypeDefinition, def.Kind);
     }
@@ -92,8 +92,8 @@ public class InterfaceTypeParserTests
         Assert.NotNull(def);
         Assert.Equal("a", def.Name.Value);
         Assert.Null(def.Description);
-        Assert.Single(def.Fields);
-        Assert.Equal("b", def.Fields[0].Name.Value);
+        var field = Assert.Single(def.Fields);
+        Assert.Equal("b", field.Name.Value);
         Assert.Collection(def.Directives,
             d =>
             {
@@ -127,11 +127,11 @@ public class InterfaceTypeParserTests
         Assert.NotNull(def);
         Assert.Equal("a", def.Name.Value);
         Assert.Null(def.Description);
-        Assert.Single(def.Fields);
-        Assert.Equal("b", def.Fields[0].Name.Value);
+        var field = Assert.Single(def.Fields);
+        Assert.Equal("b", field.Name.Value);
         Assert.Empty(def.Directives);
-        Assert.Single(def.Interfaces);
-        Assert.Equal("e", def.Interfaces[0].Name.Value);
+        var implementedInterface = Assert.Single(def.Interfaces);
+        Assert.Equal("e", implementedInterface.Name.Value);
         Assert.Equal(SyntaxKind.InterfaceTypeDefinition, def.Kind);
     }
 
@@ -151,8 +151,8 @@ public class InterfaceTypeParserTests
         Assert.NotNull(def);
         Assert.Equal("a", def.Name.Value);
         Assert.Null(def.Description);
-        Assert.Single(def.Fields);
-        Assert.Equal("b", def.Fields[0].Name.Value);
+        var field = Assert.Single(def.Fields);
+        Assert.Equal("b", field.Name.Value);
         Assert.Empty(def.Directives);
         Assert.Collection(def.Interfaces,
             i => Assert.Equal("e", i.Name.Value),
@@ -178,8 +178,8 @@ public class InterfaceTypeParserTests
         Assert.NotNull(def);
         Assert.Equal("a", def.Name.Value);
         Assert.Null(def.Description);
-        Assert.Single(def.Fields);
-        Assert.Equal("b", def.Fields[0].Name.Value);
+        var field = Assert.Single(def.Fields);
+        Assert.Equal("b", field.Name.Value);
         Assert.Collection(def.Interfaces,
             i => Assert.Equal("e", i.Name.Value),
             i => Assert.Equal("f", i.Name.Value));

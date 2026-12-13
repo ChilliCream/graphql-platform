@@ -1402,8 +1402,8 @@ public class SchemaBuilderTests
         var testType = schema.Types.GetType<ConventionTestType>("ConventionTestType");
         var convention = testType.Context.GetConventionOrDefault<ITestConvention>(
             new TestConventionServiceDependency(dependencyOfConvention));
-        Assert.IsType<TestConventionServiceDependency>(convention);
-        Assert.Equal(dependencyOfConvention, ((TestConventionServiceDependency)convention).Dependency);
+        var conventionWithDependency = Assert.IsType<TestConventionServiceDependency>(convention);
+        Assert.Equal(dependencyOfConvention, conventionWithDependency.Dependency);
     }
 
     [Fact]

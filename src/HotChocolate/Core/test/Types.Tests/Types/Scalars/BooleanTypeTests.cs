@@ -28,8 +28,8 @@ public class BooleanTypeTests
         var result = type.CoerceInputLiteral(literal);
 
         // assert
-        Assert.IsType<bool>(result);
-        Assert.True((bool)result);
+        var booleanResult = Assert.IsType<bool>(result);
+        Assert.True(booleanResult);
     }
 
     [Fact]

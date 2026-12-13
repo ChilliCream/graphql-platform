@@ -239,8 +239,8 @@ public class RabbitMQUnifiedQueueTests
             .ToList();
 
         // assert: handler lands on exactly one endpoint with the declared queue name
-        Assert.Single(ordersEndpoints);
-        Assert.Equal("my-orders", ordersEndpoints[0].Queue.Name);
+        var ordersEndpoint = Assert.Single(ordersEndpoints);
+        Assert.Equal("my-orders", ordersEndpoint.Queue.Name);
     }
 
     [Fact]

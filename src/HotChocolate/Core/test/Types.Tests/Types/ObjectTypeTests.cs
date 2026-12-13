@@ -279,8 +279,8 @@ public class ObjectTypeTests : TypeTestBase
 
         // assert
         Assert.True(fooType.Fields.TryGetField("test", out var field));
-        Assert.IsType<ListType>(field.Type);
-        Assert.IsType<StringType>(((ListType)field.Type).ElementType);
+        var listType = Assert.IsType<ListType>(field.Type);
+        Assert.IsType<StringType>(listType.ElementType);
     }
 
     [Fact]
