@@ -42,6 +42,7 @@ public sealed class FusionComposeCommandTests(NitroCommandFixture fixture)
               -f, --source-schema-file <source-schema-file>                               One or more paths to a source schema file (.graphqls) or directory containing a source schema file
               --source-schema-url <source-schema-url>                                     A URL from which to download a source schema
               --source-schema-settings-file <source-schema-settings-file>                 A settings file paired by occurrence with '--source-schema-url'
+              --router-context-file <router-context-file>                                 The path to the gateway's router context SDL file
               -a, --archive <archive>                                                     The path to a Fusion archive file [env: NITRO_FUSION_CONFIG_FILE]
               -e, --env, --environment <environment>                                      The name of the environment used for value substitution in the schema-settings.json files
               --cache-control-merge-behavior <ignore|include|include-private>             Choose how @cacheControl directives are merged
@@ -69,6 +70,107 @@ public sealed class FusionComposeCommandTests(NitroCommandFixture fixture)
                 --archive ./gateway.far \
                 --env "dev"
             """);
+    }
+
+    [Fact]
+    public async Task Compose_Should_Succeed_When_ConnectorUsesBatchSettings()
+    {
+        // arrange
+        var archiveFileName = CreateTempFile();
+        SetupFile(
+            "connectors.graphqls",
+            """
+            schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
+                query: Query
+            }
+
+            type Query {
+                greeting: String @http(source: "crm", route: "/greeting", selection: "message")
+            }
+            """);
+        SetupFile(
+            "connectors-settings.json",
+            """
+            {
+              "name": "subgraph",
+              "crm": {
+                "transports": {
+                  "http": { "url": "https://crm.dev.example.com" }
+                }
+              }
+            }
+            """);
+
+        // act
+        var result = await ExecuteCommandAsync(
+            "fusion", "compose", "-f", "connectors.graphqls", "--archive", archiveFileName);
+
+        // assert
+        Assert.Equal(0, result.ExitCode);
+        using var archive = FusionArchive.Open(archiveFileName);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        Assert.Equal(["subgraph"], await archive.GetSourceSchemaNamesAsync(cancellationToken));
+        var expectedVersion = new Version(2, 1, 0);
+        using var config = await archive.TryGetGatewayConfigurationAsync(expectedVersion, cancellationToken);
+        Assert.NotNull(config);
+        Assert.Equal(expectedVersion, config.Version);
+        var transport = config.Settings.RootElement.GetProperty("sourceSchemas").GetProperty("crm")
+            .GetProperty("transports").GetProperty("http");
+        Assert.Equal("https://crm.dev.example.com", transport.GetProperty("url").GetString());
+    }
+
+    [Fact]
+    public async Task Compose_Should_PassRouterContextFile_When_OptionIsProvided()
+    {
+        // arrange
+        var archiveFileName = CreateTempFile();
+        var workDir = Path.Combine(s_resourcesDir, "valid-example-1");
+        const string sourceSchemaFile = "valid-example-1/source-schema-1.graphqls";
+        SetupSourceSchemaFromResources(sourceSchemaFile);
+        var contextFile = Path.Combine(workDir, "context.graphqls");
+        SetupDirectory(workDir, Path.Combine(s_resourcesDir, sourceSchemaFile), contextFile);
+        SetupFile(
+            contextFile,
+            """
+            input GatewayContext @routerContext {
+                tenant: String @fromEnvironmentVariable(name: "TENANT")
+            }
+            """);
+
+        // act
+        var result = await ExecuteCommandAsync(
+            "fusion", "compose",
+            "--working-directory", workDir,
+            "--router-context-file", "./context.graphqls",
+            "--archive", archiveFileName);
+
+        // assert
+        Assert.Equal(0, result.ExitCode);
+        using var archive = FusionArchive.Open(archiveFileName);
+        var schema = await GetFusionSchemaAsync(archive);
+        Assert.Contains("tenant: String @fusion__from_environment_variable(name: \"TENANT\")", schema);
+    }
+
+    [Fact]
+    public async Task Compose_Should_ReportMissingFile_When_RouterContextFileDoesNotExist()
+    {
+        // arrange
+        var archiveFileName = CreateTempFile();
+        var sourceSchemaPath = Path.Combine(s_resourcesDir, "valid-example-1/source-schema-1.graphqls");
+        SetupSourceSchemaFromResources("valid-example-1/source-schema-1.graphqls");
+        const string missingFile = "/missing-context.graphqls";
+
+        // act
+        var result = await ExecuteCommandAsync(
+            "fusion", "compose",
+            "-f", sourceSchemaPath,
+            "--router-context-file", missingFile,
+            "--archive", archiveFileName);
+
+        // assert
+        Assert.Equal(1, result.ExitCode);
+        Assert.Equal($"Router context file '{missingFile}' does not exist.", result.StdErr.Trim());
+        Assert.False(File.Exists(archiveFileName));
     }
 
     [Fact]
