@@ -281,7 +281,7 @@ operationPlan:
       hash: a9bed4816d7c18fb9e538ec247e35dca
       shortHash: a9bed481
   searchSpace: 3
-  expandedNodes: 10
+  expandedNodes: 16
   nodes:
     - id: 1
       type: Operation

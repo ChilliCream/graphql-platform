@@ -246,9 +246,6 @@ public sealed class StateDeduplicationTests(ITestOutputHelper output) : FusionTe
     private static OperationPlannerOptions CreateOptions(bool deduplicate)
         => new()
         {
-            UseDependencyDepth = true,
-            UseExactPruneBound = true,
-            ReduceLookupOrder = true,
             DeduplicateStates = deduplicate,
             MaxExpandedNodes = 2_000_000
         };

@@ -67,7 +67,7 @@ public sealed class LookupOrderReductionTests(ITestOutputHelper output) : Fusion
             ("With alternate key", PlannerShapes.WithAlternateKey),
             ("With shared field", PlannerShapes.WithSharedField)
         ];
-        var options = CreateOptions(reduceOrder: true);
+        var options = new OperationPlannerOptions();
         var limit = 2 * count + 2;
 
         // act
@@ -171,8 +171,6 @@ public sealed class LookupOrderReductionTests(ITestOutputHelper output) : Fusion
     private static OperationPlannerOptions CreateOptions(bool reduceOrder)
         => new()
         {
-            UseDependencyDepth = true,
-            UseExactPruneBound = true,
             ReduceLookupOrder = reduceOrder,
             MaxExpandedNodes = 2_000_000
         };

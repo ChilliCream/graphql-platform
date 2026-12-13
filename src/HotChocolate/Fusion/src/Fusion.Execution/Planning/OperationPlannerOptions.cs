@@ -9,16 +9,6 @@ public sealed class OperationPlannerOptions
 {
     private bool _isReadOnly;
 
-    internal bool UseDependencyDepth
-    {
-        get;
-        set
-        {
-            ExpectMutableOptions();
-            field = value;
-        }
-    }
-
     internal bool ReduceLookupOrder
     {
         get;
@@ -27,17 +17,7 @@ public sealed class OperationPlannerOptions
             ExpectMutableOptions();
             field = value;
         }
-    }
-
-    internal bool UseExactPruneBound
-    {
-        get;
-        set
-        {
-            ExpectMutableOptions();
-            field = value;
-        }
-    }
+    } = true;
 
     internal bool DeduplicateStates
     {
@@ -47,17 +27,7 @@ public sealed class OperationPlannerOptions
             ExpectMutableOptions();
             field = value;
         }
-    }
-
-    internal bool CostKeptSteps
-    {
-        get;
-        set
-        {
-            ExpectMutableOptions();
-            field = value;
-        }
-    }
+    } = true;
 
     internal bool DisableKeptStepCoverBound
     {

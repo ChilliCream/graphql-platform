@@ -94,7 +94,7 @@ operationPlan:
       hash: 628c0b99e91e4161c994c1c554c8ddbf
       shortHash: 628c0b99
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

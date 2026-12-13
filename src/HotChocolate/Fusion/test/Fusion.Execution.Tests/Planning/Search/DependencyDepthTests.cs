@@ -13,24 +13,20 @@ namespace HotChocolate.Fusion.Planning.Search;
 
 public sealed class DependencyDepthTests : FusionTestBase
 {
-    [Theory]
-    [InlineData(true, 37.5)]
-    [InlineData(false, 82.5)]
-    public void Plan_Should_CostThirtySevenPointFive_When_FourSchemasAddOneFieldEach(
-        bool useDependencyDepth,
-        double expectedCost)
+    [Fact]
+    public void Plan_Should_CostThirtySevenPointFive_When_FourSchemasAddOneFieldEach()
     {
         // arrange
         var shape = PlannerShapes.Independent(4);
-        var options = new OperationPlannerOptions { UseDependencyDepth = useDependencyDepth };
+        var options = new OperationPlannerOptions();
 
         // act
         var (_, cost) = PlanWithCost(shape, options);
 
         // assert
-        Assert.Equal(expectedCost, cost.PathCost);
+        Assert.Equal(37.5, cost.PathCost);
         cost.StepDepths.Values.Order().Select(depth => depth.ToString(CultureInfo.InvariantCulture))
-            .MatchInlineSnapshots(useDependencyDepth ? ["1", "2", "2", "2", "2"] : ["1", "2", "3", "4", "5"]);
+            .MatchInlineSnapshots(["1", "2", "2", "2", "2"]);
     }
 
     [Theory]
@@ -44,7 +40,6 @@ public sealed class DependencyDepthTests : FusionTestBase
         var shape = PlannerShapes.WithAlternateKey(4);
         var options = new OperationPlannerOptions
         {
-            UseDependencyDepth = true,
             FanoutPenaltyThreshold = fanoutThreshold
         };
 
@@ -84,7 +79,7 @@ public sealed class DependencyDepthTests : FusionTestBase
             type Query { productById(id: ID!): Product @lookup @internal }
             type Product @key(fields: "id") { id: ID! @external name: String }
             """);
-        var options = new OperationPlannerOptions { UseDependencyDepth = true };
+        var options = new OperationPlannerOptions();
 
         // act
         var (plan, cost) = PlanWithCost(schema, """{ node(id: "p1") { ... on Product { price name } } }""", options);
@@ -123,6 +118,12 @@ public sealed class DependencyDepthTests : FusionTestBase
         var user = schema.Types.GetType<FusionObjectTypeDefinition>("User");
         var userSelection = ((FieldNode)operation.SelectionSet.Selections[0]).SelectionSet!;
         var selectionSetId = index.GetId(userSelection);
+        var provider = ParseOperation(providerOperation);
+        var providerUserSelection = ((FieldNode)provider.SelectionSet.Selections[0]).SelectionSet!;
+        var indexBuilder = index.ToBuilder();
+        indexBuilder.Register(operation.SelectionSet, provider.SelectionSet);
+        indexBuilder.Register(userSelection, providerUserSelection);
+        index = indexBuilder.Build();
         var path = SelectionPath.Root.AppendField("user");
         var workItem = new FieldRequirementWorkItem(
             new FieldSelection(selectionSetId, (FieldNode)userSelection.Selections[0], user.Fields["total"], path),
@@ -137,7 +138,7 @@ public sealed class DependencyDepthTests : FusionTestBase
             InternalOperationDefinition = operation,
             ShortHash = "hash",
             SchemaName = "b",
-            Options = new OperationPlannerOptions { UseDependencyDepth = true },
+            Options = new OperationPlannerOptions(),
             SelectionSetIndex = index,
             Backlog = Backlog.Empty.Push(workItem),
             Steps =
@@ -145,7 +146,7 @@ public sealed class DependencyDepthTests : FusionTestBase
                 new OperationPlanStep
                 {
                     Id = 1,
-                    Definition = ParseOperation(providerOperation),
+                    Definition = provider,
                     Type = schema.QueryType,
                     RootSelectionSetId = index.GetId(operation.SelectionSet),
                     SelectionSets = [selectionSetId],

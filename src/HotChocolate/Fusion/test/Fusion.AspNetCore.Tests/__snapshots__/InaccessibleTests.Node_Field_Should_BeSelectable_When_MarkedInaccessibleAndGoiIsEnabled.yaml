@@ -95,7 +95,7 @@ operationPlan:
       hash: deb478b6850400c66a260dc42341d399
       shortHash: deb478b6
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Node

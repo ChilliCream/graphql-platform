@@ -101,7 +101,7 @@ operationPlan:
       hash: dcf2affdd717b34522665fb9ecd548f8
       shortHash: dcf2affd
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

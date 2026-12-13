@@ -275,12 +275,6 @@ public sealed class KeptStepCostTests(ITestOutputHelper output) : FusionTestBase
     internal static OperationPlannerOptions CreateOptions()
         => new()
         {
-            UseExactPruneBound = true,
-            UseDependencyDepth = true,
-            ReduceLookupOrder = true,
-            DeduplicateStates = true,
-            CostKeptSteps = true,
-
             MaxExpandedNodes = 2_000_000
         };
 }

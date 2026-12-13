@@ -259,8 +259,8 @@ operationPlan:
       id: 78a85fbcfea4c59cd72a9f76ac533b1b
       hash: ebccb1982ad41bbb4a98b4dc2b90a971
       shortHash: ebccb198
-  searchSpace: 1
-  expandedNodes: 2
+  searchSpace: 2
+  expandedNodes: 10
   nodes:
     - id: 2
       type: Operation

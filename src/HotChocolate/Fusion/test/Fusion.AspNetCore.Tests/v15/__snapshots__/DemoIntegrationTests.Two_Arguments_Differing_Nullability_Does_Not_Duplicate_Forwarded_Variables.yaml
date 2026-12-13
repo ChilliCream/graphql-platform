@@ -72,7 +72,7 @@ operationPlan:
       hash: 2ead4419dfb56bb66a60503178451950
       shortHash: 2ead4419
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

@@ -307,31 +307,6 @@ internal static class PlannerCostEstimator
         }
     }
 
-    public static double EstimatePruneCost(PlanNode node)
-    {
-        if (node.Backlog.IsEmpty)
-        {
-            return node.PathCost;
-        }
-
-        var options = node.Options;
-        if (options.DepthWeight < 0 || options.OperationWeight < 0 || options.ExcessFanoutWeight < 0)
-        {
-            return double.NegativeInfinity;
-        }
-
-        var pendingOperations = node.Backlog.Cost.MinimumOperationCount;
-        // A lookup can become a root fetch, so only the first level is guaranteed.
-        var depth = pendingOperations > 0 ? Math.Max(node.MaxDepth, 1) : node.MaxDepth;
-        // Existing operations can move to deeper levels and relieve excess fan-out.
-        var excessFanout = options.UseDependencyDepth ? 0 : node.ExcessFanout;
-
-        // Use the same arithmetic as PathCost to preserve equal-cost ties.
-        return (depth * options.DepthWeight)
-            + ((node.OperationStepCount + pendingOperations) * options.OperationWeight)
-            + (excessFanout * options.ExcessFanoutWeight);
-    }
-
     private static double EstimateMinimumCost(WorkItem workItem)
     {
         return workItem switch

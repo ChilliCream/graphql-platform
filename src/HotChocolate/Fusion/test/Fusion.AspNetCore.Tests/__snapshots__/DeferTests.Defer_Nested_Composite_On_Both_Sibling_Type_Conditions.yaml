@@ -293,7 +293,7 @@ operationPlan:
       hash: 3a95016805ae34699575f2b6b920f9a9
       shortHash: 3a950168
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Node

@@ -164,6 +164,7 @@ sourceSchemas:
                 __typename
                 ... on Chat {
                   __typename
+                  chatId
                   id
                 }
               }
@@ -175,6 +176,7 @@ sourceSchemas:
                 "data": {
                   "chat": {
                     "__typename": "Chat",
+                    "chatId": "Q2hhdDox",
                     "id": "Q2hhdDox"
                   }
                 }
@@ -182,26 +184,22 @@ sourceSchemas:
       - request:
           accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
           document: |
-            query Op_11d4fa47_4($__fusion_1_requirement: String, $__fusion_2_id: ID!) {
-              node(id: $__fusion_2_id) {
-                __typename
-                ... on Chat {
-                  displayName(requirement: $__fusion_1_requirement)
-                }
+            query Op_11d4fa47_4($__fusion_1_requirement: String, $__fusion_2_chatId: ID!) {
+              chatById(chatId: $__fusion_2_chatId) {
+                displayName(requirement: $__fusion_1_requirement)
               }
             }
           variables: |
             {
               "__fusion_1_requirement": "Chat: Q2hhdDox",
-              "__fusion_2_id": "Q2hhdDox"
+              "__fusion_2_chatId": "Q2hhdDox"
             }
         response:
           results:
             - |
               {
                 "data": {
-                  "node": {
-                    "__typename": "Chat",
+                  "chatById": {
                     "displayName": "Chat: Q2hhdDox"
                   }
                 }
@@ -233,7 +231,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: 973ef6db85d86a29c8dd4542f7f6d36e9f25c63d215febe19813cddd0da267c0
+  id: 9b72fe74784d811f5b5aff1ffc8426b326f9733ff1f02163536b3f975090a89f
   operation:
     - document: |
         {
@@ -259,8 +257,9 @@ operationPlan:
             }
             ... on Chat {
               displayName
-              id @fusion__requirement
+              chatId @fusion__requirement
               chatRequirement @fusion__requirement
+              id @fusion__requirement
             }
           }
         }
@@ -268,8 +267,8 @@ operationPlan:
       id: 0712fe9e4cafd2decacfd095e0a4badc
       hash: 11d4fa47c1705f6523368265833327e1
       shortHash: 11d4fa47
-  searchSpace: 6
-  expandedNodes: 24
+  searchSpace: 7
+  expandedNodes: 111
   nodes:
     - id: 1
       type: Node
@@ -309,16 +308,17 @@ operationPlan:
               __typename
               ... on Chat {
                 __typename
+                chatId
                 id
               }
             }
           }
-        hash: 376b59bd5a9904156ccad4a8820cd05f9549e60934e31bb9e515075528c06f10
-        shortHash: 376b59bd
-        xxHash: 15089923405637302065
+        hash: 4fb85c3f2b1412235d5849fd1eae1fd2b869f68b53306acfffe5c2b9c3950579
+        shortHash: 4fb85c3f
+        xxHash: 9826924194888832668
       lookupTypeName: Chat
       resultSelectionSet: >-
-        { chat { __typename ... on Chat { __typename id } } }
+        { chat { __typename ... on Chat { __typename chatId id } } }
       dependencies:
         - id: 1
     - id: 4
@@ -328,21 +328,18 @@ operationPlan:
         name: Op_11d4fa47_4
         kind: Query
         document: |
-          query Op_11d4fa47_4($__fusion_1_requirement: String, $__fusion_2_id: ID!) {
-            node(id: $__fusion_2_id) {
-              __typename
-              ... on Chat {
-                displayName(requirement: $__fusion_1_requirement)
-              }
+          query Op_11d4fa47_4($__fusion_1_requirement: String, $__fusion_2_chatId: ID!) {
+            chatById(chatId: $__fusion_2_chatId) {
+              displayName(requirement: $__fusion_1_requirement)
             }
           }
-        hash: 11cbcadc5df0c1004c62346d01b306992791bf6d7eefcf05622685daa79aba73
-        shortHash: 11cbcadc
-        xxHash: 1381734715639412853
+        hash: fe5d372d3e5789a53dc0c4f6a03c7b4d6f8b03400dfa5cc7088ed0765194fc8d
+        shortHash: fe5d372d
+        xxHash: 10624729430222937439
       lookupTypeName: Chat
       resultSelectionSet: >-
         { displayName }
-      source: $.node<Chat>
+      source: $.chatById
       target: $.chat<Chat>
       requirements:
         - name: __fusion_1_requirement
@@ -350,11 +347,11 @@ operationPlan:
           path: $.chat<Chat>
           selectionMap: >-
             chatRequirement
-        - name: __fusion_2_id
+        - name: __fusion_2_chatId
           type: ID!
           path: $.chat<Chat>
           selectionMap: >-
-            id
+            chatId
       dependencies:
         - id: 3
         - id: 5
@@ -421,20 +418,17 @@ operationPlan:
         kind: Query
         document: |
           query Op_11d4fa47_7($__fusion_4_requirement: String, $__fusion_5_id: ID!) {
-            node(id: $__fusion_5_id) {
-              __typename
-              ... on Account {
-                displayName(requirement: $__fusion_4_requirement)
-              }
+            accountById(id: $__fusion_5_id) {
+              displayName(requirement: $__fusion_4_requirement)
             }
           }
-        hash: ed411507d5dbb3f94e96b837bbf34a7f46e5cedbbffc4ab6eed16b6239db662e
-        shortHash: ed411507
-        xxHash: 13341419489392983356
+        hash: 9d96d862f5708975f2452d244a442e74b3f62919b51c61d2300ce61757cf2b7d
+        shortHash: 9d96d862
+        xxHash: 16659945296595640101
       lookupTypeName: Account
       resultSelectionSet: >-
         { displayName }
-      source: $.node<Account>
+      source: $.accountById
       target: $.chat<Account>
       requirements:
         - name: __fusion_4_requirement

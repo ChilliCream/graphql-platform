@@ -456,7 +456,7 @@ operationPlan:
       hash: 5ec00c7b8afb06fc2d7d497960fd2bda
       shortHash: 5ec00c7b
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

@@ -141,7 +141,7 @@ operationPlan:
       hash: 6fe5ef6b2885d351015c1d64f6c1eda8
       shortHash: 6fe5ef6b
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Introspection

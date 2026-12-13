@@ -443,7 +443,7 @@ operationPlan:
       hash: 6e80578a140c2f3d066c653a63ef2977
       shortHash: 6e80578a
   searchSpace: 1
-  expandedNodes: 3
+  expandedNodes: 4
   nodes:
     - id: 1
       type: Operation

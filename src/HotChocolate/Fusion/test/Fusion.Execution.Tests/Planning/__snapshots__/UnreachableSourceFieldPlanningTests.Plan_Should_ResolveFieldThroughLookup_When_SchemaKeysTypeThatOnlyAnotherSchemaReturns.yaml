@@ -1,4 +1,4 @@
-id: 58546f3dae2e801c9521c35538485cbbcd881ec08f828ddbea7e990f4d1b9187
+id: 04422acd9bb9a6c22f85529baf3f88308ea4a7c9b938344e2a21f735ba5f000a
 operation:
   - document: |
       {
@@ -17,12 +17,12 @@ operation:
     id: "123456789101112"
     hash: "123456789101112"
     shortHash: "123456789101112"
-searchSpace: 3
-expandedNodes: 7
+searchSpace: 2
+expandedNodes: 9
 nodes:
   - id: 1
     type: Operation
-    schema: catalog
+    schema: inventory
     operation:
       name: Op_123456789101112_1
       kind: Query
@@ -30,50 +30,21 @@ nodes:
         query Op_123456789101112_1 {
           products {
             id
+            warehouse {
+              id
+            }
           }
         }
-      hash: f991ee77bf09e4eaf8786949bcc441cd46d16baa24b422a6c1d66a03854fa31c
-      shortHash: f991ee77
-      xxHash: 11674115490493392138
+      hash: 82b3f0cb46b677beda67f039e02949277ec37ed304d70ca5d395c2f06f159ec9
+      shortHash: 82b3f0cb
+      xxHash: 5889509683212631366
     resultSelectionSet: >-
       { products }
   - id: 2
     type: ApolloOperation
-    schema: inventory
-    operation:
-      name: Op_123456789101112_2
-      kind: Query
-      document: |
-        query($representations: [_Any!]!) {
-          _entities(representations: $representations) {
-            ... on Product {
-              warehouse {
-                id
-              }
-            }
-          }
-        }
-      hash: 29ed40801cdd3b3d72feda00a4b52785f9658e427511f719dfea4959e14e6e0f
-      shortHash: 29ed4080
-      xxHash: 15291862296599531222
-    entityType: Product
-    resultSelectionSet: >-
-      { warehouse }
-    source: $._entities
-    target: $.products
-    requirements:
-      - name: __fusion_1_id
-        type: ID!
-        path: $.products
-        selectionMap: >-
-          id
-    dependencies:
-      - id: 1
-  - id: 3
-    type: ApolloOperation
     schema: pricing
     operation:
-      name: Op_123456789101112_3
+      name: Op_123456789101112_2
       kind: Query
       document: |
         query($representations: [_Any!]!) {
@@ -92,18 +63,18 @@ nodes:
     source: $._entities
     target: $.products
     requirements:
-      - name: __fusion_2_id
+      - name: __fusion_1_id
         type: ID!
         path: $.products
         selectionMap: >-
           id
     dependencies:
       - id: 1
-  - id: 4
+  - id: 3
     type: ApolloOperation
     schema: catalog
     operation:
-      name: Op_123456789101112_4
+      name: Op_123456789101112_3
       kind: Query
       document: |
         query($representations: [_Any!]!) {
@@ -122,10 +93,10 @@ nodes:
     source: $._entities
     target: $.products.warehouse
     requirements:
-      - name: __fusion_3_id
+      - name: __fusion_2_id
         type: ID!
         path: $.products.warehouse
         selectionMap: >-
           id
     dependencies:
-      - id: 2
+      - id: 1

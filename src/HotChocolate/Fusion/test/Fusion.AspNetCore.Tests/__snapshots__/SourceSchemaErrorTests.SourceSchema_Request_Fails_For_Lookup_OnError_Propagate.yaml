@@ -110,7 +110,7 @@ operationPlan:
       hash: 12015865a78f4ab2330778c5486a4026
       shortHash: "12015865"
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

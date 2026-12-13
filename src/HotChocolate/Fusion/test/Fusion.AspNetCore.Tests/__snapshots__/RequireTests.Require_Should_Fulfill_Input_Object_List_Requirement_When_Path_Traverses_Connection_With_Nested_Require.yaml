@@ -372,8 +372,8 @@ operationPlan:
       id: f065fce1e85410eb7cd0f4931c619a46
       hash: 2797b581ad6bc7233178a022ae906edb
       shortHash: 2797b581
-  searchSpace: 8
-  expandedNodes: 24
+  searchSpace: 11
+  expandedNodes: 59
   nodes:
     - id: 2
       type: Operation

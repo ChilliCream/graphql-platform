@@ -234,7 +234,7 @@ operationPlan:
       hash: e4ba47060f0cff3f98297e023109ced1
       shortHash: e4ba4706
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 4
   nodes:
     - id: 1
       type: Operation

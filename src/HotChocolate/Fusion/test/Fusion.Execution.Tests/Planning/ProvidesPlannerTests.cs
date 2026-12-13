@@ -294,7 +294,7 @@ public class ProvidesPlannerTests : FusionTestBase
                 hash: "123456789101112"
                 shortHash: "123456789101112"
             searchSpace: 2
-            expandedNodes: 2
+            expandedNodes: 6
             nodes:
               - id: 1
                 type: Operation

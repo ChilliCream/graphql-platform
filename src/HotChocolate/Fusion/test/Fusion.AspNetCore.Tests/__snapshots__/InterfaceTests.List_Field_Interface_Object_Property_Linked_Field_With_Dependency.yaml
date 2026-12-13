@@ -199,7 +199,7 @@ operationPlan:
       hash: bdd3c6f6841e869736d745f400aeb43a
       shortHash: bdd3c6f6
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

@@ -186,7 +186,7 @@ operationPlan:
       hash: c628ba1a9252d796783f22c79670001a
       shortHash: c628ba1a
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

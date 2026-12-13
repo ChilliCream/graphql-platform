@@ -133,7 +133,7 @@ operationPlan:
       hash: 6945dbcec93ca0669a6b3c1ca731d5e7
       shortHash: 6945dbce
   searchSpace: 2
-  expandedNodes: 5
+  expandedNodes: 7
   nodes:
     - id: 1
       type: Node

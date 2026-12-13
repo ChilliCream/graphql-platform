@@ -229,7 +229,7 @@ operationPlan:
       hash: cfc0ea93cdd2b6bd90d52011d09b86a4
       shortHash: cfc0ea93
   searchSpace: 1
-  expandedNodes: 3
+  expandedNodes: 4
   nodes:
     - id: 1
       type: Operation

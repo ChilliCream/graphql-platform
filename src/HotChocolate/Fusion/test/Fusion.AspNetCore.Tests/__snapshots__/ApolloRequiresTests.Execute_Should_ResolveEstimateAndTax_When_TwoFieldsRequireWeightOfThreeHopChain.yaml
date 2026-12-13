@@ -606,7 +606,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: 65c87d5d30b363ed1add2cbfb5ac58b650efde8c248528c9bfbf317bd9eac715
+  id: eff39daa49ecb4963bee840fdc27623f3d7ccb8c95a463ff22801a9bfb0a0a12
   operation:
     - document: |
         {
@@ -624,8 +624,8 @@ operationPlan:
       id: ea32520877a75c44eb873871f33f2a3a
       hash: 76b1ca4d1fe9ae24baf67d5d0154a270
       shortHash: 76b1ca4d
-  searchSpace: 4
-  expandedNodes: 27
+  searchSpace: 5
+  expandedNodes: 63
   nodes:
     - id: 1
       type: Operation
@@ -647,45 +647,9 @@ operationPlan:
         { products }
     - id: 3
       type: ApolloOperation
-      schema: tax
-      operation:
-        name: Op_76b1ca4d_3
-        kind: Query
-        document: |
-          query($representations: [_Any!]!) {
-            _entities(representations: $representations) {
-              ... on Product {
-                tax
-              }
-            }
-          }
-        hash: 51448dcf87c15f79de69aa33d937b324b3d2c1655138e15d56cc1b495dfa0f51
-        shortHash: 51448dcf
-        xxHash: 6776010394665285456
-      entityType: Product
-      resultSelectionSet: >-
-        { tax }
-      source: $._entities
-      target: $.products
-      requirements:
-        - name: __fusion_2_weight
-          type: Int
-          path: $.products
-          selectionMap: >-
-            weight
-        - name: __fusion_3_id
-          type: ID!
-          path: $.products
-          selectionMap: >-
-            id
-      dependencies:
-        - id: 1
-        - id: 12
-    - id: 8
-      type: ApolloOperation
       schema: shipping
       operation:
-        name: Op_76b1ca4d_8
+        name: Op_76b1ca4d_3
         kind: Query
         document: |
           query($representations: [_Any!]!) {
@@ -704,21 +668,21 @@ operationPlan:
       source: $._entities
       target: $.products
       requirements:
-        - name: __fusion_10_weight
+        - name: __fusion_2_weight
           type: Int
           path: $.products
           selectionMap: >-
             weight
-        - name: __fusion_11_id
+        - name: __fusion_3_id
           type: ID!
           path: $.products
           selectionMap: >-
             id
       dependencies:
         - id: 1
-        - id: 12
+        - id: 11
     - id: 6
-      type: ApolloOperationBatch
+      type: ApolloOperation
       schema: geometry
       operation:
         name: Op_76b1ca4d_6
@@ -738,10 +702,7 @@ operationPlan:
       resultSelectionSet: >-
         { volume }
       source: $._entities
-      targets:
-        - $.products
-        - $.products
-      batchingGroupId: 11
+      target: $.products
       requirements:
         - name: __fusion_7_id
           type: ID!
@@ -755,6 +716,42 @@ operationPlan:
             dimensions
       dependencies:
         - id: 1
+    - id: 8
+      type: ApolloOperation
+      schema: tax
+      operation:
+        name: Op_76b1ca4d_8
+        kind: Query
+        document: |
+          query($representations: [_Any!]!) {
+            _entities(representations: $representations) {
+              ... on Product {
+                tax
+              }
+            }
+          }
+        hash: 51448dcf87c15f79de69aa33d937b324b3d2c1655138e15d56cc1b495dfa0f51
+        shortHash: 51448dcf
+        xxHash: 6776010394665285456
+      entityType: Product
+      resultSelectionSet: >-
+        { tax }
+      source: $._entities
+      target: $.products
+      requirements:
+        - name: __fusion_10_weight
+          type: Int
+          path: $.products
+          selectionMap: >-
+            weight
+        - name: __fusion_11_id
+          type: ID!
+          path: $.products
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+        - id: 11
     - id: 4
       type: ApolloOperationBatch
       schema: metrics
@@ -779,7 +776,7 @@ operationPlan:
       targets:
         - $.products
         - $.products
-      batchingGroupId: 12
+      batchingGroupId: 11
       requirements:
         - name: __fusion_13_volume
           type: Int

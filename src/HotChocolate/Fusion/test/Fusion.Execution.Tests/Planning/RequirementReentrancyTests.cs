@@ -1,10 +1,113 @@
+using System.Text;
+using System.Text.Json;
+using HotChocolate.Buffers;
+using HotChocolate.Execution;
+using HotChocolate.Execution.Errors;
+using HotChocolate.Fusion.Execution.Clients;
+using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Fusion.Execution.Nodes.Serialization;
+using HotChocolate.Fusion.Execution.Results;
+using HotChocolate.Fusion.Text.Json;
 using HotChocolate.Fusion.Types;
+using HotChocolate.Language;
 
 namespace HotChocolate.Fusion.Planning;
 
 public class RequirementReentrancyTests : FusionTestBase
 {
+    [Fact]
+    public void Execute_Should_ResolveCategory_When_ReenteringCatalogThroughRecommendations()
+    {
+        // arrange
+        var schema = CreateRecommendationSchema();
+        var plan = PlanOperation(schema, """
+            query getProducts { products { category recommendations { product { category } } } }
+            """);
+        var nodes = plan.AllNodes.OfType<OperationExecutionNode>().ToArray();
+        using var arena = new MemoryArena();
+        using var store = CreateResultStore(arena, schema, plan);
+
+        // act
+        MergeResult(store, arena, nodes[0], CompactPath.Root,
+            """{"data":{"products":[{"category":"BOOKS","id":"outer"}]}}""");
+        var recommendation = Assert.Single(store.CreateVariableValueSets(nodes[1].Target, [], nodes[1].Requirements));
+        MergeResult(store, arena, nodes[1], recommendation.Path,
+            """{"data":{"productById":{"recommendations":[{"product":{"__typename":"Product","id":"inner"}}]}}}""");
+        var catalog = Assert.Single(store.CreateVariableValueSets(nodes[2].Target, [], nodes[2].Requirements));
+        using var variables = JsonDocument.Parse(catalog.Values.AsSequence());
+        MergeResult(store, arena, nodes[2], catalog.Path,
+            """{"data":{"productById":{"category":"ELECTRONICS"}}}""");
+
+        // assert
+        Assert.Equal(2, nodes[1].Requirements.Length);
+        Assert.Equal("inner", variables.RootElement.GetProperty(nodes[2].Requirements[0].Key).GetString());
+        Assert.Equal("ELECTRONICS", store.Result.Data.GetProperty("products")[0]
+            .GetProperty("recommendations")[0].GetProperty("product").GetProperty("category").GetString());
+    }
+
+    [Fact]
+    public void Execute_Should_ResolveCustomer_When_ReenteringBookingsThroughRating()
+    {
+        // arrange
+        var schema = CreateSupplierRatingSchema();
+        var plan = PlanOperation(schema, """
+            query GetSupplier {
+              supplierBySlug(slug: "some-slug") {
+                ... on Supplier {
+                  rating { reviews(first: 20) { edges { node { booking { customer { firstName } } } } } }
+                }
+              }
+            }
+            """);
+        var nodes = plan.AllNodes.OfType<OperationExecutionNode>().ToArray();
+        using var arena = new MemoryArena();
+        using var store = CreateResultStore(arena, schema, plan);
+
+        // act
+        MergeResult(store, arena, nodes[0], CompactPath.Root,
+            """{"data":{"supplierBySlug":{"__typename":"Supplier","dbId":1,"_isEligibleForHighlyRecommended":true}}}""");
+        var rating = Assert.Single(store.CreateVariableValueSets(nodes[1].Target, [], nodes[1].Requirements));
+        MergeResult(store, arena, nodes[1], rating.Path, """
+            {"data":{"supplierByDbId":{"rating":{"reviews":{"edges":[{"node":{"booking":{"__typename":"Booking","dbId":42}}}]}}}}}
+            """);
+        var booking = Assert.Single(store.CreateVariableValueSets(nodes[2].Target, [], nodes[2].Requirements));
+        using var variables = JsonDocument.Parse(booking.Values.AsSequence());
+        MergeResult(store, arena, nodes[2], booking.Path,
+            """{"data":{"bookingByDbId":{"customer":{"firstName":"Ada"}}}}""");
+
+        // assert
+        Assert.Equal(2, nodes[1].Requirements.Length);
+        Assert.Equal(42, variables.RootElement.GetProperty(nodes[2].Requirements[0].Key).GetInt32());
+        Assert.Equal("Ada", store.Result.Data.GetProperty("supplierBySlug").GetProperty("rating")
+            .GetProperty("reviews").GetProperty("edges")[0].GetProperty("node").GetProperty("booking")
+            .GetProperty("customer").GetProperty("firstName").GetString());
+    }
+
+    private static FetchResultStore CreateResultStore(
+        MemoryArena arena,
+        FusionSchemaDefinition schema,
+        OperationPlan plan)
+    {
+        var store = new FetchResultStore();
+        store.Initialize(arena, schema, DefaultErrorHandler.Default, plan.Operation,
+            ErrorHandlingMode.Propagate, includeFlags: default, deferFlags: default, pathSegmentLocalPoolCapacity: 16);
+        return store;
+    }
+
+    private static void MergeResult(
+        FetchResultStore store,
+        MemoryArena arena,
+        OperationExecutionNode node,
+        CompactPath path,
+        string json)
+    {
+        var bytes = Encoding.UTF8.GetBytes(json);
+        var document = SourceResultDocument.Parse(arena, bytes, bytes.Length);
+        var added = store.AddPartialResult(
+            node.Source, new SourceSchemaResult(path, document), node.ResultSelectionSet, containsErrors: false);
+        Assert.True(added);
+    }
+
     [Fact]
     public void Plan_Should_Reenter_Catalog_When_InnerProductCategory_Crosses_RequireBoundary()
     {
@@ -36,7 +139,7 @@ public class RequirementReentrancyTests : FusionTestBase
         MatchInline(
             plan,
             """
-            id: 801e1a5952dbc3ded1d1ebffa965e7dae98a2207163f3780571706f687de7486
+            id: 604f63bc7c24760e027a04b805860929db18e9dde64f198f95d9d20968aa92d7
             operation:
               - document: |
                   query getProducts {
@@ -58,7 +161,7 @@ public class RequirementReentrancyTests : FusionTestBase
                 hash: "123456789101112"
                 shortHash: "123456789101112"
             searchSpace: 3
-            expandedNodes: 9
+            expandedNodes: 13
             nodes:
               - id: 1
                 type: Operation
@@ -78,18 +181,18 @@ public class RequirementReentrancyTests : FusionTestBase
                   xxHash: 268309587490145033
                 resultSelectionSet: >-
                   { products }
-              - id: 3
+              - id: 2
                 type: Operation
                 schema: RECOMMENDATION
                 operation:
-                  name: getProducts_123456789101112_3
+                  name: getProducts_123456789101112_2
                   kind: Query
                   document: |
-                    query getProducts_123456789101112_3(
+                    query getProducts_123456789101112_2(
+                      $__fusion_1_id: ID!
                       $__fusion_2_category: ProductCategory!
-                      $__fusion_3_id: ID!
                     ) {
-                      productById(id: $__fusion_3_id) {
+                      productById(id: $__fusion_1_id) {
                         recommendations(category: $__fusion_2_category) {
                           product {
                             id
@@ -97,55 +200,55 @@ public class RequirementReentrancyTests : FusionTestBase
                         }
                       }
                     }
-                  hash: 62ab5f2bd924ee611762bc87cb4e7d5bb7a82c9282f7905bf42988a6e4df9a87
-                  shortHash: 62ab5f2b
-                  xxHash: 18051846084359952735
+                  hash: 7a4b1c0b5e0f082a8fafcca7779fbb92ed66debd7fe146754f94437c118a01da
+                  shortHash: 7a4b1c0b
+                  xxHash: 3626431443235961226
                 lookupTypeName: Product
                 resultSelectionSet: >-
                   { recommendations }
                 source: $.productById
                 target: $.products
                 requirements:
+                  - name: __fusion_1_id
+                    type: ID!
+                    path: $.products
+                    selectionMap: >-
+                      id
                   - name: __fusion_2_category
                     type: ProductCategory!
                     path: $.products
                     selectionMap: >-
                       category
-                  - name: __fusion_3_id
-                    type: ID!
-                    path: $.products
-                    selectionMap: >-
-                      id
                 dependencies:
                   - id: 1
-              - id: 4
+              - id: 3
                 type: Operation
                 schema: CATALOG
                 operation:
-                  name: getProducts_123456789101112_4
+                  name: getProducts_123456789101112_3
                   kind: Query
                   document: |
-                    query getProducts_123456789101112_4($__fusion_4_id: ID!) {
-                      productById(id: $__fusion_4_id) {
+                    query getProducts_123456789101112_3($__fusion_3_id: ID!) {
+                      productById(id: $__fusion_3_id) {
                         category
                       }
                     }
-                  hash: c3ec317c58bcd489d4ee6de43815202ed15c85b21524d97a5ae8886801738962
-                  shortHash: c3ec317c
-                  xxHash: 3278968804357444885
+                  hash: 5acfa42f4d14d14363b32844b7ec13a24e483282c6e4e4b7183f8af990018d65
+                  shortHash: 5acfa42f
+                  xxHash: 8386566027887711454
                 lookupTypeName: Product
                 resultSelectionSet: >-
                   { category }
                 source: $.productById
                 target: $.products.recommendations.product
                 requirements:
-                  - name: __fusion_4_id
+                  - name: __fusion_3_id
                     type: ID!
                     path: $.products.recommendations.product
                     selectionMap: >-
                       id
                 dependencies:
-                  - id: 3
+                  - id: 2
             """);
     }
 
@@ -486,7 +589,7 @@ public class RequirementReentrancyTests : FusionTestBase
         MatchInline(
             plan,
             """
-            id: 121a97d180604bdae65b2f707caabda1f1080b8cb8f83abf41027cb9d320763e
+            id: 410286d010a01f381b08df75b9a0240412f8401319997f39b59da0f49c0a4a75
             operation:
               - document: |
                   query GetSupplier {
@@ -518,7 +621,7 @@ public class RequirementReentrancyTests : FusionTestBase
                 hash: "123456789101112"
                 shortHash: "123456789101112"
             searchSpace: 3
-            expandedNodes: 9
+            expandedNodes: 13
             nodes:
               - id: 1
                 type: Operation
@@ -541,18 +644,18 @@ public class RequirementReentrancyTests : FusionTestBase
                   xxHash: 2968827130586625208
                 resultSelectionSet: >-
                   { supplierBySlug }
-              - id: 3
+              - id: 2
                 type: Operation
                 schema: RATINGS
                 operation:
-                  name: GetSupplier_123456789101112_3
+                  name: GetSupplier_123456789101112_2
                   kind: Query
                   document: |
-                    query GetSupplier_123456789101112_3(
+                    query GetSupplier_123456789101112_2(
+                      $__fusion_1_dbId: Int!
                       $__fusion_2_isEligibleForHighlyRecommended: Boolean!
-                      $__fusion_3_dbId: Int!
                     ) {
-                      supplierByDbId(dbId: $__fusion_3_dbId) {
+                      supplierByDbId(dbId: $__fusion_1_dbId) {
                         rating(
                           isEligibleForHighlyRecommended: $__fusion_2_isEligibleForHighlyRecommended
                         ) {
@@ -568,57 +671,57 @@ public class RequirementReentrancyTests : FusionTestBase
                         }
                       }
                     }
-                  hash: 84cc4f4a377f7cc53e96b87eae6852c20acce611e74f96a390fca767593ebca6
-                  shortHash: 84cc4f4a
-                  xxHash: 9528180627630970477
+                  hash: becb73e52363fea69089e7f3de54cb06f31c5ebb0db8eeff867f00f00b9e76c3
+                  shortHash: becb73e5
+                  xxHash: 10284274609220685454
                 lookupTypeName: Supplier
                 resultSelectionSet: >-
                   { rating }
                 source: $.supplierByDbId
                 target: $.supplierBySlug<Supplier>
                 requirements:
+                  - name: __fusion_1_dbId
+                    type: Int!
+                    path: $.supplierBySlug<Supplier>
+                    selectionMap: >-
+                      dbId
                   - name: __fusion_2_isEligibleForHighlyRecommended
                     type: Boolean!
                     path: $.supplierBySlug<Supplier>
                     selectionMap: >-
                       _isEligibleForHighlyRecommended
-                  - name: __fusion_3_dbId
-                    type: Int!
-                    path: $.supplierBySlug<Supplier>
-                    selectionMap: >-
-                      dbId
                 dependencies:
                   - id: 1
-              - id: 4
+              - id: 3
                 type: Operation
                 schema: BOOKINGS
                 operation:
-                  name: GetSupplier_123456789101112_4
+                  name: GetSupplier_123456789101112_3
                   kind: Query
                   document: |
-                    query GetSupplier_123456789101112_4($__fusion_4_dbId: Int!) {
-                      bookingByDbId(dbId: $__fusion_4_dbId) {
+                    query GetSupplier_123456789101112_3($__fusion_3_dbId: Int!) {
+                      bookingByDbId(dbId: $__fusion_3_dbId) {
                         customer {
                           firstName
                         }
                       }
                     }
-                  hash: ffd8c2a9c35df97f4e4324cc6ea4ac55475467f85173000a9459925356a6bf18
-                  shortHash: ffd8c2a9
-                  xxHash: 17488616570353774644
+                  hash: 6c29e70c070602f63029592bdb6d1f154a9bc8c5add46e17faab77bd172ea2f8
+                  shortHash: 6c29e70c
+                  xxHash: 7495537339014907364
                 lookupTypeName: Booking
                 resultSelectionSet: >-
                   { customer }
                 source: $.bookingByDbId
                 target: $.supplierBySlug<Supplier>.rating.reviews.edges.node.booking
                 requirements:
-                  - name: __fusion_4_dbId
+                  - name: __fusion_3_dbId
                     type: Int!
                     path: $.supplierBySlug<Supplier>.rating.reviews.edges.node.booking
                     selectionMap: >-
                       dbId
                 dependencies:
-                  - id: 3
+                  - id: 2
             """);
     }
 

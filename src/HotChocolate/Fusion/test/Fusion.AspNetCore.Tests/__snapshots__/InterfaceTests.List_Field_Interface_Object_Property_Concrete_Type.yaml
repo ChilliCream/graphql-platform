@@ -132,7 +132,7 @@ operationPlan:
       hash: 877cb4f8633906ccccbeccaa1d5ee865
       shortHash: 877cb4f8
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

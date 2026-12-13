@@ -416,7 +416,7 @@ operationPlan:
       hash: 9148209ce4b3b5f41f22d04d64130c64
       shortHash: 9148209c
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 14
   nodes:
     - id: 1
       type: Operation

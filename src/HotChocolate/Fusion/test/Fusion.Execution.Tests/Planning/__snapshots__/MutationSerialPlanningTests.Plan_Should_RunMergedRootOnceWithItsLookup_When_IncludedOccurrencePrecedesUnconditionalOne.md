@@ -26,7 +26,7 @@ operation:
     hash: "123456789101112"
     shortHash: "123456789101112"
 searchSpace: 1
-expandedNodes: 1
+expandedNodes: 7
 nodes:
   - id: 1
     type: Operation

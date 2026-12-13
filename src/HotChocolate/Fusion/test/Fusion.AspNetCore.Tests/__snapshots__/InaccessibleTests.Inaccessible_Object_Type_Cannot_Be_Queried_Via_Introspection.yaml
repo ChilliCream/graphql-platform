@@ -65,7 +65,7 @@ operationPlan:
       hash: 6101643ec89e52afe2556ed4ba347de3
       shortHash: 6101643e
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Introspection

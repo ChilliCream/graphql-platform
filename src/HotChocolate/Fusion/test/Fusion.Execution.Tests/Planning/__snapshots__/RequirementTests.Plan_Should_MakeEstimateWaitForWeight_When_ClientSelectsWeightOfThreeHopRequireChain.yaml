@@ -1,4 +1,4 @@
-id: 0ac13b3660ae0b922cbe944e70c5d63249e9ccbf6566aedcbb7607f49fc0a57b
+id: 8da9270a474ef0e9fa936438c053311792d8387b82146aedfc4f218e0bf5531c
 operation:
   - document: |
       {
@@ -17,7 +17,7 @@ operation:
     hash: "123456789101112"
     shortHash: "123456789101112"
 searchSpace: 4
-expandedNodes: 30
+expandedNodes: 54
 nodes:
   - id: 1
     type: Operation
@@ -37,6 +37,39 @@ nodes:
       xxHash: 18046985045980450495
     resultSelectionSet: >-
       { products }
+  - id: 4
+    type: Operation
+    schema: g
+    operation:
+      name: Op_123456789101112_4
+      kind: Query
+      document: |
+        query Op_123456789101112_4($__fusion_4_id: ID!, $__fusion_5_dimensions: [Int!]) {
+          productById(id: $__fusion_4_id) {
+            volume(dimensions: $__fusion_5_dimensions)
+          }
+        }
+      hash: 354e899bf57b9fbffaa9077dcfdbc1efd5f7be9620299feb3d6ecbcaaa7ed5ea
+      shortHash: 354e899b
+      xxHash: 18069084085314733512
+    lookupTypeName: Product
+    resultSelectionSet: >-
+      { volume }
+    source: $.productById
+    target: $.products
+    requirements:
+      - name: __fusion_4_id
+        type: ID!
+        path: $.products
+        selectionMap: >-
+          id
+      - name: __fusion_5_dimensions
+        type: "[Int!]"
+        path: $.products
+        selectionMap: >-
+          dimensions
+    dependencies:
+      - id: 1
   - id: 6
     type: Operation
     schema: s
@@ -108,39 +141,3 @@ nodes:
     dependencies:
       - id: 1
       - id: 4
-  - id: 4
-    type: OperationBatch
-    schema: g
-    operation:
-      name: Op_123456789101112_4
-      kind: Query
-      document: |
-        query Op_123456789101112_4($__fusion_4_id: ID!, $__fusion_5_dimensions: [Int!]) {
-          productById(id: $__fusion_4_id) {
-            volume(dimensions: $__fusion_5_dimensions)
-          }
-        }
-      hash: 354e899bf57b9fbffaa9077dcfdbc1efd5f7be9620299feb3d6ecbcaaa7ed5ea
-      shortHash: 354e899b
-      xxHash: 18069084085314733512
-    lookupTypeName: Product
-    resultSelectionSet: >-
-      { volume }
-    source: $.productById
-    targets:
-      - $.products
-      - $.products
-    batchingGroupId: 10
-    requirements:
-      - name: __fusion_4_id
-        type: ID!
-        path: $.products
-        selectionMap: >-
-          id
-      - name: __fusion_5_dimensions
-        type: "[Int!]"
-        path: $.products
-        selectionMap: >-
-          dimensions
-    dependencies:
-      - id: 1

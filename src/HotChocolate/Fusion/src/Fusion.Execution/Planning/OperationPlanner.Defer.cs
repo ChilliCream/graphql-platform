@@ -83,10 +83,7 @@ public sealed partial class OperationPlanner
             routingStates.Add(new DeferRoutingState(descriptor, i));
         }
 
-        if (_options.CostKeptSteps)
-        {
-            routedCost = CostRoutedScopes(contextGraph, policyContext, cancellationToken);
-        }
+        routedCost = CostRoutedScopes(contextGraph, policyContext, cancellationToken);
 
         return routingStates.ToImmutable();
     }
@@ -296,7 +293,7 @@ public sealed partial class OperationPlanner
             // CreateQueryPlanBase also uses for a root-anchored `node` selection. Reuse
             // that same path here instead of seeding a Lookup work item for the `Node`
             // interface, which the ordinary lookup machinery cannot serve.
-            var backlog = CreateBacklog().Push(
+            var backlog = Backlog.Empty.Push(
                 new NodeFieldWorkItem(new NodeField { Field = nodeFieldNode, ParentFragments = null }));
 
             node = CreateIncrementalPlanNode(
@@ -367,7 +364,7 @@ public sealed partial class OperationPlanner
                     anchorType,
                     descriptor.Path);
 
-                var backlog = CreateBacklog().Push(new OperationWorkItem(OperationWorkItemKind.Lookup, anchorSet));
+                var backlog = Backlog.Empty.Push(new OperationWorkItem(OperationWorkItemKind.Lookup, anchorSet));
 
                 node = CreateIncrementalPlanNode(
                     deferredOperation,
@@ -384,9 +381,7 @@ public sealed partial class OperationPlanner
             possiblePlans.Enqueue(node);
         }
 
-        var enclosingCost = _options.CostKeptSteps
-            ? CostRoutedScopes(contextGraph, policyContext, cancellationToken).PathCost
-            : 0;
+        var enclosingCost = CostRoutedScopes(contextGraph, policyContext, cancellationToken).PathCost;
         Exception? routingError = null;
         var plan = Plan(
             operationId + "#defer_" + incrementalPlanId,
@@ -394,7 +389,7 @@ public sealed partial class OperationPlanner
             budget,
             allowEntityReuseSplitting: false,
             policyContext,
-            _options.CostKeptSteps ? ScoreCandidate : null,
+            ScoreCandidate,
             cancellationToken);
 
         if (!plan.HasValue)
@@ -717,8 +712,7 @@ public sealed partial class OperationPlanner
                         break;
                     }
 
-                    if (_options.CostKeptSteps
-                        && ReferenceEquals(walkScope, parentContext)
+                    if (ReferenceEquals(walkScope, parentContext)
                         && TryFindSelectedDeferRequirement(scopeState, sourceRequirement) is { } selectedProviderId)
                     {
                         lifted.Add(new LiftedDeferRequirement(requirement, downstreamStepId, selectedProviderId));
@@ -752,8 +746,7 @@ public sealed partial class OperationPlanner
 
                     if (newStepId is { } resolvedStepId)
                     {
-                        if (_options.CostKeptSteps
-                            && !hasParentContext
+                        if (!hasParentContext
                             && descriptor.Operation.Operation == OperationType.Query
                             && stepsAfterPromotion[^1] is OperationPlanStep
                             {
@@ -916,17 +909,14 @@ public sealed partial class OperationPlanner
             }
         }
 
-        if (_options.CostKeptSteps)
+        if (rootScopeState is not null)
         {
-            if (rootScopeState is not null)
-            {
-                ValidatePromotedLookupKeys(rootScopeState);
-            }
+            ValidatePromotedLookupKeys(rootScopeState);
+        }
 
-            foreach (var scopeState in enclosingScopeStates.Values)
-            {
-                ValidatePromotedLookupKeys(scopeState);
-            }
+        foreach (var scopeState in enclosingScopeStates.Values)
+        {
+            ValidatePromotedLookupKeys(scopeState);
         }
 
         // Publish scope updates before processing additional descriptors.
@@ -2471,9 +2461,8 @@ public sealed partial class OperationPlanner
         return true;
     }
 
-    private bool MatchesDeferResponsePath(FieldNode field, string responseName)
-        => (field.Alias?.Value ?? field.Name.Value) == responseName
-            || (!_options.CostKeptSteps && field.Name.Value == responseName);
+    private static bool MatchesDeferResponsePath(FieldNode field, string responseName)
+        => (field.Alias?.Value ?? field.Name.Value) == responseName;
 
     private SelectionSetNode LocateSelectionSetAtPath(
         SelectionSetNode root,

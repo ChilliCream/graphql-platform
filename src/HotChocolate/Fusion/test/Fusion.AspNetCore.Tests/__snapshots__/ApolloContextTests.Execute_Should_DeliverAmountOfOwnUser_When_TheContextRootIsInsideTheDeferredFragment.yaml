@@ -354,7 +354,7 @@ operationPlan:
       hash: 6ff15f9796b1769cf88129370385260d
       shortHash: 6ff15f97
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes: []
   deliveryGroups:
     - id: 0

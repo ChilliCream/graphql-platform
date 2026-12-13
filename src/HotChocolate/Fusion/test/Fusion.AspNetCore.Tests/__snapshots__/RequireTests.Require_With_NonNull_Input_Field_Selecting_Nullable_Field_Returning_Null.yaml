@@ -136,8 +136,8 @@ operationPlan:
       id: 9c13346b6197182b529e74ae640571de
       hash: 1146a07feeac63e70b9e07e888326c30
       shortHash: 1146a07f
-  searchSpace: 1
-  expandedNodes: 2
+  searchSpace: 2
+  expandedNodes: 6
   nodes:
     - id: 1
       type: Operation

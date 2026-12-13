@@ -360,8 +360,8 @@ public class ApolloRequiresPlanningTests : FusionTestBase
                 id: "123456789101112"
                 hash: "123456789101112"
                 shortHash: "123456789101112"
-            searchSpace: 4
-            expandedNodes: 10
+            searchSpace: 7
+            expandedNodes: 25
             nodes:
               - id: 1
                 type: Operation

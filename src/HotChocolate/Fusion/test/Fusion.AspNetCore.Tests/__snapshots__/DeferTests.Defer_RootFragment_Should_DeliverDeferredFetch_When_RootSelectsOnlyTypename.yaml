@@ -130,7 +130,7 @@ operationPlan:
       hash: 99590c0a02844cae9c6323ef92c980d6
       shortHash: 99590c0a
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Introspection

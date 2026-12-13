@@ -381,7 +381,7 @@ operationPlan:
       hash: c2132c65fc2db322560d0695a4e3a9f9
       shortHash: c2132c65
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 5
   nodes:
     - id: 1
       type: Operation

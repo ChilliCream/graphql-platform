@@ -290,7 +290,7 @@ operationPlan:
       hash: d73ca491cef54b7aabb04f4c71e3b9ca
       shortHash: d73ca491
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 4
   nodes:
     - id: 1
       type: Operation

@@ -379,7 +379,7 @@ operationPlan:
       hash: d01bd81be0874c647cb11a3d95317e4d
       shortHash: d01bd81b
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

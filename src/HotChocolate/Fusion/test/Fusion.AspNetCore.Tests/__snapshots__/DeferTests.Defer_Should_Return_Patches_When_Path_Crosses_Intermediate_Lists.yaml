@@ -343,7 +343,7 @@ operationPlan:
       hash: 63ddfa416fc211d1615a0850fed56b9e
       shortHash: 63ddfa41
   searchSpace: 1
-  expandedNodes: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation

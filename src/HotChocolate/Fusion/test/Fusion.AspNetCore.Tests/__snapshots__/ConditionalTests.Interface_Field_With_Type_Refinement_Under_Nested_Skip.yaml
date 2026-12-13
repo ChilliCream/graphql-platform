@@ -286,7 +286,7 @@ operationPlan:
       hash: 0731cc535062aece2d84c08e6667a388
       shortHash: 0731cc53
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 5
   nodes:
     - id: 1
       type: Operation

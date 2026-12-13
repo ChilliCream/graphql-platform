@@ -219,7 +219,7 @@ operationPlan:
       hash: 0c7e2fe43ef4aa03d946e0a0156fcf84
       shortHash: 0c7e2fe4
   searchSpace: 2
-  expandedNodes: 6
+  expandedNodes: 7
   nodes:
     - id: 1
       type: Operation

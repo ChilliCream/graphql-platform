@@ -254,8 +254,8 @@ operationPlan:
       id: f34f295470dfd2e8b40a895e2f4e51e9
       hash: a287508ad182b294e8e3f67464dd13dd
       shortHash: a287508a
-  searchSpace: 4
-  expandedNodes: 11
+  searchSpace: 6
+  expandedNodes: 34
   nodes:
     - id: 1
       type: Node

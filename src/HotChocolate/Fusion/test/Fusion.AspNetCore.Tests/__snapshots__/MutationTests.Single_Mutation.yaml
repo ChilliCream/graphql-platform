@@ -127,7 +127,7 @@ operationPlan:
       hash: 8adeedac0c987644c3244bc6ad459a3d
       shortHash: 8adeedac
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

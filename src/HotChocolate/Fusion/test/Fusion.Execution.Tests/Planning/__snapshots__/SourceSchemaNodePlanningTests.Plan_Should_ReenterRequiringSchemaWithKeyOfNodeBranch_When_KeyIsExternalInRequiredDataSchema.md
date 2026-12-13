@@ -21,8 +21,8 @@ operation:
     id: "123456789101112"
     hash: "123456789101112"
     shortHash: "123456789101112"
-searchSpace: 3
-expandedNodes: 10
+searchSpace: 4
+expandedNodes: 16
 nodes:
   - id: 1
     type: Node
@@ -170,8 +170,8 @@ operation:
     id: "123456789101112"
     hash: "123456789101112"
     shortHash: "123456789101112"
-searchSpace: 3
-expandedNodes: 10
+searchSpace: 4
+expandedNodes: 16
 nodes:
   - id: 1
     type: Node
@@ -319,8 +319,8 @@ operation:
     id: "123456789101112"
     hash: "123456789101112"
     shortHash: "123456789101112"
-searchSpace: 3
-expandedNodes: 10
+searchSpace: 4
+expandedNodes: 16
 nodes:
   - id: 1
     type: Node

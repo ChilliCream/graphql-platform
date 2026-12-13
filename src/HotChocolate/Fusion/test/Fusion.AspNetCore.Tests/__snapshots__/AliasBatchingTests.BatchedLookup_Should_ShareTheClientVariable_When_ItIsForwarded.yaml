@@ -170,7 +170,7 @@ operationPlan:
       hash: 2fede843d6d376a00b9017bc9910abd3
       shortHash: 2fede843
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

@@ -163,7 +163,7 @@ operationPlan:
       hash: 8e568844d197d7ba0b19ab92d5456732
       shortHash: "8e568844"
   searchSpace: 2
-  expandedNodes: 3
+  expandedNodes: 5
   nodes:
     - id: 1
       type: Operation

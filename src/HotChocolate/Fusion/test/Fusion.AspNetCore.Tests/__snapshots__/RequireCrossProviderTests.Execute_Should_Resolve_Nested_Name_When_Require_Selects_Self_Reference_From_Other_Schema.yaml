@@ -122,8 +122,8 @@ operationPlan:
       id: 0812d14ce12cd33f0859855a22897ec4
       hash: 289f866e7ab7e2ad3f7b275068888d95
       shortHash: 289f866e
-  searchSpace: 2
-  expandedNodes: 5
+  searchSpace: 3
+  expandedNodes: 13
   nodes:
     - id: 1
       type: Operation

@@ -112,7 +112,7 @@ operationPlan:
       hash: 3ac8a246f3b0b34b465030d7118687ec
       shortHash: 3ac8a246
   searchSpace: 1
-  expandedNodes: 2
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation
