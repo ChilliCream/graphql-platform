@@ -138,8 +138,8 @@ public class EnumTypeDescriptorTests : DescriptorTestBase
         Assert.Equal("Bar", Assert.IsType<DirectiveNode>(directive.Value).Name.Value);
         var argument = Assert.Single(Assert.IsType<DirectiveNode>(directive.Value).Arguments);
         Assert.Equal("a", argument.Name.Value);
-        Assert.IsType<StringValueNode>(argument.Value);
-        Assert.Equal("b", ((StringValueNode)argument.Value).Value);
+        var argumentValue = Assert.IsType<StringValueNode>(argument.Value);
+        Assert.Equal("b", argumentValue.Value);
     }
 
     private enum FooEnum
