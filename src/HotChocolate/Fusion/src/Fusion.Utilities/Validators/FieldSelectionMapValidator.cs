@@ -158,10 +158,15 @@ public sealed class FieldSelectionMapValidator(
         FieldSelectionMapValidatorContext context)
     {
         var enclosingReceiver = context.Receiver;
-        var usesDestinationElement = node.Name.Value is "first" or "last"
-            && context.Nodes.ElementAtOrDefault(1) is not (FunctionCallNode
+        var usesDestinationElement = node.Name.Value switch
+        {
+            "first" or "last" => context.Nodes.ElementAtOrDefault(1) is not (FunctionCallNode
                 or FunctionCallPathNode or FunctionCallObjectValueSelectionNode
-                or FunctionCallListValueSelectionNode or LambdaNode);
+                or FunctionCallListValueSelectionNode or LambdaNode),
+            "filter" => enclosingReceiver is { UsesDestinationElement: true }
+                && ReferenceEquals(enclosingReceiver.Node, node),
+            _ => false
+        };
         var receiver = new FieldSelectionMapValidatorContext.FunctionReceiver(node.Receiver, usesDestinationElement);
         context.Receiver = receiver;
         var action = Visit(node.Receiver, node, context);
@@ -417,10 +422,7 @@ public sealed class FieldSelectionMapValidator(
 
         var terminalType = context.TerminalTypes.Pop();
 
-        if (context.Receiver is { } receiver && ReferenceEquals(receiver.Node, node))
-        {
-            receiver.Types.Add(terminalType);
-        }
+        context.Receiver?.AddTerminalType(node, terminalType);
 
         if (context.Nodes.TryPeek(out var contextNode)
             && contextNode is PathObjectValueSelectionNode or PathListValueSelectionNode)
@@ -962,11 +964,53 @@ public sealed class FieldSelectionMapValidatorContext
 
     internal sealed class FunctionReceiver(IValueSelectionNode node, bool usesDestinationElement)
     {
+        private readonly (PathNode? Path, int ListDepth) _terminal = GetTerminalPath(node);
+
         public IValueSelectionNode Node { get; } = node;
 
         public bool UsesDestinationElement { get; } = usesDestinationElement;
 
         public HashSet<IType> Types { get; } = [];
+
+        public void AddTerminalType(PathNode path, IType type)
+        {
+            if (!ReferenceEquals(_terminal.Path, path))
+            {
+                return;
+            }
+
+            for (var i = 0; i < _terminal.ListDepth; i++)
+            {
+                type = new ListType(type);
+            }
+
+            Types.Add(type);
+        }
+
+        private static (PathNode? Path, int ListDepth) GetTerminalPath(IValueSelectionNode node)
+        {
+            var list = node switch
+            {
+                PathListValueSelectionNode projection => projection.ListValueSelection,
+                FunctionCallListValueSelectionNode projection => projection.ListValueSelection,
+                _ => null
+            };
+            var depth = 0;
+
+            while (list is not null)
+            {
+                depth++;
+                node = list.ElementSelection;
+                list = node switch
+                {
+                    PathListValueSelectionNode projection => projection.ListValueSelection,
+                    ListValueSelectionNode nestedList => nestedList,
+                    _ => null
+                };
+            }
+
+            return (node as PathNode, depth);
+        }
     }
 
     public IReadOnlyDictionary<string, ImmutableArray<ITypeDefinition>> ContextTypes { get; }

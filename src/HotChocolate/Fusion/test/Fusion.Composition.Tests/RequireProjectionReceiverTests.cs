@@ -13,6 +13,11 @@ public sealed class RequireProjectionReceiverTests
     [InlineData("addresses[zip]->last()", "String!")]
     [InlineData("addresses[zip]->size()", "Int")]
     [InlineData("addresses[zip]", "[String!]!")]
+    [InlineData("addresses[zip]->filter(z => z->eq(z))->first()", "String!")]
+    [InlineData("addresses[zip]->filter(z => z->eq(z))->last()", "String!")]
+    [InlineData("addresses[zip]->filter(z => z->eq(z))->size()", "Int")]
+    [InlineData("addresses[zip]->filter(z => z->eq(z))->filter(z => z->eq(z))->first()", "String!")]
+    [InlineData("addresses[{ zip: zip }]->filter(a => a.zip->eq(a.zip))->size()", "Int")]
     public void Compose_Should_SelectAddressDependencies_When_RequirementProjectsZip(
         string map,
         string argumentType)
@@ -38,6 +43,12 @@ public sealed class RequireProjectionReceiverTests
     [InlineData("addresses[id]->size()", "Int", "The field 'id' does not exist on the type 'Address'.")]
     [InlineData("addresses[zip]->first()", "Int!", "The field 'zip' is of type 'String!' instead of the expected input type 'Int!'.")]
     [InlineData("addresses[zip]->last()", "Int!", "The field 'zip' is of type 'String!' instead of the expected input type 'Int!'.")]
+    [InlineData("addresses[zip]->filter(z => z.missing->eq(true))->size()", "Int", "Expected the parent type of field 'missing' to be a complex type but received 'String!'.")]
+    [InlineData("addresses[active]->filter(a => a.missing)->size()", "Int", "Expected the parent type of field 'missing' to be a complex type but received 'Boolean!'.")]
+    [InlineData("addresses[contacts[zip]]->filter(z => z.missing)->size()", "Int", "Expected the parent type of field 'missing' to be a complex type but received '[String!]'.")]
+    [InlineData("addresses[zip]->filter(z => z->eq(z))->first()", "Int!", "The field 'zip' is of type 'String!' instead of the expected input type 'Int!'.")]
+    [InlineData("addresses[zip]->filter(z => z->eq(z))->last()", "Int!", "The field 'zip' is of type 'String!' instead of the expected input type 'Int!'.")]
+    [InlineData("addresses[zip]->filter(z => z->eq(z))->filter(z => z->eq(z))->first()", "Int!", "The field 'zip' is of type 'String!' instead of the expected input type 'Int!'.")]
     [InlineData("addresses[zip]", "String!", "Expected a list input type but found 'String!'.")]
     [InlineData("address[zip]->first()", "String!", "The field 'address' does not return a composite type and cannot have subselections.")]
     [InlineData("codes[zip]->first()", "String!", "The field 'codes' does not return a composite type and cannot have subselections.")]
@@ -149,7 +160,8 @@ public sealed class RequireProjectionReceiverTests
                     codes: [String!]!
                     rank: Int!
                 }
-                type Address { zip: String! active: Boolean! enabled: Boolean! }
+                type Address { zip: String! active: Boolean! enabled: Boolean! contacts: [Contact!]! }
+                type Contact { zip: String! }
                 """),
             new("B", $$"""
                 type Query { userById(id: ID!): User @lookup @internal }
