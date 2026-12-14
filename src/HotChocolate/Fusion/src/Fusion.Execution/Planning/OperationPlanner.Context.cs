@@ -869,6 +869,7 @@ public sealed partial class OperationPlanner
                     _ => selections,
                     schemaName!,
                     scopeState,
+                    ordinaryRequirement: null,
                     out var parentStepId,
                     out _))
                 {
