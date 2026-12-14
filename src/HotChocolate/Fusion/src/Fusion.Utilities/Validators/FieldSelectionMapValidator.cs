@@ -9,6 +9,7 @@ using static HotChocolate.Fusion.WellKnownDirectiveNames;
 using FieldNode = HotChocolate.Language.FieldNode;
 using InlineFragmentNode = HotChocolate.Language.InlineFragmentNode;
 using ISelectionNode = HotChocolate.Language.ISelectionNode;
+using SyntaxComparer = HotChocolate.Language.SyntaxComparer;
 
 namespace HotChocolate.Fusion.Validators;
 
@@ -532,6 +533,26 @@ public sealed class FieldSelectionMapValidator(
 
         var terminalType = context.TerminalTypes.Pop();
 
+        if (context.Nodes.TryPeek(out var parent)
+            && parent is PathObjectValueSelectionNode or PathListValueSelectionNode)
+        {
+            context.OutputTypes.Push(terminalType);
+        }
+        else if (!isLambdaPath)
+        {
+            var fieldName = terminalType.IsComplexType()
+                ? node.ToString(indented: false)
+                : terminalType.NullableType() is ListType && !terminalType.NamedType().IsLeafType()
+                    ? GetUnselectedProjectedListField(node, terminalType, context)
+                    : null;
+
+            if (fieldName is not null && context.ReportMissingSubselections(fieldName, node, context.Nodes))
+            {
+                // An invalid projected read cannot supply a receiver type to a downstream call.
+                return Continue;
+            }
+        }
+
         if (context.Receiver is { } receiver)
         {
             receiver.AddTerminalType(
@@ -540,69 +561,8 @@ public sealed class FieldSelectionMapValidator(
                 !isLambdaPath && receiver.IsProjectedTerminal(node));
         }
 
-        if (context.Nodes.TryPeek(out var contextNode)
-            && contextNode is PathObjectValueSelectionNode or PathListValueSelectionNode)
-        {
-            context.OutputTypes.Push(terminalType);
-        }
-        else if (!isLambdaPath)
-        {
-            if (terminalType.NullableType() is ListType
-                && !terminalType.NamedType().IsLeafType()
-                && GetUnselectedProjectedListField(node, terminalType, context) is { } fieldName)
-            {
-                ReportMissingSubselections(fieldName, context);
-                return Break;
-            }
-
-            if (terminalType.IsComplexType())
-            {
-                ReportMissingSubselections(node.ToString(indented: false), context);
-
-                if (contextNode is ChoiceValueSelectionNode or CoalesceValueSelectionNode)
-                {
-                    using var ancestors = context.Nodes.SkipWhile(n =>
-                        !FieldSelectionMapValidatorContext.FunctionReceiver.GetBranches(n).IsDefault).GetEnumerator();
-                    context.ProjectedBranchMissingSubselections = ancestors.MoveNext()
-                        && (ancestors.Current is ListValueSelectionNode || IsProjectedObjectField(ancestors));
-                }
-            }
-        }
-
         return Continue;
     }
-
-    protected override ISyntaxVisitorAction VisitChildren(
-        IFieldSelectionMapSyntaxNode node,
-        FieldSelectionMapValidatorContext context)
-    {
-        var branches = FieldSelectionMapValidatorContext.FunctionReceiver.GetBranches(node);
-        if (branches.IsDefault)
-        {
-            return base.VisitChildren(node, context);
-        }
-
-        foreach (var branch in branches)
-        {
-            if (Visit(branch, node, context).Kind == SyntaxVisitorActionKind.Break)
-            {
-                return Break;
-            }
-
-            if (context.ProjectedBranchMissingSubselections)
-            {
-                // Propagate through a nested branch group, but leave sibling expressions alone.
-                context.ProjectedBranchMissingSubselections = context.Nodes.ElementAtOrDefault(1)
-                    is ChoiceValueSelectionNode or CoalesceValueSelectionNode;
-                break;
-            }
-        }
-
-        return Continue;
-    }
-
-    private static void ReportMissingSubselections(string fieldName, FieldSelectionMapValidatorContext context)
-        => context.Errors.Add(string.Format(FieldSelectionMapValidator_FieldMissingSubselections, fieldName));
 
     private static string? GetUnselectedProjectedListField(
         PathNode path,
@@ -1131,8 +1091,9 @@ public sealed class FieldSelectionMapValidator(
                 using var ancestors = context.Nodes.AsEnumerable().GetEnumerator();
                 if (ancestors.MoveNext() && IsProjectedObjectField(ancestors))
                 {
-                    ReportMissingSubselections(field.Name, context);
-                    return Break;
+                    var read = new PathNode(new PathSegmentNode(null, node.Name, node.Arguments, null, null));
+                    context.ReportMissingSubselections(field.Name, read, context.Nodes.Skip(1), node);
+                    return SkipAndLeave;
                 }
             }
         }
@@ -1356,7 +1317,144 @@ public sealed class FieldSelectionMapValidatorContext
 
     internal bool IgnoreInputType { get; set; }
 
-    internal bool ProjectedBranchMissingSubselections { get; set; }
+    private Dictionary<IFieldSelectionMapSyntaxNode, List<(
+        IFieldSelectionMapSyntaxNode Arm,
+        ImmutableStack<IFieldSelectionMapSyntaxNode> Slot,
+        ITypeDefinition Scope,
+        PathNode Read)>>? _missingSubselections;
+
+    // Returns whether the invalid read belongs to a projected element.
+    internal bool ReportMissingSubselections(
+        string fieldName,
+        PathNode read,
+        IEnumerable<IFieldSelectionMapSyntaxNode> ancestors,
+        IFieldSelectionMapSyntaxNode? shorthand = null)
+    {
+        var child = shorthand ?? read;
+        ImmutableStack<IFieldSelectionMapSyntaxNode> slot = [];
+        if (shorthand is not null)
+        {
+            slot = slot.Push(shorthand);
+        }
+
+        List<(IFieldSelectionMapSyntaxNode Group,
+            IFieldSelectionMapSyntaxNode Arm,
+            ImmutableStack<IFieldSelectionMapSyntaxNode> Slot)>? alternatives = null;
+
+        foreach (var parent in ancestors)
+        {
+            switch (parent)
+            {
+                case ListValueSelectionNode:
+                    if (alternatives is null || !IsRepeatedProjectedRead(alternatives, read))
+                    {
+                        AddError();
+                    }
+
+                    return true;
+                case ChoiceValueSelectionNode or CoalesceValueSelectionNode:
+                    (alternatives ??= []).Add((parent, child, slot));
+                    break;
+                case ObjectFieldSelectionNode or PathObjectValueSelectionNode:
+                    slot = slot.Push(parent);
+                    break;
+                case ObjectValueSelectionNode:
+                case FunctionCallNode call when ReferenceEquals(call.Receiver, child):
+                    break;
+                default:
+                    AddError();
+                    return false;
+            }
+
+            child = parent;
+        }
+
+        AddError();
+        return false;
+
+        void AddError()
+            => Errors.Add(string.Format(FieldSelectionMapValidator_FieldMissingSubselections, fieldName));
+    }
+
+    private bool IsRepeatedProjectedRead(
+        List<(IFieldSelectionMapSyntaxNode Group,
+            IFieldSelectionMapSyntaxNode Arm,
+            ImmutableStack<IFieldSelectionMapSyntaxNode> Slot)> alternatives,
+        PathNode read)
+    {
+        _missingSubselections ??= [with(ReferenceEqualityComparer.Instance)];
+        var scope = OutputTypes.Peek().AsTypeDefinition();
+        var repeated = false;
+
+        foreach (var (group, arm, slot) in alternatives)
+        {
+            if (!_missingSubselections.TryGetValue(group, out var reads))
+            {
+                _missingSubselections[group] = reads = [];
+            }
+
+            repeated |= reads.Any(previous => !ReferenceEquals(previous.Arm, arm)
+                && ReferenceEquals(previous.Scope, scope)
+                && SameRead(previous.Read, read)
+                && SameSlot(previous.Slot, slot));
+            reads.Add((arm, slot, scope, read));
+        }
+
+        return repeated;
+    }
+
+    private static bool SameSlot(
+        ImmutableStack<IFieldSelectionMapSyntaxNode> left,
+        ImmutableStack<IFieldSelectionMapSyntaxNode> right)
+    {
+        while (!left.IsEmpty && !right.IsEmpty)
+        {
+            left = left.Pop(out var x);
+            right = right.Pop(out var y);
+            if ((x, y) switch
+            {
+                (ObjectFieldSelectionNode a, ObjectFieldSelectionNode b) => a.Name.Value != b.Name.Value,
+                (PathObjectValueSelectionNode a, PathObjectValueSelectionNode b) => !SameRead(a.Path, b.Path),
+                _ => true
+            })
+            {
+                return false;
+            }
+        }
+
+        return left.IsEmpty && right.IsEmpty;
+    }
+
+    private static bool SameRead(PathNode left, PathNode right)
+    {
+        if (left.ContextName?.Value != right.ContextName?.Value || left.TypeName?.Value != right.TypeName?.Value)
+        {
+            return false;
+        }
+
+        var x = left.PathSegment;
+        var y = right.PathSegment;
+        while (x is not null && y is not null)
+        {
+            if (x.FieldName.Value != y.FieldName.Value
+                || x.TypeName?.Value != y.TypeName?.Value
+                || x.Arguments.Length != y.Arguments.Length
+                || (x.Arguments.Length > 0 && !FieldSelectionMapValueNodeConverter.Convert(x.Arguments)
+                    .OrderBy(a => a.Name.Value, StringComparer.Ordinal)
+                    .SequenceEqual(
+                        FieldSelectionMapValueNodeConverter.Convert(y.Arguments)
+                            .OrderBy(a => a.Name.Value, StringComparer.Ordinal),
+                        SyntaxComparer.BySyntax)))
+            {
+                return false;
+            }
+
+            x = x.PathSegment;
+            y = y.PathSegment;
+        }
+
+        return x is null && y is null;
+    }
 
     // Known calls in receiver order. Null denotes an opaque result.
     internal ImmutableStack<string>? DestinationCalls { get; set; }

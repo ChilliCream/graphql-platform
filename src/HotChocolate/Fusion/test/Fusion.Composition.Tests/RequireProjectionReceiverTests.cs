@@ -89,6 +89,8 @@ public sealed class RequireProjectionReceiverTests
     [InlineData("addresses[{ c: $context.http.request.headers.authorization->last() | zip }]->size()", "Int", "{ addresses { zip } }")]
     [InlineData("addresses[{ c: details.tags ?? details.codes }]->size()", "Int", "{ addresses { details { tags codes } } }")]
     [InlineData("addresses[{ c: details.tags } | { c: details.codes }]->size()", "Int", "{ addresses { details { tags codes } } }")]
+    [InlineData("addresses[{ c: details.tags } ?? { c: details.codes }]->size()", "Int", "{ addresses { details { tags codes } } }")]
+    [InlineData("addresses[{ c: contacts->filter(c => c.zip)->last() } | { c: contacts->filter(c => c.name)->last() }]->size()", "Int", "{ addresses { contacts { zip name } } }")]
     [InlineData("addresses[{ c: contacts[zip]->last() ?? contacts[name]->first() }]->size()", "Int", "{ addresses { contacts { zip name } } }")]
     [InlineData("addresses[contacts[name]->first() | contacts[zip]->last()]->size()", "Int", "{ addresses { contacts { name zip } } }")]
     public void Compose_Should_SelectDependencies_When_UsingNestedOrFilteredLists(
@@ -288,6 +290,70 @@ public sealed class RequireProjectionReceiverTests
             (ImmutableArray<string>)entry.Extensions["errors"]!);
     }
 
+    [Theory]
+    [InlineData("{ count: addresses[{ c: contacts ?? contacts }]->size(), zip: address }", "SummaryInput", "contacts", "address")]
+    [InlineData("{ zip: address, count: addresses[{ c: contacts ?? contacts }]->size() }", "SummaryInput", "address", "contacts")]
+    [InlineData("{ count: addresses[contacts]->size(), zip: address }", "SummaryInput", "contacts", "address")]
+    [InlineData("{ count: addresses[contacts->first()]->size(), zip: address }", "SummaryInput", "contacts", "address")]
+    [InlineData("{ count: addresses[{ contacts }]->size(), zip: address }", "SummaryInput", "contacts", "address")]
+    [InlineData("{ count: addresses[{ details }]->size(), zip: address }", "SummaryInput", "details", "address")]
+    [InlineData("{ count: addresses[{ c: details }]->size(), zip: address }", "SummaryInput", "details", "address")]
+    [InlineData("addresses[{ c: details } | { c: details }]->size()", "Int", "details")]
+    [InlineData("addresses[{ c: details } ?? { c: details }]->size()", "Int", "details")]
+    [InlineData("addresses[{ c: contacts ?? contacts, d: details }]->size()", "Int", "contacts", "details")]
+    [InlineData("addresses[{ d: details, c: contacts ?? contacts }]->size()", "Int", "details", "contacts")]
+    [InlineData("addresses[{ c: details ?? details, d: details ?? details }]->size()", "Int", "details", "details")]
+    [InlineData("addresses[{ nested: { c: details ?? details } } | { nested: { c: details } }]->size()", "Int", "details")]
+    [InlineData("addresses[{ c: details } | { nested: { c: details } }]->size()", "Int", "details", "details")]
+    [InlineData("addresses[{ details } | { details: details }]->size()", "Int", "details")]
+    [InlineData("addresses[{ c: contacts } | { c: alternate.contacts }]->size()", "Int", "contacts", "contacts")]
+    [InlineData("addresses[{ c: contacts(limit: 1) ?? contacts(limit: 1) }]->size()", "Int", "contacts")]
+    [InlineData("addresses[{ c: contacts(limit: 1) ?? contacts(limit: 2) }]->size()", "Int", "contacts", "contacts")]
+    [InlineData("{ count: addresses[details]->size(), zip: addresses[details]->first() }", "SummaryInput", "details", "details")]
+    [InlineData("address ?? address", "Int", "address", "address")]
+    public void Compose_Should_ReportMissingSubselectionsInOrder_When_ProjectionHasBareReads(
+        string map,
+        string argumentType,
+        params string[] fields)
+    {
+        // arrange
+        var sources = CreateSources(map, argumentType);
+        var expectedErrors = fields.Select(
+            field => $"The field '{field}' returns a composite type and must have subselections.");
+
+        // act
+        var (result, log) = ComposeSourceSchemas(sources);
+
+        // assert
+        Assert.False(result.IsSuccess);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.RequireInvalidFields, entry.Code);
+        Assert.Equal(expectedErrors, (ImmutableArray<string>)entry.Extensions["errors"]!);
+    }
+
+    [Theory]
+    [InlineData("addresses[{ c: contacts ?? contacts, d: missing }]->size()")]
+    [InlineData("addresses[{ c: contacts } | { c: missing }]->size()")]
+    public void Compose_Should_ReportIndependentInvalidField_When_AnEarlierReadIsBare(string map)
+    {
+        // arrange
+        var sources = CreateSources(map, "Int");
+
+        // act
+        var (result, log) = ComposeSourceSchemas(sources);
+
+        // assert
+        Assert.False(result.IsSuccess);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.RequireInvalidFields, entry.Code);
+        Assert.Equal(
+            [
+                "The field 'contacts' returns a composite type and must have subselections.",
+                "The field 'missing' does not exist on the type 'Address'."
+            ],
+            (ImmutableArray<string>)entry.Extensions["errors"]!);
+    }
+
     [Fact]
     public void Compose_Should_PreserveIndependentErrors_When_ProjectedBranchesReadBareDetails()
     {
@@ -428,7 +494,8 @@ public sealed class RequireProjectionReceiverTests
                     optionalZip: String
                     active: Boolean!
                     enabled: Boolean!
-                    contacts: [Contact!]!
+                    contacts(limit: Int): [Contact!]!
+                    alternate: Address
                     tags: [String!]!
                     details: Details!
                 }
