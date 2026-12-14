@@ -53,7 +53,7 @@ public sealed class QuickRefundSagaTests
             .On(CreateRequest())
             .ExpectState("AwaitingRefund")
             .ExpectSendMessage<ProcessRefundCommand>(
-                (state, cmd) =>
+                (_, cmd) =>
                 {
                     Assert.Equal(s_orderId, cmd.OrderId);
                     Assert.Equal(Amount, cmd.Amount);
@@ -75,7 +75,7 @@ public sealed class QuickRefundSagaTests
             .ThenOn(CreateSuccessResponse())
             .ExpectState("Completed")
             .ExpectReplyMessage<QuickRefundResponse>(
-                (state, resp) =>
+                (_, resp) =>
                 {
                     Assert.True(resp.Success);
                     Assert.Equal(s_refundId, resp.RefundId);
@@ -98,7 +98,7 @@ public sealed class QuickRefundSagaTests
             .ThenOn(CreateFailureResponse())
             .ExpectState("Completed")
             .ExpectReplyMessage<QuickRefundResponse>(
-                (state, resp) =>
+                (_, resp) =>
                 {
                     Assert.False(resp.Success);
                     Assert.Equal("Insufficient funds", resp.FailureReason);
