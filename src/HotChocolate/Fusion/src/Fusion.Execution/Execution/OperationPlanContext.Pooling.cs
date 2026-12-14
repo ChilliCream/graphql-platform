@@ -3,10 +3,14 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using HotChocolate.Buffers;
 using HotChocolate.Execution;
+#if !NITRO
 using HotChocolate.Fusion.Diagnostics;
+#endif
 using HotChocolate.Fusion.Execution.Clients;
 using HotChocolate.Fusion.Execution.Nodes;
+#if !NITRO
 using HotChocolate.Fusion.Execution.Results;
+#endif
 using HotChocolate.Fusion.Policies;
 using HotChocolate.Fusion.Types;
 
