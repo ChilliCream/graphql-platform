@@ -1289,16 +1289,6 @@ public sealed partial class OperationPlanner
     }
 
     private bool TryInlineDeferRequirementInScope(
-        SelectionPath path,
-        Func<ITypeDefinition, SelectionSetNode> createSelections,
-        string schemaName,
-        ScopeState scopeState,
-        out int parentStepId,
-        out bool isPartiallyResolvable)
-        => TryInlineDeferRequirementInScope(
-            path, createSelections, schemaName, scopeState, null, out parentStepId, out isPartiallyResolvable);
-
-    private bool TryInlineDeferRequirementInScope(
         OperationRequirement requirement,
         ValueSelectionToSelectionSetRewriter resolver,
         string schemaName,
@@ -1319,7 +1309,7 @@ public sealed partial class OperationPlanner
         Func<ITypeDefinition, SelectionSetNode> createSelections,
         string schemaName,
         ScopeState scopeState,
-        OperationRequirement? requirement,
+        OperationRequirement? ordinaryRequirement,
         out int parentStepId,
         out bool isPartiallyResolvable)
     {
@@ -1368,22 +1358,19 @@ public sealed partial class OperationPlanner
                 scopeState.InternalOperation.SelectionSet, path, out var internalTargetSelectionSet);
 
             var aliases = new RequirementAliasContext(
-                requirement is null ? [] : [requirement.Map],
+                ordinaryRequirement is null ? [] : [ordinaryRequirement.Map],
                 scopeState.RequirementAliases,
-                aliasTypeConditions: requirement is not null);
+                aliasTypeConditions: true);
 
-            if (requirement is not null)
+            var siblings = new List<ScopedRequirementField>();
+            CollectRequirementFields(targetSelectionSet, siblings, targetType, default);
+            if (internalTargetSelectionSet is not null)
             {
-                var siblings = new List<ScopedRequirementField>();
-                CollectRequirementFields(targetSelectionSet, siblings, targetType, default);
-                if (internalTargetSelectionSet is not null)
-                {
-                    CollectRequirementFields(internalTargetSelectionSet, siblings, targetType, default);
-                }
-
-                injectionSelections = SeparateRequirementCollisions(
-                    injectionSelections, siblings, targetType, aliases, stepIndex);
+                CollectRequirementFields(internalTargetSelectionSet, siblings, targetType, default);
             }
+
+            injectionSelections = SeparateRequirementCollisions(
+                injectionSelections, siblings, targetType, aliases, stepIndex);
 
             var dependentsBeforeInline = parentStep.Dependents;
 
@@ -1407,7 +1394,8 @@ public sealed partial class OperationPlanner
 
             // Lifting does not rebind the consumer's existing single-root alias.
             if (!unresolvable.IsEmpty || !fieldsWithRequirements.IsEmpty
-                || (requirement is not null && aliases.GetInternalAlias(requirement.Map) != requirement.InternalAlias))
+                || (ordinaryRequirement is not null
+                    && aliases.GetInternalAlias(ordinaryRequirement.Map) != ordinaryRequirement.InternalAlias))
             {
                 isPartiallyResolvable = true;
                 return false;
