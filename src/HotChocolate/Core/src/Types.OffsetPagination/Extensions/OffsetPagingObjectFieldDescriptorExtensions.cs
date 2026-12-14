@@ -7,7 +7,6 @@ using HotChocolate.Types.Pagination;
 using Microsoft.Extensions.DependencyInjection;
 using static HotChocolate.Types.Pagination.PagingDefaults;
 
-// ReSharper disable once CheckNamespace
 namespace HotChocolate.Types;
 
 /// <summary>
