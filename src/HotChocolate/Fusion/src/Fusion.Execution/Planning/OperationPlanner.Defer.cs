@@ -595,6 +595,12 @@ public sealed partial class OperationPlanner
         {
             foreach (var (_, requirement) in downstreamStep.Requirements)
             {
+                // Dependency-free maps stay on the consumer without adding a parent edge.
+                if (IsDependencyFreeDeferRequirement(requirement))
+                {
+                    continue;
+                }
+
                 // The enclosing scope already serves a requirement that only reads imported contexts.
                 if (GetImportedContextRoots(descriptor, requirement).Count > 0
                     && ValueSelectionToSelectionSetRewriter.Rewrite([requirement.Map]).Selections.Count == 0)
@@ -734,7 +740,8 @@ public sealed partial class OperationPlanner
 
             foreach (var (_, requirement) in downstreamStep.Requirements)
             {
-                if (!requirement.Path.Equals(descriptor.Path))
+                if (!requirement.Path.Equals(descriptor.Path)
+                    || IsDependencyFreeDeferRequirement(requirement))
                 {
                     continue;
                 }
@@ -848,6 +855,10 @@ public sealed partial class OperationPlanner
 
         return rewrittenIncrementalPlan;
     }
+
+    private static bool IsDependencyFreeDeferRequirement(OperationRequirement requirement)
+        => requirement.ContextRoots.IsDefaultOrEmpty
+            && ValueSelectionToSelectionSetRewriter.Rewrite([requirement.Map]).Selections.Count == 0;
 
     /// <summary>
     /// Detects an incremental plan whose entire deferred output is already available from
