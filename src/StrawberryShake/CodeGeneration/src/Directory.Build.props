@@ -4,6 +4,8 @@
   <PropertyGroup>
     <NoWarn>$(NoWarn);CA1812</NoWarn>
     <IsPackable>false</IsPackable>
+    <!-- These projects are not in Build.Pack.slnx, so a solution build would compile their references as Debug. -->
+    <ShouldUnsetParentConfigurationAndPlatform>false</ShouldUnsetParentConfigurationAndPlatform>
   </PropertyGroup>
 
 </Project>

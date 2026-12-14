@@ -5,6 +5,8 @@
     <PackAsTool>true</PackAsTool>
     <NoWarn>$(NoWarn);CA1062</NoWarn>
     <UseAppHost>false</UseAppHost>
+    <!-- The code generation projects are not in Build.Pack.slnx, so a solution build would compile them as Debug. -->
+    <ShouldUnsetParentConfigurationAndPlatform>false</ShouldUnsetParentConfigurationAndPlatform>
   </PropertyGroup>
 
   <PropertyGroup>
