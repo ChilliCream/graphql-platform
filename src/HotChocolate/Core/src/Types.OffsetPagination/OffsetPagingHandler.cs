@@ -4,10 +4,13 @@ using HotChocolate.Utilities;
 namespace HotChocolate.Types.Pagination;
 
 /// <summary>
+/// <para>
 /// Represents an offset paging handler, which can be implemented to
 /// create optimized pagination for data sources.
-///
+/// </para>
+/// <para>
 /// The paging handler will be used by the paging middleware to slice the data.
+/// </para>
 /// </summary>
 public abstract class OffsetPagingHandler : IPagingHandler
 {

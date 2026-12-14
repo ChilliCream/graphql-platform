@@ -16,6 +16,7 @@ using Microsoft.Extensions.ObjectPool;
 namespace HotChocolate.Fusion.Execution.Benchmarks;
 
 /// <summary>
+/// <para>
 /// Measures child selection-set resolution for abstract-typed selections on the value
 /// completion hot path. <c>Selection.GetSelectionSet(IComplexTypeDefinition)</c>
 /// (src/HotChocolate/Fusion/src/Fusion.Execution/Execution/Nodes/Selection.cs lines 128-153)
@@ -29,7 +30,8 @@ namespace HotChocolate.Fusion.Execution.Benchmarks;
 /// (ValueCompletion.cs line 1118) and per merge target initialization (lines 239 and 272),
 /// so a 1000-element interface list pays 1000 string-hash dictionary probes to fetch the
 /// same handful of plan-stable <c>SelectionSet</c> instances.
-///
+/// </para>
+/// <para>
 /// The candidate adds a plan-lifetime copy-on-write array of (type, selection set) entries
 /// on <c>Selection</c>, scanned by reference identity and capped at 8 entries. Misses fall
 /// back to the operation dictionary unchanged, so behavior is identical by construction:
@@ -39,6 +41,7 @@ namespace HotChocolate.Fusion.Execution.Benchmarks;
 /// abstract fall-through. <c>DistinctTypes</c> cycles 1 (homogeneous list, the common
 /// case), 2 (alternating types), 3, and 10 (two types beyond the 8-entry cap, the
 /// worst-case regression shape) concrete implementers across 1000 probes per invocation.
+/// </para>
 /// </summary>
 [MemoryDiagnoser]
 [Config(typeof(BenchmarkConfig))]

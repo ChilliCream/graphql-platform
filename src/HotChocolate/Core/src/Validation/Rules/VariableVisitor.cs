@@ -6,46 +6,63 @@ using HotChocolate.Types;
 namespace HotChocolate.Validation.Rules;
 
 /// <summary>
+/// <para>
 /// If any operation defines more than one variable with the same name,
 /// it is ambiguous and invalid. It is invalid even if the type of the
 /// duplicate variable is the same.
-///
+/// </para>
+/// <para>
 /// https://spec.graphql.org/September2025/#sec-Validation.Variables
-///
+/// </para>
+/// <para>
 /// AND
-///
+/// </para>
+/// <para>
 /// Variables can only be input types. Objects,
 /// unions, and interfaces cannot be used as inputs.
-///
+/// </para>
+/// <para>
 /// https://spec.graphql.org/September2025/#sec-Variables-Are-Input-Types
-///
+/// </para>
+/// <para>
 /// AND
-///
+/// </para>
+/// <para>
 /// All variables defined by an operation must be used in that operation
 /// or a fragment transitively included by that operation.
-///
+/// </para>
+/// <para>
 /// Unused variables cause a validation error.
-///
+/// </para>
+/// <para>
 /// https://spec.graphql.org/September2025/#sec-All-Variables-Used
-///
+/// </para>
+/// <para>
 /// AND
-///
+/// </para>
+/// <para>
 /// Variables are scoped on a per‐operation basis. That means that
 /// any variable used within the context of an operation must be defined
 /// at the top level of that operation
-///
+/// </para>
+/// <para>
 /// https://spec.graphql.org/September2025/#sec-All-Variable-Uses-Defined
-///
+/// </para>
+/// <para>
 /// AND
-///
+/// </para>
+/// <para>
 /// Variable usages must be compatible with the arguments
 /// they are passed to.
-///
+/// </para>
+/// <para>
 /// Validation failures occur when variables are used in the context
 /// of types that are complete mismatches, or if a nullable type in a
 ///  variable is passed to a non‐null argument type.
-///
+/// </para>
+/// <para>
 /// https://spec.graphql.org/September2025/#sec-All-Variable-Usages-Are-Allowed
+/// </para>
 /// </summary>
 internal sealed class VariableVisitor : TypeDocumentValidatorVisitor
 {

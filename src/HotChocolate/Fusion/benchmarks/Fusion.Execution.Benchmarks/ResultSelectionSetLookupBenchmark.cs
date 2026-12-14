@@ -11,9 +11,11 @@ using HotChocolate.Types;
 namespace HotChocolate.Fusion.Execution.Benchmarks;
 
 /// <summary>
+/// <para>
 /// Measures <see cref="ResultSelectionSet.TryGetChild(string)"/> and its type-filtered
 /// overload against a benchmark-local flattened variant.
-///
+/// </para>
+/// <para>
 /// The product implementation splits direct-child lookup across an abstract base
 /// (ResultSelectionSet) and two subclasses (SmallResultSelectionSet with a linear scan,
 /// LargeResultSelectionSet with a dictionary), so every lookup pays a virtual dispatch
@@ -21,11 +23,13 @@ namespace HotChocolate.Fusion.Execution.Benchmarks;
 /// The flattened variant is a single sealed class holding both the selections array and
 /// the optional dictionary, with a fragments.Length == 0 early exit before the fragment
 /// loop. Same lookup semantics for every input.
-///
+/// </para>
+/// <para>
 /// The workload is 1,000 lookups per invocation cycling through a fixed probe list that
 /// mixes direct hits, hits inside inline fragments, null-child hits, and misses across a
 /// small set (4 fields, linear scan), a large set (12 fields, dictionary), and a set with
 /// 2 type-conditioned inline fragments.
+/// </para>
 /// </summary>
 [MemoryDiagnoser]
 [Config(typeof(BenchmarkConfig))]
