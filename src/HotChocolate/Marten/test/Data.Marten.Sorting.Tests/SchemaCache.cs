@@ -13,6 +13,6 @@ public class SchemaCache : SortVisitorTestBase
         where TType : SortInputType<T>
     {
         var key = (typeof(T), typeof(TType), entities);
-        return await _cache.GetOrAdd(key, async (k) => await base.CreateSchemaAsync<T, TType>(entities));
+        return await _cache.GetOrAdd(key, async (_) => await base.CreateSchemaAsync<T, TType>(entities));
     }
 }

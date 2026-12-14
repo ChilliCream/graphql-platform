@@ -8,7 +8,7 @@ public class SpeccedDirectiveTypeTests : TypeTestBase
     public void EnsureSkipDirectiveIsAvailable()
     {
         // arrange
-        var schema = CreateSchema(b => { });
+        var schema = CreateSchema(_ => { });
 
         // act
         var directive =
@@ -33,7 +33,7 @@ public class SpeccedDirectiveTypeTests : TypeTestBase
     public void EnsureIncludeDirectiveIsAvailable()
     {
         // arrange
-        var schema = CreateSchema(b => { });
+        var schema = CreateSchema(_ => { });
 
         // act
         var directive =

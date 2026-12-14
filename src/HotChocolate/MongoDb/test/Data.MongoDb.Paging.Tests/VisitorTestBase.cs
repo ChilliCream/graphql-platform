@@ -26,7 +26,7 @@ public class FilterVisitorTestBase
 
         collection.InsertMany(results);
 
-        return ctx => collection.AsExecutable();
+        return _ => collection.AsExecutable();
     }
 
     protected IRequestExecutor CreateSchema<TEntity, T>(

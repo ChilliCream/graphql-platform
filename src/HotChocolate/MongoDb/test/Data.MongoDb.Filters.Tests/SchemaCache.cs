@@ -26,7 +26,7 @@ public class SchemaCache
         (Type, Type, T[] entites) key = (typeof(T), typeof(TType), entities);
         return _cache.GetOrAdd(
             key,
-            k => CreateSchema<T, TType>(entities, _resource, withPaging: withPaging));
+            _ => CreateSchema<T, TType>(entities, _resource, withPaging: withPaging));
     }
 
     public void Dispose()
