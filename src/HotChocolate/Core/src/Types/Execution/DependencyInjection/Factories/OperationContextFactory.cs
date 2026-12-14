@@ -7,15 +7,20 @@ using HotChocolate.Utilities;
 namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>
+/// <para>
 /// The <see cref="OperationContextFactory"/> creates new instances of
 /// <see cref="OperationContext"/>.
-///
+/// </para>
+/// <para>
 /// Operation context lifetime is managed by the OperationContext pool and
 /// the execution pipeline.
-///
+/// </para>
+/// <para>
 /// The lifetime MUST NOT be managed or tracked by the DI container.
-///
+/// </para>
+/// <para>
 /// The <see cref="OperationContextFactory"/> MUST be a singleton.
+/// </para>
 /// </summary>
 internal sealed class OperationContextFactory(
     IFactory<ResolverTask> resolverTaskFactory,
