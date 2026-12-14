@@ -3776,10 +3776,16 @@ AddErrors_Next:
     }
 
     /// <summary>
+    /// Gets the compiled operation that owns this store's target paths.
+    /// </summary>
+    internal Operation Operation => _operation;
+
+    /// <summary>
     /// Imports variable value sets into this store for a child incremental plan.
     /// </summary>
     internal ImmutableArray<VariableValues> ImportVariableValues(
-        ImmutableArray<VariableValues> source)
+        ImmutableArray<VariableValues> source,
+        Operation sourceOperation)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -3796,7 +3802,7 @@ AddErrors_Next:
         {
             foreach (var entry in source)
             {
-                builder.Add(ImportVariableValuesEntryUnsafe(entry));
+                builder.Add(ImportVariableValuesEntryUnsafe(entry, sourceOperation));
             }
 
             imported = builder.MoveToImmutable();
@@ -3807,11 +3813,11 @@ AddErrors_Next:
         return imported;
     }
 
-    private VariableValues ImportVariableValuesEntryUnsafe(VariableValues source)
+    private VariableValues ImportVariableValuesEntryUnsafe(VariableValues source, Operation sourceOperation)
     {
-        var path = ImportPath(source.Path);
+        var path = ImportPath(source.Path, sourceOperation);
         var values = ImportJsonSegmentUnsafe(source.Values);
-        var additionalPaths = ImportAdditionalPaths(source.AdditionalPaths);
+        var additionalPaths = ImportAdditionalPaths(source.AdditionalPaths, sourceOperation);
 
         return new VariableValues(path, values)
         {
@@ -3839,7 +3845,7 @@ AddErrors_Next:
         return JsonSegment.Create(writer.GetSequence(startPosition, length));
     }
 
-    private static CompactPath ImportPath(CompactPath source)
+    private CompactPath ImportPath(CompactPath source, Operation sourceOperation)
     {
         if (source.IsRoot)
         {
@@ -3849,11 +3855,52 @@ AddErrors_Next:
         var segments = source.Segments;
         var copy = new int[segments.Length + 1];
         copy[0] = segments.Length;
-        segments.CopyTo(copy.AsSpan(1));
+        var destination = copy.AsSpan(1);
+        if (ReferenceEquals(sourceOperation, _operation))
+        {
+            segments.CopyTo(destination);
+            return new CompactPath(copy);
+        }
+
+        Selection? sourceParent = null;
+        Selection? targetParent = null;
+        for (var i = 0; i < segments.Length; i++)
+        {
+            var segment = segments[i];
+            if (segment < 0)
+            {
+                destination[i] = segment;
+                continue;
+            }
+
+            var sourceSelection = sourceOperation.GetSelectionById(segment);
+            var sourceSet = sourceSelection.DeclaringSelectionSet;
+            if (!ReferenceEquals(sourceSet.DeclaringSelection, sourceParent))
+            {
+                throw new InvalidOperationException("The imported target path is not in its declaring selection set.");
+            }
+
+            var targetSet = targetParent is null
+                ? _operation.RootSelectionSet
+                : _operation.GetSelectionSet(targetParent, sourceSet.Type);
+
+            if (!ReferenceEquals(sourceSet.Type, targetSet.Type)
+                || !targetSet.TryGetSelection(sourceSelection.ResponseName, out var targetSelection)
+                || !ReferenceEquals(sourceSelection.Field, targetSelection.Field))
+            {
+                throw new InvalidOperationException(
+                    $"The imported target '{sourceSelection.ResponseName}' does not exist in the child scope.");
+            }
+
+            destination[i] = targetSelection.Id;
+            sourceParent = sourceSelection;
+            targetParent = targetSelection;
+        }
+
         return new CompactPath(copy);
     }
 
-    private static CompactPathSegment ImportAdditionalPaths(CompactPathSegment source)
+    private CompactPathSegment ImportAdditionalPaths(CompactPathSegment source, Operation sourceOperation)
     {
         if (source.IsDefaultOrEmpty)
         {
@@ -3864,7 +3911,7 @@ AddErrors_Next:
         var copy = new CompactPath[paths.Length];
         for (var i = 0; i < paths.Length; i++)
         {
-            copy[i] = ImportPath(paths[i]);
+            copy[i] = ImportPath(paths[i], sourceOperation);
         }
 
         return new CompactPathSegment(copy, 0, copy.Length);
@@ -4293,23 +4340,28 @@ AddErrors_Next:
         {
             var seg = segments[i];
 
-            if (element.ValueKind is JsonValueKind.Null)
+            if (element.IsNullOrInvalidated)
             {
                 return;
             }
 
             if (seg >= 0)
             {
+                var scope = _operation.GetSelectionById(seg).DeclaringSelectionSet;
                 var hasListAnchor = HasListAnchor(segments, i + 1);
 
                 if (element.ValueKind is JsonValueKind.Undefined)
                 {
-                    if (!hasListAnchor)
+                    if (hasListAnchor)
                     {
-                        return;
+                        InitializeIntermediateObjectUnsafe(element);
                     }
-
-                    InitializeIntermediateObjectUnsafe(element);
+                    else if (element.Selection is { } owner
+                        && !owner.Type.IsListType()
+                        && ReferenceEquals(scope.DeclaringSelection, owner))
+                    {
+                        element.SetObjectValue(scope);
+                    }
                 }
 
                 if (element.ValueKind is not JsonValueKind.Object)
@@ -4321,6 +4373,11 @@ AddErrors_Next:
 
                     throw new InvalidOperationException(
                         $"The path segment '{seg}' does not exist in the data.");
+                }
+
+                if (!ReferenceEquals(element.AssertSelectionSet(), scope))
+                {
+                    throw new InvalidOperationException($"The path segment '{seg}' does not exist in the data.");
                 }
 
                 element = element.GetPropertyBySelectionId(seg);

@@ -788,11 +788,13 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
     }
 
     /// <summary>
-    /// Copies a single parent-scope requirement snapshot into this context.
+    /// Copies a requirement snapshot into this context. If no source operation is supplied,
+    /// the paths must already belong to this context's operation.
     /// </summary>
     internal void SetRequirements(
         ImmutableArray<VariableValues> parentValues,
-        HashSet<string> keys)
+        HashSet<string> keys,
+        Operation? sourceOperation = null)
     {
         ArgumentNullException.ThrowIfNull(keys);
 
@@ -801,15 +803,19 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
             return;
         }
 
-        _requirementValues = _resultStore.ImportVariableValues(parentValues);
+        _requirementValues = _resultStore.ImportVariableValues(
+            parentValues, sourceOperation ?? OperationPlan.Operation);
         _requirementKeys = keys;
     }
 
     /// <summary>
     /// Copies each parent-scope requirement snapshot into this context, preparing targets
-    /// across all snapshots together.
+    /// across all snapshots together. If no source operation is supplied, the paths
+    /// must already belong to this context's operation.
     /// </summary>
-    internal void SetRequirements(ReadOnlySpan<(ImmutableArray<VariableValues> Values, HashSet<string> Keys)> snapshots)
+    internal void SetRequirements(
+        ReadOnlySpan<(ImmutableArray<VariableValues> Values, HashSet<string> Keys)> snapshots,
+        Operation? sourceOperation = null)
     {
         if (snapshots.Length == 0)
         {
@@ -818,7 +824,7 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
 
         if (snapshots.Length == 1)
         {
-            SetRequirements(snapshots[0].Values, snapshots[0].Keys);
+            SetRequirements(snapshots[0].Values, snapshots[0].Keys, sourceOperation);
             return;
         }
 
@@ -837,7 +843,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
             }
         }
 
-        var imported = _resultStore.ImportVariableValues(combined.MoveToImmutable());
+        var imported = _resultStore.ImportVariableValues(
+            combined.MoveToImmutable(), sourceOperation ?? OperationPlan.Operation);
         var keys = new HashSet<string>(StringComparer.Ordinal);
         var ownedSnapshots = new (ImmutableArray<VariableValues>, HashSet<string>)[snapshots.Length];
         var offset = 0;
