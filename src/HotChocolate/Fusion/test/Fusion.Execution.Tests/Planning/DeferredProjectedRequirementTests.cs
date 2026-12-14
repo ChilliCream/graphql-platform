@@ -118,12 +118,50 @@ public sealed class DeferredProjectedRequirementTests : FusionTestBase
         }
     }
 
+    [Theory]
+    [InlineData("id: active")]
+    [InlineData("id")]
+    public void Plan_Should_KeepLocalProvider_When_ProjectedLeafMatchesLookupKey(string clientLeaf)
+    {
+        // arrange
+        var schema = ComposeUsers("addresses[id]", "addresses: [Address!]!");
+        var query = $$"""{ user { id ... @defer { other: addresses { {{clientLeaf}} } summary } } }""";
+
+        // act
+        var (fresh, parsed) = PlanAndParse(schema, query);
+
+        // assert
+        foreach (var plan in new[] { fresh, parsed })
+        {
+            var root = plan.AllNodes.OfType<OperationExecutionNode>().Single();
+            var incremental = plan.IncrementalPlans.Single();
+            var nodes = incremental.AllNodes.OfType<OperationExecutionNode>().ToArray();
+            var consumer = nodes.Single(n => n.SchemaName == "b");
+            var id = consumer.GetRequirementsArray().Single(r => r.Map.ToString() == "id");
+            var projection = consumer.GetRequirementsArray().Single(r => r.Map.ToString() == "addresses[id]");
+
+            nodes.Prepend(root).Select(DescribeEdges).MatchInlineSnapshots(
+                ["a local:  parent: ", "a local:  parent: ", "b local: 1 parent: "]);
+            nodes.Prepend(root).Select(n => ReadDocument(n).SelectionSet.ToString(false)).MatchInlineSnapshots(
+            [
+                "{ user { id } }",
+                $$"""{ user { other: addresses { {{clientLeaf}} } id addresses { id } } }""",
+                $$"""{ userById(id: ${{id.Key}}) { summary(zip: ${{projection.Key}}) } }"""
+            ]);
+            incremental.Operation.Definition.SelectionSet.ToString(false).MatchInlineSnapshot(
+                $$"""{ user { summary other: addresses { {{clientLeaf}} } id @fusion__requirement addresses @fusion__requirement { id @fusion__requirement } } }""");
+            new[] { DescribeRead(id), DescribeRead(projection) }.MatchInlineSnapshots(
+                ["ID! at $.user: id => { id }", "[String!]! at $.user: addresses[id] => { addresses { id } }"]);
+            Assert.Empty(incremental.Requirements);
+        }
+    }
+
     private static FusionSchemaDefinition ComposeUsers(string map, string addresses)
         => ComposeSchema(
             $$"""
             type Query { user: User }
             type User @key(fields: "id") { id: ID! {{addresses}} }
-            type Address { zip: String! active: Boolean! enabled: Boolean! }
+            type Address { id: String! zip: String! active: Boolean! enabled: Boolean! }
             """,
             $$"""
             type Query { userById(id: ID!): User @lookup @internal }
