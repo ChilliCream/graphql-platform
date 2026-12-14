@@ -158,11 +158,11 @@ public sealed class FieldSelectionMapValidator(
         FieldSelectionMapValidatorContext context)
     {
         var enclosingReceiver = context.Receiver;
-        var parent = context.Nodes.ElementAtOrDefault(1);
+        var parent = context.Nodes.Skip(1).SkipWhile(n => n is CoalesceValueSelectionNode).FirstOrDefault();
         var isLinkedReceiver = ReferenceEquals(enclosingReceiver?.Node, node);
         var isProjectionElement = isLinkedReceiver
             ? enclosingReceiver!.IsProjectionElement
-            : parent is ListValueSelectionNode list && ReferenceEquals(list.ElementSelection, node);
+            : parent is ListValueSelectionNode;
         var destinationCalls = parent switch
         {
             FunctionCallNode or FunctionCallListValueSelectionNode =>
@@ -175,7 +175,8 @@ public sealed class FieldSelectionMapValidator(
             node.Name.Value switch
             {
                 "first" or "last" => destinationCalls?.Push(node.Name.Value),
-                "filter" when isLinkedReceiver || (isProjectionElement && node.Receiver is PathNode) =>
+                "filter" when isLinkedReceiver || isProjectionElement
+                    || HasProjectedListReceiver(node.Receiver) =>
                     destinationCalls?.Push(node.Name.Value),
                 _ => null
             })
@@ -224,24 +225,18 @@ public sealed class FieldSelectionMapValidator(
 
         foreach (var type in receiver.Types)
         {
+            var isProjected = receiver.ProjectedTypes.Contains(type);
             if (GetKnownCallResult(node.Name.Value, type) is { } resultType)
             {
-                enclosingReceiver?.AddTerminalType(node, resultType, receiver.ProjectedField);
+                enclosingReceiver?.AddTerminalType(node, resultType, isProjected);
             }
-            else if (receiver.ProjectedField is { } field && node.Name.Value is "first" or "last" or "filter")
+            else if (isProjected && node.Name.Value is "first" or "last" or "filter")
             {
                 if (context.Errors.Count == errorCount)
                 {
-                    if (receiver.DestinationCalls is not null)
-                    {
-                        ReportFieldTypeMismatch(field, type, GetDestinationType(context), context);
-                    }
-                    else
-                    {
-                        context.Errors.Add(string.Format(
-                            FieldSelectionMapValidator_ExpectedListInputType,
-                            type.ToTypeNode().Print(indented: false)));
-                    }
+                    context.Errors.Add(string.Format(
+                        FieldSelectionMapValidator_ExpectedListInputType,
+                        type.ToTypeNode().Print(indented: false)));
                 }
 
                 return Break;
@@ -249,6 +244,16 @@ public sealed class FieldSelectionMapValidator(
         }
 
         return Continue;
+    }
+
+    private static bool HasProjectedListReceiver(IValueSelectionNode receiver)
+    {
+        while (receiver is FunctionCallNode call)
+        {
+            receiver = call.Receiver;
+        }
+
+        return receiver is PathListValueSelectionNode or FunctionCallListValueSelectionNode;
     }
 
     protected override ISyntaxVisitorAction VisitChildren(
@@ -525,7 +530,7 @@ public sealed class FieldSelectionMapValidator(
             receiver.AddTerminalType(
                 node,
                 terminalType,
-                !isLambdaPath && receiver.IsProjectedTerminal(node) ? GetLastFieldName(node) : null);
+                !isLambdaPath && receiver.IsProjectedTerminal(node));
         }
 
         if (context.Nodes.TryPeek(out var contextNode)
@@ -601,7 +606,8 @@ public sealed class FieldSelectionMapValidator(
                     && !IsLambdaPath(context)
                     && node.PathSegment is null
                     && (isDirectProjectionReceiver
-                        || context.Nodes.SkipWhile(n => n is PathSegmentNode).ElementAtOrDefault(1) is ListValueSelectionNode)
+                        || context.Nodes.SkipWhile(n => n is PathSegmentNode).Skip(1)
+                            .SkipWhile(n => n is CoalesceValueSelectionNode).FirstOrDefault() is ListValueSelectionNode)
                     && !ValidateFieldType(node, field.Type, calls, context))
                 {
                     return Break;
@@ -1012,9 +1018,7 @@ public sealed class FieldSelectionMapValidator(
             }
         }
 
-        if (!context.IgnoreInputType
-            && !IsReceiverProjection(selectionNode, context)
-            && context.DestinationCalls is not { IsEmpty: false })
+        if (UsesListDestination(selectionNode, context))
         {
             var inputType = context.InputTypes.Peek();
             if (inputType.NullableType() is not ListType inputList)
@@ -1050,21 +1054,43 @@ public sealed class FieldSelectionMapValidator(
             context.IgnoreInputType |= context.DestinationCalls is null;
         }
 
-        // A projected list absorbs the leading filters and the endpoint that takes one item.
         if (context.DestinationCalls is { IsEmpty: false } calls)
         {
-            while (calls.Peek() == "filter")
-            {
-                calls = calls.Pop();
-            }
-
-            context.DestinationCalls = calls.Pop();
+            context.DestinationCalls = GetCallsAfterListEndpoint(calls) ?? [];
         }
 
         var action = base.VisitChildren(node, context);
         context.DestinationCalls = enclosingCalls;
         context.IgnoreInputType = ignoreInputType;
         return action;
+    }
+
+    private static bool UsesListDestination(ListValueSelectionNode node, FieldSelectionMapValidatorContext context)
+    {
+        if (context.IgnoreInputType)
+        {
+            return false;
+        }
+
+        return IsReceiverProjection(node, context)
+            ? context.Receiver!.DestinationCalls is { } calls && GetCallsAfterListEndpoint(calls) is null
+            : GetCallsAfterListEndpoint(context.DestinationCalls) is null;
+    }
+
+    // Filters retain the projected list. An endpoint consumes it and passes the remaining calls to its elements.
+    private static ImmutableStack<string>? GetCallsAfterListEndpoint(ImmutableStack<string>? calls)
+    {
+        while (calls is { IsEmpty: false })
+        {
+            if (calls.Peek() is "first" or "last")
+            {
+                return calls.Pop();
+            }
+
+            calls = calls.Pop();
+        }
+
+        return null;
     }
 
     private static bool IsReceiverProjection(ListValueSelectionNode node, FieldSelectionMapValidatorContext context)
@@ -1091,9 +1117,7 @@ public sealed class FieldSelectionMapValidator(
         ListValueSelectionNode selectionNode,
         FieldSelectionMapValidatorContext context)
     {
-        if (!context.IgnoreInputType
-            && !IsReceiverProjection(selectionNode, context)
-            && context.DestinationCalls is not { IsEmpty: false })
+        if (UsesListDestination(selectionNode, context))
         {
             context.InputTypes.Pop();
         }
@@ -1151,7 +1175,7 @@ public sealed class FieldSelectionMapValidatorContext
 
     internal bool IgnoreInputType { get; set; }
 
-    // Calls in receiver order, ending with an endpoint when non-empty. Null denotes an opaque result.
+    // Known calls in receiver order. Null denotes an opaque result.
     internal ImmutableStack<string>? DestinationCalls { get; set; }
 
     internal LambdaBinding? GetLambdaBinding(PathNode path)
@@ -1174,61 +1198,69 @@ public sealed class FieldSelectionMapValidatorContext
 
     internal sealed class FunctionReceiver(IValueSelectionNode node, ImmutableStack<string>? destinationCalls)
     {
-        private readonly (IValueSelectionNode Node, int ListDepth) _terminal = GetTerminalSelection(node);
-
         public IValueSelectionNode Node { get; } = node;
 
         public ImmutableStack<string>? DestinationCalls { get; } = destinationCalls;
 
         public bool IsProjectionElement { get; init; }
 
-        public string? ProjectedField { get; private set; }
+        public HashSet<IType> ProjectedTypes { get; } = [];
 
         public HashSet<IType> Types { get; } = [];
 
         public bool IsProjectedTerminal(PathNode path)
-            => (_terminal.ListDepth > 0 || IsProjectionElement) && ReferenceEquals(_terminal.Node, path);
+            => GetTerminalListDepth(Node, path, 0) is { } depth && (depth > 0 || IsProjectionElement);
 
-        public void AddTerminalType(IValueSelectionNode selection, IType type, string? projectedField)
+        public void AddTerminalType(IValueSelectionNode selection, IType type, bool isProjected)
         {
-            if (!ReferenceEquals(_terminal.Node, selection))
+            if (GetTerminalListDepth(Node, selection, 0) is not { } depth)
             {
                 return;
             }
 
-            for (var i = 0; i < _terminal.ListDepth; i++)
+            for (var i = 0; i < depth; i++)
             {
                 type = new ListType(type);
             }
 
             Types.Add(type);
-            ProjectedField ??= projectedField;
+
+            if (isProjected)
+            {
+                ProjectedTypes.Add(type);
+            }
         }
 
-        private static (IValueSelectionNode Node, int ListDepth) GetTerminalSelection(IValueSelectionNode node)
+        private static int? GetTerminalListDepth(IValueSelectionNode node, IValueSelectionNode terminal, int depth)
         {
-            var list = node switch
+            while (true)
             {
-                PathListValueSelectionNode projection => projection.ListValueSelection,
-                FunctionCallListValueSelectionNode projection => projection.ListValueSelection,
-                _ => null
-            };
-            var depth = 0;
-
-            while (list is not null)
-            {
-                depth++;
-                node = list.ElementSelection;
-                list = node switch
+                switch (node)
                 {
-                    PathListValueSelectionNode projection => projection.ListValueSelection,
-                    FunctionCallListValueSelectionNode projection => projection.ListValueSelection,
-                    ListValueSelectionNode nestedList => nestedList,
-                    _ => null
-                };
-            }
+                    case PathListValueSelectionNode projection:
+                        node = projection.ListValueSelection;
+                        break;
+                    case FunctionCallListValueSelectionNode projection:
+                        node = projection.ListValueSelection;
+                        break;
+                    case ListValueSelectionNode list:
+                        node = list.ElementSelection;
+                        depth++;
+                        break;
+                    case CoalesceValueSelectionNode coalesce:
+                        foreach (var branch in coalesce.Branches)
+                        {
+                            if (GetTerminalListDepth(branch, terminal, depth) is { } branchDepth)
+                            {
+                                return branchDepth;
+                            }
+                        }
 
-            return (node, depth);
+                        return null;
+                    default:
+                        return ReferenceEquals(node, terminal) ? depth : null;
+                }
+            }
         }
     }
 
