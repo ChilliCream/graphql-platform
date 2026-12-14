@@ -116,24 +116,9 @@ public sealed class FieldSelectionMapValidator(
             return Skip;
         }
 
-        if (context.OutputTypes.Count == 0)
+        if (context.OutputTypes.Count == 0 && node is PathSegmentNode)
         {
-            if (node is PathSegmentNode)
-            {
-                return Skip;
-            }
-
-            if (node is ListValueSelectionNode
-                && context.InputTypes.Peek() is { } inputType
-                && inputType.NullableType() is not ListType)
-            {
-                context.Errors.Add(
-                    string.Format(
-                        FieldSelectionMapValidator_ExpectedListInputType,
-                        inputType.ToTypeNode().ToString(indented: false)));
-
-                return Skip;
-            }
+            return Skip;
         }
 
         if (TryGetContextPath(node, context) is { } contextPath
@@ -173,7 +158,11 @@ public sealed class FieldSelectionMapValidator(
         FieldSelectionMapValidatorContext context)
     {
         var enclosingReceiver = context.Receiver;
-        var receiver = new FieldSelectionMapValidatorContext.FunctionReceiver(node.Receiver);
+        var usesDestinationElement = node.Name.Value is "first" or "last"
+            && context.Nodes.ElementAtOrDefault(1) is not (FunctionCallNode
+                or FunctionCallPathNode or FunctionCallObjectValueSelectionNode
+                or FunctionCallListValueSelectionNode or LambdaNode);
+        var receiver = new FieldSelectionMapValidatorContext.FunctionReceiver(node.Receiver, usesDestinationElement);
         context.Receiver = receiver;
         var action = Visit(node.Receiver, node, context);
         context.Receiver = enclosingReceiver;
@@ -505,7 +494,7 @@ public sealed class FieldSelectionMapValidator(
                     return Break;
                 }
 
-                if (!IsLambdaPath(context))
+                if (!context.IgnoreInputType && !IsLambdaPath(context))
                 {
                     var fieldType = field.Type;
                     var inputType = context.InputTypes.Peek();
@@ -667,7 +656,8 @@ public sealed class FieldSelectionMapValidator(
         ObjectValueSelectionNode selectionNode,
         FieldSelectionMapValidatorContext context)
     {
-        if (context.InputTypes.Peek().NullableType() is not IInputObjectTypeDefinition inputType)
+        if (context.IgnoreInputType
+            || context.InputTypes.Peek().NullableType() is not IInputObjectTypeDefinition inputType)
         {
             return Continue;
         }
@@ -715,13 +705,19 @@ public sealed class FieldSelectionMapValidator(
     {
         var currentInputType = context.InputTypes.Peek();
 
-        if (currentInputType.NullableType() is IInputObjectTypeDefinition inputType)
+        if (!context.IgnoreInputType)
         {
-            if (inputType.Fields.TryGetField(node.Name.Value, out var inputField))
+            if (currentInputType.NullableType() is not IInputObjectTypeDefinition inputType)
             {
-                context.InputTypes.Push(inputField.Type);
+                context.Errors.Add(
+                    string.Format(
+                        FieldSelectionMapValidator_ExpectedInputObjectType,
+                        currentInputType.ToTypeNode().ToString(indented: false)));
+
+                return Break;
             }
-            else
+
+            if (!inputType.Fields.TryGetField(node.Name.Value, out var inputField))
             {
                 context.Errors.Add(
                     string.Format(
@@ -731,15 +727,8 @@ public sealed class FieldSelectionMapValidator(
 
                 return Skip;
             }
-        }
-        else
-        {
-            context.Errors.Add(
-                string.Format(
-                    FieldSelectionMapValidator_ExpectedInputObjectType,
-                    currentInputType.ToTypeNode().ToString(indented: false)));
 
-            return Break;
+            context.InputTypes.Push(inputField.Type);
         }
 
         if (node.ValueSelection is null
@@ -780,7 +769,11 @@ public sealed class FieldSelectionMapValidator(
         ObjectFieldSelectionNode node,
         FieldSelectionMapValidatorContext context)
     {
-        context.InputTypes.Pop();
+        if (!context.IgnoreInputType)
+        {
+            context.InputTypes.Pop();
+        }
+
         context.LastNullableField = null;
 
         return Continue;
@@ -808,28 +801,75 @@ public sealed class FieldSelectionMapValidator(
         ListValueSelectionNode selectionNode,
         FieldSelectionMapValidatorContext context)
     {
-        // The node itself is on top of the stack, its parent is below.
-        if (context.Nodes.ElementAtOrDefault(1) is PathListValueSelectionNode pathList
-            && context.OutputTypes.Peek().NullableType() is ListType listType
-            && listType.ElementType().NamedType().IsLeafType())
-        {
-            context.Errors.Add(
-                string.Format(
-                    FieldSelectionMapValidator_FieldInvalidSubselections,
-                    GetLastFieldName(pathList.Path)));
-
-            return Break;
-        }
-
-        context.InputTypes.Push(context.InputTypes.Peek().ElementType());
+        ListType? outputList = null;
 
         if (context.OutputTypes.TryPeek(out var outputType))
         {
-            context.OutputTypes.Push(outputType.ElementType());
+            outputList = outputType.NullableType() as ListType;
+            if (context.Nodes.ElementAtOrDefault(1) is PathListValueSelectionNode pathList
+                && (outputList is null || outputList.ElementType.NamedType().IsLeafType()))
+            {
+                context.Errors.Add(
+                    string.Format(FieldSelectionMapValidator_FieldInvalidSubselections, GetLastFieldName(pathList.Path)));
+
+                return Break;
+            }
+
+            if (outputList is null)
+            {
+                context.Errors.Add(
+                    string.Format(FieldSelectionMapValidator_InvalidFieldParentType, selectionNode.ElementSelection, outputType));
+
+                return Break;
+            }
+        }
+
+        if (!context.IgnoreInputType && !IsReceiverProjection(selectionNode, context))
+        {
+            var inputType = context.InputTypes.Peek();
+            if (inputType.NullableType() is not ListType inputList)
+            {
+                context.Errors.Add(
+                    string.Format(
+                        FieldSelectionMapValidator_ExpectedListInputType,
+                        inputType.ToTypeNode().ToString(indented: false)));
+
+                return Break;
+            }
+
+            context.InputTypes.Push(inputList.ElementType);
+        }
+
+        if (outputList is not null)
+        {
+            context.OutputTypes.Push(outputList.ElementType);
         }
 
         return Continue;
     }
+
+    protected override ISyntaxVisitorAction VisitChildren(
+        ListValueSelectionNode node,
+        FieldSelectionMapValidatorContext context)
+    {
+        var ignoreInputType = context.IgnoreInputType;
+        if (IsReceiverProjection(node, context) && !context.Receiver!.UsesDestinationElement)
+        {
+            context.IgnoreInputType = true;
+        }
+
+        var action = base.VisitChildren(node, context);
+        context.IgnoreInputType = ignoreInputType;
+        return action;
+    }
+
+    private static bool IsReceiverProjection(ListValueSelectionNode node, FieldSelectionMapValidatorContext context)
+        => context.Receiver?.Node switch
+        {
+            PathListValueSelectionNode projection => ReferenceEquals(projection.ListValueSelection, node),
+            FunctionCallListValueSelectionNode projection => ReferenceEquals(projection.ListValueSelection, node),
+            _ => false
+        };
 
     private static string GetLastFieldName(PathNode path)
     {
@@ -847,7 +887,11 @@ public sealed class FieldSelectionMapValidator(
         ListValueSelectionNode selectionNode,
         FieldSelectionMapValidatorContext context)
     {
-        context.InputTypes.Pop();
+        if (!context.IgnoreInputType && !IsReceiverProjection(selectionNode, context))
+        {
+            context.InputTypes.Pop();
+        }
+
         context.OutputTypes.TryPop(out _);
 
         return Continue;
@@ -887,6 +931,7 @@ public sealed class FieldSelectionMapValidatorContext
         Lambda = parent.Lambda;
         LambdaReceiverTypes = parent.LambdaReceiverTypes;
         Receiver = parent.Receiver;
+        IgnoreInputType = parent.IgnoreInputType;
     }
 
     internal LambdaBinding? Lambda { get; set; }
@@ -894,6 +939,8 @@ public sealed class FieldSelectionMapValidatorContext
     internal HashSet<IType>? LambdaReceiverTypes { get; set; }
 
     internal FunctionReceiver? Receiver { get; set; }
+
+    internal bool IgnoreInputType { get; set; }
 
     internal LambdaBinding? GetLambdaBinding(PathNode path)
     {
@@ -913,9 +960,11 @@ public sealed class FieldSelectionMapValidatorContext
 
     internal sealed record LambdaBinding(string Parameter, IType? ElementType, LambdaBinding? Enclosing);
 
-    internal sealed class FunctionReceiver(IValueSelectionNode node)
+    internal sealed class FunctionReceiver(IValueSelectionNode node, bool usesDestinationElement)
     {
         public IValueSelectionNode Node { get; } = node;
+
+        public bool UsesDestinationElement { get; } = usesDestinationElement;
 
         public HashSet<IType> Types { get; } = [];
     }
