@@ -189,17 +189,7 @@ public sealed partial class OperationPlanner
         string shortHash,
         OperationDefinitionNode operationDefinition,
         CancellationToken cancellationToken = default)
-        => CreatePlan(id, hash, shortHash, operationDefinition, out _, cancellationToken);
-
-    internal OperationPlan CreatePlan(
-        string id,
-        string hash,
-        string shortHash,
-        OperationDefinitionNode operationDefinition,
-        out PlanSearchCost searchCost,
-        CancellationToken cancellationToken)
     {
-        searchCost = new PlanSearchCost(0, s_emptyStepDepths);
         ArgumentException.ThrowIfNullOrEmpty(id);
         ArgumentException.ThrowIfNullOrEmpty(hash);
         ArgumentException.ThrowIfNullOrEmpty(shortHash);
@@ -328,7 +318,6 @@ public sealed partial class OperationPlanner
                     searchSpace = eventStreamPlan.SearchSpace;
                     expandedNodes = eventStreamPlan.ExpandedNodes;
                     stepCount = eventStreamPlan.StepCount;
-                    searchCost = eventStreamPlan.SearchCost;
                 }
                 else
                 {
@@ -367,7 +356,6 @@ public sealed partial class OperationPlanner
                     searchSpace = plan.Value.SearchSpace;
                     expandedNodes = plan.Value.ExpandedNodes;
                     stepCount = plan.Value.StepCount;
-                    searchCost = plan.Value.SearchCost;
                 }
 
                 internalOperationDefinition =
@@ -724,8 +712,7 @@ public sealed partial class OperationPlanner
             bestCompletePlan.Steps,
             searchSpace,
             expandedNodes,
-            bestCompletePlan.OperationStepCount,
-            new PlanSearchCost(bestCompletePlan.PathCost, bestCompletePlan.OperationStepDepths));
+            bestCompletePlan.OperationStepCount);
 
         static string FormatWorkItemName(WorkItem workItem)
             => workItem switch
@@ -1032,8 +1019,7 @@ public sealed partial class OperationPlanner
             steps,
             plan.Value.SearchSpace,
             plan.Value.ExpandedNodes,
-            plan.Value.StepCount,
-            plan.Value.SearchCost);
+            plan.Value.StepCount);
     }
 
     private OperationDefinitionNode CreateEventStreamMessageOperationDefinition(
@@ -1140,8 +1126,7 @@ public sealed partial class OperationPlanner
         ImmutableList<PlanStep> Steps,
         int SearchSpace,
         int ExpandedNodes,
-        int StepCount,
-        PlanSearchCost SearchCost);
+        int StepCount);
 
     private void PlanRootSelections(
         OperationWorkItem workItem,
@@ -4894,8 +4879,7 @@ public sealed partial class OperationPlanner
         ImmutableList<PlanStep> Steps,
         int SearchSpace,
         int ExpandedNodes,
-        int StepCount,
-        PlanSearchCost SearchCost);
+        int StepCount);
 
     private readonly struct OperationStepCostState(
         int maxDepth,
