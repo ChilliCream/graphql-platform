@@ -38,12 +38,10 @@ public class WebSocketConnectionTests
     public async Task ExecuteAsync_Completed_Complete()
     {
         // arrange
-#pragma warning disable CS1998
         async IAsyncEnumerable<OperationMessage> Producer()
         {
             yield break;
         }
-#pragma warning restore CS1998
 
         var operationRequest = new OperationRequest("foo", GetHeroQueryDocument.Instance);
         var managerMock = new Mock<ISession>();
@@ -70,7 +68,6 @@ public class WebSocketConnectionTests
     public async Task ExecuteAsync_Data_ParseJson()
     {
         // arrange
-#pragma warning disable CS1998
         async IAsyncEnumerable<OperationMessage> Producer()
         {
             var messageData = JsonDocument.Parse("""{ "Foo": "Bar" }""");
@@ -78,7 +75,6 @@ public class WebSocketConnectionTests
                 new DataDocumentOperationMessage<JsonDocument>(messageData);
             yield return msg;
         }
-#pragma warning restore CS1998
 
         var operationRequest = new OperationRequest("foo", GetHeroQueryDocument.Instance);
         var managerMock = new Mock<ISession>();
@@ -106,12 +102,10 @@ public class WebSocketConnectionTests
     public async Task ExecuteAsync_Error_ReturnResult()
     {
         // arrange
-#pragma warning disable CS1998
         async IAsyncEnumerable<OperationMessage> Producer()
         {
             yield return ErrorOperationMessage.ConnectionInitializationError;
         }
-#pragma warning restore CS1998
 
         var operationRequest = new OperationRequest("foo", GetHeroQueryDocument.Instance);
         var managerMock = new Mock<ISession>();
@@ -140,12 +134,10 @@ public class WebSocketConnectionTests
     public async Task ExecuteAsync_Cancelled_ReturnResult()
     {
         // arrange
-#pragma warning disable CS1998
         async IAsyncEnumerable<OperationMessage> Producer()
         {
             yield return CancelledOperationMessage.Default;
         }
-#pragma warning restore CS1998
 
         var operationRequest = new OperationRequest("foo", GetHeroQueryDocument.Instance);
         var managerMock = new Mock<ISession>();
@@ -174,12 +166,10 @@ public class WebSocketConnectionTests
     public async Task ExecuteAsync_Completed_ReturnResult()
     {
         // arrange
-#pragma warning disable CS1998
         async IAsyncEnumerable<OperationMessage> Producer()
         {
             yield return CompleteOperationMessage.Default;
         }
-#pragma warning restore CS1998
 
         var operationRequest = new OperationRequest("foo", GetHeroQueryDocument.Instance);
         var managerMock = new Mock<ISession>();
