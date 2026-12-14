@@ -6,7 +6,6 @@ end_of_line = lf
 indent_size = 2
 indent_style = space
 insert_final_newline = true
-max_line_length = 120
 trim_trailing_whitespace = true
 
 [*.{bat,cmd,ps1}]
@@ -14,6 +13,7 @@ end_of_line = crlf
 
 [*.cs]
 indent_size = 4
+max_line_length = 120
 
 # ReSharper
 resharper_align_multiline_binary_expressions_chain = false
