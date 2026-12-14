@@ -132,6 +132,42 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The argument &apos;{0}&apos; on @{1} at &apos;{2}&apos; in schema &apos;{3}&apos; has an invalid value.
+        /// </summary>
+        internal static string ConnectApplications_InvalidArgument {
+            get {
+                return ResourceManager.GetString("ConnectApplications_InvalidArgument", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The argument &apos;http&apos; on @{0} at &apos;{1}&apos; in schema &apos;{2}&apos; must set exactly one of the fields GET, POST, PUT, PATCH and DELETE.
+        /// </summary>
+        internal static string ConnectApplications_InvalidHttpMethod {
+            get {
+                return ResourceManager.GetString("ConnectApplications_InvalidHttpMethod", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The argument &apos;{0}&apos; on @{1} at &apos;{2}&apos; in schema &apos;{3}&apos; is not part of the connect specification.
+        /// </summary>
+        internal static string ConnectApplications_UnknownArgument {
+            get {
+                return ResourceManager.GetString("ConnectApplications_UnknownArgument", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The connect specification version &apos;{0}&apos; in schema &apos;{1}&apos; is not supported. Supported versions are v0.1 to v0.4.
+        /// </summary>
+        internal static string ConnectLink_VersionNotSupported {
+            get {
+                return ResourceManager.GetString("ConnectLink_VersionNotSupported", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to {0} (Schema: &apos;{1}&apos;).
         /// </summary>
         internal static string CompositionLogExtensions_EntryMessageWithSchemaName {

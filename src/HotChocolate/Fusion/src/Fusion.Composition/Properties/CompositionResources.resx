@@ -42,6 +42,18 @@
   <data name="PolicyInheritance_UnexpectedTypeKind" xml:space="preserve">
     <value>The type kind '{0}' does not carry policy directives.</value>
   </data>
+  <data name="ConnectApplications_InvalidArgument" xml:space="preserve">
+    <value>The argument '{0}' on @{1} at '{2}' in schema '{3}' has an invalid value.</value>
+  </data>
+  <data name="ConnectApplications_InvalidHttpMethod" xml:space="preserve">
+    <value>The argument 'http' on @{0} at '{1}' in schema '{2}' must set exactly one of the fields GET, POST, PUT, PATCH and DELETE.</value>
+  </data>
+  <data name="ConnectApplications_UnknownArgument" xml:space="preserve">
+    <value>The argument '{0}' on @{1} at '{2}' in schema '{3}' is not part of the connect specification.</value>
+  </data>
+  <data name="ConnectLink_VersionNotSupported" xml:space="preserve">
+    <value>The connect specification version '{0}' in schema '{1}' is not supported. Supported versions are v0.1 to v0.4.</value>
+  </data>
   <data name="CompositionLogExtensions_EntryMessageWithSchemaName" xml:space="preserve">
     <value>{0} (Schema: '{1}')</value>
   </data>

@@ -44,10 +44,13 @@ public interface IObjectTypeDescriptor<TRuntimeType>
     IObjectTypeDescriptor<TRuntimeType> Deprecated();
 
     /// <summary>
+    /// <para>
     /// Defines the field binding behavior.
-    ///
+    /// </para>
+    /// <para>
     /// The default binding behavior is set to
     /// <see cref="BindingBehavior.Implicit"/>.
+    /// </para>
     /// </summary>
     /// <param name="behavior">
     /// The binding behavior.

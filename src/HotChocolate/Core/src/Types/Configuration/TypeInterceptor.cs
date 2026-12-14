@@ -94,10 +94,13 @@ public abstract class TypeInterceptor
     }
 
     /// <summary>
+    /// <para>
     /// If all types are registered you can analyze them and add more new types at this point.
     /// This event could be hit multiple times.
-    ///
+    /// </para>
+    /// <para>
     /// Ones <see cref="OnTypesInitialized"/> is hit, no more types can be added.
+    /// </para>
     /// </summary>
     /// <param name="discoveryContexts">
     /// The discovery contexts of types that are already initialized.
