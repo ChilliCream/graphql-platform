@@ -57,7 +57,7 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
         if (node.Options is { DeduplicateStates: true, UseDependencyDepth: true }
             && (_stateKeys ??= new PlanStateKeyBuilder(schema)).Create(node) is { } key)
         {
-            var costs = _bestPathCosts ??= new Dictionary<string, double>(StringComparer.Ordinal);
+            var costs = _bestPathCosts ??= [with(StringComparer.Ordinal)];
             var pathCost = node.PathCost;
             if (costs.TryGetValue(key, out var bestPathCost) && bestPathCost <= pathCost)
             {

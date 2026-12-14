@@ -21,9 +21,9 @@ internal sealed class PlanStateKeyBuilder(FusionSchemaDefinition schema)
     private readonly Dictionary<int, int> _stepIds = [];
     private readonly HashSet<uint> _wrapperIds = [];
     private readonly List<int> _edges = [];
-    private readonly HashSet<string> _schemas = new(StringComparer.Ordinal);
-    private readonly ConditionalWeakTable<ISyntaxNode, string> _texts = new();
-    private readonly Dictionary<Lookup, int> _lookupIds = new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<string> _schemas = [with(StringComparer.Ordinal)];
+    private readonly ConditionalWeakTable<ISyntaxNode, string> _texts = [];
+    private readonly Dictionary<Lookup, int> _lookupIds = [with(ReferenceEqualityComparer.Instance)];
 
     public string? Create(PlanNode node)
     {
