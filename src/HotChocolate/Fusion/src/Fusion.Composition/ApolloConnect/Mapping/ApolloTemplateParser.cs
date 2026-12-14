@@ -2,24 +2,6 @@ using System.Collections.Immutable;
 
 namespace HotChocolate.Fusion.ApolloConnect.Mapping;
 
-/// <summary>
-/// A template part with a start offset and an exclusive end offset in the template text.
-/// </summary>
-internal abstract record ApolloTemplatePart(int Start, int End);
-
-internal sealed record ApolloTemplateLiteral(int Start, int End, string Text)
-    : ApolloTemplatePart(Start, End);
-
-/// <summary>
-/// A template expression whose mapping node locations are relative to its expression text.
-/// </summary>
-internal sealed record ApolloTemplateExpression(
-    int Start,
-    int End,
-    string Text,
-    ApolloMappingDocumentNode Mapping)
-    : ApolloTemplatePart(Start, End);
-
 internal static class ApolloTemplateParser
 {
     public static ImmutableArray<ApolloTemplatePart> Parse(string text, ConnectVersion version)
