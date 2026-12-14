@@ -151,7 +151,6 @@ public ref struct FieldSelectionMapParser
 
         PathNode? path = null;
         ObjectValueSelectionNode? objectValueSelection = null;
-        ListValueSelectionNode? listValueSelection = null;
 
         // ReSharper disable once SwitchStatementHandlesSomeKnownEnumValuesWithDefault
         switch (_reader.TokenKind)
@@ -174,8 +173,12 @@ public ref struct FieldSelectionMapParser
                         break;
 
                     case TokenKind.LeftSquareBracket:
-                        listValueSelection = ParseListValueSelection();
-                        break;
+                        var listValueSelection = ParseListValueSelection(out var listEnd);
+                        var continuesWithCall = _reader.TokenKind == TokenKind.Arrow;
+                        var location = continuesWithCall ? CreateLocation(in start, listEnd) : CreateLocation(in start);
+                        var projection = new PathListValueSelectionNode(location, path, listValueSelection);
+
+                        return continuesWithCall ? ParseFunctionCallChain(projection, in start) : projection;
 
                     case TokenKind.Arrow:
                         return ParseFunctionCallChain(path, in start);
@@ -202,11 +205,6 @@ public ref struct FieldSelectionMapParser
             if (objectValueSelection is not null)
             {
                 return new PathObjectValueSelectionNode(CreateLocation(in start), path, objectValueSelection);
-            }
-
-            if (listValueSelection is not null)
-            {
-                return new PathListValueSelectionNode(CreateLocation(in start), path, listValueSelection);
             }
 
             return path;
@@ -249,13 +247,17 @@ public ref struct FieldSelectionMapParser
 
     private IValueSelectionNode ParseFunctionCallChain(IValueSelectionNode receiver, in TokenInfo start)
     {
+        var hasCall = false;
+        var hasProjection = receiver is PathListValueSelectionNode;
+
         while (true)
         {
             // ReSharper disable once SwitchStatementMissingSomeEnumCasesNoDefault
             switch (_reader.TokenKind)
             {
                 case TokenKind.Arrow:
-                    receiver = ParseFunctionCall(receiver, in start);
+                    receiver = ParseFunctionCall(receiver, in start, hasProjection);
+                    hasCall = true;
                     break;
 
                 case TokenKind.Period when PeekNextTokenKind() == TokenKind.LeftBrace:
@@ -281,12 +283,18 @@ public ref struct FieldSelectionMapParser
 
                 case TokenKind.LeftSquareBracket:
                     CountNode();
-                    var listValueSelection = ParseListValueSelection();
+                    var listValueSelection = ParseListValueSelection(out var listEnd);
+                    var continuesWithCall = hasCall && _reader.TokenKind == TokenKind.Arrow;
+                    var location = continuesWithCall ? CreateLocation(in start, listEnd) : CreateLocation(in start);
+                    receiver = new FunctionCallListValueSelectionNode(location, receiver, listValueSelection);
 
-                    return new FunctionCallListValueSelectionNode(
-                        CreateLocation(in start),
-                        receiver,
-                        listValueSelection);
+                    if (!continuesWithCall)
+                    {
+                        return receiver;
+                    }
+
+                    hasProjection = true;
+                    break;
 
                 default:
                     return receiver;
@@ -294,7 +302,10 @@ public ref struct FieldSelectionMapParser
         }
     }
 
-    private FunctionCallNode ParseFunctionCall(IValueSelectionNode receiver, in TokenInfo start)
+    private FunctionCallNode ParseFunctionCall(
+        IValueSelectionNode receiver,
+        in TokenInfo start,
+        bool hasProjectedReceiver)
     {
         CountNode();
 
@@ -330,9 +341,11 @@ public ref struct FieldSelectionMapParser
 
         _isCommaSignificant = wasCommaSignificant;
 
+        var callEnd = _reader.End;
         Expect(TokenKind.RightParenthesis);
 
-        return new FunctionCallNode(CreateLocation(in start), receiver, name, arguments.ToImmutable());
+        var location = hasProjectedReceiver ? CreateLocation(in start, callEnd) : CreateLocation(in start);
+        return new FunctionCallNode(location, receiver, name, arguments.ToImmutable());
     }
 
     /// <summary>
@@ -832,7 +845,9 @@ public ref struct FieldSelectionMapParser
         };
     }
 
-    private ListValueSelectionNode ParseListValueSelection()
+    private ListValueSelectionNode ParseListValueSelection() => ParseListValueSelection(out _);
+
+    private ListValueSelectionNode ParseListValueSelection(out int end)
     {
         var start = Start();
 
@@ -855,6 +870,7 @@ public ref struct FieldSelectionMapParser
 
         _isCommaSignificant = wasCommaSignificant;
 
+        end = _reader.End;
         Expect(TokenKind.RightSquareBracket);
 
         var location = CreateLocation(in start);
@@ -964,10 +980,12 @@ public ref struct FieldSelectionMapParser
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private Location? CreateLocation(in TokenInfo start)
+    private Location? CreateLocation(in TokenInfo start) => CreateLocation(in start, _reader.End);
+
+    private Location? CreateLocation(in TokenInfo start, int end)
     {
         return _options.NoLocations
             ? null
-            : new Location(start.Start, _reader.End, start.Line, start.Column);
+            : new Location(start.Start, end, start.Line, start.Column);
     }
 }
