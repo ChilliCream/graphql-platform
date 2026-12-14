@@ -1,4 +1,6 @@
 using HotChocolate.Execution;
+using HotChocolate.Fusion.Execution.Nodes;
+using HotChocolate.Fusion.Execution.Nodes.Serialization;
 using HotChocolate.Language;
 
 namespace HotChocolate.Fusion.Planning.Search;
@@ -44,7 +46,7 @@ public sealed class PruneBoundTests(ITestOutputHelper output) : FusionTestBase
     }
 
     [Fact]
-    public void Fuzz_Should_ReachReferenceCost_When_ExactBoundPrunes()
+    public void Fuzz_Should_MatchReferencePlanMeasures_When_ExactBoundPrunes()
     {
         // arrange
         var seeds = PlannerSearchTests.GetBaselineSeeds(expansionLimit: 2_000).ToArray();
@@ -59,27 +61,55 @@ public sealed class PruneBoundTests(ITestOutputHelper output) : FusionTestBase
             MaxExpandedNodes = 2_000_000
         };
         var compared = 0;
+        var referenceCaps = new List<int>();
 
-        // act
         foreach (var seed in seeds)
         {
+            // arrange
             var (schemas, operation) = PlannerFuzzGenerator.Generate(seed);
             var schema = ComposeSchema(schemas);
-            OperationPlanner.PlanSearchCost reference;
+
+            // act
+            OperationPlan reference;
             try
             {
-                (_, reference) = DependencyDepthTests.PlanWithCost(schema, operation, referenceOptions);
+                reference = PlanOperation(schema, operation, referenceOptions);
             }
             catch (OperationPlannerGuardrailException exception)
                 when (exception.Reason is OperationPlannerGuardrailReason.MaxExpandedNodesExceeded)
             {
                 output.WriteLine($"Seed {seed}: not comparable (reference expansion limit {exception.Limit}).");
+                referenceCaps.Add(seed);
                 continue;
             }
 
-            var (_, exact) = DependencyDepthTests.PlanWithCost(schema, operation, exactOptions);
-            Assert.True(exact.PathCost.Equals(reference.PathCost),
-                $"Seed {seed}: exact {exact.PathCost:R}, path-cost-only {reference.PathCost:R}.");
+            OperationPlan exact;
+            try
+            {
+                exact = PlanOperation(schema, operation, exactOptions);
+            }
+            catch (OperationPlannerGuardrailException exception)
+            {
+                output.WriteLine($"Seed {seed}: exact-bound planning failed ({exception.Message}).");
+                throw;
+            }
+
+            // assert
+            var referenceMeasures = PlanMeasures.Measure(reference);
+            var exactMeasures = PlanMeasures.Measure(exact);
+            if (referenceMeasures != exactMeasures)
+            {
+                var formatter = new YamlOperationPlanFormatter();
+                Assert.Fail(
+                    $"""
+                    Seed {seed}: plan measures differ.
+                    Path-cost-only: {referenceMeasures}
+                    {formatter.Format(reference)}
+                    Exact bound: {exactMeasures}
+                    {formatter.Format(exact)}
+                    """);
+            }
+
             compared++;
         }
 
@@ -88,11 +118,7 @@ public sealed class PruneBoundTests(ITestOutputHelper output) : FusionTestBase
             + $"with limit {referenceOptions.MaxExpandedNodes}; {seeds.Length - compared} not comparable.";
         output.WriteLine(summary);
         Assert.True(seeds.Length > 0 && compared * 5 >= seeds.Length * 4, summary);
+        Assert.Equal((726, 728), (compared, seeds.Length));
+        Assert.Equal<int>([812, 975], referenceCaps);
     }
-}
-
-[CollectionDefinition(Name, DisableParallelization = true)]
-public sealed class SerialPlannerSearchCollection
-{
-    public const string Name = "Serial planner search";
 }

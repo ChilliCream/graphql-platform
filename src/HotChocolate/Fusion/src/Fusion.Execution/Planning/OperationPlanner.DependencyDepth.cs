@@ -1,20 +1,7 @@
-using System.Collections.Immutable;
-
 namespace HotChocolate.Fusion.Planning;
 
 public sealed partial class OperationPlanner
 {
-    private static readonly ImmutableDictionary<int, int> s_emptyStepDepths =
-#if NET10_0_OR_GREATER
-        [];
-#else
-        ImmutableDictionary<int, int>.Empty;
-#endif
-
-    internal readonly record struct PlanSearchCost(
-        double PathCost,
-        ImmutableDictionary<int, int> StepDepths);
-
     private static List<(int Provider, int Dependent)>? CreateDependencyDepthUpdates(PlanNode current)
         => current.Options.UseDependencyDepth ? [] : null;
 
