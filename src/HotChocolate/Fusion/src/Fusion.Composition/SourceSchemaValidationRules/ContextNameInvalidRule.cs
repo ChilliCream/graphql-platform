@@ -11,7 +11,8 @@ namespace HotChocolate.Fusion.SourceSchemaValidationRules;
 /// <summary>
 /// Reports an <c>@context</c> directive on an object, interface or union type whose <c>name</c>
 /// argument does not start with a letter or contains a character other than letters and digits.
-/// Such a usage raises a <c>CONTEXT_NAME_INVALID</c> error.
+/// Such a usage raises a <c>CONTEXT_NAME_INVALID</c> error. A <c>name</c> of <c>args</c>,
+/// <c>context</c> or <c>response</c> is reserved and raises a <c>CONTEXT_NAME_RESERVED</c> error.
 /// </summary>
 internal sealed class ContextNameInvalidRule : IEventHandler<TypeEvent>
 {
@@ -35,13 +36,22 @@ internal sealed class ContextNameInvalidRule : IEventHandler<TypeEvent>
         {
             if (directive.Name == DirectiveNames.Context
                 && directive.Arguments.TryGetValue(ArgumentNames.Name, out var value)
-                && value is StringValueNode { Value: var name }
-                && !IsValidName(name))
+                && value is StringValueNode { Value: var name })
             {
-                context.Log.Write(ContextNameInvalid(directive, type, name, schema));
+                if (!IsValidName(name))
+                {
+                    context.Log.Write(ContextNameInvalid(directive, type, name, schema));
+                }
+                else if (IsReservedName(name))
+                {
+                    context.Log.Write(ContextNameReserved(directive, type, name, schema));
+                }
             }
         }
     }
+
+    private static bool IsReservedName(string name)
+        => name is "args" or "context" or "response";
 
     private static bool IsValidName(string name)
     {
