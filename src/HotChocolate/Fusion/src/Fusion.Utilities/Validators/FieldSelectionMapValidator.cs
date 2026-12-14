@@ -1450,13 +1450,12 @@ public sealed class FieldSelectionMapValidatorContext
                 return false;
             }
 
-            var (a, leftContext, leftType, leftBinding) = x.Current;
-            var (b, rightContext, rightType, rightBinding) = y.Current;
+            var (a, leftContext, leftInputCondition, leftBinding) = x.Current;
+            var (b, rightContext, rightInputCondition, rightBinding) = y.Current;
             if (leftContext != rightContext
-                || leftType != rightType
+                || leftInputCondition != rightInputCondition
                 || !ReferenceEquals(leftBinding, rightBinding)
                 || a.FieldName.Value != b.FieldName.Value
-                || a.TypeName?.Value != b.TypeName?.Value
                 || a.Arguments.Length != b.Arguments.Length
                 || (a.Arguments.Length > 0 && !FieldSelectionMapValueNodeConverter.Convert(a.Arguments)
                     .OrderBy(argument => argument.Name.Value, StringComparer.Ordinal)
@@ -1472,7 +1471,7 @@ public sealed class FieldSelectionMapValidatorContext
         return !y.MoveNext();
     }
 
-    private IEnumerable<(PathSegmentNode Segment, string? Context, string? Type, LambdaBinding? Binding)>
+    private IEnumerable<(PathSegmentNode Segment, string? Context, string? InputCondition, LambdaBinding? Binding)>
         GetSourceSegments(ImmutableStack<PathNode> source)
     {
         while (!source.IsEmpty)
@@ -1485,8 +1484,8 @@ public sealed class FieldSelectionMapValidatorContext
 
             while (segment.PathSegment is { } next)
             {
+                yield return (next, null, segment.TypeName?.Value, null);
                 segment = next;
-                yield return (segment, null, null, null);
             }
         }
     }

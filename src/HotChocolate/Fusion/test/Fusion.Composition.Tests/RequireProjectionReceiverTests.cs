@@ -369,6 +369,14 @@ public sealed class RequireProjectionReceiverTests
     [InlineData("addresses[{ sibling: details, c: alternate.{ d: contacts } } | { c: { d: alternate.contacts } }]->size()", "Int", "details", "contacts")]
     [InlineData("addresses[alternate.{ c: { d: details } } | { c: { d: alternate.details } }]->size()", "Int", "details")]
     [InlineData("addresses[{ c: { d: alternate.details } } | alternate.{ c: { d: details } }]->size()", "Int", "alternate.details")]
+    [InlineData("addresses[alternate.{ c: <Address>.contacts } | { c: alternate<Address>.contacts }]->size()", "Int", "contacts")]
+    [InlineData("addresses[{ c: alternate<Address>.contacts } | alternate.{ c: <Address>.contacts }]->size()", "Int", "contacts")]
+    [InlineData("addresses[alternate.{ c: <Address>.contacts } ?? { c: alternate<Address>.contacts }]->size()", "Int", "contacts")]
+    [InlineData("addresses[{ c: alternate<Address>.contacts } ?? alternate.{ c: <Address>.contacts }]->size()", "Int", "contacts")]
+    [InlineData("addresses[alternate.{ c: <Address>.details } | { c: alternate<Address>.details }]->size()", "Int", "<Address>.details")]
+    [InlineData("addresses[{ c: alternate<Address>.details } ?? alternate.{ c: <Address>.details }]->size()", "Int", "alternate<Address>.details")]
+    [InlineData("addresses[alternate.{ c: <Address>.contacts } | { c: alternate.contacts }]->size()", "Int", "contacts", "contacts")]
+    [InlineData("addresses[alternate.{ c: <Address>.contacts } | { c: <Address>.alternate.contacts }]->size()", "Int", "contacts", "contacts")]
     public void Compose_Should_ReportMissingSubselectionsInOrder_When_ProjectionHasBareReads(
         string map,
         string argumentType,
@@ -392,6 +400,7 @@ public sealed class RequireProjectionReceiverTests
     [Theory]
     [InlineData("addresses[alternate.{ c: { d: contacts[zip] } } | { c: alternate.{ d: contacts[zip] } }]->size()")]
     [InlineData("addresses[{ c: alternate.{ d: contacts[zip] } } | { c: { d: alternate.contacts[zip] } }]->size()")]
+    [InlineData("addresses[alternate.{ c: <Address>.contacts[zip] } | { c: alternate<Address>.contacts[zip] }]->size()")]
     public void Compose_Should_PreserveSelectedDependencies_When_ProjectedReadIsSplitAcrossPaths(string map)
     {
         // arrange
