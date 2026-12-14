@@ -43,6 +43,27 @@ public class OperationPlannerCostModelTests : FusionTestBase
         Assert.Equal(97.5, excessiveFanout.PathCost, 6);
     }
 
+    [Theory]
+    [InlineData(2, 5, 0, 37.5)]
+    [InlineData(5, 5, 0, 82.5)]
+    [InlineData(3, 6, 0, 54)]
+    [InlineData(3, 6, 1, 57)]
+    public void PathCost_Should_ApplyDefaultWeights_When_NodeHasExplicitCostInputs(
+        int depth,
+        int operations,
+        int excessFanout,
+        double expectedCost)
+    {
+        // arrange
+        var node = CreateNode(depth, operations, excessFanout);
+
+        // act
+        var cost = node.PathCost;
+
+        // assert
+        Assert.Equal(expectedCost, cost);
+    }
+
     [Fact]
     public void Constructors_Wire_Default_And_Custom_Options()
     {

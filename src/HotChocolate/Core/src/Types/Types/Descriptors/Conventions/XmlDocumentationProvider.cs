@@ -320,9 +320,7 @@ public partial class XmlDocumentationProvider : IDocumentationProvider
 
         if (member.DeclaringType is { IsConstructedGenericType: true } declaringType)
         {
-#pragma warning disable IL2075 // 'this' argument does not satisfy 'DynamicallyAccessedMembersAttribute' - the generic type definition declares the member that is being resolved.
             member = declaringType.GetGenericTypeDefinition().GetMemberWithSameMetadataDefinitionAs(member);
-#pragma warning restore IL2075
         }
 
         return member;

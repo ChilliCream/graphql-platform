@@ -7,7 +7,6 @@ using HotChocolate.Execution.Configuration;
 using HotChocolate.Transport.Formatters;
 using Microsoft.AspNetCore.Http;
 
-// ReSharper disable once CheckNamespace
 namespace Microsoft.Extensions.DependencyInjection;
 
 public static partial class HotChocolateAspNetCoreServiceCollectionExtensions

@@ -36,6 +36,13 @@ internal sealed class PostgresMessageOutboxQueries
     public string ProcessEvent { get; set; } = null!;
 
     /// <summary>
+    /// Gets or sets the SQL statement that locks the first message of the transaction <c>@TransactionId</c> when
+    /// it has not been attempted yet, counts an attempt for it, and returns up to <see cref="BatchSize"/>
+    /// messages of that transaction in identifier order.
+    /// </summary>
+    public string ProcessTransactionEvent { get; set; } = null!;
+
+    /// <summary>
     /// Gets or sets the SQL statement to delete a processed outbox message by its identifier.
     /// </summary>
     public string DeleteEvent { get; set; } = null!;
@@ -94,6 +101,35 @@ internal sealed class PostgresMessageOutboxQueries
                         SELECT m."{t.Id}" FROM {table} m
                         WHERE (m."{t.TimesSent}" = 0 OR m."{t.CreatedAt}" <= NOW()) AND {isFirstOfTransaction}
                         ORDER BY m."{t.CreatedAt}", m."{t.Id}"
+                        FOR UPDATE OF m SKIP LOCKED
+                        LIMIT 1
+                    )
+                    RETURNING "{t.Id}", "{t.TransactionId}", "{t.TimesSent}"
+                )
+                SELECT m."{t.Id}", m."{t.Envelope}", h."{t.TransactionId}", h."{t.TimesSent}"
+                FROM head h
+                JOIN {table} m ON m."{t.Id}" = h."{t.Id}"
+                UNION ALL
+                SELECT r."{t.Id}", r."{t.Envelope}", h."{t.TransactionId}", r."{t.TimesSent}" + 1
+                FROM head h
+                CROSS JOIN LATERAL (
+                    SELECT m."{t.Id}", m."{t.Envelope}", m."{t.TimesSent}"
+                    FROM {table} m
+                    WHERE m."{t.TransactionId}" = h."{t.TransactionId}" AND m."{t.Id}" > h."{t.Id}"
+                    ORDER BY m."{t.Id}"
+                    LIMIT {BatchSize - 1}
+                ) r
+                ORDER BY 1;
+                """,
+
+            ProcessTransactionEvent = $"""
+                WITH head AS (
+                    UPDATE {table}
+                    SET {recordAttempt}
+                    WHERE "{t.Id}" = (
+                        SELECT m."{t.Id}" FROM {table} m
+                        WHERE m."{t.TransactionId}" = @TransactionId AND m."{t.TimesSent}" = 0
+                            AND {isFirstOfTransaction}
                         FOR UPDATE OF m SKIP LOCKED
                         LIMIT 1
                     )

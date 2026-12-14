@@ -84,7 +84,7 @@ public sealed class ReturnProcessingSagaTests
             .On(CreatePackageReceivedEvent())
             .ExpectState("AwaitingInspection")
             .ExpectSendMessage<InspectReturnCommand>(
-                (state, cmd) =>
+                (_, cmd) =>
                 {
                     Assert.Equal(s_orderId, cmd.OrderId);
                     Assert.Equal(s_productId, cmd.ProductId);
@@ -106,7 +106,7 @@ public sealed class ReturnProcessingSagaTests
             .ThenOn(CreateInspectionResponse())
             .ExpectState("AwaitingBothReplies")
             .ExpectSendMessage<RestockInventoryCommand>(
-                (state, cmd) =>
+                (_, cmd) =>
                 {
                     Assert.Equal(s_orderId, cmd.OrderId);
                     Assert.Equal(s_productId, cmd.ProductId);
@@ -114,7 +114,7 @@ public sealed class ReturnProcessingSagaTests
                     Assert.Equal(s_returnId, cmd.ReturnId);
                 })
             .ExpectSendMessage<ProcessRefundCommand>(
-                (state, cmd) =>
+                (_, cmd) =>
                 {
                     Assert.Equal(s_orderId, cmd.OrderId);
                     Assert.Equal(Amount, cmd.Amount);
