@@ -12,13 +12,56 @@ public sealed class LookupOrderReductionTests(ITestOutputHelper output) : Fusion
         // arrange
         var full = Environment.GetEnvironmentVariable("PLANNER_FUZZ_FULL") == "1";
         var seeds = PlannerSearchTests.GetBaselineSeeds(full ? int.MaxValue : 5_000).ToArray();
-        var referenceOptions = CreateOptions(reduceOrder: false);
-        var reducedOptions = CreateOptions(reduceOrder: true);
-        var referenceCapped = new List<int>();
-        var compared = 0;
+        var results = new (bool ReferenceCapped, string? Mismatch)[seeds.Length];
+        var workerCount = Math.Min(2, Environment.ProcessorCount);
+        var lastAssignedIndex = -1;
 
         // act
-        foreach (var seed in seeds)
+        Parallel.For(0, workerCount, new ParallelOptions { MaxDegreeOfParallelism = workerCount }, _ =>
+        {
+            var referenceOptions = CreateOptions(reduceOrder: false);
+            var reducedOptions = CreateOptions(reduceOrder: true);
+            while (true)
+            {
+                var index = Interlocked.Increment(ref lastAssignedIndex);
+                if (index >= seeds.Length)
+                {
+                    break;
+                }
+
+                results[index] = CompareSeed(seeds[index], referenceOptions, reducedOptions);
+            }
+        });
+
+        // assert
+        var referenceCapped = new List<int>();
+        var compared = 0;
+        for (var index = 0; index < seeds.Length; index++)
+        {
+            var (capped, mismatch) = results[index];
+            if (capped)
+            {
+                referenceCapped.Add(seeds[index]);
+                continue;
+            }
+
+            if (mismatch is not null)
+            {
+                Assert.Fail(mismatch);
+            }
+
+            compared++;
+        }
+
+        var summary = $"Compared {compared}/{seeds.Length} selected seeds. Reference capped at "
+            + $"{CreateOptions(reduceOrder: false).MaxExpandedNodes}: [{string.Join(", ", referenceCapped)}].";
+        output.WriteLine(summary);
+        Assert.True(seeds.Length > 0 && compared * 5 >= seeds.Length * 4, summary);
+
+        static (bool ReferenceCapped, string? Mismatch) CompareSeed(
+            int seed,
+            OperationPlannerOptions referenceOptions,
+            OperationPlannerOptions reducedOptions)
         {
             var (schemas, operation) = PlannerFuzzGenerator.Generate(seed);
             var schema = ComposeSchema(schemas);
@@ -31,26 +74,19 @@ public sealed class LookupOrderReductionTests(ITestOutputHelper output) : Fusion
             catch (OperationPlannerGuardrailException exception)
                 when (exception.Reason is OperationPlannerGuardrailReason.MaxExpandedNodesExceeded)
             {
-                referenceCapped.Add(seed);
-                continue;
+                return (true, null);
             }
 
             var (reducedPlan, reducedCost) = DependencyDepthTests.PlanWithCost(schema, operation, reducedOptions);
             if (!referenceCost.PathCost.Equals(reducedCost.PathCost))
             {
                 var formatter = new YamlOperationPlanFormatter();
-                Assert.Fail($"Seed {seed}: reference cost {referenceCost.PathCost:R}, reduced cost {reducedCost.PathCost:R}.\n"
+                return (false, $"Seed {seed}: reference cost {referenceCost.PathCost:R}, reduced cost {reducedCost.PathCost:R}.\n"
                     + $"Reference plan:\n{formatter.Format(referencePlan)}\nReduced plan:\n{formatter.Format(reducedPlan)}");
             }
 
-            compared++;
+            return (false, null);
         }
-
-        // assert
-        var summary = $"Compared {compared}/{seeds.Length} selected seeds. Reference capped at "
-            + $"{referenceOptions.MaxExpandedNodes}: [{string.Join(", ", referenceCapped)}].";
-        output.WriteLine(summary);
-        Assert.True(seeds.Length > 0 && compared * 5 >= seeds.Length * 4, summary);
     }
 
     [Theory]
