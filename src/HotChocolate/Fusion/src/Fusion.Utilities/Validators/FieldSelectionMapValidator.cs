@@ -558,6 +558,43 @@ public sealed class FieldSelectionMapValidator(
             if (terminalType.IsComplexType())
             {
                 ReportMissingSubselections(node.ToString(indented: false), context);
+
+                if (contextNode is ChoiceValueSelectionNode or CoalesceValueSelectionNode)
+                {
+                    using var ancestors = context.Nodes.SkipWhile(n =>
+                        !FieldSelectionMapValidatorContext.FunctionReceiver.GetBranches(n).IsDefault).GetEnumerator();
+                    context.ProjectedBranchMissingSubselections = ancestors.MoveNext()
+                        && (ancestors.Current is ListValueSelectionNode || IsProjectedObjectField(ancestors));
+                }
+            }
+        }
+
+        return Continue;
+    }
+
+    protected override ISyntaxVisitorAction VisitChildren(
+        IFieldSelectionMapSyntaxNode node,
+        FieldSelectionMapValidatorContext context)
+    {
+        var branches = FieldSelectionMapValidatorContext.FunctionReceiver.GetBranches(node);
+        if (branches.IsDefault)
+        {
+            return base.VisitChildren(node, context);
+        }
+
+        foreach (var branch in branches)
+        {
+            if (Visit(branch, node, context).Kind == SyntaxVisitorActionKind.Break)
+            {
+                return Break;
+            }
+
+            if (context.ProjectedBranchMissingSubselections)
+            {
+                // Propagate through a nested branch group, but leave sibling expressions alone.
+                context.ProjectedBranchMissingSubselections = context.Nodes.ElementAtOrDefault(1)
+                    is ChoiceValueSelectionNode or CoalesceValueSelectionNode;
+                break;
             }
         }
 
@@ -1318,6 +1355,8 @@ public sealed class FieldSelectionMapValidatorContext
     internal ListValueSelectionNode? KnownFilterProjection { get; set; }
 
     internal bool IgnoreInputType { get; set; }
+
+    internal bool ProjectedBranchMissingSubselections { get; set; }
 
     // Known calls in receiver order. Null denotes an opaque result.
     internal ImmutableStack<string>? DestinationCalls { get; set; }

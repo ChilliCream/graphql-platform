@@ -87,6 +87,10 @@ public sealed class RequireProjectionReceiverTests
     [InlineData("addresses->filter(a => a.active)[{ nested: { c: contacts->filter(c => c.zip)->last() } }]->size()", "Int", "{ addresses { active contacts { zip } } }")]
     [InlineData("addresses[{ zip tags }]->size()", "Int", "{ addresses { zip tags } }")]
     [InlineData("addresses[{ c: $context.http.request.headers.authorization->last() | zip }]->size()", "Int", "{ addresses { zip } }")]
+    [InlineData("addresses[{ c: details.tags ?? details.codes }]->size()", "Int", "{ addresses { details { tags codes } } }")]
+    [InlineData("addresses[{ c: details.tags } | { c: details.codes }]->size()", "Int", "{ addresses { details { tags codes } } }")]
+    [InlineData("addresses[{ c: contacts[zip]->last() ?? contacts[name]->first() }]->size()", "Int", "{ addresses { contacts { zip name } } }")]
+    [InlineData("addresses[contacts[name]->first() | contacts[zip]->last()]->size()", "Int", "{ addresses { contacts { name zip } } }")]
     public void Compose_Should_SelectDependencies_When_UsingNestedOrFilteredLists(
         string map,
         string argumentType,
@@ -224,6 +228,90 @@ public sealed class RequireProjectionReceiverTests
     }
 
     [Theory]
+    [InlineData("addresses[{ c: contacts[zip] } | { c: contacts }]->size()", "contacts", "Int")]
+    [InlineData("addresses[{ c: contacts } | { c: contacts[zip] }]->size()", "contacts", "Int")]
+    [InlineData("addresses[{ c: contacts[zip] ?? contacts }]->size()", "contacts", "Int")]
+    [InlineData("addresses[{ c: contacts ?? contacts[zip] }]->size()", "contacts", "Int")]
+    [InlineData("addresses[contacts[zip] ?? contacts]->size()", "contacts", "Int")]
+    [InlineData("addresses[contacts ?? contacts[zip]]->size()", "contacts", "Int")]
+    [InlineData("addresses[{ c: contacts[zip] | contacts->last() }]->size()", "contacts", "Int")]
+    [InlineData("addresses[{ c: contacts->last() | contacts[zip] }]->size()", "contacts", "Int")]
+    [InlineData("addresses[contacts[zip] | contacts->first()]->size()", "contacts", "Int")]
+    [InlineData("addresses[contacts->first() | contacts[zip]]->size()", "contacts", "Int")]
+    [InlineData("addresses[{ c: details.tags } | { c: details }]->size()", "details", "Int")]
+    [InlineData("addresses[{ c: details } | { c: details.tags }]->size()", "details", "Int")]
+    [InlineData("addresses[{ c: details.tags ?? details }]->size()", "details", "Int")]
+    [InlineData("addresses[{ c: details ?? details.tags }]->size()", "details", "Int")]
+    [InlineData("addresses[contacts[zip] ?? contacts->filter(c => c->eq(c))]->size()", "contacts", "Int")]
+    [InlineData("addresses[contacts->filter(c => c->eq(c)) ?? contacts[zip]]->size()", "contacts", "Int")]
+    [InlineData("addresses[contacts[zip] ?? contacts]->first()", "contacts", "[String!]!")]
+    [InlineData("addresses[contacts ?? contacts[zip]]->first()", "contacts", "[String!]!")]
+    public void Compose_Should_RejectBareComposite_When_AnotherBranchSelectsItsChildren(
+        string map,
+        string field,
+        string argumentType)
+    {
+        // arrange
+        var sources = CreateSources(map, argumentType);
+
+        // act
+        var (result, log) = ComposeSourceSchemas(sources);
+
+        // assert
+        Assert.False(result.IsSuccess);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.RequireInvalidFields, entry.Code);
+        Assert.Equal(
+            [$"The field '{field}' returns a composite type and must have subselections."],
+            (ImmutableArray<string>)entry.Extensions["errors"]!);
+    }
+
+    [Theory]
+    [InlineData("addresses[{ c: details ?? details }]->size()")]
+    [InlineData("addresses[{ c: details | details }]->size()")]
+    [InlineData("addresses[{ c: details ?? details | details }]->size()")]
+    [InlineData("addresses[details ?? details]->size()")]
+    public void Compose_Should_ReportOneError_When_ProjectedBranchesReadBareDetails(string map)
+    {
+        // arrange
+        var sources = CreateSources(map, "Int");
+
+        // act
+        var (result, log) = ComposeSourceSchemas(sources);
+
+        // assert
+        Assert.False(result.IsSuccess);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.RequireInvalidFields, entry.Code);
+        Assert.Equal(
+            ["The field 'details' returns a composite type and must have subselections."],
+            (ImmutableArray<string>)entry.Extensions["errors"]!);
+    }
+
+    [Fact]
+    public void Compose_Should_PreserveIndependentErrors_When_ProjectedBranchesReadBareDetails()
+    {
+        // arrange
+        var sources = CreateSources(
+            "{ count: addresses[{ c: details ?? details }]->size(), zip: address }",
+            "SummaryInput");
+
+        // act
+        var (result, log) = ComposeSourceSchemas(sources);
+
+        // assert
+        Assert.False(result.IsSuccess);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.RequireInvalidFields, entry.Code);
+        Assert.Equal(
+            [
+                "The field 'details' returns a composite type and must have subselections.",
+                "The field 'address' returns a composite type and must have subselections."
+            ],
+            (ImmutableArray<string>)entry.Extensions["errors"]!);
+    }
+
+    [Theory]
     [InlineData("{ count: addresses[zip]->size(), zip: addresses[active]->first() }")]
     [InlineData("{ codes: addresses[zip]->filter(z => z->eq(z)), zip: addresses[active]->first() }")]
     [InlineData("{ codes: addresses[zip | tags->last()]->filter(z => z->eq(z)), zip: addresses[active]->first() }")]
@@ -344,8 +432,8 @@ public sealed class RequireProjectionReceiverTests
                     tags: [String!]!
                     details: Details!
                 }
-                type Details { tags: [String!]! }
-                type Contact { zip: String! }
+                type Details { tags: [String!]! codes: [String!]! }
+                type Contact { zip: String! name: String! }
                 """),
             new("B", $$"""
                 type Query { userById(id: ID!): User @lookup @internal }
