@@ -578,15 +578,7 @@ internal static partial class OperationPlanExecutor
                 List<FetchResultStore>? ancestors = null;
                 foreach (var requirement in requirements)
                 {
-                    if (requirement.ContextRoots.Length != 1 || !requirement.Path.Equals(anchor))
-                    {
-                        continue;
-                    }
-
-                    var root = requirement.ContextRoots[0];
-                    if (!root.TypeNames.IsEmpty || root.Path.Equals(anchor)
-                        || !root.Path.IsParentOfOrSame(anchor)
-                        || !FetchResultStore.IsDeferredContextMap(requirement.Map, root.Name))
+                    if (requirement.ContextRoots.IsEmpty || !requirement.Path.Equals(anchor))
                     {
                         continue;
                     }
@@ -605,7 +597,7 @@ internal static partial class OperationPlanExecutor
                     }
 
                     childResultStore.CaptureDeferredContext(
-                        CollectionsMarshal.AsSpan(ancestors), requirement, root, snapshot, receiver);
+                        CollectionsMarshal.AsSpan(ancestors), requirement, snapshot, receiver);
                 }
             }
         }

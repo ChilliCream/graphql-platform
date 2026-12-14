@@ -16,25 +16,33 @@ internal sealed partial class FetchResultStore
     private Dictionary<OperationRequirement, Dictionary<(Path Path, string Type), byte[]?>>? _deferredContextValues;
     private Dictionary<OperationRequirement, Dictionary<(Path Path, string Type), byte[]?>>? _deferredSnapshotContextValues;
 
-    internal static bool IsDeferredContextMap(IValueSelectionNode map, string contextName)
-        => IsDeferredContextMap(map, contextName, withinProjection: false);
+    internal static bool IsDeferredContextMap(IValueSelectionNode map, ReadOnlySpan<RequirementContextRoot> roots)
+    {
+        var used = roots.Length <= 32 ? stackalloc bool[roots.Length] : new bool[roots.Length].AsSpan();
+        used.Clear();
+        return IsDeferredContextMap(map, roots, used, withinProjection: false) && !used.Contains(false);
+    }
 
-    private static bool IsDeferredContextMap(IValueSelectionNode map, string contextName, bool withinProjection)
+    private static bool IsDeferredContextMap(
+        IValueSelectionNode map,
+        ReadOnlySpan<RequirementContextRoot> roots,
+        Span<bool> used,
+        bool withinProjection)
     {
         switch (map)
         {
             case PathNode path:
-                return IsContextPath(path);
+                return IsContextPath(path, roots, used, withinProjection);
             case PathObjectValueSelectionNode pathObject:
-                return IsContextPath(pathObject.Path)
-                    && IsDeferredContextMap(pathObject.ObjectValueSelection, contextName, withinProjection: true);
+                return IsContextPath(pathObject.Path, roots, used, withinProjection)
+                    && IsDeferredContextMap(pathObject.ObjectValueSelection, roots, used, withinProjection: true);
             case PathListValueSelectionNode pathList:
-                return IsContextPath(pathList.Path)
-                    && IsDeferredContextMap(pathList.ListValueSelection.ElementSelection, contextName, withinProjection: true);
+                return IsContextPath(pathList.Path, roots, used, withinProjection)
+                    && IsDeferredContextMap(pathList.ListValueSelection.ElementSelection, roots, used, withinProjection: true);
             case ChoiceValueSelectionNode choice:
                 foreach (var branch in choice.Branches)
                 {
-                    if (!IsDeferredContextMap(branch, contextName, withinProjection))
+                    if (!IsDeferredContextMap(branch, roots, used, withinProjection))
                     {
                         return false;
                     }
@@ -45,7 +53,7 @@ internal sealed partial class FetchResultStore
                 foreach (var field in obj.Fields)
                 {
                     if (field.ValueSelection is { } value
-                        ? !IsDeferredContextMap(value, contextName, withinProjection)
+                        ? !IsDeferredContextMap(value, roots, used, withinProjection)
                         : !withinProjection)
                     {
                         return false;
@@ -57,20 +65,37 @@ internal sealed partial class FetchResultStore
                 return false;
         }
 
-        bool IsContextPath(PathNode path)
-            => path.ContextName is { } name ? name.Value == contextName : withinProjection;
+        static bool IsContextPath(
+            PathNode path, ReadOnlySpan<RequirementContextRoot> roots, Span<bool> used, bool withinProjection)
+        {
+            if (path.ContextName is not { } name)
+            {
+                return withinProjection;
+            }
+
+            for (var i = 0; i < roots.Length; i++)
+            {
+                if (string.Equals(name.Value, roots[i].Name, StringComparison.Ordinal))
+                {
+                    used[i] = true;
+                    return true;
+                }
+            }
+
+            return false;
+        }
     }
 
     internal void CaptureDeferredContext(
         ReadOnlySpan<FetchResultStore> ancestors,
         OperationRequirement requirement,
-        RequirementContextRoot contextRoot,
         bool forSnapshot,
         FetchResultStore receiver)
     {
         ref var input = ref forSnapshot ? ref _deferredSnapshotContextValues : ref _deferredContextValues;
         if (ancestors.IsEmpty || input?.ContainsKey(requirement) is true
-            || receiver.SelectsDeferredContext(contextRoot, requirement.Map, default))
+            || !TryGetDeferredContextPath(requirement, out var path)
+            || receiver.SelectsDeferredContext(path, requirement.Map, default))
         {
             return;
         }
@@ -78,7 +103,7 @@ internal sealed partial class FetchResultStore
         Dictionary<(Path Path, string Type), byte[]?>? values = null;
         for (var i = 0; i < ancestors.Length; i++)
         {
-            ancestors[i].ResolveDeferredContext(ancestors[..i], requirement, contextRoot, receiver, ref values);
+            ancestors[i].ResolveDeferredContext(ancestors[..i], requirement, path, receiver, ref values);
         }
 
         if (values is not null)
@@ -86,6 +111,27 @@ internal sealed partial class FetchResultStore
             input ??= [with(ReferenceEqualityComparer.Instance)];
             input.Add(requirement, values);
         }
+    }
+
+    private static bool TryGetDeferredContextPath(OperationRequirement requirement, out SelectionPath path)
+    {
+        var roots = requirement.ContextRoots.AsSpan();
+        path = roots.IsEmpty ? SelectionPath.Root : roots[0].Path;
+        if (roots.IsEmpty || path.Equals(requirement.Path) || !path.IsParentOfOrSame(requirement.Path))
+        {
+            return false;
+        }
+
+        foreach (var root in roots)
+        {
+            if (!root.TypeNames.IsEmpty || !path.Equals(root.Path))
+            {
+                return false;
+            }
+        }
+
+        // Repeated names fail map validation because only the first matching binding is used.
+        return IsDeferredContextMap(requirement.Map, roots);
     }
 
     internal void ReleaseDeferredContext()
@@ -99,17 +145,18 @@ internal sealed partial class FetchResultStore
     private void ResolveDeferredContext(
         ReadOnlySpan<FetchResultStore> nearer,
         OperationRequirement requirement,
-        RequirementContextRoot contextRoot,
+        SelectionPath path,
         FetchResultStore receiver,
         ref Dictionary<(Path Path, string Type), byte[]?>? values)
     {
         using var buffer = new PooledArrayWriter();
         var writer = new JsonWriter(buffer, default);
-        var roots = new ContextRootElement[1];
+        var contextRoots = requirement.ContextRoots.AsSpan();
+        var roots = new ContextRootElement[contextRoots.Length];
 
         lock (_lock)
         {
-            foreach (var element in CollectTargetElementsUnsafe(contextRoot.Path))
+            foreach (var element in CollectTargetElementsUnsafe(path))
             {
                 if (element.ValueKind is not JsonValueKind.Object)
                 {
@@ -117,7 +164,7 @@ internal sealed partial class FetchResultStore
                 }
 
                 var key = (element.Path, element.AssertSelectionSet().Type.Name);
-                if (values?.ContainsKey(key) is true || receiver.SelectsDeferredContext(contextRoot, requirement.Map, element))
+                if (values?.ContainsKey(key) is true || receiver.ShadowsDeferredContext(path, requirement, element))
                 {
                     continue;
                 }
@@ -126,14 +173,14 @@ internal sealed partial class FetchResultStore
                 var hasNearerOwner = false;
                 foreach (var store in nearer)
                 {
-                    if (store.SelectsDeferredContext(contextRoot, requirement.Map, element))
+                    if (store.ShadowsDeferredContext(path, requirement, element))
                     {
                         hasNearerOwner = true;
                         break;
                     }
                 }
 
-                if (!hasNearerOwner && !SelectsDeferredContext(contextRoot, requirement.Map, element))
+                if (!hasNearerOwner && !SelectsDeferredContext(path, requirement.Map, element))
                 {
                     continue;
                 }
@@ -141,7 +188,11 @@ internal sealed partial class FetchResultStore
                 byte[]? value = null;
                 if (!hasNearerOwner && !element.IsNullOrInvalidated)
                 {
-                    roots[0] = new ContextRootElement(contextRoot.Name, element);
+                    for (var i = 0; i < roots.Length; i++)
+                    {
+                        roots[i] = new ContextRootElement(contextRoots[i].Name, element);
+                    }
+
                     buffer.Reset();
                     writer.Reset(buffer);
                     if (ResultDataMapper.TryMap(
@@ -163,11 +214,12 @@ internal sealed partial class FetchResultStore
         Dictionary<(Path Path, string Type), byte[]?> values,
         out byte[]? value)
     {
-        var root = requirement.ContextRoots[0];
-        var element = GetContextAncestor(anchor, CountFieldSegments(requirement.Path) - CountFieldSegments(root.Path));
+        // Captured entries only contain requirements with a verified common path.
+        var path = requirement.ContextRoots[0].Path;
+        var element = GetContextAncestor(anchor, CountFieldSegments(requirement.Path) - CountFieldSegments(path));
         if (element.ValueKind is JsonValueKind.Object
             && values.TryGetValue((element.Path, element.AssertSelectionSet().Type.Name), out value)
-            && !SelectsDeferredContext(root, requirement.Map, element))
+            && !ShadowsDeferredContext(path, requirement, element))
         {
             return true;
         }
@@ -190,11 +242,17 @@ internal sealed partial class FetchResultStore
         return element;
     }
 
+    private bool ShadowsDeferredContext(SelectionPath path, OperationRequirement requirement, CompositeResultElement context)
+        => requirement.ContextRoots.Length == 1
+            ? SelectsDeferredContext(path, requirement.Map, context)
+            : SelectsDeferredContext(_operation.RootSelectionSet, path, 0, CountFieldSegments(path),
+                requirement.Map, context, overlap: true);
+
     internal bool SelectsDeferredContext(
-        RequirementContextRoot root,
+        SelectionPath path,
         IValueSelectionNode map,
         CompositeResultElement context)
-        => SelectsDeferredContext(_operation.RootSelectionSet, root.Path, 0, CountFieldSegments(root.Path), map, context);
+        => SelectsDeferredContext(_operation.RootSelectionSet, path, 0, CountFieldSegments(path), map, context, overlap: false);
 
     private bool SelectsDeferredContext(
         SelectionSet set,
@@ -202,18 +260,21 @@ internal sealed partial class FetchResultStore
         int index,
         int remainingFields,
         IValueSelectionNode map,
-        CompositeResultElement context)
+        CompositeResultElement context,
+        bool overlap)
     {
         if (index == path.Length)
         {
-            return SelectsDeferredContext(set, map, context, (set, context));
+            return overlap
+                ? OverlapsDeferredContext(set, map)
+                : SelectsDeferredContext(set, map, context, (set, context));
         }
 
         var segment = path[index];
         if (segment.Kind is SelectionPathSegmentKind.InlineFragment)
         {
             return MatchesType(set, segment.Name)
-                && SelectsDeferredContext(set, path, index + 1, remainingFields, map, context);
+                && SelectsDeferredContext(set, path, index + 1, remainingFields, map, context, overlap);
         }
 
         if (!set.TryGetSelection(segment.Name, out var selection) || selection.IsLeaf || !IsActive(selection))
@@ -230,16 +291,37 @@ internal sealed partial class FetchResultStore
                 continue;
             }
 
-            if (!SelectsDeferredContext(_operation.GetSelectionSet(selection, type), path, index + 1, remainingFields - 1, map, context))
+            var selected = SelectsDeferredContext(_operation.GetSelectionSet(selection, type), path, index + 1,
+                remainingFields - 1, map, context, overlap);
+            if (selected == overlap)
             {
-                return false;
+                return overlap;
             }
 
-            matched = true;
+            matched = !overlap;
         }
 
         return matched;
     }
+
+    // A selected projection source shadows the tuple even if its projected fields are missing.
+    private bool OverlapsDeferredContext(SelectionSet root, IValueSelectionNode map)
+        => map switch
+        {
+            PathNode path => OverlapsPath(root, path),
+            PathObjectValueSelectionNode obj => OverlapsPath(root, obj.Path)
+                || OverlapsDeferredContext(root, obj.ObjectValueSelection),
+            PathListValueSelectionNode list => OverlapsPath(root, list.Path)
+                || OverlapsDeferredContext(root, list.ListValueSelection.ElementSelection),
+            ChoiceValueSelectionNode choice => choice.Branches.Any(branch => OverlapsDeferredContext(root, branch)),
+            ObjectValueSelectionNode obj => obj.Fields.Any(field => field.ValueSelection is { } value
+                && OverlapsDeferredContext(root, value)),
+            _ => false
+        };
+
+    private bool OverlapsPath(SelectionSet root, PathNode path)
+        => path.ContextName is not null && MatchesType(root, path.TypeName?.Value)
+            && SelectsDeferredContext(root, path.PathSegment, default, (root, default), null, overlap: true);
 
     private bool SelectsDeferredContext(
         SelectionSet set,
@@ -294,7 +376,8 @@ internal sealed partial class FetchResultStore
         PathSegmentNode segment,
         CompositeResultElement context,
         (SelectionSet Set, CompositeResultElement Element) root,
-        IValueSelectionNode? projection)
+        IValueSelectionNode? projection,
+        bool overlap = false)
     {
         if (!set.TryGetSelection(segment.FieldName.Value, out var selection)
             || selection.Field.Name != segment.FieldName.Value
@@ -371,14 +454,14 @@ internal sealed partial class FetchResultStore
                 }
 
                 var selected = segment.PathSegment is { } next
-                    ? SelectsDeferredContext(child, next, childContext, root, projection)
+                    ? SelectsDeferredContext(child, next, childContext, root, projection, overlap)
                     : childProjection is not null && SelectsDeferredContext(child, childProjection, childContext, root);
-                if (!selected)
+                if (selected == overlap)
                 {
-                    return false;
+                    return overlap;
                 }
 
-                matched = true;
+                matched = !overlap;
             }
 
             return matched;
