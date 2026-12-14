@@ -15,7 +15,7 @@ public class MessagingTestBase
 
         _activityListener = new ActivityListener
         {
-            ShouldListenTo = s => true,
+            ShouldListenTo = _ => true,
             SampleUsingParentId = (ref ActivityCreationOptions<string> _) => ActivitySamplingResult.AllData,
             Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData
         };

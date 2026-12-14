@@ -688,7 +688,7 @@ public partial class InterfaceTypeTests : TypeTestBase
                     bar(a: String @deprecated(reason: "reason")): Int!
                 }
                 """)
-            .AddResolver("Foo", "bar", x => 1)
+            .AddResolver("Foo", "bar", _ => 1)
             .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         // assert
@@ -714,7 +714,7 @@ public partial class InterfaceTypeTests : TypeTestBase
                     bar(a: String! @deprecated(reason: "reason")): Int!
                 }
                 """)
-            .AddResolver("Foo", "bar", x => 1)
+            .AddResolver("Foo", "bar", _ => 1)
             .BuildRequestExecutorAsync();
 
         // assert
@@ -733,7 +733,7 @@ public partial class InterfaceTypeTests : TypeTestBase
                 .Field("foo")
                 .Type<InterfaceType<IFooNaming>>()
                 .Resolve(() => null!))
-            .AddResolver("Foo", "bar", x => 1)
+            .AddResolver("Foo", "bar", _ => 1)
             .ModifyOptions(o => o.StrictValidation = false)
             .BuildSchemaAsync(cancellationToken: TestContext.Current.CancellationToken)
             .MatchSnapshotAsync();
@@ -749,7 +749,7 @@ public partial class InterfaceTypeTests : TypeTestBase
                 .Field("foo")
                 .Type<InterfaceType<IFooNaming>>()
                 .Resolve(() => null!))
-            .AddResolver("Foo", "bar", x => 1)
+            .AddResolver("Foo", "bar", _ => 1)
             .ModifyOptions(o => o.StrictValidation = false)
             .ModifyOptions(o => o.StripLeadingIFromInterface = true)
             .BuildSchemaAsync(cancellationToken: TestContext.Current.CancellationToken)

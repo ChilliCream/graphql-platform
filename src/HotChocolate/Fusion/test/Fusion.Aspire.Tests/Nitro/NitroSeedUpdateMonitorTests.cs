@@ -52,7 +52,7 @@ public sealed class NitroSeedUpdateMonitorTests : IAsyncLifetime
                 recompositions.Add(adoption);
                 return Task.FromResult(true);
             },
-            staged => { },
+            _ => { },
             adoptions.Add,
             TimeProvider.System);
 

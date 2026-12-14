@@ -340,7 +340,7 @@ public class RabbitMQExplicitTopologyTests
     public void AddBinding_Should_LeaveExistingUnchanged_When_DuplicateAutoProvisionProvided()
     {
         // arrange
-        var (_, binding, topology) = DeclareSingleBinding(b => { });
+        var (_, binding, topology) = DeclareSingleBinding(_ => { });
 
         // act
         topology.AddBinding(new RabbitMQBindingConfiguration

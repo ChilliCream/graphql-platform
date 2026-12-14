@@ -140,8 +140,8 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
         await using var enumeratorB = brokerB
             .SubscribeAsync(EmptySubscriptionFieldContext.Instance, [topic], cursor: null, cts.Token)
             .GetAsyncEnumerator(cts.Token);
-        var eventsA = ReadBodiesAsync(enumeratorA, count, cts.Token);
-        var eventsB = ReadBodiesAsync(enumeratorB, count, cts.Token);
+        var eventsA = ReadBodiesAsync(enumeratorA, count);
+        var eventsB = ReadBodiesAsync(enumeratorB, count);
         await WaitForAssignmentsAsync(assignments.Reader, count: 2, cts.Token);
 
         // act
@@ -259,7 +259,7 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
                     cursor,
                     cts.Token)
                 .GetAsyncEnumerator(cts.Token);
-            resumed = await ReadBodiesAsync(enumerator, count: 2, cts.Token);
+            resumed = await ReadBodiesAsync(enumerator, count: 2);
         }
 
         // assert
@@ -400,7 +400,7 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
             await using var enumerator = broker
                 .SubscribeAsync(EmptySubscriptionFieldContext.Instance, [topic], cursor, cts.Token)
                 .GetAsyncEnumerator(cts.Token);
-            resumed = await ReadBodiesAsync(enumerator, count: 1, cts.Token);
+            resumed = await ReadBodiesAsync(enumerator, count: 1);
         }
 
         // assert
@@ -526,7 +526,7 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
             await using var enumerator = broker
                 .SubscribeAsync(EmptySubscriptionFieldContext.Instance, [topicA, topicB], secondCursor, cts.Token)
                 .GetAsyncEnumerator(cts.Token);
-            resumed = await ReadBodiesAsync(enumerator, count: 1, cts.Token);
+            resumed = await ReadBodiesAsync(enumerator, count: 1);
         }
 
         // assert
@@ -590,7 +590,7 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
             await using var enumerator = broker
                 .SubscribeAsync(EmptySubscriptionFieldContext.Instance, [topic], cursor, cts.Token)
                 .GetAsyncEnumerator(cts.Token);
-            resumed = await ReadBodiesAsync(enumerator, count: 3, cts.Token);
+            resumed = await ReadBodiesAsync(enumerator, count: 3);
         }
 
         // assert
@@ -738,10 +738,7 @@ public sealed class KafkaEventStreamBrokerTests : IClassFixture<KafkaFixture>
         }
     }
 
-    private static async Task<string[]> ReadBodiesAsync(
-        IAsyncEnumerator<EventMessage> enumerator,
-        int count,
-        CancellationToken cancellationToken)
+    private static async Task<string[]> ReadBodiesAsync(IAsyncEnumerator<EventMessage> enumerator, int count)
     {
         var bodies = new List<string>();
 

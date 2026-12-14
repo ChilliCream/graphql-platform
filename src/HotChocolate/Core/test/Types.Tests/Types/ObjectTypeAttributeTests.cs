@@ -158,7 +158,7 @@ public class ObjectTypeAttributeTests
             MemberInfo? member)
         {
             descriptor.Extend().OnBeforeCompletion(
-                (c, d) => d.Features.Set(new CustomFeature()));
+                (_, d) => d.Features.Set(new CustomFeature()));
         }
     }
 

@@ -31,6 +31,7 @@ public sealed partial class OperationPlanner
         SelectionSetIndexBuilder index,
         ref Backlog backlog,
         ref ImmutableList<PlanStep> steps,
+        List<(int Provider, int Dependent)>? depthUpdates,
         RequirementAliasContext requirementAliases,
         Dictionary<string, ImmutableArray<RequirementFieldAlias>> contextAliases)
     {
@@ -114,6 +115,7 @@ public sealed partial class OperationPlanner
                     index,
                     ref backlog,
                     ref steps,
+                    depthUpdates,
                     contextAliasContext);
 
                 if (leftover is not null && target.Path.IsRoot)
@@ -148,7 +150,7 @@ public sealed partial class OperationPlanner
                         target.Path,
                         lookup.SchemaName,
                         ImmutableHashSet<int>.Empty.Add(dependentStepId),
-                        stepDepth,
+                        depthUpdates is null ? stepDepth : workItem.ParentDepth,
                         workItem.Conditions,
                         workItem.SourceSchemaNodePolicy);
                 }
