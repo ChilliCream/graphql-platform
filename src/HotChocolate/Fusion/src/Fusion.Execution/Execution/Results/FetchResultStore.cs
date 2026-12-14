@@ -4239,19 +4239,19 @@ AddErrors_Next:
         {
             // Size all containers at one list depth before traversing their elements.
             Dictionary<int, (CompositeResultElement Container, int MaxIndex)>? containers = null;
-            var hasDeeperLists = true;
+            var hasRemainingSegments = true;
 
-            for (var listDepth = 0; hasDeeperLists; listDepth++)
+            for (var listDepth = 0; hasRemainingSegments; listDepth++)
             {
-                hasDeeperLists = false;
+                hasRemainingSegments = false;
                 containers?.Clear();
 
                 foreach (var entry in importedValues)
                 {
-                    hasDeeperLists |= TrackListContainerUnsafe(entry.Path, listDepth, ref containers);
+                    hasRemainingSegments |= TrackListContainerUnsafe(entry.Path, listDepth, ref containers);
                     foreach (var additional in entry.AdditionalPaths.AsSpan())
                     {
-                        hasDeeperLists |= TrackListContainerUnsafe(additional, listDepth, ref containers);
+                        hasRemainingSegments |= TrackListContainerUnsafe(additional, listDepth, ref containers);
                     }
                 }
 
@@ -4286,7 +4286,7 @@ AddErrors_Next:
 
     private bool TrackListContainerUnsafe(
         CompactPath path,
-        int remainingListDepth,
+        int listDepth,
         ref Dictionary<int, (CompositeResultElement Container, int MaxIndex)>? containers)
     {
         if (path.IsRoot)
@@ -4296,6 +4296,7 @@ AddErrors_Next:
 
         var element = _result.Data;
         var segments = path.Segments;
+        var remainingListDepth = listDepth;
         Selection? listSelection = null;
 
         for (var i = 0; i < segments.Length; i++)
@@ -4312,7 +4313,7 @@ AddErrors_Next:
             {
                 if (kind is not JsonValueKind.Object)
                 {
-                    if (!HasListAnchor(segments, i + 1))
+                    if (remainingListDepth == listDepth && !HasListAnchor(segments, i + 1))
                     {
                         return false;
                     }
@@ -4333,11 +4334,11 @@ AddErrors_Next:
             {
                 // Negative segment encodes a list index as ~index.
                 var index = ~seg;
-                var hasDeeperList = HasListAnchor(segments, i + 1);
+                var hasRemainingSegments = i + 1 < segments.Length;
 
                 if (remainingListDepth > 0)
                 {
-                    if (!hasDeeperList)
+                    if (!hasRemainingSegments)
                     {
                         return false;
                     }
@@ -4364,7 +4365,7 @@ AddErrors_Next:
                     containers[cursorKey] = (element, index);
                 }
 
-                return hasDeeperList;
+                return hasRemainingSegments;
             }
         }
 
