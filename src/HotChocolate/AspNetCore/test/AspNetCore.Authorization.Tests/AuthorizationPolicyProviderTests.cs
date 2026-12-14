@@ -100,7 +100,7 @@ public class AuthorizationPolicyProviderTests(TestServerFactory serverFactory) :
                     .AddRouting()
                     .AddGraphQLServer()
                     .AddHttpRequestInterceptor(
-                        (context, requestExecutor, requestBuilder, cancellationToken) =>
+                        (context, _, _, _) =>
                         {
                             configureUser(context);
                             return default;

@@ -114,7 +114,7 @@ public sealed class SocketClientStub : ISocketClient
     {
         if (member.Body is MethodCallExpression { Method: { } m })
         {
-            _callCount.AddOrUpdate(m, _ => 1, (m, c) => c + 1);
+            _callCount.AddOrUpdate(m, _ => 1, (_, c) => c + 1);
         }
     }
 

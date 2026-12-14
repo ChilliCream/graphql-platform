@@ -4,7 +4,6 @@ using HotChocolate.Subscriptions;
 using HotChocolate.Subscriptions.RabbitMQ;
 using RabbitMQ.Client;
 
-// ReSharper disable once CheckNamespace
 namespace Microsoft.Extensions.DependencyInjection;
 
 /// <summary>
