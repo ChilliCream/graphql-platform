@@ -264,8 +264,12 @@ public sealed class FieldSelectionMapValidator(
         foreach (var type in receiver.Types)
         {
             var outputDepth = context.OutputTypes.Count;
+            var enclosingProjection = context.KnownFilterProjection;
             context.OutputTypes.Push(type);
+            context.KnownFilterProjection = node.ListValueSelection;
             action = Visit(node.ListValueSelection, node, context);
+            context.KnownFilterProjection = enclosingProjection;
+
             while (context.OutputTypes.Count > outputDepth)
             {
                 context.OutputTypes.Pop();
@@ -844,10 +848,29 @@ public sealed class FieldSelectionMapValidator(
             context.InputTypes.Push(inputField.Type);
         }
 
-        if (node.ValueSelection is null
-            && context.OutputTypes.TryPeek(out var outputType)
-            && outputType.NullableType() is IComplexTypeDefinition complexType)
+        if (node.ValueSelection is null && context.OutputTypes.TryPeek(out var outputType))
         {
+            if (outputType.NullableType() is not IComplexTypeDefinition complexType)
+            {
+                if (context.KnownFilterProjection is not { } projection
+                    || !context.Nodes.TakeWhile(n => n is ObjectValueSelectionNode
+                        or ObjectFieldSelectionNode
+                        or ChoiceValueSelectionNode
+                        or CoalesceValueSelectionNode
+                        or ListValueSelectionNode).Contains(projection))
+                {
+                    return Continue;
+                }
+
+                context.Errors.Add(
+                    string.Format(
+                        FieldSelectionMapValidator_InvalidFieldParentType,
+                        node.Name.Value,
+                        outputType));
+
+                return Break;
+            }
+
             if (!complexType.Fields.TryGetField(node.Name.Value, out var field))
             {
                 context.Errors.Add(
@@ -1061,6 +1084,8 @@ public sealed class FieldSelectionMapValidatorContext
     internal HashSet<IType>? LambdaReceiverTypes { get; set; }
 
     internal FunctionReceiver? Receiver { get; set; }
+
+    internal ListValueSelectionNode? KnownFilterProjection { get; set; }
 
     internal bool IgnoreInputType { get; set; }
 
