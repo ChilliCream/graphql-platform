@@ -51,7 +51,7 @@ internal sealed class OutboxSendAfterCommit(Type contextType)
 
         try
         {
-            await commit(context, next, transaction);
+            await commit(context, next, transaction).ConfigureAwait(false);
         }
         catch (Exception)
         {
@@ -68,7 +68,7 @@ internal sealed class OutboxSendAfterCommit(Type contextType)
         {
             state.HasUnsignaledCommit = false;
 
-            await DispatchAsync(context, dispatcher, dbContext, transactionId);
+            await DispatchAsync(context, dispatcher, dbContext, transactionId).ConfigureAwait(false);
         }
     }
 
@@ -94,7 +94,7 @@ internal sealed class OutboxSendAfterCommit(Type contextType)
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(context.CancellationToken);
             timeout.CancelAfter(s_timeout);
 
-            sent = await dispatcher.DispatchAsync(dbContext, transactionId, timeout.Token);
+            sent = await dispatcher.DispatchAsync(dbContext, transactionId, timeout.Token).ConfigureAwait(false);
         }
         catch (Exception exception)
         {

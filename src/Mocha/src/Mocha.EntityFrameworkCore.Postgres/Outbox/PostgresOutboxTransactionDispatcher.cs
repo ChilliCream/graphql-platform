@@ -19,13 +19,15 @@ internal sealed class PostgresOutboxTransactionDispatcher(PostgresOutboxProcesso
 
         try
         {
-            await context.Database.OpenConnectionAsync(cancellationToken);
+            await context.Database.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
 
-            return await processor.DispatchTransactionAsync(connection, transactionId, cancellationToken);
+            return await processor
+                .DispatchTransactionAsync(connection, transactionId, cancellationToken)
+                .ConfigureAwait(false);
         }
         finally
         {
-            await context.Database.CloseConnectionAsync();
+            await context.Database.CloseConnectionAsync().ConfigureAwait(false);
         }
     }
 }

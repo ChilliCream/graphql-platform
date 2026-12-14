@@ -150,7 +150,7 @@ internal sealed class EntityFrameworkTransactionConsumeMiddleware(Type contextTy
             .ConfigureAwait(false);
         await using var transactionDisposal = transaction.ConfigureAwait(false);
 
-        await _sendAfterCommit.CommitAsync(context, next, dbContext, transaction, CommitAsync);
+        await _sendAfterCommit.CommitAsync(context, next, dbContext, transaction, CommitAsync).ConfigureAwait(false);
     }
 
     private static async ValueTask CommitAsync(
