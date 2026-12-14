@@ -12,7 +12,7 @@ namespace HotChocolate.Fusion.Planning.Search;
 public sealed class StateDeduplicationTests(ITestOutputHelper output) : FusionTestBase
 {
     [Fact]
-    public void Fuzz_Should_ReachSameCost_When_StatesAreDeduplicated()
+    public void Fuzz_Should_PreservePlanMeasures_When_StatesAreDeduplicated()
     {
         // arrange
         var seeds = PlannerSearchTests.GetBaselineSeeds(int.MaxValue).ToArray();
@@ -27,28 +27,19 @@ public sealed class StateDeduplicationTests(ITestOutputHelper output) : FusionTe
             var (schemas, operation) = PlannerFuzzGenerator.Generate(seed);
             var schema = ComposeSchema(schemas);
             OperationPlan reference;
-            OperationPlanner.PlanSearchCost referenceCost;
             try
             {
-                (reference, referenceCost) = DependencyDepthTests.PlanWithCost(schema, operation, referenceOptions);
+                reference = PlanOperation(schema, operation, referenceOptions);
             }
             catch (OperationPlannerGuardrailException exception)
                 when (exception.Reason is OperationPlannerGuardrailReason.MaxExpandedNodesExceeded)
             {
                 capped.Add(seed);
-                continue;
+                break;
             }
 
-            var (deduplicated, deduplicatedCost) = DependencyDepthTests.PlanWithCost(
-                schema, operation, deduplicatedOptions);
-            if (!referenceCost.PathCost.Equals(deduplicatedCost.PathCost))
-            {
-                var formatter = new YamlOperationPlanFormatter();
-                Assert.Fail($"Seed {seed}: reference cost {referenceCost.PathCost:R}, "
-                    + $"deduplicated cost {deduplicatedCost.PathCost:R}.\n"
-                    + $"Reference plan:\n{formatter.Format(reference)}\n"
-                    + $"Deduplicated plan:\n{formatter.Format(deduplicated)}");
-            }
+            var deduplicated = PlanOperation(schema, operation, deduplicatedOptions);
+            AssertSamePlanMeasures(reference, deduplicated, $"Seed {seed}");
 
             compared++;
         }
@@ -58,6 +49,7 @@ public sealed class StateDeduplicationTests(ITestOutputHelper output) : FusionTe
             + $"[{string.Join(", ", capped)}].";
         output.WriteLine(summary);
         Assert.True(seeds.Length > 0 && compared * 5 >= seeds.Length * 4, summary);
+        Assert.True(compared == 755 && seeds.Length == 755 && capped.Count == 0, summary);
     }
 
     [Fact]
@@ -85,14 +77,12 @@ public sealed class StateDeduplicationTests(ITestOutputHelper output) : FusionTe
         operation = "{ health " + operation[1..];
 
         // act
-        var (reference, referenceCost) = DependencyDepthTests.PlanWithCost(
-            schema, operation, CreateOptions(deduplicate: false));
-        var (deduplicated, deduplicatedCost) = DependencyDepthTests.PlanWithCost(
-            schema, operation, CreateOptions(deduplicate: true));
+        var reference = PlanOperation(schema, operation, CreateOptions(deduplicate: false));
+        var deduplicated = PlanOperation(schema, operation, CreateOptions(deduplicate: true));
 
         // assert
         output.WriteLine($"Two root fields, N = 12: {reference.ExpandedNodes} to {deduplicated.ExpandedNodes} expansions.");
-        Assert.Equal(referenceCost.PathCost, deduplicatedCost.PathCost);
+        AssertSamePlanMeasures(reference, deduplicated, "Two root fields, N = 12");
         Assert.True(deduplicated.ExpandedNodes < reference.ExpandedNodes);
     }
 
@@ -161,6 +151,19 @@ public sealed class StateDeduplicationTests(ITestOutputHelper output) : FusionTe
         // assert
         Assert.Equal(1, controlCount);
         Assert.Equal(2, aliasedCount);
+    }
+
+    private static void AssertSamePlanMeasures(OperationPlan reference, OperationPlan deduplicated, string scenario)
+    {
+        var referenceMeasures = PlanMeasures.Measure(reference);
+        var deduplicatedMeasures = PlanMeasures.Measure(deduplicated);
+        if (referenceMeasures != deduplicatedMeasures)
+        {
+            var formatter = new YamlOperationPlanFormatter();
+            Assert.Fail($"{scenario}: reference {referenceMeasures}, deduplicated {deduplicatedMeasures}.\n"
+                + $"Reference plan:\n{formatter.Format(reference)}\n"
+                + $"Deduplicated plan:\n{formatter.Format(deduplicated)}");
+        }
     }
 
     private static (PlanQueue Queue, PlanNode Node) CreateKeyableNode()
