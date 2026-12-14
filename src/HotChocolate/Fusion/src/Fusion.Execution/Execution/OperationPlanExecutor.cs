@@ -248,6 +248,7 @@ internal static partial class OperationPlanExecutor
         // Keep completed parent contexts available while nested incremental
         // plans are starting. Stored contexts are disposed when the iterator
         // finishes.
+        Dictionary<int, List<IError>>? pendingErrorsByDeliveryGroup = null;
         var started = new HashSet<IncrementalPlan>();
         var incrementalPlanContexts = new Dictionary<IncrementalPlan, OperationPlanContext>();
         var channel = Channel.CreateUnbounded<IncrementalPlanResult>();
@@ -388,6 +389,7 @@ internal static partial class OperationPlanExecutor
                 // delivery group completion state.
                 var completed = ImmutableList.CreateBuilder<CompletedResult>();
                 OperationResult payload;
+                IReadOnlyList<IError>? completionErrors = null;
 
                 if (error is not null)
                 {
@@ -395,12 +397,7 @@ internal static partial class OperationPlanExecutor
                         .SetMessage(error.Message)
                         .Build();
                     payload = OperationResult.FromError(errorObj);
-                    CompleteDeliveryGroupsForIncrementalPlan(
-                        incrementalPlan,
-                        activeDeliveryGroups,
-                        pendingCountByDeliveryGroup,
-                        completed,
-                        errors: [errorObj]);
+                    completionErrors = [errorObj];
                 }
                 else if (result is not null)
                 {
@@ -408,26 +405,17 @@ internal static partial class OperationPlanExecutor
 
                     // Use the selected delivery group's path to produce the
                     // incremental result data for this plan.
-                    if (result.Data.HasValue
-                        && !result.Data.Value.IsValueNull
-                        && TryCreateIncrementalResults(
-                            result.Data.Value,
-                            bestDeliveryGroup,
-                            operationPlan.GetDeliveryPath(bestDeliveryGroup.Id).PendingFieldCount,
-                            result.Errors.Count > 0 ? result.Errors : null,
-                            out var incrementalResults))
+                    var deliveryPath = operationPlan.GetDeliveryPath(bestDeliveryGroup.Id);
+                    if (result.Data is { IsValueNull: false } data)
                     {
-                        payload.Incremental = incrementalResults;
+                        payload.Incremental = CreateIncrementalResults(
+                            data, bestDeliveryGroup, deliveryPath.PendingFieldCount);
                     }
 
-                    CompleteDeliveryGroupsForIncrementalPlan(
-                        incrementalPlan,
-                        activeDeliveryGroups,
-                        pendingCountByDeliveryGroup,
-                        completed,
-                        errors: result.Errors.Count > 0 && payload.Incremental.Count == 0
-                            ? result.Errors
-                            : null);
+                    if (result.Errors.Count > 0)
+                    {
+                        completionErrors = RouteIncrementalErrors(payload, deliveryPath.PendingPath);
+                    }
                 }
                 else
                 {
@@ -438,13 +426,26 @@ internal static partial class OperationPlanExecutor
                         .SetMessage("placeholder")
                         .Build();
                     payload = OperationResult.FromError(placeholder);
-                    CompleteDeliveryGroupsForIncrementalPlan(
-                        incrementalPlan,
-                        activeDeliveryGroups,
-                        pendingCountByDeliveryGroup,
-                        completed,
-                        errors: null);
                 }
+
+                if (completionErrors is { Count: > 0 })
+                {
+                    var owner = activeDeliveryGroups.IsSet(bestDeliveryGroup.Id)
+                        ? bestDeliveryGroup
+                        : PickBestDeliveryGroup(incrementalPlan, activeDeliveryGroups);
+                    pendingErrorsByDeliveryGroup ??= [];
+                    if (!pendingErrorsByDeliveryGroup.TryGetValue(owner.Id, out var pendingErrors))
+                    {
+                        pendingErrors = [];
+                        pendingErrorsByDeliveryGroup.Add(owner.Id, pendingErrors);
+                    }
+
+                    pendingErrors.AddRange(completionErrors);
+                }
+
+                CompleteDeliveryGroupsForIncrementalPlan(
+                    incrementalPlan, activeDeliveryGroups, pendingCountByDeliveryGroup,
+                    pendingErrorsByDeliveryGroup, completed);
 
                 // Set Completed before clearing top-level errors.
                 if (completed.Count > 0)
@@ -691,16 +692,21 @@ internal static partial class OperationPlanExecutor
     /// The group with the deepest path is selected.
     /// Ties are broken by the smallest <see cref="DeliveryGroup.Id"/>.
     /// </summary>
-    private static DeliveryGroup PickBestDeliveryGroup(IncrementalPlan incrementalPlan)
+    private static DeliveryGroup PickBestDeliveryGroup(
+        IncrementalPlan incrementalPlan,
+        ConditionFlags? activeDeliveryGroups = null)
     {
-        var best = incrementalPlan.DeliveryGroups[0];
-        var bestLength = best.Path?.Length ?? 0;
+        DeliveryGroup? best = null;
+        var bestLength = -1;
 
-        for (var i = 1; i < incrementalPlan.DeliveryGroups.Length; i++)
+        foreach (var candidate in incrementalPlan.DeliveryGroups)
         {
-            var candidate = incrementalPlan.DeliveryGroups[i];
-            var candidateLength = candidate.Path?.Length ?? 0;
+            if (activeDeliveryGroups is { } active && !active.IsSet(candidate.Id))
+            {
+                continue;
+            }
 
+            var candidateLength = candidate.Path?.Length ?? 0;
             if (candidateLength > bestLength)
             {
                 best = candidate;
@@ -708,15 +714,15 @@ internal static partial class OperationPlanExecutor
             }
         }
 
-        return best;
+        return best!;
     }
 
     private static void CompleteDeliveryGroupsForIncrementalPlan(
         IncrementalPlan incrementalPlan,
         ConditionFlags activeDeliveryGroups,
         Dictionary<int, int> pendingCountByDeliveryGroup,
-        ImmutableList<CompletedResult>.Builder completed,
-        IReadOnlyList<IError>? errors)
+        Dictionary<int, List<IError>>? pendingErrorsByDeliveryGroup,
+        ImmutableList<CompletedResult>.Builder completed)
     {
         foreach (var deliveryGroup in incrementalPlan.DeliveryGroups)
         {
@@ -734,7 +740,8 @@ internal static partial class OperationPlanExecutor
             if (count <= 0)
             {
                 pendingCountByDeliveryGroup.Remove(deliveryGroup.Id);
-                completed.Add(errors is { Count: > 0 }
+                completed.Add(pendingErrorsByDeliveryGroup is not null
+                    && pendingErrorsByDeliveryGroup.Remove(deliveryGroup.Id, out var errors)
                     ? new CompletedResult(deliveryGroup.Id, errors)
                     : new CompletedResult(deliveryGroup.Id));
             }
@@ -754,12 +761,10 @@ internal static partial class OperationPlanExecutor
     /// the pending path ends at the first list and each concrete descendant is
     /// emitted with a relative field-and-index <c>subPath</c>.
     /// </summary>
-    private static bool TryCreateIncrementalResults(
+    private static ImmutableList<IIncrementalResult> CreateIncrementalResults(
         OperationResultData rootData,
         DeliveryGroup bestDeliveryGroup,
-        int pendingFieldCount,
-        ImmutableList<IError>? errors,
-        out ImmutableList<IIncrementalResult> incrementalResults)
+        int pendingFieldCount)
     {
         if (rootData.Value is not CompositeResultDocument document)
         {
@@ -779,11 +784,9 @@ internal static partial class OperationPlanExecutor
             pendingFieldCount,
             Path.Root,
             bestDeliveryGroup.Id,
-            errors,
             builder);
 
-        incrementalResults = builder.ToImmutable();
-        return incrementalResults.Count > 0;
+        return builder.ToImmutable();
     }
 
     private static void CollectIncrementalResults(
@@ -795,7 +798,6 @@ internal static partial class OperationPlanExecutor
         int pendingFieldCount,
         Path subPath,
         int deliveryGroupId,
-        ImmutableList<IError>? errors,
         ImmutableList<IIncrementalResult>.Builder results)
     {
         if (element.IsNullMarker)
@@ -825,7 +827,6 @@ internal static partial class OperationPlanExecutor
                     pendingFieldCount,
                     subPath.Append(i),
                     deliveryGroupId,
-                    errors,
                     results);
             }
 
@@ -837,9 +838,8 @@ internal static partial class OperationPlanExecutor
             results.Add(
                 new IncrementalObjectResult(
                     deliveryGroupId,
-                    errors,
-                    subPath.IsRoot ? null : subPath,
-                    CreateIncrementalData(document, element)));
+                    subPath: subPath.IsRoot ? null : subPath,
+                    data: CreateIncrementalData(document, element)));
             return;
         }
 
@@ -856,7 +856,6 @@ internal static partial class OperationPlanExecutor
                 pendingFieldCount,
                 subPath,
                 deliveryGroupId,
-                errors,
                 results);
             return;
         }
@@ -876,8 +875,77 @@ internal static partial class OperationPlanExecutor
             pendingFieldCount,
             fieldIndex < pendingFieldCount ? subPath : subPath.Append(segment.Name),
             deliveryGroupId,
-            errors,
             results);
+    }
+
+    private static IReadOnlyList<IError>? RouteIncrementalErrors(OperationResult payload, Path pendingPath)
+    {
+        var patches = payload.Incremental;
+        if (patches.Count == 0)
+        {
+            return payload.Errors;
+        }
+
+        var targets = new Dictionary<Path, int>(patches.Count);
+        var acceptsPathlessErrors = patches is [IncrementalObjectResult { SubPath: null }];
+        var index = 0;
+        foreach (IncrementalObjectResult patch in patches)
+        {
+            var targetPath = patch.SubPath is { } subPath ? pendingPath.Append(subPath) : pendingPath;
+            targets.TryAdd(targetPath, index++);
+        }
+
+        List<IError>? unmatched = null;
+        var patchErrors = new Dictionary<int, ImmutableList<IError>.Builder>();
+        foreach (var error in payload.Errors)
+        {
+            var targetIndex = acceptsPathlessErrors ? 0 : -1;
+            if (error.Path is { } path && !path.IsRoot)
+            {
+                targetIndex = FindIncrementalErrorTarget(targets, path);
+            }
+
+            if (targetIndex < 0)
+            {
+                (unmatched ??= []).Add(error);
+                continue;
+            }
+
+            if (!patchErrors.TryGetValue(targetIndex, out var errors))
+            {
+                errors = ImmutableList.CreateBuilder<IError>();
+                patchErrors.Add(targetIndex, errors);
+            }
+
+            errors.Add(error);
+        }
+
+        if (patchErrors.Count > 0)
+        {
+            var updated = patches.ToBuilder();
+            foreach (var (patchIndex, errors) in patchErrors)
+            {
+                var patch = (IncrementalObjectResult)updated[patchIndex];
+                updated[patchIndex] = new IncrementalObjectResult(patch.Id, errors.ToImmutable(), patch.SubPath, patch.Data);
+            }
+
+            payload.Incremental = updated.ToImmutable();
+        }
+
+        return unmatched;
+    }
+
+    private static int FindIncrementalErrorTarget(Dictionary<Path, int> targets, Path path)
+    {
+        for (var current = path; current is not null; current = current.Parent)
+        {
+            if (targets.TryGetValue(current, out var index))
+            {
+                return index;
+            }
+        }
+
+        return -1;
     }
 
     private static bool HasRemainingFieldSegments(SelectionPath selectionPath, int segmentIndex)
