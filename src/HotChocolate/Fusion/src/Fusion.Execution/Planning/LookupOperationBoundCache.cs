@@ -7,7 +7,7 @@ namespace HotChocolate.Fusion.Planning;
 
 internal sealed class LookupOperationBoundCache(FusionSchemaDefinition schema)
 {
-    private readonly ConditionalWeakTable<SelectionSet, StrongBox<int>> _counts = new();
+    private readonly ConditionalWeakTable<SelectionSet, StrongBox<int>> _counts = [];
     private bool? _hasProvides;
 
     public int GetMinimumOperationCount(SelectionSet selectionSet)
