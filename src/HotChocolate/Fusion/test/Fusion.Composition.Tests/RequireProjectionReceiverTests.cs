@@ -11,10 +11,14 @@ public sealed class RequireProjectionReceiverTests
     [Theory]
     [InlineData("addresses[zip]->first()", "String!")]
     [InlineData("addresses[zip]->last()", "String!")]
+    [InlineData("addresses[zip]->first()->last()", "String!")]
+    [InlineData("addresses[zip]->last()->first()", "String!")]
     [InlineData("addresses[zip]->size()", "Int")]
     [InlineData("addresses[zip]", "[String!]!")]
     [InlineData("addresses[zip]->filter(z => z->eq(z))->first()", "String!")]
     [InlineData("addresses[zip]->filter(z => z->eq(z))->last()", "String!")]
+    [InlineData("addresses[zip]->filter(z => z->eq(z))->first()->last()", "String!")]
+    [InlineData("addresses[zip]->first()->last()->size()", "Int")]
     [InlineData("addresses[zip]->filter(z => z->eq(z))->size()", "Int")]
     [InlineData("addresses[zip]->filter(z => z->eq(z))->filter(z => z->eq(z))->first()", "String!")]
     [InlineData("addresses[{ zip: zip }]->filter(a => a.zip->eq(a.zip))->size()", "Int")]
@@ -40,10 +44,14 @@ public sealed class RequireProjectionReceiverTests
 
     [Theory]
     [InlineData("addresses[contacts[zip]]->first()->first()", "String!", "{ addresses { contacts { zip } } }")]
+    [InlineData("addresses[contacts[zip]]->first()->filter(z => z->eq(z))->last()->first()", "String!", "{ addresses { contacts { zip } } }")]
+    [InlineData("addresses[contacts[zip]->first()->last()]->first()", "String!", "{ addresses { contacts { zip } } }")]
+    [InlineData("addresses[optionalZip]->first()->last()", "String", "{ addresses { optionalZip } }")]
     [InlineData("addresses[contacts[zip]]->last()->filter(z => z->eq(z))->first()", "String!", "{ addresses { contacts { zip } } }")]
     [InlineData("addresses[contacts[zip]->first()]->last()", "String!", "{ addresses { contacts { zip } } }")]
     [InlineData("addresses[contacts[zip]]->first()->filter(z => z->eq(z))->size()", "Int", "{ addresses { contacts { zip } } }")]
     [InlineData("addresses->filter(a => a.active)[zip]->first()", "String!", "{ addresses { active zip } }")]
+    [InlineData("addresses->filter(a => a.active)[zip]->first()->last()", "String!", "{ addresses { active zip } }")]
     [InlineData("addresses->filter(a => a.active)->filter(a => a.enabled)[zip]->size()", "Int", "{ addresses { active enabled zip } }")]
     [InlineData("addresses->filter(a => a.active)[zip]", "[String!]!", "{ addresses { active zip } }")]
     [InlineData("addresses->filter(a => a.active)[{ zip }]->size()", "Int", "{ addresses { active zip } }")]
@@ -68,7 +76,7 @@ public sealed class RequireProjectionReceiverTests
         var user = (MutableObjectTypeDefinition)result.Value.Types["User"];
         var requires = Assert.Single(user.Fields["summary"].Directives["fusion__requires"]);
         var dependencies = Assert.IsType<StringValueNode>(requires.Arguments["requirements"]).Value;
-        Assert.Equal(expectedSelection, Utf8GraphQLParser.Parse($"{{ {dependencies} }}").ToString(indented: false));
+        Utf8GraphQLParser.Parse($"{{ {dependencies} }}").ToString(indented: false).MatchInlineSnapshot(expectedSelection);
     }
 
     [Theory]
@@ -76,6 +84,11 @@ public sealed class RequireProjectionReceiverTests
     [InlineData("addresses[id]->size()", "Int", "The field 'id' does not exist on the type 'Address'.")]
     [InlineData("addresses[zip]->first()", "Int!", "The field 'zip' is of type 'String!' instead of the expected input type 'Int!'.")]
     [InlineData("addresses[zip]->last()", "Int!", "The field 'zip' is of type 'String!' instead of the expected input type 'Int!'.")]
+    [InlineData("addresses[zip]->first()->last()", "Int!", "The field 'zip' is of type 'String!' instead of the expected input type 'Int!'.")]
+    [InlineData("addresses[active]->first()->last()", "Boolean!", "The field 'active' is of type 'Boolean!' instead of the expected input type 'Boolean!'.")]
+    [InlineData("addresses[optionalZip]->first()->last()", "String!", "The field 'optionalZip' is of type 'String' instead of the expected input type 'String!'.")]
+    [InlineData("addresses[zip]->first()->last()->filter(z => z->eq(z))->first()", "String!", "The field 'zip' is of type 'String!' instead of the expected input type 'String!'.")]
+    [InlineData("addresses[contacts[zip]]->first()->last()->first()->filter(z => z.missing)->size()", "Int", "Expected the parent type of field 'missing' to be a complex type but received 'String!'.")]
     [InlineData("addresses[zip]->filter(z => z.missing->eq(true))->size()", "Int", "Expected the parent type of field 'missing' to be a complex type but received 'String!'.")]
     [InlineData("addresses[active]->filter(a => a.missing)->size()", "Int", "Expected the parent type of field 'missing' to be a complex type but received 'Boolean!'.")]
     [InlineData("addresses[contacts[zip]]->filter(z => z.missing)->size()", "Int", "Expected the parent type of field 'missing' to be a complex type but received '[String!]'.")]
@@ -231,7 +244,15 @@ public sealed class RequireProjectionReceiverTests
                     codes: [String!]!
                     rank: Int!
                 }
-                type Address { zip: String! active: Boolean! enabled: Boolean! contacts: [Contact!]! tags: [String!]! details: Details! }
+                type Address {
+                    zip: String!
+                    optionalZip: String
+                    active: Boolean!
+                    enabled: Boolean!
+                    contacts: [Contact!]!
+                    tags: [String!]!
+                    details: Details!
+                }
                 type Details { tags: [String!]! }
                 type Contact { zip: String! }
                 """),
