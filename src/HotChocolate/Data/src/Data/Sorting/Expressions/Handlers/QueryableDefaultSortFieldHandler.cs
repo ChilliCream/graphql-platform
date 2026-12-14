@@ -43,6 +43,11 @@ public class QueryableDefaultSortFieldHandler
         }
 
         var lastSelector = lastFieldSelector.Selector;
+        var parentVariable = context.InMemory && lastSelector is not ParameterExpression
+            ? Expression.Variable(lastSelector.Type)
+            : null;
+        var instance = parentVariable ?? lastSelector;
+
         Expression nextSelector;
         if (field.Metadata is ExpressionSortMetadata { Expression: LambdaExpression expression, })
         {
@@ -55,15 +60,15 @@ public class QueryableDefaultSortFieldHandler
             }
 
             nextSelector = ReplaceVariableExpressionVisitor
-                .ReplaceParameter(expression, expression.Parameters[0], lastSelector)
+                .ReplaceParameter(expression, expression.Parameters[0], instance)
                 .Body;
         }
         else
         {
             nextSelector = field.Member switch
             {
-                PropertyInfo i => Expression.Property(lastSelector, i),
-                MethodInfo i => Expression.Call(lastSelector, i),
+                PropertyInfo i => Expression.Property(instance, i),
+                MethodInfo i => Expression.Call(instance, i),
                 { } i => throw ThrowHelper.QueryableSorting_MemberInvalid(i, field),
                 null => throw ThrowHelper.QueryableSorting_NoMemberDeclared(field),
             };
@@ -72,9 +77,17 @@ public class QueryableDefaultSortFieldHandler
         if (context.InMemory)
         {
             nextSelector = SortExpressionBuilder.IfNullThenDefault(
-                lastSelector,
+                instance,
                 nextSelector,
                 Expression.Default(field.RuntimeType.Source));
+
+            if (parentVariable is not null)
+            {
+                nextSelector = Expression.Block(
+                    [parentVariable],
+                    Expression.Assign(parentVariable, lastSelector),
+                    nextSelector);
+            }
         }
 
         context.PushInstance(lastFieldSelector.WithSelector(nextSelector));
