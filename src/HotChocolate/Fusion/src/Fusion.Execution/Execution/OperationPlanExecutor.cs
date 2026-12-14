@@ -608,7 +608,8 @@ internal static partial class OperationPlanExecutor
             var (requirements, keys) = groups[0];
             childContext.SetRequirements(
                 parentResultStore.CreateVariableValueSets(anchor, requestVariables: [], requirements.AsSpan()),
-                keys);
+                keys,
+                parentResultStore.Operation);
             return;
         }
 
@@ -621,7 +622,7 @@ internal static partial class OperationPlanExecutor
                 keys);
         }
 
-        childContext.SetRequirements(snapshots);
+        childContext.SetRequirements(snapshots, parentResultStore.Operation);
     }
 #endif
 
