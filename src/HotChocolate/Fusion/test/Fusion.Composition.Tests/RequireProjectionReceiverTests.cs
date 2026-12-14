@@ -39,6 +39,36 @@ public sealed class RequireProjectionReceiverTests
     }
 
     [Theory]
+    [InlineData("addresses[contacts[zip]]->first()->first()", "String!", "{ addresses { contacts { zip } } }")]
+    [InlineData("addresses[contacts[zip]]->last()->filter(z => z->eq(z))->first()", "String!", "{ addresses { contacts { zip } } }")]
+    [InlineData("addresses[contacts[zip]->first()]->last()", "String!", "{ addresses { contacts { zip } } }")]
+    [InlineData("addresses[contacts[zip]]->first()->filter(z => z->eq(z))->size()", "Int", "{ addresses { contacts { zip } } }")]
+    [InlineData("addresses->filter(a => a.active)[zip]->first()", "String!", "{ addresses { active zip } }")]
+    [InlineData("addresses->filter(a => a.active)->filter(a => a.enabled)[zip]->size()", "Int", "{ addresses { active enabled zip } }")]
+    [InlineData("addresses->filter(a => a.active)[zip]", "[String!]!", "{ addresses { active zip } }")]
+    [InlineData("addresses[tags]->last()", "[String!]!", "{ addresses { tags } }")]
+    [InlineData("addresses[tags]->first()->last()", "String!", "{ addresses { tags } }")]
+    [InlineData("addresses[details.tags]->first()", "[String!]!", "{ addresses { details { tags } } }")]
+    public void Compose_Should_SelectDependencies_When_UsingNestedOrFilteredLists(
+        string map,
+        string argumentType,
+        string expectedSelection)
+    {
+        // arrange
+        var sources = CreateSources(map, argumentType);
+
+        // act
+        var (result, log) = ComposeSourceSchemas(sources);
+
+        // assert
+        Assert.True(result.IsSuccess, string.Join("\n", log));
+        var user = (MutableObjectTypeDefinition)result.Value.Types["User"];
+        var requires = Assert.Single(user.Fields["summary"].Directives["fusion__requires"]);
+        var dependencies = Assert.IsType<StringValueNode>(requires.Arguments["requirements"]).Value;
+        Assert.Equal(expectedSelection, Utf8GraphQLParser.Parse($"{{ {dependencies} }}").ToString(indented: false));
+    }
+
+    [Theory]
     [InlineData("addresses[id]->first()", "ID!", "The field 'id' does not exist on the type 'Address'.")]
     [InlineData("addresses[id]->size()", "Int", "The field 'id' does not exist on the type 'Address'.")]
     [InlineData("addresses[zip]->first()", "Int!", "The field 'zip' is of type 'String!' instead of the expected input type 'Int!'.")]
@@ -49,6 +79,17 @@ public sealed class RequireProjectionReceiverTests
     [InlineData("addresses[zip]->filter(z => z->eq(z))->first()", "Int!", "The field 'zip' is of type 'String!' instead of the expected input type 'Int!'.")]
     [InlineData("addresses[zip]->filter(z => z->eq(z))->last()", "Int!", "The field 'zip' is of type 'String!' instead of the expected input type 'Int!'.")]
     [InlineData("addresses[zip]->filter(z => z->eq(z))->filter(z => z->eq(z))->first()", "Int!", "The field 'zip' is of type 'String!' instead of the expected input type 'Int!'.")]
+    [InlineData("addresses[contacts[zip]]->first()->first()", "Int!", "The field 'zip' is of type 'String!' instead of the expected input type 'Int!'.")]
+    [InlineData("addresses[contacts[zip]]->last()->filter(z => z->eq(z))->first()", "Int!", "The field 'zip' is of type 'String!' instead of the expected input type 'Int!'.")]
+    [InlineData("addresses[contacts[zip]]->first()->filter(z => z.missing)->size()", "Int", "Expected the parent type of field 'missing' to be a complex type but received 'String!'.")]
+    [InlineData("addresses[contacts[zip]]->first()->filter(z => z->eq(z.missing))->first()", "String!", "Expected the parent type of field 'missing' to be a complex type but received 'String!'.")]
+    [InlineData("addresses->filter(a => a.active)[missing]->size()", "Int", "The field 'missing' does not exist on the type 'Address'.")]
+    [InlineData("addresses->filter(a => a.active)[zip]->first()", "Int!", "The field 'zip' is of type 'String!' instead of the expected input type 'Int!'.")]
+    [InlineData("addresses[contacts]->first()", "Int!", "The field 'contacts' returns a composite type and must have subselections.")]
+    [InlineData("addresses[contacts]->last()", "[String!]!", "The field 'contacts' returns a composite type and must have subselections.")]
+    [InlineData("addresses[tags]->first()", "Int!", "The field 'tags' is of type '[String!]!' instead of the expected input type 'Int!'.")]
+    [InlineData("addresses[tags]->last()", "[Int!]!", "The field 'tags' is of type '[String!]!' instead of the expected input type '[Int!]!'.")]
+    [InlineData("addresses[details.tags]->last()", "[Int!]!", "The field 'tags' is of type '[String!]!' instead of the expected input type '[Int!]!'.")]
     [InlineData("addresses[zip]", "String!", "Expected a list input type but found 'String!'.")]
     [InlineData("address[zip]->first()", "String!", "The field 'address' does not return a composite type and cannot have subselections.")]
     [InlineData("codes[zip]->first()", "String!", "The field 'codes' does not return a composite type and cannot have subselections.")]
@@ -85,6 +126,23 @@ public sealed class RequireProjectionReceiverTests
         Assert.Equal(LogEntryCodes.RequireInvalidFields, entry.Code);
         Assert.Equal(
             ["The field 'active' is of type 'Boolean!' instead of the expected input type 'String!'."],
+            (ImmutableArray<string>)entry.Extensions["errors"]!);
+    }
+
+    [Fact]
+    public void Compose_Should_RestoreOutputScope_When_FilterProjectionIsFollowedByAnInputField()
+    {
+        // arrange
+        var sources = CreateSources("{ count: addresses->filter(a => a.active)[zip]->size(), zip: missing }", "SummaryInput");
+
+        // act
+        var (result, log) = ComposeSourceSchemas(sources);
+
+        // assert
+        Assert.False(result.IsSuccess);
+        var entry = Assert.Single(log, e => e.Code == LogEntryCodes.RequireInvalidFields);
+        Assert.Equal(
+            ["The field 'missing' does not exist on the type 'User'."],
             (ImmutableArray<string>)entry.Extensions["errors"]!);
     }
 
@@ -160,7 +218,8 @@ public sealed class RequireProjectionReceiverTests
                     codes: [String!]!
                     rank: Int!
                 }
-                type Address { zip: String! active: Boolean! enabled: Boolean! contacts: [Contact!]! }
+                type Address { zip: String! active: Boolean! enabled: Boolean! contacts: [Contact!]! tags: [String!]! details: Details! }
+                type Details { tags: [String!]! }
                 type Contact { zip: String! }
                 """),
             new("B", $$"""

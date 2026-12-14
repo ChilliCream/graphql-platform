@@ -158,19 +158,32 @@ public sealed class FieldSelectionMapValidator(
         FieldSelectionMapValidatorContext context)
     {
         var enclosingReceiver = context.Receiver;
-        var usesDestinationElement = node.Name.Value switch
+        var parent = context.Nodes.ElementAtOrDefault(1);
+        var isLinkedReceiver = ReferenceEquals(enclosingReceiver?.Node, node);
+        var destinationListLevels = parent switch
         {
-            "first" or "last" => context.Nodes.ElementAtOrDefault(1) is not (FunctionCallNode
-                or FunctionCallPathNode or FunctionCallObjectValueSelectionNode
-                or FunctionCallListValueSelectionNode or LambdaNode),
-            "filter" => enclosingReceiver is { UsesDestinationElement: true }
-                && ReferenceEquals(enclosingReceiver.Node, node),
-            _ => false
+            FunctionCallNode or FunctionCallListValueSelectionNode =>
+                isLinkedReceiver ? enclosingReceiver!.DestinationListLevels : null,
+            FunctionCallPathNode or FunctionCallObjectValueSelectionNode or LambdaNode => null,
+            _ => context.IgnoreInputType ? null : context.DestinationListLevels ?? 0
         };
-        var receiver = new FieldSelectionMapValidatorContext.FunctionReceiver(node.Receiver, usesDestinationElement);
+        var receiver = new FieldSelectionMapValidatorContext.FunctionReceiver(
+            node.Receiver,
+            node.Name.Value switch
+            {
+                "first" or "last" => destinationListLevels + 1,
+                "filter" when isLinkedReceiver => destinationListLevels,
+                _ => null
+            });
+        var ignoreInputType = context.IgnoreInputType;
+        var enclosingListLevels = context.DestinationListLevels;
         context.Receiver = receiver;
+        context.DestinationListLevels = null;
+        context.IgnoreInputType |= enclosingListLevels is not null && receiver.DestinationListLevels is null;
         var action = Visit(node.Receiver, node, context);
         context.Receiver = enclosingReceiver;
+        context.IgnoreInputType = ignoreInputType;
+        context.DestinationListLevels = enclosingListLevels;
 
         if (action.Kind == SyntaxVisitorActionKind.Break)
         {
@@ -179,6 +192,8 @@ public sealed class FieldSelectionMapValidator(
 
         var enclosingReceiverTypes = context.LambdaReceiverTypes;
         context.LambdaReceiverTypes = receiver.Types;
+        context.DestinationListLevels = null;
+        context.IgnoreInputType |= enclosingListLevels is not null || receiver.DestinationListLevels is not null;
 
         foreach (var argument in node.Arguments)
         {
@@ -191,14 +206,78 @@ public sealed class FieldSelectionMapValidator(
         }
 
         context.LambdaReceiverTypes = enclosingReceiverTypes;
+        context.IgnoreInputType = ignoreInputType;
+        context.DestinationListLevels = enclosingListLevels;
 
-        // Function chains carry the schema-backed receiver type for member validation.
-        if (enclosingReceiver is not null && ReferenceEquals(enclosingReceiver.Node, node))
+        if (action.Kind == SyntaxVisitorActionKind.Break)
         {
-            enclosingReceiver.Types.UnionWith(receiver.Types);
+            return Break;
         }
 
-        return action.Kind == SyntaxVisitorActionKind.Break ? Break : Continue;
+        if (enclosingReceiver is not null)
+        {
+            foreach (var type in receiver.Types)
+            {
+                if (type.NullableType() is ListType list)
+                {
+                    switch (node.Name.Value)
+                    {
+                        case "first" or "last":
+                            enclosingReceiver.AddTerminalType(node, list.ElementType);
+                            break;
+                        case "filter":
+                            enclosingReceiver.AddTerminalType(node, type);
+                            break;
+                    }
+                }
+            }
+        }
+
+        return Continue;
+    }
+
+    protected override ISyntaxVisitorAction VisitChildren(
+        FunctionCallListValueSelectionNode node,
+        FieldSelectionMapValidatorContext context)
+    {
+        if (node.Receiver is not FunctionCallNode { Name.Value: "filter" })
+        {
+            return base.VisitChildren(node, context);
+        }
+
+        var enclosingReceiver = context.Receiver;
+        var receiver = new FieldSelectionMapValidatorContext.FunctionReceiver(node.Receiver, null);
+        context.Receiver = receiver;
+        var action = Visit(node.Receiver, node, context);
+        context.Receiver = enclosingReceiver;
+
+        if (action.Kind == SyntaxVisitorActionKind.Break)
+        {
+            return Break;
+        }
+
+        if (receiver.Types.Count == 0)
+        {
+            return Visit(node.ListValueSelection, node, context);
+        }
+
+        foreach (var type in receiver.Types)
+        {
+            var outputDepth = context.OutputTypes.Count;
+            context.OutputTypes.Push(type);
+            action = Visit(node.ListValueSelection, node, context);
+            while (context.OutputTypes.Count > outputDepth)
+            {
+                context.OutputTypes.Pop();
+            }
+
+            if (action.Kind == SyntaxVisitorActionKind.Break)
+            {
+                return Break;
+            }
+        }
+
+        return Continue;
     }
 
     protected override ISyntaxVisitorAction VisitChildren(
@@ -429,7 +508,11 @@ public sealed class FieldSelectionMapValidator(
         {
             context.OutputTypes.Push(terminalType);
         }
-        else if (!isLambdaPath && terminalType.IsComplexType())
+        else if (!isLambdaPath
+            && (terminalType.IsComplexType()
+                || (contextNode is ListValueSelectionNode
+                    && terminalType.NullableType() is ListType
+                    && !terminalType.NamedType().IsLeafType())))
         {
             context.Errors.Add(
                 string.Format(
@@ -482,6 +565,18 @@ public sealed class FieldSelectionMapValidator(
                     return Break;
                 }
 
+                if (fieldNullableType is ListType
+                    && field.Type.NamedType().IsLeafType()
+                    && context.DestinationListLevels is not null
+                    && !context.IgnoreInputType
+                    && !IsLambdaPath(context)
+                    && node.PathSegment is null
+                    && context.Nodes.SkipWhile(n => n is PathSegmentNode).ElementAtOrDefault(1) is ListValueSelectionNode
+                    && !ValidateFieldType(node, field.Type, context))
+                {
+                    return Break;
+                }
+
                 context.OutputTypes.Push(field.Type);
             }
             else
@@ -496,48 +591,9 @@ public sealed class FieldSelectionMapValidator(
                     return Break;
                 }
 
-                if (!context.IgnoreInputType && !IsLambdaPath(context))
+                if (!context.IgnoreInputType && !IsLambdaPath(context) && !ValidateFieldType(node, field.Type, context))
                 {
-                    var fieldType = field.Type;
-                    var inputType = context.InputTypes.Peek();
-
-                    // Fields of a OneOf input object are always non-nullable.
-                    if (inputType.IsNullableType()
-                        && context.InputTypes.ElementAtOrDefault(1) is IInputObjectTypeDefinition inputObjectType
-                        && inputObjectType.Directives.ContainsName(OneOf))
-                    {
-                        inputType = new NonNullType(inputType);
-                    }
-
-                    if (disallowNullableFieldsOnPathToNonNullInputType
-                        && inputType.IsNonNullType()
-                        && context.LastNullableField is { } nullableFieldOnPath)
-                    {
-                        var printedInputType = inputType.ToTypeNode().Print(indented: false);
-
-                        context.Errors.Add(
-                            string.Format(
-                                FieldSelectionMapValidator_NullableFieldOnPathToNonNullType,
-                                printedInputType,
-                                nullableFieldOnPath.Name));
-
-                        return Break;
-                    }
-
-                    if (!fieldType.IsCompatibleWith(inputType))
-                    {
-                        var printedFieldType = fieldType.ToTypeNode().Print(indented: false);
-                        var printedInputType = inputType.ToTypeNode().Print(indented: false);
-
-                        context.Errors.Add(
-                            string.Format(
-                                FieldSelectionMapValidator_FieldTypeMismatch,
-                                node.FieldName,
-                                printedFieldType,
-                                printedInputType));
-
-                        return Break;
-                    }
+                    return Break;
                 }
 
                 context.OutputTypes.Push(field.Type);
@@ -565,6 +621,61 @@ public sealed class FieldSelectionMapValidator(
         }
 
         return ApplySegmentTypeCondition(node, context);
+    }
+
+    private bool ValidateFieldType(
+        PathSegmentNode node,
+        IType fieldType,
+        FieldSelectionMapValidatorContext context)
+    {
+        var inputType = context.InputTypes.Peek();
+
+        // Fields of a OneOf input object are always non-nullable.
+        if (inputType.IsNullableType()
+            && context.InputTypes.ElementAtOrDefault(1) is IInputObjectTypeDefinition inputObjectType
+            && inputObjectType.Directives.ContainsName(OneOf))
+        {
+            inputType = new NonNullType(inputType);
+        }
+
+        if (disallowNullableFieldsOnPathToNonNullInputType
+            && inputType.IsNonNullType()
+            && context.LastNullableField is { } nullableFieldOnPath)
+        {
+            var printedInputType = inputType.ToTypeNode().Print(indented: false);
+
+            context.Errors.Add(
+                string.Format(
+                    FieldSelectionMapValidator_NullableFieldOnPathToNonNullType,
+                    printedInputType,
+                    nullableFieldOnPath.Name));
+
+            return false;
+        }
+
+        var depth = context.DestinationListLevels ?? 0;
+        while (depth > 0 && fieldType.NullableType() is ListType list)
+        {
+            fieldType = list.ElementType;
+            depth--;
+        }
+
+        if (depth != 0 || !fieldType.IsCompatibleWith(inputType))
+        {
+            var printedFieldType = fieldType.ToTypeNode().Print(indented: false);
+            var printedInputType = inputType.ToTypeNode().Print(indented: false);
+
+            context.Errors.Add(
+                string.Format(
+                    FieldSelectionMapValidator_FieldTypeMismatch,
+                    node.FieldName,
+                    printedFieldType,
+                    printedInputType));
+
+            return false;
+        }
+
+        return true;
     }
 
     private static bool IsLambdaPath(FieldSelectionMapValidatorContext context)
@@ -826,7 +937,7 @@ public sealed class FieldSelectionMapValidator(
             }
         }
 
-        if (!context.IgnoreInputType && !IsReceiverProjection(selectionNode, context))
+        if (!context.IgnoreInputType && !IsReceiverProjection(selectionNode, context) && context.DestinationListLevels is not > 0)
         {
             var inputType = context.InputTypes.Peek();
             if (inputType.NullableType() is not ListType inputList)
@@ -855,12 +966,20 @@ public sealed class FieldSelectionMapValidator(
         FieldSelectionMapValidatorContext context)
     {
         var ignoreInputType = context.IgnoreInputType;
-        if (IsReceiverProjection(node, context) && !context.Receiver!.UsesDestinationElement)
+        var enclosingListLevels = context.DestinationListLevels;
+        if (IsReceiverProjection(node, context))
         {
-            context.IgnoreInputType = true;
+            context.DestinationListLevels = context.Receiver!.DestinationListLevels;
+            context.IgnoreInputType |= context.DestinationListLevels is null;
+        }
+
+        if (context.DestinationListLevels is > 0)
+        {
+            context.DestinationListLevels--;
         }
 
         var action = base.VisitChildren(node, context);
+        context.DestinationListLevels = enclosingListLevels;
         context.IgnoreInputType = ignoreInputType;
         return action;
     }
@@ -889,7 +1008,7 @@ public sealed class FieldSelectionMapValidator(
         ListValueSelectionNode selectionNode,
         FieldSelectionMapValidatorContext context)
     {
-        if (!context.IgnoreInputType && !IsReceiverProjection(selectionNode, context))
+        if (!context.IgnoreInputType && !IsReceiverProjection(selectionNode, context) && context.DestinationListLevels is not > 0)
         {
             context.InputTypes.Pop();
         }
@@ -934,6 +1053,7 @@ public sealed class FieldSelectionMapValidatorContext
         LambdaReceiverTypes = parent.LambdaReceiverTypes;
         Receiver = parent.Receiver;
         IgnoreInputType = parent.IgnoreInputType;
+        DestinationListLevels = parent.DestinationListLevels;
     }
 
     internal LambdaBinding? Lambda { get; set; }
@@ -943,6 +1063,9 @@ public sealed class FieldSelectionMapValidatorContext
     internal FunctionReceiver? Receiver { get; set; }
 
     internal bool IgnoreInputType { get; set; }
+
+    // Counts the list levels consumed by first/last that remain to be visited in the projection.
+    internal int? DestinationListLevels { get; set; }
 
     internal LambdaBinding? GetLambdaBinding(PathNode path)
     {
@@ -962,19 +1085,19 @@ public sealed class FieldSelectionMapValidatorContext
 
     internal sealed record LambdaBinding(string Parameter, IType? ElementType, LambdaBinding? Enclosing);
 
-    internal sealed class FunctionReceiver(IValueSelectionNode node, bool usesDestinationElement)
+    internal sealed class FunctionReceiver(IValueSelectionNode node, int? destinationListLevels)
     {
-        private readonly (PathNode? Path, int ListDepth) _terminal = GetTerminalPath(node);
+        private readonly (IValueSelectionNode Node, int ListDepth) _terminal = GetTerminalSelection(node);
 
         public IValueSelectionNode Node { get; } = node;
 
-        public bool UsesDestinationElement { get; } = usesDestinationElement;
+        public int? DestinationListLevels { get; } = destinationListLevels;
 
         public HashSet<IType> Types { get; } = [];
 
-        public void AddTerminalType(PathNode path, IType type)
+        public void AddTerminalType(IValueSelectionNode selection, IType type)
         {
-            if (!ReferenceEquals(_terminal.Path, path))
+            if (!ReferenceEquals(_terminal.Node, selection))
             {
                 return;
             }
@@ -987,7 +1110,7 @@ public sealed class FieldSelectionMapValidatorContext
             Types.Add(type);
         }
 
-        private static (PathNode? Path, int ListDepth) GetTerminalPath(IValueSelectionNode node)
+        private static (IValueSelectionNode Node, int ListDepth) GetTerminalSelection(IValueSelectionNode node)
         {
             var list = node switch
             {
@@ -1004,12 +1127,13 @@ public sealed class FieldSelectionMapValidatorContext
                 list = node switch
                 {
                     PathListValueSelectionNode projection => projection.ListValueSelection,
+                    FunctionCallListValueSelectionNode projection => projection.ListValueSelection,
                     ListValueSelectionNode nestedList => nestedList,
                     _ => null
                 };
             }
 
-            return (node as PathNode, depth);
+            return (node, depth);
         }
     }
 
