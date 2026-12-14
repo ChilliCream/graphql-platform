@@ -8,9 +8,7 @@ namespace HotChocolate.Fusion.SyntaxWalkers;
 public sealed class SelectionSetFieldsExtractorTests
 {
     [Theory]
-#pragma warning disable xUnit1044
     [MemberData(nameof(ExamplesData))]
-#pragma warning restore xUnit1044
     public void Examples(string selectionSetText, (string, string, string)[] expected)
     {
         // arrange

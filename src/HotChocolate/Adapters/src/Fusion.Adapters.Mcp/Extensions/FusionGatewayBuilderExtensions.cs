@@ -6,7 +6,6 @@ using HotChocolate.Adapters.Mcp.Storage;
 using HotChocolate.Fusion.Configuration;
 using ModelContextProtocol.Server;
 
-// ReSharper disable once CheckNamespace
 namespace Microsoft.Extensions.DependencyInjection;
 
 #if !NET9_0_OR_GREATER

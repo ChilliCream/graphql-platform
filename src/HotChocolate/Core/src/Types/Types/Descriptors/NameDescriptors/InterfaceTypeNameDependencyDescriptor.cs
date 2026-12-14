@@ -1,6 +1,5 @@
 using HotChocolate.Types.Helpers;
 
-// ReSharper disable once CheckNamespace
 namespace HotChocolate.Types.Descriptors;
 
 internal sealed class InterfaceTypeNameDependencyDescriptor

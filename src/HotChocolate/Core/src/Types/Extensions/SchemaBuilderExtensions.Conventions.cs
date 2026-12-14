@@ -6,7 +6,6 @@ using HotChocolate.Types;
 using HotChocolate.Types.Descriptors;
 using static HotChocolate.Utilities.ThrowHelper;
 
-// ReSharper disable once CheckNamespace
 namespace HotChocolate;
 
 /// <summary>

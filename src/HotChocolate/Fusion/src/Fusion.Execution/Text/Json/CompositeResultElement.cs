@@ -8,8 +8,6 @@ using HotChocolate.Types;
 using static HotChocolate.Fusion.Properties.FusionExecutionResources;
 using static HotChocolate.Fusion.Text.Json.CompositeResultDocument;
 
-#pragma warning disable CS1574, CS1584, CS1581, CS1580
-
 namespace HotChocolate.Fusion.Text.Json;
 
 public readonly partial struct CompositeResultElement

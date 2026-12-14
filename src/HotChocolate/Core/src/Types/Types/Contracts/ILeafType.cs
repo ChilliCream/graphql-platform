@@ -3,7 +3,6 @@ using HotChocolate.Features;
 using HotChocolate.Language;
 using HotChocolate.Text.Json;
 
-// ReSharper disable once CheckNamespace
 namespace HotChocolate.Types;
 
 /// <summary>

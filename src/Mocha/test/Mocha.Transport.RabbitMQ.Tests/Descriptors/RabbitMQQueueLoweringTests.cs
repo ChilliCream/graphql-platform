@@ -16,7 +16,7 @@ public class RabbitMQQueueLoweringTests
     {
         // arrange
         var runtime = CreateRuntime(
-            b => { },
+            _ => { },
             t =>
             {
                 t.BindExplicitly();
@@ -40,7 +40,7 @@ public class RabbitMQQueueLoweringTests
     {
         // arrange
         var runtime = CreateRuntime(
-            b => { },
+            _ => { },
             t =>
             {
                 t.BindExplicitly();
@@ -63,7 +63,7 @@ public class RabbitMQQueueLoweringTests
         // arrange
         // The Queue() descriptor's Quorum() shape verb sets x-queue-type on the declared queue.
         var runtime = CreateRuntime(
-            b => { },
+            _ => { },
             t =>
             {
                 t.BindExplicitly();

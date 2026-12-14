@@ -10,7 +10,6 @@ using static HotChocolate.Types.Pagination.CursorPagingArgumentNames;
 using static HotChocolate.Types.Pagination.PagingDefaults;
 using static HotChocolate.Types.Properties.CursorResources;
 
-// ReSharper disable once CheckNamespace
 namespace HotChocolate.Types;
 
 public static class PagingObjectFieldDescriptorExtensions

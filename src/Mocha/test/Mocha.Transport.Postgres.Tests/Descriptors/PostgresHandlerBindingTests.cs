@@ -63,7 +63,7 @@ public class PostgresHandlerBindingTests
         // arrange & act
         var runtime = CreateRuntime(
             b => b.AddEventHandler<OrderCreatedHandler>(),
-            t =>
+            _ =>
             { } // no binding mode call - default should be implicit
         );
         var transport = runtime.Transports.OfType<PostgresMessagingTransport>().Single();

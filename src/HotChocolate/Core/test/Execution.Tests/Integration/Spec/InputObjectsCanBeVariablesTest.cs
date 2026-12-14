@@ -65,7 +65,7 @@ public class InputObjectsCanBeVariablesTest
             }
             """,
             r => r.AddQueryType<Query>(),
-            r => { }
+            _ => { }
         ).MatchSnapshotAsync();
     }
 
