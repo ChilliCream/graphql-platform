@@ -1,10 +1,13 @@
 namespace HotChocolate.Execution.Configuration;
 
 /// <summary>
+/// <para>
 /// This struct is used as a oneOf to allow for both a sync and an async hook
 /// into the request executor created event.
-///
+/// </para>
+/// <para>
 /// The event can be used to capture the request executor after it was created.
+/// </para>
 /// </summary>
 public readonly struct OnRequestExecutorCreatedAction
 {
