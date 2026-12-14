@@ -4237,100 +4237,119 @@ AddErrors_Next:
 
         lock (_lock)
         {
-            // Track list containers that need imported elements.
+            // Size all containers at one list depth before traversing their elements.
             Dictionary<int, (CompositeResultElement Container, int MaxIndex)>? containers = null;
+            var hasDeeperLists = true;
 
-            foreach (var entry in importedValues)
+            for (var listDepth = 0; hasDeeperLists; listDepth++)
             {
-                TrackListContainerUnsafe(entry.Path, ref containers);
-                foreach (var additional in entry.AdditionalPaths.AsSpan())
-                {
-                    TrackListContainerUnsafe(additional, ref containers);
-                }
-            }
+                hasDeeperLists = false;
+                containers?.Clear();
 
-            if (containers is null)
-            {
-                return;
-            }
-
-            foreach (var (_, (container, maxIndex)) in containers)
-            {
-                if (container.ValueKind is JsonValueKind.Undefined)
+                foreach (var entry in importedValues)
                 {
-                    container.SetArrayValue(maxIndex + 1);
-                }
-                else if (container.ValueKind is JsonValueKind.Array)
-                {
-                    if (container.GetArrayLength() <= maxIndex)
+                    hasDeeperLists |= TrackListContainerUnsafe(entry.Path, listDepth, ref containers);
+                    foreach (var additional in entry.AdditionalPaths.AsSpan())
                     {
-                        throw new InvalidOperationException(
-                            $"The target path list container is shorter than required for index {maxIndex}.");
+                        hasDeeperLists |= TrackListContainerUnsafe(additional, listDepth, ref containers);
                     }
                 }
-                else if (container.ValueKind is not JsonValueKind.Null)
+
+                if (containers is null)
                 {
-                    throw new InvalidOperationException(
-                        "The target path list container does not exist in the data.");
+                    return;
+                }
+
+                foreach (var (_, (container, maxIndex)) in containers)
+                {
+                    if (container.ValueKind is JsonValueKind.Undefined)
+                    {
+                        container.SetArrayValue(maxIndex + 1);
+                    }
+                    else if (container.ValueKind is JsonValueKind.Array)
+                    {
+                        if (container.GetArrayLength() <= maxIndex)
+                        {
+                            throw new InvalidOperationException(
+                                $"The target path list container is shorter than required for index {maxIndex}.");
+                        }
+                    }
+                    else if (container.ValueKind is not JsonValueKind.Null)
+                    {
+                        throw new InvalidOperationException(
+                            "The target path list container does not exist in the data.");
+                    }
                 }
             }
         }
     }
 
-    private void TrackListContainerUnsafe(
+    private bool TrackListContainerUnsafe(
         CompactPath path,
+        int remainingListDepth,
         ref Dictionary<int, (CompositeResultElement Container, int MaxIndex)>? containers)
     {
         if (path.IsRoot)
         {
-            return;
+            return false;
         }
 
         var element = _result.Data;
         var segments = path.Segments;
+        Selection? listSelection = null;
 
         for (var i = 0; i < segments.Length; i++)
         {
             var seg = segments[i];
+            var kind = element.ValueKind;
 
-            if (element.ValueKind is JsonValueKind.Null)
+            if (kind is JsonValueKind.Null)
             {
-                return;
+                return false;
             }
 
             if (seg >= 0)
             {
-                var hasListAnchor = HasListAnchor(segments, i + 1);
-
-                if (element.ValueKind is JsonValueKind.Undefined)
+                if (kind is not JsonValueKind.Object)
                 {
-                    if (!hasListAnchor)
+                    if (!HasListAnchor(segments, i + 1))
                     {
-                        return;
+                        return false;
                     }
 
-                    InitializeIntermediateObjectUnsafe(element);
-                }
-
-                if (element.ValueKind is not JsonValueKind.Object)
-                {
-                    if (!hasListAnchor)
+                    if (kind is not JsonValueKind.Undefined)
                     {
-                        return;
+                        throw new InvalidOperationException(
+                            $"The path segment '{seg}' does not exist in the data.");
                     }
 
-                    throw new InvalidOperationException(
-                        $"The path segment '{seg}' does not exist in the data.");
+                    InitializeIntermediateObjectUnsafe(element, listSelection ?? element.Selection);
                 }
 
                 element = element.GetPropertyBySelectionId(seg);
+                listSelection = null;
             }
             else
             {
                 // Negative segment encodes a list index as ~index.
                 var index = ~seg;
-                var cursorKey = element.Cursor.Index;
+                var hasDeeperList = HasListAnchor(segments, i + 1);
 
+                if (remainingListDepth > 0)
+                {
+                    if (!hasDeeperList)
+                    {
+                        return false;
+                    }
+
+                    // List elements do not carry the owning field selection.
+                    listSelection ??= element.Selection;
+                    element = element[index];
+                    remainingListDepth--;
+                    continue;
+                }
+
+                var cursorKey = element.Cursor.Index;
                 containers ??= [];
 
                 if (containers.TryGetValue(cursorKey, out var existing))
@@ -4345,10 +4364,11 @@ AddErrors_Next:
                     containers[cursorKey] = (element, index);
                 }
 
-                // Only process the outermost list anchor; stop here.
-                return;
+                return hasDeeperList;
             }
         }
+
+        return false;
     }
 
     private static bool HasListAnchor(ReadOnlySpan<int> segments, int start)
@@ -4364,11 +4384,13 @@ AddErrors_Next:
         return false;
     }
 
-    private void InitializeIntermediateObjectUnsafe(CompositeResultElement element)
+    private static void InitializeIntermediateObjectUnsafe(CompositeResultElement element, Selection? selection)
     {
-        var selection = element.Selection
-            ?? throw new InvalidOperationException(
+        if (selection is null)
+        {
+            throw new InvalidOperationException(
                 "Cannot initialize an intermediate target object without selection metadata.");
+        }
 
         // An interface-typed named type is an @interfaceObject stand-in position that has not yet
         // recovered its concrete identity; it initializes interface-typed against the interface's
