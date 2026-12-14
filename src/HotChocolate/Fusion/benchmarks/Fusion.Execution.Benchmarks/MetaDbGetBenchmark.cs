@@ -58,14 +58,12 @@ public class MetaDbGetBenchmark
 
     private const int ItemCount = 150;
 
-#pragma warning disable IDE0370 // Remove unnecessary suppression
     private MemoryArena _arena = null!;
     private SourceResultDocument _document = null!;
     private SourceResultDocument.MetaDb _metaDb;
     private MemorySegment[] _chunks = null!;
     private SourceResultDocument.Cursor[] _cursors = null!;
     private SourceResultDocument.DbRow[] _expectedRows = null!;
-#pragma warning restore IDE0370 // Remove unnecessary suppression
 
     public long Consumed;
 
