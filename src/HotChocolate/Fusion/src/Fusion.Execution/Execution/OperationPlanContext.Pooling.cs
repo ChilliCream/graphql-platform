@@ -18,6 +18,7 @@ public sealed partial class OperationPlanContext
     private ConditionFlags _activeDeliveryGroups;
     private ConditionFlags _runningIncrementalPlans;
 
+#if !NITRO
     internal OperationPlanContext(
         INodeIdParser nodeIdParser,
         IFusionExecutionDiagnosticEvents diagnosticEvents,
@@ -29,6 +30,7 @@ public sealed partial class OperationPlanContext
         _resultStore = new FetchResultStore();
         _executionState = new ExecutionState();
     }
+#endif
 
     internal void Initialize(
         RequestContext requestContext,
