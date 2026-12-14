@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="CookieCrumble/src/CookieCrumble.Analyzers/CookieCrumble.Analyzers.csproj" />
     <Project Path="CookieCrumble/src/CookieCrumble.Fusion/CookieCrumble.Fusion.csproj" />
     <Project Path="CookieCrumble/src/CookieCrumble.HotChocolate.Language/CookieCrumble.HotChocolate.Language.csproj" />
     <Project Path="CookieCrumble/src/CookieCrumble.HotChocolate/CookieCrumble.HotChocolate.csproj" />
@@ -142,6 +143,7 @@
     <Project Path="Nitro/Common/src/ChilliCream.Nitro.Adapters.Mcp/ChilliCream.Nitro.Adapters.Mcp.csproj" />
     <Project Path="Nitro/Common/src/ChilliCream.Nitro.Adapters.OpenApi.Packaging/ChilliCream.Nitro.Adapters.OpenApi.Packaging.csproj" />
     <Project Path="Nitro/Common/src/ChilliCream.Nitro.Adapters.OpenApi/ChilliCream.Nitro.Adapters.OpenApi.csproj" />
+    <Project Path="Nitro/Common/src/ChilliCream.Nitro.Client/ChilliCream.Nitro.Client.csproj" />
     <Project Path="StrawberryShake/Client/src/Core/StrawberryShake.Core.csproj" />
     <Project Path="StrawberryShake/Client/src/MetaPackage/StrawberryShake.csproj" />
     <Project Path="StrawberryShake/Client/src/Persistence.SQLite/StrawberryShake.Persistence.SQLite.csproj" />
@@ -150,6 +152,8 @@
     <Project Path="StrawberryShake/Client/src/Transport.Http/StrawberryShake.Transport.Http.csproj" />
     <Project Path="StrawberryShake/Client/src/Transport.InMemory/StrawberryShake.Transport.InMemory.csproj" />
     <Project Path="StrawberryShake/Client/src/Transport.WebSockets/StrawberryShake.Transport.WebSockets.csproj" />
+    <Project Path="StrawberryShake/CodeGeneration/src/CodeGeneration.CSharp/StrawberryShake.CodeGeneration.CSharp.csproj" />
+    <Project Path="StrawberryShake/CodeGeneration/src/CodeGeneration/StrawberryShake.CodeGeneration.csproj" />
     <Project Path="StrawberryShake/MetaPackages/Blazor/StrawberryShake.Blazor.csproj" />
     <Project Path="StrawberryShake/MetaPackages/Maui/StrawberryShake.Maui.csproj" />
     <Project Path="StrawberryShake/MetaPackages/Server/StrawberryShake.Server.csproj" />
