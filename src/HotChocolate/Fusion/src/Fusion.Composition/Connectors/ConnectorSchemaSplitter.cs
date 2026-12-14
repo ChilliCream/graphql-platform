@@ -116,7 +116,7 @@ internal static class ConnectorSchemaSplitter
         var document = SchemaFormatter.FormatAsDocument(schema, s_formatterOptions);
         var groupingFields = GetGroupingFields(schema);
         var groupingTypes = GetGroupingTypes(schema, groupingFields);
-        var invalidBatchFields = ConnectorBatchLookup.Validate(schema, log);
+        var invalidBatchFields = ConnectorBatchLookup.Validate(schema, log, out var batchMaxSizes);
         var generatedSchemas = new List<MutableSchemaDefinition>();
         var success = invalidBatchFields.Count == 0;
 
@@ -205,13 +205,14 @@ internal static class ConnectorSchemaSplitter
                     occurrence.Index));
             generatedSchema.Features.Set(new ConnectorRequirementMetadata(requirements));
 
-            if (occurrence.Field.Directives.ContainsName(Batch))
+            if (batchMaxSizes.TryGetValue(occurrence.Field, out var maxSize))
             {
                 generatedSchema.Features.Set(
                     ConnectorBatchLookup.Rewrite(
                         generatedSchema,
                         occurrence.Type.Name,
-                        occurrence.Field.Name));
+                        occurrence.Field.Name,
+                        maxSize));
             }
 
             generatedSchemas.Add(generatedSchema);

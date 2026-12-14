@@ -165,13 +165,30 @@ internal static class LogEntryHelper
     public static LogEntry BatchMaxSizeInvalid(
         MutableOutputFieldDefinition field,
         MutableComplexTypeDefinition type,
-        MutableSchemaDefinition schema)
+        MutableSchemaDefinition schema,
+        bool isNonPositive)
     {
-        return LogEntryBuilder.New()
-            .SetMessage(LogEntryHelper_BatchMaxSizeInvalid, type.Name, field.Name, schema.Name)
+        var coordinate = new SchemaCoordinate(type.Name, field.Name);
+        var builder = LogEntryBuilder.New();
+
+        if (isNonPositive)
+        {
+            builder.SetMessage(LogEntryHelper_BatchMaxSizeInvalid, type.Name, field.Name, schema.Name);
+        }
+        else
+        {
+            builder.SetMessage(
+                ConnectApplications_InvalidArgument,
+                WellKnownArgumentNames.MaxSize,
+                WellKnownDirectiveNames.Batch,
+                coordinate,
+                schema.Name);
+        }
+
+        return builder
             .SetCode(LogEntryCodes.BatchMaxSizeInvalid)
             .SetSeverity(LogSeverity.Error)
-            .SetCoordinate(new SchemaCoordinate(type.Name, field.Name))
+            .SetCoordinate(coordinate)
             .SetTypeSystemMember(field)
             .SetSchema(schema)
             .Build();
