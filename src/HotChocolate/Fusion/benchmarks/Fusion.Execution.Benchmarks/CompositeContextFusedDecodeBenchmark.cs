@@ -20,9 +20,11 @@ using OperationReferenceType = HotChocolate.Fusion.Text.Json.CompositeResultDocu
 namespace HotChocolate.Fusion.Execution.Benchmarks;
 
 /// <summary>
+/// <para>
 /// Measures the redundant MetaDb row decodes ValueCompletion pays to classify an
 /// already-initialized merge target and then acquire its object or array context.
-///
+/// </para>
+/// <para>
 /// Object path: BuildResult's already-initialized branch (ValueCompletion.cs lines 82-90)
 /// reads target.ValueKind (CompositeResultDocument.MetaDb.cs GetElementTokenType, lines
 /// 903-920, which resolves the Reference row and recomputes the chunk lookup for a row it
@@ -33,13 +35,15 @@ namespace HotChocolate.Fusion.Execution.Benchmarks;
 /// third time via MetaDb.GetValue (MetaDb.cs lines 752-764) and fetches the selection set
 /// again. TryCompleteObjectValue (ValueCompletion.cs lines 1116-1126) pays ValueKind plus
 /// GetObjectContext per re-merged nested object.
-///
+/// </para>
+/// <para>
 /// List path: TryCompleteList (ValueCompletion.cs lines 935-957) decodes the same target
 /// row five times on the merge branch: ValueKind at line 935, ValueKind again at line 939,
 /// GetArrayLength at line 940, the EnumerateArray token re-check
 /// (CompositeResultElement.cs lines 969-987) and the ArrayEnumerator constructor's GetValue
 /// (CompositeResultElement.ArrayEnumerator.cs lines 19-27).
-///
+/// </para>
+/// <para>
 /// The fused candidate resolves the target row exactly once per node with the real
 /// MetaDb.GetValue and derives everything from that row: a tri-state object context
 /// (TokenType.None reports the initialize path, StartObject yields the context plus its
@@ -48,10 +52,12 @@ namespace HotChocolate.Fusion.Execution.Benchmarks;
 /// with zero further decodes while the non-array error branch stays non-throwing. Fresh
 /// (TokenType.None) slots are benchmarked as their own pair to show the false path is cost
 /// neutral, which is the main regression scenario of the candidate.
-///
+/// </para>
+/// <para>
 /// The baselines call only real product internals on a real CompositeResultDocument whose
 /// targets were materialized through SetObjectValue/SetArrayValue, so every measured target
 /// is a Reference row exactly like a steady-state merge target.
+/// </para>
 /// </summary>
 [MemoryDiagnoser]
 [Config(typeof(BenchmarkConfig))]

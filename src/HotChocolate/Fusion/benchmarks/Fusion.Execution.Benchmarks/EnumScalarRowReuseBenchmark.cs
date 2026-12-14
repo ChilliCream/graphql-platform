@@ -12,9 +12,11 @@ using HotChocolate.Fusion.Types.Collections;
 namespace HotChocolate.Fusion.Execution.Benchmarks;
 
 /// <summary>
+/// <para>
 /// Isolates the MetaDb row-decode cost of enum and scalar list-element completion on the
 /// FetchResultStore.SaveSafeResult -> ValueCompletion.BuildResult -> TryCompleteList hot path.
-///
+/// </para>
+/// <para>
 /// The baseline replays the current per-element decode sequence
 /// (ValueCompletion.cs line 979 element dispatch, lines 1058-1079 CompleteEnumValue, plus the
 /// SetLeafValue-internal source.GetValueRow() at CompositeResultDocument.cs lines 514-516):
@@ -22,7 +24,8 @@ namespace HotChocolate.Fusion.Execution.Benchmarks;
 /// dispatch, ValueKind again inside CompleteEnumValue, ValueSpan, and GetValueRow inside
 /// SetLeafValue) and a scalar element decodes it twice (ValueKind, then GetValueRow inside
 /// SetLeafValue).
-///
+/// </para>
+/// <para>
 /// The row-reuse variant decodes the row once via GetValueRow and derives the token type and
 /// the raw value bytes from that row, standing in for passing the row through CompleteEnumValue
 /// and into the existing SetLeafValue(source, row) overload (CompositeResultElement.cs
@@ -30,6 +33,7 @@ namespace HotChocolate.Fusion.Execution.Benchmarks;
 /// identically in both variants, so the variants differ only in row decode counts. The
 /// selection.NamedType type test of CompleteEnumValue is factored out of both variants because
 /// it never touches the source row.
+/// </para>
 /// </summary>
 [MemoryDiagnoser]
 [Config(typeof(BenchmarkConfig))]
