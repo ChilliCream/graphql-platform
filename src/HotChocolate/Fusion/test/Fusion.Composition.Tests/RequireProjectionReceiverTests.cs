@@ -72,6 +72,11 @@ public sealed class RequireProjectionReceiverTests
     [InlineData("addresses[active ?? enabled]->first()", "Boolean!", "{ addresses { active enabled } }")]
     [InlineData("addresses[$context.http.request.headers.authorization ?? zip]->first()->last()", "String!", "{ addresses { zip } }")]
     [InlineData("addresses[contacts[zip] ?? tags]->first()->filter(z => z->eq(z))", "[String!]!", "{ addresses { contacts { zip } tags } }")]
+    [InlineData("addresses[active | enabled]->first()", "Boolean!", "{ addresses { active enabled } }")]
+    [InlineData("addresses[tags->first() | tags->last()]->first()", "String!", "{ addresses { tags } }")]
+    [InlineData("addresses[zip | optionalZip]->filter(z => z->eq(z))", "[String]!", "{ addresses { zip optionalZip } }")]
+    [InlineData("addresses[contacts[zip] | tags]->first()->filter(z => z->eq(z))", "[String!]!", "{ addresses { contacts { zip } tags } }")]
+    [InlineData("addresses[$context.http.request.headers.authorization | zip]->first()->last()", "String!", "{ addresses { zip } }")]
     public void Compose_Should_SelectDependencies_When_UsingNestedOrFilteredLists(
         string map,
         string argumentType,
@@ -158,6 +163,17 @@ public sealed class RequireProjectionReceiverTests
     [InlineData("addresses[tags]->first()->filter(z => z->eq(z))", "[[String!]!]!", "The field 'tags' is of type '[String!]!' instead of the expected input type '[[String!]!]!'.")]
     [InlineData("addresses[$context.http.request.headers.authorization ?? active]->first()->last()->size()", "Int", "Expected a list input type but found 'Boolean!'.")]
     [InlineData("addresses[zip]->filter(z => z.missing)", "[String!]!", "Expected the parent type of field 'missing' to be a complex type but received 'String!'.")]
+    [InlineData("addresses[active | enabled]->first()->last()->size()", "Int", "Expected a list input type but found 'Boolean!'.")]
+    [InlineData("addresses[tags->first() | tags->last()]->first()", "Int!", "The field 'tags' is of type 'String!' instead of the expected input type 'Int!'.")]
+    [InlineData("addresses[zip | optionalZip]->filter(z => z.missing)->size()", "Int", "Expected the parent type of field 'missing' to be a complex type but received 'String!'.")]
+    [InlineData("addresses[zip ?? optionalZip]->filter(z => z.missing)->size()", "Int", "Expected the parent type of field 'missing' to be a complex type but received 'String!'.")]
+    [InlineData("addresses[zip | active]->first()->last()->size()", "Int", "Expected a list input type but found 'Boolean!'.")]
+    [InlineData("addresses[active | zip]->first()->last()->size()", "Int", "Expected a list input type but found 'Boolean!'.")]
+    [InlineData("addresses[enabled | enabled ?? active->last()]->first()->size()", "Int", "Expected a list input type but found 'Boolean!'.")]
+    [InlineData("addresses[$context.http.request.headers.authorization | active]->first()->last()->size()", "Int", "Expected a list input type but found 'Boolean!'.")]
+    [InlineData("addresses[tags | tags->last()]->first()", "[String!]!", "The field 'tags' is of type 'String!' instead of the expected input type '[String!]!'.")]
+    [InlineData("addresses[tags->last() | tags]->first()", "String!", "The field 'tags' is of type '[String!]!' instead of the expected input type 'String!'.")]
+    [InlineData("addresses[zip | optionalZip]->first()", "String!", "The field 'optionalZip' is of type 'String' instead of the expected input type 'String!'.")]
     public void Compose_Should_ReportInvalidFields_When_RequirementHasAnInvalidProjection(
         string map,
         string argumentType,
@@ -171,13 +187,15 @@ public sealed class RequireProjectionReceiverTests
 
         // assert
         Assert.False(result.IsSuccess);
-        var entry = Assert.Single(log, e => e.Code == LogEntryCodes.RequireInvalidFields);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.RequireInvalidFields, entry.Code);
         Assert.Equal([expectedError], (ImmutableArray<string>)entry.Extensions["errors"]!);
     }
 
     [Theory]
     [InlineData("{ count: addresses[zip]->size(), zip: addresses[active]->first() }")]
     [InlineData("{ codes: addresses[zip]->filter(z => z->eq(z)), zip: addresses[active]->first() }")]
+    [InlineData("{ codes: addresses[zip | tags->last()]->filter(z => z->eq(z)), zip: addresses[active]->first() }")]
     public void Compose_Should_RestoreDestinationType_When_ProjectionIsFollowedByAnInputField(string map)
     {
         // arrange
@@ -195,11 +213,13 @@ public sealed class RequireProjectionReceiverTests
             (ImmutableArray<string>)entry.Extensions["errors"]!);
     }
 
-    [Fact]
-    public void Compose_Should_RestoreOutputScope_When_FilterProjectionIsFollowedByAnInputField()
+    [Theory]
+    [InlineData("{ count: addresses->filter(a => a.active)[zip]->size(), zip: missing }")]
+    [InlineData("{ count: addresses[zip | optionalZip]->filter(z => z->eq(z))->size(), zip: missing }")]
+    public void Compose_Should_RestoreOutputScope_When_FilterProjectionIsFollowedByAnInputField(string map)
     {
         // arrange
-        var sources = CreateSources("{ count: addresses->filter(a => a.active)[zip]->size(), zip: missing }", "SummaryInput");
+        var sources = CreateSources(map, "SummaryInput");
 
         // act
         var (result, log) = ComposeSourceSchemas(sources);

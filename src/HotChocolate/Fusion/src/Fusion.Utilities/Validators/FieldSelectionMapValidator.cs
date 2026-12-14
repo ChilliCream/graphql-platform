@@ -158,7 +158,7 @@ public sealed class FieldSelectionMapValidator(
         FieldSelectionMapValidatorContext context)
     {
         var enclosingReceiver = context.Receiver;
-        var parent = context.Nodes.Skip(1).SkipWhile(n => n is CoalesceValueSelectionNode).FirstOrDefault();
+        var parent = GetProjectionParent(context.Nodes.Skip(1));
         var isLinkedReceiver = ReferenceEquals(enclosingReceiver?.Node, node);
         var isProjectionElement = isLinkedReceiver
             ? enclosingReceiver!.IsProjectionElement
@@ -245,6 +245,10 @@ public sealed class FieldSelectionMapValidator(
 
         return Continue;
     }
+
+    private static IFieldSelectionMapSyntaxNode? GetProjectionParent(
+        IEnumerable<IFieldSelectionMapSyntaxNode> ancestors)
+        => ancestors.FirstOrDefault(n => FieldSelectionMapValidatorContext.FunctionReceiver.GetBranches(n).IsDefault);
 
     private static bool HasProjectedListReceiver(IValueSelectionNode receiver)
     {
@@ -606,8 +610,8 @@ public sealed class FieldSelectionMapValidator(
                     && !IsLambdaPath(context)
                     && node.PathSegment is null
                     && (isDirectProjectionReceiver
-                        || context.Nodes.SkipWhile(n => n is PathSegmentNode).Skip(1)
-                            .SkipWhile(n => n is CoalesceValueSelectionNode).FirstOrDefault() is ListValueSelectionNode)
+                        || GetProjectionParent(context.Nodes.SkipWhile(n => n is PathSegmentNode).Skip(1))
+                            is ListValueSelectionNode)
                     && !ValidateFieldType(node, field.Type, calls, context))
                 {
                     return Break;
@@ -1231,6 +1235,14 @@ public sealed class FieldSelectionMapValidatorContext
             }
         }
 
+        internal static ImmutableArray<IValueSelectionNode> GetBranches(IFieldSelectionMapSyntaxNode node)
+            => node switch
+            {
+                ChoiceValueSelectionNode choice => choice.Branches,
+                CoalesceValueSelectionNode coalesce => coalesce.Branches,
+                _ => default
+            };
+
         private static int? GetTerminalListDepth(IValueSelectionNode node, IValueSelectionNode terminal, int depth)
         {
             while (true)
@@ -1247,8 +1259,14 @@ public sealed class FieldSelectionMapValidatorContext
                         node = list.ElementSelection;
                         depth++;
                         break;
-                    case CoalesceValueSelectionNode coalesce:
-                        foreach (var branch in coalesce.Branches)
+                    default:
+                        var branches = GetBranches(node);
+                        if (branches.IsDefault)
+                        {
+                            return ReferenceEquals(node, terminal) ? depth : null;
+                        }
+
+                        foreach (var branch in branches)
                         {
                             if (GetTerminalListDepth(branch, terminal, depth) is { } branchDepth)
                             {
@@ -1257,8 +1275,6 @@ public sealed class FieldSelectionMapValidatorContext
                         }
 
                         return null;
-                    default:
-                        return ReferenceEquals(node, terminal) ? depth : null;
                 }
             }
         }
