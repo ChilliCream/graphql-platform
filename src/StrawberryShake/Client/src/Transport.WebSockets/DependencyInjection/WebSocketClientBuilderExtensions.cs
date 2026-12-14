@@ -164,10 +164,13 @@ public static class WebSocketClientBuilderExtensions
     }
 
     /// <summary>
+    /// <para>
     /// Configures what type of <see cref="ISocketConnectionInterceptor"/> this socket client
     /// should use.
-    ///
+    /// </para>
+    /// <para>
     /// Resolves the <typeparamref name="TInterceptor"/> from the dependency injection
+    /// </para>
     /// </summary>
     /// <param name="builder">
     /// The <see cref="IServiceCollection"/>.
