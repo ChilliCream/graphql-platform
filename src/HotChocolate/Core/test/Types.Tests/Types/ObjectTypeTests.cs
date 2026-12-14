@@ -1976,7 +1976,7 @@ public class ObjectTypeTests : TypeTestBase
         await new ServiceCollection()
             .AddGraphQL()
             .ModifyOptions(
-                o => o.DefaultIsOfTypeCheck = (objectType, context, value) =>
+                o => o.DefaultIsOfTypeCheck = (_, _, _) =>
                 {
                     globalCheck = true;
                     return true;
@@ -2074,7 +2074,7 @@ public class ObjectTypeTests : TypeTestBase
                     foo(bar: String @deprecated(reason: "reason")): Int!
                 }
                 """)
-            .AddResolver("Query", "foo", x => 1)
+            .AddResolver("Query", "foo", _ => 1)
             .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         // assert
@@ -2094,7 +2094,7 @@ public class ObjectTypeTests : TypeTestBase
                     foo(bar: String! @deprecated(reason: "reason")): Int!
                 }
                 """)
-            .AddResolver("Query", "foo", x => 1)
+            .AddResolver("Query", "foo", _ => 1)
             .BuildRequestExecutorAsync();
 
         // assert

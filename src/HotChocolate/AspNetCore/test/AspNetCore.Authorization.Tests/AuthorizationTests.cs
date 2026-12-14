@@ -843,7 +843,7 @@ public class AuthorizationTests(TestServerFactory serverFactory) : ServerTestBas
                     .AddRouting()
                     .AddGraphQLServer()
                     .AddHttpRequestInterceptor(
-                        (context, requestExecutor, requestBuilder, cancellationToken) =>
+                        (context, _, _, _) =>
                         {
                             configureUser(context);
                             return default;

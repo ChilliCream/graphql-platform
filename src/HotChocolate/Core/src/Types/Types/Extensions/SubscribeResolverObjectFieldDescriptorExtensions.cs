@@ -7,7 +7,6 @@ using HotChocolate.Utilities;
 using HotChocolate.Utilities.StreamAdapters;
 using HotChocolate.Utilities.Subscriptions;
 
-// ReSharper disable once CheckNamespace
 namespace HotChocolate.Types;
 
 /// <summary>

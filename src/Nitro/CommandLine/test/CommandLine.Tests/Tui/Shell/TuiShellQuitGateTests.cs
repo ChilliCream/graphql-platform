@@ -213,7 +213,7 @@ public sealed class TuiShellQuitGateTests
         var gateEntered = new TaskCompletionSource();
         IReadOnlyList<TuiEffectCompletion<string>> completions = [];
 
-        async Task<string> Effect(TuiOperationId id, CancellationToken ct)
+        async Task<string> Effect(TuiOperationId _, CancellationToken ct)
         {
             effectEntered.SetResult();
             await release.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
@@ -260,7 +260,7 @@ public sealed class TuiShellQuitGateTests
         var queue = new TuiEffectQueue<string>();
         var release = new TaskCompletionSource();
 
-        async Task<string> NeverCooperatesWithTheBound(TuiOperationId id, CancellationToken ct)
+        async Task<string> NeverCooperatesWithTheBound(TuiOperationId _, CancellationToken __)
         {
             await release.Task;
             return "done";
@@ -368,7 +368,7 @@ public sealed class TuiShellQuitGateTests
         var testToken = TestContext.Current.CancellationToken;
         var queue = new TuiEffectQueue<string>();
 
-        static Task<string> Effect(TuiOperationId id, CancellationToken ct) => Task.FromResult("done");
+        static Task<string> Effect(TuiOperationId _, CancellationToken __) => Task.FromResult("done");
 
         queue.TrySubmit("compose", Effect, testToken, out _);
         await WaitUntilAsync(() => queue.PendingCount == 0, testToken);

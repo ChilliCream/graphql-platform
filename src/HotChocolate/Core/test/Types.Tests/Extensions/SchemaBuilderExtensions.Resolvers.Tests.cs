@@ -15,7 +15,7 @@ public class SchemaBuilderExtensionsResolversTests
                 null!,
                 "A",
                 "B",
-                new Func<IResolverContext, object>(c => new object()));
+                new Func<IResolverContext, object>(_ => new object()));
 
         // assert
         Assert.Throws<NullReferenceException>(action);
@@ -69,7 +69,7 @@ public class SchemaBuilderExtensionsResolversTests
                 "A",
                 "B",
                 new Func<IResolverContext, Task<object>>(
-                    c => Task.FromResult(new object())));
+                    _ => Task.FromResult(new object())));
 
         // assert
         Assert.Throws<NullReferenceException>(action);
@@ -106,7 +106,7 @@ public class SchemaBuilderExtensionsResolversTests
                 builder,
                 "Query",
                 "foo",
-                c => new ValueTask<object?>("bar"));
+                _ => new ValueTask<object?>("bar"));
 
         // assert
         await builder.Create()
@@ -125,7 +125,7 @@ public class SchemaBuilderExtensionsResolversTests
                 "A",
                 "B",
                 new Func<IResolverContext, string>(
-                    c => "abc"));
+                    _ => "abc"));
 
         // assert
         Assert.Throws<NullReferenceException>(action);
@@ -163,7 +163,7 @@ public class SchemaBuilderExtensionsResolversTests
                 "Query",
                 "foo",
                 new Func<IResolverContext, string>(
-                    c => "bar"));
+                    _ => "bar"));
 
         // assert
         await builder.Create()
@@ -182,7 +182,7 @@ public class SchemaBuilderExtensionsResolversTests
                 "A",
                 "B",
                 new Func<IResolverContext, Task<string>>(
-                    c => Task.FromResult("abc")));
+                    _ => Task.FromResult("abc")));
 
         // assert
         Assert.Throws<NullReferenceException>(action);
@@ -220,7 +220,7 @@ public class SchemaBuilderExtensionsResolversTests
                 "Query",
                 "foo",
                 new Func<IResolverContext, ValueTask<string>>(
-                    c => new ValueTask<string>("bar")));
+                    _ => new ValueTask<string>("bar")));
 
         // assert
         await builder.Create()
