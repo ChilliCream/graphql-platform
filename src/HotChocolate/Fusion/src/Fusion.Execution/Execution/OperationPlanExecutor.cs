@@ -586,6 +586,7 @@ internal static partial class OperationPlanExecutor
         }
     }
 
+#if !NITRO
     /// <summary>
     /// Collects requirements satisfied by the enclosing plan scope and
     /// installs their values on the child context.
@@ -627,6 +628,7 @@ internal static partial class OperationPlanExecutor
 
         childContext.SetRequirements(parentValues, keys);
     }
+#endif
 
     private static List<OperationRequirement> CollectParentScopeRequirements(IncrementalPlan incrementalPlan)
     {
