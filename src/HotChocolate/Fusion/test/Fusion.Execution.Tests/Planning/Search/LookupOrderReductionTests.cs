@@ -1,5 +1,6 @@
 using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Fusion.Execution.Nodes.Serialization;
+using HotChocolate.Language;
 
 namespace HotChocolate.Fusion.Planning.Search;
 
@@ -7,7 +8,7 @@ namespace HotChocolate.Fusion.Planning.Search;
 public sealed class LookupOrderReductionTests(ITestOutputHelper output) : FusionTestBase
 {
     [Fact]
-    public void Fuzz_Should_ReachSameCost_When_OrderIsReduced()
+    public void Fuzz_Should_PreservePlanMeasures_When_OrderIsReduced()
     {
         // arrange
         var full = Environment.GetEnvironmentVariable("PLANNER_FUZZ_FULL") == "1";
@@ -57,6 +58,11 @@ public sealed class LookupOrderReductionTests(ITestOutputHelper output) : Fusion
             + $"{CreateOptions(reduceOrder: false).MaxExpandedNodes}: [{string.Join(", ", referenceCapped)}].";
         output.WriteLine(summary);
         Assert.True(seeds.Length > 0 && compared * 5 >= seeds.Length * 4, summary);
+        if (!full)
+        {
+            Assert.Equal(736, seeds.Length);
+            Assert.Equal([83, 812], referenceCapped);
+        }
 
         static (bool ReferenceCapped, string? Mismatch) CompareSeed(
             int seed,
@@ -66,10 +72,9 @@ public sealed class LookupOrderReductionTests(ITestOutputHelper output) : Fusion
             var (schemas, operation) = PlannerFuzzGenerator.Generate(seed);
             var schema = ComposeSchema(schemas);
             OperationPlan referencePlan;
-            OperationPlanner.PlanSearchCost referenceCost;
             try
             {
-                (referencePlan, referenceCost) = DependencyDepthTests.PlanWithCost(schema, operation, referenceOptions);
+                referencePlan = PlanOperation(schema, operation, referenceOptions);
             }
             catch (OperationPlannerGuardrailException exception)
                 when (exception.Reason is OperationPlannerGuardrailReason.MaxExpandedNodesExceeded)
@@ -77,11 +82,23 @@ public sealed class LookupOrderReductionTests(ITestOutputHelper output) : Fusion
                 return (true, null);
             }
 
-            var (reducedPlan, reducedCost) = DependencyDepthTests.PlanWithCost(schema, operation, reducedOptions);
-            if (!referenceCost.PathCost.Equals(reducedCost.PathCost))
+            OperationPlan reducedPlan;
+            try
+            {
+                reducedPlan = PlanOperation(schema, operation, reducedOptions);
+            }
+            catch (OperationPlannerGuardrailException exception)
+                when (exception.Reason is OperationPlannerGuardrailReason.MaxExpandedNodesExceeded)
+            {
+                return (false, $"Seed {seed}: reduced plan exceeded {reducedOptions.MaxExpandedNodes} expansions.");
+            }
+
+            var referenceMeasures = PlanMeasures.Measure(referencePlan);
+            var reducedMeasures = PlanMeasures.Measure(reducedPlan);
+            if (referenceMeasures != reducedMeasures)
             {
                 var formatter = new YamlOperationPlanFormatter();
-                return (false, $"Seed {seed}: reference cost {referenceCost.PathCost:R}, reduced cost {reducedCost.PathCost:R}.\n"
+                return (false, $"Seed {seed}: reference {referenceMeasures}, reduced {reducedMeasures}.\n"
                     + $"Reference plan:\n{formatter.Format(referencePlan)}\nReduced plan:\n{formatter.Format(reducedPlan)}");
             }
 
@@ -120,8 +137,10 @@ public sealed class LookupOrderReductionTests(ITestOutputHelper output) : Fusion
             $"{result.Name}, N = {count} expanded {result.ExpandedNodes} nodes, more than {limit}."));
     }
 
-    [Fact]
-    public void Plan_Should_FallBack_When_KeyComesFromLaterStep()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Plan_Should_UseEmailFromD_When_ApolloLookupCannotEchoEmail(bool reduceOrder)
     {
         // arrange
         // The ID lookup into B cannot echo email, even though topology lists B as a key source for C.
@@ -154,17 +173,23 @@ public sealed class LookupOrderReductionTests(ITestOutputHelper output) : Fusion
             }
             """);
         const string operation = "{ user { b c d } }";
-        var (_, reference) = DependencyDepthTests.PlanWithCost(schema, operation, CreateOptions(reduceOrder: false));
+        var options = CreateOptions(reduceOrder);
 
         // act
-        var (_, reduced) = DependencyDepthTests.PlanWithCost(schema, operation, CreateOptions(reduceOrder: true));
+        var plan = PlanOperation(schema, operation, options);
 
         // assert
-        Assert.Equal(reference.PathCost, reduced.PathCost);
+        var c = plan.AllNodes.OfType<OperationExecutionNode>().Single(node => node.SchemaName == "c");
+        var d = plan.AllNodes.OfType<OperationExecutionNode>().Single(node => node.SchemaName == "d");
+        Assert.Same(d, Assert.Single(c.Dependencies.ToArray()));
+        Assert.Equal("cByEmail", GetRootField(c).Name.Value);
+        Assert.Contains(GetRootField(d).SelectionSet!.Selections, field => field is FieldNode { Name.Value: "email" });
     }
 
-    [Fact]
-    public void Plan_Should_KeepLookupAlternatives_When_AnAddedProviderChangesTheDirectLookup()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Plan_Should_UseDirectSkuLookup_When_EmailRequiresAnAdditionalDependency(bool reduceOrder)
     {
         // arrange
         var schema = CreateCompositeSchema(
@@ -194,15 +219,23 @@ public sealed class LookupOrderReductionTests(ITestOutputHelper output) : Fusion
             }
             """);
         const string operation = "{ user { a c } }";
+        var options = CreateOptions(reduceOrder);
 
         // act
-        var (_, reference) = DependencyDepthTests.PlanWithCost(schema, operation, CreateOptions(reduceOrder: false));
-        var (_, reduced) = DependencyDepthTests.PlanWithCost(schema, operation, CreateOptions(reduceOrder: true));
+        var plan = PlanOperation(schema, operation, options);
 
         // assert
-        Assert.Equal(34.5, reference.PathCost);
-        Assert.Equal(reference.PathCost, reduced.PathCost);
+        var c = plan.AllNodes.OfType<OperationExecutionNode>().Single(node => node.SchemaName == "c");
+        var z = plan.AllNodes.OfType<OperationExecutionNode>().Single(node => node.SchemaName == "z");
+        Assert.Equal(new PlanMeasures(3, 2, 0), PlanMeasures.Measure(plan));
+        Assert.Same(z, Assert.Single(c.Dependencies.ToArray()));
+        Assert.Equal("cBySku", GetRootField(c).Name.Value);
+        Assert.Contains(GetRootField(z).SelectionSet!.Selections, field => field is FieldNode { Name.Value: "sku" });
     }
+
+    private static FieldNode GetRootField(OperationExecutionNode node)
+        => (FieldNode)Utf8GraphQLParser.Parse(node.Operation.Value.Span).Definitions
+            .OfType<OperationDefinitionNode>().Single().SelectionSet.Selections.Single();
 
     private static OperationPlannerOptions CreateOptions(bool reduceOrder)
         => new()
