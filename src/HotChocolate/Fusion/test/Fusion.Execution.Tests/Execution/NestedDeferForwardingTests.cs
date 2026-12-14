@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using HotChocolate.Buffers;
 using HotChocolate.Execution;
+using HotChocolate.Execution.Configuration;
 using HotChocolate.Execution.Errors;
 using HotChocolate.Fusion.Execution.Clients;
 using HotChocolate.Fusion.Execution.Nodes;
@@ -70,17 +71,48 @@ public sealed class NestedDeferForwardingTests : FusionTestBase
             parsed: parsed, objectInput: true);
 
     [Theory]
+    [InlineData(false, false, "$tenant.money.{ code: code }", false)]
+    [InlineData(true, false, "$tenant.money.{ code: code }", false)]
+    [InlineData(false, false, "$tenant.money[code]", true)]
+    [InlineData(true, false, "$tenant.money[code]", true)]
+    [InlineData(false, false, "{ code: $tenant.money.code | $tenant.money.fallback }", false)]
+    [InlineData(true, false, "{ code: $tenant.money.code | $tenant.money.fallback }", false)]
+    [InlineData(false, false, "{ code: $tenant.money.code }", false)]
+    [InlineData(true, false, "{ code: $tenant.money.code }", false)]
+    [InlineData(false, true, "$tenant.money.{ code: code }", false)]
+    [InlineData(true, true, "$tenant.money.{ code: code }", false)]
+    [InlineData(false, true, "$tenant.money[code]", true)]
+    [InlineData(true, true, "$tenant.money[code]", true)]
+    [InlineData(false, true, "{ code: $tenant.money.code | $tenant.money.fallback }", false)]
+    [InlineData(true, true, "{ code: $tenant.money.code | $tenant.money.fallback }", false)]
+    public Task ExecuteAsync_Should_DeliverDetails_When_InnerProjectionNeedsAncestorContext(
+        bool parsed, bool single, string map, bool list)
+        => ProbeAsync(Snapshot.Create(), direct: true, aliasFirst: false, "EUR", single,
+            parsed: parsed, projection: map, listProjection: list);
+
+    [Theory]
     [InlineData("query($include: Boolean!) { label currency @include(if: $include) }", "$tenant.currency", false)]
     [InlineData("{ label currency }", "$tenant.currency", true)]
     [InlineData("{ label currency(region: 2) }", "$tenant.currency(region: 1)", false)]
     [InlineData("{ label currency(region: 1) }", "$tenant.currency(region: 1)", true)]
     [InlineData("{ label other: currency }", "$tenant.currency", false)]
     [InlineData("{ currency: label }", "$tenant.currency", false)]
+    [InlineData("{ money { code } }", "$tenant.money.{ code }", true)]
+    [InlineData("{ code money { other: code } }", "$tenant.money.{ code }", false)]
+    [InlineData("query($include: Boolean!) { money { label code @include(if: $include) } }", "$tenant.money.{ code }", false)]
+    [InlineData("{ money { code(region: 2) } }", "$tenant.money.{ code: code(region: 1) }", false)]
+    [InlineData("{ monies { code(region: 1) } }", "$tenant.monies[code(region: 1)]", true)]
+    [InlineData("{ monies { code(region: 2) } }", "$tenant.monies[code(region: 1)]", false)]
+    [InlineData("{ money { code fallback } }", "{ code: $tenant.money.code | $tenant.money.fallback }", true)]
+    [InlineData("{ money { code other: fallback } }", "{ code: $tenant.money.code | $tenant.money.fallback }", false)]
     public void SelectsDeferredContext_Should_RequireActiveSelectionWithMatchingIdentity(
         string query, string map, bool expected)
     {
         // arrange
-        var schema = ComposeSchema("type Query @context(name: \"tenant\") { label: String currency(region: Int): String }");
+        var schema = ComposeSchema("""
+            type Query @context(name: "tenant") { label: String currency(region: Int): String code: String money: Money monies: [Money] }
+            type Money { label: String code(region: Int): String fallback: String }
+            """);
         using var arena = new MemoryArena();
         using var store = CreateStore(schema, arena, arena, query, null, out _);
         var root = new RequirementContextRoot("tenant", SelectionPath.Root, []);
@@ -91,6 +123,25 @@ public sealed class NestedDeferForwardingTests : FusionTestBase
 
         // assert
         Assert.Equal(expected, ownsRead);
+    }
+
+    [Theory]
+    [InlineData("$tenant.money.{ code }", true)]
+    [InlineData("$tenant.money[code]", true)]
+    [InlineData("{ code: $tenant.money.code | $tenant.money.fallback }", true)]
+    [InlineData("{ code: $tenant.money.code | code }", false)]
+    [InlineData("{ code: $tenant.money.code | $other.money.code }", false)]
+    [InlineData("{ code: $tenant.money.code, fallback }", false)]
+    public void IsDeferredContextMap_Should_RequireAllReadsToStartAtTheSameContext(string map, bool expected)
+    {
+        // arrange
+        var read = new FieldSelectionMapParser(map).Parse();
+
+        // act
+        var eligible = FetchResultStore.IsDeferredContextMap(read, "tenant");
+
+        // assert
+        Assert.Equal(expected, eligible);
     }
 
     [Theory]
@@ -268,12 +319,32 @@ public sealed class NestedDeferForwardingTests : FusionTestBase
     private async Task ProbeAsync(
         Snapshot snapshot, bool direct, bool aliasFirst, string currency, bool single,
         bool nonContext = false, bool parsed = false, bool siblingAlias = false, bool checkContextLifetime = false,
-        bool objectInput = false)
+        bool objectInput = false, string? projection = null, bool listProjection = false)
     {
         // arrange
         var cancellationToken = TestContext.Current.CancellationToken;
         var schemas = ReducedSchemas(direct, nonContext);
-        if (objectInput)
+        var hasChoice = projection?.Contains('|') is true;
+        if (projection is not null)
+        {
+            var moneyType = listProjection ? "[Money!]!" : "Money!";
+            var argumentType = listProjection ? "[String!]!" : "CurrencyInput!";
+            var fallback = hasChoice ? " fallback: String!" : "";
+            var externalFallback = hasChoice ? " fallback: String! @external" : "";
+            schemas[1] = schemas[1].Replace("currency: String!", $"money: {moneyType}", StringComparison.Ordinal)
+                + $"\ntype Money {{ code: String!{fallback} }}";
+            schemas[^1] = schemas[^1].Replace("currency: String! @external", $"money: {moneyType} @external", StringComparison.Ordinal)
+                + $"\ntype Money {{ code: String! @external{externalFallback} }}";
+            schemas[^1] = schemas[^1].Replace(
+                "currency: String! @require(field: \"$tenant.currency\")",
+                $"currency: {argumentType} @require(field: \"{projection}\")",
+                StringComparison.Ordinal);
+            if (!listProjection)
+            {
+                schemas[^1] += "\ninput CurrencyInput { code: String! }";
+            }
+        }
+        else if (objectInput)
         {
             schemas[^1] = schemas[^1].Replace(
                 "currency: String! @require(field: \"$tenant.currency\")",
@@ -340,8 +411,8 @@ public sealed class NestedDeferForwardingTests : FusionTestBase
                             .AddResolver("Product", "name", ctx => $"Product-{ctx.Parent<string>()}");
                         break;
                     case "market":
-                        builder.AddResolver("Query", "marketName", _ => "Market")
-                            .AddResolver("Query", "currency", _ => Record("market currency", marketCurrency));
+                        builder.AddResolver("Query", "marketName", _ => "Market");
+                        AddCurrencyResolvers(builder, "market", () => marketCurrency, "OTHER");
                         break;
                     case "firstKey":
                         builder.AddResolver("Query", "productById", ctx => Record("firstKey lookup", ctx.ArgumentValue<string>("id")))
@@ -368,14 +439,16 @@ public sealed class NestedDeferForwardingTests : FusionTestBase
                                 $"SKU-{ctx.ArgumentValue<string>("currency")}-{ctx.Parent<string>()}"));
                         break;
                     case "reviews":
-                        builder.AddResolver("Query", "currency", _ => Record("unexpected reviews currency", "WRONG"))
-                            .AddResolver("Query", "productById", ctx => Record("reviews lookup", ctx.ArgumentValue<string>("id")))
+                        AddCurrencyResolvers(builder, "unexpected reviews", () => "WRONG", "WRONG");
+                        builder.AddResolver("Query", "productById", ctx => Record("reviews lookup", ctx.ArgumentValue<string>("id")))
                             .AddResolver("Product", "id", ctx => ctx.Parent<string>())
                             .AddResolver("Product", "reviews", ctx => new[] { Record("outer", $"{ctx.Parent<string>()}/{ctx.ArgumentValue<string>("sku")}") })
                             .AddResolver("Product", "summary", ctx => Record("inner",
-                                $"{ctx.Parent<string>()}/{ctx.ArgumentValue<string>("sku")}/{(objectInput
-                                    ? ((StringValueNode)ctx.ArgumentLiteral<ObjectValueNode>("currency").Fields[0].Value).Value
-                                    : direct ? ctx.ArgumentValue<string?>("currency") ?? "null" : "indirect")}"));
+                                $"{ctx.Parent<string>()}/{ctx.ArgumentValue<string>("sku")}/{(listProjection
+                                    ? string.Join(",", ctx.ArgumentValue<string[]>("currency"))
+                                    : objectInput || projection is not null
+                                        ? ((StringValueNode)ctx.ArgumentLiteral<ObjectValueNode>("currency").Fields[0].Value).Value
+                                        : direct ? ctx.ArgumentValue<string?>("currency") ?? "null" : "indirect")}"));
                         break;
                 }
             });
@@ -466,6 +539,10 @@ public sealed class NestedDeferForwardingTests : FusionTestBase
             if (!nonContext)
             {
                 expectedCalls.Add($"market currency={run.Currency}");
+                if (hasChoice)
+                {
+                    expectedCalls.Add("market fallback=OTHER");
+                }
             }
 
             var skuProvider = direct || nonContext ? "plainSku" : "contextualSku";
@@ -533,6 +610,22 @@ public sealed class NestedDeferForwardingTests : FusionTestBase
             }
 
             runs.Add((currentCurrency, omit, [.. payloads], [.. calls]));
+        }
+
+        void AddCurrencyResolvers(IRequestExecutorBuilder builder, string source, Func<string?> getCurrency, string fallback)
+        {
+            if (projection is null)
+            {
+                builder.AddResolver("Query", "currency", _ => Record($"{source} currency", getCurrency()));
+                return;
+            }
+
+            builder.AddResolver("Query", "money", _ => listProjection ? new[] { source } : (object)source)
+                .AddResolver("Money", "code", _ => Record($"{source} currency", getCurrency()));
+            if (hasChoice)
+            {
+                builder.AddResolver("Money", "fallback", _ => Record($"{source} fallback", fallback));
+            }
         }
 
         string? Record(string argument, string? value)

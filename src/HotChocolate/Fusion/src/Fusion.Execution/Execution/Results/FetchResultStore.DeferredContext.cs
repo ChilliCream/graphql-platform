@@ -17,15 +17,36 @@ internal sealed partial class FetchResultStore
     private Dictionary<OperationRequirement, Dictionary<(Path Path, string Type), byte[]?>>? _deferredSnapshotContextValues;
 
     internal static bool IsDeferredContextMap(IValueSelectionNode map, string contextName)
+        => IsDeferredContextMap(map, contextName, withinProjection: false);
+
+    private static bool IsDeferredContextMap(IValueSelectionNode map, string contextName, bool withinProjection)
     {
         switch (map)
         {
             case PathNode path:
-                return path.ContextName?.Value == contextName;
+                return IsContextPath(path);
+            case PathObjectValueSelectionNode pathObject:
+                return IsContextPath(pathObject.Path)
+                    && IsDeferredContextMap(pathObject.ObjectValueSelection, contextName, withinProjection: true);
+            case PathListValueSelectionNode pathList:
+                return IsContextPath(pathList.Path)
+                    && IsDeferredContextMap(pathList.ListValueSelection.ElementSelection, contextName, withinProjection: true);
+            case ChoiceValueSelectionNode choice:
+                foreach (var branch in choice.Branches)
+                {
+                    if (!IsDeferredContextMap(branch, contextName, withinProjection))
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
             case ObjectValueSelectionNode { Fields.Length: > 0 } obj:
                 foreach (var field in obj.Fields)
                 {
-                    if (field.ValueSelection is not { } value || !IsDeferredContextMap(value, contextName))
+                    if (field.ValueSelection is { } value
+                        ? !IsDeferredContextMap(value, contextName, withinProjection)
+                        : !withinProjection)
                     {
                         return false;
                     }
@@ -35,6 +56,9 @@ internal sealed partial class FetchResultStore
             default:
                 return false;
         }
+
+        bool IsContextPath(PathNode path)
+            => path.ContextName is { } name ? name.Value == contextName : withinProjection;
     }
 
     internal void CaptureDeferredContext(
@@ -182,7 +206,7 @@ internal sealed partial class FetchResultStore
     {
         if (index == path.Length)
         {
-            return SelectsDeferredContext(set, map, context);
+            return SelectsDeferredContext(set, map, context, (set, context));
         }
 
         var segment = path[index];
@@ -217,16 +241,36 @@ internal sealed partial class FetchResultStore
         return matched;
     }
 
-    private bool SelectsDeferredContext(SelectionSet set, IValueSelectionNode map, CompositeResultElement context)
+    private bool SelectsDeferredContext(
+        SelectionSet set,
+        IValueSelectionNode map,
+        CompositeResultElement context,
+        (SelectionSet Set, CompositeResultElement Element) root)
     {
         switch (map)
         {
-            case PathNode read:
-                return MatchesType(set, read.TypeName?.Value) && SelectsDeferredContext(set, read.PathSegment, context);
+            case PathNode path:
+                return SelectsPath(path, null);
+            case PathObjectValueSelectionNode pathObject:
+                return SelectsPath(pathObject.Path, pathObject.ObjectValueSelection);
+            case PathListValueSelectionNode pathList:
+                return SelectsPath(pathList.Path, pathList.ListValueSelection);
+            case ChoiceValueSelectionNode choice:
+                foreach (var branch in choice.Branches)
+                {
+                    if (!SelectsDeferredContext(set, branch, context, root))
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
             case ObjectValueSelectionNode obj:
                 foreach (var field in obj.Fields)
                 {
-                    if (field.ValueSelection is not { } value || !SelectsDeferredContext(set, value, context))
+                    if (field.ValueSelection is { } value
+                        ? !SelectsDeferredContext(set, value, context, root)
+                        : !SelectsDeferredContext(set, new PathSegmentNode(field.Name), context, root, null))
                     {
                         return false;
                     }
@@ -236,9 +280,21 @@ internal sealed partial class FetchResultStore
             default:
                 return false;
         }
+
+        bool SelectsPath(PathNode path, IValueSelectionNode? projection)
+        {
+            var start = path.ContextName is null ? (Set: set, Element: context) : root;
+            return MatchesType(start.Set, path.TypeName?.Value)
+                && SelectsDeferredContext(start.Set, path.PathSegment, start.Element, root, projection);
+        }
     }
 
-    private bool SelectsDeferredContext(SelectionSet set, PathSegmentNode segment, CompositeResultElement context)
+    private bool SelectsDeferredContext(
+        SelectionSet set,
+        PathSegmentNode segment,
+        CompositeResultElement context,
+        (SelectionSet Set, CompositeResultElement Element) root,
+        IValueSelectionNode? projection)
     {
         if (!set.TryGetSelection(segment.FieldName.Value, out var selection)
             || selection.Field.Name != segment.FieldName.Value
@@ -256,7 +312,8 @@ internal sealed partial class FetchResultStore
                 continue;
             }
 
-            if (segment.PathSegment is not { } next)
+            var next = segment.PathSegment;
+            if (next is null && projection is null)
             {
                 return true;
             }
@@ -272,6 +329,37 @@ internal sealed partial class FetchResultStore
                 context.TryGetProperty(segment.FieldName.Value, out childContext);
             }
 
+            if (next is null && projection is ListValueSelectionNode list)
+            {
+                var hasConcreteItem = false;
+                if (childContext.ValueKind is JsonValueKind.Array)
+                {
+                    foreach (var item in childContext.EnumerateArray())
+                    {
+                        if (GetConcreteType(item) is null)
+                        {
+                            continue;
+                        }
+
+                        if (!SelectsChildren(item, list.ElementSelection))
+                        {
+                            return false;
+                        }
+
+                        hasConcreteItem = true;
+                    }
+                }
+
+                return hasConcreteItem || SelectsChildren(default, list.ElementSelection);
+            }
+
+            return SelectsChildren(childContext, projection);
+        }
+
+        return false;
+
+        bool SelectsChildren(CompositeResultElement childContext, IValueSelectionNode? childProjection)
+        {
             var concreteType = GetConcreteType(childContext);
             var matched = false;
             foreach (var type in _operation.GetPossibleTypes(selection))
@@ -282,7 +370,10 @@ internal sealed partial class FetchResultStore
                     continue;
                 }
 
-                if (!SelectsDeferredContext(child, next, childContext))
+                var selected = segment.PathSegment is { } next
+                    ? SelectsDeferredContext(child, next, childContext, root, projection)
+                    : childProjection is not null && SelectsDeferredContext(child, childProjection, childContext, root);
+                if (!selected)
                 {
                     return false;
                 }
@@ -292,8 +383,6 @@ internal sealed partial class FetchResultStore
 
             return matched;
         }
-
-        return false;
     }
 
     private bool IsActive(Selection selection)
