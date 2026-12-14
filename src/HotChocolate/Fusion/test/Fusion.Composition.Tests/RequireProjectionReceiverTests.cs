@@ -60,6 +60,9 @@ public sealed class RequireProjectionReceiverTests
     [InlineData("addresses[tags]->last()", "[String!]!", "{ addresses { tags } }")]
     [InlineData("addresses[tags]->first()->last()", "String!", "{ addresses { tags } }")]
     [InlineData("addresses[details.tags]->first()", "[String!]!", "{ addresses { details { tags } } }")]
+    [InlineData("addresses[tags->first()]->last()", "String!", "{ addresses { tags } }")]
+    [InlineData("addresses[details.tags->last()]->first()", "String!", "{ addresses { details { tags } } }")]
+    [InlineData("addresses[tags->first()]->last()->size()", "Int", "{ addresses { tags } }")]
     public void Compose_Should_SelectDependencies_When_UsingNestedOrFilteredLists(
         string map,
         string argumentType,
@@ -86,6 +89,17 @@ public sealed class RequireProjectionReceiverTests
     [InlineData("addresses[zip]->last()", "Int!", "The field 'zip' is of type 'String!' instead of the expected input type 'Int!'.")]
     [InlineData("addresses[zip]->first()->last()", "Int!", "The field 'zip' is of type 'String!' instead of the expected input type 'Int!'.")]
     [InlineData("addresses[active]->first()->last()", "Boolean!", "The field 'active' is of type 'Boolean!' instead of the expected input type 'Boolean!'.")]
+    [InlineData("addresses[active]->first()->last()->size()", "Int", "Expected a list input type but found 'Boolean!'.")]
+    [InlineData("addresses[active]->last()->first()->size()", "Int", "Expected a list input type but found 'Boolean!'.")]
+    [InlineData("addresses[zip]->first()->filter(z => z->eq(z))->size()", "Int", "Expected a list input type but found 'String!'.")]
+    [InlineData("addresses[zip]->first()->filter(z => z->eq(z))", "String!", "Expected a list input type but found 'String!'.")]
+    [InlineData("addresses[zip]->first()->filter(z => z.missing)->last()", "String!", "Expected the parent type of field 'missing' to be a complex type but received 'String!'.")]
+    [InlineData("addresses[active->first()]->last()", "Boolean!", "The field 'active' is of type 'Boolean!' instead of the expected input type 'Boolean!'.")]
+    [InlineData("addresses[active->first()]->last()->size()", "Int", "Expected a list input type but found 'Boolean!'.")]
+    [InlineData("addresses[optionalZip->first()]->last()", "String!", "The field 'optionalZip' is of type 'String' instead of the expected input type 'String!'.")]
+    [InlineData("addresses[tags->first()]->last()", "Int!", "The field 'tags' is of type 'String!' instead of the expected input type 'Int!'.")]
+    [InlineData("addresses[tags->first()]->last()", "[String!]!", "The field 'tags' is of type 'String!' instead of the expected input type '[String!]!'.")]
+    [InlineData("addresses[details.tags->last()]->first()", "Int!", "The field 'tags' is of type 'String!' instead of the expected input type 'Int!'.")]
     [InlineData("addresses[optionalZip]->first()->last()", "String!", "The field 'optionalZip' is of type 'String' instead of the expected input type 'String!'.")]
     [InlineData("addresses[zip]->first()->last()->filter(z => z->eq(z))->first()", "String!", "The field 'zip' is of type 'String!' instead of the expected input type 'String!'.")]
     [InlineData("addresses[contacts[zip]]->first()->last()->first()->filter(z => z.missing)->size()", "Int", "Expected the parent type of field 'missing' to be a complex type but received 'String!'.")]
