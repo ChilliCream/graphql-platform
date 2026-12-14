@@ -8,10 +8,7 @@ using HotChocolate.Fusion.Policies;
 using HotChocolate.Language;
 using Microsoft.Extensions.DependencyInjection;
 
-// ReSharper disable once CheckNamespace
-#pragma warning disable IDE0130 // Namespace does not match folder structure
 namespace HotChocolate.Execution;
-#pragma warning restore IDE0130 // Namespace does not match folder structure
 
 /// <summary>
 /// Provides extension methods for <see cref="RequestContext"/>.
