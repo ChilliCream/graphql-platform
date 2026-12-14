@@ -342,16 +342,33 @@ public sealed class NestedDeferForwardingTests : FusionTestBase
         Assert.Equal(expected ? 1 : 0, rows.Length);
     }
 
+    public static TheoryData<bool, bool, string, string, string?, string?> DeferredContextOwnershipCases()
+    {
+        var cases = new TheoryData<bool, bool, string, string, string?, string?>();
+        foreach (var twoNames in new[] { false, true })
+        {
+            foreach (var forSnapshot in new[] { false, true })
+            {
+                cases.Add(twoNames, forSnapshot, "{ market { currency otherCurrency } }",
+                    """{"currency":null,"otherCurrency":"JPY"}""", null, "JPY");
+                cases.Add(twoNames, forSnapshot, "{ market { currency otherCurrency } }",
+                    """{"otherCurrency":"JPY"}""", null, null);
+                cases.Add(twoNames, forSnapshot, "{ market { currency } }", "{}", null, null);
+                cases.Add(twoNames, forSnapshot, "{ market { currency } }", """{"currency":null}""", null, null);
+                cases.Add(twoNames, forSnapshot, "{ market { currency } }", "null", null, null);
+                cases.Add(twoNames, forSnapshot, "{ market { currency } }", """{"currency":"WRONG"}""", null, null);
+                cases.Add(twoNames, forSnapshot, "query($on: Boolean!) { market { label currency @include(if: $on) } }",
+                    """{"label":"near"}""", "EUR", "USD");
+            }
+        }
+
+        return cases;
+    }
+
     [Theory]
-    [InlineData("{ market { currency otherCurrency } }", "{\"currency\":null,\"otherCurrency\":\"JPY\"}", null, "JPY")]
-    [InlineData("{ market { currency otherCurrency } }", "{\"otherCurrency\":\"JPY\"}", null, null)]
-    [InlineData("{ market { currency } }", "{}", null, null)]
-    [InlineData("{ market { currency } }", "{\"currency\":null}", null, null)]
-    [InlineData("{ market { currency } }", "null", null, null)]
-    [InlineData("{ market { currency } }", "{\"currency\":\"WRONG\"}", null, null)]
-    [InlineData("query($on: Boolean!) { market { label currency @include(if: $on) } }", "{\"label\":\"near\"}", "EUR", "USD")]
+    [MemberData(nameof(DeferredContextOwnershipCases))]
     public void CaptureDeferredContext_Should_NotAssembleATupleAcrossStores(
-        string nearQuery, string nearContext, string? code, string? copy)
+        bool twoNames, bool forSnapshot, string nearQuery, string nearContext, string? code, string? copy)
     {
         // arrange
         var schema = ComposeSchema("""
@@ -373,12 +390,20 @@ public sealed class NestedDeferForwardingTests : FusionTestBase
         var path = SelectionPath.Parse("$.market");
         var anchor = SelectionPath.Parse("$.market.product");
         var requirement = new OperationRequirement("currency", new NamedTypeNode("CurrencyInput"), anchor,
-            new FieldSelectionMapParser("{ code: $tenant.currency, copy: $other.otherCurrency }").Parse(),
-            [new("tenant", path, []), new("other", path, [])]);
+            new FieldSelectionMapParser(twoNames
+                ? "{ code: $tenant.currency, copy: $other.otherCurrency }"
+                : "{ code: $tenant.currency, copy: $tenant.otherCurrency }").Parse(),
+            twoNames ? [new("tenant", path, []), new("other", path, [])] : [new("tenant", path, [])]);
+        using var child = forSnapshot
+            ? CreateStore(schema, arena, sources, "{ market { product { id } } }", null, out _)
+            : null;
 
         // act
-        receiver.CaptureDeferredContext([near, far], requirement, forSnapshot: false, receiver);
-        var rows = receiver.CreateVariableValueSets(anchor, [], [requirement]);
+        var target = child ?? receiver;
+        target.CaptureDeferredContext([near, far], requirement, forSnapshot, receiver);
+        var rows = child is null
+            ? receiver.CreateVariableValueSets(anchor, [], [requirement])
+            : receiver.CreateIncrementalVariableValues(anchor, [requirement], child);
 
         // assert
         if (copy is not null)

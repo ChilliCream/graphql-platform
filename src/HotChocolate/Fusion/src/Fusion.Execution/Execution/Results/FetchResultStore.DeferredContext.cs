@@ -243,7 +243,7 @@ internal sealed partial class FetchResultStore
     }
 
     private bool ShadowsDeferredContext(SelectionPath path, OperationRequirement requirement, CompositeResultElement context)
-        => requirement.ContextRoots.Length == 1
+        => requirement.Map is PathNode
             ? SelectsDeferredContext(path, requirement.Map, context)
             : SelectsDeferredContext(_operation.RootSelectionSet, path, 0, CountFieldSegments(path),
                 requirement.Map, context, overlap: true);
