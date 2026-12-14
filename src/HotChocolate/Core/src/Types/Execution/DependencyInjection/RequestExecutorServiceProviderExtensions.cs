@@ -181,19 +181,24 @@ public static class RequestExecutorServiceProviderExtensions
     /// The cancellation token.
     /// </param>
     /// <returns>
+    /// <para>
     /// Returns the execution result of the given GraphQL <paramref name="request" />.
-    ///
+    /// </para>
+    /// <para>
     /// If the request operation is a simple query or mutation the result is a
     /// <see cref="OperationResult" />.
-    ///
+    /// </para>
+    /// <para>
     /// If the request operation is a query or mutation where data is deferred, streamed or
     /// includes live data the result is a <see cref="IResponseStream" /> where each result
     /// that the <see cref="IResponseStream" /> yields is a <see cref="OperationResult" />.
-    ///
+    /// </para>
+    /// <para>
     /// If the request operation is a subscription the result is a
     /// <see cref="IResponseStream" /> where each result that the
     /// <see cref="IResponseStream" /> yields is a
     /// <see cref="OperationResult" />.
+    /// </para>
     /// </returns>
     public static async Task<IExecutionResult> ExecuteRequestAsync(
         this IRequestExecutorBuilder builder,
@@ -226,20 +231,25 @@ public static class RequestExecutorServiceProviderExtensions
     /// The cancellation token.
     /// </param>
     /// <returns>
+    /// <para>
     /// Returns the execution result of the given GraphQL <paramref name="query" />.
-    ///
+    /// </para>
+    /// <para>
     /// If the request operation is a simple query or mutation the result is a
     /// <see cref="OperationResult" />.
-    ///
+    /// </para>
+    /// <para>
     /// If the request operation is a query or mutation where data is deferred, streamed or
     /// includes live data the result is a <see cref="IResponseStream" /> where each result
     /// that the <see cref="IResponseStream" /> yields is a
     /// <see cref="OperationResult" />.
-    ///
+    /// </para>
+    /// <para>
     /// If the request operation is a subscription the result is a
     /// <see cref="IResponseStream" /> where each result that the
     /// <see cref="IResponseStream" /> yields is a
     /// <see cref="OperationResult" />.
+    /// </para>
     /// </returns>
     public static async Task<IExecutionResult> ExecuteRequestAsync(
         this IServiceProvider services,
