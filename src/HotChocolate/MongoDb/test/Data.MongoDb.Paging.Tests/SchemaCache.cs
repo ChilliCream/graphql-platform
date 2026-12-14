@@ -19,14 +19,12 @@ public class SchemaCache
     private readonly ConcurrentDictionary<(Type, Type, object), IRequestExecutor> _cache =
         new ConcurrentDictionary<(Type, Type, object), IRequestExecutor>();
 
-    public IRequestExecutor CreateSchema<T, TType>(T[] entities, bool withPaging = false)
+    public IRequestExecutor CreateSchema<T, TType>(T[] entities)
         where T : class
         where TType : FilterInputType<T>
     {
         (Type, Type, T[] entites) key = (typeof(T), typeof(TType), entities);
-        return _cache.GetOrAdd(
-            key,
-            _ => CreateSchema<T, TType>(entities, _resource, withPaging: withPaging));
+        return _cache.GetOrAdd(key, _ => CreateSchema<T, TType>(entities, _resource));
     }
 
     public void Dispose()
