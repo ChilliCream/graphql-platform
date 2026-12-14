@@ -3,10 +3,14 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using HotChocolate.Buffers;
 using HotChocolate.Execution;
+#if !NITRO
 using HotChocolate.Fusion.Diagnostics;
+#endif
 using HotChocolate.Fusion.Execution.Clients;
 using HotChocolate.Fusion.Execution.Nodes;
+#if !NITRO
 using HotChocolate.Fusion.Execution.Results;
+#endif
 using HotChocolate.Fusion.Policies;
 using HotChocolate.Fusion.Types;
 
@@ -18,6 +22,7 @@ public sealed partial class OperationPlanContext
     private ConditionFlags _activeDeliveryGroups;
     private ConditionFlags _runningIncrementalPlans;
 
+#if !NITRO
     internal OperationPlanContext(
         INodeIdParser nodeIdParser,
         IFusionExecutionDiagnosticEvents diagnosticEvents,
@@ -29,6 +34,7 @@ public sealed partial class OperationPlanContext
         _resultStore = new FetchResultStore();
         _executionState = new ExecutionState();
     }
+#endif
 
     internal void Initialize(
         RequestContext requestContext,
