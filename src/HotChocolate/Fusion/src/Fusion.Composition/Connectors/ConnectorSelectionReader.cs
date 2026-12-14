@@ -20,91 +20,64 @@ internal static class ConnectorSelectionReader
     /// <param name="selectionMap">
     /// The parsed selection map when the text is valid.
     /// </param>
+    /// <param name="error">
+    /// The parser error when the text is not valid.
+    /// </param>
     /// <returns>
     /// <c>true</c> when the text is a valid selection map; otherwise, <c>false</c>.
     /// </returns>
-    public static bool TryParse(string text, [NotNullWhen(true)] out IValueSelectionNode? selectionMap)
+    public static bool TryParse(
+        string text,
+        [NotNullWhen(true)] out IValueSelectionNode? selectionMap,
+        [NotNullWhen(false)] out ConnectorSelectionError? error)
     {
         try
         {
             selectionMap = FieldSelectionMapParser.Parse(text);
+            error = null;
             return true;
         }
-        catch (FieldSelectionMapSyntaxException)
+        catch (FieldSelectionMapSyntaxException ex)
         {
             selectionMap = null;
+            error = new ConnectorSelectionError(ex.Message, ex.Position, ex.Line, ex.Column);
             return false;
         }
     }
 
     /// <summary>
-    /// Collects the fields that the output shape of a selection map provides on the given type.
-    /// For an abstract type, the fields of its possible types are included.
+    /// Parses the selection of a connector and lists the fields that its output shape provides
+    /// on the type the connected field returns. For an abstract type, the fields of its possible
+    /// types are included.
     /// </summary>
     /// <param name="schema">
     /// The schema that declares the types.
     /// </param>
-    /// <param name="selectionMap">
-    /// The selection map of a connector.
+    /// <param name="text">
+    /// The selection text of the connector.
     /// </param>
     /// <param name="type">
     /// The type that the connected field returns.
     /// </param>
-    /// <param name="provided">
-    /// The collection that receives each provided field once, in the order it is found.
-    /// </param>
-    public static void CollectProvidedFields(
+    /// <returns>
+    /// The provided fields in the order they are found, or the parser error when the text is not
+    /// a valid selection map.
+    /// </returns>
+    public static ConnectorSelectionResult ReadProvidedFields(
         MutableSchemaDefinition schema,
-        IValueSelectionNode selectionMap,
-        ITypeDefinition type,
-        List<MutableOutputFieldDefinition> provided)
+        string text,
+        ITypeDefinition type)
     {
-        switch (selectionMap)
+        if (!TryParse(text, out var selectionMap, out var error))
         {
-            case ObjectValueSelectionNode objectSelection:
-                foreach (var fieldSelection in objectSelection.Fields)
-                {
-                    foreach (var declaringType in GetTypesWithFields(schema, type))
-                    {
-                        if (!declaringType.Fields.TryGetField(fieldSelection.Name.Value, out var field))
-                        {
-                            continue;
-                        }
-
-                        if (!provided.Contains(field))
-                        {
-                            provided.Add(field);
-                        }
-
-                        if (fieldSelection.ValueSelection is { } valueSelection)
-                        {
-                            CollectProvidedFields(schema, valueSelection, field.Type.AsTypeDefinition(), provided);
-                        }
-                    }
-                }
-
-                break;
-
-            case PathObjectValueSelectionNode pathObjectSelection:
-                CollectProvidedFields(schema, pathObjectSelection.ObjectValueSelection, type, provided);
-                break;
-
-            case PathListValueSelectionNode pathListSelection:
-                CollectProvidedFields(schema, pathListSelection.ListValueSelection, type, provided);
-                break;
-
-            case ListValueSelectionNode listSelection:
-                CollectProvidedFields(schema, listSelection.ElementSelection, type, provided);
-                break;
-
-            case ChoiceValueSelectionNode choiceSelection:
-                foreach (var branch in choiceSelection.Branches)
-                {
-                    CollectProvidedFields(schema, branch, type, provided);
-                }
-
-                break;
+            return new ConnectorSelectionResult([], error);
         }
+
+        var provided = new List<ConnectorProvidedField>();
+
+        CollectProvidedFields(schema, selectionMap, type, null, provided);
+
+        return new ConnectorSelectionResult([.. provided], null);
     }
 
     /// <summary>
@@ -178,6 +151,64 @@ internal static class ConnectorSelectionReader
                 foreach (var branch in choiceSelection.Branches)
                 {
                     CollectReadFields(schema, branch, type, read);
+                }
+
+                break;
+        }
+    }
+
+    private static void CollectProvidedFields(
+        MutableSchemaDefinition schema,
+        IValueSelectionNode selectionMap,
+        ITypeDefinition type,
+        ConnectorProvidedField? parent,
+        List<ConnectorProvidedField> provided)
+    {
+        switch (selectionMap)
+        {
+            case ObjectValueSelectionNode objectSelection:
+                foreach (var fieldSelection in objectSelection.Fields)
+                {
+                    foreach (var declaringType in GetTypesWithFields(schema, type))
+                    {
+                        if (!declaringType.Fields.TryGetField(fieldSelection.Name.Value, out var field))
+                        {
+                            continue;
+                        }
+
+                        var providedField = new ConnectorProvidedField(type, declaringType, field, parent);
+                        provided.Add(providedField);
+
+                        if (fieldSelection.ValueSelection is { } valueSelection)
+                        {
+                            CollectProvidedFields(
+                                schema,
+                                valueSelection,
+                                field.Type.AsTypeDefinition(),
+                                providedField,
+                                provided);
+                        }
+                    }
+                }
+
+                break;
+
+            case PathObjectValueSelectionNode pathObjectSelection:
+                CollectProvidedFields(schema, pathObjectSelection.ObjectValueSelection, type, parent, provided);
+                break;
+
+            case PathListValueSelectionNode pathListSelection:
+                CollectProvidedFields(schema, pathListSelection.ListValueSelection, type, parent, provided);
+                break;
+
+            case ListValueSelectionNode listSelection:
+                CollectProvidedFields(schema, listSelection.ElementSelection, type, parent, provided);
+                break;
+
+            case ChoiceValueSelectionNode choiceSelection:
+                foreach (var branch in choiceSelection.Branches)
+                {
+                    CollectProvidedFields(schema, branch, type, parent, provided);
                 }
 
                 break;
