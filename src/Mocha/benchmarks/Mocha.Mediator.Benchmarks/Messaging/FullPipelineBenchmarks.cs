@@ -6,16 +6,20 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Mocha.Mediator.Benchmarks.Messaging;
 
 /// <summary>
+/// <para>
 /// Compares full pipeline performance across mediator libraries.
 /// Each library processes a command through 3 middleware stages (pre + behavior + post)
 /// using native features where available, or equivalent pipeline behaviors.
 /// Each benchmark resolves mediators from a fresh scope to mirror real request handling.
-///
+/// </para>
+/// <para>
 /// Mocha: 3 middleware delegates
 /// MediatR: pre-processor + pipeline behavior + post-processor (native)
 /// MediatorSg/SwitchMediator/Immediate.Handlers: 3 pipeline behaviors (equivalent depth)
-///
+/// </para>
+/// <para>
 /// Wolverine and MassTransit are excluded as they use fundamentally different middleware models.
+/// </para>
 /// </summary>
 [MemoryDiagnoser]
 [RankColumn]
