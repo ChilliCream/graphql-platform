@@ -11,7 +11,7 @@ public class WebSocketConnectionTests
     public void Constructor_AllArgs_CreateObject()
     {
         // arrange
-        ValueTask<ISession> SessionFactory(CancellationToken cancellationToken)
+        ValueTask<ISession> SessionFactory(CancellationToken _)
             => new(new Mock<ISession>().Object);
 
         // act
@@ -38,12 +38,10 @@ public class WebSocketConnectionTests
     public async Task ExecuteAsync_Completed_Complete()
     {
         // arrange
-#pragma warning disable CS1998
         async IAsyncEnumerable<OperationMessage> Producer()
         {
             yield break;
         }
-#pragma warning restore CS1998
 
         var operationRequest = new OperationRequest("foo", GetHeroQueryDocument.Instance);
         var managerMock = new Mock<ISession>();
@@ -52,7 +50,7 @@ public class WebSocketConnectionTests
             .Setup(x => x.StartOperationAsync(operationRequest, CancellationToken.None))
             .ReturnsAsync(operationMock.Object);
         operationMock.Setup(x => x.ReadAsync()).Returns(Producer());
-        ValueTask<ISession> SessionFactory(CancellationToken ct) => new(managerMock.Object);
+        ValueTask<ISession> SessionFactory(CancellationToken _) => new(managerMock.Object);
         var connection = new WebSocketConnection(SessionFactory);
         var results = new List<Response<JsonDocument>>();
 
@@ -70,7 +68,6 @@ public class WebSocketConnectionTests
     public async Task ExecuteAsync_Data_ParseJson()
     {
         // arrange
-#pragma warning disable CS1998
         async IAsyncEnumerable<OperationMessage> Producer()
         {
             var messageData = JsonDocument.Parse("""{ "Foo": "Bar" }""");
@@ -78,7 +75,6 @@ public class WebSocketConnectionTests
                 new DataDocumentOperationMessage<JsonDocument>(messageData);
             yield return msg;
         }
-#pragma warning restore CS1998
 
         var operationRequest = new OperationRequest("foo", GetHeroQueryDocument.Instance);
         var managerMock = new Mock<ISession>();
@@ -87,7 +83,7 @@ public class WebSocketConnectionTests
             .Setup(x => x.StartOperationAsync(operationRequest, CancellationToken.None))
             .ReturnsAsync(operationMock.Object);
         operationMock.Setup(x => x.ReadAsync()).Returns(Producer());
-        ValueTask<ISession> SessionFactory(CancellationToken cancellationToken)
+        ValueTask<ISession> SessionFactory(CancellationToken _)
             => new(managerMock.Object);
         var connection = new WebSocketConnection(SessionFactory);
         var results = new List<Response<JsonDocument>>();
@@ -106,12 +102,10 @@ public class WebSocketConnectionTests
     public async Task ExecuteAsync_Error_ReturnResult()
     {
         // arrange
-#pragma warning disable CS1998
         async IAsyncEnumerable<OperationMessage> Producer()
         {
             yield return ErrorOperationMessage.ConnectionInitializationError;
         }
-#pragma warning restore CS1998
 
         var operationRequest = new OperationRequest("foo", GetHeroQueryDocument.Instance);
         var managerMock = new Mock<ISession>();
@@ -120,7 +114,7 @@ public class WebSocketConnectionTests
             .Setup(x => x.StartOperationAsync(operationRequest, CancellationToken.None))
             .ReturnsAsync(operationMock.Object);
         operationMock.Setup(x => x.ReadAsync()).Returns(Producer());
-        ValueTask<ISession> SessionFactory(CancellationToken cancellationToken)
+        ValueTask<ISession> SessionFactory(CancellationToken _)
             => new(managerMock.Object);
         var connection = new WebSocketConnection(SessionFactory);
         var results = new List<Response<JsonDocument>>();
@@ -140,12 +134,10 @@ public class WebSocketConnectionTests
     public async Task ExecuteAsync_Cancelled_ReturnResult()
     {
         // arrange
-#pragma warning disable CS1998
         async IAsyncEnumerable<OperationMessage> Producer()
         {
             yield return CancelledOperationMessage.Default;
         }
-#pragma warning restore CS1998
 
         var operationRequest = new OperationRequest("foo", GetHeroQueryDocument.Instance);
         var managerMock = new Mock<ISession>();
@@ -154,7 +146,7 @@ public class WebSocketConnectionTests
             .Setup(x => x.StartOperationAsync(operationRequest, CancellationToken.None))
             .ReturnsAsync(operationMock.Object);
         operationMock.Setup(x => x.ReadAsync()).Returns(Producer());
-        ValueTask<ISession> SessionFactory(CancellationToken cancellationToken)
+        ValueTask<ISession> SessionFactory(CancellationToken _)
             => new(managerMock.Object);
         var connection = new WebSocketConnection(SessionFactory);
         var results = new List<Response<JsonDocument>>();
@@ -174,12 +166,10 @@ public class WebSocketConnectionTests
     public async Task ExecuteAsync_Completed_ReturnResult()
     {
         // arrange
-#pragma warning disable CS1998
         async IAsyncEnumerable<OperationMessage> Producer()
         {
             yield return CompleteOperationMessage.Default;
         }
-#pragma warning restore CS1998
 
         var operationRequest = new OperationRequest("foo", GetHeroQueryDocument.Instance);
         var managerMock = new Mock<ISession>();
@@ -188,7 +178,7 @@ public class WebSocketConnectionTests
             .Setup(x => x.StartOperationAsync(operationRequest, CancellationToken.None))
             .ReturnsAsync(operationMock.Object);
         operationMock.Setup(x => x.ReadAsync()).Returns(Producer());
-        ValueTask<ISession> SessionFactory(CancellationToken cancellationToken)
+        ValueTask<ISession> SessionFactory(CancellationToken _)
             => new(managerMock.Object);
         var connection = new WebSocketConnection(SessionFactory);
         var results = new List<Response<JsonDocument>>();

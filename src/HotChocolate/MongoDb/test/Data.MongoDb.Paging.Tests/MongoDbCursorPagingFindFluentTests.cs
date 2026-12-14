@@ -288,7 +288,7 @@ public class MongoDbCursorPagingFindFluentTests
 
         collection.InsertMany(results);
 
-        return ctx => collection.AsExecutable();
+        return _ => collection.AsExecutable();
     }
 
     private ValueTask<IRequestExecutor> CreateSchemaAsync(bool requiresPagingBoundaries = true)

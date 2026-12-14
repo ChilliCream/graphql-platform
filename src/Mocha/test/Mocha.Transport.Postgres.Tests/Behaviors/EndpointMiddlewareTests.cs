@@ -252,7 +252,7 @@ public class EndpointMiddlewareTests
                     .Publish<OrderCreated>()
                     .UseDispatch(
                         new DispatchMiddlewareConfiguration(
-                            (ctx, next) =>
+                            (_, next) =>
                                 async context =>
                                 {
                                     tracker.Add("prepend-dispatch-mw");

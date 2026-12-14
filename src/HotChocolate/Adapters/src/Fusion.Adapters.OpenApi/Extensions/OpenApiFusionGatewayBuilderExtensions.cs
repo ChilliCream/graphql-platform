@@ -4,7 +4,6 @@ using HotChocolate.Adapters.OpenApi.Configuration;
 using HotChocolate.Fusion.Configuration;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
-// ReSharper disable once CheckNamespace
 namespace Microsoft.Extensions.DependencyInjection;
 
 public static class OpenApiFusionGatewayBuilderExtensions
