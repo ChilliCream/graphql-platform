@@ -2523,6 +2523,14 @@ AddErrors_Next:
         SelectionPath targetPath,
         IReadOnlyList<ObjectFieldNode> requestVariables,
         ReadOnlySpan<OperationRequirement> requiredData)
+        => BuildVariableValueSetsUnsafe(elements, targetPath, requestVariables, requiredData, _deferredContextValues);
+
+    private ImmutableArray<VariableValues> BuildVariableValueSetsUnsafe(
+        ReadOnlySpan<CompositeResultElement> elements,
+        SelectionPath targetPath,
+        IReadOnlyList<ObjectFieldNode> requestVariables,
+        ReadOnlySpan<OperationRequirement> requiredData,
+        Dictionary<OperationRequirement, Dictionary<Path, byte[]>>? deferredContextValues)
     {
         _variableDedupTable.Initialize(elements.Length);
         PooledArrayWriter? buffer = null;
@@ -2600,10 +2608,27 @@ AddErrors_Next:
 
                 _jsonWriter.WritePropertyName(requirement.Key);
 
+                if (!TryGetRequirementAnchor(result, requirementAnchorSegments, out var anchor))
+                {
+                    failed = true;
+                    break;
+                }
+
+                if (deferredContextValues is not null
+                    && deferredContextValues.TryGetValue(requirement, out var boundValues))
+                {
+                    if (!TryWriteDeferredContext(requirement, anchor, boundValues))
+                    {
+                        failed = true;
+                        break;
+                    }
+
+                    continue;
+                }
+
                 var contextRoots = ContextRootResolver.Resolve(contextRootResolvers?[i], result);
 
-                if (!TryGetRequirementAnchor(result, requirementAnchorSegments, out var anchor)
-                    || !ResultDataMapper.TryMap(
+                if (!ResultDataMapper.TryMap(
                         anchor,
                         requirement.Map,
                         requirement.Type,
@@ -3791,9 +3816,28 @@ AddErrors_Next:
     internal ImmutableArray<VariableValues> CreateIncrementalVariableValues(
         SelectionPath anchor,
         ReadOnlySpan<OperationRequirement> requirements,
-        Operation childOperation)
+        FetchResultStore childStore)
     {
-        var values = CreateVariableValueSets(anchor, requestVariables: [], requirements);
+        var contextValues = childStore._deferredSnapshotContextValues;
+        childStore._deferredSnapshotContextValues = null;
+        var childOperation = childStore._operation;
+        ImmutableArray<VariableValues> values;
+
+        if (contextValues is null)
+        {
+            values = CreateVariableValueSets(anchor, requestVariables: [], requirements);
+        }
+        else
+        {
+            lock (_lock)
+            {
+                var elements = CollectTargetElementsUnsafe(anchor);
+                values = elements.IsEmpty
+                    ? []
+                    : BuildVariableValueSetsUnsafe(elements, anchor, [], requirements, contextValues);
+            }
+        }
+
         if (values.IsEmpty)
         {
             return values;

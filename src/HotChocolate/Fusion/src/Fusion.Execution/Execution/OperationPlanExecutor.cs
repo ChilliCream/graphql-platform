@@ -6,6 +6,7 @@ using HotChocolate.Buffers;
 using HotChocolate.Execution;
 using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Fusion.Execution.Results;
+using HotChocolate.Fusion.Language;
 using HotChocolate.Fusion.Policies;
 using HotChocolate.Fusion.Text.Json;
 using HotChocolate.Language;
@@ -249,7 +250,8 @@ internal static partial class OperationPlanExecutor
         // plans are starting. Stored contexts are disposed when the iterator
         // finishes.
         var started = new HashSet<IncrementalPlan>();
-        var incrementalPlanContexts = new Dictionary<IncrementalPlan, OperationPlanContext>();
+        var incrementalPlanContexts = new Dictionary<IncrementalPlan, (OperationPlanContext? Context, DeliveryScope Parent)>();
+        var rootScope = new DeliveryScope(rootContext, null);
         var channel = Channel.CreateUnbounded<IncrementalPlanResult>();
         var pendingIncrementalPlanCount = 0;
 
@@ -265,13 +267,14 @@ internal static partial class OperationPlanExecutor
                 }
 
                 started.Add(incrementalPlan);
+                incrementalPlanContexts.Add(incrementalPlan, (null, rootScope));
                 pendingIncrementalPlanCount++;
                 BeginIncrementalPlan(
                     requestContext,
                     variables,
                     policyResult,
                     incrementalPlan,
-                    rootContext.GetResultStoreForChildDefer(),
+                    rootScope,
                     channel.Writer,
                     requestArena,
                     cancellationToken);
@@ -297,13 +300,9 @@ internal static partial class OperationPlanExecutor
                     .ConfigureAwait(false);
                 pendingIncrementalPlanCount--;
 
-                // Register the completed incremental plan's context so any nested
-                // defer launched below can source its parent store from this
-                // immediately enclosing incremental plan rather than the root plan.
-                if (incrementalPlanContext is not null)
-                {
-                    incrementalPlanContexts[incrementalPlan] = incrementalPlanContext;
-                }
+                var enclosingScope = incrementalPlanContexts[incrementalPlan].Parent;
+                incrementalPlanContexts[incrementalPlan] = (incrementalPlanContext, enclosingScope);
+                var completedScope = new DeliveryScope(incrementalPlanContext, enclosingScope);
 
                 // Start nested incremental plans whose parent delivery group
                 // belongs to the just-completed incremental plan, then mark
@@ -344,19 +343,15 @@ internal static partial class OperationPlanExecutor
                         continue;
                     }
 
-                    // Nested plans resolve requirements from the immediate
-                    // enclosing plan when available.
-                    var parentStore = incrementalPlanContext?.GetResultStoreForChildDefer()
-                        ?? rootContext.GetResultStoreForChildDefer();
-
                     started.Add(candidate);
+                    incrementalPlanContexts.Add(candidate, (null, completedScope));
                     pendingIncrementalPlanCount++;
                     BeginIncrementalPlan(
                         requestContext,
                         variables,
                         policyResult,
                         candidate,
-                        parentStore,
+                        completedScope,
                         channel.Writer,
                         requestArena,
                         cancellationToken);
@@ -480,9 +475,12 @@ internal static partial class OperationPlanExecutor
         {
             // Dispose completed incremental plan contexts after the stream
             // finishes. The root context is owned by the surrounding stream.
-            foreach (var incrementalPlanContext in incrementalPlanContexts.Values)
+            foreach (var (context, _) in incrementalPlanContexts.Values)
             {
-                await incrementalPlanContext.DisposeAsync().ConfigureAwait(false);
+                if (context is not null)
+                {
+                    await context.DisposeAsync().ConfigureAwait(false);
+                }
             }
         }
     }
@@ -496,7 +494,7 @@ internal static partial class OperationPlanExecutor
         IVariableValueCollection variables,
         PolicyEvaluationResult policyResult,
         IncrementalPlan incrementalPlan,
-        FetchResultStore parentResultStore,
+        DeliveryScope enclosingScope,
         ChannelWriter<IncrementalPlanResult> completion,
         MemoryArena requestArena,
         CancellationToken cancellationToken)
@@ -524,7 +522,9 @@ internal static partial class OperationPlanExecutor
                 executionCts,
                 requestArena);
 
-            // Copy parent-scope requirements into the child context.
+            var parentResultStore = enclosingScope.Context?.GetResultStoreForChildDefer()
+                ?? enclosingScope.RootContext.GetResultStoreForChildDefer();
+            BindIncrementalContext(enclosingScope, incrementalPlan, parentResultStore, context.GetResultStoreForChildDefer());
             CollectIncrementalPlanRequirements(parentResultStore, incrementalPlan, context);
         }
         catch
@@ -536,6 +536,83 @@ internal static partial class OperationPlanExecutor
 
         // Ownership of context and executionCts passes to ExecuteIncrementalPlan.
         _ = ExecuteIncrementalPlan(context, incrementalPlan, executionCts, completion, cancellationToken);
+    }
+
+    private static void BindIncrementalContext(
+        DeliveryScope enclosingScope,
+        IncrementalPlan incrementalPlan,
+        FetchResultStore parentResultStore,
+        FetchResultStore childResultStore)
+    {
+        if (incrementalPlan.Operation.Definition.Operation is OperationType.Query
+            && incrementalPlan.DeliveryGroups[0].Path is { } anchor)
+        {
+            foreach (var node in incrementalPlan.AllNodes)
+            {
+                switch (node)
+                {
+                    case OperationExecutionNode op:
+                        BindContext(op.Requirements, !op.ParentDependencies.IsEmpty);
+                        break;
+                    case ApolloOperationExecutionNode op:
+                        BindContext(op.Requirements, !op.ParentDependencies.IsEmpty);
+                        break;
+                    case OperationBatchExecutionNode batch:
+                        foreach (var op in batch.Operations)
+                        {
+                            BindContext(op.Requirements, !op.ParentDependencies.IsEmpty);
+                        }
+                        break;
+                    case ApolloOperationBatchExecutionNode batch:
+                        foreach (var op in batch.Operations)
+                        {
+                            BindContext(op.Requirements, !op.ParentDependencies.IsEmpty);
+                        }
+                        break;
+                }
+            }
+
+            void BindContext(ReadOnlySpan<OperationRequirement> requirements, bool snapshot)
+            {
+                var receiver = snapshot ? parentResultStore : childResultStore;
+                foreach (var requirement in requirements)
+                {
+                    if (requirement.ContextRoots.Length != 1
+                        || requirement.Map is not PathNode { ContextName: not null } read
+                        || !requirement.Path.Equals(anchor))
+                    {
+                        continue;
+                    }
+
+                    var root = requirement.ContextRoots[0];
+                    if (!root.TypeNames.IsEmpty || root.Path.Equals(anchor)
+                        || !root.Path.IsParentOfOrSame(anchor)
+                        || receiver.SelectsDeferredContext(root, read))
+                    {
+                        continue;
+                    }
+
+                    for (var scope = enclosingScope; scope is not null; scope = scope.Parent)
+                    {
+                        var producer = scope.Context?.GetResultStoreForChildDefer();
+                        if (producer is null || ReferenceEquals(producer, receiver)
+                            || !producer.SelectsDeferredContext(root, read))
+                        {
+                            continue;
+                        }
+
+                        childResultStore.CaptureDeferredContext(producer, requirement, root, snapshot);
+
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    private sealed record DeliveryScope(OperationPlanContext? Context, DeliveryScope? Parent)
+    {
+        public OperationPlanContext RootContext => Parent?.RootContext ?? Context!;
     }
 
     private static async Task ExecuteIncrementalPlan(
@@ -551,7 +628,14 @@ internal static partial class OperationPlanExecutor
         {
             context.Begin();
 
-            await ExecuteQueryAsync(context, plan, executionCts.Token).ConfigureAwait(false);
+            try
+            {
+                await ExecuteQueryAsync(context, plan, executionCts.Token).ConfigureAwait(false);
+            }
+            finally
+            {
+                context.GetResultStoreForChildDefer().ReleaseDeferredContext();
+            }
 
             // Keep result resources available for nested incremental plans.
             var deferredResult = context.Complete(retainMemoryForDefer: true);
@@ -623,7 +707,7 @@ internal static partial class OperationPlanExecutor
         var parentValues = parentResultStore.CreateIncrementalVariableValues(
             anchor,
             requirementSpan,
-            incrementalPlan.Operation);
+            childContext.GetResultStoreForChildDefer());
 
         childContext.SetRequirements(parentValues, keys);
     }
