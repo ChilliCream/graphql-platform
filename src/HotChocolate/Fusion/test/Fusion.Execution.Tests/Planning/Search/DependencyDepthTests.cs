@@ -1,70 +1,67 @@
 using System.Collections.Frozen;
 using System.Collections.Immutable;
-using System.Globalization;
 using HotChocolate.Execution;
 using HotChocolate.Fusion.Execution.Nodes;
-using HotChocolate.Fusion.Execution.Rewriters;
-using HotChocolate.Fusion.Policies;
 using HotChocolate.Fusion.Types;
 using HotChocolate.Language;
-using Microsoft.Extensions.ObjectPool;
 
 namespace HotChocolate.Fusion.Planning.Search;
 
 public sealed class DependencyDepthTests : FusionTestBase
 {
     [Theory]
-    [InlineData(true, 37.5)]
-    [InlineData(false, 82.5)]
-    public void Plan_Should_CostThirtySevenPointFive_When_FourSchemasAddOneFieldEach(
-        bool useDependencyDepth,
-        double expectedCost)
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Plan_Should_KeepIndependentLookupsParallel_When_DepthScoringDiffers(bool useDependencyDepth)
     {
         // arrange
         var shape = PlannerShapes.Independent(4);
+        var schema = ComposeSchema(shape.Schemas);
         var options = new OperationPlannerOptions { UseDependencyDepth = useDependencyDepth };
 
         // act
-        var (_, cost) = PlanWithCost(shape, options);
+        var plan = PlanOperation(schema, shape.Operation, options);
 
         // assert
-        Assert.Equal(expectedCost, cost.PathCost);
-        cost.StepDepths.Values.Order().Select(depth => depth.ToString(CultureInfo.InvariantCulture))
-            .MatchInlineSnapshots(useDependencyDepth ? ["1", "2", "2", "2", "2"] : ["1", "2", "3", "4", "5"]);
+        Assert.Equal(new PlanMeasures(5, 2, 0), PlanMeasures.Measure(plan));
+        DescribeGraph(plan).MatchInlineSnapshots(
+            [
+                "a []: userById { name id }",
+                "s0 [a]: lookup_s0 { field0 }",
+                "s1 [a]: lookup_s1 { field1 }",
+                "s2 [a]: lookup_s2 { field2 }",
+                "s3 [a]: lookup_s3 { field3 }"
+            ]);
     }
 
-    [Theory]
-    [InlineData(8, 54)]
-    [InlineData(3, 57)]
-    public void Plan_Should_PlaceLookupOneLevelDeeper_When_KeyComesFromAnotherLookup(
-        int fanoutThreshold,
-        double expectedCost)
+    [Fact]
+    public void Plan_Should_PlaceLookupOneLevelDeeper_When_KeyComesFromAnotherLookup()
     {
         // arrange
         var shape = PlannerShapes.WithAlternateKey(4);
-        var options = new OperationPlannerOptions
-        {
-            UseDependencyDepth = true,
-            FanoutPenaltyThreshold = fanoutThreshold
-        };
+        var schema = ComposeSchema(shape.Schemas);
+        var options = new OperationPlannerOptions { UseDependencyDepth = true };
 
         // act
-        var (plan, cost) = PlanWithCost(shape, options);
+        var plan = PlanOperation(schema, shape.Operation, options);
 
         // assert
-        Assert.Equal(expectedCost, cost.PathCost);
-        plan.AllNodes.OrderBy(node => node.SchemaName, StringComparer.Ordinal)
-            .Select(node => $"{node.SchemaName}: {cost.StepDepths[node.Id]}")
-            .MatchInlineSnapshots(["a: 1", "s0: 2", "s1: 2", "s2: 2", "s3: 2", "se: 3"]);
+        Assert.Equal(new PlanMeasures(6, 3, 0), PlanMeasures.Measure(plan));
+        DescribeGraph(plan).MatchInlineSnapshots(
+            [
+                "a []: userById { name id }",
+                "s0 [a]: lookup_s0 { field0 email }",
+                "s1 [a]: lookup_s1 { field1 }",
+                "s2 [a]: lookup_s2 { field2 }",
+                "s3 [a]: lookup_s3 { field3 }",
+                "se [s0]: userByEmail { fieldE }"
+            ]);
     }
 
     [Theory]
-    [InlineData(NodeResolution.Gateway, 1, 2)]
-    [InlineData(NodeResolution.SourceSchema, 2, 3)]
-    public void Plan_Should_PriceNodeBranchAndChild_When_DispatchModeDiffers(
-        NodeResolution resolution,
-        int branchDepth,
-        int childDepth)
+    [InlineData(NodeResolution.Gateway)]
+    [InlineData(NodeResolution.SourceSchema)]
+    public void Plan_Should_PreserveNodeBranchAndChild_When_DispatchModeDiffers(NodeResolution resolution)
     {
         // arrange
         var schema = ComposeSchema(
@@ -87,13 +84,87 @@ public sealed class DependencyDepthTests : FusionTestBase
         var options = new OperationPlannerOptions { UseDependencyDepth = true };
 
         // act
-        var (plan, cost) = PlanWithCost(schema, """{ node(id: "p1") { ... on Product { price name } } }""", options);
+        var plan = PlanOperation(schema, """{ node(id: "p1") { ... on Product { price name } } }""", options);
 
         // assert
-        var branch = plan.AllNodes.OfType<OperationExecutionNode>().Single(node => node.SchemaName == "a");
-        var child = plan.AllNodes.OfType<OperationExecutionNode>().Single(node => node.SchemaName == "b");
-        Assert.Equal(branchDepth, cost.StepDepths[branch.Id]);
-        Assert.Equal(childDepth, cost.StepDepths[child.Id]);
+        var dispatch = Assert.IsType<NodeFieldExecutionNode>(plan.AllNodes.Single(node => node.Type == ExecutionNodeType.Node));
+        Assert.Same(plan.AllNodes.Single(node => node.SchemaName == "a"), dispatch.Branches["Product"]);
+        Assert.Equal(new PlanMeasures(3, resolution == NodeResolution.Gateway ? 2 : 3, 0), PlanMeasures.Measure(plan));
+        DescribeGraph(plan).MatchInlineSnapshots(
+            [
+                "a [" + (resolution == NodeResolution.Gateway ? "dispatch" : "dispatch, fallback")
+                    + "]: node { __typename ... on Product { __typename price id } }",
+                "b [a]: productById { name }",
+                "dispatch []",
+                "fallback [dispatch]: node { __typename }"
+            ]);
+    }
+
+    [Theory]
+    [InlineData(15, true, true)]
+    [InlineData(1, true, false)]
+    [InlineData(15, false, false)]
+    public void Plan_Should_ChooseBetweenParallelAndCoveringLookups_When_DepthPricingDiffers(
+        double depthWeight,
+        bool useDependencyDepth,
+        bool expectParallel)
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: root
+            type Query { item: Item }
+            type Item { id: ID! @shareable }
+            """,
+            """
+            # name: provider
+            type Query { providerById(id: ID! @is(field: "id")): Item @lookup @internal }
+            type Item { id: ID! code: String! @shareable }
+            """,
+            """
+            # name: third
+            type Query { thirdById(id: ID! @is(field: "id")): Item @lookup @internal }
+            type Item { id: ID! a: String @shareable }
+            """,
+            """
+            # name: first
+            type Query { firstById(id: ID! @is(field: "id")): Item @lookup @internal }
+            type Item { id: ID! b: String @shareable }
+            """,
+            """
+            # name: second
+            type Query { secondById(id: ID! @is(field: "id")): Item @lookup @internal }
+            type Item { id: ID! c: String @shareable }
+            """,
+            """
+            # name: covering
+            type Query { itemByCode(code: String! @is(field: "code")): Item @lookup @internal }
+            type Item { code: String! @external a: String @shareable b: String @shareable c: String @shareable }
+            """);
+        var options = new OperationPlannerOptions
+        {
+            DepthWeight = depthWeight,
+            UseDependencyDepth = useDependencyDepth
+        };
+
+        // act
+        var plan = PlanOperation(schema, "{ item { a b c } }", options);
+
+        // assert
+        // Serial scoring (15, false) is the negative control: it selects the covering route.
+        Assert.Equal(expectParallel ? new PlanMeasures(4, 2, 0) : new PlanMeasures(3, 3, 0), PlanMeasures.Measure(plan));
+        DescribeGraph(plan).MatchInlineSnapshots(expectParallel
+            ? [
+                "first [root]: firstById { b }",
+                "root []: item { id }",
+                "second [root]: secondById { c }",
+                "third [root]: thirdById { a }"
+            ]
+            : [
+                "covering [provider]: itemByCode { a b c }",
+                "provider [root]: providerById { code }",
+                "root []: item { id }"
+            ]);
     }
 
     [Theory]
@@ -197,23 +268,22 @@ public sealed class DependencyDepthTests : FusionTestBase
             => Utf8GraphQLParser.Parse(text).Definitions.OfType<OperationDefinitionNode>().Single();
     }
 
-    private static (OperationPlan Plan, OperationPlanner.PlanSearchCost Cost) PlanWithCost(
-        (string[] Schemas, string Operation) shape,
-        OperationPlannerOptions options)
-        => PlanWithCost(ComposeSchema(shape.Schemas), shape.Operation, options);
+    private static IEnumerable<string> DescribeGraph(OperationPlan plan)
+        => plan.AllNodes.OrderBy(NodeName, StringComparer.Ordinal).Select(node =>
+        {
+            var providers = string.Join(", ", node.Dependencies.ToArray().Select(NodeName).Order(StringComparer.Ordinal));
+            var label = $"{NodeName(node)} [{providers}]";
+            if (node is OperationExecutionNode operation)
+            {
+                var definition = Utf8GraphQLParser.Parse(operation.Operation.Value.Span)
+                    .Definitions.OfType<OperationDefinitionNode>().Single();
+                var field = (FieldNode)definition.SelectionSet.Selections.Single();
+                return $"{label}: {field.WithArguments([]).ToString(indented: false)}";
+            }
 
-    private static (OperationPlan Plan, OperationPlanner.PlanSearchCost Cost) PlanWithCost(
-        FusionSchemaDefinition schema,
-        string operationText,
-        OperationPlannerOptions options)
-    {
-        var rewriter = new DocumentRewriter(schema, removeStaticallyExcludedSelections: true);
-        var document = rewriter.RewriteDocument(Utf8GraphQLParser.Parse(operationText), operationName: null);
-        var operation = document.Definitions.OfType<OperationDefinitionNode>().Single();
-        var pool = new DefaultObjectPool<OrderedDictionary<string, List<FieldSelectionNode>>>(
-            new DefaultPooledObjectPolicy<OrderedDictionary<string, List<FieldSelectionNode>>>());
-        var planner = new OperationPlanner(schema, new OperationCompiler(schema, pool), options, TestPolicyResolver.Create());
-        var plan = planner.CreatePlan("operation", "hash", "hash", operation, out var cost, default);
-        return (plan, cost);
-    }
+            return label;
+        });
+
+    private static string NodeName(IOperationPlanNode node)
+        => node is NodeFieldExecutionNode ? "dispatch" : ((ExecutionNode)node).SchemaName ?? "fallback";
 }
