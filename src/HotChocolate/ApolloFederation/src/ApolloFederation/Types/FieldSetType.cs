@@ -8,13 +8,17 @@ using static HotChocolate.Utilities.ThrowHelper;
 namespace HotChocolate.ApolloFederation.Types;
 
 /// <summary>
+/// <para>
 /// A scalar called _FieldSet is a custom scalar type that is used to
 /// represent a set of fields.
-///
+/// </para>
+/// <para>
 /// Grammatically, a field set is a selection set minus the braces.
-///
+/// </para>
+/// <para>
 /// This means it can represent a single field "upc", multiple fields "id countryCode",
 /// and even nested selection sets "id organization { id }".
+/// </para>
 /// </summary>
 [Package(FederationVersionUrls.Federation20)]
 [FieldSetTypeLegacySupport]

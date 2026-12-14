@@ -21,27 +21,32 @@ using FusionOperation = HotChocolate.Fusion.Execution.Nodes.Operation;
 namespace HotChocolate.Fusion.Execution.Benchmarks;
 
 /// <summary>
+/// <para>
 /// Compares two strategies for materializing the MetaDb rows that
 /// <c>CompositeResultDocument.CreateObject</c> writes for one object instance
 /// (CompositeResultDocument.cs lines 427-461):
-///
+/// </para>
+/// <para>
 ///   - AppendLoop (baseline): a byte-faithful local copy of the current per-row
 ///     append sequence: AppendStartObject, then per selection either
 ///     AppendEmptyPropertyWithNullValue or the synthesized __typename pair
 ///     (AppendEmptyProperty + Append(String)), then AppendEndObject, each with
 ///     its own capacity checks, plus the per-selection introspection check and
 ///     GetPropertyFlags recompute against the real compiled Selection objects.
-///
+/// </para>
+/// <para>
 ///   - TemplateBlockCopy (candidate): a (2N + 2)-row template pre-built once per
 ///     selection set, block-copied per instance with one whole-block capacity
 ///     check, then only the parent-pointer ints are stamped into the copied rows.
-///
+/// </para>
+/// <para>
 /// Both variants write <see cref="InstanceCount"/> instances of the same
 /// 10-field Product selection set (one synthesized __typename among them) into a
 /// pre-allocated 128 KB chunk, simulating a steady-state chunk of the real
 /// MetaDb. GlobalSetup proves the baseline copy byte-identical to the real
 /// CreateObject on a real CompositeResultDocument and proves both variants
 /// produce byte-identical chunks.
+/// </para>
 /// </summary>
 [MemoryDiagnoser]
 [Config(typeof(BenchmarkConfig))]
