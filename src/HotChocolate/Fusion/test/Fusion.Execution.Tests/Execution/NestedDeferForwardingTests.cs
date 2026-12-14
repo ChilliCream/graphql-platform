@@ -620,7 +620,7 @@ public sealed class NestedDeferForwardingTests : FusionTestBase
                 return;
             }
 
-            builder.AddResolver("Query", "money", _ => listProjection ? new[] { source } : (object)source)
+            builder.AddResolver("Query", "money", _ => listProjection ? new[] { source } : source)
                 .AddResolver("Money", "code", _ => Record($"{source} currency", getCurrency()));
             if (hasChoice)
             {
