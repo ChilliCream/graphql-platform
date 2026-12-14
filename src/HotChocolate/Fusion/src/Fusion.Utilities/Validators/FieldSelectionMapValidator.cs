@@ -549,27 +549,25 @@ public sealed class FieldSelectionMapValidator(
         {
             if (terminalType.NullableType() is ListType
                 && !terminalType.NamedType().IsLeafType()
-                && IsUnselectedProjectedList(node, terminalType, context))
+                && GetUnselectedProjectedListField(node, terminalType, context) is { } fieldName)
             {
-                ReportMissingSubselections(node, context);
+                ReportMissingSubselections(fieldName, context);
                 return Break;
             }
 
             if (terminalType.IsComplexType())
             {
-                ReportMissingSubselections(node, context);
+                ReportMissingSubselections(node.ToString(indented: false), context);
             }
         }
 
         return Continue;
     }
 
-    private static void ReportMissingSubselections(PathNode node, FieldSelectionMapValidatorContext context)
-        => context.Errors.Add(string.Format(
-            FieldSelectionMapValidator_FieldMissingSubselections,
-            node.ToString(indented: false)));
+    private static void ReportMissingSubselections(string fieldName, FieldSelectionMapValidatorContext context)
+        => context.Errors.Add(string.Format(FieldSelectionMapValidator_FieldMissingSubselections, fieldName));
 
-    private static bool IsUnselectedProjectedList(
+    private static string? GetUnselectedProjectedListField(
         PathNode path,
         IType type,
         FieldSelectionMapValidatorContext context)
@@ -579,33 +577,77 @@ public sealed class FieldSelectionMapValidator(
 
         if (!parents.MoveNext())
         {
-            return false;
+            return null;
         }
 
         if (parents.Current is ListValueSelectionNode)
         {
-            return true;
+            return path.ToString(indented: false);
         }
 
-        if (context.Receiver?.IsProjectedTerminal(path) != true
-            || parents.Current is not FunctionCallNode firstCall
+        if (parents.Current is ObjectFieldSelectionNode)
+        {
+            return IsProjectedObjectField(parents) ? GetLastFieldName(path) : null;
+        }
+
+        if (parents.Current is not FunctionCallNode firstCall
             || !ReferenceEquals(firstCall.Receiver, path)
             || GetKnownCallResult(firstCall.Name.Value, type) is null)
         {
-            return false;
+            return null;
         }
 
         IValueSelectionNode receiver = firstCall;
         var hasArguments = !firstCall.Arguments.IsEmpty;
-        while (parents.MoveNext()
-            && parents.Current is FunctionCallNode call
+        var hasParent = parents.MoveNext();
+        while (hasParent && parents.Current is FunctionCallNode call
             && ReferenceEquals(call.Receiver, receiver))
         {
             receiver = call;
             hasArguments |= !call.Arguments.IsEmpty;
+            hasParent = parents.MoveNext();
         }
 
-        return !hasArguments || !HasReceiverSubselection(path, receiver);
+        var isProjectedObjectField = hasParent && IsProjectedObjectField(parents);
+        if ((!isProjectedObjectField && context.Receiver?.IsProjectedTerminal(path) != true)
+            || (hasArguments && HasReceiverSubselection(path, receiver)))
+        {
+            return null;
+        }
+
+        return isProjectedObjectField ? GetLastFieldName(path) : path.ToString(indented: false);
+    }
+
+    private static bool IsProjectedObjectField(IEnumerator<IFieldSelectionMapSyntaxNode> ancestors)
+    {
+        while (!FieldSelectionMapValidatorContext.FunctionReceiver.GetBranches(ancestors.Current).IsDefault)
+        {
+            if (!ancestors.MoveNext())
+            {
+                return false;
+            }
+        }
+
+        if (ancestors.Current is not ObjectFieldSelectionNode)
+        {
+            return false;
+        }
+
+        while (ancestors.MoveNext())
+        {
+            switch (ancestors.Current)
+            {
+                case ObjectFieldSelectionNode or ObjectValueSelectionNode or PathObjectValueSelectionNode:
+                case ChoiceValueSelectionNode or CoalesceValueSelectionNode:
+                    continue;
+                case ListValueSelectionNode:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        return false;
     }
 
     // Only the receiver dependency can supply the terminal's children, not a sibling argument.
@@ -1045,6 +1087,16 @@ public sealed class FieldSelectionMapValidator(
                     FieldSelectionMapValueNodeConverter.Convert(node.Arguments),
                     field,
                     context.Errors);
+            }
+
+            if (!field.Type.NamedType().IsLeafType())
+            {
+                using var ancestors = context.Nodes.AsEnumerable().GetEnumerator();
+                if (ancestors.MoveNext() && IsProjectedObjectField(ancestors))
+                {
+                    ReportMissingSubselections(field.Name, context);
+                    return Break;
+                }
             }
         }
 

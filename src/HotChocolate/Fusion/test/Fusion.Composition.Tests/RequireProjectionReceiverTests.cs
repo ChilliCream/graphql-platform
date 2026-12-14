@@ -83,6 +83,10 @@ public sealed class RequireProjectionReceiverTests
     [InlineData("addresses[contacts->filter(c => c->eq(c))[zip]->first()]->last()", "String!", "{ addresses { contacts { zip } } }")]
     [InlineData("addresses[contacts->filter(c => c.zip)->size() | tags->size()]->last()", "Int", "{ addresses { contacts { zip } tags } }")]
     [InlineData("addresses[$context.http.request.headers.authorization->first() | zip]->last()", "String!", "{ addresses { zip } }")]
+    [InlineData("addresses[{ c: contacts[zip]->last() ?? tags->first() }]->size()", "Int", "{ addresses { contacts { zip } tags } }")]
+    [InlineData("addresses->filter(a => a.active)[{ nested: { c: contacts->filter(c => c.zip)->last() } }]->size()", "Int", "{ addresses { active contacts { zip } } }")]
+    [InlineData("addresses[{ zip tags }]->size()", "Int", "{ addresses { zip tags } }")]
+    [InlineData("addresses[{ c: $context.http.request.headers.authorization->last() | zip }]->size()", "Int", "{ addresses { zip } }")]
     public void Compose_Should_SelectDependencies_When_UsingNestedOrFilteredLists(
         string map,
         string argumentType,
@@ -145,6 +149,16 @@ public sealed class RequireProjectionReceiverTests
     [InlineData("addresses->filter(a => a.active)[missing]->size()", "Int", "The field 'missing' does not exist on the type 'Address'.")]
     [InlineData("addresses->filter(a => a.active)[{ missing }]->size()", "Int", "The field 'missing' does not exist on the type 'Address'.")]
     [InlineData("addresses->filter(a => a.active)[zip]->first()", "Int!", "The field 'zip' is of type 'String!' instead of the expected input type 'Int!'.")]
+    [InlineData("addresses[{ c: contacts ?? tags }]->size()", "Int", "The field 'contacts' returns a composite type and must have subselections.")]
+    [InlineData("addresses[{ c: tags ?? contacts }]->size()", "Int", "The field 'contacts' returns a composite type and must have subselections.")]
+    [InlineData("addresses[{ c: tags | contacts->last() }]->size()", "Int", "The field 'contacts' returns a composite type and must have subselections.")]
+    [InlineData("addresses[{ c: contacts }]->size()", "Int", "The field 'contacts' returns a composite type and must have subselections.")]
+    [InlineData("addresses[{ c: contacts->first() } | { c: tags->first() }]->size()", "Int", "The field 'contacts' returns a composite type and must have subselections.")]
+    [InlineData("addresses[{ contacts }]->size()", "Int", "The field 'contacts' returns a composite type and must have subselections.")]
+    [InlineData("addresses[{ nested: { c: contacts->filter(c => c->eq(c))->first() } }]->size()", "Int", "The field 'contacts' returns a composite type and must have subselections.")]
+    [InlineData("addresses->filter(a => a.active)[{ nested: { contacts } }]->size()", "Int", "The field 'contacts' returns a composite type and must have subselections.")]
+    [InlineData("addresses->filter(a => a.active)[{ c: contacts->last() }]->size()", "Int", "The field 'contacts' returns a composite type and must have subselections.")]
+    [InlineData("addresses[{ details }]->size()", "Int", "The field 'details' returns a composite type and must have subselections.")]
     [InlineData("addresses[contacts ?? contacts]->first()", "Int!", "The field 'contacts' returns a composite type and must have subselections.")]
     [InlineData("addresses[contacts ?? tags]->first()", "[String!]!", "The field 'contacts' returns a composite type and must have subselections.")]
     [InlineData("addresses[contacts->first()]->first()", "Int!", "The field 'contacts' returns a composite type and must have subselections.")]
