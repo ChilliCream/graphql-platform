@@ -3,7 +3,9 @@ using System.Text;
 
 namespace HotChocolate.Fusion.Language;
 
-/// <summary>A mapping template and its ordered text and expression parts.</summary>
+/// <summary>
+/// A mapping template and its ordered text and expression parts.
+/// </summary>
 public sealed class MappingTemplateNode
 {
     internal MappingTemplateNode(ImmutableArray<object> parts)
@@ -30,32 +32,4 @@ public sealed class MappingTemplateNode
 
         return builder.ToString();
     }
-}
-
-/// <summary>Literal text within a mapping template.</summary>
-public sealed class TemplateTextNode
-{
-    internal TemplateTextNode(Location location, string value)
-    {
-        Location = location;
-        Value = value;
-    }
-
-    public Location Location { get; }
-
-    public string Value { get; }
-}
-
-/// <summary>A value selection within a mapping template.</summary>
-public sealed class TemplateExpressionNode
-{
-    internal TemplateExpressionNode(Location location, IValueSelectionNode value)
-    {
-        Location = location;
-        Value = value;
-    }
-
-    public Location Location { get; }
-
-    public IValueSelectionNode Value { get; }
 }
