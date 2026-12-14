@@ -2,7 +2,9 @@ using System.Collections.Immutable;
 
 namespace HotChocolate.Fusion.Language;
 
-/// <summary>Parses text and value selections in a mapping template.</summary>
+/// <summary>
+/// Parses text and value selections in a mapping template.
+/// </summary>
 public static class MappingTemplateParser
 {
     public static MappingTemplateNode Parse(string sourceText)
