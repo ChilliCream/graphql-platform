@@ -1,4 +1,4 @@
-﻿// ReSharper disable ArrangeObjectCreationWhenTypeEvident
+// ReSharper disable ArrangeObjectCreationWhenTypeEvident
 // ReSharper disable BuiltInTypeReferenceStyle
 // ReSharper disable ConvertToAutoProperty
 // ReSharper disable InconsistentNaming
@@ -605,20 +605,10 @@ namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsGetFriends
     ///       nodes {
     ///         __typename
     ///         name
-    ///         ... on Droid {
-    ///           id
-    ///         }
-    ///         ... on Human {
-    ///           id
-    ///         }
+    ///         id
     ///       }
     ///     }
-    ///     ... on Droid {
-    ///       id
-    ///     }
-    ///     ... on Human {
-    ///       id
-    ///     }
+    ///     id
     ///   }
     /// }
     /// </code>
@@ -632,8 +622,8 @@ namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsGetFriends
 
         public static GetHeroQueryDocument Instance { get; } = new GetHeroQueryDocument();
         public global::StrawberryShake.OperationKind Kind => global::StrawberryShake.OperationKind.Query;
-        public global::System.ReadOnlySpan<global::System.Byte> Body => "query GetHero { hero(episode: NEW_HOPE) { __typename name friends { __typename nodes { __typename name ... on Droid { id } ... on Human { id } } } ... on Droid { id } ... on Human { id } } }"u8;
-        public global::StrawberryShake.DocumentHash Hash { get; } = new global::StrawberryShake.DocumentHash("sha1Hash", "9f9a72871b1548dfdb9e75702e81c5c5945ff0c3");
+        public global::System.ReadOnlySpan<global::System.Byte> Body => "query GetHero { hero(episode: NEW_HOPE) { __typename name friends { __typename nodes { __typename name id } } id } }"u8;
+        public global::StrawberryShake.DocumentHash Hash { get; } = new global::StrawberryShake.DocumentHash("sha1Hash", "00620fb366801fd42be71394de67f107a15fc28d");
 
         public override global::System.String ToString()
         {
@@ -658,20 +648,10 @@ namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsGetFriends
     ///       nodes {
     ///         __typename
     ///         name
-    ///         ... on Droid {
-    ///           id
-    ///         }
-    ///         ... on Human {
-    ///           id
-    ///         }
+    ///         id
     ///       }
     ///     }
-    ///     ... on Droid {
-    ///       id
-    ///     }
-    ///     ... on Human {
-    ///       id
-    ///     }
+    ///     id
     ///   }
     /// }
     /// </code>
@@ -755,20 +735,10 @@ namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsGetFriends
     ///       nodes {
     ///         __typename
     ///         name
-    ///         ... on Droid {
-    ///           id
-    ///         }
-    ///         ... on Human {
-    ///           id
-    ///         }
+    ///         id
     ///       }
     ///     }
-    ///     ... on Droid {
-    ///       id
-    ///     }
-    ///     ... on Human {
-    ///       id
-    ///     }
+    ///     id
     ///   }
     /// }
     /// </code>

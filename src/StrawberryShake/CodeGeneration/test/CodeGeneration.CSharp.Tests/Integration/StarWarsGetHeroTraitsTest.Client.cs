@@ -1,4 +1,4 @@
-﻿// ReSharper disable ArrangeObjectCreationWhenTypeEvident
+// ReSharper disable ArrangeObjectCreationWhenTypeEvident
 // ReSharper disable BuiltInTypeReferenceStyle
 // ReSharper disable ConvertToAutoProperty
 // ReSharper disable InconsistentNaming
@@ -357,12 +357,7 @@ namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsGetHeroTrait
     ///     __typename
     ///     name
     ///     traits
-    ///     ... on Droid {
-    ///       id
-    ///     }
-    ///     ... on Human {
-    ///       id
-    ///     }
+    ///     id
     ///   }
     /// }
     /// </code>
@@ -376,8 +371,8 @@ namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsGetHeroTrait
 
         public static GetHeroQueryDocument Instance { get; } = new GetHeroQueryDocument();
         public global::StrawberryShake.OperationKind Kind => global::StrawberryShake.OperationKind.Query;
-        public global::System.ReadOnlySpan<global::System.Byte> Body => "query GetHero { hero(episode: NEW_HOPE) { __typename name traits ... on Droid { id } ... on Human { id } } }"u8;
-        public global::StrawberryShake.DocumentHash Hash { get; } = new global::StrawberryShake.DocumentHash("sha1Hash", "87d584157181184f5ad4cb20798faf6281838dd3");
+        public global::System.ReadOnlySpan<global::System.Byte> Body => "query GetHero { hero(episode: NEW_HOPE) { __typename name traits id } }"u8;
+        public global::StrawberryShake.DocumentHash Hash { get; } = new global::StrawberryShake.DocumentHash("sha1Hash", "60bf5b03c39d2c350eec5f4df9d3df4b2ddcf620");
 
         public override global::System.String ToString()
         {
@@ -398,12 +393,7 @@ namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsGetHeroTrait
     ///     __typename
     ///     name
     ///     traits
-    ///     ... on Droid {
-    ///       id
-    ///     }
-    ///     ... on Human {
-    ///       id
-    ///     }
+    ///     id
     ///   }
     /// }
     /// </code>
@@ -483,12 +473,7 @@ namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsGetHeroTrait
     ///     __typename
     ///     name
     ///     traits
-    ///     ... on Droid {
-    ///       id
-    ///     }
-    ///     ... on Human {
-    ///       id
-    ///     }
+    ///     id
     ///   }
     /// }
     /// </code>

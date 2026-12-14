@@ -1,4 +1,4 @@
-﻿// ReSharper disable ArrangeObjectCreationWhenTypeEvident
+// ReSharper disable ArrangeObjectCreationWhenTypeEvident
 // ReSharper disable BuiltInTypeReferenceStyle
 // ReSharper disable ConvertToAutoProperty
 // ReSharper disable InconsistentNaming
@@ -671,12 +671,7 @@ namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsUnionList
     ///         nodes {
     ///           __typename
     ///           name
-    ///           ... on Droid {
-    ///             id
-    ///           }
-    ///           ... on Human {
-    ///             id
-    ///           }
+    ///           id
     ///         }
     ///       }
     ///     }
@@ -705,8 +700,8 @@ namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsUnionList
 
         public static SearchHeroQueryDocument Instance { get; } = new SearchHeroQueryDocument();
         public global::StrawberryShake.OperationKind Kind => global::StrawberryShake.OperationKind.Query;
-        public global::System.ReadOnlySpan<global::System.Byte> Body => "query SearchHero { search(text: \"l\") { __typename ... on Human { name friends { __typename nodes { __typename name ... on Droid { id } ... on Human { id } } } } ... on Droid { name } ... on Starship { id } ... on Human { id } ... on Droid { id } } }"u8;
-        public global::StrawberryShake.DocumentHash Hash { get; } = new global::StrawberryShake.DocumentHash("sha1Hash", "ab273d4e301554c50a6325fad57fa04d3744ef1a");
+        public global::System.ReadOnlySpan<global::System.Byte> Body => "query SearchHero { search(text: \"l\") { __typename ... on Human { name friends { __typename nodes { __typename name id } } } ... on Droid { name } ... on Starship { id } ... on Human { id } ... on Droid { id } } }"u8;
+        public global::StrawberryShake.DocumentHash Hash { get; } = new global::StrawberryShake.DocumentHash("sha1Hash", "83cdccb4dc5f4ca7534ef60b6dbdafc35afe0ec6");
 
         public override global::System.String ToString()
         {
@@ -732,12 +727,7 @@ namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsUnionList
     ///         nodes {
     ///           __typename
     ///           name
-    ///           ... on Droid {
-    ///             id
-    ///           }
-    ///           ... on Human {
-    ///             id
-    ///           }
+    ///           id
     ///         }
     ///       }
     ///     }
@@ -837,12 +827,7 @@ namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsUnionList
     ///         nodes {
     ///           __typename
     ///           name
-    ///           ... on Droid {
-    ///             id
-    ///           }
-    ///           ... on Human {
-    ///             id
-    ///           }
+    ///           id
     ///         }
     ///       }
     ///     }
