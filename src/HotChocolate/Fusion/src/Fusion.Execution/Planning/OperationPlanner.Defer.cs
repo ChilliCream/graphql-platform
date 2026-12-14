@@ -593,6 +593,18 @@ public sealed partial class OperationPlanner
             }
         }
 
+        // Consumers of enclosing contexts must import the rest of their structural snapshot too.
+        var contextConsumers = new HashSet<int>();
+        foreach (var route in lifted)
+        {
+            if (incrementalPlanSteps.ById(route.DownstreamStepId) is OperationPlanStep consumer
+                && consumer.Requirements.Values.Any(HasNestedDeferRead))
+            {
+                contextConsumers.Add(consumer.Id);
+                downstreamByStepId[consumer.Id] = consumer;
+            }
+        }
+
         if (downstreamByStepId.Count == 0 && !hasParentContext)
         {
             return incrementalPlanSteps;
@@ -600,6 +612,7 @@ public sealed partial class OperationPlanner
 
         foreach (var (downstreamStepId, downstreamStep) in downstreamByStepId)
         {
+            var requiresEnclosingSnapshot = contextConsumers.Contains(downstreamStepId);
             foreach (var (_, requirement) in downstreamStep.Requirements)
             {
                 // Dependency-free maps stay on the consumer without adding a parent edge.
@@ -609,8 +622,7 @@ public sealed partial class OperationPlanner
                 }
 
                 // The enclosing scope already serves a requirement that only reads imported contexts.
-                if (GetImportedContextRoots(descriptor, requirement).Count > 0
-                    && ValueSelectionToSelectionSetRewriter.Rewrite([requirement.Map]).Selections.Count == 0)
+                if (IsImportedContextOnlyDeferRequirement(descriptor, requirement))
                 {
                     continue;
                 }
@@ -625,7 +637,7 @@ public sealed partial class OperationPlanner
                 if (!requirement.Path.IsParentOfOrSame(descriptor.Path))
                 {
                     throw CreateUnsatisfiableDeferRequirementException(
-                        producers[0],
+                        downstreamStep,
                         requirement,
                         "requirement path lies outside the defer's anchor");
                 }
@@ -636,17 +648,15 @@ public sealed partial class OperationPlanner
                 // field is reached) to the step that truly grounds it, so both the
                 // same-subgraph inline attempt and a cross-subgraph promotion target
                 // the real origin instead of an intermediate pass-through hop.
-                var (sourceStep, sourceRequirement) = ResolveDeferRequirementSource(
-                    incrementalPlanSteps,
-                    downstreamStep,
-                    requirement,
-                    producerIds);
+                var (sourceStep, sourceRequirement) = requiresEnclosingSnapshot
+                    ? (downstreamStep, requirement)
+                    : ResolveDeferRequirementSource(incrementalPlanSteps, downstreamStep, requirement, producerIds);
                 var schemaHint =
                     (sourceStep is not null
                         ? TryFindDeferRequirementProvider(incrementalPlanSteps, sourceStep, sourceRequirement)
                             ?.SchemaName
                         : null)
-                    ?? producers[0].SchemaName!;
+                    ?? (producers.IsEmpty ? downstreamStep.SchemaName : producers[0].SchemaName);
 
                 var resolved = false;
                 var walkScope = parentContext;
@@ -658,13 +668,13 @@ public sealed partial class OperationPlanner
                     // Same-subgraph attempt: inline the requirement's field
                     // selection into an existing parent-scope step that
                     // already targets the path on the same source schema.
-                    if (TryInlineDeferRequirementInScope(
-                        sourceRequirement,
-                        resolver,
-                        schemaHint,
-                        scopeState,
-                        out var parentStepId,
-                        out var isPartiallyResolvable))
+                    var isPartiallyResolvable = false;
+                    if (TryInlineInSchema(schemaHint, out var parentStepId)
+                        || (requiresEnclosingSnapshot
+                            && scopeState.Steps.OfType<OperationPlanStep>()
+                                .Select(step => step.SchemaName)
+                                .Distinct(StringComparer.Ordinal)
+                                .Any(schema => schema != schemaHint && TryInlineInSchema(schema, out parentStepId))))
                     {
                         lifted.Add(new LiftedDeferRequirement(requirement, downstreamStepId, parentStepId));
                         structuralRoutes[(downstreamStepId, requirement.Key)] = (scopeState, parentStepId);
@@ -673,19 +683,41 @@ public sealed partial class OperationPlanner
                         break;
                     }
 
+                    bool TryInlineInSchema(string? schema, out int stepId)
+                    {
+                        stepId = 0;
+                        if (schema is null)
+                        {
+                            return false;
+                        }
+
+                        var inlined = TryInlineDeferRequirementInScope(
+                            sourceRequirement, resolver, schema, scopeState, out stepId, out var partial);
+                        isPartiallyResolvable |= partial;
+                        return inlined;
+                    }
+
                     // A partially hostable requirement lifts nothing, so the incremental plan
                     // stays self-contained, unless it already relies on a context of the enclosing scope.
-                    if (isPartiallyResolvable)
+                    if (isPartiallyResolvable && !requiresEnclosingSnapshot)
                     {
                         if (hasParentContext)
                         {
                             throw CreateUnsatisfiableDeferRequirementException(
-                                producers[0],
+                                downstreamStep,
                                 requirement,
                                 "the enclosing scope can host only part of the requirement");
                         }
 
                         return incrementalPlanSteps;
+                    }
+
+                    // Whole-step promotion does not prove coverage of a context consumer's
+                    // snapshot and may move work that must remain local.
+                    if (requiresEnclosingSnapshot)
+                    {
+                        walkScope = contextGraph.GetEnclosingScope(walkScope);
+                        continue;
                     }
 
                     // When no existing parent-scope step can supply the
@@ -731,7 +763,7 @@ public sealed partial class OperationPlanner
                     }
 
                     throw CreateUnsatisfiableDeferRequirementException(
-                        producers[0],
+                        downstreamStep,
                         requirement,
                         "no parent-reachable subgraph provides the required field");
                 }
@@ -745,7 +777,9 @@ public sealed partial class OperationPlanner
 
         foreach (var step in incrementalPlanSteps)
         {
-            if (step is not OperationPlanStep downstreamStep || producerIds.Contains(downstreamStep.Id))
+            if (step is not OperationPlanStep downstreamStep
+                || producerIds.Contains(downstreamStep.Id)
+                || contextConsumers.Contains(downstreamStep.Id))
             {
                 continue;
             }
@@ -855,10 +889,34 @@ public sealed partial class OperationPlanner
 
         // A consumer with a surviving structural provider must keep its entire
         // requirement snapshot local, including the lookup key.
-        if (structuralProviders.Any(provider => !droppedStepIds.Contains(provider.Id)
+        if (!hasParentContext && structuralProviders.Any(provider => !droppedStepIds.Contains(provider.Id)
             && lifted.Any(route => provider.Dependents.Contains(route.DownstreamStepId))))
         {
             return originalIncrementalPlanSteps;
+        }
+
+        // A mixed provider still delivers its local selections. Detach only the
+        // consumers whose full requirement snapshot has moved to the parent.
+        if (contextConsumers.Count > 0)
+        {
+            foreach (var provider in structuralProviders)
+            {
+                if (droppedStepIds.Contains(provider.Id))
+                {
+                    continue;
+                }
+
+                var dependents = provider.Dependents.Except(provider.Dependents.Where(consumerId =>
+                    contextConsumers.Contains(consumerId)
+                    && downstreamByStepId[consumerId].Requirements.Values.Any(requirement =>
+                        structuralRoutes.ContainsKey((consumerId, requirement.Key))
+                        && TryGetCoveredDeferRead(provider, requirement, out _))));
+                if (dependents.Count != provider.Dependents.Count)
+                {
+                    var index = incrementalPlanSteps.IndexOf(provider);
+                    incrementalPlanSteps = incrementalPlanSteps.SetItem(index, provider with { Dependents = dependents });
+                }
+            }
         }
 
         var rewrittenIncrementalPlan = RewriteIncrementalPlanAfterDeferRequirementRouting(
@@ -995,7 +1053,8 @@ public sealed partial class OperationPlanner
             var contributes = false;
             foreach (var requirement in dependent.Requirements.Values)
             {
-                if (IsDependencyFreeDeferRequirement(requirement))
+                if (IsDependencyFreeDeferRequirement(requirement)
+                    || IsImportedContextOnlyDeferRequirement(descriptor, requirement))
                 {
                     continue;
                 }
@@ -1038,6 +1097,12 @@ public sealed partial class OperationPlanner
         return output.Selections.All(selection =>
             reads.Any(read => ContainsAllSelections(new SelectionSetNode([selection]), read)));
     }
+
+    private bool IsImportedContextOnlyDeferRequirement(
+        IncrementalPlanDescriptor descriptor,
+        OperationRequirement requirement)
+        => GetImportedContextRoots(descriptor, requirement).Count > 0
+            && ValueSelectionToSelectionSetRewriter.Rewrite([requirement.Map]).Selections.Count == 0;
 
     private static bool IsDependencyFreeDeferRequirement(OperationRequirement requirement)
         => requirement.ContextRoots.IsDefaultOrEmpty

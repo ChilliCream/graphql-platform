@@ -156,6 +156,72 @@ public sealed class DeferredProjectedRequirementTests : FusionTestBase
         }
     }
 
+    [Theory]
+    [InlineData("id", "id", "summary", null)]
+    [InlineData("id", "id", "addresses { active } summary", "{ me { user { addresses { active id } id } } }")]
+    [InlineData("zip", "id addresses { zip }", "... on User { other: addresses { id: active } } summary",
+        "{ me { user { other: addresses { id: active } id addresses { zip } } } }")]
+    public void Plan_Should_ImportCompleteSnapshot_When_ProjectedReadNeedsEnclosingContext(
+        string leaf,
+        string initial,
+        string deferred,
+        string? localFetch)
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query { me: Account }
+            type Account @context(name: "account") { currency: String! @shareable user: User }
+            type User @key(fields: "id") { id: ID! addresses: [Address!]! }
+            type Address { id: String! zip: String! active: Boolean! }
+            """,
+            $$"""
+            type Query { userById(id: ID!): User @lookup @internal account: Account @internal }
+            type Account @context(name: "account") { currency: String! @shareable }
+            type User @key(fields: "id") {
+              id: ID!
+              summary(zip: [String!]! @require(field: "addresses[{{leaf}}]") currency: String! @require(field: "$account.currency")): String
+            }
+            """);
+        var query = $$"""{ me { user { {{initial}} ... @defer { {{deferred}} } } } }""";
+
+        // act
+        var (fresh, parsed) = PlanAndParse(schema, query);
+
+        // assert
+        foreach (var plan in new[] { fresh, parsed })
+        {
+            var root = plan.AllNodes.OfType<OperationExecutionNode>().Single();
+            var incremental = plan.IncrementalPlans.Single();
+            var nodes = incremental.AllNodes.OfType<OperationExecutionNode>().ToArray();
+            var consumer = nodes.Single(n => n.SchemaName == "b");
+            var id = consumer.GetRequirementsArray().Single(r => r.Map.ToString() == "id");
+            var projection = consumer.GetRequirementsArray().Single(r => r.Map.ToString() == $"addresses[{leaf}]");
+            var currency = consumer.GetRequirementsArray().Single(r => r.Map.ToString() == "$account.currency");
+            var userById = $"{{ userById(id: ${id.Key}) {{ summary(zip: ${projection.Key}, currency: ${currency.Key}) }} }}";
+            var expectedRoot = $"{{ me {{ user {{ id addresses {{ {leaf} }} }} currency }} }}";
+
+            nodes.Prepend(root).Select(DescribeEdges).MatchInlineSnapshots(localFetch is null
+                ? ["a local:  parent: ", $"b local:  parent: {root.Id}"]
+                : ["a local:  parent: ", "a local:  parent: ", $"b local:  parent: {root.Id}"]);
+            nodes.Prepend(root).Select(n => ReadDocument(n).SelectionSet.ToString(false)).MatchInlineSnapshots(localFetch is null
+                ? [expectedRoot, userById]
+                : [expectedRoot, localFetch, userById]);
+            ReadDocument(consumer).VariableDefinitions.Select(v => v.ToString(false)).Order(StringComparer.Ordinal)
+                .MatchInlineSnapshots(new[] { $"${id.Key}: ID!", $"${projection.Key}: [String!]!", $"${currency.Key}: String!" }
+                    .Order(StringComparer.Ordinal).ToArray());
+            var requirements = new[] { id, projection, currency };
+            requirements.Select(DescribeRead).MatchInlineSnapshots(
+            [
+                "ID! at $.me.user: id => { id }",
+                $"[String!]! at $.me.user: addresses[{leaf}] => {{ addresses {{ {leaf} }} }}",
+                "String! at $.me.user: $account.currency => $.me { currency }"
+            ]);
+            Assert.Equal(requirements.Select(DescribeRead), requirements.Select(
+                r => DescribeRead(incremental.Requirements.Single(import => import.Key == r.Key))));
+        }
+    }
+
     private static FusionSchemaDefinition ComposeUsers(string map, string addresses)
         => ComposeSchema(
             $$"""
@@ -184,7 +250,12 @@ public sealed class DeferredProjectedRequirementTests : FusionTestBase
         => $"{node.SchemaName} local: {string.Join(',', node.Dependencies.ToArray().Select(n => n.Id))} parent: {string.Join(',', node.ParentDependencies.ToArray())}";
 
     private static string DescribeRead(OperationRequirement requirement)
-        => $"{requirement.Type} at {requirement.Path}: {requirement.Map} => {requirement.ReadBindings?.ToString(false)}";
+    {
+        var read = requirement.ContextRoots.IsEmpty
+            ? requirement.ReadBindings?.ToString(false)
+            : $"{requirement.ContextRoots.Single().Path} {requirement.ContextReadBindings.Single()?.ToString(false)}";
+        return $"{requirement.Type} at {requirement.Path}: {requirement.Map} => {read}";
+    }
 
     private static OperationDefinitionNode ReadDocument(OperationExecutionNode node)
         => Utf8GraphQLParser.Parse(node.Operation.Value.Span).Definitions.OfType<OperationDefinitionNode>().Single();
