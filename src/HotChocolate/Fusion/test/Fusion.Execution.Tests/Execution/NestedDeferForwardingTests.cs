@@ -2,13 +2,23 @@ using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using HotChocolate.Buffers;
 using HotChocolate.Execution;
+using HotChocolate.Execution.Errors;
+using HotChocolate.Fusion.Execution.Clients;
 using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Fusion.Execution.Nodes.Serialization;
+using HotChocolate.Fusion.Execution.Results;
+using HotChocolate.Fusion.Language;
 using HotChocolate.Fusion.Policies;
+using HotChocolate.Fusion.Text.Json;
+using HotChocolate.Fusion.Types;
+using HotChocolate.Language;
 using HotChocolate.Types.Composite;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using ObjectValueNode = HotChocolate.Language.ObjectValueNode;
+using StringValueNode = HotChocolate.Language.StringValueNode;
 
 namespace HotChocolate.Fusion.Execution;
 
@@ -52,13 +62,225 @@ public sealed class NestedDeferForwardingTests : FusionTestBase
         => ProbeAsync(Snapshot.Create(), direct: false, aliasFirst: false, "EUR", single: false,
             nonContext: true);
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task ExecuteAsync_Should_DeliverDetails_When_InnerInputObjectNeedsAncestorContext(bool parsed)
+        => ProbeAsync(Snapshot.Create(), direct: true, aliasFirst: false, "EUR", single: false,
+            parsed: parsed, objectInput: true);
+
+    [Theory]
+    [InlineData("query($include: Boolean!) { label currency @include(if: $include) }", "$tenant.currency", false)]
+    [InlineData("{ label currency }", "$tenant.currency", true)]
+    [InlineData("{ label currency(region: 2) }", "$tenant.currency(region: 1)", false)]
+    [InlineData("{ label currency(region: 1) }", "$tenant.currency(region: 1)", true)]
+    [InlineData("{ label other: currency }", "$tenant.currency", false)]
+    [InlineData("{ currency: label }", "$tenant.currency", false)]
+    public void SelectsDeferredContext_Should_RequireActiveSelectionWithMatchingIdentity(
+        string query, string map, bool expected)
+    {
+        // arrange
+        var schema = ComposeSchema("type Query @context(name: \"tenant\") { label: String currency(region: Int): String }");
+        using var arena = new MemoryArena();
+        using var store = CreateStore(schema, arena, arena, query, null, out _);
+        var root = new RequirementContextRoot("tenant", SelectionPath.Root, []);
+        var read = new FieldSelectionMapParser(map).Parse();
+
+        // act
+        var ownsRead = store.SelectsDeferredContext(root, read, default);
+
+        // assert
+        Assert.Equal(expected, ownsRead);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CaptureDeferredContext_Should_UseTheConcreteOwner_When_AnotherBranchSelectsTheSameField(bool snapshot)
+    {
+        // arrange
+        var schema = ComposeSchema("""
+            type Query { markets: [Market!]! }
+            interface Market @context(name: "tenant") { currency: String product: Product! }
+            type Europe implements Market { currency: String product: Product! }
+            type Asia implements Market { currency: String product: Product! }
+            type Product { id: ID! }
+            """);
+        using var arena = new MemoryArena();
+        using var sources = new MemoryArena();
+        using var receiver = CreateStore(schema, arena, sources,
+            "{ markets { __typename ... on Europe { currency } product { id } } }",
+            """{"data":{"markets":[{"__typename":"Europe","currency":"EUR","product":{"id":"1"}},{"__typename":"Asia","product":{"id":"2"}}]}}""",
+            out _);
+        using var child = CreateStore(schema, arena, sources, "{ markets { product { id } } }", null, out _);
+        var root = new RequirementContextRoot("tenant", SelectionPath.Parse("$.markets"), []);
+        var anchor = SelectionPath.Parse("$.markets.product");
+        var requirement = new OperationRequirement("currency", new NamedTypeNode("String"), anchor,
+            new FieldSelectionMapParser("$tenant.currency").Parse(), [root]);
+        var id = new OperationRequirement("id", new NamedTypeNode("ID"), anchor,
+            new FieldSelectionMapParser("id").Parse(), []);
+
+        // act
+        using (var producer = CreateStore(schema, arena, sources,
+            "{ markets { __typename ... on Asia { currency } } }",
+            """{"data":{"markets":[{"__typename":"Europe"},{"__typename":"Asia","currency":"JPY"}]}}""",
+            out _))
+        {
+            (snapshot ? child : receiver).CaptureDeferredContext([producer], requirement, root, snapshot, receiver);
+        }
+
+        var rows = snapshot
+            ? receiver.CreateIncrementalVariableValues(anchor, [requirement, id], child)
+            : receiver.CreateVariableValueSets(anchor, [], [requirement, id]);
+
+        // assert
+        Assert.Equal(new (string?, string?)[] { ("EUR", "1"), ("JPY", "2") }, rows.Select(row =>
+        {
+            using var json = JsonDocument.Parse(row.Values.AsSequence());
+            return (json.RootElement.GetProperty("currency").GetString(), json.RootElement.GetProperty("id").GetString());
+        }));
+    }
+
+    [Theory]
+    [InlineData("{\"currency\":null}", "null")]
+    [InlineData("{}", null)]
+    [InlineData("null", null)]
+    public void CaptureDeferredContext_Should_NotFallBack_When_NearerOwnerReturnsNullOrOmitsValue(
+        string nearContext, string? expected)
+    {
+        // arrange
+        var schema = ComposeSchema("""
+            type Query { market: Market }
+            type Market @context(name: "tenant") { currency: String product: Product! }
+            type Product { id: ID! }
+            """);
+        using var arena = new MemoryArena();
+        using var sources = new MemoryArena();
+        using var receiver = CreateStore(schema, arena, sources, "{ market { product { id } } }",
+            """{"data":{"market":{"product":{"id":"1"}}}}""", out _);
+        var root = new RequirementContextRoot("tenant", SelectionPath.Parse("$.market"), []);
+        var anchor = SelectionPath.Parse("$.market.product");
+        var requirement = new OperationRequirement("currency", new NamedTypeNode("String"), anchor,
+            new FieldSelectionMapParser("$tenant.currency").Parse(), [root]);
+        const string producerQuery = "{ market { currency } }";
+
+        // act
+        using (var far = CreateStore(schema, arena, sources, producerQuery,
+            """{"data":{"market":{"currency":"WRONG"}}}""", out _))
+        using (var near = CreateStore(schema, arena, sources, producerQuery,
+            $$$"""{"data":{"market":{{{nearContext}}}}}""", out _))
+        {
+            receiver.CaptureDeferredContext([near, far], requirement, root, forSnapshot: false, receiver);
+        }
+
+        var rows = receiver.CreateVariableValueSets(anchor, [], [requirement]);
+
+        // assert
+        if (expected is null)
+        {
+            Assert.Empty(rows);
+        }
+        else
+        {
+            using var json = JsonDocument.Parse(Assert.Single(rows).Values.AsSequence());
+            Assert.Equal(expected, json.RootElement.GetProperty("currency").GetRawText());
+        }
+    }
+
+    [Theory]
+    [InlineData("EUR", "JPY", false)]
+    [InlineData("JPY", "EUR", false)]
+    [InlineData("EUR", "JPY", true)]
+    [InlineData("JPY", "EUR", true)]
+    public void CaptureDeferredContext_Should_KeepCurrenciesByPath_When_ProductKeyRepeats(
+        string first, string second, bool snapshot)
+    {
+        // arrange
+        var schema = ComposeSchema("""
+            type Query { markets: [Market!]! }
+            type Market @context(name: "tenant") { currency: String! product: Product! }
+            type Product { id: ID! sku: String! details: String }
+            """);
+        using var arena = new MemoryArena();
+        using var sources = new MemoryArena();
+        using var receiver = CreateStore(schema, arena, sources, "{ regions: markets { product { id sku } } }",
+            """{"data":{"regions":[{"product":{"id":"1","sku":"one"}},{"product":{"id":"1","sku":"one"}}]}}""",
+            out var receiverOperation);
+        using var child = CreateStore(schema, arena, sources, "{ regions: markets { product { details } } }",
+            null, out var childOperation);
+        var context = new RequirementContextRoot("tenant", SelectionPath.Parse("$.regions"), []);
+        var anchor = SelectionPath.Parse("$.regions.product");
+        OperationRequirement[] requirements =
+        [
+            new("currency", new NamedTypeNode("String"), anchor, new FieldSelectionMapParser("$tenant.currency").Parse(), [context]),
+            new("id", new NamedTypeNode("ID"), anchor, new FieldSelectionMapParser("id").Parse(), []),
+            new("sku", new NamedTypeNode("String"), anchor, new FieldSelectionMapParser("sku").Parse(), [])
+        ];
+
+        // act
+        using (var producer = CreateStore(schema, arena, sources, "{ regions: markets { currency } }",
+            $$$"""{"data":{"regions":[{"currency":"{{{first}}}"},{"currency":"{{{second}}}"}]}}""",
+            out _))
+        {
+            (snapshot ? child : receiver).CaptureDeferredContext([producer], requirements[0], context, snapshot, receiver);
+        }
+
+        var rows = snapshot
+            ? receiver.CreateIncrementalVariableValues(anchor, requirements, child)
+            : receiver.CreateVariableValueSets(anchor, [], requirements);
+
+        // assert
+        Assert.Equal(2, rows.Length);
+        for (var i = 0; i < rows.Length; i++)
+        {
+            var row = rows[i];
+            Assert.Equal(Path.Root.Append("regions").Append(i).Append("product"),
+                row.Path.ToPath(snapshot ? childOperation : receiverOperation));
+            Assert.True(row.AdditionalPaths.IsDefaultOrEmpty);
+            using var json = JsonDocument.Parse(row.Values.AsSequence());
+            var value = json.RootElement;
+            Assert.Equal((i == 0 ? first : second, "1", "one"),
+                (value.GetProperty("currency").GetString(), value.GetProperty("id").GetString(), value.GetProperty("sku").GetString()));
+        }
+    }
+
+    private FetchResultStore CreateStore(
+        FusionSchemaDefinition schema, MemoryArena arena, MemoryArena sources,
+        string query, string? payload, out Operation operation)
+    {
+        var plan = PlanOperation(schema, query);
+        operation = plan.Operation;
+        var store = new FetchResultStore();
+        store.Initialize(arena, schema, DefaultErrorHandler.Default, operation, ErrorHandlingMode.Propagate,
+            default, default, 16);
+        if (payload is not null)
+        {
+            var bytes = Encoding.UTF8.GetBytes(payload);
+            var document = SourceResultDocument.Parse(sources, bytes, bytes.Length);
+            var node = (OperationExecutionNode)plan.RootNodes.Single();
+            store.AddPartialResults(SelectionPath.Root, [new SourceSchemaResult(CompactPath.Root, document)],
+                node.ResultSelectionSet, false);
+        }
+
+        return store;
+    }
+
     private async Task ProbeAsync(
         Snapshot snapshot, bool direct, bool aliasFirst, string currency, bool single,
-        bool nonContext = false, bool parsed = false, bool siblingAlias = false, bool checkContextLifetime = false)
+        bool nonContext = false, bool parsed = false, bool siblingAlias = false, bool checkContextLifetime = false,
+        bool objectInput = false)
     {
         // arrange
         var cancellationToken = TestContext.Current.CancellationToken;
         var schemas = ReducedSchemas(direct, nonContext);
+        if (objectInput)
+        {
+            schemas[^1] = schemas[^1].Replace(
+                "currency: String! @require(field: \"$tenant.currency\")",
+                "currency: CurrencyInput! @require(field: \"{ code: $tenant.currency }\")",
+                StringComparison.Ordinal) + "\ninput CurrencyInput { code: String! }";
+        }
+
         if (checkContextLifetime)
         {
             for (var i = 0; i < schemas.Length; i++)
@@ -151,7 +373,9 @@ public sealed class NestedDeferForwardingTests : FusionTestBase
                             .AddResolver("Product", "id", ctx => ctx.Parent<string>())
                             .AddResolver("Product", "reviews", ctx => new[] { Record("outer", $"{ctx.Parent<string>()}/{ctx.ArgumentValue<string>("sku")}") })
                             .AddResolver("Product", "summary", ctx => Record("inner",
-                                $"{ctx.Parent<string>()}/{ctx.ArgumentValue<string>("sku")}/{(direct ? ctx.ArgumentValue<string?>("currency") ?? "null" : "indirect")}"));
+                                $"{ctx.Parent<string>()}/{ctx.ArgumentValue<string>("sku")}/{(objectInput
+                                    ? ((StringValueNode)ctx.ArgumentLiteral<ObjectValueNode>("currency").Fields[0].Value).Value
+                                    : direct ? ctx.ArgumentValue<string?>("currency") ?? "null" : "indirect")}"));
                         break;
                 }
             });
@@ -226,12 +450,55 @@ public sealed class NestedDeferForwardingTests : FusionTestBase
                 snapshot.Clear().Add(JsonSerializer.Serialize(actualPayload.RootElement))
                     .MatchInline(JsonSerializer.Serialize(expectedPayload.RootElement));
             }
-            Assert.Single(run.Calls, call => call == $"outer={outer}");
-            Assert.Equal(run.Omitted ? 0 : 1, run.Calls.Count(call => call == $"inner={inner}"));
+            var expectedSources = new List<string> { "catalog", "market", "reviews" };
+            var expectedCalls = new List<string> { "catalog product=1", "reviews lookup=1", $"outer={outer}" };
+            if (!single)
+            {
+                expectedSources.Add("catalog");
+                expectedCalls.Add("catalog product=1");
+            }
+
+            if (siblingAlias)
+            {
+                expectedCalls.Add("catalog product=2");
+            }
+
+            if (!nonContext)
+            {
+                expectedCalls.Add($"market currency={run.Currency}");
+            }
+
+            var skuProvider = direct || nonContext ? "plainSku" : "contextualSku";
+            for (var i = 0; i < (single ? 1 : 2); i++)
+            {
+                expectedSources.Add(skuProvider);
+                expectedCalls.Add($"{skuProvider} lookup=1");
+                expectedCalls.Add($"{skuProvider} sku={sku}");
+            }
+
+            if (single && !direct)
+            {
+                expectedSources.AddRange(["firstKey", "secondKey"]);
+                expectedCalls.AddRange(["firstKey lookup=1", "secondKey lookup=K1-1"]);
+            }
+
+            if (!run.Omitted)
+            {
+                expectedCalls.Add($"inner={inner}");
+                if (!single)
+                {
+                    expectedSources.Add("reviews");
+                    expectedCalls.Add("reviews lookup=1");
+                }
+            }
+
+            Assert.Equal(expectedSources.Order(), run.Calls
+                .Where(call => call.StartsWith("HTTP ", StringComparison.Ordinal))
+                .Select(call => call[5..call.IndexOf(':')]).Order());
+            Assert.Equal(expectedCalls.Order(), run.Calls
+                .Where(call => !call.StartsWith("HTTP ", StringComparison.Ordinal)).Order());
             Assert.Equal(run.Omitted ? 0 : 1, run.Calls.Count(call => call.StartsWith("HTTP reviews:", StringComparison.Ordinal)
                 && call.Contains("details: summary", StringComparison.Ordinal)));
-            Assert.Equal(single ? 1 : 2, run.Calls.Count(call => call.StartsWith("HTTP catalog:", StringComparison.Ordinal)
-                && call.Contains("id: \\\"1\\\"", StringComparison.Ordinal)));
         }
 
         async Task RunAsync(IRequestExecutor executor, string? currentCurrency, bool omit)

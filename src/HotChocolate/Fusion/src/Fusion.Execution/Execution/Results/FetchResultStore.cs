@@ -2530,7 +2530,7 @@ AddErrors_Next:
         SelectionPath targetPath,
         IReadOnlyList<ObjectFieldNode> requestVariables,
         ReadOnlySpan<OperationRequirement> requiredData,
-        Dictionary<OperationRequirement, Dictionary<Path, byte[]>>? deferredContextValues)
+        Dictionary<OperationRequirement, Dictionary<(Path Path, string Type), byte[]?>>? deferredContextValues)
     {
         _variableDedupTable.Initialize(elements.Length);
         PooledArrayWriter? buffer = null;
@@ -2615,14 +2615,16 @@ AddErrors_Next:
                 }
 
                 if (deferredContextValues is not null
-                    && deferredContextValues.TryGetValue(requirement, out var boundValues))
+                    && deferredContextValues.TryGetValue(requirement, out var boundValues)
+                    && TryGetDeferredContext(requirement, anchor, boundValues, out var value))
                 {
-                    if (!TryWriteDeferredContext(requirement, anchor, boundValues))
+                    if (value is null)
                     {
                         failed = true;
                         break;
                     }
 
+                    _jsonWriter.WriteRawValue(value);
                     continue;
                 }
 

@@ -1,12 +1,12 @@
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Threading.Channels;
 using HotChocolate.Buffers;
 using HotChocolate.Execution;
 using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Fusion.Execution.Results;
-using HotChocolate.Fusion.Language;
 using HotChocolate.Fusion.Policies;
 using HotChocolate.Fusion.Text.Json;
 using HotChocolate.Language;
@@ -575,11 +575,10 @@ internal static partial class OperationPlanExecutor
             void BindContext(ReadOnlySpan<OperationRequirement> requirements, bool snapshot)
             {
                 var receiver = snapshot ? parentResultStore : childResultStore;
+                List<FetchResultStore>? ancestors = null;
                 foreach (var requirement in requirements)
                 {
-                    if (requirement.ContextRoots.Length != 1
-                        || requirement.Map is not PathNode { ContextName: not null } read
-                        || !requirement.Path.Equals(anchor))
+                    if (requirement.ContextRoots.Length != 1 || !requirement.Path.Equals(anchor))
                     {
                         continue;
                     }
@@ -587,24 +586,26 @@ internal static partial class OperationPlanExecutor
                     var root = requirement.ContextRoots[0];
                     if (!root.TypeNames.IsEmpty || root.Path.Equals(anchor)
                         || !root.Path.IsParentOfOrSame(anchor)
-                        || receiver.SelectsDeferredContext(root, read))
+                        || !FetchResultStore.IsDeferredContextMap(requirement.Map, root.Name))
                     {
                         continue;
                     }
 
-                    for (var scope = enclosingScope; scope is not null; scope = scope.Parent)
+                    if (ancestors is null)
                     {
-                        var producer = scope.Context?.GetResultStoreForChildDefer();
-                        if (producer is null || ReferenceEquals(producer, receiver)
-                            || !producer.SelectsDeferredContext(root, read))
+                        ancestors = [];
+                        for (var scope = enclosingScope; scope is not null; scope = scope.Parent)
                         {
-                            continue;
+                            var store = scope.Context?.GetResultStoreForChildDefer();
+                            if (store is not null && !ReferenceEquals(store, receiver))
+                            {
+                                ancestors.Add(store);
+                            }
                         }
-
-                        childResultStore.CaptureDeferredContext(producer, requirement, root, snapshot);
-
-                        break;
                     }
+
+                    childResultStore.CaptureDeferredContext(
+                        CollectionsMarshal.AsSpan(ancestors), requirement, root, snapshot, receiver);
                 }
             }
         }

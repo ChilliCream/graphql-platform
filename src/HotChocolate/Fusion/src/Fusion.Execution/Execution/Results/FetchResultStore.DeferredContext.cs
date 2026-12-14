@@ -13,23 +13,54 @@ namespace HotChocolate.Fusion.Execution.Results;
 
 internal sealed partial class FetchResultStore
 {
-    private Dictionary<OperationRequirement, Dictionary<Path, byte[]>>? _deferredContextValues;
-    private Dictionary<OperationRequirement, Dictionary<Path, byte[]>>? _deferredSnapshotContextValues;
+    private Dictionary<OperationRequirement, Dictionary<(Path Path, string Type), byte[]?>>? _deferredContextValues;
+    private Dictionary<OperationRequirement, Dictionary<(Path Path, string Type), byte[]?>>? _deferredSnapshotContextValues;
 
-    internal bool SelectsDeferredContext(RequirementContextRoot root, PathNode read)
-        => SelectsDeferredContext(_operation.RootSelectionSet, root.Path, 0, read);
+    internal static bool IsDeferredContextMap(IValueSelectionNode map, string contextName)
+    {
+        switch (map)
+        {
+            case PathNode path:
+                return path.ContextName?.Value == contextName;
+            case ObjectValueSelectionNode { Fields.Length: > 0 } obj:
+                foreach (var field in obj.Fields)
+                {
+                    if (field.ValueSelection is not { } value || !IsDeferredContextMap(value, contextName))
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            default:
+                return false;
+        }
+    }
 
     internal void CaptureDeferredContext(
-        FetchResultStore producer,
+        ReadOnlySpan<FetchResultStore> ancestors,
         OperationRequirement requirement,
         RequirementContextRoot contextRoot,
-        bool forSnapshot)
+        bool forSnapshot,
+        FetchResultStore receiver)
     {
         ref var input = ref forSnapshot ? ref _deferredSnapshotContextValues : ref _deferredContextValues;
-        input ??= [with(ReferenceEqualityComparer.Instance)];
-        if (!input.ContainsKey(requirement))
+        if (ancestors.IsEmpty || input?.ContainsKey(requirement) is true
+            || receiver.SelectsDeferredContext(contextRoot, requirement.Map, default))
         {
-            input.Add(requirement, producer.ResolveDeferredContext(requirement, contextRoot));
+            return;
+        }
+
+        Dictionary<(Path Path, string Type), byte[]?>? values = null;
+        for (var i = 0; i < ancestors.Length; i++)
+        {
+            ancestors[i].ResolveDeferredContext(ancestors[..i], requirement, contextRoot, receiver, ref values);
+        }
+
+        if (values is not null)
+        {
+            input ??= [with(ReferenceEqualityComparer.Instance)];
+            input.Add(requirement, values);
         }
     }
 
@@ -41,11 +72,13 @@ internal sealed partial class FetchResultStore
         }
     }
 
-    private Dictionary<Path, byte[]> ResolveDeferredContext(
+    private void ResolveDeferredContext(
+        ReadOnlySpan<FetchResultStore> nearer,
         OperationRequirement requirement,
-        RequirementContextRoot contextRoot)
+        RequirementContextRoot contextRoot,
+        FetchResultStore receiver,
+        ref Dictionary<(Path Path, string Type), byte[]?>? values)
     {
-        var values = new Dictionary<Path, byte[]>();
         using var buffer = new PooledArrayWriter();
         var writer = new JsonWriter(buffer, default);
         var roots = new ContextRootElement[1];
@@ -54,82 +87,162 @@ internal sealed partial class FetchResultStore
         {
             foreach (var element in CollectTargetElementsUnsafe(contextRoot.Path))
             {
-                if (element.ValueKind is not JsonValueKind.Object || element.IsNullOrInvalidated)
+                if (element.ValueKind is not JsonValueKind.Object)
                 {
                     continue;
                 }
 
-                roots[0] = new ContextRootElement(contextRoot.Name, element);
-                buffer.Reset();
-                writer.Reset(buffer);
-                if (ResultDataMapper.TryMap(
-                    element, requirement.Map, requirement.Type, _schema, roots, requirement.InternalAlias, writer))
+                var key = (element.Path, element.AssertSelectionSet().Type.Name);
+                if (values?.ContainsKey(key) is true || receiver.SelectsDeferredContext(contextRoot, requirement.Map, element))
                 {
-                    values.Add(element.Path, buffer.WrittenSpan.ToArray());
+                    continue;
                 }
+
+                // A nearer compiled owner can apply even if it did not return a context object at this path.
+                var hasNearerOwner = false;
+                foreach (var store in nearer)
+                {
+                    if (store.SelectsDeferredContext(contextRoot, requirement.Map, element))
+                    {
+                        hasNearerOwner = true;
+                        break;
+                    }
+                }
+
+                if (!hasNearerOwner && !SelectsDeferredContext(contextRoot, requirement.Map, element))
+                {
+                    continue;
+                }
+
+                byte[]? value = null;
+                if (!hasNearerOwner && !element.IsNullOrInvalidated)
+                {
+                    roots[0] = new ContextRootElement(contextRoot.Name, element);
+                    buffer.Reset();
+                    writer.Reset(buffer);
+                    if (ResultDataMapper.TryMap(
+                        element, requirement.Map, requirement.Type, _schema, roots, requirement.InternalAlias, writer))
+                    {
+                        value = buffer.WrittenSpan.ToArray();
+                    }
+                }
+
+                values ??= [];
+                values.Add(key, value);
             }
         }
-
-        return values;
     }
 
-    private bool TryWriteDeferredContext(
+    private bool TryGetDeferredContext(
         OperationRequirement requirement,
         CompositeResultElement anchor,
-        Dictionary<Path, byte[]> values)
+        Dictionary<(Path Path, string Type), byte[]?> values,
+        out byte[]? value)
     {
-        var contextDepth = CountFieldSegments(requirement.ContextRoots[0].Path);
-        for (var i = CountFieldSegments(requirement.Path); i > contextDepth; i--)
+        var root = requirement.ContextRoots[0];
+        var element = GetContextAncestor(anchor, CountFieldSegments(requirement.Path) - CountFieldSegments(root.Path));
+        if (element.ValueKind is JsonValueKind.Object
+            && values.TryGetValue((element.Path, element.AssertSelectionSet().Type.Name), out value)
+            && !SelectsDeferredContext(root, requirement.Map, element))
+        {
+            return true;
+        }
+
+        value = null;
+        return false;
+    }
+
+    private static CompositeResultElement GetContextAncestor(CompositeResultElement element, int levels)
+    {
+        for (var i = 0; i < levels && element.ValueKind is JsonValueKind.Object; i++)
         {
             do
             {
-                anchor = anchor.Parent;
+                element = element.Parent;
             }
-            while (anchor.ValueKind is JsonValueKind.Array);
+            while (element.ValueKind is JsonValueKind.Array);
         }
 
-        if (anchor.ValueKind is not JsonValueKind.Object || !values.TryGetValue(anchor.Path, out var value))
-        {
-            return false;
-        }
-
-        _jsonWriter.WriteRawValue(value);
-        return true;
+        return element;
     }
 
-    private bool SelectsDeferredContext(SelectionSet set, SelectionPath path, int index, PathNode read)
+    internal bool SelectsDeferredContext(
+        RequirementContextRoot root,
+        IValueSelectionNode map,
+        CompositeResultElement context)
+        => SelectsDeferredContext(_operation.RootSelectionSet, root.Path, 0, CountFieldSegments(root.Path), map, context);
+
+    private bool SelectsDeferredContext(
+        SelectionSet set,
+        SelectionPath path,
+        int index,
+        int remainingFields,
+        IValueSelectionNode map,
+        CompositeResultElement context)
     {
         if (index == path.Length)
         {
-            return MatchesType(set, read.TypeName?.Value) && SelectsDeferredContext(set, read.PathSegment);
+            return SelectsDeferredContext(set, map, context);
         }
 
         var segment = path[index];
         if (segment.Kind is SelectionPathSegmentKind.InlineFragment)
         {
-            return MatchesType(set, segment.Name) && SelectsDeferredContext(set, path, index + 1, read);
+            return MatchesType(set, segment.Name)
+                && SelectsDeferredContext(set, path, index + 1, remainingFields, map, context);
         }
 
-        if (!set.TryGetSelection(segment.Name, out var selection) || selection.IsLeaf)
+        if (!set.TryGetSelection(segment.Name, out var selection) || selection.IsLeaf || !IsActive(selection))
         {
             return false;
         }
 
+        var concreteType = GetConcreteType(GetContextAncestor(context, remainingFields - 1));
+        var matched = false;
         foreach (var type in _operation.GetPossibleTypes(selection))
         {
-            if (SelectsDeferredContext(_operation.GetSelectionSet(selection, type), path, index + 1, read))
+            if (concreteType is not null && type.Name != concreteType)
             {
-                return true;
+                continue;
             }
+
+            if (!SelectsDeferredContext(_operation.GetSelectionSet(selection, type), path, index + 1, remainingFields - 1, map, context))
+            {
+                return false;
+            }
+
+            matched = true;
         }
 
-        return false;
+        return matched;
     }
 
-    private bool SelectsDeferredContext(SelectionSet set, PathSegmentNode segment)
+    private bool SelectsDeferredContext(SelectionSet set, IValueSelectionNode map, CompositeResultElement context)
+    {
+        switch (map)
+        {
+            case PathNode read:
+                return MatchesType(set, read.TypeName?.Value) && SelectsDeferredContext(set, read.PathSegment, context);
+            case ObjectValueSelectionNode obj:
+                foreach (var field in obj.Fields)
+                {
+                    if (field.ValueSelection is not { } value || !SelectsDeferredContext(set, value, context))
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private bool SelectsDeferredContext(SelectionSet set, PathSegmentNode segment, CompositeResultElement context)
     {
         if (!set.TryGetSelection(segment.FieldName.Value, out var selection)
-            || selection.Field.Name != segment.FieldName.Value)
+            || selection.Field.Name != segment.FieldName.Value
+            || !IsActive(selection))
         {
             return false;
         }
@@ -137,7 +250,8 @@ internal sealed partial class FetchResultStore
         var arguments = FieldSelectionMapValueNodeConverter.Convert(segment.Arguments);
         foreach (var syntax in selection.SyntaxNodes)
         {
-            if (!syntax.Node.Arguments.SequenceEqual(arguments, SyntaxComparer.BySyntax))
+            if (!Includes(syntax.PathConditionFlags)
+                || !syntax.Node.Arguments.SequenceEqual(arguments, SyntaxComparer.BySyntax))
             {
                 continue;
             }
@@ -147,21 +261,70 @@ internal sealed partial class FetchResultStore
                 return true;
             }
 
-            if (!selection.IsLeaf)
+            if (selection.IsLeaf)
             {
-                foreach (var type in _operation.GetPossibleTypes(selection))
-                {
-                    var child = _operation.GetSelectionSet(selection, type);
-                    if (MatchesType(child, segment.TypeName?.Value) && SelectsDeferredContext(child, next))
-                    {
-                        return true;
-                    }
-                }
+                return false;
             }
+
+            CompositeResultElement childContext = default;
+            if (context.ValueKind is JsonValueKind.Object)
+            {
+                context.TryGetProperty(segment.FieldName.Value, out childContext);
+            }
+
+            var concreteType = GetConcreteType(childContext);
+            var matched = false;
+            foreach (var type in _operation.GetPossibleTypes(selection))
+            {
+                var child = _operation.GetSelectionSet(selection, type);
+                if ((concreteType is not null && type.Name != concreteType) || !MatchesType(child, segment.TypeName?.Value))
+                {
+                    continue;
+                }
+
+                if (!SelectsDeferredContext(child, next, childContext))
+                {
+                    return false;
+                }
+
+                matched = true;
+            }
+
+            return matched;
         }
 
         return false;
     }
+
+    private bool IsActive(Selection selection)
+        => selection.IsIncludedWide(_includeFlags, _wideIncludeFlags)
+            && !selection.IsDeferredWide(_deferFlags, _wideDeferFlags);
+
+    private bool Includes(ConditionFlags required)
+    {
+        if ((_includeFlags & required.Word0) != required.Word0)
+        {
+            return false;
+        }
+
+        var overflow = required.Overflow.AsSpan();
+        var active = _wideIncludeFlags.AsSpan();
+        for (var i = 0; i < overflow.Length; i++)
+        {
+            var word = i < active.Length ? active[i] : 0;
+            if ((word & overflow[i]) != overflow[i])
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static string? GetConcreteType(CompositeResultElement context)
+        => context.ValueKind is JsonValueKind.Object && context.AssertSelectionSet().Type is IObjectTypeDefinition type
+            ? type.Name
+            : null;
 
     private bool MatchesType(SelectionSet set, string? typeName)
         => typeName is null || _schema.Types.GetType<IOutputTypeDefinition>(typeName).IsAssignableFrom(set.Type);
