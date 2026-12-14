@@ -40,9 +40,7 @@ public class FilterVisitorTestBase
         return _ => dbContext.Data.AsQueryable();
     }
 
-    protected async Task<IRequestExecutor> CreateSchemaAsync<TEntity, T>(
-        TEntity[] entities,
-        FilterConvention? convention = null)
+    protected async Task<IRequestExecutor> CreateSchemaCoreAsync<TEntity, T>(TEntity[] entities)
         where TEntity : class
         where T : FilterInputType<TEntity>
     {

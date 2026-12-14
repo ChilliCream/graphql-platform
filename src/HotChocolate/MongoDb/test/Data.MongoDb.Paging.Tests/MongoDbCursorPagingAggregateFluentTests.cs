@@ -252,7 +252,7 @@ public class MongoDbCursorPagingAggregateFluentTests
 
         collection.InsertMany(results);
 
-        return ctx => collection.Aggregate().AsExecutable();
+        return _ => collection.Aggregate().AsExecutable();
     }
 
     private ValueTask<IRequestExecutor> CreateSchemaAsync()

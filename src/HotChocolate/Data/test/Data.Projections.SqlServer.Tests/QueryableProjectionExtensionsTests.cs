@@ -142,6 +142,6 @@ public class QueryableProjectionExtensionsTests
         }
 
         private static ApplyProjection CreateApplicatorAsync<TEntityType>() =>
-            (context, input) => new object();
+            (_, _) => new object();
     }
 }

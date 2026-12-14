@@ -81,14 +81,12 @@ public class CompositeObjectCreateTemplateBenchmark : FusionBenchmarkBase
     private static readonly ConditionFlags s_includeFlags = new(0);
     private static readonly ConditionFlags s_deferFlags = new(0);
 
-#pragma warning disable IDE0370 // Remove unnecessary suppression
     private FusionOperation _operation = null!;
     private SelectionSet _selectionSet = null!;
     private byte[] _baselineChunk = null!;
     private byte[] _templateChunk = null!;
     private byte[] _template = null!;
     private int[] _parents = null!;
-#pragma warning restore IDE0370 // Remove unnecessary suppression
     private int _rowsPerInstance;
     private MetaDbClone _baselineDb;
     private MetaDbClone _templateDb;

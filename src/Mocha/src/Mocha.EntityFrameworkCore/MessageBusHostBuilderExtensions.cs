@@ -139,6 +139,8 @@ internal sealed class EntityFrameworkConsumerExecutionStrategy(Type contextType)
 
 internal sealed class EntityFrameworkTransactionConsumeMiddleware(Type contextType)
 {
+    private readonly OutboxSendAfterCommit _sendAfterCommit = new(contextType);
+
     public async ValueTask InvokeAsync(IConsumeContext context, ConsumerDelegate next)
     {
         var dbContext = (DbContext)context.Services.GetRequiredService(contextType);
@@ -148,6 +150,14 @@ internal sealed class EntityFrameworkTransactionConsumeMiddleware(Type contextTy
             .ConfigureAwait(false);
         await using var transactionDisposal = transaction.ConfigureAwait(false);
 
+        await _sendAfterCommit.CommitAsync(context, next, dbContext, transaction, CommitAsync).ConfigureAwait(false);
+    }
+
+    private static async ValueTask CommitAsync(
+        IConsumeContext context,
+        ConsumerDelegate next,
+        IDbContextTransaction transaction)
+    {
         try
         {
             await next(context).ConfigureAwait(false);
