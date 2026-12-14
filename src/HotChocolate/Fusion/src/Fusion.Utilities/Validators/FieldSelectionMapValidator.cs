@@ -6,6 +6,9 @@ using HotChocolate.Language.Utilities;
 using HotChocolate.Types;
 using static HotChocolate.Fusion.FusionUtilitiesResources;
 using static HotChocolate.Fusion.WellKnownDirectiveNames;
+using FieldNode = HotChocolate.Language.FieldNode;
+using InlineFragmentNode = HotChocolate.Language.InlineFragmentNode;
+using ISelectionNode = HotChocolate.Language.ISelectionNode;
 
 namespace HotChocolate.Fusion.Validators;
 
@@ -542,19 +545,104 @@ public sealed class FieldSelectionMapValidator(
         {
             context.OutputTypes.Push(terminalType);
         }
-        else if (!isLambdaPath
-            && (terminalType.IsComplexType()
-                || (contextNode is ListValueSelectionNode
-                    && terminalType.NullableType() is ListType
-                    && !terminalType.NamedType().IsLeafType())))
+        else if (!isLambdaPath)
         {
-            context.Errors.Add(
-                string.Format(
-                    FieldSelectionMapValidator_FieldMissingSubselections,
-                    node.ToString(indented: false)));
+            if (terminalType.NullableType() is ListType
+                && !terminalType.NamedType().IsLeafType()
+                && IsUnselectedProjectedList(node, terminalType, context))
+            {
+                ReportMissingSubselections(node, context);
+                return Break;
+            }
+
+            if (terminalType.IsComplexType())
+            {
+                ReportMissingSubselections(node, context);
+            }
         }
 
         return Continue;
+    }
+
+    private static void ReportMissingSubselections(PathNode node, FieldSelectionMapValidatorContext context)
+        => context.Errors.Add(string.Format(
+            FieldSelectionMapValidator_FieldMissingSubselections,
+            node.ToString(indented: false)));
+
+    private static bool IsUnselectedProjectedList(
+        PathNode path,
+        IType type,
+        FieldSelectionMapValidatorContext context)
+    {
+        using var parents = context.Nodes.SkipWhile(n =>
+            !FieldSelectionMapValidatorContext.FunctionReceiver.GetBranches(n).IsDefault).GetEnumerator();
+
+        if (!parents.MoveNext())
+        {
+            return false;
+        }
+
+        if (parents.Current is ListValueSelectionNode)
+        {
+            return true;
+        }
+
+        if (context.Receiver?.IsProjectedTerminal(path) != true
+            || parents.Current is not FunctionCallNode firstCall
+            || !ReferenceEquals(firstCall.Receiver, path)
+            || GetKnownCallResult(firstCall.Name.Value, type) is null)
+        {
+            return false;
+        }
+
+        IValueSelectionNode receiver = firstCall;
+        var hasArguments = !firstCall.Arguments.IsEmpty;
+        while (parents.MoveNext()
+            && parents.Current is FunctionCallNode call
+            && ReferenceEquals(call.Receiver, receiver))
+        {
+            receiver = call;
+            hasArguments |= !call.Arguments.IsEmpty;
+        }
+
+        return !hasArguments || !HasReceiverSubselection(path, receiver);
+    }
+
+    // Only the receiver dependency can supply the terminal's children, not a sibling argument.
+    private static bool HasReceiverSubselection(PathNode path, IValueSelectionNode receiver)
+    {
+        ISelectionNode? selection;
+        if (path.ContextName is { } name)
+        {
+            var selections = ValueSelectionToSelectionSetRewriter.CollectContextSelections([receiver]);
+            selection = selections is not null && selections.TryGetValue(name.Value, out var contextSelections)
+                ? contextSelections[^1]
+                : null;
+        }
+        else
+        {
+            selection = ValueSelectionToSelectionSetRewriter.Visit(receiver);
+        }
+
+        for (var segment = path.PathSegment; ; segment = segment.PathSegment)
+        {
+            while (selection is InlineFragmentNode fragment)
+            {
+                selection = fragment.SelectionSet.Selections[0];
+            }
+
+            if (selection is not FieldNode { SelectionSet: { } children })
+            {
+                return false;
+            }
+
+            if (segment.PathSegment is null)
+            {
+                return true;
+            }
+
+            selection = children.Selections[0];
+        }
     }
 
     protected override ISyntaxVisitorAction Enter(
