@@ -12,18 +12,21 @@ using HotChocolate.Fusion.Text.Json;
 namespace HotChocolate.Fusion.Execution.Benchmarks;
 
 /// <summary>
+/// <para>
 /// Compares the current <c>SourceResultDocument.MetaDb.Get</c> and
 /// <c>GetJsonTokenType</c> read path (chunk table indexing plus span slice plus
 /// <c>MemoryMarshal.Read</c>) against a candidate that reads the same chunked row
 /// layout through <c>MemoryMarshal.GetArrayDataReference</c> and
 /// <c>Unsafe.ReadUnaligned</c>, the pattern the class already uses for writes.
-///
+/// </para>
+/// <para>
 /// Each invocation decodes every MetaDb row of a realistic parsed subgraph payload
 /// (150 product objects with 8 scalar properties each, about 2,700 rows spanning
 /// six chunks of the geometric chunk schedule), performing one full row read and
 /// one token-type read per row, which mirrors the read mix of the
 /// BuildResult/TryComplete recursion.
-///
+/// </para>
+/// <para>
 /// The baseline calls the real product methods on a real <c>MetaDb</c> instance.
 /// The parsed document keeps its own MetaDb in a private field, so the baseline
 /// instance is populated by replaying the parsed rows through the real
@@ -31,6 +34,7 @@ namespace HotChocolate.Fusion.Execution.Benchmarks;
 /// variants (faithful copy and optimized candidate) read a replica chunk table
 /// built with the exact same chunk schedule and row bytes; GlobalSetup verifies
 /// every row decoded by every variant against the parsed document.
+/// </para>
 /// </summary>
 [MemoryDiagnoser]
 [Config(typeof(BenchmarkConfig))]

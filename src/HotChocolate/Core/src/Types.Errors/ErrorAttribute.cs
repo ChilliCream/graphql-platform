@@ -1,10 +1,13 @@
 namespace HotChocolate.Types;
 
 /// <summary>
+/// <para>
 /// The <see cref="ErrorAttribute"/> registers a middleware that will catch all exceptions of
 /// type <see cref="ErrorType"/> on mutations and queries.
-///
+/// </para>
+/// <para>
 /// By annotating the attribute the response type of the annotated resolver, will be automatically extended.
+/// </para>
 /// </summary>
 public class ErrorAttribute : ObjectFieldDescriptorAttribute
 {
@@ -33,10 +36,13 @@ public class ErrorAttribute : ObjectFieldDescriptorAttribute
 }
 
 /// <summary>
+/// <para>
 /// The <see cref="ErrorAttribute{T}"/> registers a middleware that will catch all exceptions of
 /// type <see cref="ErrorAttribute.ErrorType"/> on mutations and queries.
-///
+/// </para>
+/// <para>
 /// By annotating the attribute the response type of the annotated resolver, will be automatically extended.
+/// </para>
 /// </summary>
 public sealed class ErrorAttribute<TError> : ErrorAttribute
 {
