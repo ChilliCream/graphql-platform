@@ -227,6 +227,11 @@ public sealed class FieldSelectionMapValidator(
             return Break;
         }
 
+        if (receiver.Types.Count == 0 && receiver.HasInvalidProjectedTerminal)
+        {
+            enclosingReceiver?.MarkInvalidTerminal(node, context.Nodes.Skip(1));
+        }
+
         foreach (var type in receiver.Types)
         {
             var isProjected = receiver.ProjectedTypes.Contains(type);
@@ -286,6 +291,12 @@ public sealed class FieldSelectionMapValidator(
 
         if (receiver.Types.Count == 0)
         {
+            if (receiver.HasInvalidProjectedTerminal)
+            {
+                enclosingReceiver?.MarkInvalidTerminal(node, context.Nodes.Skip(1));
+                return Continue;
+            }
+
             return Visit(node.ListValueSelection, node, context);
         }
 
@@ -613,6 +624,12 @@ public sealed class FieldSelectionMapValidator(
         }
 
         return isProjectedObjectField ? GetLastFieldName(path) : path.ToString(indented: false);
+    }
+
+    private static bool IsProjectedObjectField(FieldSelectionMapValidatorContext context)
+    {
+        using var ancestors = context.Nodes.AsEnumerable().GetEnumerator();
+        return ancestors.MoveNext() && IsProjectedObjectField(ancestors);
     }
 
     private static bool IsProjectedObjectField(IEnumerator<IFieldSelectionMapSyntaxNode> ancestors)
@@ -1031,6 +1048,12 @@ public sealed class FieldSelectionMapValidator(
                         node.Name,
                         inputType.Name));
 
+                if (IsProjectedObjectField(context))
+                {
+                    // Skip bypasses Leave, and no destination type was pushed.
+                    context.Nodes.Pop();
+                }
+
                 return Skip;
             }
 
@@ -1068,7 +1091,7 @@ public sealed class FieldSelectionMapValidator(
                         node.Name,
                         complexType.Name));
 
-                return Skip;
+                return IsProjectedObjectField(context) ? SkipAndLeave : Skip;
             }
 
             if (field.Type.IsNullableType())
@@ -1086,15 +1109,11 @@ public sealed class FieldSelectionMapValidator(
                     context.Errors);
             }
 
-            if (!field.Type.NamedType().IsLeafType())
+            if (!field.Type.NamedType().IsLeafType() && IsProjectedObjectField(context))
             {
-                using var ancestors = context.Nodes.AsEnumerable().GetEnumerator();
-                if (ancestors.MoveNext() && IsProjectedObjectField(ancestors))
-                {
-                    var read = new PathNode(new PathSegmentNode(null, node.Name, node.Arguments, null, null));
-                    context.ReportMissingSubselections(field.Name, read, context.Nodes.Skip(1), node);
-                    return SkipAndLeave;
-                }
+                var read = new PathNode(new PathSegmentNode(null, node.Name, node.Arguments, null, null));
+                context.ReportMissingSubselections(field.Name, read, context.Nodes.Skip(1), node);
+                return SkipAndLeave;
             }
         }
 
@@ -1351,6 +1370,7 @@ public sealed class FieldSelectionMapValidatorContext
                         AddError();
                     }
 
+                    Receiver?.MarkInvalidTerminal(read, ancestors);
                     return true;
                 case ChoiceValueSelectionNode or CoalesceValueSelectionNode:
                     (alternatives ??= []).Add((parent, child, slot));
@@ -1489,6 +1509,40 @@ public sealed class FieldSelectionMapValidatorContext
 
         public HashSet<IType> Types { get; } = [];
 
+        public bool HasInvalidProjectedTerminal { get; private set; }
+
+        public void MarkInvalidTerminal(
+            IValueSelectionNode selection,
+            IEnumerable<IFieldSelectionMapSyntaxNode> ancestors)
+        {
+            if (HasInvalidProjectedTerminal || GetTerminalListDepth(Node, selection, 0) is not null)
+            {
+                HasInvalidProjectedTerminal = true;
+                return;
+            }
+
+            foreach (var ancestor in ancestors)
+            {
+                switch (ancestor)
+                {
+                    case ObjectValueSelectionNode or PathObjectValueSelectionNode
+                        or PathListValueSelectionNode or FunctionCallListValueSelectionNode:
+                        if (GetTerminalListDepth(Node, (IValueSelectionNode)ancestor, 0) is not null)
+                        {
+                            HasInvalidProjectedTerminal = true;
+                            return;
+                        }
+
+                        break;
+                    case ObjectFieldSelectionNode or ChoiceValueSelectionNode
+                        or CoalesceValueSelectionNode or ListValueSelectionNode:
+                        break;
+                    default:
+                        return;
+                }
+            }
+        }
+
         public bool IsProjectedTerminal(PathNode path)
             => GetTerminalListDepth(Node, path, 0) is { } depth && (depth > 0 || IsProjectionElement);
 
@@ -1524,6 +1578,11 @@ public sealed class FieldSelectionMapValidatorContext
         {
             while (true)
             {
+                if (ReferenceEquals(node, terminal))
+                {
+                    return depth;
+                }
+
                 switch (node)
                 {
                     case PathListValueSelectionNode projection:
@@ -1540,7 +1599,7 @@ public sealed class FieldSelectionMapValidatorContext
                         var branches = GetBranches(node);
                         if (branches.IsDefault)
                         {
-                            return ReferenceEquals(node, terminal) ? depth : null;
+                            return null;
                         }
 
                         foreach (var branch in branches)

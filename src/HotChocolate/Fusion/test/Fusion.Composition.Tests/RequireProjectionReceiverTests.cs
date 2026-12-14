@@ -8,6 +8,12 @@ namespace HotChocolate.Fusion;
 
 public sealed class RequireProjectionReceiverTests
 {
+    private const string AddressNeedsSubselections = "The field 'address' returns a composite type and must have subselections.";
+    private const string ContactsNeedSubselections = "The field 'contacts' returns a composite type and must have subselections.";
+    private const string DetailsNeedSubselections = "The field 'details' returns a composite type and must have subselections.";
+    private const string MissingAddressField = "The field 'missing' does not exist on the type 'Address'.";
+    private const string MissingSummaryInputField = "The field 'missing' does not exist on the input type 'SummaryInput'.";
+
     [Theory]
     [InlineData("addresses[zip]->first()", "String!")]
     [InlineData("addresses[zip]->last()", "String!")]
@@ -352,6 +358,59 @@ public sealed class RequireProjectionReceiverTests
                 "The field 'missing' does not exist on the type 'Address'."
             ],
             (ImmutableArray<string>)entry.Extensions["errors"]!);
+    }
+
+    [Theory]
+    [InlineData("addresses[{ c: contacts, missing } | { c: contacts }]->size()", "Int", ContactsNeedSubselections, MissingAddressField)]
+    [InlineData("addresses[{ missing, c: contacts } | { c: contacts }]->size()", "Int", MissingAddressField, ContactsNeedSubselections)]
+    [InlineData("addresses[{ c: details, missing } ?? { c: details }]->size()", "Int", DetailsNeedSubselections, MissingAddressField)]
+    [InlineData("addresses[{ c: details } ?? { c: details, missing }]->size()", "Int", DetailsNeedSubselections, MissingAddressField)]
+    [InlineData("addresses[{ zip: details, missing } | { zip: details }]->first()", "SummaryInput", DetailsNeedSubselections, MissingSummaryInputField)]
+    [InlineData("addresses[{ zip: details, missing: zip } ?? { zip: details }]->first()", "SummaryInput", DetailsNeedSubselections, MissingSummaryInputField)]
+    [InlineData("addresses[{ zip: details, count } | { zip: details }]->first()", "SummaryInput", DetailsNeedSubselections, "The field 'count' does not exist on the type 'Address'.")]
+    public void Compose_Should_PreserveAlternativeOwnership_When_AProjectedObjectFieldIsMissing(
+        string map,
+        string argumentType,
+        string firstError,
+        string secondError)
+    {
+        // arrange
+        var sources = CreateSources(map, argumentType);
+
+        // act
+        var (result, log) = ComposeSourceSchemas(sources);
+
+        // assert
+        Assert.False(result.IsSuccess);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.RequireInvalidFields, entry.Code);
+        Assert.Equal([firstError, secondError], (ImmutableArray<string>)entry.Extensions["errors"]!);
+    }
+
+    [Theory]
+    [InlineData("{ count: addresses[details]->filter(c => c->eq(c))[tags]->size(), zip: address }", DetailsNeedSubselections, AddressNeedsSubselections)]
+    [InlineData("{ zip: address, count: addresses[details]->filter(c => c->eq(c))[tags]->size() }", AddressNeedsSubselections, DetailsNeedSubselections)]
+    [InlineData("{ count: addresses[details ?? details]->filter(c => c->eq(c))[tags]->size(), zip: address }", DetailsNeedSubselections, AddressNeedsSubselections)]
+    [InlineData("{ count: addresses[contacts->first()]->filter(c => c->eq(c))[zip]->size(), zip: address }", ContactsNeedSubselections, AddressNeedsSubselections)]
+    [InlineData("{ count: addresses[details]->filter(c => c->eq(c))->filter(c => c->eq(c))[tags]->size(), zip: address }", DetailsNeedSubselections, AddressNeedsSubselections)]
+    [InlineData("{ count: addresses[{ details }]->filter(c => c->eq(c))[details]->size(), zip: address }", DetailsNeedSubselections, AddressNeedsSubselections)]
+    [InlineData("{ count: addresses[details | zip]->filter(c => c->eq(c))[tags]->size(), zip: address }", DetailsNeedSubselections, "Expected the parent type of field 'tags' to be a complex type but received 'String!'.")]
+    [InlineData("{ count: addresses[details]->filter(c => c->eq(c))[tags]->size() ?? address, zip: address }", DetailsNeedSubselections, AddressNeedsSubselections, AddressNeedsSubselections)]
+    public void Compose_Should_ValidateReprojectionOnlyAgainstUsableReceivers_When_AProjectedReadIsBare(
+        string map,
+        params string[] expectedErrors)
+    {
+        // arrange
+        var sources = CreateSources(map, "SummaryInput");
+
+        // act
+        var (result, log) = ComposeSourceSchemas(sources);
+
+        // assert
+        Assert.False(result.IsSuccess);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.RequireInvalidFields, entry.Code);
+        Assert.Equal(expectedErrors, (ImmutableArray<string>)entry.Extensions["errors"]!);
     }
 
     [Fact]
