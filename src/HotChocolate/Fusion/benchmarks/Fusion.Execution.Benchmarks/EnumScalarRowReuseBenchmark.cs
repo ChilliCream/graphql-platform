@@ -59,13 +59,11 @@ public class EnumScalarRowReuseBenchmark
 
     private static readonly string[] s_memberNames = ["RED", "GREEN", "BLUE"];
 
-#pragma warning disable IDE0370 // Remove unnecessary suppression
     private MemoryArena _arena = null!;
     private SourceResultDocument _document = null!;
     private SourceResultElement[] _enumElements = null!;
     private SourceResultElement[] _numberElements = null!;
     private FusionEnumValueCollection _enumValues = null!;
-#pragma warning restore IDE0370 // Remove unnecessary suppression
 
     [GlobalSetup]
     public void Setup()

@@ -9,7 +9,6 @@ using HotChocolate.Execution.Processing;
 using HotChocolate.Language;
 using static HotChocolate.Data.ErrorHelper;
 
-// ReSharper disable once CheckNamespace
 namespace HotChocolate.Data.Projections.Handlers;
 
 public class QueryableFilterInterceptor : IProjectionFieldInterceptor<QueryableProjectionContext>

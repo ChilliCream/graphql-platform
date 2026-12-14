@@ -3,7 +3,6 @@ using HotChocolate.Resolvers;
 using HotChocolate.Data.Filters;
 using static HotChocolate.Data.Filters.Expressions.QueryableFilterProvider;
 
-// ReSharper disable once CheckNamespace
 namespace HotChocolate.Data.Projections.Handlers;
 
 public sealed class QueryableFilterProjectionOptimizer : IProjectionOptimizer
