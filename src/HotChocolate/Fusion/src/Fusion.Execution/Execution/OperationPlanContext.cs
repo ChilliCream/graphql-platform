@@ -39,6 +39,7 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
     private readonly FetchResultStore _resultStore;
     private ImmutableArray<VariableValues> _requirementValues;
     private HashSet<string>? _requirementKeys;
+    private (ImmutableArray<VariableValues> Values, HashSet<string> Keys)[]? _requirementSnapshots;
     private readonly ExecutionState _executionState;
     private readonly INodeIdParser _nodeIdParser;
     private readonly IErrorHandler _errorHandler;
@@ -427,34 +428,13 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
         }
         else
         {
-            var importedMatchCount = CountImportedRequirementKeys(requirements);
-
-            if (importedMatchCount == 0)
+            if (TryGetRequirementSnapshot(requirements, out var values, out var keys))
             {
-                var variableValues = GetPathThroughVariables(forwardedVariables);
-                return _resultStore.CreateVariableValueSets(selectionSet, variableValues, requirements);
+                return CreateImportedVariableValueSets(forwardedVariables, requirements, values, keys);
             }
 
-            if (importedMatchCount != requirements.Length)
-            {
-                // Planner-invariant guard. CollectParentScopeRequirements makes _requirementKeys
-                // the union of every parent-dependent node's full requirement list, so a single
-                // node's requirements are either all imported or none imported. A partial overlap
-                // means the planner produced a shape this routing layer is not built to handle.
-                throw CreateMixedScopeException(requirements);
-            }
-
-            if (forwardedVariables.Length == 0 && requirements.Length == _requirementKeys!.Count)
-            {
-                return _requirementValues;
-            }
-
-            var variableValuesFromSnapshot = GetPathThroughVariables(forwardedVariables);
-            return _resultStore.CreateVariableValueSetsFromSnapshot(
-                _requirementValues,
-                _requirementKeys!,
-                variableValuesFromSnapshot,
-                requirements);
+            return _resultStore.CreateVariableValueSets(selectionSet,
+                GetPathThroughVariables(forwardedVariables), requirements);
         }
     }
 
@@ -481,7 +461,7 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
         if (candidates is null
             || requiredData.Length == 0
             || forwardedVariables.Length > 0
-            || CountImportedRequirementKeys(requiredData) > 0)
+            || HasImportedRequirementKey(requiredData))
         {
             return CreateVariableValueSets(selectionSets, forwardedVariables, requiredData);
         }
@@ -510,34 +490,13 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
         }
         else
         {
-            var importedMatchCount = CountImportedRequirementKeys(requiredData);
-
-            if (importedMatchCount == 0)
+            if (TryGetRequirementSnapshot(requiredData, out var values, out var keys))
             {
-                var variableValues = GetPathThroughVariables(forwardedVariables);
-                return _resultStore.CreateVariableValueSets(selectionSets, variableValues, requiredData);
+                return CreateImportedVariableValueSets(forwardedVariables, requiredData, values, keys);
             }
 
-            if (importedMatchCount != requiredData.Length)
-            {
-                // Planner-invariant guard. CollectParentScopeRequirements makes _requirementKeys
-                // the union of every parent-dependent node's full requirement list, so a single
-                // node's requirements are either all imported or none imported. A partial overlap
-                // means the planner produced a shape this routing layer is not built to handle.
-                throw CreateMixedScopeException(requiredData);
-            }
-
-            if (forwardedVariables.Length == 0 && requiredData.Length == _requirementKeys!.Count)
-            {
-                return _requirementValues;
-            }
-
-            var variableValuesFromSnapshot = GetPathThroughVariables(forwardedVariables);
-            return _resultStore.CreateVariableValueSetsFromSnapshot(
-                _requirementValues,
-                _requirementKeys!,
-                variableValuesFromSnapshot,
-                requiredData);
+            return _resultStore.CreateVariableValueSets(selectionSets,
+                GetPathThroughVariables(forwardedVariables), requiredData);
         }
     }
 
@@ -568,9 +527,7 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
                 representationsVariableName);
         }
 
-        var importedMatchCount = CountImportedRequirementKeys(requirements);
-
-        if (importedMatchCount == 0)
+        if (!TryGetRequirementSnapshot(requirements, out var values, out var keys))
         {
             var variableValues = GetPathThroughVariables(forwardedVariables);
             return _resultStore.CreateRepresentationVariableValue(
@@ -582,19 +539,10 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
                 representationsVariableName);
         }
 
-        if (importedMatchCount != requirements.Length)
-        {
-            // Planner-invariant guard. CollectParentScopeRequirements makes _requirementKeys
-            // the union of every parent-dependent node's full requirement list, so a single
-            // node's requirements are either all imported or none imported. A partial overlap
-            // means the planner produced a shape this routing layer is not built to handle.
-            throw CreateMixedScopeException(requirements);
-        }
-
         var variableValuesFromSnapshot = GetPathThroughVariables(forwardedVariables);
         return _resultStore.CreateRepresentationVariableValueFromSnapshot(
-            _requirementValues,
-            _requirementKeys!,
+            values,
+            keys,
             variableValuesFromSnapshot,
             requirements,
             requiredShape,
@@ -615,9 +563,7 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
             return RepresentationValue.Empty;
         }
 
-        var importedMatchCount = CountImportedRequirementKeys(requirements);
-
-        if (importedMatchCount == 0)
+        if (!TryGetRequirementSnapshot(requirements, out var values, out var keys))
         {
             var variableValues = GetPathThroughVariables(forwardedVariables);
             return _resultStore.CreateRepresentationVariableValue(
@@ -629,16 +575,10 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
                 representationsVariableName);
         }
 
-        if (importedMatchCount != requirements.Length)
-        {
-            // Planner-invariant guard, see the single-target overload.
-            throw CreateMixedScopeException(requirements);
-        }
-
         var variableValuesFromSnapshot = GetPathThroughVariables(forwardedVariables);
         return _resultStore.CreateRepresentationVariableValueFromSnapshot(
-            _requirementValues,
-            _requirementKeys!,
+            values,
+            keys,
             variableValuesFromSnapshot,
             requirements,
             requiredShape,
@@ -665,7 +605,7 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
         if (candidates is null
             || requirements.Length == 0
             || forwardedVariables.Length > 0
-            || CountImportedRequirementKeys(requirements) > 0)
+            || HasImportedRequirementKey(requirements))
         {
             return CreateRepresentationVariableValue(
                 selectionSets,
@@ -705,9 +645,7 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
             return [];
         }
 
-        var importedMatchCount = CountImportedRequirementKeys(requirements);
-
-        if (importedMatchCount == 0)
+        if (!TryGetRequirementSnapshot(requirements, out var values, out var keys))
         {
             return _resultStore.CreateRepresentationVariableValues(
                 selectionSets,
@@ -718,15 +656,9 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
                 representationsVariableName);
         }
 
-        if (importedMatchCount != requirements.Length)
-        {
-            // Planner-invariant guard, see the single-target overload.
-            throw CreateMixedScopeException(requirements);
-        }
-
         return _resultStore.CreateRepresentationVariableValuesFromSnapshot(
-            _requirementValues,
-            _requirementKeys!,
+            values,
+            keys,
             GetPathThroughVariables(forwardedVariables),
             requirements,
             requiredShape,
@@ -762,18 +694,71 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
             + "].");
     }
 
-    private int CountImportedRequirementKeys(ReadOnlySpan<OperationRequirement> requirements)
+    private bool HasImportedRequirementKey(ReadOnlySpan<OperationRequirement> requirements)
     {
-        if (_requirementKeys is null || _requirementValues.IsDefaultOrEmpty)
+        if (_requirementKeys is not null)
         {
-            return 0;
+            foreach (var requirement in requirements)
+            {
+                if (_requirementKeys.Contains(requirement.Key))
+                {
+                    return true;
+                }
+            }
         }
 
-        var count = 0;
+        return false;
+    }
 
+    private bool TryGetRequirementSnapshot(
+        ReadOnlySpan<OperationRequirement> requirements,
+        out ImmutableArray<VariableValues> values,
+        [NotNullWhen(true)] out HashSet<string>? keys)
+    {
+        keys = _requirementKeys;
+        values = [];
+        if (keys is null)
+        {
+            return false;
+        }
+
+        if (_requirementSnapshots is not null)
+        {
+            foreach (var (snapshotValues, snapshotKeys) in _requirementSnapshots)
+            {
+                if (requirements.Length == snapshotKeys.Count
+                    && CountRequirementKeys(requirements, snapshotKeys) == requirements.Length)
+                {
+                    values = snapshotValues;
+                    keys = snapshotKeys;
+                    return true;
+                }
+            }
+        }
+
+        var importedCount = CountRequirementKeys(requirements, keys);
+        if (importedCount == 0)
+        {
+            return false;
+        }
+
+        if (importedCount != requirements.Length)
+        {
+            throw CreateMixedScopeException(requirements);
+        }
+
+        // Only a single snapshot supports subset projection. Keys covered by several
+        // snapshots without an exact match do not identify a tuple to read.
+        values = _requirementValues;
+        return true;
+    }
+
+    private static int CountRequirementKeys(ReadOnlySpan<OperationRequirement> requirements, HashSet<string> keys)
+    {
+        var count = 0;
         foreach (var requirement in requirements)
         {
-            if (_requirementKeys.Contains(requirement.Key))
+            if (keys.Contains(requirement.Key))
             {
                 count++;
             }
@@ -782,10 +767,28 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
         return count;
     }
 
+    private ImmutableArray<VariableValues> CreateImportedVariableValueSets(
+        ReadOnlySpan<string> forwardedVariables,
+        ReadOnlySpan<OperationRequirement> requirements,
+        ImmutableArray<VariableValues> values,
+        HashSet<string> keys)
+    {
+        if (values.IsDefaultOrEmpty)
+        {
+            return [];
+        }
+
+        if (forwardedVariables.Length == 0 && requirements.Length == keys.Count)
+        {
+            return values;
+        }
+
+        return _resultStore.CreateVariableValueSetsFromSnapshot(
+            values, keys, GetPathThroughVariables(forwardedVariables), requirements);
+    }
+
     /// <summary>
-    /// Sets parent-scope requirement values for this context. Values are copied
-    /// into this context and can be resolved without accessing the enclosing
-    /// plan scope.
+    /// Copies a single parent-scope requirement snapshot into this context.
     /// </summary>
     internal void SetRequirements(
         ImmutableArray<VariableValues> parentValues,
@@ -793,12 +796,61 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
     {
         ArgumentNullException.ThrowIfNull(keys);
 
-        if (parentValues.IsDefaultOrEmpty || keys.Count == 0)
+        if (keys.Count == 0)
         {
             return;
         }
 
         _requirementValues = _resultStore.ImportVariableValues(parentValues);
+        _requirementKeys = keys;
+    }
+
+    /// <summary>
+    /// Copies each parent-scope requirement snapshot into this context, preparing targets
+    /// across all snapshots together.
+    /// </summary>
+    internal void SetRequirements(ReadOnlySpan<(ImmutableArray<VariableValues> Values, HashSet<string> Keys)> snapshots)
+    {
+        if (snapshots.Length == 0)
+        {
+            return;
+        }
+
+        if (snapshots.Length == 1)
+        {
+            SetRequirements(snapshots[0].Values, snapshots[0].Keys);
+            return;
+        }
+
+        var count = 0;
+        foreach (var (values, _) in snapshots)
+        {
+            count += values.IsDefault ? 0 : values.Length;
+        }
+
+        var combined = ImmutableArray.CreateBuilder<VariableValues>(count);
+        foreach (var (values, _) in snapshots)
+        {
+            if (!values.IsDefaultOrEmpty)
+            {
+                combined.AddRange(values);
+            }
+        }
+
+        var imported = _resultStore.ImportVariableValues(combined.MoveToImmutable());
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+        var ownedSnapshots = new (ImmutableArray<VariableValues>, HashSet<string>)[snapshots.Length];
+        var offset = 0;
+        for (var i = 0; i < snapshots.Length; i++)
+        {
+            var (values, snapshotKeys) = snapshots[i];
+            var length = values.IsDefault ? 0 : values.Length;
+            ownedSnapshots[i] = (imported.Slice(offset, length), snapshotKeys);
+            keys.UnionWith(snapshotKeys);
+            offset += length;
+        }
+
+        _requirementSnapshots = ownedSnapshots;
         _requirementKeys = keys;
     }
 
