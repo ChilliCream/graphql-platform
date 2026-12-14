@@ -187,7 +187,6 @@ public sealed class FieldSelectionMapValidator(
         {
             IsProjectionElement = isProjectionElement
         };
-        var errorCount = context.Errors.Count;
         var ignoreInputType = context.IgnoreInputType;
         var enclosingCalls = context.DestinationCalls;
         context.Receiver = receiver;
@@ -203,6 +202,7 @@ public sealed class FieldSelectionMapValidator(
             return Break;
         }
 
+        var argumentErrorBaseline = context.Errors.Count;
         var enclosingReceiverTypes = context.LambdaReceiverTypes;
         context.LambdaReceiverTypes = receiver.Types;
         context.DestinationCalls = null;
@@ -241,7 +241,7 @@ public sealed class FieldSelectionMapValidator(
             }
             else if (isProjected && node.Name.Value is "first" or "last" or "filter")
             {
-                if (context.Errors.Count == errorCount)
+                if (context.Errors.Count == argumentErrorBaseline)
                 {
                     context.Errors.Add(string.Format(
                         FieldSelectionMapValidator_ExpectedListInputType,

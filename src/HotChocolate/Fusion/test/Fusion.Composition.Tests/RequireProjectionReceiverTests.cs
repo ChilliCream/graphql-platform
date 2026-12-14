@@ -236,6 +236,30 @@ public sealed class RequireProjectionReceiverTests
     }
 
     [Theory]
+    [InlineData("addresses[details | active]->first()->last()->size()", DetailsNeedSubselections)]
+    [InlineData("addresses[active | details]->first()->last()->size()", DetailsNeedSubselections)]
+    [InlineData("addresses[contacts ?? active]->first()->last()->size()", ContactsNeedSubselections)]
+    [InlineData("addresses[active ?? contacts]->first()->last()->size()", ContactsNeedSubselections)]
+    public void Compose_Should_ReportInvalidProjectedOperand_When_AnotherArmReadsABareComposite(
+        string map,
+        string missingSubselections)
+    {
+        // arrange
+        var sources = CreateSources(map, "Int");
+
+        // act
+        var (result, log) = ComposeSourceSchemas(sources);
+
+        // assert
+        Assert.False(result.IsSuccess);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.RequireInvalidFields, entry.Code);
+        Assert.Equal(
+            [missingSubselections, "Expected a list input type but found 'Boolean!'."],
+            (ImmutableArray<string>)entry.Extensions["errors"]!);
+    }
+
+    [Theory]
     [InlineData("addresses[{ c: contacts[zip] } | { c: contacts }]->size()", "contacts", "Int")]
     [InlineData("addresses[{ c: contacts } | { c: contacts[zip] }]->size()", "contacts", "Int")]
     [InlineData("addresses[{ c: contacts[zip] ?? contacts }]->size()", "contacts", "Int")]
