@@ -261,15 +261,19 @@ public class ObjectTypeTests : TypeTestBase
     }
 
     /// <summary>
+    /// <para>
     /// For the type detection the order of the resolver or type descriptor function should not matter.
-    ///
+    /// </para>
+    /// <para>
     /// descriptor.Field("test")
     ///   .Resolver{List{string}}(() => new List{string}())
     ///   .Type{ListType{StringType}}();
-    ///
+    /// </para>
+    /// <para>
     /// descriptor.Field("test")
     ///   .Type{ListType{StringType}}();
     ///   .Resolver{List{string}}(() => new List{string}())
+    /// </para>
     /// </summary>
     [Fact]
     public void ObjectTypeWithDynamicField_TypeDeclareOrderShouldNotMatter()

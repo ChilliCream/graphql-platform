@@ -76,11 +76,14 @@ public interface ISocketSessionInterceptor
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// <para>
     /// Invoked when the execution of a GraphQL request is completed.
     /// This interception method is guaranteed to be invoked even if the operation
     /// fails or the connection is closed.
-    ///
+    /// </para>
+    /// <para>
     /// The cancellation token might be canceled if the connection is closed.
+    /// </para>
     /// </summary>
     /// <param name="session">
     /// The socket session.
