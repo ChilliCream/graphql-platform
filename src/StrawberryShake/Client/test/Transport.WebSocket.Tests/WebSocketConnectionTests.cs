@@ -11,7 +11,7 @@ public class WebSocketConnectionTests
     public void Constructor_AllArgs_CreateObject()
     {
         // arrange
-        ValueTask<ISession> SessionFactory(CancellationToken cancellationToken)
+        ValueTask<ISession> SessionFactory(CancellationToken _)
             => new(new Mock<ISession>().Object);
 
         // act
@@ -52,7 +52,7 @@ public class WebSocketConnectionTests
             .Setup(x => x.StartOperationAsync(operationRequest, CancellationToken.None))
             .ReturnsAsync(operationMock.Object);
         operationMock.Setup(x => x.ReadAsync()).Returns(Producer());
-        ValueTask<ISession> SessionFactory(CancellationToken ct) => new(managerMock.Object);
+        ValueTask<ISession> SessionFactory(CancellationToken _) => new(managerMock.Object);
         var connection = new WebSocketConnection(SessionFactory);
         var results = new List<Response<JsonDocument>>();
 
@@ -87,7 +87,7 @@ public class WebSocketConnectionTests
             .Setup(x => x.StartOperationAsync(operationRequest, CancellationToken.None))
             .ReturnsAsync(operationMock.Object);
         operationMock.Setup(x => x.ReadAsync()).Returns(Producer());
-        ValueTask<ISession> SessionFactory(CancellationToken cancellationToken)
+        ValueTask<ISession> SessionFactory(CancellationToken _)
             => new(managerMock.Object);
         var connection = new WebSocketConnection(SessionFactory);
         var results = new List<Response<JsonDocument>>();
@@ -120,7 +120,7 @@ public class WebSocketConnectionTests
             .Setup(x => x.StartOperationAsync(operationRequest, CancellationToken.None))
             .ReturnsAsync(operationMock.Object);
         operationMock.Setup(x => x.ReadAsync()).Returns(Producer());
-        ValueTask<ISession> SessionFactory(CancellationToken cancellationToken)
+        ValueTask<ISession> SessionFactory(CancellationToken _)
             => new(managerMock.Object);
         var connection = new WebSocketConnection(SessionFactory);
         var results = new List<Response<JsonDocument>>();
@@ -154,7 +154,7 @@ public class WebSocketConnectionTests
             .Setup(x => x.StartOperationAsync(operationRequest, CancellationToken.None))
             .ReturnsAsync(operationMock.Object);
         operationMock.Setup(x => x.ReadAsync()).Returns(Producer());
-        ValueTask<ISession> SessionFactory(CancellationToken cancellationToken)
+        ValueTask<ISession> SessionFactory(CancellationToken _)
             => new(managerMock.Object);
         var connection = new WebSocketConnection(SessionFactory);
         var results = new List<Response<JsonDocument>>();
@@ -188,7 +188,7 @@ public class WebSocketConnectionTests
             .Setup(x => x.StartOperationAsync(operationRequest, CancellationToken.None))
             .ReturnsAsync(operationMock.Object);
         operationMock.Setup(x => x.ReadAsync()).Returns(Producer());
-        ValueTask<ISession> SessionFactory(CancellationToken cancellationToken)
+        ValueTask<ISession> SessionFactory(CancellationToken _)
             => new(managerMock.Object);
         var connection = new WebSocketConnection(SessionFactory);
         var results = new List<Response<JsonDocument>>();

@@ -453,7 +453,7 @@ public class CodeFirstTests
                 .Resolve(() => "foo");
             descriptor.Field("bar")
                 .Type<NonNullType<BarType>>()
-                .Resolve(c => "bar");
+                .Resolve(_ => "bar");
             descriptor.Field("fooOrBar")
                 .Type<NonNullType<ListType<NonNullType<FooBarUnionType>>>>()
                 .Resolve(() => new object[] { "foo", "bar" });
@@ -478,7 +478,7 @@ public class CodeFirstTests
                 .Type<NonNullType<FooType>>()
                 .Resolve(() => "bar");
             descriptor.Field("nameFoo").Resolve(() => "foo");
-            descriptor.IsOfType((c, obj) => obj.Equals("foo"));
+            descriptor.IsOfType((_, obj) => obj.Equals("foo"));
         }
     }
 
@@ -491,7 +491,7 @@ public class CodeFirstTests
                 .Type<NonNullType<FooType>>()
                 .Resolve(() => "foo");
             descriptor.Field("nameBar").Resolve(() => "bar");
-            descriptor.IsOfType((c, obj) => obj.Equals("bar"));
+            descriptor.IsOfType((_, obj) => obj.Equals("bar"));
         }
     }
 
@@ -504,7 +504,7 @@ public class CodeFirstTests
             descriptor.Field("kind")
                 .Type<NonNullType<DrinkKindType>>()
                 .Resolve(() => DrinkKind.BlackTea);
-            descriptor.IsOfType((c, obj) => obj.Equals("tea"));
+            descriptor.IsOfType((_, obj) => obj.Equals("tea"));
         }
     }
 

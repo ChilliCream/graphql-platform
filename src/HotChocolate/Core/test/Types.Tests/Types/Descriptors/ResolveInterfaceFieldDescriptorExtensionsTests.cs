@@ -43,7 +43,7 @@ public class ResolveInterfaceFieldDescriptorExtensionsTests
     {
         // arrange
         FieldResolverDelegate resolver = null!;
-        var resolverFunc = new Func<IResolverContext, object>(c => "foo");
+        var resolverFunc = new Func<IResolverContext, object>(_ => "foo");
         var descriptor = new Mock<IInterfaceFieldDescriptor>();
         descriptor.Setup(t => t.Resolve(It.IsAny<FieldResolverDelegate>()))
             .Returns(

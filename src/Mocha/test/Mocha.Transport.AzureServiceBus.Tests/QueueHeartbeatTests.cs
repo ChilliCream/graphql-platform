@@ -69,7 +69,7 @@ public class QueueHeartbeatTests
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var blockedPeek = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        async Task PeekAsync(CancellationToken cancellationToken)
+        async Task PeekAsync(CancellationToken _)
         {
             started.TrySetResult();
 
@@ -106,7 +106,7 @@ public class QueueHeartbeatTests
         var maxConcurrentInvocations = 0;
         var secondInvocation = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        async Task PeekAsync(CancellationToken cancellationToken)
+        async Task PeekAsync(CancellationToken _)
         {
             var currentInvocations = Interlocked.Increment(ref concurrentInvocations);
             UpdateMaximum(ref maxConcurrentInvocations, currentInvocations);
@@ -152,7 +152,7 @@ public class QueueHeartbeatTests
         var successfulInvocationCount = 0;
         var successfulInvocation = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        Task PeekAsync(CancellationToken cancellationToken)
+        Task PeekAsync(CancellationToken _)
         {
             if (Interlocked.Increment(ref invocationCount) == 1)
             {
@@ -189,7 +189,7 @@ public class QueueHeartbeatTests
         var completed = 0;
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        async Task PeekAsync(CancellationToken cancellationToken)
+        async Task PeekAsync(CancellationToken _)
         {
             started.TrySetResult();
             await Task.Delay(250);
@@ -219,7 +219,7 @@ public class QueueHeartbeatTests
         var invocationCount = 0;
         var firstInvocation = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        Task PeekAsync(CancellationToken cancellationToken)
+        Task PeekAsync(CancellationToken _)
         {
             Interlocked.Increment(ref invocationCount);
             firstInvocation.TrySetResult();
