@@ -516,6 +516,7 @@ public sealed partial class OperationPlanner
         var enclosingScopeStates = new Dictionary<IncrementalPlanDescriptor, ScopeState>();
         var lifted = new List<LiftedDeferRequirement>();
         var promotedIncrementalPlanStepIds = new HashSet<int>();
+        var structuralRoutes = new Dictionary<(int StepId, string Key), (ScopeState Scope, int ParentStepId)>();
 
         ScopeState ScopeStateFor(ParentPlanContext scope)
         {
@@ -660,6 +661,11 @@ public sealed partial class OperationPlanner
                         out var isPartiallyResolvable))
                     {
                         lifted.Add(new LiftedDeferRequirement(requirement, downstreamStepId, parentStepId));
+                        if (HasNestedDeferRead(requirement))
+                        {
+                            structuralRoutes[(downstreamStepId, requirement.Key)] = (scopeState, parentStepId);
+                        }
+
                         resolved = true;
                         break;
                     }
@@ -822,6 +828,24 @@ public sealed partial class OperationPlanner
             droppedStepIds.Add(producer.Id);
         }
 
+        // Lookup bootstrap routing may have imported a nested read without recognizing its
+        // local refetch as a producer. Drop that fetch only after the enclosing route is proven.
+        if (structuralRoutes.Count > 0)
+        {
+            var redundant = new List<int>();
+            foreach (var step in incrementalPlanSteps.OfType<OperationPlanStep>())
+            {
+                if (!droppedStepIds.Contains(step.Id)
+                    && IsPureStructuralDeferProducer(
+                        step, incrementalPlanSteps, descriptor, droppedStepIds, structuralRoutes))
+                {
+                    redundant.Add(step.Id);
+                }
+            }
+
+            droppedStepIds.UnionWith(redundant);
+        }
+
         var rewrittenIncrementalPlan = RewriteIncrementalPlanAfterDeferRequirementRouting(
             incrementalPlanSteps,
             lifted,
@@ -854,6 +878,140 @@ public sealed partial class OperationPlanner
         }
 
         return rewrittenIncrementalPlan;
+    }
+
+    private static bool HasNestedDeferRead(OperationRequirement requirement)
+        => ValueSelectionToSelectionSetRewriter.Rewrite([requirement.Map]).Selections
+            .Any(selection => selection is FieldNode { SelectionSet: not null } or InlineFragmentNode);
+
+    private bool TryGetCoveredDeferRead(
+        OperationPlanStep step,
+        OperationRequirement requirement,
+        out SelectionSetNode read)
+    {
+        read = null!;
+        if (!requirement.ContextRoots.IsDefaultOrEmpty
+            || !step.Target.IsParentOfOrSame(requirement.Path)
+            || !TryLocateDeferRequirementTarget(step, requirement.Path, out _, out var type))
+        {
+            return false;
+        }
+
+        read = new ValueSelectionToSelectionSetRewriter(_schema).Rewrite(requirement.Map, type);
+        if (requirement.InternalAlias is { } alias)
+        {
+            if (read.Selections is not [FieldNode field])
+            {
+                return false;
+            }
+
+            read = new SelectionSetNode([field.WithAlias(new NameNode(alias))]);
+        }
+
+        return read.Selections.Count > 0 && ContainsSelectionsAtPath(
+            GetStepEntitySelectionSet(step), requirement.Path, step.Target.Length, read);
+    }
+
+    private bool IsPureStructuralDeferProducer(
+        OperationPlanStep step,
+        ImmutableList<PlanStep> steps,
+        IncrementalPlanDescriptor descriptor,
+        HashSet<int> droppedStepIds,
+        Dictionary<(int StepId, string Key), (ScopeState Scope, int ParentStepId)> structuralRoutes)
+    {
+        if (!step.Target.IsRoot
+            || step.SchemaName is null
+            || step.Dependents.IsEmpty
+            || step.Definition.Operation != OperationType.Query
+            || step.Lookup is not null
+            || step.Conditions.Length != 0
+            || step.ConditionAlternatives.Length != 0
+            || !step.Requirements.IsEmpty
+            || !step.ParentDependencies.IsEmpty
+            || !TryLocateDeferRequirementTarget(step, descriptor.Path, out var output, out _)
+            || !TryLocateIncrementalPlanAnchor(descriptor.Operation, descriptor.Path, out var client, out _))
+        {
+            return false;
+        }
+
+        // Every selection above the anchor must be a wrapper for the same response path.
+        var wrapper = step.Definition.SelectionSet;
+        for (var i = 0; i < descriptor.Path.Length; i++)
+        {
+            var segment = descriptor.Path[i];
+            if (segment.Kind != SelectionPathSegmentKind.Field
+                || wrapper.Selections is not [FieldNode { SelectionSet: { } child, Directives.Count: 0 } field]
+                || (field.Alias?.Value ?? field.Name.Value) != segment.Name)
+            {
+                return false;
+            }
+
+            wrapper = child;
+        }
+
+        if (client.Selections.Any(selection => selection is not FieldNode)
+            || output.Selections.OfType<FieldNode>().Any(field => client.Selections.OfType<FieldNode>().Any(
+                visible => (field.Alias?.Value ?? field.Name.Value) == (visible.Alias?.Value ?? visible.Name.Value))))
+        {
+            return false;
+        }
+
+        var reads = new List<SelectionSetNode>();
+        foreach (var dependentId in step.Dependents)
+        {
+            if (steps.ById(dependentId) is not OperationPlanStep dependent
+                || steps.OfType<OperationPlanStep>().Any(other => other.Id != step.Id
+                    && (other.Dependents.Contains(step.Id)
+                        || (!droppedStepIds.Contains(other.Id) && other.Dependents.Contains(dependentId)))))
+            {
+                return false;
+            }
+
+            var contributes = false;
+            foreach (var requirement in dependent.Requirements.Values)
+            {
+                if (IsDependencyFreeDeferRequirement(requirement))
+                {
+                    continue;
+                }
+
+                if (!requirement.Path.Equals(descriptor.Path) || !requirement.ContextRoots.IsDefaultOrEmpty)
+                {
+                    return false;
+                }
+
+                if (TryGetCoveredDeferRead(step, requirement, out var read))
+                {
+                    if (!structuralRoutes.TryGetValue((dependentId, requirement.Key), out var route)
+                        || route.Scope.Steps.ById(route.ParentStepId) is not OperationPlanStep parent
+                        || parent.SchemaName != step.SchemaName
+                        || parent.Lookup is not null
+                        || !parent.Target.Equals(step.Target)
+                        || !parent.Source.Equals(step.Source)
+                        || parent.Conditions.Length != 0
+                        || parent.ConditionAlternatives.Length != 0
+                        || !ContainsAllSelections(step.Definition.SelectionSet, parent.Definition.SelectionSet))
+                    {
+                        return false;
+                    }
+
+                    contributes = true;
+                    reads.Add(read);
+                }
+                else if (HasNestedDeferRead(requirement))
+                {
+                    return false;
+                }
+            }
+
+            if (!contributes)
+            {
+                return false;
+            }
+        }
+
+        return output.Selections.All(selection =>
+            reads.Any(read => ContainsAllSelections(new SelectionSetNode([selection]), read)));
     }
 
     private static bool IsDependencyFreeDeferRequirement(OperationRequirement requirement)
