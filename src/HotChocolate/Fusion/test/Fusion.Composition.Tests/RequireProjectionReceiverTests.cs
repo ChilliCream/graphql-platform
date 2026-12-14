@@ -341,6 +341,34 @@ public sealed class RequireProjectionReceiverTests
     [InlineData("addresses[{ c: contacts(limit: 1) ?? contacts(limit: 2) }]->size()", "Int", "contacts", "contacts")]
     [InlineData("{ count: addresses[details]->size(), zip: addresses[details]->first() }", "SummaryInput", "details", "details")]
     [InlineData("address ?? address", "Int", "address", "address")]
+    [InlineData("addresses[alternate.{ c: { d: contacts } } | { c: alternate.{ d: contacts } }]->size()", "Int", "contacts")]
+    [InlineData("addresses[{ c: alternate.{ d: contacts } } | alternate.{ c: { d: contacts } }]->size()", "Int", "contacts")]
+    [InlineData("addresses[alternate.{ c: { d: contacts } } ?? { c: alternate.{ d: contacts } }]->size()", "Int", "contacts")]
+    [InlineData("addresses[{ c: alternate.{ d: contacts } } ?? alternate.{ c: { d: contacts } }]->size()", "Int", "contacts")]
+    [InlineData("addresses[{ c: alternate.{ d: contacts } } | { c: { d: alternate.contacts } }]->size()", "Int", "contacts")]
+    [InlineData("addresses[{ c: { d: alternate.contacts } } | { c: alternate.{ d: contacts } }]->size()", "Int", "contacts")]
+    [InlineData("addresses[{ c: alternate.{ d: contacts } } ?? { c: { d: alternate.contacts } }]->size()", "Int", "contacts")]
+    [InlineData("addresses[{ c: { d: alternate.contacts } } ?? { c: alternate.{ d: contacts } }]->size()", "Int", "contacts")]
+    [InlineData("addresses[{ c: { d: alternate.contacts } } | alternate.{ c: { d: contacts } }]->size()", "Int", "contacts")]
+    [InlineData("addresses[{ c: alternate.{ d: contacts } } | { c: { d: alternate.contacts } } | { c: alternate.{ d: contacts } }]->size()", "Int", "contacts")]
+    [InlineData("addresses[{ c: alternate.{ d: contacts(limit: 2) } } | { c: { d: alternate.contacts(limit: 2) } }]->size()", "Int", "contacts")]
+    [InlineData("addresses[alternate.{ c: { d: contacts } } | alternate.{ c: { d: contacts } }]->size()", "Int", "contacts")]
+    [InlineData("addresses[{ c: alternate.{ d: contacts } } | { c: alternate.{ d: contacts } }]->size()", "Int", "contacts")]
+    [InlineData("addresses[{ c: { d: alternate.contacts } } | { c: { d: alternate.contacts } }]->size()", "Int", "contacts")]
+    [InlineData("addresses[{ c: alternate.{ d: contacts } } | { c: { d: contacts } }]->size()", "Int", "contacts", "contacts")]
+    [InlineData("addresses[alternate.{ c: { d: contacts } } | { c: alternate.alternate.{ d: contacts } }]->size()", "Int", "contacts", "contacts")]
+    [InlineData("addresses[{ c: alternate.{ d: contacts } } | { c: { d: alternate.alternate.contacts } }]->size()", "Int", "contacts", "contacts")]
+    [InlineData("addresses[alternate.{ c: { d: contacts } } | { c: alternate.{ e: contacts } }]->size()", "Int", "contacts", "contacts")]
+    [InlineData("addresses[{ c: alternate.{ d: contacts } } | { c: { e: alternate.contacts } }]->size()", "Int", "contacts", "contacts")]
+    [InlineData("addresses[{ c: alternate.{ d: contacts } } | { e: { d: alternate.contacts } }]->size()", "Int", "contacts", "contacts")]
+    [InlineData("addresses[alternate.{ c: { d: contacts(limit: 1) } } | { c: alternate.{ d: contacts(limit: 2) } }]->size()", "Int", "contacts", "contacts")]
+    [InlineData("addresses[{ c: alternate.{ d: contacts(limit: 1) } } | { c: { d: alternate.contacts(limit: 2) } }]->size()", "Int", "contacts", "contacts")]
+    [InlineData("addresses[alternate.{ c: { contacts } } ?? { c: { contacts: alternate.contacts } }]->size()", "Int", "contacts")]
+    [InlineData("addresses[alternate.{ c: { d: contacts ?? contacts } } | { c: { d: alternate.contacts } }]->size()", "Int", "contacts")]
+    [InlineData("addresses[{ c: alternate.{ d: contacts }, sibling: details } | { c: { d: alternate.contacts } }]->size()", "Int", "contacts", "details")]
+    [InlineData("addresses[{ sibling: details, c: alternate.{ d: contacts } } | { c: { d: alternate.contacts } }]->size()", "Int", "details", "contacts")]
+    [InlineData("addresses[alternate.{ c: { d: details } } | { c: { d: alternate.details } }]->size()", "Int", "details")]
+    [InlineData("addresses[{ c: { d: alternate.details } } | alternate.{ c: { d: details } }]->size()", "Int", "alternate.details")]
     public void Compose_Should_ReportMissingSubselectionsInOrder_When_ProjectionHasBareReads(
         string map,
         string argumentType,
@@ -359,6 +387,27 @@ public sealed class RequireProjectionReceiverTests
         var entry = Assert.Single(log);
         Assert.Equal(LogEntryCodes.RequireInvalidFields, entry.Code);
         Assert.Equal(expectedErrors, (ImmutableArray<string>)entry.Extensions["errors"]!);
+    }
+
+    [Theory]
+    [InlineData("addresses[alternate.{ c: { d: contacts[zip] } } | { c: alternate.{ d: contacts[zip] } }]->size()")]
+    [InlineData("addresses[{ c: alternate.{ d: contacts[zip] } } | { c: { d: alternate.contacts[zip] } }]->size()")]
+    public void Compose_Should_PreserveSelectedDependencies_When_ProjectedReadIsSplitAcrossPaths(string map)
+    {
+        // arrange
+        var sources = CreateSources(map, "Int");
+
+        // act
+        var (result, log) = ComposeSourceSchemas(sources);
+
+        // assert
+        Assert.Empty(log);
+        var user = (MutableObjectTypeDefinition)result.Value.Types["User"];
+        var requires = Assert.Single(user.Fields["summary"].Directives["fusion__requires"]);
+        var dependencies = Assert.IsType<StringValueNode>(requires.Arguments["requirements"]).Value;
+        Utf8GraphQLParser.Parse($"{{ {dependencies} }}").ToString(indented: false).MatchInlineSnapshot("""
+            { addresses { alternate { contacts { zip } } } }
+            """);
     }
 
     [Theory]

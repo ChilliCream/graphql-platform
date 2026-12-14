@@ -1338,34 +1338,40 @@ public sealed class FieldSelectionMapValidatorContext
 
     private Dictionary<IFieldSelectionMapSyntaxNode, List<(
         IFieldSelectionMapSyntaxNode Arm,
-        ImmutableStack<IFieldSelectionMapSyntaxNode> Slot,
-        ITypeDefinition Scope,
-        PathNode Read)>>? _missingSubselections;
+        ListValueSelectionNode Projection,
+        ITypeDefinition? Scope,
+        LambdaBinding? Lambda,
+        ImmutableStack<string> Slot,
+        ImmutableStack<PathNode> Source)>>? _missingSubselections;
 
     // Returns whether the invalid read belongs to a projected element.
     internal bool ReportMissingSubselections(
         string fieldName,
         PathNode read,
         IEnumerable<IFieldSelectionMapSyntaxNode> ancestors,
-        IFieldSelectionMapSyntaxNode? shorthand = null)
+        ObjectFieldSelectionNode? shorthand = null)
     {
-        var child = shorthand ?? read;
-        ImmutableStack<IFieldSelectionMapSyntaxNode> slot = [];
+        var child = (IFieldSelectionMapSyntaxNode?)shorthand ?? read;
+        var slot = ImmutableStack<string>.Empty;
         if (shorthand is not null)
         {
-            slot = slot.Push(shorthand);
+            slot = slot.Push(shorthand.Name.Value);
         }
 
+        var source = ImmutableStack<PathNode>.Empty.Push(read);
+        var scopeDepth = 0;
         List<(IFieldSelectionMapSyntaxNode Group,
             IFieldSelectionMapSyntaxNode Arm,
-            ImmutableStack<IFieldSelectionMapSyntaxNode> Slot)>? alternatives = null;
+            int ScopeDepth,
+            ImmutableStack<string> Slot,
+            ImmutableStack<PathNode> Source)>? alternatives = null;
 
         foreach (var parent in ancestors)
         {
             switch (parent)
             {
-                case ListValueSelectionNode:
-                    if (alternatives is null || !IsRepeatedProjectedRead(alternatives, read))
+                case ListValueSelectionNode projection:
+                    if (alternatives is null || !IsRepeatedProjectedRead(alternatives, projection))
                     {
                         AddError();
                     }
@@ -1373,10 +1379,14 @@ public sealed class FieldSelectionMapValidatorContext
                     Receiver?.MarkInvalidTerminal(read, ancestors);
                     return true;
                 case ChoiceValueSelectionNode or CoalesceValueSelectionNode:
-                    (alternatives ??= []).Add((parent, child, slot));
+                    (alternatives ??= []).Add((parent, child, scopeDepth, slot, source));
                     break;
-                case ObjectFieldSelectionNode or PathObjectValueSelectionNode:
-                    slot = slot.Push(parent);
+                case ObjectFieldSelectionNode field:
+                    slot = slot.Push(field.Name.Value);
+                    break;
+                case PathObjectValueSelectionNode pathObject:
+                    source = source.Push(pathObject.Path);
+                    scopeDepth++;
                     break;
                 case ObjectValueSelectionNode:
                 case FunctionCallNode call when ReferenceEquals(call.Receiver, child):
@@ -1399,81 +1409,86 @@ public sealed class FieldSelectionMapValidatorContext
     private bool IsRepeatedProjectedRead(
         List<(IFieldSelectionMapSyntaxNode Group,
             IFieldSelectionMapSyntaxNode Arm,
-            ImmutableStack<IFieldSelectionMapSyntaxNode> Slot)> alternatives,
-        PathNode read)
+            int ScopeDepth,
+            ImmutableStack<string> Slot,
+            ImmutableStack<PathNode> Source)> alternatives,
+        ListValueSelectionNode projection)
     {
         _missingSubselections ??= [with(ReferenceEqualityComparer.Instance)];
-        var scope = OutputTypes.Peek().AsTypeDefinition();
         var repeated = false;
 
-        foreach (var (group, arm, slot) in alternatives)
+        foreach (var (group, arm, scopeDepth, slot, source) in alternatives)
         {
+            // Each enclosing path object contributes one output type below the alternative.
+            var scope = OutputTypes.ElementAtOrDefault(scopeDepth)?.AsTypeDefinition();
             if (!_missingSubselections.TryGetValue(group, out var reads))
             {
                 _missingSubselections[group] = reads = [];
             }
 
             repeated |= reads.Any(previous => !ReferenceEquals(previous.Arm, arm)
+                && ReferenceEquals(previous.Projection, projection)
                 && ReferenceEquals(previous.Scope, scope)
-                && SameRead(previous.Read, read)
-                && SameSlot(previous.Slot, slot));
-            reads.Add((arm, slot, scope, read));
+                && ReferenceEquals(previous.Lambda, Lambda)
+                && previous.Slot.SequenceEqual(slot, StringComparer.Ordinal)
+                && SameRead(previous.Source, source));
+            reads.Add((arm, projection, scope, Lambda, slot, source));
         }
 
         return repeated;
     }
 
-    private static bool SameSlot(
-        ImmutableStack<IFieldSelectionMapSyntaxNode> left,
-        ImmutableStack<IFieldSelectionMapSyntaxNode> right)
+    private bool SameRead(ImmutableStack<PathNode> left, ImmutableStack<PathNode> right)
     {
-        while (!left.IsEmpty && !right.IsEmpty)
+        using var x = GetSourceSegments(left).GetEnumerator();
+        using var y = GetSourceSegments(right).GetEnumerator();
+
+        while (x.MoveNext())
         {
-            left = left.Pop(out var x);
-            right = right.Pop(out var y);
-            if ((x, y) switch
-            {
-                (ObjectFieldSelectionNode a, ObjectFieldSelectionNode b) => a.Name.Value != b.Name.Value,
-                (PathObjectValueSelectionNode a, PathObjectValueSelectionNode b) => !SameRead(a.Path, b.Path),
-                _ => true
-            })
+            if (!y.MoveNext())
             {
                 return false;
             }
-        }
 
-        return left.IsEmpty && right.IsEmpty;
-    }
-
-    private static bool SameRead(PathNode left, PathNode right)
-    {
-        if (left.ContextName?.Value != right.ContextName?.Value || left.TypeName?.Value != right.TypeName?.Value)
-        {
-            return false;
-        }
-
-        var x = left.PathSegment;
-        var y = right.PathSegment;
-        while (x is not null && y is not null)
-        {
-            if (x.FieldName.Value != y.FieldName.Value
-                || x.TypeName?.Value != y.TypeName?.Value
-                || x.Arguments.Length != y.Arguments.Length
-                || (x.Arguments.Length > 0 && !FieldSelectionMapValueNodeConverter.Convert(x.Arguments)
-                    .OrderBy(a => a.Name.Value, StringComparer.Ordinal)
+            var (a, leftContext, leftType, leftBinding) = x.Current;
+            var (b, rightContext, rightType, rightBinding) = y.Current;
+            if (leftContext != rightContext
+                || leftType != rightType
+                || !ReferenceEquals(leftBinding, rightBinding)
+                || a.FieldName.Value != b.FieldName.Value
+                || a.TypeName?.Value != b.TypeName?.Value
+                || a.Arguments.Length != b.Arguments.Length
+                || (a.Arguments.Length > 0 && !FieldSelectionMapValueNodeConverter.Convert(a.Arguments)
+                    .OrderBy(argument => argument.Name.Value, StringComparer.Ordinal)
                     .SequenceEqual(
-                        FieldSelectionMapValueNodeConverter.Convert(y.Arguments)
-                            .OrderBy(a => a.Name.Value, StringComparer.Ordinal),
+                        FieldSelectionMapValueNodeConverter.Convert(b.Arguments)
+                            .OrderBy(argument => argument.Name.Value, StringComparer.Ordinal),
                         SyntaxComparer.BySyntax)))
             {
                 return false;
             }
-
-            x = x.PathSegment;
-            y = y.PathSegment;
         }
 
-        return x is null && y is null;
+        return !y.MoveNext();
+    }
+
+    private IEnumerable<(PathSegmentNode Segment, string? Context, string? Type, LambdaBinding? Binding)>
+        GetSourceSegments(ImmutableStack<PathNode> source)
+    {
+        while (!source.IsEmpty)
+        {
+            source = source.Pop(out var path);
+            var segment = path.PathSegment;
+            // The terminal read is either outside a lambda binding or synthesized from shorthand.
+            var binding = source.IsEmpty ? null : GetLambdaBinding(path);
+            yield return (segment, path.ContextName?.Value, path.TypeName?.Value, binding);
+
+            while (segment.PathSegment is { } next)
+            {
+                segment = next;
+                yield return (segment, null, null, null);
+            }
+        }
     }
 
     // Known calls in receiver order. Null denotes an opaque result.
