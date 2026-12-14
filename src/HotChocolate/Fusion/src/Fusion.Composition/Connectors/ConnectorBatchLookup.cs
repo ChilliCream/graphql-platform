@@ -1,3 +1,4 @@
+using System.Buffers.Text;
 using HotChocolate.Fusion.Extensions;
 using HotChocolate.Fusion.Language;
 using HotChocolate.Fusion.Logging;
@@ -8,6 +9,7 @@ using HotChocolate.Types.Mutable;
 using static HotChocolate.Fusion.WellKnownDirectiveNames;
 using ArgumentNames = HotChocolate.Fusion.WellKnownArgumentNames;
 using IntValueNode = HotChocolate.Language.IntValueNode;
+using NullValueNode = HotChocolate.Language.NullValueNode;
 using StringValueNode = HotChocolate.Language.StringValueNode;
 
 namespace HotChocolate.Fusion.Connectors;
@@ -44,7 +46,7 @@ internal static class ConnectorBatchLookup
     }
 
     /// <summary>
-    /// Reports every <c>@batch</c> field of a connector schema whose shape cannot be rewritten.
+    /// Validates the authored <c>@batch</c> fields of a connector schema before rewriting them.
     /// </summary>
     /// <param name="schema">
     /// The authored connector schema.
@@ -52,21 +54,30 @@ internal static class ConnectorBatchLookup
     /// <param name="log">
     /// The composition log that receives the errors.
     /// </param>
+    /// <param name="maxSizes">
+    /// The validated size limit for each valid <c>@batch</c> field, or <c>null</c> for no limit.
+    /// </param>
     /// <returns>
     /// The <c>@batch</c> fields that are invalid.
     /// </returns>
     public static HashSet<MutableOutputFieldDefinition> Validate(
         MutableSchemaDefinition schema,
-        ICompositionLog log)
+        ICompositionLog log,
+        out Dictionary<MutableOutputFieldDefinition, int?> maxSizes)
     {
         var invalidFields = new HashSet<MutableOutputFieldDefinition>();
+        maxSizes = [];
 
         foreach (var (type, field) in GetBatchFields(schema))
         {
-            if (GetShapeError(type, field, schema) is { } entry)
+            if (GetShapeError(type, field, schema, out var maxSize) is { } entry)
             {
                 log.Write(entry);
                 invalidFields.Add(field);
+            }
+            else
+            {
+                maxSizes.Add(field, maxSize);
             }
         }
 
@@ -86,17 +97,20 @@ internal static class ConnectorBatchLookup
     /// <param name="fieldName">
     /// The name of the <c>@batch</c> field.
     /// </param>
+    /// <param name="maxSize">
+    /// The validated size limit, or <c>null</c> for no limit.
+    /// </param>
     /// <returns>
     /// The batch facts of the rewritten lookup.
     /// </returns>
     public static ConnectorBatchMetadata Rewrite(
         MutableSchemaDefinition schema,
         string typeName,
-        string fieldName)
+        string fieldName,
+        int? maxSize)
     {
         var type = (MutableComplexTypeDefinition)schema.Types[typeName];
         var field = type.Fields[fieldName];
-        var batchDirective = field.Directives[Batch].First();
         var argument = field.Arguments.AsEnumerable().Single(a => a.Type.NullableType() is ListType);
         var keyType = ((ListType)argument.Type.NullableType()).ElementType.NullableType();
         var resultType = ((ListType)field.Type.NullableType()).ElementType.NullableType();
@@ -107,11 +121,6 @@ internal static class ConnectorBatchLookup
             && value is StringValueNode { Value: { Length: > 0 } isMap }
                 ? isMap
                 : argument.Name;
-        var maxSize =
-            batchDirective.Arguments.TryGetValue(ArgumentNames.MaxSize, out var maxSizeValue)
-            && maxSizeValue is IntValueNode maxSizeNode
-                ? maxSizeNode.ToInt32()
-                : (int?)null;
 
         var lookup = new MutableOutputFieldDefinition(
             ConnectorSchemaSplitter.LookupFieldPrefix + field.Name,
@@ -200,8 +209,11 @@ internal static class ConnectorBatchLookup
     private static LogEntry? GetShapeError(
         MutableComplexTypeDefinition type,
         MutableOutputFieldDefinition field,
-        MutableSchemaDefinition schema)
+        MutableSchemaDefinition schema,
+        out int? maxSize)
     {
+        maxSize = null;
+
         if (!field.Directives.ContainsName(Lookup))
         {
             return LogEntryHelper.BatchLookupMissing(field, type, schema);
@@ -217,13 +229,30 @@ internal static class ConnectorBatchLookup
             return LogEntryHelper.BatchResultNotList(field, type, schema);
         }
 
-        if (field.Directives[Batch].First().Arguments.TryGetValue(ArgumentNames.MaxSize, out var value)
-            && value is IntValueNode maxSize
-            && maxSize.ToInt32() <= 0)
+        if (!field.Directives[Batch].First().Arguments.TryGetValue(ArgumentNames.MaxSize, out var value)
+            || value is NullValueNode)
         {
-            return LogEntryHelper.BatchMaxSizeInvalid(field, type, schema);
+            return null;
         }
 
+        if (value is not IntValueNode number)
+        {
+            return LogEntryHelper.BatchMaxSizeInvalid(field, type, schema, isNonPositive: false);
+        }
+
+        var literal = number.AsSpan();
+
+        if (!Utf8Parser.TryParse(literal, out int size, out var consumed) || consumed != literal.Length)
+        {
+            return LogEntryHelper.BatchMaxSizeInvalid(field, type, schema, isNonPositive: false);
+        }
+
+        if (size <= 0)
+        {
+            return LogEntryHelper.BatchMaxSizeInvalid(field, type, schema, isNonPositive: true);
+        }
+
+        maxSize = size;
         return null;
     }
 
