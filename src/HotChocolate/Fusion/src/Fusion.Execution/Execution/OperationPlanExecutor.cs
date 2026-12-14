@@ -597,55 +597,50 @@ internal static partial class OperationPlanExecutor
         IncrementalPlan incrementalPlan,
         OperationPlanContext childContext)
     {
-        var collected = CollectParentScopeRequirements(incrementalPlan);
-        if (collected.Count == 0)
+        var (anchor, groups) = CollectParentScopeRequirements(incrementalPlan);
+        if (anchor is null)
         {
             return;
         }
 
-        var anchor = collected[0].Path;
-        for (var i = 1; i < collected.Count; i++)
+        if (groups.Count == 1)
         {
-            if (!collected[i].Path.Equals(anchor))
-            {
-                throw new InvalidOperationException(
-                    "Deferred incremental plan has parent-sourced requirements at different anchor paths; "
-                    + "one-time materialization assumes a single anchor.");
-            }
+            var (requirements, keys) = groups[0];
+            childContext.SetRequirements(
+                parentResultStore.CreateVariableValueSets(anchor, requestVariables: [], requirements.AsSpan()),
+                keys);
+            return;
         }
 
-        var requirementSpan = new OperationRequirement[collected.Count];
-        var keys = new HashSet<string>(collected.Count, StringComparer.Ordinal);
-        for (var i = 0; i < collected.Count; i++)
+        var snapshots = new (ImmutableArray<VariableValues> Values, HashSet<string> Keys)[groups.Count];
+        for (var i = 0; i < groups.Count; i++)
         {
-            requirementSpan[i] = collected[i];
-            keys.Add(collected[i].Key);
+            var (requirements, keys) = groups[i];
+            snapshots[i] = (
+                parentResultStore.CreateVariableValueSets(anchor, requestVariables: [], requirements.AsSpan()),
+                keys);
         }
 
-        var parentValues = parentResultStore.CreateVariableValueSets(
-            anchor,
-            requestVariables: [],
-            requirementSpan);
-
-        childContext.SetRequirements(parentValues, keys);
+        childContext.SetRequirements(snapshots);
     }
 #endif
 
-    private static List<OperationRequirement> CollectParentScopeRequirements(IncrementalPlan incrementalPlan)
+    private static (SelectionPath? Anchor, List<(ImmutableArray<OperationRequirement> Requirements, HashSet<string> Keys)> Groups)
+        CollectParentScopeRequirements(IncrementalPlan incrementalPlan)
     {
-        var collected = new List<OperationRequirement>();
-        var seen = new HashSet<string>(StringComparer.Ordinal);
+        SelectionPath? anchor = null;
+        var groups = new List<(ImmutableArray<OperationRequirement>, HashSet<string>)>();
 
         foreach (var node in incrementalPlan.AllNodes)
         {
             switch (node)
             {
                 case OperationExecutionNode op when !op.ParentDependencies.IsEmpty:
-                    AppendRequirements(op.Requirements, collected, seen);
+                    AppendRequirements(op.GetRequirementsArray());
                     break;
 
                 case ApolloOperationExecutionNode apolloOp when !apolloOp.ParentDependencies.IsEmpty:
-                    AppendRequirements(apolloOp.Requirements, collected, seen);
+                    AppendRequirements(apolloOp.GetRequirementsArray());
                     break;
 
                 case OperationBatchExecutionNode batch:
@@ -653,7 +648,7 @@ internal static partial class OperationPlanExecutor
                     {
                         if (!definition.ParentDependencies.IsEmpty)
                         {
-                            AppendRequirements(definition.Requirements, collected, seen);
+                            AppendRequirements(definition.GetRequirementsArray());
                         }
                     }
                     break;
@@ -663,27 +658,48 @@ internal static partial class OperationPlanExecutor
                     {
                         if (!definition.ParentDependencies.IsEmpty)
                         {
-                            AppendRequirements(definition.Requirements, collected, seen);
+                            AppendRequirements(definition.GetRequirementsArray());
                         }
                     }
                     break;
             }
         }
 
-        return collected;
-    }
+        return (anchor, groups);
 
-    private static void AppendRequirements(
-        ReadOnlySpan<OperationRequirement> requirements,
-        List<OperationRequirement> collected,
-        HashSet<string> seen)
-    {
-        foreach (var requirement in requirements)
+        void AppendRequirements(ImmutableArray<OperationRequirement> requirements)
         {
-            if (seen.Add(requirement.Key))
+            if (requirements.IsDefaultOrEmpty)
             {
-                collected.Add(requirement);
+                return;
             }
+
+            foreach (var requirement in requirements)
+            {
+                anchor ??= requirement.Path;
+                if (!anchor.Equals(requirement.Path))
+                {
+                    throw new InvalidOperationException(
+                        "Deferred incremental plan has parent-sourced requirements at different anchor paths; "
+                        + "one-time materialization assumes a single anchor.");
+                }
+            }
+
+            var keys = new HashSet<string>(requirements.Length, StringComparer.Ordinal);
+            foreach (var requirement in requirements)
+            {
+                keys.Add(requirement.Key);
+            }
+
+            foreach (var (_, existing) in groups)
+            {
+                if (existing.SetEquals(keys))
+                {
+                    return;
+                }
+            }
+
+            groups.Add((requirements, keys));
         }
     }
 
