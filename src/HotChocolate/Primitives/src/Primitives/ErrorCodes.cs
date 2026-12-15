@@ -144,7 +144,7 @@ public static class ErrorCodes
         public const string OneOfMoreThanOneFieldSet = "HC0055";
 
         /// <summary>
-        /// <c>null</c> was set to the field <c>{0}</c>of the OneOf Input Object <c>{1}</c>. OneOf Input Objects
+        /// <c>null</c> was set to the field <c>{0}</c> of the OneOf Input Object <c>{1}</c>. OneOf Input Objects
         /// are a special variant of Input Objects where the type system asserts that exactly
         /// one of the fields must be set and non-null.
         /// </summary>

@@ -247,12 +247,12 @@ public interface IReadOnlySchemaOptions
     int OperationDocumentCacheSize { get; }
 
     /// <summary>
-    /// Applies the @sharable directive to the PageInfo type.
+    /// Applies the @shareable directive to the PageInfo type.
     /// </summary>
     bool ApplyShareableToPageInfo { get; }
 
     /// <summary>
-    /// Applies the @sharable directive to all connection and edge types.
+    /// Applies the @shareable directive to all connection and edge types.
     /// </summary>
     bool ApplyShareableToConnections { get; }
 
@@ -262,12 +262,12 @@ public interface IReadOnlySchemaOptions
     bool ApplyShareableToCollectionSegments { get; }
 
     /// <summary>
-    /// Applies the @sharable directive to the CollectionSegmentInfo type.
+    /// Applies the @shareable directive to the CollectionSegmentInfo type.
     /// </summary>
     bool ApplyShareableToCollectionSegmentInfo { get; }
 
     /// <summary>
-    /// Applies the @sharable directive to the <c>node(id)</c> and <c>nodes(id)</c>
+    /// Applies the @shareable directive to the <c>node(id)</c> and <c>nodes(ids)</c>
     /// field when Global Object Identification is turned on.
     /// </summary>
     bool ApplyShareableToNodeFields { get; }

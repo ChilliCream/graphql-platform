@@ -114,7 +114,7 @@ internal enum GraphQLWebSocketMessageType
     /// server to the client, this message is a response for <see cref="Start"/> message.
     /// </para>
     /// <para>
-    /// For each GraphQL operation send with <see cref="Start"/>, the server will respond
+    /// For each GraphQL operation sent with <see cref="Start"/>, the server will respond
     /// with at least one <see cref="Data"/> message.
     /// </para>
     /// <example>
