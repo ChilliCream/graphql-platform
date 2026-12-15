@@ -172,14 +172,16 @@ public class ReplicatedMutationGroupTests : FusionTestBase
         // arrange
         var document = ComposeGroupSchema(GroupSourceSchema);
         var mutation = document.Definitions.OfType<ObjectTypeDefinitionNode>().Single(t => t.Name.Value == "Mutation");
-        var userMutation = document.Definitions.OfType<ObjectTypeDefinitionNode>().Single(t => t.Name.Value == "UserMutation");
+        var userMutation = document.Definitions.OfType<ObjectTypeDefinitionNode>()
+            .Single(t => t.Name.Value == "UserMutation");
         var moved = userMutation.Fields.SelectMany(t => t.Directives).Where(IsMoved).ToArray();
         var rootField = mutation.Fields.Single();
         var newMutation = mutation.WithFields([rootField.WithDirectives([.. rootField.Directives, .. moved])]);
         var newUserMutation = userMutation.WithFields(
             [.. userMutation.Fields.Select(t => t.WithDirectives([.. t.Directives.Where(d => !IsMoved(d))]))]);
         var schema = FusionSchemaDefinition.Create(document.WithDefinitions(
-            [.. document.Definitions.Select(d => d == mutation ? newMutation : d == userMutation ? newUserMutation : d)]));
+            [.. document.Definitions.Select(
+                d => d == mutation ? newMutation : d == userMutation ? newUserMutation : d)]));
 
         // act
         var exception = Assert.Throws<InvalidOperationException>(() => PlanOperation(schema, MixedOperation));
@@ -274,11 +276,13 @@ public class ReplicatedMutationGroupTests : FusionTestBase
     {
         // arrange
         var document = ComposeGroupSchema(GroupSourceSchema);
-        var sources = document.Definitions.OfType<EnumTypeDefinitionNode>().Single(t => t.Name.Value == "fusion__Schema");
+        var sources = document.Definitions.OfType<EnumTypeDefinitionNode>()
+            .Single(t => t.Name.Value == "fusion__Schema");
         var owner = sources.Values.Single(t => t.Name.Value == "CRM_USER_MUTATION_CREATE_0");
         var metadata = owner.Directives.Single();
         var replacement = owner.WithDirectives([metadata.WithArguments(
-            [.. metadata.Arguments.Select(a => a.Name.Value == argument ? a.WithValue(new StringValueNode(value)) : a)])]);
+            [.. metadata.Arguments.Select(
+                a => a.Name.Value == argument ? a.WithValue(new StringValueNode(value)) : a)])]);
         var newSources = sources.WithValues([.. sources.Values.Select(v => v == owner ? replacement : v)]);
         var schema = FusionSchemaDefinition.Create(document.WithDefinitions(
             [.. document.Definitions.Select(d => d == sources ? newSources : d)]));
