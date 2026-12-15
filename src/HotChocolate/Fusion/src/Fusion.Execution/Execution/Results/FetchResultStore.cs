@@ -547,7 +547,7 @@ internal sealed partial class FetchResultStore : IDisposable
     /// Adds partial root data to the result document.
     /// </summary>
     /// <param name="document">
-    /// The document that contains partial results that need to be merged into the `Data` segment of the result.
+    /// The document that contains partial results that need to be merged into the <c>Data</c> segment of the result.
     /// </param>
     /// <param name="resultSelectionSet">
     /// The root selection set the document provides data for.
