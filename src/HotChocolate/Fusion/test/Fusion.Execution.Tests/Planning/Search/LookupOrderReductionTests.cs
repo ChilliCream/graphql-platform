@@ -12,7 +12,7 @@ public sealed class LookupOrderReductionTests(ITestOutputHelper output) : Fusion
     {
         // arrange
         var full = Environment.GetEnvironmentVariable("PLANNER_FUZZ_FULL") == "1";
-        var seeds = PlannerSearchTests.GetBaselineSeeds(5_000).Take(full ? int.MaxValue : 50).ToArray();
+        var seeds = PlannerSearchTests.GetBaselineSeeds(full ? 5_000 : 500).ToArray();
         var results = new (bool ReferenceCapped, string? Mismatch)[seeds.Length];
         var workerCount = Math.Min(2, Environment.ProcessorCount);
         var lastAssignedIndex = -1;
@@ -58,7 +58,7 @@ public sealed class LookupOrderReductionTests(ITestOutputHelper output) : Fusion
             + $"{CreateOptions(reduceOrder: false).MaxExpandedNodes}: [{string.Join(", ", referenceCapped)}].";
         output.WriteLine(summary);
         Assert.True(seeds.Length > 0 && compared * 5 >= seeds.Length * 4, summary);
-        Assert.Equal(full ? 736 : 50, seeds.Length);
+        Assert.Equal(full ? 736 : 653, seeds.Length);
         Assert.Equal(full ? [83, 812] : [], referenceCapped);
 
         static (bool ReferenceCapped, string? Mismatch) CompareSeed(
