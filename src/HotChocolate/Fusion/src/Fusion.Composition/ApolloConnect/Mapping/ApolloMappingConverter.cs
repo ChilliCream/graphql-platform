@@ -49,7 +49,9 @@ internal sealed class ApolloMappingConverter(
         bool template)
     {
         var converter = new ApolloMappingConverter(source, apolloAst.Version, bindings, log);
-        var scope = new Scope(null, []);
+#pragma warning disable IDE0301 // ImmutableDictionary collection expressions are unavailable on net8.0 and net9.0.
+        var scope = new Scope(null, ImmutableDictionary<string, PathNode>.Empty);
+#pragma warning restore IDE0301
         IValueSelectionNode result;
 
         if (apolloAst.Selection is { } selection)
