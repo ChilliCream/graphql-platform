@@ -152,12 +152,12 @@ public enum TypeKind
     Scalar = 16,
 
     /// <summary>
-    /// Indicates this type is a list. `ofType` is a valid field.
+    /// Indicates this type is a list. <c>ofType</c> is a valid field.
     /// </summary>
     List = 32,
 
     /// <summary>
-    /// Indicates this type is a non-null. `ofType` is a valid field.
+    /// Indicates this type is a non-null. <c>ofType</c> is a valid field.
     /// </summary>
     NonNull = 64,
 
