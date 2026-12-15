@@ -16,7 +16,7 @@ public interface IIntrospectionOptionsAccessor
     bool DisableDepthRule { get; }
 
     /// <summary>
-    /// Specifies the maximum allowed `ofType` field depth
+    /// Specifies the maximum allowed <c>ofType</c> field depth
     /// when running the introspection depth rule.
     /// </summary>
     ushort MaxAllowedOfTypeDepth { get; }
