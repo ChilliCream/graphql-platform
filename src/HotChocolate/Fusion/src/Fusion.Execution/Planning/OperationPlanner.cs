@@ -3720,15 +3720,18 @@ public sealed partial class OperationPlanner
                         foreach (var sibling in siblings)
                         {
                             if (sibling.Field.SelectionSet is { } siblingChildren
-                                && sibling.ResponseName.Equals(field.Alias?.Value ?? field.Name.Value, StringComparison.Ordinal)
+                                && sibling.ResponseName.Equals(
+                                    field.Alias?.Value ?? field.Name.Value, StringComparison.Ordinal)
                                 && key.Matches(sibling.Field)
                                 && TypesOverlap(types, sibling.Types))
                             {
-                                CollectRequirementFields(siblingChildren, childSiblings, sibling.OutputType?.NamedType(), default);
+                                CollectRequirementFields(
+                                    siblingChildren, childSiblings, sibling.OutputType?.NamedType(), default);
                             }
                         }
 
-                        var childAliases = new RequirementAliasContext([], aliases.Registry, aliases.AliasTypeConditions);
+                        var childAliases = new RequirementAliasContext(
+                            [], aliases.Registry, aliases.AliasTypeConditions);
                         var rewrittenChildren = SeparateRequirementCollisions(
                             children, childSiblings, scoped.OutputType?.NamedType(), childAliases, index);
                         aliases.Adopt(childAliases.Registry);
@@ -3745,7 +3748,8 @@ public sealed partial class OperationPlanner
                 {
                     var fragmentType = GetRequirementFragmentType(fragment, selectionType);
                     var fragmentTypes = NarrowRequirementTypes(types, fragment, fragmentType);
-                    var children = Rewrite(fragment.SelectionSet, fragmentType, fragmentTypes, aliases.AliasTypeConditions);
+                    var children = Rewrite(
+                        fragment.SelectionSet, fragmentType, fragmentTypes, aliases.AliasTypeConditions);
                     if (!ReferenceEquals(fragment.SelectionSet, children))
                     {
                         updated = fragment.WithSelectionSet(children);
@@ -4264,7 +4268,8 @@ public sealed partial class OperationPlanner
                 alias = $"fusion__requirement_{field.Name.Value}_{nextAliasId++}";
             } while (isAvailable?.Invoke(alias) == false);
 
-            return new(_entries.Add(new RequirementFieldAlias(new RequirementFieldSelectionKey(field), alias)), nextAliasId);
+            return new(
+                _entries.Add(new RequirementFieldAlias(new RequirementFieldSelectionKey(field), alias)), nextAliasId);
         }
     }
 
