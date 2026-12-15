@@ -12,6 +12,6 @@ public class SchemaCache : SortVisitorTestBase
         where TType : SortInputType<T>
     {
         var key = (typeof(T), typeof(TType), entities);
-        return _cache.GetOrAdd(key, (k) => base.CreateSchema<T, TType>(entities));
+        return _cache.GetOrAdd(key, (_) => base.CreateSchemaCore<T, TType>(entities));
     }
 }

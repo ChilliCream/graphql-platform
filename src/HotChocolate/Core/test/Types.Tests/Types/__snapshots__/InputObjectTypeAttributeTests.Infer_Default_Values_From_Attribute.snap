@@ -1,4 +1,4 @@
-﻿input InputWithDefaultsInput {
+input InputWithDefaultsInput {
   foo: String = "DefaultValue123"
   bar: Int! = 2
   baz: Float! = 1.2

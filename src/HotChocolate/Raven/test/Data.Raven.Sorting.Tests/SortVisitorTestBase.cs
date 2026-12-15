@@ -37,9 +37,7 @@ public class SortVisitorTestBase : IAsyncLifetime
 
     protected T[] CreateEntity<T>(params T[] entities) => entities;
 
-    protected IRequestExecutor CreateSchema<TEntity, T>(
-        TEntity[] entities,
-        SortConvention? convention = null)
+    protected IRequestExecutor CreateSchemaCore<TEntity, T>(TEntity[] entities)
         where TEntity : class
         where T : SortInputType<TEntity>
     {

@@ -196,7 +196,7 @@ public class MongoDbFindFluentTests
                     .Field("root")
                     .Type<ListType<ObjectType<TEntity>>>()
                     .Resolve(
-                        async ctx => await new ValueTask<IExecutable<TEntity>>(resolver()))
+                        async _ => await new ValueTask<IExecutable<TEntity>>(resolver()))
                     .Use(
                         next => async context =>
                         {

@@ -103,7 +103,7 @@ public sealed class TuiApplicationTests
             return new Text("frame");
         }
 
-        bool Handler(TuiEvent tuiEvent)
+        bool Handler(TuiEvent _)
         {
             Interlocked.Increment(ref handlerCallCount);
             handlerInvoked.TrySetResult();
@@ -312,7 +312,7 @@ public sealed class TuiApplicationTests
         var app = new TuiApplication(console, s_tickInterval, s_keyPollInterval, shutdownDrainBound);
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(testToken);
 
-        Task NoncooperativeSource(ChannelWriter<TuiEvent> writer, CancellationToken sourceToken)
+        Task NoncooperativeSource(ChannelWriter<TuiEvent> _, CancellationToken __)
         {
             // Deliberately ignores sourceToken so it never completes on its own.
             return Task.Delay(Timeout.InfiniteTimeSpan, CancellationToken.None);
@@ -366,7 +366,7 @@ public sealed class TuiApplicationTests
         var handlerInvoked = new TaskCompletionSource();
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(testToken);
 
-        bool Handler(TuiEvent tuiEvent)
+        bool Handler(TuiEvent _)
         {
             handlerInvoked.TrySetResult();
             throw new InvalidOperationException("boom");

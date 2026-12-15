@@ -1,4 +1,4 @@
-﻿{
+{
   "message": "OneOf Input Object `Foo` must only have nullable fields without default values. Edit your type and make the fields `first, second` nullable and remove any defaults.",
   "type": "Foo",
   "extensions": {

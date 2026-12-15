@@ -19,6 +19,7 @@ using Microsoft.Extensions.ObjectPool;
 namespace HotChocolate.Fusion.Execution.Benchmarks;
 
 /// <summary>
+/// <para>
 /// Measures the per-field type-shape derivation that <c>ValueCompletion</c> repeats for
 /// every completion that misses the scalar fast path. Every call site passes
 /// <c>selection.Type</c>, which re-dispatches through <c>IOutputFieldDefinition.Type</c>
@@ -31,13 +32,15 @@ namespace HotChocolate.Fusion.Execution.Benchmarks;
 /// extension at lines 1422-1429), the object arm walks <c>type.NamedType()</c> again
 /// (lines 1088-1089), and the abstract arm walks it once more inside <c>GetType</c>
 /// (line 1276).
-///
+/// </para>
+/// <para>
 /// The candidate precomputes the shape once per <see cref="Selection"/> at operation
 /// compile time: the field type, a non-null flag, the type with one NonNull wrapper
 /// removed, the unwrapped type kind, a value-type bit for the named type, and the
 /// level-0 list element shape. The completion path then branches on plain field reads.
 /// The enum arm keeps its defensive pattern match, matching the reviewed design.
-///
+/// </para>
+/// <para>
 /// The baseline replays the exact product derivation sequence over real compiled
 /// <see cref="Selection"/> instances from a composed fusion schema; the optimized
 /// variant reads a benchmark-local shape holder standing in for the new Selection
@@ -47,6 +50,7 @@ namespace HotChocolate.Fusion.Execution.Benchmarks;
 /// with non-null sources model error-carrying merges, because without an error trie the
 /// fast path at ValueCompletion.cs lines 132/183/1168/1212 bypasses
 /// <c>TryCompleteValue</c> entirely; that fast path is untouched by the candidate.
+/// </para>
 /// </summary>
 [MemoryDiagnoser]
 [Config(typeof(BenchmarkConfig))]
