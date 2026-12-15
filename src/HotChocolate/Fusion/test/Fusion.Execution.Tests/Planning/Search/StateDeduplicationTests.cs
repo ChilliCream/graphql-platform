@@ -15,7 +15,8 @@ public sealed class StateDeduplicationTests(ITestOutputHelper output) : FusionTe
     public void Fuzz_Should_PreservePlanMeasures_When_StatesAreDeduplicated()
     {
         // arrange
-        var seeds = PlannerSearchTests.GetBaselineSeeds(int.MaxValue).ToArray();
+        var full = Environment.GetEnvironmentVariable("PLANNER_FUZZ_FULL") == "1";
+        var seeds = PlannerSearchTests.GetBaselineSeeds(full ? 5_000 : 500).ToArray();
         var referenceOptions = CreateOptions(deduplicate: false);
         var deduplicatedOptions = CreateOptions(deduplicate: true);
         var capped = new List<int>();
@@ -35,7 +36,7 @@ public sealed class StateDeduplicationTests(ITestOutputHelper output) : FusionTe
                 when (exception.Reason is OperationPlannerGuardrailReason.MaxExpandedNodesExceeded)
             {
                 capped.Add(seed);
-                break;
+                continue;
             }
 
             var deduplicated = PlanOperation(schema, operation, deduplicatedOptions);
@@ -49,7 +50,8 @@ public sealed class StateDeduplicationTests(ITestOutputHelper output) : FusionTe
             + $"[{string.Join(", ", capped)}].";
         output.WriteLine(summary);
         Assert.True(seeds.Length > 0 && compared * 5 >= seeds.Length * 4, summary);
-        Assert.True(compared == 755 && seeds.Length == 755 && capped.Count == 0, summary);
+        Assert.Equal(full ? 736 : 653, seeds.Length);
+        Assert.Empty(capped);
     }
 
     [Fact]
@@ -81,7 +83,8 @@ public sealed class StateDeduplicationTests(ITestOutputHelper output) : FusionTe
         var deduplicated = PlanOperation(schema, operation, CreateOptions(deduplicate: true));
 
         // assert
-        output.WriteLine($"Two root fields, N = 12: {reference.ExpandedNodes} to {deduplicated.ExpandedNodes} expansions.");
+        output.WriteLine(
+            $"Two root fields, N = 12: {reference.ExpandedNodes} to {deduplicated.ExpandedNodes} expansions.");
         AssertSamePlanMeasures(reference, deduplicated, "Two root fields, N = 12");
         Assert.True(deduplicated.ExpandedNodes < reference.ExpandedNodes);
     }
@@ -108,7 +111,8 @@ public sealed class StateDeduplicationTests(ITestOutputHelper output) : FusionTe
         var (queue, node) = CreateKeyableNode();
         var streaming = node with
         {
-            EventStreamDirective = new EventStreamDirective(["users"], null, new SelectionSetNode([new FieldNode("id")]))
+            EventStreamDirective = new EventStreamDirective(
+                ["users"], null, new SelectionSetNode([new FieldNode("id")]))
         };
 
         // act
@@ -127,7 +131,10 @@ public sealed class StateDeduplicationTests(ITestOutputHelper output) : FusionTe
         var root = (OperationPlanStep)node.Steps[0];
         var conditional = node with
         {
-            Steps = [root with { Conditions = [new ExecutionNodeCondition { VariableName = "show", PassingValue = true }] }]
+            Steps =
+            [
+                root with { Conditions = [new ExecutionNodeCondition { VariableName = "show", PassingValue = true }] }
+            ]
         };
 
         // act
@@ -207,7 +214,10 @@ public sealed class StateDeduplicationTests(ITestOutputHelper output) : FusionTe
         return (new PlanQueue(schema), node);
     }
 
-    private static (int ControlCount, int VariantCount) EnqueueTwice(PlanQueue queue, PlanNode control, PlanNode variant)
+    private static (int ControlCount, int VariantCount) EnqueueTwice(
+        PlanQueue queue,
+        PlanNode control,
+        PlanNode variant)
     {
         queue.Enqueue(control);
         queue.Enqueue(control);

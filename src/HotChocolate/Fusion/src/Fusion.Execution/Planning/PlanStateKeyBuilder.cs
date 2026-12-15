@@ -38,7 +38,10 @@ internal sealed class PlanStateKeyBuilder(FusionSchemaDefinition schema)
             || !root.Target.IsRoot
             || !root.Source.IsRoot
             || !TryGetEntityField(root.Definition.SelectionSet, out var rootField, out var rootEntity)
-            || !TryGetEntityField(node.InternalOperationDefinition.SelectionSet, out var internalField, out var internalEntity)
+            || !TryGetEntityField(
+                node.InternalOperationDefinition.SelectionSet,
+                out var internalField,
+                out var internalEntity)
             || GetResponseName(rootField) != GetResponseName(internalField)
             || !schema.QueryType.Fields.TryGetField(rootField.Name.Value, out var rootDefinition)
             || rootDefinition.Type.NamedType() is not FusionObjectTypeDefinition entityType
