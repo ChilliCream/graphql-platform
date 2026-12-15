@@ -3,7 +3,6 @@ using System.Reflection;
 using GreenDonut.Data;
 using static GreenDonut.Data.Internal.ExpressionHelpers;
 
-// ReSharper disable once CheckNamespace
 namespace System.Linq;
 
 /// <summary>

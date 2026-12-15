@@ -1,6 +1,5 @@
 using static HotChocolate.Tests.TestHelper;
 
-// ReSharper disable once CheckNamespace
 namespace HotChocolate.Types.Descriptors;
 
 public class SchemaTypeReferenceTests

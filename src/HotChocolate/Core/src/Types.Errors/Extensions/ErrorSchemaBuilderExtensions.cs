@@ -8,12 +8,15 @@ namespace HotChocolate.Types;
 internal static class ErrorSchemaBuilderExtensions
 {
     /// <summary>
+    /// <para>
     /// Defines the common interface that all errors implement.
     /// To specify the interface you can either provide an interface runtime type or a HotChocolate
     /// interface schema type.
-    ///
+    /// </para>
+    /// <para>
     /// This has to be used together with <see cref="ErrorAttribute"/>  or
     /// <see cref="ErrorObjectFieldDescriptorExtensions.Error"/>
+    /// </para>
     /// </summary>
     /// <param name="schemaBuilder">
     /// The schema builder
@@ -33,12 +36,15 @@ internal static class ErrorSchemaBuilderExtensions
     }
 
     /// <summary>
+    /// <para>
     /// Defines the common interface that all errors implement.
     /// To specify the interface you can either provide an interface runtime type or a HotChocolate
     /// interface schema type.
-    ///
+    /// </para>
+    /// <para>
     /// This has to be used together with <see cref="ErrorAttribute"/>  or
     /// <see cref="ErrorObjectFieldDescriptorExtensions.Error"/>
+    /// </para>
     /// </summary>
     /// <param name="schemaBuilder">
     /// The schema builder
