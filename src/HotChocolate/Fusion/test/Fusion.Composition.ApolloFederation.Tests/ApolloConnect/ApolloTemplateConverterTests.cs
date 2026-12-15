@@ -1,0 +1,103 @@
+using HotChocolate.Fusion.ApolloConnect.Mapping;
+using HotChocolate.Fusion.Language;
+using HotChocolate.Fusion.Logging;
+
+namespace HotChocolate.Fusion.ApolloConnect;
+
+public sealed class ApolloTemplateConverterTests
+{
+    [Theory]
+    [InlineData("/users/{$args.id}",
+        """/users/{$(true)->fusion__apollo_variable("$args")->fusion__apollo_prop("id")->fusion__apollo_template()}""")]
+    [InlineData("/a/{$this.x}/b?c={$args.y->first}",
+        """/a/{$(true)->fusion__apollo_variable("$this")->fusion__apollo_prop("x")->fusion__apollo_template()}/b?c={$(true)->fusion__apollo_variable("$args")->fusion__apollo_prop("y")->fusion__apollo_first()->fusion__apollo_template()}""")]
+    [InlineData("x{$(\"}\")}y", """x{$("}")->fusion__apollo_template()}y""")]
+    [InlineData("{$args.id}{$args.id}",
+        """{$(true)->fusion__apollo_variable("$args")->fusion__apollo_prop("id")->fusion__apollo_template()}{$(true)->fusion__apollo_variable("$args")->fusion__apollo_prop("id")->fusion__apollo_template()}""")]
+    [InlineData("/static#fragment", """{$("")->fusion__apollo_template()}/static#fragment""")]
+    [InlineData("/a b\t%20?x=1#part", """{$("")->fusion__apollo_template()}/a b	%20?x=1#part""")]
+    public void ConvertTemplate_Should_ProduceParsableNativeTemplate(string source, string expected)
+    {
+        // act
+        var result = ApolloTemplateConverter.ConvertRoute(
+            source, ConnectVersion.V04, new Dictionary<string, IValueSelectionNode>(), new CompositionLog());
+
+        // assert
+        MappingTemplateParser.Parse(result);
+        result.MatchInlineSnapshot(expected);
+    }
+
+    [Theory]
+    [InlineData("Bearer {$env.token}",
+        """Bearer {$(true)->fusion__apollo_variable("$env")->fusion__apollo_prop("token")->fusion__apollo_template()}""")]
+    [InlineData("literal } value", "literal } value")]
+    public void ConvertValue_Should_ProduceParsableNativeTemplate_When_HeaderValue(string source, string expected)
+    {
+        // act
+        var result = ApolloTemplateConverter.ConvertValue(
+            source, ConnectVersion.V04, new Dictionary<string, IValueSelectionNode>(), new CompositionLog());
+
+        // assert
+        MappingTemplateParser.Parse(result);
+        result.MatchInlineSnapshot(expected);
+    }
+
+    [Fact]
+    public void ConvertBaseUrl_Should_ProduceParsableNativeTemplate_When_ConfigAndEnvUsed()
+    {
+        // act
+        var result = ApolloTemplateConverter.ConvertBaseUrl(
+            "https://example.test/{$config.region}/{$env.stage}",
+            ConnectVersion.V04, new Dictionary<string, IValueSelectionNode>(), new CompositionLog(), "api", "products");
+
+        // assert
+        MappingTemplateParser.Parse(result);
+        result.MatchInlineSnapshot(
+            """https://example.test/{$(true)->fusion__apollo_variable("$config")->fusion__apollo_prop("region")->fusion__apollo_template()}/{$(true)->fusion__apollo_variable("$env")->fusion__apollo_prop("stage")->fusion__apollo_template()}""");
+    }
+
+    [Theory]
+    [InlineData("{$args.id}")]
+    [InlineData("{$config.id->add($request.id)}")]
+    public void ConvertBaseUrl_Should_RejectOtherVariables_When_Referenced(string text)
+    {
+        // act
+        var error = Assert.Throws<InvalidOperationException>(() => ApolloTemplateConverter.ConvertBaseUrl(
+            text, ConnectVersion.V04, new Dictionary<string, IValueSelectionNode>(),
+            new CompositionLog(), "api", "products"));
+
+        // assert
+        Assert.Equal("The baseURL of source 'api' in schema 'products' can only use $config and $env.", error.Message);
+    }
+
+    [Fact]
+    public void ConvertRoute_Should_UseBindings_When_PostRouteContainsExpression()
+    {
+        // arrange
+        var bindings = new Dictionary<string, IValueSelectionNode>
+        {
+            ["$args.id"] = FieldSelectionMapParser.Parse("$context.id")
+        };
+
+        // act
+        var result = ApolloTemplateConverter.ConvertRoute(
+            "/orders/{$args.id}", ConnectVersion.V04, bindings, new CompositionLog());
+
+        // assert
+        MappingTemplateParser.Parse(result);
+        result.MatchInlineSnapshot("""/orders/{$context.id->fusion__apollo_template()}""");
+    }
+
+    [Fact]
+    public void Parse_Should_LeaveNativeTemplateUnmarked_When_Static()
+    {
+        // arrange
+        const string native = "/static#fragment";
+
+        // act
+        var result = MappingTemplateParser.Parse(native);
+
+        // assert
+        Assert.Equal(native, Assert.IsType<TemplateTextNode>(Assert.Single(result.Parts)).Value);
+    }
+}

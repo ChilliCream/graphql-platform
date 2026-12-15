@@ -31,6 +31,22 @@ internal sealed class ApolloMappingConverter(
         string source,
         IType? targetType,
         ICompositionLog log)
+        => ConvertCore(apolloAst, bindings, source, targetType, log, template: false);
+
+    public static string ConvertTemplateExpression(
+        ApolloMappingDocumentNode apolloAst,
+        IReadOnlyDictionary<string, IValueSelectionNode> bindings,
+        string source,
+        ICompositionLog log)
+        => ConvertCore(apolloAst, bindings, source, null, log, template: true);
+
+    private static string ConvertCore(
+        ApolloMappingDocumentNode apolloAst,
+        IReadOnlyDictionary<string, IValueSelectionNode> bindings,
+        string source,
+        IType? targetType,
+        ICompositionLog log,
+        bool template)
     {
         var converter = new ApolloMappingConverter(source, apolloAst.Version, bindings, log);
         var scope = new Scope(null, []);
@@ -48,6 +64,12 @@ internal sealed class ApolloMappingConverter(
         else
         {
             result = converter.ConvertExpression(apolloAst.Value!, targetType, scope, allowRootList: true);
+        }
+
+        if (template)
+        {
+            var receiver = result is FunctionCallListValueSelectionNode ? Group(result) : AsReceiver(result);
+            result = Call(receiver, "template", []);
         }
 
         return result.ToString(indented: false);
