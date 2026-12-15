@@ -474,7 +474,6 @@ public class IdAttributeTests
         Assert.Equal(1, inspector.Count);
     }
 
-    [SuppressMessage("Performance", "CA1822:Mark members as static")]
     [Fact]
     public async Task Bare_Id_On_Properties_With_Different_Runtime_Types()
     {

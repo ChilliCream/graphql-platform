@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
 using Mocha.Transport.RabbitMQ.Tests.Helpers;
 using RabbitMQ.Client;
@@ -48,52 +49,47 @@ public sealed class RequestReadinessTests(RabbitMQFixture fixture)
             TestContext.Current.CancellationToken);
         var consumerConnectionLost = consumerConnection.WhenShutdownAsync();
 
-        // the requester cannot declare its reply queue again, so its reply consumer stays unavailable
-        await vhost.Faults.SetPermissionsAsync(requesterFactory.UserName, configure: "^$", write: ".*", read: ".*");
-        await vhost.Faults.CloseConsumerConnectionAsync(replyQueue);
-        await consumerConnectionLost.WaitAsync(TestTimeouts.Signal, TestContext.Current.CancellationToken);
-        await vhost.Faults.DeleteQueueAsync(replyQueue);
-
         // act
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        deadline.CancelAfter(TestTimeouts.Signal);
-        var pending = bus.RequestAsync(new GetOrderStatus { OrderId = "after" }, options, deadline.Token).AsTask();
-        try
+        Task<OrderStatusResponse> pending;
+        QueueInfo? requestQueueWhileUnavailable;
+        string[] handledWhileUnavailable;
+        await using (await vhost.Faults.RestrictAndCloseAsync(
+            replyQueue, configure: "^$", userName: requesterFactory.UserName))
         {
-            var requestQueueWhileUnavailable = await vhost.Broker.GetQueueAsync("order-status");
-            var handledWhileUnavailable = handled.Messages.Cast<GetOrderStatus>().Select(m => m.OrderId).ToArray();
+            await consumerConnectionLost.WaitAsync(TestTimeouts.Signal, TestContext.Current.CancellationToken);
+            await vhost.Faults.DeleteQueueAsync(replyQueue);
+            deadline.CancelAfter(TestTimeouts.Signal);
+            pending = bus.RequestAsync(new GetOrderStatus { OrderId = "after" }, options, deadline.Token).AsTask();
+            requestQueueWhileUnavailable = await vhost.Broker.GetQueueAsync("order-status");
+            handledWhileUnavailable = handled.Messages.Cast<GetOrderStatus>().Select(m => m.OrderId).ToArray();
             if (cancel)
             {
                 await deadline.CancelAsync();
                 await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
             }
-
-            await vhost.Faults.SetPermissionsAsync(requesterFactory.UserName, configure: ".*", write: ".*", read: ".*");
-            await vhost.Broker.WaitForConsumerAsync(replyQueue, otherThan: replyConsumer);
-            var reply = cancel
-                ? null
-                : await pending.WaitAsync(TestTimeouts.Signal, TestContext.Current.CancellationToken);
-
-            await bus.RequestAsync(new GetOrderStatus { OrderId = "probe" }, options, deadline.Token.IsCancellationRequested
-                ? TestContext.Current.CancellationToken
-                : deadline.Token);
-
-            // assert
-            Assert.Equal(cancel ? null : "after", reply?.OrderId);
-            Assert.Equal(new QueueInfo(Consumers: 1, Ready: 0, Unacknowledged: 0), requestQueueWhileUnavailable);
-            Assert.Equal(["before"], handledWhileUnavailable);
-
-            // every request was handled while its reply queue had a consumer, so "after" was held back until then
-            Assert.Equal(
-                cancel
-                    ? [("before", 1), ("probe", 1)]
-                    : new (string, int?)[] { ("after", 1), ("before", 1), ("probe", 1) },
-                replyConsumers.AtHandleTime.OrderBy(request => request.OrderId));
         }
-        finally
-        {
-            await vhost.Faults.SetPermissionsAsync(requesterFactory.UserName, configure: ".*", write: ".*", read: ".*");
-        }
+
+        await vhost.Broker.WaitForConsumerAsync(replyQueue, otherThan: replyConsumer);
+        var reply = cancel
+            ? null
+            : await pending.WaitAsync(TestTimeouts.Signal, TestContext.Current.CancellationToken);
+
+        await bus.RequestAsync(new GetOrderStatus { OrderId = "probe" }, options, deadline.Token.IsCancellationRequested
+            ? TestContext.Current.CancellationToken
+            : deadline.Token);
+
+        // assert
+        Assert.Equal(cancel ? null : "after", reply?.OrderId);
+        Assert.Equal(new QueueInfo(Consumers: 1, Ready: 0, Unacknowledged: 0), requestQueueWhileUnavailable);
+        Assert.Equal(["before"], handledWhileUnavailable);
+
+        // every request was handled while its reply queue had a consumer, so "after" was held back until then
+        Assert.Equal(
+            cancel
+                ? [("before", 1), ("probe", 1)]
+                : new (string, int?)[] { ("after", 1), ("before", 1), ("probe", 1) },
+            replyConsumers.AtHandleTime.OrderBy(request => request.OrderId));
     }
 
     [Theory]
@@ -118,8 +114,9 @@ public sealed class RequestReadinessTests(RabbitMQFixture fixture)
             ReplyEndpoint = customReplyAddress ? new Uri("rabbitmq://remote/q/replies") : null
         };
         await bus.SendAsync(new OrderCreated { OrderId = "before" }, options, TestContext.Current.CancellationToken);
-        await using var declaresDenied = await vhost.Faults.DenyDeclaresAsync();
-        await vhost.Faults.CloseConsumerConnectionAsync(replyQueue);
+        // Keep the reply consumer unavailable without blocking dispatcher topology provisioning.
+        await using var readsRestricted = await vhost.Faults.RestrictAndCloseAsync(
+            replyQueue, configure: ".*", read: $"^(?!{Regex.Escape(replyQueue)}$).*");
         await vhost.Faults.DeleteQueueAsync(replyQueue);
 
         // act

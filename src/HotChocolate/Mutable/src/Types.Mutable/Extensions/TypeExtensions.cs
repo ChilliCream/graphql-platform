@@ -1,6 +1,5 @@
 using HotChocolate.Features;
 
-// ReSharper disable once CheckNamespace
 namespace HotChocolate.Types.Mutable;
 
 public static class TypeExtensions

@@ -104,7 +104,6 @@ public sealed class GraphQLResourceBuilderExtensionsTests
             exception.Message);
     }
 
-#pragma warning disable CS0618 // Verify the obsolete API.
     [Fact]
     public void WithGraphQLSchemaEndpoint_Should_KeepPathImplicit_When_PathIsOmitted()
     {
@@ -147,7 +146,6 @@ public sealed class GraphQLResourceBuilderExtensionsTests
             "The GraphQL schema endpoint path must start with '/'. (Parameter 'path')",
             exception.Message);
     }
-#pragma warning restore CS0618
 
     [Theory]
     [InlineData(null, null, "GraphQL")]

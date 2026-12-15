@@ -492,7 +492,7 @@ public class TypeConverterTests
         // arrange
         var services = new ServiceCollection();
         services.AddSingleton<ITypeConverter, DefaultTypeConverter>();
-        services.AddTypeConverter<bool, string>(input => "Bar");
+        services.AddTypeConverter<bool, string>(_ => "Bar");
 
         IServiceProvider serviceProvider = services.BuildServiceProvider();
 

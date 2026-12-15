@@ -3,14 +3,17 @@ using HotChocolate.Properties;
 namespace HotChocolate.Types;
 
 /// <summary>
+/// <para>
 /// The `@defer` directive may be provided for fragment spreads and inline fragments to
 /// inform the executor to delay the execution of the current fragment to indicate
 /// deprioritization of the current fragment. A query with `@defer` directive will cause
 /// the request to potentially return multiple responses, where non-deferred data is
 /// delivered in the initial response and data deferred is delivered in a subsequent
 /// response. `@include` and `@skip` take precedence over `@defer`.
-///
+/// </para>
+/// <para>
 /// directive @defer(label: String, if: Boolean) on FRAGMENT_SPREAD | INLINE_FRAGMENT
+/// </para>
 /// </summary>
 public sealed class DeferDirectiveType : DirectiveType<DeferDirective>
 {

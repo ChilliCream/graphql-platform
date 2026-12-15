@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using System.Text;
 
-// ReSharper disable once CheckNamespace
 namespace GreenDonut;
 
 /// <summary>
