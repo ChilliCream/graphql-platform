@@ -7,7 +7,6 @@ public sealed record WolverineCommand(Guid Id);
 public sealed record WolverineNotification(Guid Id);
 
 // Command handler for Wolverine (convention-based)
-#pragma warning disable RCS1102 // Wolverine convention requires instance handlers for DI registration
 public class WolverineCommandHandler
 {
     private static readonly BenchmarkResponse s_response = new(Guid.NewGuid());
@@ -20,4 +19,3 @@ public class WolverineNotificationHandler
 {
     public void Handle(WolverineNotification _) { }
 }
-#pragma warning restore RCS1102

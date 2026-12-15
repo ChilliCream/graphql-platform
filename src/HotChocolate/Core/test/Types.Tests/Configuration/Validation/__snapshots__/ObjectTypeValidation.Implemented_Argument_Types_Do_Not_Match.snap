@@ -1,4 +1,4 @@
-﻿{
+{
   "message": "The named argument `a` on field `abc` must accept the same type `String` (invariant) as that named argument on the interface `FooInterface`.",
   "type": "Foo",
   "extensions": {
