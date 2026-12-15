@@ -191,7 +191,7 @@ public class MongoDbOffsetPagingFindFluentTests
 
         collection.InsertMany(results);
 
-        return ctx => collection.AsExecutable();
+        return _ => collection.AsExecutable();
     }
 
     private ValueTask<IRequestExecutor> CreateSchemaAsync()

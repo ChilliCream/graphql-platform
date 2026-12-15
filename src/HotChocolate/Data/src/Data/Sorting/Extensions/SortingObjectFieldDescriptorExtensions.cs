@@ -11,7 +11,6 @@ using static HotChocolate.Data.DataResources;
 using static HotChocolate.Data.ThrowHelper;
 using static HotChocolate.Types.UnwrapFieldMiddlewareHelper;
 
-// ReSharper disable once CheckNamespace
 namespace HotChocolate.Types;
 
 public static class SortingObjectFieldDescriptorExtensions
