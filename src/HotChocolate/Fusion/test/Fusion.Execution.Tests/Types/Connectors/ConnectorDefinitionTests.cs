@@ -59,12 +59,17 @@ public sealed class ConnectorDefinitionTests
 
         // assert
         var http = Assert.IsType<HttpConnectorDefinition>(connector);
-        Assert.Equal(("crm", "Query.orders#0", "api"), (http.SourceSchema.Origin, http.SourceSchema.Label, http.Source));
+        Assert.Equal(
+            ("crm", "Query.orders#0", "api"),
+            (http.SourceSchema.Origin, http.SourceSchema.Label, http.Source));
         Assert.Equal(("ids", "id", 10), (http.BatchArgument, http.BatchKey?.Text, http.BatchMaxSize));
         Assert.Equal("{ ids: $args.ids }", http.Body?.Text);
         Assert.Equal(
             ("ids", "userIds", "X-Tenant", "{$args.tenant}"),
-            (http.Requirements[0].Argument, http.Requirements[0].Map.Text, http.Headers[0].Name, http.Headers[0].Value?.Text));
+            (http.Requirements[0].Argument,
+                http.Requirements[0].Map.Text,
+                http.Headers[0].Name,
+                http.Headers[0].Value?.Text));
     }
 
     [Theory]
@@ -143,7 +148,9 @@ public sealed class ConnectorDefinitionTests
             ("https://{$context.crmHost}", "v1", "tenant={$context.tenant}", "status < 400"),
             (crm?.BaseUrl.Text, crm?.PathSegments?.Text, crm?.QueryParams?.Text, crm?.IsSuccess));
         Assert.Equal(("X-Tenant", "tenant"), (crm?.Headers[0].Name, crm?.Headers[0].From));
-        Assert.Equal(("error.message", "{ code: error.code }"), (crm?.Errors?.Message?.Text, crm?.Errors?.Extensions?.Text));
+        Assert.Equal(
+            ("error.message", "{ code: error.code }"),
+            (crm?.Errors?.Message?.Text, crm?.Errors?.Extensions?.Text));
     }
 
     [Fact]
@@ -206,8 +213,16 @@ public sealed class ConnectorDefinitionTests
     }
 
     [Theory]
-    [InlineData("fusion__http", "method: \"GET\", route: \"/items/{\", selection: \"id\"", "route", "Unterminated template expression.")]
-    [InlineData("fusion__map", "selection: \"id\", requirements: [{ argument: \"id\", map: \"%\" }]", "requirements.map", "Unexpected character `%`.")]
+    [InlineData(
+        "fusion__http",
+        "method: \"GET\", route: \"/items/{\", selection: \"id\"",
+        "route",
+        "Unterminated template expression.")]
+    [InlineData(
+        "fusion__map",
+        "selection: \"id\", requirements: [{ argument: \"id\", map: \"%\" }]",
+        "requirements.map",
+        "Unexpected character `%`.")]
     public void Create_Should_ReportDirectiveAndField_When_MappingIsInvalid(
         string directive,
         string arguments,

@@ -19,14 +19,14 @@ public sealed class McpSetupTests
         services
             .AddGraphQL()
             .AddMcp(
-                options => optionsCalls.Add("first"),
-                builder => builderCalls.Add("first"));
+                _ => optionsCalls.Add("first"),
+                _ => builderCalls.Add("first"));
 
         services
             .AddGraphQL()
             .AddMcp(
-                options => optionsCalls.Add("second"),
-                builder => builderCalls.Add("second"));
+                _ => optionsCalls.Add("second"),
+                _ => builderCalls.Add("second"));
 
         var setup = services
             .BuildServiceProvider()

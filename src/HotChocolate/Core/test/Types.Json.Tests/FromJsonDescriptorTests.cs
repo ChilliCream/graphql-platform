@@ -102,7 +102,7 @@ public class FromJsonDescriptorTests
     [Fact]
     public void FromJson_2_Descriptor_Is_Null()
     {
-        void Fail() => JsonObjectTypeExtensions.FromJson(null!, element => "");
+        void Fail() => JsonObjectTypeExtensions.FromJson(null!, _ => "");
         Assert.Throws<ArgumentNullException>(Fail);
     }
 

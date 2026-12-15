@@ -1,7 +1,6 @@
 using GreenDonut;
 using static GreenDonut.TestHelpers;
 
-// ReSharper disable once CheckNamespace
 namespace Microsoft.Extensions.DependencyInjection;
 
 public class DataLoaderServiceCollectionExtensionsTests

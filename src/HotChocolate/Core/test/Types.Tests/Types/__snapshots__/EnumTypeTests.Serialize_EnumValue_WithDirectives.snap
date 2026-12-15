@@ -1,4 +1,4 @@
-﻿enum Foo {
+enum Foo {
   BAZ @bar
 }
 
