@@ -18,6 +18,10 @@ public static class LogEntryCodes
     public const string ConflictingApolloFederationVersion =
         "CONFLICTING_APOLLO_FEDERATION_VERSION";
     public const string ConflictingSourceSchemaName = "CONFLICTING_SOURCE_SCHEMA_NAME";
+    public const string ConnectInvalidArgument = "CONNECT_INVALID_ARGUMENT";
+    public const string ConnectInvalidHttpMethod = "CONNECT_INVALID_HTTP_METHOD";
+    public const string ConnectUnknownArgument = "CONNECT_UNKNOWN_ARGUMENT";
+    public const string ConnectVersionNotSupported = "CONNECT_VERSION_NOT_SUPPORTED";
     public const string ConnectorBatchArgumentsInvalid = "CONNECTOR_BATCH_ARGUMENTS_INVALID";
     public const string ConnectorBatchKeyMissing = "CONNECTOR_BATCH_KEY_MISSING";
     public const string ConnectorDirectiveRedefined = "CONNECTOR_DIRECTIVE_REDEFINED";

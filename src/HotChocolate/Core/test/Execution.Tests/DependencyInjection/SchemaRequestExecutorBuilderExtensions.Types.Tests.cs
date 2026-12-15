@@ -25,7 +25,7 @@ public class SchemaRequestExecutorBuilderExtensionsTypesTests
                 await new ServiceCollection()
                     .AddGraphQL()
                     .AddQueryType()
-                    .AddObjectType<ObjectType>(d => { })
+                    .AddObjectType<ObjectType>(_ => { })
                     .BuildSchemaAsync(cancellationToken: TestContext.Current.CancellationToken)))
             .Message
             .MatchSnapshot();
@@ -51,7 +51,7 @@ public class SchemaRequestExecutorBuilderExtensionsTypesTests
                 await new ServiceCollection()
                     .AddGraphQL()
                     .AddQueryType()
-                    .AddInterfaceType<ObjectType>(d => { })
+                    .AddInterfaceType<ObjectType>(_ => { })
                     .BuildSchemaAsync(cancellationToken: TestContext.Current.CancellationToken)))
             .Message
             .MatchSnapshot();
@@ -77,7 +77,7 @@ public class SchemaRequestExecutorBuilderExtensionsTypesTests
                 await new ServiceCollection()
                     .AddGraphQL()
                     .AddQueryType()
-                    .AddObjectType<ObjectType>(d => { })
+                    .AddObjectType<ObjectType>(_ => { })
                     .BuildSchemaAsync(cancellationToken: TestContext.Current.CancellationToken)))
             .Message
             .MatchSnapshot();
@@ -103,7 +103,7 @@ public class SchemaRequestExecutorBuilderExtensionsTypesTests
                 await new ServiceCollection()
                     .AddGraphQL()
                     .AddQueryType()
-                    .AddEnumType<ObjectType>(d => { })
+                    .AddEnumType<ObjectType>(_ => { })
                     .BuildSchemaAsync(cancellationToken: TestContext.Current.CancellationToken)))
             .Message
             .MatchSnapshot();
@@ -129,7 +129,7 @@ public class SchemaRequestExecutorBuilderExtensionsTypesTests
                 await new ServiceCollection()
                     .AddGraphQL()
                     .AddQueryType()
-                    .AddInputObjectType<ObjectType>(d => { })
+                    .AddInputObjectType<ObjectType>(_ => { })
                     .BuildSchemaAsync(cancellationToken: TestContext.Current.CancellationToken)))
             .Message
             .MatchSnapshot();

@@ -1,4 +1,4 @@
-﻿{
+{
   "message": "Required argument Foo.bar(a:) cannot be deprecated.",
   "type": "Foo",
   "extensions": {

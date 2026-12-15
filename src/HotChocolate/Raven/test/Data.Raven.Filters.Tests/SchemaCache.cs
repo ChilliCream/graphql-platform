@@ -18,7 +18,7 @@ public sealed class SchemaCache : FilterVisitorTestBase
         (Type, Type, T[] entites) key = (typeof(T), typeof(TType), entities);
         return _cache.GetOrAdd(
             key,
-            _ => base.CreateSchema<T, TType>(
+            _ => base.CreateSchemaCore<T, TType>(
                 entities,
                 withPaging: withPaging,
                 configure: configure));
