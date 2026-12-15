@@ -114,9 +114,14 @@ public sealed class RequestReadinessTests(RabbitMQFixture fixture)
             ReplyEndpoint = customReplyAddress ? new Uri("rabbitmq://remote/q/replies") : null
         };
         await bus.SendAsync(new OrderCreated { OrderId = "before" }, options, TestContext.Current.CancellationToken);
+        var publisher = await transport.Dispatcher.GetConnectionAsync();
+        var publisherShutdown = publisher.WhenShutdownAsync();
+
         // Keep the reply consumer unavailable without blocking dispatcher topology provisioning.
+        // Close both original vhost connections and wait for the client to observe the publisher's shutdown.
         await using var readsRestricted = await vhost.Faults.RestrictAndCloseAsync(
-            replyQueue, configure: ".*", read: $"^(?!{Regex.Escape(replyQueue)}$).*");
+            queueName: null, configure: ".*", read: $"^(?!{Regex.Escape(replyQueue)}$).*");
+        await publisherShutdown.WaitAsync(TestTimeouts.Signal, TestContext.Current.CancellationToken);
         await vhost.Faults.DeleteQueueAsync(replyQueue);
 
         // act

@@ -341,10 +341,22 @@ public sealed class VhostFaults
     /// Sets the configure, write and read permissions of a user on the vhost, each a regular expression of
     /// resource names.
     /// </summary>
-    public Task SetPermissionsAsync(string userName, string configure, string write, string read)
-        => _fixture.PutAsync(
-            $"permissions/{Uri.EscapeDataString(_vhostName)}/{Uri.EscapeDataString(userName)}",
-            new { configure, write, read });
+    public async Task SetPermissionsAsync(string userName, string configure, string write, string read)
+    {
+        var path = $"permissions/{Uri.EscapeDataString(_vhostName)}/{Uri.EscapeDataString(userName)}";
+        var permissions = new { configure, write, read };
+        try
+        {
+            await _fixture.PutAsync(path, permissions);
+        }
+        catch (HttpRequestException ex) when (ex.HttpRequestError == HttpRequestError.ResponseEnded)
+        {
+            if (await _fixture.GetPermissionsAsync(path) != (configure, write, read))
+            {
+                await _fixture.PutAsync(path, permissions);
+            }
+        }
+    }
 
     public async Task<IAsyncDisposable> RestrictReadsToQueuesAndCloseAsync(string queueName)
     {
