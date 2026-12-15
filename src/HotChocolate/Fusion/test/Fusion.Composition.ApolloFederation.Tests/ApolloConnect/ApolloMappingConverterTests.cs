@@ -17,6 +17,19 @@ public sealed class ApolloMappingConverterTests
     private const string Group = Root + "->fusion__apollo_group()";
     private const string Ungroup = "->fusion__apollo_ungroup()";
     private const string ReadQuoted = "{ id: " + Root + "->fusion__apollo_prop(\"user-id\") }";
+    private const string Merge = "$(true)->fusion__apollo_merge(";
+    private const string SpreadKey = "$(true)->fusion__apollo_spread_key(";
+    private const string Guard = Root + "->fusion__apollo_spread_guard(";
+    private const string Details = Root + "->fusion__apollo_prop(\"details\")";
+    private const string DetailsId = SpreadKey + Details + ", \"id\")";
+    private const string Info = Root + "->fusion__apollo_prop(\"info\")->fusion__apollo_project(x => "
+        + Group + "[{ value: { unrelated: " + Root + "->fusion__apollo_prop(\"unrelated\") } }]" + Ungroup + ")";
+    private const string DetailsMapping = Guard + Details + ").{ id: " + Merge + Id + ", " + DetailsId + ") }";
+    private const string InfoMapping = Guard + Info + ").{ id: " + Id
+        + ", unrelated: " + SpreadKey + Info + ", \"unrelated\") }";
+    private const string LiteralSpread = Group + "[{ value: { name: $(\"N\"), id: $(1) } }]" + Ungroup;
+    private const string DuplicateId = Merge + Root + "->fusion__apollo_prop(\"first\"), "
+        + Root + "->fusion__apollo_prop(\"second\"))";
 
     [Theory]
     [InlineData("id", "{ id: " + Id + " }")]
@@ -61,10 +74,14 @@ public sealed class ApolloMappingConverterTests
     [InlineData("$.id->as($v, @.label)->echo($v)", Id
         + "->fusion__apollo_as(x1 => x1->fusion__apollo_as(x2 => x2->fusion__apollo_prop(\"label\"), "
         + "x => x1->fusion__apollo_echo(x3 => x), x4 => $(true)->fusion__apollo_variable(\"$v\")))")]
-    [InlineData("...$.id", "$(true)->fusion__apollo_merge(" + Id + "->fusion__apollo_spread())")]
-    [InlineData("$.id { id } label: 1", "$(true)->fusion__apollo_merge(" + Id
-        + "->fusion__apollo_project(x => " + Group + "[{ value: { id: " + Id + " } }]" + Ungroup
-        + "), " + Group + "[{ value: { label: $(1) } }]" + Ungroup + ")")]
+    [InlineData("...$.id", Guard + Id + ").{  }")]
+    [InlineData("id ...$.details id: 2", Guard + Details + ").{ id: " + Merge + Id + ", " + DetailsId + ", $(2)) }")]
+    [InlineData("id $.info { unrelated }", InfoMapping)]
+    [InlineData("...$({ name: 'N', id: 1 }) id: 2", Guard + LiteralSpread + ").{ name: " + SpreadKey
+        + LiteralSpread + ", \"name\"), id: " + Merge + SpreadKey + LiteralSpread + ", \"id\"), $(2)) }")]
+    [InlineData("bestFriend: $({ id: 1 }) bestFriend: $({ unrelated: 'U' })", "{ bestFriend: " + Merge + Group
+        + "[{ value: { id: $(1) } }]" + Ungroup + ", " + Group
+        + "[{ value: { unrelated: $(\"U\") } }]" + Ungroup + ") }")]
     [InlineData("id: 'id'", "{ id: " + Id + " }", "V02")]
     [InlineData("$(id ?? 2)", Id + " ?? $(2)", "V03")]
     [InlineData("$({ id: 1, name: 'N' })", "{ id: $(1), name: $(\"N\") }", "V02")]
@@ -93,6 +110,13 @@ public sealed class ApolloMappingConverterTests
         + "->fusion__apollo_prop(\"user\")->fusion__apollo_as_object().{ id: " + Id + " } }")]
     [InlineData("User", "friends { id }", "{ friends: " + Root
         + "->fusion__apollo_prop(\"friends\")->fusion__apollo_as_list()[{ id: " + Id + " }] }")]
+    [InlineData("User", "id ...$.details", DetailsMapping)]
+    [InlineData("[User!]!", "id ...$.details", "[" + DetailsMapping + "]")]
+    [InlineData("User", "id $.info { unrelated }", InfoMapping)]
+    [InlineData("[User!]!", "id $.info { unrelated }", "[" + InfoMapping + "]")]
+    [InlineData("User", "bestFriend: $.user { id ...$.details }", "{ bestFriend: " + Root
+        + "->fusion__apollo_prop(\"user\")->fusion__apollo_as_object()->fusion__apollo_spread_guard(" + Details
+        + ").{ id: " + Merge + Id + ", " + DetailsId + ") } }")]
     [InlineData("User", "bestFriend: { id }", "{ bestFriend: " + Root
         + "->fusion__apollo_as_object().{ id: " + Id + " } }")]
     public void Convert_Should_ProduceParsableNativeText_When_TargetTypeDeterminesProjection(
@@ -257,6 +281,37 @@ public sealed class ApolloMappingConverterTests
         var user = Assert.Single(result.Value).Types["User"];
         Assert.Equal(["id"], ((IEnumerable<MutableOutputFieldDefinition>)((MutableObjectTypeDefinition)user).Fields)
             .Select(field => field.Name));
+    }
+
+    [Theory]
+    [InlineData("User", "id: $.first id: $.second", "{ id: " + DuplicateId + " }", "id")]
+    [InlineData("[User!]!", "id: $.first id: $.second", "[{ id: " + DuplicateId + " }]", "id")]
+    public void Convert_Should_PreserveProvidedFields_When_SelectionMergesEntries(
+        string returnType,
+        string source,
+        string snapshot,
+        string providedFields)
+    {
+        // arrange
+        var log = new CompositionLog();
+        var type = GetUserType(ParseSchema(returnType, "{ id }", log));
+        var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
+
+        // act
+        var native = ApolloMappingConverter.Convert(document, new Dictionary<string, IValueSelectionNode>(),
+            source, type, log);
+        var schema = ParseSchema(returnType, native, log);
+        var schemas = ImmutableSortedSet.Create(new SchemaByNameComparer<MutableSchemaDefinition>(), schema);
+        new SourceSchemaPreprocessor(schema, schemas, log).Preprocess();
+        var result = ConnectorSchemaSplitter.Split(schemas, log);
+
+        // assert
+        Assert.True(result.IsSuccess);
+        var user = (MutableObjectTypeDefinition)Assert.Single(result.Value).Types["User"];
+        Assert.Equal(providedFields.Split(','), ((IEnumerable<MutableOutputFieldDefinition>)user.Fields)
+            .Select(field => field.Name));
+        AssertRoundTrip(native);
+        native.MatchInlineSnapshot(snapshot);
     }
 
     private static void AssertRoundTrip(string native)

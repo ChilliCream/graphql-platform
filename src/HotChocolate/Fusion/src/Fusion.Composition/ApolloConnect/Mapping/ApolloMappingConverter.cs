@@ -17,6 +17,7 @@ internal sealed class ApolloMappingConverter(
     ICompositionLog log)
 {
     private const string Prefix = "fusion__apollo_";
+    private const string SpreadGuard = "spread_guard";
     private readonly HashSet<PathNode> _parameters = [];
     private int _nextParameter;
 
@@ -39,7 +40,7 @@ internal sealed class ApolloMappingConverter(
         {
             result = converter.ConvertObject(selection, targetType, scope);
 
-            if (result is ObjectValueSelectionNode && IsList(targetType))
+            if (result is ObjectValueSelectionNode or FunctionCallObjectValueSelectionNode && IsList(targetType))
             {
                 result = WrapList(result, targetType!);
             }
@@ -107,30 +108,37 @@ internal sealed class ApolloMappingConverter(
             return ConvertPath(item.Path, type, scope);
         }
 
-        var fields = ImmutableArray.CreateBuilder<ObjectFieldSelectionNode>();
-        var parts = ImmutableArray.CreateBuilder<IFunctionArgumentNode>();
-        var names = new HashSet<string>(StringComparer.Ordinal);
+        var names = new List<string>();
+        var contributions = new Dictionary<string, List<(int Index, IValueSelectionNode Value)>>(
+            StringComparer.Ordinal);
+        var unknownSpreads = new List<(int Index, IValueSelectionNode Operand)>();
+        var spreadOperands = ImmutableArray.CreateBuilder<IFunctionArgumentNode>();
 
-        foreach (var member in selection.Items)
+        for (var i = 0; i < selection.Items.Length; i++)
         {
+            var member = selection.Items[i];
             if (member is ApolloPathSelectionNode
                 { Kind: ApolloPathSelectionKind.Spread or ApolloPathSelectionKind.ImplicitSpread } spread)
             {
-                FlushFields();
-                var value = ConvertPath(spread.Path, type, scope);
-                parts.Add(spread.Kind is ApolloPathSelectionKind.Spread
-                    ? AsArgument(Call(AsReceiver(value), "spread", []))
-                    : AsArgument(value));
+                // A spread consumes the operand's actual shape, not the output field's list shape.
+                var operand = AsArgument(ConvertPath(spread.Path, null, scope));
+                spreadOperands.Add(operand);
+                if (GetSpreadSelection(spread.Path) is { } spreadSelection)
+                {
+                    foreach (var key in GetStaticKeys(spreadSelection).Distinct(StringComparer.Ordinal))
+                    {
+                        AddContribution(key, i, SpreadKey(operand, key));
+                    }
+                }
+                else
+                {
+                    unknownSpreads.Add((i, operand));
+                }
+
                 continue;
             }
 
             var name = GetOutputKey(member)!;
-            if (!names.Add(name))
-            {
-                FlushFields();
-                names.Add(name);
-            }
-
             var fieldType = GetFieldType(type, name);
             var fieldValue = member switch
             {
@@ -139,28 +147,78 @@ internal sealed class ApolloMappingConverter(
                 ApolloPathSelectionNode field => ConvertPath(field.Path, fieldType, scope),
                 _ => Encode(member.Location, "object member")
             };
-            fields.Add(new ObjectFieldSelectionNode(new NameNode(name), fieldValue));
+            AddContribution(name, i, fieldValue);
         }
 
-        if (parts.Count == 0)
+        var fields = ImmutableArray.CreateBuilder<ObjectFieldSelectionNode>(names.Count);
+        foreach (var name in names)
         {
-            return new ObjectValueSelectionNode(fields.ToImmutable());
-        }
-
-        // Merge inputs in source order, including null spread results and overlapping object members.
-        FlushFields();
-        return Call(Seed(), "merge", parts.ToImmutable());
-
-        void FlushFields()
-        {
-            if (fields.Count > 0)
+            var values = contributions[name];
+            if (unknownSpreads.Count > 0)
             {
-                parts.Add(Group(new ObjectValueSelectionNode(fields.ToImmutable())));
-                fields.Clear();
-                names.Clear();
+                foreach (var (index, operand) in unknownSpreads)
+                {
+                    values.Add((index, SpreadKey(operand, name)));
+                }
+
+                values.Sort((left, right) => left.Index.CompareTo(right.Index));
+            }
+
+            var value = values.Count == 1
+                ? values[0].Value
+                : Call(Seed(), "merge", values.Select(entry => (IFunctionArgumentNode)AsArgument(entry.Value))
+                    .ToImmutableArray());
+            fields.Add(new ObjectFieldSelectionNode(new NameNode(name), value));
+        }
+
+        // The guard checks operands against its receiver and returns that same receiver unless a spread is null.
+        var body = new ObjectValueSelectionNode(fields.MoveToImmutable());
+        return spreadOperands.Count == 0
+            ? body
+            : new FunctionCallObjectValueSelectionNode(Call(Root(), SpreadGuard, spreadOperands.ToImmutable()), body);
+
+        void AddContribution(string name, int index, IValueSelectionNode value)
+        {
+            if (!contributions.TryGetValue(name, out var values))
+            {
+                values = [];
+                contributions.Add(name, values);
+                names.Add(name);
+            }
+
+            values.Add((index, value));
+        }
+    }
+
+    private static IEnumerable<string> GetStaticKeys(ApolloSelectionListNode selection)
+    {
+        foreach (var item in selection.Items)
+        {
+            if (GetOutputKey(item) is { } name && IsGraphQLName(name))
+            {
+                yield return name;
+            }
+            else if (item is ApolloPathSelectionNode spread
+                && spread.Kind is ApolloPathSelectionKind.Spread or ApolloPathSelectionKind.ImplicitSpread
+                && GetSpreadSelection(spread.Path) is { } nested)
+            {
+                foreach (var key in GetStaticKeys(nested))
+                {
+                    yield return key;
+                }
             }
         }
     }
+
+    private static ApolloSelectionListNode? GetSpreadSelection(ApolloPathNode path)
+        => path.Selection ?? (path is
+        {
+            Steps.IsEmpty: true,
+            Head: ApolloExpressionHeadNode { Expression: ApolloObjectNode obj }
+        } ? obj.Selection : null);
+
+    private static FunctionCallNode SpreadKey(IValueSelectionNode operand, string name)
+        => Call(Seed(), "spread_key", [operand, new StringValueNode(name)]);
 
     private IValueSelectionNode ConvertPath(
         ApolloPathNode path,
@@ -357,9 +415,20 @@ internal sealed class ApolloMappingConverter(
             return new FunctionCallListValueSelectionNode(Call(receiver, "as_list", []), WrapList(body, type!));
         }
 
-        if (type is not null && body is ObjectValueSelectionNode obj)
+        if (type is not null)
         {
-            return new FunctionCallObjectValueSelectionNode(Call(receiver, "as_object", []), obj);
+            if (body is ObjectValueSelectionNode obj)
+            {
+                return new FunctionCallObjectValueSelectionNode(Call(receiver, "as_object", []), obj);
+            }
+
+            if (body is FunctionCallObjectValueSelectionNode guarded
+                && guarded.Receiver is FunctionCallNode guard
+                && guard.Name.Value is Prefix + SpreadGuard)
+            {
+                var guardedReceiver = Call(Call(receiver, "as_object", []), SpreadGuard, guard.Arguments);
+                return new FunctionCallObjectValueSelectionNode(guardedReceiver, guarded.ObjectValueSelection);
+            }
         }
 
         // Without a static shape, project over the runtime shape. The lambda's evaluation
