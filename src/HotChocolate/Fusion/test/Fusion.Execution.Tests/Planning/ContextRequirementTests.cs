@@ -1658,7 +1658,8 @@ public class ContextRequirementTests : FusionTestBase
 
             type Transaction @key(fields: "id") {
                 id: ID!
-                amount(currency: String! @require(field: "$userContext.userCurrency.isoCode ?? $context.currency")): Int!
+                amount(currency: String!
+                    @require(field: "$userContext.userCurrency.isoCode ?? $context.currency")): Int!
             }
             """);
 
