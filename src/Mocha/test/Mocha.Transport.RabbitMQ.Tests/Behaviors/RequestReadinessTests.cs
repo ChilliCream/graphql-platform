@@ -118,9 +118,16 @@ public sealed class RequestReadinessTests(RabbitMQFixture fixture)
         var publisherShutdown = publisher.WhenShutdownAsync();
 
         // Keep the reply consumer unavailable without blocking dispatcher topology provisioning.
-        // Close both original vhost connections and wait for the client to observe the publisher's shutdown.
-        await using var readsRestricted = await vhost.Faults.RestrictAndCloseAsync(
-            queueName: null, configure: ".*", read: $"^(?!{Regex.Escape(replyQueue)}$).*");
+        // Set permissions without the management API's asynchronous close, which can also close a replacement.
+        var read = $"^(?!{Regex.Escape(replyQueue)}$).*";
+        await using var readsRestricted = new AsyncDisposable(() => vhost.Faults.SetPermissionsAsync(
+            "guest", configure: ".*", write: ".*", read: ".*"));
+        await fixture.EvalAsync(
+            $$"""
+            ok = rabbit_auth_backend_internal:set_permissions(
+                <<"guest">>, <<"{{vhost.VhostName}}">>, <<".*">>, <<".*">>, <<"{{read}}">>, <<"mocha-tests">>).
+            """);
+        await vhost.Faults.CloseConnectionsAsync();
         await publisherShutdown.WaitAsync(TestTimeouts.Signal, TestContext.Current.CancellationToken);
         await vhost.Faults.DeleteQueueAsync(replyQueue);
 
