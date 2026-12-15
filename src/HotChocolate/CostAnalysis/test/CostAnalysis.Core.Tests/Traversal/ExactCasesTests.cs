@@ -68,7 +68,7 @@ public class ExactCasesTests
 
         // assert
         // The type cost is -7 + 5 + 1 + 5 = 4; the two field calls cost 2.
-        Assert.Equal((4.0, 2.0), decision.Resolve(name => true));
+        Assert.Equal((4.0, 2.0), decision.Resolve(_ => true));
     }
 
     [Fact]

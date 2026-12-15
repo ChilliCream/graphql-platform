@@ -100,7 +100,7 @@ public class ObjectTypeExtensionTests
     [Fact]
     public async Task ObjectTypeExtension_OverrideResolver()
     {
-        ValueTask<object?> Resolver(IResolverContext ctx) => new(null!);
+        ValueTask<object?> Resolver(IResolverContext _) => new(null!);
 
         var schema = await new ServiceCollection()
             .AddGraphQL()

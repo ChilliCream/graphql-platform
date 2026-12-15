@@ -60,7 +60,7 @@ public sealed class SagaTimeoutTests
         Initialize(saga);
 
         // Act
-        var context = CreateContext(saga, new StartEvent());
+        var context = CreateContext(new StartEvent());
         await saga.HandleEventAndDispatchAsync(context);
 
         // Assert - ScheduleSendAsync should have been called with a SagaTimedOutEvent
@@ -96,7 +96,7 @@ public sealed class SagaTimeoutTests
         Initialize(saga);
 
         // Act
-        var context = CreateContext(saga, new StartEvent());
+        var context = CreateContext(new StartEvent());
         await saga.HandleEventAndDispatchAsync(context);
 
         // Assert
@@ -126,7 +126,7 @@ public sealed class SagaTimeoutTests
         Initialize(saga);
 
         // Act - create saga
-        var createContext = CreateContext(saga, new StartEvent());
+        var createContext = CreateContext(new StartEvent());
         await saga.HandleEventAndDispatchAsync(createContext);
 
         var state = Assert.Single(_store.States);
@@ -134,7 +134,7 @@ public sealed class SagaTimeoutTests
         Assert.NotNull(token);
 
         // Act - send event that transitions to final state
-        var endContext = CreateContextWithSagaId(saga, new EndEvent(), state.Id);
+        var endContext = CreateContextWithSagaId(new EndEvent(), state.Id);
         await saga.HandleEventAndDispatchAsync(endContext);
 
         // Assert - token should have been cancelled
@@ -164,14 +164,14 @@ public sealed class SagaTimeoutTests
         Initialize(saga);
 
         // Act - create saga
-        var createContext = CreateContext(saga, new StartEvent());
+        var createContext = CreateContext(new StartEvent());
         await saga.HandleEventAndDispatchAsync(createContext);
 
         var state = Assert.Single(_store.States);
         var sagaId = state.Id;
 
         // Act - simulate timeout by sending SagaTimedOutEvent
-        var timeoutContext = CreateContextWithSagaId(saga, new SagaTimedOutEvent(sagaId), sagaId);
+        var timeoutContext = CreateContextWithSagaId(new SagaTimedOutEvent(sagaId), sagaId);
         await saga.HandleEventAndDispatchAsync(timeoutContext);
 
         // Assert - saga should be deleted (final state reached)
@@ -195,7 +195,7 @@ public sealed class SagaTimeoutTests
         Initialize(saga);
 
         // Act
-        var context = CreateContext(saga, new StartEvent());
+        var context = CreateContext(new StartEvent());
         await saga.HandleEventAndDispatchAsync(context);
 
         // Assert - no SagaTimedOutEvent should be scheduled
@@ -207,7 +207,7 @@ public sealed class SagaTimeoutTests
         Assert.Null(state.TimeoutToken);
     }
 
-    private TestConsumeContext CreateContext(Saga saga, object message)
+    private TestConsumeContext CreateContext(object message)
     {
         var context = new TestConsumeContext
         {
@@ -224,9 +224,9 @@ public sealed class SagaTimeoutTests
         return context;
     }
 
-    private TestConsumeContext CreateContextWithSagaId(Saga saga, object message, Guid sagaId)
+    private TestConsumeContext CreateContextWithSagaId(object message, Guid sagaId)
     {
-        var context = CreateContext(saga, message);
+        var context = CreateContext(message);
         context.MutableHeaders.Set(SagaContextData.SagaId, sagaId.ToString("D"));
         return context;
     }

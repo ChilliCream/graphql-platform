@@ -121,33 +121,42 @@ public sealed class ParserOptions
     public bool NoLocations { get; }
 
     /// <summary>
+    /// <para>
     /// Parser CPU and memory usage is linear to the number of tokens in a document
     /// however in extreme cases it becomes quadratic due to memory exhaustion.
     /// Parsing happens before validation so even invalid queries can burn lots of
     /// CPU time and memory.
-    ///
+    /// </para>
+    /// <para>
     /// To prevent this you can set a maximum number of tokens allowed within a document.
+    /// </para>
     /// </summary>
     public int MaxAllowedTokens { get; }
 
     /// <summary>
+    /// <para>
     /// Parser CPU and memory usage is linear to the number of nodes in a document
     /// however in extreme cases it becomes quadratic due to memory exhaustion.
     /// Parsing happens before validation so even invalid queries can burn lots of
     /// CPU time and memory.
-    ///
+    /// </para>
+    /// <para>
     /// To prevent this you can set a maximum number of nodes allowed within a document.
+    /// </para>
     /// </summary>
     public int MaxAllowedNodes { get; }
 
     /// <summary>
+    /// <para>
     /// Parser CPU and memory usage is linear to the number of nodes in a document
     /// however in extreme cases it becomes quadratic due to memory exhaustion.
     /// Parsing happens before validation so even invalid queries can burn lots of
     /// CPU time and memory.
-    ///
+    /// </para>
+    /// <para>
     /// To prevent this you can set a maximum number of fields allowed within a document
     /// as fields is an easier way to estimate query size for GraphQL requests.
+    /// </para>
     /// </summary>
     public int MaxAllowedFields { get; }
 

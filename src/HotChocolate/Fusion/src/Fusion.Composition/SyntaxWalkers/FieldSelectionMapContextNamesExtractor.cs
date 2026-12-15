@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using HotChocolate.Fusion.Language;
-using HotChocolate.Fusion.SourceSchemaValidationRules;
 
 namespace HotChocolate.Fusion.SyntaxWalkers;
 
@@ -27,7 +26,7 @@ internal sealed class FieldSelectionMapContextNamesExtractor()
     protected override ISyntaxVisitorAction Enter(PathNode node, List<string> context)
     {
         if (node.ContextName is { } contextName
-            && !ContextNameInvalidRule.IsReservedName(contextName.Value))
+            && contextName.Value is not "context")
         {
             context.Add(contextName.Value);
         }

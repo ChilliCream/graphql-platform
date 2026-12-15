@@ -1,4 +1,4 @@
-﻿namespace HotChocolate.Types;
+namespace HotChocolate.Types;
 
 //// Ported tests from XmlDocumentationProviderTests to ensure identical behavior between both documentation providers.
 

@@ -373,7 +373,11 @@ internal static class ConnectorSchemaValidator
                     {
                         if (ConnectorSelectionReader.TryParse(requireMap, out var requireSelection, out _))
                         {
-                            ConnectorSelectionReader.CollectRequirementFields(schema, requireSelection, type, keyFields);
+                            ConnectorSelectionReader.CollectRequirementFields(
+                                schema,
+                                requireSelection,
+                                type,
+                                keyFields);
                         }
                         else
                         {
