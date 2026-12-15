@@ -63,7 +63,7 @@ internal sealed class ApolloMappingConverter(
         }
         else
         {
-            result = converter.ConvertExpression(apolloAst.Value!, targetType, scope, allowRootList: true);
+            result = converter.ConvertExpression(apolloAst.Value!, targetType, scope, allowRootList: !template);
         }
 
         if (template)

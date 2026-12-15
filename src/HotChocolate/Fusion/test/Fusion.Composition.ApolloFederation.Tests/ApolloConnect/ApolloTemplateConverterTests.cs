@@ -59,6 +59,10 @@ public sealed class ApolloTemplateConverterTests
     [Theory]
     [InlineData("{$args.id}")]
     [InlineData("{$config.id->add($request.id)}")]
+    [InlineData("{$(2)->as($local, $args.id)->add($local)}")]
+    [InlineData("{$(2)->as($local, $local)->add($local)}")]
+    [InlineData("{$(2)->as($local)->add($local)}{$local}")]
+    [InlineData("{$($(2)->as($local)) ?? $local}")]
     public void ConvertBaseUrl_Should_RejectOtherVariables_When_Referenced(string text)
     {
         // act
@@ -68,6 +72,70 @@ public sealed class ApolloTemplateConverterTests
 
         // assert
         Assert.Equal("The baseURL of source 'api' in schema 'products' can only use $config and $env.", error.Message);
+    }
+
+    [Theory]
+    [InlineData("/items/{$args.items}",
+        """/items/{$(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: $(true)->fusion__apollo_root()[id] }]->fusion__apollo_ungroup()->fusion__apollo_template()}""")]
+    [InlineData("/items/{$args.items ?? $(\"fallback\")}",
+        """/items/{$(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: $(true)->fusion__apollo_root()[id] ?? $("fallback") }]->fusion__apollo_ungroup()->fusion__apollo_template()}""")]
+    [InlineData("/items/{$args.items ?! $(\"fallback\")}",
+        """/items/{$(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: $(true)->fusion__apollo_root()[id] | $("fallback") }]->fusion__apollo_ungroup()->fusion__apollo_template()}""")]
+    [InlineData("/items/{$(42) ?? $args.items}",
+        """/items/{$(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: $(42) ?? $(true)->fusion__apollo_root()[id] }]->fusion__apollo_ungroup()->fusion__apollo_template()}""")]
+    public void ConvertRoute_Should_NormalizeRootList_When_UsedInTemplate(string source, string expected)
+    {
+        // arrange
+        var bindings = new Dictionary<string, IValueSelectionNode>
+        {
+            ["$args.items"] = FieldSelectionMapParser.Parse("[id]")
+        };
+
+        // act
+        var result = ApolloTemplateConverter.ConvertRoute(source, ConnectVersion.V04, bindings, new CompositionLog());
+
+        // assert
+        MappingTemplateParser.Parse(result);
+        result.MatchInlineSnapshot(expected);
+    }
+
+    [Theory]
+    [InlineData("[id] ?? $(1)",
+        """/items/{$(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: $(true)->fusion__apollo_root()[id] ?? $(1) }]->fusion__apollo_ungroup()->fusion__apollo_template()}""")]
+    [InlineData("$(1) | [id]",
+        """/items/{$(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: $(1) | $(true)->fusion__apollo_root()[id] }]->fusion__apollo_ungroup()->fusion__apollo_template()}""")]
+    public void ConvertRoute_Should_NormalizeRootList_When_BindingContainsOperator(string binding, string expected)
+    {
+        // arrange
+        var bindings = new Dictionary<string, IValueSelectionNode>
+        {
+            ["$args.items"] = FieldSelectionMapParser.Parse(binding)
+        };
+
+        // act
+        var result = ApolloTemplateConverter.ConvertRoute(
+            "/items/{$args.items}", ConnectVersion.V04, bindings, new CompositionLog());
+
+        // assert
+        MappingTemplateParser.Parse(result);
+        result.MatchInlineSnapshot(expected);
+    }
+
+    [Theory]
+    [InlineData("https://example.test/{$(2)->as($local)->add($local)}",
+        """https://example.test/{$(2)->fusion__apollo_as(x => x->fusion__apollo_add(x1 => x))->fusion__apollo_template()}""")]
+    [InlineData("https://example.test/{$(2)->as($local, $config.value)->add($local)}",
+        """https://example.test/{$(2)->fusion__apollo_as(x1 => x1->fusion__apollo_as(x2 => $(true)->fusion__apollo_variable("$config")->fusion__apollo_prop("value"), x => x1->fusion__apollo_add(x3 => x), x4 => $(true)->fusion__apollo_variable("$local")))->fusion__apollo_template()}""")]
+    public void ConvertBaseUrl_Should_AllowLocalVariable_When_BoundInPath(string source, string expected)
+    {
+        // act
+        var result = ApolloTemplateConverter.ConvertBaseUrl(
+            source,
+            ConnectVersion.V04, new Dictionary<string, IValueSelectionNode>(), new CompositionLog(), "api", "products");
+
+        // assert
+        MappingTemplateParser.Parse(result);
+        result.MatchInlineSnapshot(expected);
     }
 
     [Fact]

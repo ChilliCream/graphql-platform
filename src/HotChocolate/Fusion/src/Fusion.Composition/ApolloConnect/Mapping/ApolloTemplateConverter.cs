@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text;
 using HotChocolate.Fusion.Language;
 using HotChocolate.Fusion.Logging.Contracts;
@@ -56,7 +57,7 @@ internal static class ApolloTemplateConverter
             }
             else if (part is ApolloTemplateExpression expression)
             {
-                if (sourceName is not null && HasDisallowedVariable(expression.Mapping))
+                if (sourceName is not null && HasDisallowedVariable(expression.Mapping, []))
                 {
                     throw new InvalidOperationException(
                         $"The baseURL of source '{sourceName}' in schema '{schemaName}' "
@@ -73,25 +74,57 @@ internal static class ApolloTemplateConverter
         return result.ToString();
     }
 
-    private static bool HasDisallowedVariable(object? node)
+    private static bool HasDisallowedVariable(object? node, ImmutableHashSet<string> locals)
         => node switch
         {
             null => false,
-            ApolloVariableNode { Name: { } name } => name is not ("config" or "env"),
-            ApolloMappingDocumentNode document => HasDisallowedVariable(document.Value)
-                || HasDisallowedVariable(document.Selection),
-            ApolloPathNode path => HasDisallowedVariable(path.Head)
-                || path.Steps.Any(HasDisallowedVariable)
-                || HasDisallowedVariable(path.Selection),
-            ApolloExpressionHeadNode head => HasDisallowedVariable(head.Expression),
-            ApolloMethodStepNode method => method.Arguments is { } arguments && arguments.Any(HasDisallowedVariable),
-            ApolloSelectionListNode selection => selection.Items.Any(HasDisallowedVariable),
-            ApolloPathSelectionNode selection => HasDisallowedVariable(selection.Path),
-            ApolloAliasedValueNode alias => HasDisallowedVariable(alias.Value),
-            ApolloAliasedGroupNode group => HasDisallowedVariable(group.Selection),
-            ApolloObjectNode obj => HasDisallowedVariable(obj.Selection),
-            ApolloArrayNode array => array.Items.Any(HasDisallowedVariable),
-            ApolloOperatorNode op => op.Operands.Any(HasDisallowedVariable),
+            ApolloVariableNode { Name: { } name } => name is not ("config" or "env") && !locals.Contains(name),
+            ApolloMappingDocumentNode document => HasDisallowedVariable(document.Value, locals)
+                || HasDisallowedVariable(document.Selection, locals),
+            ApolloPathNode path => HasDisallowedVariableInPath(path, locals),
+            ApolloExpressionHeadNode head => HasDisallowedVariable(head.Expression, locals),
+            ApolloMethodStepNode method => method.Arguments is { } arguments
+                && arguments.Any(argument => HasDisallowedVariable(argument, locals)),
+            ApolloSelectionListNode selection => selection.Items.Any(item => HasDisallowedVariable(item, locals)),
+            ApolloPathSelectionNode selection => HasDisallowedVariable(selection.Path, locals),
+            ApolloAliasedValueNode alias => HasDisallowedVariable(alias.Value, locals),
+            ApolloAliasedGroupNode group => HasDisallowedVariable(group.Selection, locals),
+            ApolloObjectNode obj => HasDisallowedVariable(obj.Selection, locals),
+            ApolloArrayNode array => array.Items.Any(item => HasDisallowedVariable(item, locals)),
+            ApolloOperatorNode op => op.Operands.Any(operand => HasDisallowedVariable(operand, locals)),
             _ => false
         };
+
+    private static bool HasDisallowedVariableInPath(ApolloPathNode path, ImmutableHashSet<string> locals)
+    {
+        if (HasDisallowedVariable(path.Head, locals))
+        {
+            return true;
+        }
+
+        foreach (var step in path.Steps)
+        {
+            if (step is ApolloMethodStepNode { Name: "as", Arguments: { Length: 1 or 2 } arguments }
+                && arguments[0] is ApolloPathNode
+                {
+                    Head: ApolloVariableNode { Name: { } name },
+                    Steps.IsEmpty: true,
+                    Selection: null
+                })
+            {
+                if (arguments.Length == 2 && HasDisallowedVariable(arguments[1], locals))
+                {
+                    return true;
+                }
+
+                locals = locals.Add(name);
+            }
+            else if (HasDisallowedVariable(step, locals))
+            {
+                return true;
+            }
+        }
+
+        return HasDisallowedVariable(path.Selection, locals);
+    }
 }
