@@ -1,4 +1,4 @@
-﻿namespace eShop.Catalog.Models;
+namespace eShop.Catalog.Models;
 
 public sealed class ProductType
 {
