@@ -1,4 +1,4 @@
-﻿using CookieCrumble.Resources;
+using CookieCrumble.Resources;
 using HotChocolate.Execution;
 using HotChocolate.Execution.Configuration;
 using Microsoft.Extensions.DependencyInjection;
