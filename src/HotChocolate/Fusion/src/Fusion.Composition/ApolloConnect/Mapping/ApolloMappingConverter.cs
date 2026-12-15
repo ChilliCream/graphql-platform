@@ -46,13 +46,17 @@ internal sealed class ApolloMappingConverter(
         }
         else
         {
-            result = converter.ConvertExpression(apolloAst.Value!, targetType, scope);
+            result = converter.ConvertExpression(apolloAst.Value!, targetType, scope, allowRootList: true);
         }
 
         return result.ToString(indented: false);
     }
 
-    private IValueSelectionNode ConvertExpression(IApolloExpressionNode expression, IType? type, Scope scope)
+    private IValueSelectionNode ConvertExpression(
+        IApolloExpressionNode expression,
+        IType? type,
+        Scope scope,
+        bool allowRootList = false)
     {
         if (TryConvertLiteral(expression, out var literal))
         {
@@ -62,7 +66,7 @@ internal sealed class ApolloMappingConverter(
         switch (expression)
         {
             case ApolloPathNode path:
-                return ConvertPath(path, type, scope);
+                return ConvertPath(path, type, scope, allowRootList);
 
             case ApolloObjectNode obj:
                 return ConvertObject(obj.Selection, type, scope);
@@ -77,10 +81,12 @@ internal sealed class ApolloMappingConverter(
                         item => AsArgument(ConvertExpression(item, itemType, scope))).ToImmutableArray());
 
             case ApolloOperatorNode op:
-                var branches = op.Operands.Select(operand => ConvertExpression(operand, type, scope));
+                var branches = op.Operands.Select(operand => ConvertExpression(operand, type, scope, allowRootList));
                 return op.Operator is ApolloOperator.NullishCoalescing
                     ? new CoalesceValueSelectionNode(
-                        branches.Select(branch => branch is ChoiceValueSelectionNode ? Group(branch) : branch)
+                        branches.Select(branch => branch is ChoiceValueSelectionNode
+                                ? Group(NormalizeEmbeddedBinding(branch))
+                                : branch)
                             .ToImmutableArray())
                     : new ChoiceValueSelectionNode(branches.ToImmutableArray());
 
@@ -156,23 +162,48 @@ internal sealed class ApolloMappingConverter(
         }
     }
 
-    private IValueSelectionNode ConvertPath(ApolloPathNode path, IType? type, Scope scope)
+    private IValueSelectionNode ConvertPath(
+        ApolloPathNode path,
+        IType? type,
+        Scope scope,
+        bool allowRootList = false)
     {
         var start = 0;
+        var headIsResult = path.Steps.IsEmpty && path.Selection is null;
         var receiver = path.Head switch
         {
             ApolloKeyNode key => Property(Root(), key.Name, HasOptionalStep(path, 0)),
             ApolloVariableNode { Name: { } name } => BindVariable(name, path.Steps, scope, out start),
             ApolloVariableNode => Root(),
             ApolloCurrentValueNode => (IValueSelectionNode?)scope.Current ?? Root(),
-            ApolloExpressionHeadNode head =>
-                ConvertExpression(head.Expression, path.Steps.IsEmpty ? type : null, scope),
+            ApolloExpressionHeadNode head => ConvertExpression(
+                head.Expression,
+                path.Steps.IsEmpty ? type : null,
+                scope,
+                allowRootList && headIsResult),
             IApolloExpressionNode literal => ConvertExpression(literal, null, scope),
             _ => Encode(path.Location, "path head")
         };
 
+        if (path.Head is ApolloVariableNode { Name: not null }
+            && (!allowRootList || start < path.Steps.Length || path.Selection is not null))
+        {
+            receiver = NormalizeEmbeddedBinding(receiver);
+        }
+
         return ConvertTail(path, start, receiver, type, scope);
     }
+
+    private static IValueSelectionNode NormalizeEmbeddedBinding(IValueSelectionNode binding)
+        => binding switch
+        {
+            ListValueSelectionNode list => new FunctionCallListValueSelectionNode(Root(), list),
+            ChoiceValueSelectionNode choice => new ChoiceValueSelectionNode(
+                choice.Branches.Select(NormalizeEmbeddedBinding).ToImmutableArray()),
+            CoalesceValueSelectionNode coalesce => new CoalesceValueSelectionNode(
+                coalesce.Branches.Select(NormalizeEmbeddedBinding).ToImmutableArray()),
+            _ => binding
+        };
 
     private IValueSelectionNode ConvertTail(
         ApolloPathNode path,
@@ -276,7 +307,7 @@ internal sealed class ApolloMappingConverter(
         var current = NewParameter();
         var argument = ConvertMethodArgument(arguments[1], scope);
         var tail = ConvertTail(path, start, current, type, nextScope);
-        var previous = Lambda(NewParameter(), BindVariable(name, [], scope, out _));
+        var previous = Lambda(NewParameter(), NormalizeEmbeddedBinding(BindVariable(name, [], scope, out _)));
         var bind = Call(current, "as", [argument, Lambda(local, tail), previous]);
         return Call(AsReceiver(receiver), "as", [Lambda(current, bind)]);
     }

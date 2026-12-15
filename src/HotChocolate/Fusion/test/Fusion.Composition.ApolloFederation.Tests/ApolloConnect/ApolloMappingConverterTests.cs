@@ -165,6 +165,46 @@ public sealed class ApolloMappingConverterTests
     }
 
     [Theory]
+    [InlineData("$args.items", "[[{ id }]]", "[[{ id }]]")]
+    [InlineData("$args.items", "[{ id }] ?? items[id]", "[{ id }] ?? items[id]")]
+    [InlineData("items: $args.items", "[{ id }]", "{ items: " + Root + "[{ id }] }")]
+    [InlineData("items: $args.items", "[[{ id }]]", "{ items: " + Root + "[[{ id }]] }")]
+    [InlineData("items: $args.items", "[{ id }] ?? items[id]", "{ items: " + Root + "[{ id }] ?? items[id] }")]
+    [InlineData("items: $args.items", "items[id] | [id]", "{ items: items[id] | " + Root + "[id] }")]
+    [InlineData("$args.items->size", "[{ id }]", Root + "[{ id }]->fusion__apollo_size()")]
+    [InlineData("$.id->echo($args.items)", "[{ id }]", Id + "->fusion__apollo_echo(x => " + Root + "[{ id }])")]
+    [InlineData("$.id->echo($args.items)", "[{ id }] ?? items[id]", Id + "->fusion__apollo_echo(x => " + Group
+        + "[{ value: " + Root + "[{ id }] ?? items[id] }]" + Ungroup + ")")]
+    [InlineData("$.id->echo($args.items)", "items[id] | [id]", Id + "->fusion__apollo_echo(x => " + Group
+        + "[{ value: items[id] | " + Root + "[id] }]" + Ungroup + ")")]
+    [InlineData("[$args.items]", "[{ id }]", "$(true)->fusion__apollo_array(" + Root + "[{ id }])")]
+    [InlineData("[$args.items]", "[{ id }] ?? items[id]", "$(true)->fusion__apollo_array(" + Group
+        + "[{ value: " + Root + "[{ id }] ?? items[id] }]" + Ungroup + ")")]
+    [InlineData("[$args.items]", "items[id] | [id]", "$(true)->fusion__apollo_array(" + Group
+        + "[{ value: items[id] | " + Root + "[id] }]" + Ungroup + ")")]
+    public void Convert_Should_PreserveListProjection_When_SubstitutingBinding(
+        string source,
+        string binding,
+        string snapshot)
+    {
+        // arrange
+        var bindings = new Dictionary<string, IValueSelectionNode>
+        {
+            ["$args.items"] = FieldSelectionMapParser.Parse(binding)
+        };
+        var log = new CompositionLog();
+        var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
+
+        // act
+        var native = ApolloMappingConverter.Convert(document, bindings, source, null, log);
+
+        // assert
+        AssertRoundTrip(native);
+        native.MatchInlineSnapshot(snapshot);
+        Assert.True(log.IsEmpty);
+    }
+
+    [Theory]
     [InlineData("id: 1, nested: $({ \"sold-to\": 1 })", "quoted output key",
         "{ id: $(1), nested: $(\"eyAic29sZC10byI6IDEgfQ==\")->fusion__apollo_encoded(\"v0.4\") }")]
     [InlineData("$.item->as(1)", "invalid as binding",
