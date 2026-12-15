@@ -128,11 +128,9 @@ public sealed class SchemaCompositionTests
         // arrange
         var harness = CreateHarness();
         var builder = DistributedApplication.CreateBuilder();
-#pragma warning disable CS0618 // The file based source schema API is under test.
         var source = builder
             .AddProject("products", GetTestProjectFile())
             .WithGraphQLSchemaFile("missing.graphql");
-#pragma warning restore CS0618
         var gateway = builder
             .AddProject("gateway", GetTestProjectFile())
             .WithNitroComposition()
@@ -508,11 +506,9 @@ public sealed class SchemaCompositionTests
 
             var harness = CreateHarness();
             var builder = DistributedApplication.CreateBuilder();
-#pragma warning disable CS0618 // The file based source schema API is under test.
             var products = builder
                 .AddProject("products", sourceProjectFile)
                 .WithGraphQLSchemaFile();
-#pragma warning restore CS0618
             builder
                 .AddProject("gateway", gatewayProjectFile)
                 .WithNitroComposition()
@@ -548,11 +544,9 @@ public sealed class SchemaCompositionTests
         // schema cannot be loaded and the gateway must not start with a partial schema.
         var harness = CreateHarness();
         var builder = DistributedApplication.CreateBuilder();
-#pragma warning disable CS0618 // The file based source schema API is under test.
         var products = builder
             .AddProject("products", GetTestProjectFile())
             .WithGraphQLSchemaFile();
-#pragma warning restore CS0618
         builder
             .AddProject("gateway", GetTestProjectFile())
             .WithNitroComposition()
@@ -706,11 +700,9 @@ public sealed class SchemaCompositionTests
         // arrange
         var harness = CreateHarness();
         var builder = DistributedApplication.CreateBuilder();
-#pragma warning disable CS0618 // The file based source schema API is under test.
         var orders = builder
             .AddProject("orders", GetTestProjectFile())
             .WithGraphQLSchemaFile();
-#pragma warning restore CS0618
         builder
             .AddProject("gateway", GetTestProjectFile())
             .WithNitroComposition()
@@ -828,11 +820,9 @@ public sealed class SchemaCompositionTests
         var products = builder
             .AddProject("products", GetTestProjectFile())
             .WithGraphQLHttpEndpoint();
-#pragma warning disable CS0618 // The file based source schema API is under test.
         var orders = builder
             .AddProject("orders", GetTestProjectFile())
             .WithGraphQLSchemaFile();
-#pragma warning restore CS0618
         var telemetry = builder.AddProject("telemetry", GetTestProjectFile());
         builder
             .AddProject("gateway1", GetTestProjectFile())
@@ -1017,12 +1007,10 @@ public sealed class SchemaCompositionTests
         using var project = new TempSourceSchemaProject("""{ "name": "products" }""");
         var harness = CreateHarness();
         var builder = DistributedApplication.CreateBuilder();
-#pragma warning disable CS0618 // The retired schema endpoint API is under test.
         var products = builder
             .AddProject("products", project.ProjectFile)
             .WithHttpEndpoint(name: "http")
             .WithGraphQLSchemaEndpoint();
-#pragma warning restore CS0618
         builder
             .AddProject("gateway", GetTestProjectFile())
             .WithNitroComposition()

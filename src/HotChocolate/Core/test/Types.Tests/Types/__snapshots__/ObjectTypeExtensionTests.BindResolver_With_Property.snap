@@ -1,4 +1,4 @@
-﻿schema {
+schema {
   query: BindResolver_With_Property_PersonDto
 }
 

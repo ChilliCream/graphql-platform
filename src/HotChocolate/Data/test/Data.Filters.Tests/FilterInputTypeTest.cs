@@ -679,7 +679,7 @@ public class FilterInputTypeTest : FilterTestBase
 
             descriptor.Field(x => x.Friends)
                 .Extend()
-                .OnBeforeCompletion((ctx, x) => x.Handler = new CustomHandler());
+                .OnBeforeCompletion((_, x) => x.Handler = new CustomHandler());
         }
     }
 
