@@ -243,7 +243,8 @@ public class ReplicatedMutationGroupTests : FusionTestBase
         var http = create.Directives.Single(t => t.Name.Value == "fusion__http");
         var withoutHttp = create.WithDirectives([.. create.Directives.Where(d => d != http)]);
         var sibling = (moveHttp ? create : withoutHttp).WithName(new NameNode("other"));
-        var newGroup = group.WithFields([.. group.Fields.Select(f => f == create && moveHttp ? withoutHttp : f), sibling]);
+        var newGroup = group.WithFields(
+            [.. group.Fields.Select(f => f == create && moveHttp ? withoutHttp : f), sibling]);
         var schema = FusionSchemaDefinition.Create(document.WithDefinitions(
             [.. document.Definitions.Select(d => d == group ? newGroup : d)]));
         const string operation = """mutation { account: user { caption: label(value: "included") create { id } } }""";
