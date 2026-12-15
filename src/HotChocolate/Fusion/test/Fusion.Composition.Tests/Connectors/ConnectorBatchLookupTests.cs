@@ -529,11 +529,13 @@ public sealed class ConnectorBatchLookupTests
             entry.Message);
     }
 
-    [Fact]
-    public void BatchLookup_Should_Fail_When_MaxSizeIsNegative()
+    [Theory]
+    [InlineData("-1")]
+    [InlineData("-2147483648")]
+    public void BatchLookup_Should_Fail_When_MaxSizeIsNegative(string literal)
     {
         // arrange
-        var sourceSchemaText = CreateInvalidBatchSchema("@lookup @batch(maxSize: -1)", "ids: [ID!]!", "[User]");
+        var sourceSchemaText = CreateInvalidBatchSchema($"@lookup @batch(maxSize: {literal})", "ids: [ID!]!", "[User]");
 
         // act
         var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
