@@ -121,9 +121,10 @@ public class SnapshotTests
     [InlineData("true")]
     public async Task Match_StrictMode_On(string strictMode)
     {
+        var previousStrictMode = Environment.GetEnvironmentVariable("COOKIE_CRUMBLE_STRICT_MODE");
         Environment.SetEnvironmentVariable("COOKIE_CRUMBLE_STRICT_MODE", strictMode);
 
-        var snapshot = new Snapshot();
+        var snapshot = new Snapshot(postFix: TestEnvironment.TargetFramework);
         snapshot.Add(new MyClass { Foo = "123" });
 
         async Task Act1() => await snapshot.MatchAsync();
@@ -147,7 +148,81 @@ public class SnapshotTests
         }
         finally
         {
-            Environment.SetEnvironmentVariable("COOKIE_CRUMBLE_STRICT_MODE", null);
+            Environment.SetEnvironmentVariable("COOKIE_CRUMBLE_STRICT_MODE", previousStrictMode);
+
+            var mismatchFilePrefix = Path.Combine(
+                GetSnapshotDirectory(),
+                "__mismatch__",
+                $"SnapshotTests.Match_StrictMode_On_{TestEnvironment.TargetFramework}");
+            DeleteFiles([$"{mismatchFilePrefix}.snap", $"{mismatchFilePrefix}.md"]);
+        }
+    }
+
+    [Fact]
+    public async Task Match_Should_WriteMismatchFiles_When_StrictModeIsOnAndSnapshotIsMissing()
+    {
+        // arrange
+        var previousStrictMode = Environment.GetEnvironmentVariable("COOKIE_CRUMBLE_STRICT_MODE");
+        Environment.SetEnvironmentVariable("COOKIE_CRUMBLE_STRICT_MODE", "on");
+
+        const string suffix = TestEnvironment.TargetFramework;
+        var snapshot = new Snapshot();
+        snapshot.Add(new MyClass { Foo = "Baz" });
+
+        var mismatchFilePrefix = Path.Combine(
+            GetSnapshotDirectory(),
+            "__mismatch__",
+            "SnapshotTests.Match_Should_WriteMismatchFiles_When_StrictModeIsOnAndSnapshotIsMissing_");
+        string[] mismatchFiles =
+        [
+            $"{mismatchFilePrefix}MA_{suffix}.snap",
+            $"{mismatchFilePrefix}M_{suffix}.snap",
+            $"{mismatchFilePrefix}MMA_{suffix}.md",
+            $"{mismatchFilePrefix}MM_{suffix}.md"
+        ];
+        DeleteFiles(mismatchFiles);
+
+        async Task Act1() => await snapshot.SetPostFix($"MA_{suffix}").MatchAsync();
+        void Act2() => snapshot.SetPostFix($"M_{suffix}").Match();
+        async Task Act3() => await snapshot.SetPostFix($"MMA_{suffix}").MatchMarkdownAsync();
+        void Act4() => snapshot.SetPostFix($"MM_{suffix}").MatchMarkdown();
+
+        try
+        {
+            // act
+            await Assert.ThrowsAsync<XunitException>(Act1);
+            Assert.Throws<XunitException>(Act2);
+            await Assert.ThrowsAsync<XunitException>(Act3);
+            Assert.Throws<XunitException>(Act4);
+
+            // assert
+            const string expectedSnapshot =
+                """
+                {
+                  "Foo": "Baz"
+                }
+
+                """;
+            const string expectedMarkdown =
+                """
+                # Match_Should_WriteMismatchFiles_When_StrictModeIsOnAndSnapshotIsMissing
+
+                ```json
+                {
+                  "Foo": "Baz"
+                }
+                ```
+
+                """;
+            mismatchFiles
+                .Select(File.ReadAllText)
+                .MatchInlineSnapshots([expectedSnapshot, expectedSnapshot, expectedMarkdown, expectedMarkdown]);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("COOKIE_CRUMBLE_STRICT_MODE", previousStrictMode);
+
+            DeleteFiles(mismatchFiles);
         }
     }
 
@@ -157,6 +232,7 @@ public class SnapshotTests
     [InlineData(3, null)]
     public async Task Match_StrictMode_Off(int number, string? strictMode)
     {
+        var previousStrictMode = Environment.GetEnvironmentVariable("COOKIE_CRUMBLE_STRICT_MODE");
         Environment.SetEnvironmentVariable("COOKIE_CRUMBLE_STRICT_MODE", strictMode);
 
         var suffix = $"{number}_{TestEnvironment.TargetFramework}";
@@ -175,8 +251,7 @@ public class SnapshotTests
             var result3 = await Record.ExceptionAsync(Act3);
             var result4 = Record.Exception(Act4);
 
-            static string GetCallerFilePath([CallerFilePath] string filePath = "") => filePath;
-            var directory = Path.GetDirectoryName(GetCallerFilePath()) + "/__snapshots__";
+            var directory = GetSnapshotDirectory();
 
             File.Delete($"{directory}/SnapshotTests.Match_StrictMode_Off_MA_{suffix}.snap");
             File.Delete($"{directory}/SnapshotTests.Match_StrictMode_Off_M_{suffix}.snap");
@@ -190,9 +265,20 @@ public class SnapshotTests
         }
         finally
         {
-            Environment.SetEnvironmentVariable("COOKIE_CRUMBLE_STRICT_MODE", null);
+            Environment.SetEnvironmentVariable("COOKIE_CRUMBLE_STRICT_MODE", previousStrictMode);
         }
     }
+
+    private static void DeleteFiles(string[] files)
+    {
+        foreach (var file in files.Where(File.Exists))
+        {
+            File.Delete(file);
+        }
+    }
+
+    private static string GetSnapshotDirectory([CallerFilePath] string filePath = "")
+        => Path.Combine(Path.GetDirectoryName(filePath)!, "__snapshots__");
 
     public class MyClass
     {
