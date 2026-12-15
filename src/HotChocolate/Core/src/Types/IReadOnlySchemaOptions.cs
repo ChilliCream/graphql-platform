@@ -267,13 +267,13 @@ public interface IReadOnlySchemaOptions
     bool ApplyShareableToCollectionSegmentInfo { get; }
 
     /// <summary>
-    /// Applies the @sharable directive to the `node(id)` and `nodes(id)`
+    /// Applies the @sharable directive to the <c>node(id)</c> and <c>nodes(id)</c>
     /// field when Global Object Identification is turned on.
     /// </summary>
     bool ApplyShareableToNodeFields { get; }
 
     /// <summary>
-    /// Applies the @inaccessible directive to the `node(id)` and `nodes(ids)`
+    /// Applies the @inaccessible directive to the <c>node(id)</c> and <c>nodes(ids)</c>
     /// field when Global Object Identification is turned on.
     /// </summary>
     bool ApplyInaccessibleToNodeFields { get; }

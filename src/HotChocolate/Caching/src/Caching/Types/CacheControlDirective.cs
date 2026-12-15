@@ -3,7 +3,7 @@ using System.Collections.Immutable;
 namespace HotChocolate.Caching;
 
 /// <summary>
-/// The `@cacheControl` directive may be provided for individual fields or
+/// The <c>@cacheControl</c> directive may be provided for individual fields or
 /// entire object, interface or union types to provide caching hints to
 /// the executor.
 /// </summary>
@@ -12,12 +12,12 @@ namespace HotChocolate.Caching;
 /// in seconds.
 /// </param>
 /// <param name="scope">
-/// If `PRIVATE`, the field's value is specific to a single user.
-/// The default value is `PUBLIC`, which means the field's value
+/// If <c>PRIVATE</c>, the field's value is specific to a single user.
+/// The default value is <c>PUBLIC</c>, which means the field's value
 /// is not tied to a single user.
 /// </param>
 /// <param name="inheritMaxAge">
-/// If `true`, the field inherits the `maxAge` of its parent field.
+/// If <c>true</c>, the field inherits the <c>maxAge</c> of its parent field.
 /// </param>
 /// <param name="sharedMaxAge">
 /// Gets the maximum amount of time this field's cached value is valid
@@ -50,13 +50,13 @@ public sealed class CacheControlDirective(
     public int? SharedMaxAge { get; } = sharedMaxAge;
 
     /// <summary>
-    /// If `true`, the field inherits the `maxAge` of its parent field.
+    /// If <c>true</c>, the field inherits the <c>maxAge</c> of its parent field.
     /// </summary>
     public bool? InheritMaxAge { get; } = inheritMaxAge;
 
     /// <summary>
-    /// If `PRIVATE`, the field's value is specific to a single user.
-    /// The default value is `PUBLIC`, which means the field's value
+    /// If <c>PRIVATE</c>, the field's value is specific to a single user.
+    /// The default value is <c>PUBLIC</c>, which means the field's value
     /// is not tied to a single user.
     /// </summary>
     public CacheControlScope? Scope { get; } = scope;
