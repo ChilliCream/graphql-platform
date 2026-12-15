@@ -687,7 +687,7 @@ public sealed class SettingsComposerBatchTests
     public void Compose_Should_Throw_When_BatchSchemaOptionContainsEntryFields(string name, string field)
     {
         // arrange
-        var settings = Parse($$"""{ "crm": {}, "{{name}}": { "{{field}}": {} } }""");
+        var settings = Parse($$"""{ "name": "subgraph", "crm": {}, "{{name}}": { "{{field}}": {} } }""");
 
         // act
         void Act() => Compose([settings], new CompositionLog());
@@ -706,7 +706,7 @@ public sealed class SettingsComposerBatchTests
     public void Compose_Should_Throw_When_BatchSchemaOptionContainsUnknownFields(string name, string value)
     {
         // arrange
-        var settings = Parse($$"""{ "crm": {}, "{{name}}": {{value}} }""");
+        var settings = Parse($$"""{ "name": "subgraph", "crm": {}, "{{name}}": {{value}} }""");
 
         // act
         void Act() => Compose([settings], new CompositionLog());
@@ -723,7 +723,7 @@ public sealed class SettingsComposerBatchTests
     public void TryRead_Should_UseDefaults_When_BatchOptionIsEmpty(string name)
     {
         // arrange
-        using var settings = JsonDocument.Parse($$"""{ "crm": {}, "{{name}}": {} }""");
+        using var settings = JsonDocument.Parse($$"""{ "name": "crm", "crm": {}, "{{name}}": {} }""");
         var log = new CompositionLog();
 
         // act
