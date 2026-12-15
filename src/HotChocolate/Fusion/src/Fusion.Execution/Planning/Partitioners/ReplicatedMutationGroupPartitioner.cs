@@ -7,13 +7,6 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Fusion.Planning.Partitioners;
 
-internal sealed record OwnedMutationSelectionSet(
-    uint Id,
-    SelectionSetNode Node,
-    FusionObjectTypeDefinition MutationType,
-    string Owner)
-    : SelectionSet(Id, Node, MutationType, SelectionPath.Root);
-
 internal static class ReplicatedMutationGroupPartitioner
 {
     public static bool TryPartition(
@@ -111,7 +104,8 @@ internal static class ReplicatedMutationGroupPartitioner
 
                         foreach (var (owner, selections) in fragmentBranches)
                         {
-                            branches.Add((owner, inline.WithSelectionSet(CreateBranch(inline.SelectionSet, selections))));
+                            branches.Add((owner, inline.WithSelectionSet(
+                                CreateBranch(inline.SelectionSet, selections))));
                         }
 
                         break;
@@ -138,7 +132,8 @@ internal static class ReplicatedMutationGroupPartitioner
 
                         foreach (var (owner, selections) in nestedBranches)
                         {
-                            branches.Add((owner, field.WithSelectionSet(CreateBranch(field.SelectionSet!, selections))));
+                            branches.Add((owner, field.WithSelectionSet(
+                                CreateBranch(field.SelectionSet!, selections))));
                         }
 
                         break;
