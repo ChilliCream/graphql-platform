@@ -96,7 +96,8 @@ public sealed class LookupOrderReductionTests(ITestOutputHelper output) : Fusion
             {
                 var formatter = new YamlOperationPlanFormatter();
                 return (false, $"Seed {seed}: reference {referenceMeasures}, reduced {reducedMeasures}.\n"
-                    + $"Reference plan:\n{formatter.Format(referencePlan)}\nReduced plan:\n{formatter.Format(reducedPlan)}");
+                    + $"Reference plan:\n{formatter.Format(referencePlan)}\nReduced plan:\n{formatter.Format(
+                        reducedPlan)}");
             }
 
             return (false, null);
@@ -160,7 +161,8 @@ public sealed class LookupOrderReductionTests(ITestOutputHelper output) : Fusion
               @fusion__type(schema: C)
               @fusion__type(schema: D)
               @fusion__lookup(schema: B, key: "id", field: "bById(id: ID!): User", map: ["id"], internal: true)
-              @fusion__lookup(schema: C, key: "email", field: "cByEmail(email: String!): User", map: ["email"], internal: true)
+              @fusion__lookup(schema: C, key: "email", field: "cByEmail(email: String!): User",
+                map: ["email"], internal: true)
               @fusion__lookup(schema: D, key: "id", field: "dById(id: ID!): User", map: ["id"], internal: true) {
               id: ID! @fusion__field(schema: A) @fusion__field(schema: B) @fusion__field(schema: D)
               email: String! @fusion__field(schema: B, sourceExternal: true) @fusion__field(schema: D)
@@ -207,7 +209,8 @@ public sealed class LookupOrderReductionTests(ITestOutputHelper output) : Fusion
               @fusion__type(schema: Z)
               @fusion__lookup(schema: A, key: "id", field: "aById(id: ID!): User", map: ["id"], internal: true)
               @fusion__lookup(schema: C, key: "sku", field: "cBySku(sku: String!): User", map: ["sku"], internal: true)
-              @fusion__lookup(schema: C, key: "email", field: "cByEmail(email: String!): User", map: ["email"], internal: true) {
+              @fusion__lookup(schema: C, key: "email", field: "cByEmail(email: String!): User",
+                map: ["email"], internal: true) {
               id: ID! @fusion__field(schema: A) @fusion__field(schema: Z)
               sku: String! @fusion__field(schema: Z)
               email: String! @fusion__field(schema: A)

@@ -397,7 +397,8 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
             var providers = existingSchemas.Remove(otherCandidate);
             if (schema.TryGetBestDirectLookup(type, providers, otherCandidate, out var existingLookup))
             {
-                if (!schema.TryGetBestDirectLookup(type, providers.Add(candidate), otherCandidate, out var updatedLookup)
+                if (!schema.TryGetBestDirectLookup(
+                    type, providers.Add(candidate), otherCandidate, out var updatedLookup)
                     || !ReferenceEquals(existingLookup, updatedLookup))
                 {
                     return true;
