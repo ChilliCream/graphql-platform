@@ -1,4 +1,4 @@
-﻿{
+{
   "message": "The field `cde` must be implemented by object type `Foo`.",
   "type": "Foo",
   "extensions": {

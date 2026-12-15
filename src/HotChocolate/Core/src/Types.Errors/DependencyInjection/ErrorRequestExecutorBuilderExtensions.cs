@@ -22,12 +22,15 @@ public static class ErrorRequestExecutorBuilderExtensions
         => builder.AddTypeDiscoveryHandler(c => new FieldResultTypeDiscoveryHandler(c.TypeInspector));
 
     /// <summary>
+    /// <para>
     /// Defines the common interface that all errors implement.
     /// To specify the interface you can either provide an interface runtime type or a HotChocolate
     /// interface schema type.
-    ///
+    /// </para>
+    /// <para>
     /// This has to be used together with <see cref="ErrorAttribute"/>  or
     /// <see cref="ErrorObjectFieldDescriptorExtensions.Error"/>
+    /// </para>
     /// </summary>
     /// <param name="builder">
     /// The GraphQL configuration builder.
@@ -43,12 +46,15 @@ public static class ErrorRequestExecutorBuilderExtensions
         => builder.ConfigureSchema(x => x.AddErrorInterfaceType<T>());
 
     /// <summary>
+    /// <para>
     /// Defines the common interface that all errors implement.
     /// To specify the interface you can either provide an interface runtime type or a HotChocolate
     /// interface schema type.
-    ///
+    /// </para>
+    /// <para>
     /// This has to be used together with <see cref="ErrorAttribute"/>  or
     /// <see cref="ErrorObjectFieldDescriptorExtensions.Error"/>
+    /// </para>
     /// </summary>
     /// <param name="builder">
     /// The GraphQL configuration builder.

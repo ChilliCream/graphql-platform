@@ -3,7 +3,6 @@ using HotChocolate.Execution.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
-// ReSharper disable once CheckNamespace
 namespace Microsoft.Azure.Functions.Extensions.DependencyInjection;
 
 /// <summary>

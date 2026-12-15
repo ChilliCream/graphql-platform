@@ -310,7 +310,7 @@ public class RabbitMQDescriptorTests
     public void Transport_Should_DefaultBindModeImplicit_When_NotConfigured()
     {
         // arrange & act
-        var runtime = CreateRuntime(t => { });
+        var runtime = CreateRuntime(_ => { });
         var transport = runtime.Transports.OfType<RabbitMQMessagingTransport>().Single();
 
         // assert
