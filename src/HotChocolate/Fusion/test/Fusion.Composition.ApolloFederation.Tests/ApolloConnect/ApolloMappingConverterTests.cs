@@ -429,6 +429,23 @@ public sealed class ApolloMappingConverterTests
         """
         $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_prop("unknown")).{ id: $(true)->fusion__apollo_merge($(true)->fusion__apollo_spread_key(0, "id"), $(true)->fusion__apollo_root()->fusion__apollo_prop("id")) }
         """)]
+    public void Convert_Should_KeepOpaqueContribution_When_GroupedSpreadIsOpaque(string source, string snapshot)
+    {
+        // arrange
+        var log = new CompositionLog();
+        var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
+
+        // act
+        var native = ApolloMappingConverter.Convert(document, new Dictionary<string, IValueSelectionNode>(),
+            source, null, log);
+
+        // assert
+        AssertRoundTrip(native);
+        Assert.Equal(snapshot, native);
+        Assert.True(log.IsEmpty);
+    }
+
+    [Theory]
     [InlineData("id ...$($({ $->match(['a', { unrelated: 'A' }], ['b', $.unknown]) }))",
         """
         $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_match(["a", x => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { unrelated: $("A") } }]->fusion__apollo_ungroup()], ["b", x1 => $(true)->fusion__apollo_root()->fusion__apollo_prop("unknown")])).{ id: $(true)->fusion__apollo_merge($(true)->fusion__apollo_root()->fusion__apollo_prop("id"), $(true)->fusion__apollo_spread_key(0, "id")), unrelated: $(true)->fusion__apollo_spread_key(0, "unrelated") }
