@@ -421,6 +421,22 @@ public sealed class ApolloMappingConverterTests
     }
 
     [Theory]
+    [InlineData("...$->match(['a', $({ id: 1, __typename: 'User' })], ['b', { id: 2, unrelated: 'B' }])",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_match(["a", x => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { id: $(1), __typename: $("User") } }]->fusion__apollo_ungroup()], ["b", x1 => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { id: $(2), unrelated: $("B") } }]->fusion__apollo_ungroup()])).{ id: $(true)->fusion__apollo_spread_key(0, "id"), __typename: $(true)->fusion__apollo_spread_key(0, "__typename"), unrelated: $(true)->fusion__apollo_spread_key(0, "unrelated") }
+        """)]
+    [InlineData("...$($->match(['a', { id: 1, __typename: 'User' }], ['b', { id: 2, unrelated: 'B' }]))",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_match(["a", x => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { id: $(1), __typename: $("User") } }]->fusion__apollo_ungroup()], ["b", x1 => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { id: $(2), unrelated: $("B") } }]->fusion__apollo_ungroup()])).{ id: $(true)->fusion__apollo_spread_key(0, "id"), __typename: $(true)->fusion__apollo_spread_key(0, "__typename"), unrelated: $(true)->fusion__apollo_spread_key(0, "unrelated") }
+        """)]
+    [InlineData("id ...$->match(['a', { unrelated: 'A' }], ['b', { $.unknown }])",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_match(["a", x => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { unrelated: $("A") } }]->fusion__apollo_ungroup()], ["b", x1 => $(true)->fusion__apollo_root()->fusion__apollo_prop("unknown")])).{ id: $(true)->fusion__apollo_merge($(true)->fusion__apollo_root()->fusion__apollo_prop("id"), $(true)->fusion__apollo_spread_key(0, "id")), unrelated: $(true)->fusion__apollo_spread_key(0, "unrelated") }
+        """)]
+    [InlineData("...$->match(['a', { unrelated: 'A' }], ['b', { $.unknown }]) id",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_match(["a", x => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { unrelated: $("A") } }]->fusion__apollo_ungroup()], ["b", x1 => $(true)->fusion__apollo_root()->fusion__apollo_prop("unknown")])).{ unrelated: $(true)->fusion__apollo_spread_key(0, "unrelated"), id: $(true)->fusion__apollo_merge($(true)->fusion__apollo_spread_key(0, "id"), $(true)->fusion__apollo_root()->fusion__apollo_prop("id")) }
+        """)]
     [InlineData("...$->match(['a', { id: 1, __typename: 'User' }], ['b', { id: 2, unrelated: 'B' }])",
         """
         $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_match(["a", x => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { id: $(1), __typename: $("User") } }]->fusion__apollo_ungroup()], ["b", x1 => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { id: $(2), unrelated: $("B") } }]->fusion__apollo_ungroup()])).{ id: $(true)->fusion__apollo_spread_key(0, "id"), __typename: $(true)->fusion__apollo_spread_key(0, "__typename"), unrelated: $(true)->fusion__apollo_spread_key(0, "unrelated") }
