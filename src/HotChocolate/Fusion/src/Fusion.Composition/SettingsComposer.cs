@@ -146,12 +146,29 @@ internal sealed partial class SettingsComposer
         {
             if (SourceSchemaSettingsReader.IsSchemaLevelOption(entry.Name))
             {
-                if (entry.Value.ValueKind is JsonValueKind.Object
-                    && (entry.Value.TryGetProperty(TransportsPropertyName, out _)
-                        || entry.Value.TryGetProperty(ConfigPropertyName, out _)
-                        || entry.Value.TryGetProperty(ExtensionsPropertyName, out _)))
+                if (entry.Value.ValueKind is JsonValueKind.Object)
                 {
-                    throw SettingsThrowHelper.ReservedBatchEntryName(entry.Name);
+                    var optionType = entry.Name switch
+                    {
+                        "parser" => typeof(SourceSchemaSettings.ParserSettings),
+                        "preprocessor" => typeof(SourceSchemaSettings.PreprocessorSettings),
+                        "satisfiability" => typeof(SourceSchemaSettings.SatisfiabilitySettings),
+                        _ => null
+                    };
+
+                    if (optionType is null)
+                    {
+                        throw SettingsThrowHelper.ReservedBatchEntryName(entry.Name);
+                    }
+
+                    var properties = SettingsJsonSerializerContext.Default.GetTypeInfo(optionType)!.Properties;
+                    foreach (var property in entry.Value.EnumerateObject())
+                    {
+                        if (!properties.Any(p => p.Name == property.Name))
+                        {
+                            throw SettingsThrowHelper.ReservedBatchEntryName(entry.Name);
+                        }
+                    }
                 }
 
                 continue;
