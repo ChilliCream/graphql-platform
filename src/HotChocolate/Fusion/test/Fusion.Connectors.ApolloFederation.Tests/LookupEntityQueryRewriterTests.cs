@@ -253,9 +253,8 @@ public class LookupEntityQueryRewriterTests
         var rewritten = LookupEntityQueryRewriter.Rewrite(schema, "billing", operation);
         var requirements = new[]
         {
-            CreateRequirement(schema, "__fusion_1_id", new FieldSelectionMapParser("id").Parse()),
+            CreateRequirement("__fusion_1_id", new FieldSelectionMapParser("id").Parse()),
             CreateRequirement(
-                schema,
                 "__fusion_2_currencyCode",
                 GetRequireMap(schema, "billing", "Transaction", "amountInUserCurrency", "currencyCode"),
                 [new RequirementContextRoot("userContext", SelectionPath.Root.AppendField("me"), [])])
@@ -295,7 +294,6 @@ public class LookupEntityQueryRewriterTests
         var requirements = new[]
         {
             CreateRequirement(
-                schema,
                 "__fusion_2_currencyCode",
                 GetRequireMap(schema, "billing", "Transaction", "amountInUserCurrency", "currencyCode"),
                 [new RequirementContextRoot("userContext", SelectionPath.Root.AppendField("me"), [])])
@@ -656,8 +654,8 @@ public class LookupEntityQueryRewriterTests
         var rewritten = LookupEntityQueryRewriter.Rewrite(schema, "nested", operation);
         var requirements = new[]
         {
-            CreateRequirement(schema, "__fusion_1_id", new FieldSelectionMapParser("id").Parse()),
-            CreateRequirement(schema, "__fusion_2_y", GetRequireMap(schema, "nested", "Bar", "x", "y"))
+            CreateRequirement("__fusion_1_id", new FieldSelectionMapParser("id").Parse()),
+            CreateRequirement("__fusion_2_y", GetRequireMap(schema, "nested", "Bar", "x", "y"))
         };
 
         // act
@@ -751,14 +749,10 @@ public class LookupEntityQueryRewriterTests
             OperationSourceTextHash.Compute(value));
     }
 
-    private static OperationRequirement CreateRequirement(
-        FusionSchemaDefinition schema,
-        string key,
-        IValueSelectionNode map)
-        => CreateRequirement(schema, key, map, []);
+    private static OperationRequirement CreateRequirement(string key, IValueSelectionNode map)
+        => CreateRequirement(key, map, []);
 
     private static OperationRequirement CreateRequirement(
-        FusionSchemaDefinition schema,
         string key,
         IValueSelectionNode map,
         ImmutableArray<RequirementContextRoot> contextRoots)

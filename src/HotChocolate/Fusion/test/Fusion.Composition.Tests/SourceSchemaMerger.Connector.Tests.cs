@@ -3,7 +3,7 @@ namespace HotChocolate.Fusion;
 public sealed class SourceSchemaMergerConnectorTests
 {
     [Fact]
-    public void Merge_ConnectorSchema_Should_WriteFusionHttpDirectives()
+    public void Merge_Should_WriteFusionHttpDirectives_When_SchemaHasHttpConnectors()
     {
         // arrange
         var sourceSchemaText = new SourceSchemaText(
@@ -62,7 +62,7 @@ public sealed class SourceSchemaMergerConnectorTests
     }
 
     [Fact]
-    public void Merge_ConnectorSchema_Should_WriteFusionMap_When_FieldHasMap()
+    public void Merge_Should_WriteFusionMap_When_FieldHasMap()
     {
         // arrange
         var sourceSchemaText = new SourceSchemaText(
@@ -161,7 +161,7 @@ public sealed class SourceSchemaMergerConnectorTests
     }
 
     [Fact]
-    public void Merge_ConnectorSchema_Should_WriteBatchArguments_When_BatchLookupIsRewritten()
+    public void Merge_Should_WriteBatchArguments_When_BatchLookupIsRewritten()
     {
         // arrange
         var sourceSchemaText = new SourceSchemaText(
@@ -234,7 +234,7 @@ public sealed class SourceSchemaMergerConnectorTests
     }
 
     [Fact]
-    public void Merge_ConnectorSchema_Should_WriteOneHttpSourcePerAuthoredSchema_When_SchemaHasManyConnectors()
+    public void Merge_Should_WriteOneHttpSourcePerAuthoredSchema_When_SchemaHasManyConnectors()
     {
         // arrange
         var sourceSchemaText = new SourceSchemaText(
@@ -317,7 +317,7 @@ public sealed class SourceSchemaMergerConnectorTests
     }
 
     [Fact]
-    public void Merge_ConnectorSchema_Should_WriteFusionHttpOnEntity_When_InternalLookupHasHttp()
+    public void Merge_Should_WriteFusionHttpOnEntity_When_InternalLookupHasHttp()
     {
         // arrange
         var sourceSchemaText = new SourceSchemaText(
@@ -402,7 +402,7 @@ public sealed class SourceSchemaMergerConnectorTests
     }
 
     [Fact]
-    public void Merge_ConnectorSchema_Should_WriteFusionHttpOnEntity_When_InternalBatchLookupHasHttp()
+    public void Merge_Should_WriteFusionHttpOnEntity_When_InternalBatchLookupHasHttp()
     {
         // arrange
         var sourceSchemaText = new SourceSchemaText(

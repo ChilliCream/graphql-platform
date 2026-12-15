@@ -198,9 +198,8 @@ public class RequestReplyTests
 
         // act
         // the reply queue expires while its consumer is disconnected
-        await using (await vhost.Faults.RevokeAccessAsync())
+        await using (await vhost.Faults.RestrictAndCloseAsync(queueName, configure: null))
         {
-            await vhost.Faults.CloseConsumerConnectionAsync(queueName);
             await vhost.Faults.DeleteQueueAsync(replyQueue);
         }
 
@@ -239,10 +238,9 @@ public class RequestReplyTests
         Task<OrderStatusResponse>[] pendingRequests;
 
         // act
-        await using (await vhost.Faults.DenyDeclaresAsync())
+        await using (await vhost.Faults.RestrictAndCloseAsync(queueName, configure: "^$"))
         {
             // the reply queue expires while its consumer is disconnected
-            await vhost.Faults.CloseConsumerConnectionAsync(queueName);
             await vhost.Faults.DeleteQueueAsync(replyQueue);
             pendingRequests = Enumerable.Range(1, 3)
                 .Select(i => messageBus.RequestAsync(new GetOrderStatus { OrderId = $"ORD-{i}" }, cts.Token).AsTask())

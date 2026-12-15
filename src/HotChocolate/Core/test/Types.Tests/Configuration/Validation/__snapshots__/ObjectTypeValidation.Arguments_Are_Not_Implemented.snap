@@ -1,4 +1,4 @@
-﻿{
+{
   "message": "The argument `a` of the implemented field `abc` must be defined. The field `abc` must include an argument of the same name for every argument defined on the implemented field of the interface type `FooInterface`.",
   "type": "Foo",
   "extensions": {
