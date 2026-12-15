@@ -79,7 +79,7 @@ internal static class ApolloTemplateParser
             }
             catch (ApolloMappingSyntaxException ex)
             {
-                throw ApolloTemplateSyntaxError(reader, expressionStart + ex.Position, ex.Message);
+                throw ThrowHelper.InvalidTemplateExpression(reader, expressionStart + ex.Position, ex.Message);
             }
 
             if (mapping.Selection is { Items.IsEmpty: true })
@@ -97,14 +97,5 @@ internal static class ApolloTemplateParser
         }
 
         return parts.ToImmutable();
-    }
-
-    private static ApolloMappingSyntaxException ApolloTemplateSyntaxError(
-        ApolloMappingReader reader,
-        int position,
-        string message)
-    {
-        var (line, column) = reader.GetLineAndColumn(position);
-        return new ApolloMappingSyntaxException(message, position, line, column);
     }
 }
