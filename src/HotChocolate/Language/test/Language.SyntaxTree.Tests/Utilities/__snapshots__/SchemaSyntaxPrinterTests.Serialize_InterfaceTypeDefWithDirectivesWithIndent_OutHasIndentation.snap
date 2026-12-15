@@ -1,4 +1,4 @@
-﻿interface Foo @a(x: "y") {
+interface Foo @a(x: "y") {
   bar: String
   baz: [Int]
 }

@@ -146,9 +146,37 @@ internal sealed partial class SettingsComposer
 
         foreach (var entry in settings.EnumerateObject())
         {
-            // the schema-level options are no entries and do not reach the gateway settings.
-            if (entry.Name is NamePropertyName or ExtensionsPropertyName or EnvironmentsPropertyName
-                || SourceSchemaSettingsReader.IsSchemaLevelOption(entry.Name))
+            if (SourceSchemaSettingsReader.IsSchemaLevelOption(entry.Name))
+            {
+                if (entry.Value.ValueKind is JsonValueKind.Object)
+                {
+                    var optionType = entry.Name switch
+                    {
+                        "parser" => typeof(SourceSchemaSettings.ParserSettings),
+                        "preprocessor" => typeof(SourceSchemaSettings.PreprocessorSettings),
+                        "satisfiability" => typeof(SourceSchemaSettings.SatisfiabilitySettings),
+                        _ => null
+                    };
+
+                    if (optionType is null)
+                    {
+                        throw SettingsThrowHelper.ReservedBatchEntryName(entry.Name);
+                    }
+
+                    var properties = SettingsJsonSerializerContext.Default.GetTypeInfo(optionType)!.Properties;
+                    foreach (var property in entry.Value.EnumerateObject())
+                    {
+                        if (!properties.Any(p => p.Name == property.Name))
+                        {
+                            throw SettingsThrowHelper.ReservedBatchEntryName(entry.Name);
+                        }
+                    }
+                }
+
+                continue;
+            }
+
+            if (entry.Name is NamePropertyName or ExtensionsPropertyName or EnvironmentsPropertyName)
             {
                 continue;
             }

@@ -1,4 +1,4 @@
-﻿using eShop.Catalog.Data.Entities;
+using eShop.Catalog.Data.Entities;
 using eShop.Catalog.Data.EntityConfigurations;
 
 namespace eShop.Catalog.Data;
