@@ -8,11 +8,17 @@ namespace HotChocolate.Fusion.Planning;
 /// Every push and pop keeps the cost in sync with the stack,
 /// so branch scoring stays O(1) per transition.
 /// </summary>
-internal readonly struct Backlog(ImmutableStack<WorkItem> items, BacklogCost cost)
+internal readonly struct Backlog(
+    ImmutableStack<WorkItem> items,
+    BacklogCost cost,
+    LookupOperationBoundCache? lookupBounds)
 {
     private readonly ImmutableStack<WorkItem> _items = items;
 
-    public static Backlog Empty { get; } = new([], BacklogCost.Empty);
+    public static Backlog Empty { get; } = new([], BacklogCost.Empty, null);
+
+    public static Backlog Create(LookupOperationBoundCache lookupBounds)
+        => new([], BacklogCost.Empty, lookupBounds);
 
     /// <summary>
     /// The cost tracking state for all items in this backlog.
@@ -34,8 +40,8 @@ internal readonly struct Backlog(ImmutableStack<WorkItem> items, BacklogCost cos
     /// </summary>
     public Backlog Push(WorkItem workItem)
     {
-        var cost = PlannerCostEstimator.AddWorkItemCost(Cost, workItem);
-        return new Backlog(_items.Push(workItem), cost);
+        var cost = PlannerCostEstimator.AddWorkItemCost(Cost, workItem, lookupBounds);
+        return new Backlog(_items.Push(workItem), cost, lookupBounds);
     }
 
     /// <summary>
@@ -44,13 +50,13 @@ internal readonly struct Backlog(ImmutableStack<WorkItem> items, BacklogCost cos
     public Backlog Pop(out WorkItem workItem)
     {
         var items = _items.Pop(out workItem);
-        var cost = PlannerCostEstimator.RemoveWorkItemCost(Cost, workItem);
-        return new Backlog(items, cost);
+        var cost = PlannerCostEstimator.RemoveWorkItemCost(Cost, workItem, lookupBounds);
+        return new Backlog(items, cost, lookupBounds);
     }
 
     public Backlog UpdateKeyProviderDepths(ImmutableDictionary<int, int> depths)
     {
-        var updated = Empty;
+        var updated = new Backlog([], BacklogCost.Empty, lookupBounds);
         foreach (var item in _items.Reverse())
         {
             updated = updated.Push(
@@ -84,7 +90,7 @@ internal readonly struct Backlog(ImmutableStack<WorkItem> items, BacklogCost cos
             items = items.Push(workItem);
         }
 
-        return new Backlog(items, Cost);
+        return new Backlog(items, Cost, lookupBounds);
     }
 
     /// <summary>
