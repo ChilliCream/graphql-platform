@@ -1,4 +1,4 @@
-﻿{
+{
   "message": "The field `__badField` must be implemented by object type `Bar`.",
   "type": "Bar",
   "extensions": {

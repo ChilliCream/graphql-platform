@@ -42,6 +42,7 @@ public enum PropertyNameShape
 }
 
 /// <summary>
+/// <para>
 /// Measures the backward property-name scan of
 /// <c>SourceResultDocument.TryGetNamedPropertyValueCore</c>
 /// (SourceResultDocument.TryGetProperty.cs lines 127-210). Today the scan decodes
@@ -49,7 +50,8 @@ public enum PropertyNameShape
 /// (SourceResultDocument.cs lines 384-396 and 402-439), a packed-location decode,
 /// segment-table load, bounds branch, span creation and [1..^1] quote slice,
 /// before the <c>SequenceEqual</c> at line 197 can reject the candidate on length.
-///
+/// </para>
+/// <para>
 /// Names are stored quote-inclusive (AppendStringToken,
 /// SourceResultDocument.Parse.cs lines 518-534), so for unescaped names
 /// (<c>!row.HasComplexChildren</c>) the row's <c>SizeOrLength</c> equals the
@@ -58,14 +60,16 @@ public enum PropertyNameShape
 /// loaded row and reads the name bytes only when the lengths agree, which rejects
 /// exactly the candidates <c>SequenceEqual</c> would reject on length. Escaped
 /// names keep today's unescape path byte for byte.
-///
+/// </para>
+/// <para>
 /// Hot callers of this scan: __typename resolution once per abstract-typed
 /// element (ValueCompletion.cs line 1291), where the planner injects __typename
 /// as the first selection (OperationPlanner.cs lines 3878-3883) so the backward
 /// scan visits it last, source path navigation per merged result
 /// (FetchResultStore.cs lines 2060, 2116 and 2140-2146), and @interfaceObject
 /// upgrade probes (ValueCompletion.cs line 258).
-///
+/// </para>
+/// <para>
 /// The product baseline calls the real internal
 /// <c>TryGetNamedPropertyValue(Cursor, ReadOnlySpan&lt;byte&gt;, out ...)</c>
 /// (SourceResultDocument.TryGetProperty.cs lines 99-125). The core copy is a
@@ -73,6 +77,7 @@ public enum PropertyNameShape
 /// against the product baseline shows replica fidelity, and its delta against
 /// the prefilter variant isolates the candidate. Each invocation runs the
 /// shape's hit and miss lookups against every object element.
+/// </para>
 /// </summary>
 [MemoryDiagnoser]
 [Config(typeof(BenchmarkConfig))]

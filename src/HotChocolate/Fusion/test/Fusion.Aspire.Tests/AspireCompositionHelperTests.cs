@@ -919,9 +919,7 @@ public sealed class AspireCompositionHelperTests
             ProductsSchemaText);
         var compositionSettings = new GraphQLCompositionSettings();
         // The obsolete EnvironmentName setting is honored during the deprecation window.
-#pragma warning disable CS0618
         compositionSettings.EnvironmentName = environmentName;
-#pragma warning restore CS0618
 
         try
         {

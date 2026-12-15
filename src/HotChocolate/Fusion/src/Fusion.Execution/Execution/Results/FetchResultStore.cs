@@ -3786,7 +3786,89 @@ AddErrors_Next:
     }
 
     /// <summary>
-    /// Imports variable value sets into this store for a child incremental plan.
+    /// Collects requirement values with target paths resolved against the child operation.
+    /// </summary>
+    internal ImmutableArray<VariableValues> CreateIncrementalVariableValues(
+        SelectionPath anchor,
+        ReadOnlySpan<OperationRequirement> requirements,
+        Operation childOperation)
+    {
+        var values = CreateVariableValueSets(anchor, requestVariables: [], requirements);
+        if (values.IsEmpty)
+        {
+            return values;
+        }
+
+        var translated = ImmutableArray.CreateBuilder<VariableValues>(values.Length);
+        foreach (var entry in values)
+        {
+            translated.Add(entry with
+            {
+                Path = TranslatePath(entry.Path, childOperation),
+                AdditionalPaths = TranslateAdditionalPaths(entry.AdditionalPaths, childOperation)
+            });
+        }
+
+        return translated.MoveToImmutable();
+    }
+
+    private CompactPath TranslatePath(CompactPath source, Operation childOperation)
+    {
+        if (source.IsRoot)
+        {
+            return CompactPath.Root;
+        }
+
+        var segments = source.Segments;
+        var translated = new int[segments.Length + 1];
+        translated[0] = segments.Length;
+        Selection? childSelection = null;
+
+        for (var i = 0; i < segments.Length; i++)
+        {
+            var segment = segments[i];
+            if (segment < 0)
+            {
+                translated[i + 1] = segment;
+                continue;
+            }
+
+            var parentSelection = _operation.GetSelectionById(segment);
+            var childSelectionSet = childSelection is null
+                ? childOperation.RootSelectionSet
+                : childOperation.GetSelectionSet(childSelection, parentSelection.DeclaringSelectionSet.Type);
+
+            if (!childSelectionSet.TryGetSelection(parentSelection.ResponseName, out childSelection))
+            {
+                throw ThrowHelper.DeferredRequirementNotImported();
+            }
+
+            translated[i + 1] = childSelection.Id;
+        }
+
+        return new CompactPath(translated);
+    }
+
+    private CompactPathSegment TranslateAdditionalPaths(CompactPathSegment source, Operation childOperation)
+    {
+        if (source.IsDefaultOrEmpty)
+        {
+            return default;
+        }
+
+        var paths = source.AsSpan();
+        var translated = new CompactPath[paths.Length];
+        for (var i = 0; i < paths.Length; i++)
+        {
+            translated[i] = TranslatePath(paths[i], childOperation);
+        }
+
+        return new CompactPathSegment(translated, 0, translated.Length);
+    }
+
+    /// <summary>
+    /// Imports variable values for a child incremental plan. Target paths must already
+    /// be resolved against this store's operation and own their backing storage.
     /// </summary>
     internal ImmutableArray<VariableValues> ImportVariableValues(
         ImmutableArray<VariableValues> source)
@@ -3806,7 +3888,7 @@ AddErrors_Next:
         {
             foreach (var entry in source)
             {
-                builder.Add(ImportVariableValuesEntryUnsafe(entry));
+                builder.Add(entry with { Values = ImportJsonSegmentUnsafe(entry.Values) });
             }
 
             imported = builder.MoveToImmutable();
@@ -3815,18 +3897,6 @@ AddErrors_Next:
         InitializeTargetPaths(imported);
 
         return imported;
-    }
-
-    private VariableValues ImportVariableValuesEntryUnsafe(VariableValues source)
-    {
-        var path = ImportPath(source.Path);
-        var values = ImportJsonSegmentUnsafe(source.Values);
-        var additionalPaths = ImportAdditionalPaths(source.AdditionalPaths);
-
-        return new VariableValues(path, values)
-        {
-            AdditionalPaths = additionalPaths
-        };
     }
 
     private JsonSegment ImportJsonSegmentUnsafe(JsonSegment source)
@@ -3847,37 +3917,6 @@ AddErrors_Next:
 
         var length = writer.Position - startPosition;
         return JsonSegment.Create(writer.GetSequence(startPosition, length));
-    }
-
-    private static CompactPath ImportPath(CompactPath source)
-    {
-        if (source.IsRoot)
-        {
-            return CompactPath.Root;
-        }
-
-        var segments = source.Segments;
-        var copy = new int[segments.Length + 1];
-        copy[0] = segments.Length;
-        segments.CopyTo(copy.AsSpan(1));
-        return new CompactPath(copy);
-    }
-
-    private static CompactPathSegment ImportAdditionalPaths(CompactPathSegment source)
-    {
-        if (source.IsDefaultOrEmpty)
-        {
-            return default;
-        }
-
-        var paths = source.AsSpan();
-        var copy = new CompactPath[paths.Length];
-        for (var i = 0; i < paths.Length; i++)
-        {
-            copy[i] = ImportPath(paths[i]);
-        }
-
-        return new CompactPathSegment(copy, 0, copy.Length);
     }
 
     private static void AppendUnrolledListsUnsafe(
