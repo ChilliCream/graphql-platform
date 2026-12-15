@@ -1,6 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
 
-// ReSharper disable once CheckNamespace
 namespace HotChocolate.Execution;
 
 public static class ExecutionRequestExecutorExtensions

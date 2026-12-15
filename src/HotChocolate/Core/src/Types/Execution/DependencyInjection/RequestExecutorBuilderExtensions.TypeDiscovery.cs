@@ -4,7 +4,6 @@ using HotChocolate.Features;
 using HotChocolate.Internal;
 using HotChocolate.Types.Descriptors;
 
-// ReSharper disable once CheckNamespace
 namespace Microsoft.Extensions.DependencyInjection;
 
 public static partial class RequestExecutorBuilderExtensions

@@ -95,7 +95,7 @@ public class FieldCollectionTests
 
         var schema = SchemaBuilder.New()
             .AddDocumentFromString(sdl.ToString())
-            .Use(next => context => default)
+            .Use(_ => _ => default)
             .Create();
 
         return schema.Types.GetType<InputObjectType>("Test").Fields;

@@ -23,7 +23,7 @@ public class WebSocketClientProtocolTests(TestServerFactory serverFactory, ITest
     public Task Send_Connect_Accept()
         => SnapshotTest
             .Create(
-                async (snapshot, ct) =>
+                async (_, ct) =>
                 {
                     // arrange
                     using var testServer = CreateStarWarsServer(output: output);

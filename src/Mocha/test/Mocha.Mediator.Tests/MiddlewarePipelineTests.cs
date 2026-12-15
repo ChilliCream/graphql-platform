@@ -32,7 +32,7 @@ public sealed class MiddlewarePipelineTests : IDisposable
 
         builder
             .Use(new MediatorMiddlewareConfiguration(
-                (factoryCtx, next) => ctx =>
+                (_, next) => ctx =>
                 {
                     log.Add("MW1-pre");
                     var task = next(ctx);
@@ -52,7 +52,7 @@ public sealed class MiddlewarePipelineTests : IDisposable
                 },
                 "MW1"))
             .Use(new MediatorMiddlewareConfiguration(
-                (factoryCtx, next) => ctx =>
+                (_, next) => ctx =>
                 {
                     log.Add("MW2-pre");
                     var task = next(ctx);
@@ -72,7 +72,7 @@ public sealed class MiddlewarePipelineTests : IDisposable
                 },
                 "MW2"))
             .Use(new MediatorMiddlewareConfiguration(
-                (factoryCtx, next) => ctx =>
+                (_, next) => ctx =>
                 {
                     log.Add("MW3-pre");
                     var task = next(ctx);
@@ -124,7 +124,7 @@ public sealed class MiddlewarePipelineTests : IDisposable
         services.AddScoped<PipelineTestCommandHandler>();
 
         builder.Use(new MediatorMiddlewareConfiguration(
-            (factoryCtx, next) => ctx =>
+            (_, next) => ctx =>
             {
                 capturedMessage = ctx.Message;
                 capturedMessageType = ctx.MessageType;
@@ -161,7 +161,7 @@ public sealed class MiddlewarePipelineTests : IDisposable
         services.AddScoped<PipelineTestCommandHandler>();
 
         builder.Use(new MediatorMiddlewareConfiguration(
-            (factoryCtx, next) => ctx =>
+            (_, next) => ctx =>
             {
                 var task = next(ctx);
                 if (task.IsCompletedSuccessfully)
@@ -205,7 +205,7 @@ public sealed class MiddlewarePipelineTests : IDisposable
         services.AddScoped<PipelineThrowingHandler>();
 
         builder.Use(new MediatorMiddlewareConfiguration(
-            (factoryCtx, next) => async ctx =>
+            (_, next) => async ctx =>
             {
                 try
                 {
@@ -245,7 +245,7 @@ public sealed class MiddlewarePipelineTests : IDisposable
             _ => new PipelineTrackingHandler(() => handlerInvoked = true));
 
         builder.Use(new MediatorMiddlewareConfiguration(
-            (factoryCtx, next) => ctx =>
+            (_, _) => _ =>
                 throw new ApplicationException("middleware failure"),
             "FailingMiddleware"));
 
@@ -277,7 +277,7 @@ public sealed class MiddlewarePipelineTests : IDisposable
             _ => new PipelineTrackingHandler(() => handlerInvoked = true));
 
         builder.Use(new MediatorMiddlewareConfiguration(
-            (factoryCtx, next) => ctx =>
+            (_, _) => ctx =>
             {
                 ctx.Result = "short-circuited";
                 return default;

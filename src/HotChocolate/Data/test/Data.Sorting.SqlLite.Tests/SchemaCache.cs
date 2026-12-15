@@ -15,7 +15,7 @@ public class SchemaCache
         where TType : SortInputType<T>
     {
         var key = (typeof(T), typeof(TType), entites);
-        return _cache.GetOrAdd(key, (k) => base.CreateSchema<T, TType>(entites));
+        return _cache.GetOrAdd(key, (_) => base.CreateSchema<T, TType>(entites));
     }
 
     public void Dispose()
