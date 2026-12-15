@@ -313,7 +313,7 @@ public class PostgresDescriptorTests
     public void Transport_Should_DefaultBindModeImplicit_When_NotConfigured()
     {
         // arrange & act
-        var runtime = PostgresBusFixture.CreateRuntime(t => { });
+        var runtime = PostgresBusFixture.CreateRuntime(_ => { });
         var transport = runtime.Transports.OfType<PostgresMessagingTransport>().Single();
 
         // assert

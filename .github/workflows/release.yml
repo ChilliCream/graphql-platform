@@ -254,7 +254,7 @@ jobs:
       - name: 📦 Build NuGet Packages
         shell: bash
         run: |
-          dotnet pack src/Build.Pack.slnx \
+          dotnet pack src/All.slnx \
             -c Release \
             -o output/packages \
             -p:Version="${GIT_TAG}" \

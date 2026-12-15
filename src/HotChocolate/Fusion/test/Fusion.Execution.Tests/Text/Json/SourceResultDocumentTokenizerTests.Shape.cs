@@ -117,7 +117,7 @@ public partial class SourceResultDocumentTokenizerTests
         // arrange
         var shape = CreateUserShape(anyRootField: false);
         var input = Encoding.UTF8.GetBytes(CreateUsersResponse(reviews: 40));
-        var expected = ParseShapeIds(input, padding: 0, ChunkLayout.Adjacent, shape).Split(' ');
+        var expected = ParseShapeIds(input, ChunkLayout.Adjacent, shape).Split(' ');
         var mismatches = new List<string>();
         var identified = 0;
 
@@ -128,7 +128,7 @@ public partial class SourceResultDocumentTokenizerTests
 
             foreach (var layout in Enum.GetValues<ChunkLayout>())
             {
-                var shapeIds = ParseShapeIds(padded, padding, layout, shape).Split(' ');
+                var shapeIds = ParseShapeIds(padded, layout, shape).Split(' ');
 
                 // An object whose property name lies on a chunk boundary is not identified.
                 if (shapeIds.Length != expected.Length
@@ -229,13 +229,13 @@ public partial class SourceResultDocumentTokenizerTests
     }
 
     private static string ParseShapeIds(string json, SourceResultShape? shape)
-        => ParseShapeIds(Encoding.UTF8.GetBytes(json), padding: 0, ChunkLayout.Adjacent, shape);
+        => ParseShapeIds(Encoding.UTF8.GetBytes(json), ChunkLayout.Adjacent, shape);
 
     /// <summary>
     /// Parses <paramref name="input"/> and returns for every object in document order what it is
     /// identified as: <c>user</c>, <c>review</c> or <c>-</c> for an object that is not identified.
     /// </summary>
-    private static string ParseShapeIds(byte[] input, int padding, ChunkLayout layout, SourceResultShape? shape)
+    private static string ParseShapeIds(byte[] input, ChunkLayout layout, SourceResultShape? shape)
     {
         using var arena = new MemoryArena();
         var (segments, usedChunks, lastLength) = CreateSegments(input, layout);

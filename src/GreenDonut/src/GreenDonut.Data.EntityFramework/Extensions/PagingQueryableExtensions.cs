@@ -7,7 +7,6 @@ using GreenDonut.Data.Expressions;
 using Microsoft.EntityFrameworkCore;
 using static GreenDonut.Data.Expressions.ExpressionHelpers;
 
-// ReSharper disable once CheckNamespace
 namespace GreenDonut.Data;
 
 /// <summary>

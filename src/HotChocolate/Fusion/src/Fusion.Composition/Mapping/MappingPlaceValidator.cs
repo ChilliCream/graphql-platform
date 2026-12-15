@@ -319,7 +319,15 @@ internal sealed class MappingPlaceValidator(
     {
         _valid = false;
         write(LogEntryBuilder.New()
-            .SetMessage(MappingPlaceValidator_InvalidConstruct, construct, site, schema.Name, coordinate, line, column, reason.TrimEnd('.'))
+            .SetMessage(
+                MappingPlaceValidator_InvalidConstruct,
+                construct,
+                site,
+                schema.Name,
+                coordinate,
+                line,
+                column,
+                reason.TrimEnd('.'))
             .SetCode(syntax ? "MAPPING_INVALID_SYNTAX" : "MAPPING_CONSTRUCT_NOT_ALLOWED")
             .SetSeverity(LogSeverity.Error)
             .SetSchema(schema)

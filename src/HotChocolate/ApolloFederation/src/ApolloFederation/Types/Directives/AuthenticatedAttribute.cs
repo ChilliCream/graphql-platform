@@ -12,13 +12,13 @@ namespace HotChocolate.ApolloFederation.Types;
 ///   | OBJECT
 ///   | SCALAR
 /// </code>
-///
+/// <para>
 /// The @authenticated directive is used to indicate that the target element is accessible only to the
 /// authenticated supergraph users. For more granular access control, see the
 /// <see cref="RequiresScopesDirective">RequiresScopeDirectiveType</see> directive usage.
 /// Refer to the <see href="https://www.apollographql.com/docs/router/configuration/authorization#authenticated">
 /// Apollo Router article</see> for additional details.
-///
+/// </para>
 /// <example>
 /// type Foo @key(fields: "id") {
 ///   id: ID

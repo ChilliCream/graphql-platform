@@ -1,5 +1,3 @@
-#pragma warning disable IDE0130
-// ReSharper disable once CheckNamespace
 using HotChocolate.Language;
 
 namespace HotChocolate.Types;
