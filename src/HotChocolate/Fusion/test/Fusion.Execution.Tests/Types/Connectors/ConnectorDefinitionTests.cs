@@ -214,11 +214,15 @@ public sealed class ConnectorDefinitionTests
 
     [Theory]
     [InlineData(
-        "fusion__http", "method: \"GET\", route: \"/items/{\", selection: \"id\"",
-        "route", "Unterminated template expression.")]
+        "fusion__http",
+        "method: \"GET\", route: \"/items/{\", selection: \"id\"",
+        "route",
+        "Unterminated template expression.")]
     [InlineData(
-        "fusion__map", "selection: \"id\", requirements: [{ argument: \"id\", map: \"%\" }]",
-        "requirements.map", "Unexpected character `%`.")]
+        "fusion__map",
+        "selection: \"id\", requirements: [{ argument: \"id\", map: \"%\" }]",
+        "requirements.map",
+        "Unexpected character `%`.")]
     public void Create_Should_ReportDirectiveAndField_When_MappingIsInvalid(
         string directive,
         string arguments,
