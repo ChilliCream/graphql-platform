@@ -10,9 +10,11 @@ using HotChocolate.Fusion.Text.Json;
 namespace HotChocolate.Fusion.Execution.Benchmarks;
 
 /// <summary>
+/// <para>
 /// Isolates the duplicate MetaDb row decodes of source object and array enumeration on the
 /// FetchResultStore.SaveSafeResult -> ValueCompletion.BuildResult -> TryComplete* hot path.
-///
+/// </para>
+/// <para>
 /// Today each visited property or element pays two identical row decodes: the loop body
 /// snapshots the value via CreateSnapshot -> GetValueRow (SourceResultElement.cs line 534,
 /// called from ValueCompletion.cs lines 129, 177, 976, 1165 and 1206) and the advancing
@@ -25,7 +27,8 @@ namespace HotChocolate.Fusion.Execution.Benchmarks;
 /// line 25 and ArrayEnumerator.cs line 25). SourceResultElementSnapshot.EnumerateArray and
 /// EnumerateObject (SourceResultElementSnapshot.cs lines 469 and 477) delegate to the element
 /// and pay both container reads despite holding the row.
-///
+/// </para>
+/// <para>
 /// The baseline replays this sequence with the real product enumerators and CreateSnapshot.
 /// The optimized variant is a benchmark-local copy of the recommended row-carrying design:
 /// MoveNext decodes each value row once on arrival and caches it, the advancing MoveNext
@@ -36,11 +39,13 @@ namespace HotChocolate.Fusion.Execution.Benchmarks;
 /// (SourceResultDocument.MetaDb.cs lines 184-196), so the variants differ only in decode
 /// counts. Property name reads and selection matching are factored out of both variants
 /// because the design leaves the name path unchanged.
-///
+/// </para>
+/// <para>
 /// Shapes: Dense1000 is a 1000-element array of 7-property objects with nested containers
 /// whose MetaDb spans multiple chunks (the likely cache-miss case). Tiny1000 (1-property
 /// objects) and Empty1000 (empty objects) bound the enumerator and property struct growth
 /// risk flagged in the verification. Single1 is the N=1 shape.
+/// </para>
 /// </summary>
 [MemoryDiagnoser]
 [Config(typeof(BenchmarkConfig))]

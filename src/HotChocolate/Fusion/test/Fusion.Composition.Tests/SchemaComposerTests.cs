@@ -48,6 +48,72 @@ public sealed class SchemaComposerTests
     }
 
     [Fact]
+    public void Compose_Should_ReportUnsetContext_When_RequireMapReferencesArgs()
+    {
+        // arrange
+        var source = new SourceSchemaText(
+            "A",
+            """
+            type Query {
+                value(x: ID!, input: ID! @require(field: "$args.x")): ID
+            }
+            """);
+        var log = new CompositionLog();
+        var composer = new SchemaComposer([source], new SchemaComposerOptions(), log);
+
+        // act
+        var result = composer.Compose();
+
+        // assert
+        Assert.True(result.IsFailure);
+        Assert.Single(log).ToString().MatchInlineSnapshot(
+            """
+            {
+                "message": "The @require directive on argument 'Query.value(input:)' in schema 'A' references the context 'args', which is not set by any type in the schema.",
+                "code": "REQUIRE_CONTEXT_NOT_SET",
+                "severity": "Error",
+                "coordinate": "Query.value(input:)",
+                "member": "require",
+                "schema": "A",
+                "extensions": {}
+            }
+            """);
+    }
+
+    [Fact]
+    public void Compose_Should_ReportUnsetContext_When_RequireMapReferencesResponse()
+    {
+        // arrange
+        var source = new SourceSchemaText(
+            "A",
+            """
+            type Query {
+                value(input: Int! @require(field: "$response.status")): ID
+            }
+            """);
+        var log = new CompositionLog();
+        var composer = new SchemaComposer([source], new SchemaComposerOptions(), log);
+
+        // act
+        var result = composer.Compose();
+
+        // assert
+        Assert.True(result.IsFailure);
+        Assert.Single(log).ToString().MatchInlineSnapshot(
+            """
+            {
+                "message": "The @require directive on argument 'Query.value(input:)' in schema 'A' references the context 'response', which is not set by any type in the schema.",
+                "code": "REQUIRE_CONTEXT_NOT_SET",
+                "severity": "Error",
+                "coordinate": "Query.value(input:)",
+                "member": "require",
+                "schema": "A",
+                "extensions": {}
+            }
+            """);
+    }
+
+    [Fact]
     public void Compose_Should_EmitExecutionMetadataDefinitions()
     {
         // arrange
@@ -391,15 +457,13 @@ public sealed class SchemaComposerTests
         [
             """
             {
-                "message": "'$tenantContext' is not allowed in @is (A, Query.tenantById(tenant:), 1:1): a lookup map cannot read a context or variable.",
-                "code": "MAPPING_CONSTRUCT_NOT_ALLOWED",
+                "message": "The @is directive on argument 'Query.tenantById(tenant:)' in schema 'A' contains a context path. A context path is only allowed in the 'field' argument of the @require directive.",
+                "code": "IS_FIELDS_HAS_CONTEXT_PATH",
                 "severity": "Error",
                 "coordinate": "Query.tenantById(tenant:)",
+                "member": "is",
                 "schema": "A",
-                "extensions": {
-                    "column": "1",
-                    "line": "1"
-                }
+                "extensions": {}
             }
             """
         ]);

@@ -167,10 +167,14 @@ public sealed class FusionSchemaDefinition : ISchemaDefinition, IAsyncDisposable
 
     public IFeatureCollection Features => _features;
 
-    /// <summary>Gets the router context, or <see langword="null"/> when none is declared.</summary>
+    /// <summary>
+    /// Gets the router context, or <see langword="null"/> when none is declared.
+    /// </summary>
     public RouterContextDefinition? RouterContext => _connectorMetadata.RouterContext;
 
-    /// <summary>Finds a connector by generated source schema name or enum key.</summary>
+    /// <summary>
+    /// Finds a connector by generated source schema name or enum key.
+    /// </summary>
     public bool TryGetConnector(
         string sourceSchemaName,
         [NotNullWhen(true)] out ConnectorDefinition? connector)
@@ -178,7 +182,9 @@ public sealed class FusionSchemaDefinition : ISchemaDefinition, IAsyncDisposable
             || (_sourceSchemaLookup.TryGetValue(sourceSchemaName, out var sourceSchema)
                 && _connectorMetadata.Connectors.TryGetValue(sourceSchema.Name, out connector));
 
-    /// <summary>Gets a named HTTP source within an authored schema, or <see langword="null"/> if absent.</summary>
+    /// <summary>
+    /// Gets a named HTTP source within an authored schema, or <see langword="null"/> if absent.
+    /// </summary>
     public HttpSourceDefinition? GetHttpSource(string origin, string name)
         => _connectorMetadata.HttpSources.GetValueOrDefault((origin, name));
 

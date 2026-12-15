@@ -1,4 +1,4 @@
-﻿{
+{
   "message": "Required argument DeprecatedNonNullInterface.deprecated(deprecated:) cannot be deprecated.",
   "type": "DeprecatedNonNullInterface",
   "extensions": {

@@ -10,6 +10,7 @@ using BenchmarkDotNet.Toolchains.InProcess.Emit;
 namespace HotChocolate.Fusion.Execution.Benchmarks;
 
 /// <summary>
+/// <para>
 /// Measures continuation dispatch of the executor wakeup primitive
 /// <c>AsyncAutoResetEvent</c> (src/HotChocolate/Fusion/src/Fusion.Execution/Execution/
 /// AsyncAutoResetEvent.cs). Both dispatch sites (the <c>Set()</c> waiter-wake path at
@@ -20,7 +21,8 @@ namespace HotChocolate.Fusion.Execution.Benchmarks;
 /// downstream source-schema response) plus once per node completion
 /// (ExecutionState.cs lines 188-201), and the dotTrace eShop profile shows the
 /// dispatch lambda (<c>AsyncAutoResetEvent+&lt;&gt;c.&lt;Set&gt;b__9_0</c>) as its own column.
-///
+/// </para>
+/// <para>
 /// The candidate stores the continuation in a field, implements
 /// <c>IThreadPoolWorkItem</c>, and dispatches via
 /// <c>ThreadPool.UnsafeQueueUserWorkItem(this, preferLocal: true)</c>: no work-item
@@ -28,10 +30,12 @@ namespace HotChocolate.Fusion.Execution.Benchmarks;
 /// generated async-method-builder boxes that restore their own captured context, and
 /// the executor design guarantees a single awaiter with at most one outstanding
 /// dispatch (the awaiter only re-registers after its continuation ran).
-///
+/// </para>
+/// <para>
 /// <c>StoredSignal</c> drives the already-signaled <c>OnCompleted</c> path
 /// deterministically on one thread; <c>PingPong</c> drives the genuine
 /// waiter-wake <c>Set()</c> path against a consumer task.
+/// </para>
 /// </summary>
 [MemoryDiagnoser]
 [Config(typeof(BenchmarkConfig))]

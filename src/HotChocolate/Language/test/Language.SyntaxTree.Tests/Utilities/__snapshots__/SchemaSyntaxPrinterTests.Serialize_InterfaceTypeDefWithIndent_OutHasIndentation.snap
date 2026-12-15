@@ -1,4 +1,4 @@
-﻿interface Foo {
+interface Foo {
   bar: String
   baz: [Int]
 }

@@ -105,6 +105,9 @@ public static class OutboxServiceCollectionExtensions
                 options);
         });
 
+        builder.Services.AddKeyedSingleton<IOutboxTransactionDispatcher>(contextType, (sp, _) =>
+            new PostgresOutboxTransactionDispatcher(sp.GetRequiredKeyedService<PostgresOutboxProcessor>(contextType)));
+
         builder.Services.AddSingleton<IHostedService>(sp =>
             new PostgresMessageBusOutboxWorker(sp.GetRequiredKeyedService<PostgresOutboxProcessor>(contextType)));
 

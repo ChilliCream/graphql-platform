@@ -48,7 +48,7 @@ public class InMemoryUnifiedQueueTests
     {
         // arrange
         var runtime = InMemoryBusFixture.CreateRuntimeWithTransport(
-            b => { },
+            _ => { },
             t =>
             {
                 t.BindExplicitly();
@@ -72,7 +72,7 @@ public class InMemoryUnifiedQueueTests
     {
         // arrange
         var runtime = InMemoryBusFixture.CreateRuntimeWithTransport(
-            b => { },
+            _ => { },
             t =>
             {
                 t.BindExplicitly();
@@ -102,7 +102,7 @@ public class InMemoryUnifiedQueueTests
     {
         // arrange
         var runtime = InMemoryBusFixture.CreateRuntimeWithTransport(
-            b => { },
+            _ => { },
             t =>
             {
                 t.BindExplicitly();
