@@ -261,15 +261,19 @@ public class ObjectTypeTests : TypeTestBase
     }
 
     /// <summary>
+    /// <para>
     /// For the type detection the order of the resolver or type descriptor function should not matter.
-    ///
+    /// </para>
+    /// <para>
     /// descriptor.Field("test")
     ///   .Resolver{List{string}}(() => new List{string}())
     ///   .Type{ListType{StringType}}();
-    ///
+    /// </para>
+    /// <para>
     /// descriptor.Field("test")
     ///   .Type{ListType{StringType}}();
     ///   .Resolver{List{string}}(() => new List{string}())
+    /// </para>
     /// </summary>
     [Fact]
     public void ObjectTypeWithDynamicField_TypeDeclareOrderShouldNotMatter()
@@ -1972,7 +1976,7 @@ public class ObjectTypeTests : TypeTestBase
         await new ServiceCollection()
             .AddGraphQL()
             .ModifyOptions(
-                o => o.DefaultIsOfTypeCheck = (objectType, context, value) =>
+                o => o.DefaultIsOfTypeCheck = (_, _, _) =>
                 {
                     globalCheck = true;
                     return true;
@@ -2070,7 +2074,7 @@ public class ObjectTypeTests : TypeTestBase
                     foo(bar: String @deprecated(reason: "reason")): Int!
                 }
                 """)
-            .AddResolver("Query", "foo", x => 1)
+            .AddResolver("Query", "foo", _ => 1)
             .BuildRequestExecutorAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         // assert
@@ -2090,7 +2094,7 @@ public class ObjectTypeTests : TypeTestBase
                     foo(bar: String! @deprecated(reason: "reason")): Int!
                 }
                 """)
-            .AddResolver("Query", "foo", x => 1)
+            .AddResolver("Query", "foo", _ => 1)
             .BuildRequestExecutorAsync();
 
         // assert

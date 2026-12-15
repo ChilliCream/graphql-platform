@@ -3,10 +3,7 @@ using System.Runtime.CompilerServices;
 using HotChocolate.Language;
 using HotChocolate.Properties;
 
-#pragma warning disable IDE0130
-// ReSharper disable once CheckNamespace
 namespace HotChocolate.Types;
-#pragma warning restore IDE0130
 
 public static class HotChocolateTypesAbstractionsTypeExtensions
 {

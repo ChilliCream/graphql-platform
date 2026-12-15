@@ -10,13 +10,15 @@ internal enum GraphQLWebSocketMessageType
     /// </summary>
     None,
     /// <summary>
+    /// <para>
     /// Client sends this message after plain websocket connection to start the
     /// communication with the server
-    ///
+    /// </para>
+    /// <para>
     /// The server will response only with
     /// <see cref="ConnectionAccept"/> + <see cref="KeepAlive"/> (if used) or
     /// <see cref="Error"/> to this message.
-    ///
+    /// </para>
     /// <example>
     /// <code>
     /// {
@@ -59,11 +61,14 @@ internal enum GraphQLWebSocketMessageType
     ConnectionError,
 
     /// <summary>
+    /// <para>
     /// Server message that should be sent right after each `<see cref="ConnectionAccept"/>`
     /// processed and then periodically to keep the client connection alive.
-    ///
+    /// </para>
+    /// <para>
     /// The client starts to consider the keep alive message only upon the first received
     /// keep alive message from the server.
+    /// </para>
     /// <example>
     /// <code>
     /// {
@@ -104,11 +109,14 @@ internal enum GraphQLWebSocketMessageType
     Start,
 
     /// <summary>
+    /// <para>
     /// The server sends this message to transfer the GraphQL execution result from the
     /// server to the client, this message is a response for <see cref="Start"/> message.
-    ///
+    /// </para>
+    /// <para>
     /// For each GraphQL operation send with `<see cref="Start"/>`, the server will respond
     /// with at least one `<see cref="Data"/>` message.
+    /// </para>
     /// <example>
     /// <code>
     /// {

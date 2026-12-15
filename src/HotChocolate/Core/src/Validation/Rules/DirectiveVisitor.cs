@@ -9,41 +9,55 @@ using IHasDirectives = HotChocolate.Language.IHasDirectives;
 namespace HotChocolate.Validation.Rules;
 
 /// <summary>
+/// <para>
 /// GraphQL servers define what directives they support.
 /// For each usage of a directive, the directive must be available
 /// on that server.
-///
+/// </para>
+/// <para>
 /// https://spec.graphql.org/September2025/#sec-Directives-Are-Defined
-///
+/// </para>
+/// <para>
 /// AND
-///
+/// </para>
+/// <para>
 /// GraphQL servers define what directives they support and where they
 /// support them.
-///
+/// </para>
+/// <para>
 /// For each usage of a directive, the directive must be used in a
 /// location that the server has declared support for.
-///
+/// </para>
+/// <para>
 /// https://spec.graphql.org/September2025/#sec-Directives-Are-in-Valid-Locations
-///
+/// </para>
+/// <para>
 /// AND
-///
+/// </para>
+/// <para>
 /// Directives are used to describe some metadata or behavioral change on
 /// the definition they apply to.
-///
+/// </para>
+/// <para>
 /// When more than one directive of the
 /// same name is used, the expected metadata or behavior becomes ambiguous,
 /// therefore only one of each directive is allowed per location.
-///
+/// </para>
+/// <para>
 /// https://spec.graphql.org/draft/#sec-Directives-Are-Unique-Per-Location
-///
+/// </para>
+/// <para>
 /// AND
-///
+/// </para>
+/// <para>
 /// The @defer and @stream directives each accept an argument “label”.
 /// This label may be used by GraphQL clients to uniquely identify response payloads.
 /// If a label is passed, it must not be a variable, and it must be unique within
 /// all other @defer and @stream directives in the document.
-///
+/// </para>
+/// <para>
 /// https://spec.graphql.org/draft/#sec-Defer-And-Stream-Directive-Labels-Are-Unique
+/// </para>
 /// </summary>
 internal sealed class DirectiveVisitor()
     : DocumentValidatorVisitor(new SyntaxVisitorOptions { VisitDirectives = true })
