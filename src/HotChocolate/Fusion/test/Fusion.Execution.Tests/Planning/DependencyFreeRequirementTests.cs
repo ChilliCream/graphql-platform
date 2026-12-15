@@ -55,7 +55,11 @@ public class DependencyFreeRequirementTests : FusionTestBase
         var requirement = Assert.Single(node.Requirements.ToArray());
         Assert.Equal(
             (type, map, true, 0),
-            (requirement.Type.ToString(), requirement.Map.ToString(), requirement.Path.IsRoot, requirement.ContextRoots.Length));
+            (
+                requirement.Type.ToString(),
+                requirement.Map.ToString(),
+                requirement.Path.IsRoot,
+                requirement.ContextRoots.Length));
 
         var expected = Utf8GraphQLParser.Parse(
             $$"""
