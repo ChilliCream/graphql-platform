@@ -1,4 +1,4 @@
-﻿{
+{
   "Queues": [
     {
       "Name": "postgres://queue/TopologyIntegrationTests.TestRequest",
