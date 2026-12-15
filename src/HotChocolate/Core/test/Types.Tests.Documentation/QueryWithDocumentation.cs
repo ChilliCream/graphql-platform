@@ -16,7 +16,7 @@ public class QueryWithDocumentation
     /// </returns>
     public string? Foo(string? bar) => bar;
 
-#pragma warning disable RCS1228
+#pragma warning disable RCS1226, RCS1228
     /// <summary>
     /// This is a
     /// multiline summary
@@ -25,7 +25,7 @@ public class QueryWithDocumentation
     /// </summary>
     /// Note: The returns is left intentionally empty
     /// <returns></returns>
-#pragma warning restore RCS1228
+#pragma warning restore RCS1226, RCS1228
     public string? Baz() => string.Empty;
 
     /// <summary>

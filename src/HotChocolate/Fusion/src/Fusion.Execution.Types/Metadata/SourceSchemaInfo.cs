@@ -17,9 +17,13 @@ public sealed record SourceSchemaInfo(
 
     public bool AllowNonResolvableInterfaceObjects { get; init; }
 
-    /// <summary>The authored source schema name, if declared.</summary>
+    /// <summary>
+    /// The authored source schema name, if declared.
+    /// </summary>
     public string? Origin { get; init; }
 
-    /// <summary>The label of the generated source schema, if declared.</summary>
+    /// <summary>
+    /// The label of the generated source schema, if declared.
+    /// </summary>
     public string? Label { get; init; }
 }

@@ -771,7 +771,7 @@ public class SchemaBuilderTests
             .Field("foo")
             .Type<StringType>());
 
-        ValueTask<object?> ResolverDelegate(IResolverContext c) => new("test");
+        ValueTask<object?> ResolverDelegate(IResolverContext _) => new("test");
 
         // act
         var schema = SchemaBuilder.New()
@@ -2236,7 +2236,7 @@ public class SchemaBuilderTests
                 .Field("testData")
                 .Description("Returns testDataType.")
                 .Type<TestDataType>()
-                .Resolve(c => new TestData());
+                .Resolve(_ => new TestData());
         }
     }
 

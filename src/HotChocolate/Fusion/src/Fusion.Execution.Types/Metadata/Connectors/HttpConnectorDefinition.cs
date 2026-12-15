@@ -3,7 +3,9 @@ using HotChocolate.Fusion.Language;
 
 namespace HotChocolate.Fusion.Types.Metadata;
 
-/// <summary>The HTTP connector attached to a field or an internal lookup type.</summary>
+/// <summary>
+/// The HTTP connector attached to a field or an internal lookup type.
+/// </summary>
 public sealed record HttpConnectorDefinition(
     SourceSchemaInfo SourceSchema,
     ImmutableArray<ConnectorRequirement> Requirements,

@@ -19,7 +19,7 @@ public class SagaInitializationTests
                     .Initially()
                     .OnEvent<StartEvent>()
                     .TransitionTo("Started")
-                    .StateFactory(s => new TestState(Guid.NewGuid(), "Started"));
+                    .StateFactory(_ => new TestState(Guid.NewGuid(), "Started"));
 
                 descriptor.During("Started").OnEvent<TriggerEvent>().TransitionTo("Success");
 
@@ -45,7 +45,7 @@ public class SagaInitializationTests
                     .Initially()
                     .OnEvent<StartEvent>()
                     .TransitionTo("Started")
-                    .StateFactory(s => new TestState(Guid.NewGuid(), "Started"));
+                    .StateFactory(_ => new TestState(Guid.NewGuid(), "Started"));
                 descriptor.During("Started").OnEvent<TriggerEvent>().TransitionTo("Success");
                 descriptor.Finally("Success");
             });
@@ -68,7 +68,7 @@ public class SagaInitializationTests
                     .Initially()
                     .OnEvent<StartEvent>()
                     .TransitionTo("Started")
-                    .StateFactory(s => new TestState(Guid.NewGuid(), "Started"));
+                    .StateFactory(_ => new TestState(Guid.NewGuid(), "Started"));
 
                 descriptor.During("Started").OnEvent<TriggerEvent>().TransitionTo("Success");
                 descriptor.Finally("Success");
@@ -97,7 +97,7 @@ public class SagaInitializationTests
                     .Initially()
                     .OnEvent<StartEvent>()
                     .TransitionTo("Started")
-                    .StateFactory(s => new TestState(Guid.NewGuid(), "Started"));
+                    .StateFactory(_ => new TestState(Guid.NewGuid(), "Started"));
                 descriptor.During("Started").OnEvent<TriggerEvent>().TransitionTo("Success");
                 descriptor.Finally("Success");
             });
@@ -125,7 +125,7 @@ public class SagaInitializationTests
                     .Initially()
                     .OnEvent<StartEvent>()
                     .TransitionTo("Started")
-                    .StateFactory(s => new TestState(Guid.NewGuid(), "Started"));
+                    .StateFactory(_ => new TestState(Guid.NewGuid(), "Started"));
                 descriptor.During("Started").OnEvent<TriggerEvent>().TransitionTo("Success");
                 descriptor.Finally("Success");
             });
@@ -150,7 +150,7 @@ public class SagaInitializationTests
                     .Initially()
                     .OnEvent<StartEvent>()
                     .TransitionTo("Started")
-                    .StateFactory(s => new TestState(Guid.NewGuid(), "Started"));
+                    .StateFactory(_ => new TestState(Guid.NewGuid(), "Started"));
                 descriptor.During("Started").OnEvent<TriggerEvent>().TransitionTo("Processing");
                 descriptor.During("Processing").OnEvent<TriggerEvent>().TransitionTo("Success");
                 descriptor.DuringAny().OnEvent<CancelEvent>().TransitionTo("Cancelled");
@@ -184,7 +184,7 @@ public class SagaInitializationTests
                     .Initially()
                     .OnEvent<StartEvent>()
                     .TransitionTo("Started")
-                    .StateFactory(s => new TestState(Guid.NewGuid(), "Started"));
+                    .StateFactory(_ => new TestState(Guid.NewGuid(), "Started"));
                 descriptor.During("Started").OnEvent<TriggerEvent>().TransitionTo("Processing");
                 descriptor.During("Processing").OnEvent<TriggerEvent>().TransitionTo("Success");
                 descriptor.DuringAny().OnEvent<CancelEvent>().TransitionTo("Cancelled");
@@ -210,7 +210,7 @@ public class SagaInitializationTests
                     .Initially()
                     .OnEvent<StartEvent>()
                     .TransitionTo("Started")
-                    .StateFactory(s => new TestState(Guid.NewGuid(), "Started"));
+                    .StateFactory(_ => new TestState(Guid.NewGuid(), "Started"));
                 descriptor.During("Started").OnEvent<TriggerEvent>().TransitionTo("Processing");
                 descriptor.During("Processing").OnEvent<TriggerEvent>().TransitionTo("Success");
                 descriptor.DuringAny().OnEvent<CancelEvent>().TransitionTo("Cancelled");
@@ -322,7 +322,7 @@ public class SagaInitializationTests
                     .Initially()
                     .OnEvent<StartEvent>()
                     .TransitionTo("Started")
-                    .StateFactory(s => new TestState(Guid.NewGuid(), "Started"));
+                    .StateFactory(_ => new TestState(Guid.NewGuid(), "Started"));
                 descriptor.During("Started").OnEvent<TriggerEvent>().TransitionTo("Success");
                 descriptor.Finally("Success");
             });
@@ -341,7 +341,7 @@ public class SagaInitializationTests
                     .Initially()
                     .OnEvent<StartEvent>()
                     .TransitionTo("Started")
-                    .StateFactory(s => new TestState(Guid.NewGuid(), "Started"));
+                    .StateFactory(_ => new TestState(Guid.NewGuid(), "Started"));
                 descriptor.During("Started").OnEvent<TriggerEvent>().TransitionTo("Processing");
                 descriptor.During("Processing").OnEvent<TriggerEvent>().TransitionTo("Success");
                 descriptor.DuringAny().OnEvent<CancelEvent>().TransitionTo("Cancelled");

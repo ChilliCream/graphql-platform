@@ -1,4 +1,4 @@
-﻿"Some Description."
+"Some Description."
 schema {
   query: TestMe
 }

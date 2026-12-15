@@ -922,7 +922,9 @@ public sealed class FieldSelectionMapValidatorTests
     [Theory]
     [InlineData("$context.payload.{ locale: $tenant.missing }", "SettingsInput")]
     [InlineData("$context.payload[$tenant.missing]", "[String!]!")]
-    public void Validate_Should_ReportMissingParentContextFields_When_UsingRouterProjections(string map, string inputType)
+    public void Validate_Should_ReportMissingParentContextFields_When_UsingRouterProjections(
+        string map,
+        string inputType)
     {
         // arrange
         var contextTypes = ContextTypes(("tenant", ["Tenant"]));
