@@ -1,6 +1,8 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Mocha.Features;
 using Mocha.Middlewares;
+using Mocha.Transport.InMemory;
 
 namespace Mocha.Tests.Consumers.Batching;
 
@@ -227,6 +229,174 @@ public sealed class BatchCollectorTests
         {
             Assert.Equal($"msg-{i}", batch[i].Id);
         }
+    }
+
+    [Fact]
+    public async Task Add_Should_CountOnlyLiveEntries_When_ReceiveWasCancelled()
+    {
+        // arrange
+        using var retired = new CancellationTokenSource();
+        using var active = new CancellationTokenSource();
+        var dispatched = new BatchRecorder<TestEvent>();
+        await using var collector = CreateCollector(dispatched, opts => opts.MaxBatchSize = 10, new FakeTimeProvider());
+        var cancelled = new List<BufferedEntry<TestEvent>>();
+        for (var i = 0; i < 6; i++)
+        {
+            cancelled.Add(await collector.Add(new StubConsumeContext(new TestEvent { Id = $"old-{i}" })
+            {
+                CancellationToken = retired.Token
+            }));
+        }
+
+        // act
+        retired.Cancel();
+        for (var i = 0; i < 10; i++)
+        {
+            await collector.Add(new StubConsumeContext(new TestEvent { Id = $"live-{i}" })
+            {
+                CancellationToken = active.Token
+            });
+            if (i == 3)
+            {
+                Assert.Empty(dispatched.Batches);
+                Assert.True(cancelled.All(entry => entry.Task.IsCanceled));
+            }
+        }
+
+        // assert
+        var batch = dispatched.Single();
+        Assert.Equal(BatchCompletionMode.Size, batch.CompletionMode);
+        Assert.Equal(Enumerable.Range(0, 10).Select(i => $"live-{i}"), batch.Select(message => message.Id));
+    }
+
+    [Fact]
+    public async Task Add_Should_DispatchOnlyLiveEntries_When_MixedBufferTimesOut()
+    {
+        // arrange
+        using var retired = new CancellationTokenSource();
+        var time = new FakeTimeProvider();
+        var timeout = TimeSpan.FromSeconds(2);
+        var dispatched = new BatchRecorder<TestEvent>();
+        await using var collector = CreateCollector(dispatched, opts => opts.BatchTimeout = timeout, time);
+        var cancelled = await collector.Add(new StubConsumeContext(new TestEvent { Id = "old" })
+        {
+            CancellationToken = retired.Token
+        });
+        await collector.Add(CreateContext("live"));
+
+        // act
+        retired.Cancel();
+        time.Advance(timeout);
+
+        // assert
+        Assert.True(await dispatched.WaitAsync(s_timeout));
+        var batch = dispatched.Single();
+        Assert.Equal(BatchCompletionMode.Time, batch.CompletionMode);
+        Assert.Equal(["live"], batch.Select(message => message.Id));
+        Assert.True(cancelled.Task.IsCanceled);
+    }
+
+    [Theory]
+    [InlineData("success")]
+    [InlineData("receives cancelled")]
+    [InlineData("processor cancelled")]
+    public async Task ProcessAsync_Should_RetryLiveEntriesInOrder_When_OneReceiveInterruptsHandler(string outcome)
+    {
+        // arrange
+        using var firstReceive = new CancellationTokenSource();
+        using var otherReceives = new CancellationTokenSource();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var retried = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = new List<string>();
+        var handler = new CallbackBatchHandler(async (batch, token) =>
+        {
+            token.ThrowIfCancellationRequested();
+            calls.Add($"{batch.CompletionMode}:{string.Join(",", batch.Select(message => message.Id))}");
+            if (batch[0].Id == "old")
+            {
+                started.SetResult();
+                await Task.Delay(Timeout.InfiniteTimeSpan, token);
+            }
+            else if (batch[0].Id == "live-1")
+            {
+                retried.SetResult();
+                if (outcome != "success")
+                {
+                    await Task.Delay(Timeout.InfiniteTimeSpan, token);
+                }
+            }
+        });
+        var services = new ServiceCollection();
+        services.AddMessageBus().AddInMemory().AddBatchHandler<CallbackBatchHandler>(opts => opts.MaxBatchSize = 3);
+        services.AddSingleton(handler);
+        services.AddSingleton<TimeProvider>(new FakeTimeProvider());
+        await using var provider = services.BuildServiceProvider();
+        var runtime = (MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>();
+        var consumer = runtime.Consumers.OfType<BatchConsumer<CallbackBatchHandler, TestEvent>>().Single();
+        var endpoint = runtime.Router.GetInboundByConsumer(consumer).Single().Endpoint!;
+
+        var testToken = TestContext.Current.CancellationToken;
+
+        Task Receive(string id, CancellationToken token)
+        {
+            var context = new ReceiveContext
+            {
+                Endpoint = endpoint,
+                Transport = endpoint.Transport,
+                Runtime = runtime,
+                CancellationToken = token
+            };
+            context.Features.Configure<MessageParsingFeature>(feature => feature.Message = new TestEvent { Id = id });
+            return consumer.ProcessAsync(context).AsTask();
+        }
+
+        // act
+        var old = Receive("old", firstReceive.Token);
+        var live = new[] { Receive("live-1", otherReceives.Token), Receive("live-2", otherReceives.Token) };
+        await started.Task.WaitAsync(s_timeout, testToken);
+        var queued = new[] { Receive("next-1", testToken), Receive("next-2", testToken), Receive("next-3", testToken) };
+        firstReceive.Cancel();
+
+        // assert
+        Assert.Same(retried.Task, await Task.WhenAny(retried.Task, live[0]).WaitAsync(s_timeout, testToken));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => old.WaitAsync(s_timeout, testToken));
+        var expected = new List<string> { "Size:old,live-1,live-2", "Size:live-1,live-2" };
+        if (outcome == "processor cancelled")
+        {
+            await runtime.DisposeAsync().AsTask().WaitAsync(s_timeout, testToken);
+            live = [.. live, .. queued];
+        }
+        else
+        {
+            if (outcome == "receives cancelled")
+            {
+                otherReceives.Cancel();
+            }
+
+            await Task.WhenAll(queued).WaitAsync(s_timeout, testToken);
+            expected.Add("Size:next-1,next-2,next-3");
+        }
+
+        if (outcome == "success")
+        {
+            await Task.WhenAll(live).WaitAsync(s_timeout, testToken);
+        }
+        else
+        {
+            await Task.WhenAll(live).WaitAsync(s_timeout, testToken)
+                .ConfigureAwait(
+                    ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+            Assert.True(live.All(task => task.IsCanceled));
+        }
+
+        Assert.Equal(expected, calls);
+    }
+
+    private sealed class CallbackBatchHandler(Func<IMessageBatch<TestEvent>, CancellationToken, ValueTask> callback)
+        : IBatchEventHandler<TestEvent>
+    {
+        public ValueTask HandleAsync(IMessageBatch<TestEvent> batch, CancellationToken cancellationToken)
+            => callback(batch, cancellationToken);
     }
 
     private static BatchCollector<TestEvent> CreateCollector(

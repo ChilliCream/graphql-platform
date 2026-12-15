@@ -59,8 +59,10 @@ internal sealed class BatchConsumer<THandler, TEvent> : Consumer
     {
         var batchContext = (IBatchConsumeContext<TEvent>)context;
         var handler = context.Services.GetRequiredService<THandler>();
+        var cancellationToken = context.CancellationToken;
+        cancellationToken.ThrowIfCancellationRequested();
         await handler
-            .HandleAsync(batchContext.Message, context.CancellationToken)
+            .HandleAsync(batchContext.Message, cancellationToken)
             .ConfigureAwait(false);
     }
 
@@ -122,64 +124,102 @@ internal sealed class BatchConsumer<THandler, TEvent> : Consumer
 
     private async Task ProcessBatchAsync(MessageBatch<TEvent> batch, CancellationToken cancellationToken)
     {
-        using var cancellation = batch.LinkCancellation(cancellationToken);
-        var batchToken = cancellation.Token;
-
-        try
+        while (true)
         {
-            batchToken.ThrowIfCancellationRequested();
-
-            _logger.DispatchingBatch(batch.Count, batch.CompletionMode);
-
-            // The batch has no receive scope of its own, so it gets one here, mirroring the scope
-            // ReceiveEndpoint creates per receive context. Each consumer attempt then runs in a child scope.
-            var scope = _applicationServices.CreateAsyncScope();
+            using var cancellation = batch.LinkCancellation(cancellationToken);
+            var batchToken = cancellation.Token;
 
             try
             {
-                var batchContext = new BatchConsumeContext<TEvent>(
-                    batch,
-                    scope.ServiceProvider,
-                    batch.GetContext(0),
-                    Guid.NewGuid().ToString(),
-                    _itemMessageType,
-                    batchToken);
-
-                await Pipeline(batchContext).ConfigureAwait(false);
-
+                await DispatchBatchAsync(batch, batchToken).ConfigureAwait(false);
+                return;
+            }
+            catch (Exception) when (cancellationToken.IsCancellationRequested)
+            {
                 foreach (var entry in batch.Entries)
                 {
-                    entry.Complete();
+                    entry.Cancel();
                 }
-            }
-            finally
-            {
-                await scope.DisposeAsync().ConfigureAwait(false);
-            }
-        }
-        catch (Exception) when (batchToken.IsCancellationRequested)
-        {
-            foreach (var entry in batch.Entries)
-            {
-                entry.Cancel();
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.BatchHandlerFailed(ex, batch.Count);
 
-            // Each entry gets its own wrapped exception to avoid shared mutation
-            foreach (var entry in batch.Entries)
-            {
-                try
-                {
-                    entry.Fault(new BatchProcessingException("Batch handler failed.", ex));
-                }
-                catch (Exception faultEx)
-                {
-                    _logger.FaultingEntryFailed(faultEx);
-                }
+                return;
             }
+            catch (OperationCanceledException ex) when (batchToken.IsCancellationRequested
+                && (!ex.CancellationToken.CanBeCanceled || ex.CancellationToken == batchToken))
+            {
+                List<BufferedEntry<TEvent>>? live = null;
+                foreach (var entry in batch.Entries)
+                {
+                    if (entry.Context.CancellationToken.IsCancellationRequested)
+                    {
+                        entry.Cancel();
+                    }
+                    else
+                    {
+                        (live ??= []).Add(entry);
+                    }
+                }
+
+                if (live is null)
+                {
+                    return;
+                }
+
+                // The retry keeps the original flush mode and runs before this worker reads another batch.
+                batch = new MessageBatch<TEvent>(live, batch.CompletionMode);
+            }
+            catch (Exception ex)
+            {
+                _logger.BatchHandlerFailed(ex, batch.Count);
+
+                // Each entry gets its own wrapped exception to avoid shared mutation
+                foreach (var entry in batch.Entries)
+                {
+                    try
+                    {
+                        entry.Fault(new BatchProcessingException("Batch handler failed.", ex));
+                    }
+                    catch (Exception faultEx)
+                    {
+                        _logger.FaultingEntryFailed(faultEx);
+                    }
+                }
+
+                return;
+            }
+        }
+    }
+
+    private async Task DispatchBatchAsync(MessageBatch<TEvent> batch, CancellationToken batchToken)
+    {
+        batchToken.ThrowIfCancellationRequested();
+
+        _logger.DispatchingBatch(batch.Count, batch.CompletionMode);
+
+        // The batch has no receive scope of its own, so it gets one here, mirroring the scope
+        // ReceiveEndpoint creates per receive context. Each consumer attempt then runs in a child scope.
+        var scope = _applicationServices.CreateAsyncScope();
+
+        try
+        {
+            var batchContext = new BatchConsumeContext<TEvent>(
+                batch,
+                scope.ServiceProvider,
+                batch.GetContext(0),
+                Guid.NewGuid().ToString(),
+                _itemMessageType,
+                batchToken);
+
+            batchToken.ThrowIfCancellationRequested();
+            await Pipeline(batchContext).ConfigureAwait(false);
+        }
+        finally
+        {
+            await scope.DisposeAsync().ConfigureAwait(false);
+        }
+
+        foreach (var entry in batch.Entries)
+        {
+            entry.Complete();
         }
     }
 

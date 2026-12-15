@@ -4,7 +4,10 @@ namespace Mocha;
 /// Fires a callback after a delay. Cancellable and restartable.
 /// All methods except <see cref="DisposeAsync"/> must be called under the caller's lock.
 /// </summary>
-internal sealed class DelayedAction(TimeSpan delay, TimeProvider timeProvider, Func<ValueTask> onElapsed)
+internal sealed class DelayedAction(
+    TimeSpan delay,
+    TimeProvider timeProvider,
+    Func<CancellationToken, ValueTask> onElapsed)
     : IAsyncDisposable
 {
     private CancellationTokenSource? _cts;
@@ -49,6 +52,6 @@ internal sealed class DelayedAction(TimeSpan delay, TimeProvider timeProvider, F
             return;
         }
 
-        await onElapsed().ConfigureAwait(false);
+        await onElapsed(token).ConfigureAwait(false);
     }
 }

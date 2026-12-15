@@ -37,22 +37,34 @@ internal sealed class BatchCollector<TEvent> : IAsyncDisposable
 
         var entry = new BufferedEntry<TEvent>(context);
         MessageBatch<TEvent>? batch = null;
+        List<BufferedEntry<TEvent>>? cancelled = null;
 
         lock (_sync)
         {
+            var wasEmpty = _buffer.Count == 0;
             _buffer.Add(entry);
+
+            if (_buffer.Count >= _maxBatchSize)
+            {
+                cancelled = PruneCancelledLocked();
+            }
 
             if (_buffer.Count >= _maxBatchSize)
             {
                 _delay.Cancel();
                 batch = FlushBufferLocked(BatchCompletionMode.Size);
             }
-            else if (_buffer.Count == 1)
+            else if (_buffer.Count == 0)
+            {
+                _delay.Cancel();
+            }
+            else if (wasEmpty)
             {
                 _delay.Start();
             }
         }
 
+        CancelEntries(cancelled);
         if (batch is not null)
         {
             await _onBatchReady(batch).ConfigureAwait(false);
@@ -88,21 +100,58 @@ internal sealed class BatchCollector<TEvent> : IAsyncDisposable
         return false;
     }
 
-    private async ValueTask OnDelayElapsed()
+    private async ValueTask OnDelayElapsed(CancellationToken timerToken)
     {
-        MessageBatch<TEvent>? batch;
+        MessageBatch<TEvent>? batch = null;
+        List<BufferedEntry<TEvent>>? cancelled;
 
         lock (_sync)
         {
-            if (_disposed || _buffer.Count == 0)
+            if (_disposed || timerToken.IsCancellationRequested || _buffer.Count == 0)
             {
                 return;
             }
 
-            batch = FlushBufferLocked(BatchCompletionMode.Time);
+            _delay.Cancel();
+            cancelled = PruneCancelledLocked();
+            if (_buffer.Count > 0)
+            {
+                batch = FlushBufferLocked(BatchCompletionMode.Time);
+            }
         }
 
-        await _onBatchReady(batch).ConfigureAwait(false);
+        CancelEntries(cancelled);
+        if (batch is not null)
+        {
+            await _onBatchReady(batch).ConfigureAwait(false);
+        }
+    }
+
+    private List<BufferedEntry<TEvent>>? PruneCancelledLocked()
+    {
+        List<BufferedEntry<TEvent>>? cancelled = null;
+        for (var i = _buffer.Count - 1; i >= 0; i--)
+        {
+            var entry = _buffer[i];
+            if (entry.Context.CancellationToken.IsCancellationRequested)
+            {
+                (cancelled ??= []).Add(entry);
+                _buffer.RemoveAt(i);
+            }
+        }
+
+        return cancelled;
+    }
+
+    private static void CancelEntries(List<BufferedEntry<TEvent>>? cancelled)
+    {
+        if (cancelled is not null)
+        {
+            foreach (var entry in cancelled)
+            {
+                entry.Cancel();
+            }
+        }
     }
 
     private MessageBatch<TEvent> FlushBufferLocked(BatchCompletionMode mode)
