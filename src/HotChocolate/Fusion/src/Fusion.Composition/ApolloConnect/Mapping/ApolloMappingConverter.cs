@@ -1,0 +1,521 @@
+using System.Collections.Immutable;
+using System.Text;
+using HotChocolate.Fusion.Language;
+using HotChocolate.Fusion.Logging;
+using HotChocolate.Fusion.Logging.Contracts;
+using HotChocolate.Types;
+
+namespace HotChocolate.Fusion.ApolloConnect.Mapping;
+
+/// <summary>
+/// Lowers a parsed Apollo connector mapping into native field selection map text.
+/// </summary>
+internal sealed class ApolloMappingConverter(
+    string source,
+    ConnectVersion version,
+    IReadOnlyDictionary<string, IValueSelectionNode> bindings,
+    ICompositionLog log)
+{
+    private const string Prefix = "fusion__apollo_";
+    private readonly HashSet<PathNode> _parameters = [];
+    private int _nextParameter;
+
+    /// <summary>
+    /// Converts a mapping using the longest matching external variable path and the output type,
+    /// if the caller knows it. Binding keys include the leading dollar sign.
+    /// </summary>
+    public static string Convert(
+        ApolloMappingDocumentNode apolloAst,
+        IReadOnlyDictionary<string, IValueSelectionNode> bindings,
+        string source,
+        IType? targetType,
+        ICompositionLog log)
+    {
+        var converter = new ApolloMappingConverter(source, apolloAst.Version, bindings, log);
+        var scope = new Scope(null, []);
+        IValueSelectionNode result;
+
+        if (apolloAst.Selection is { } selection)
+        {
+            result = converter.ConvertObject(selection, targetType, scope);
+
+            if (result is ObjectValueSelectionNode && IsList(targetType))
+            {
+                result = WrapList(result, targetType!);
+            }
+        }
+        else
+        {
+            result = converter.ConvertExpression(apolloAst.Value!, targetType, scope);
+        }
+
+        return result.ToString(indented: false);
+    }
+
+    private IValueSelectionNode ConvertExpression(IApolloExpressionNode expression, IType? type, Scope scope)
+    {
+        if (TryConvertLiteral(expression, out var literal))
+        {
+            return new LiteralValueSelectionNode(literal);
+        }
+
+        switch (expression)
+        {
+            case ApolloPathNode path:
+                return ConvertPath(path, type, scope);
+
+            case ApolloObjectNode obj:
+                return ConvertObject(obj.Selection, type, scope);
+
+            case ApolloArrayNode array:
+                // The array operation retains a null slot when an element evaluates to missing.
+                var itemType = (type?.NullableType() as ListType)?.ElementType;
+                return Call(
+                    Seed(),
+                    "array",
+                    array.Items.Select<IApolloExpressionNode, IFunctionArgumentNode>(
+                        item => AsArgument(ConvertExpression(item, itemType, scope))).ToImmutableArray());
+
+            case ApolloOperatorNode op:
+                var branches = op.Operands.Select(operand => ConvertExpression(operand, type, scope));
+                return op.Operator is ApolloOperator.NullishCoalescing
+                    ? new CoalesceValueSelectionNode(
+                        branches.Select(branch => branch is ChoiceValueSelectionNode ? Group(branch) : branch)
+                            .ToImmutableArray())
+                    : new ChoiceValueSelectionNode(branches.ToImmutableArray());
+
+            default:
+                return Encode(expression.Location, "expression");
+        }
+    }
+
+    private IValueSelectionNode ConvertObject(ApolloSelectionListNode selection, IType? type, Scope scope)
+    {
+        if (TryConvertQuotedOutputKey(selection, out var encoded))
+        {
+            return encoded;
+        }
+
+        if (selection.Items is [ApolloPathSelectionNode { Kind: ApolloPathSelectionKind.Anonymous } item])
+        {
+            return ConvertPath(item.Path, type, scope);
+        }
+
+        var fields = ImmutableArray.CreateBuilder<ObjectFieldSelectionNode>();
+        var parts = ImmutableArray.CreateBuilder<IFunctionArgumentNode>();
+        var names = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var member in selection.Items)
+        {
+            if (member is ApolloPathSelectionNode
+                { Kind: ApolloPathSelectionKind.Spread or ApolloPathSelectionKind.ImplicitSpread } spread)
+            {
+                FlushFields();
+                var value = ConvertPath(spread.Path, type, scope);
+                parts.Add(spread.Kind is ApolloPathSelectionKind.Spread
+                    ? AsArgument(Call(AsReceiver(value), "spread", []))
+                    : AsArgument(value));
+                continue;
+            }
+
+            var name = GetOutputKey(member)!;
+            if (!names.Add(name))
+            {
+                FlushFields();
+                names.Add(name);
+            }
+
+            var fieldType = GetFieldType(type, name);
+            var fieldValue = member switch
+            {
+                ApolloAliasedGroupNode group => Project(Root(), group.Selection, fieldType, scope),
+                ApolloAliasedValueNode aliased => ConvertExpression(aliased.Value, fieldType, scope),
+                ApolloPathSelectionNode field => ConvertPath(field.Path, fieldType, scope),
+                _ => Encode(member.Location, "object member")
+            };
+            fields.Add(new ObjectFieldSelectionNode(new NameNode(name), fieldValue));
+        }
+
+        if (parts.Count == 0)
+        {
+            return new ObjectValueSelectionNode(fields.ToImmutable());
+        }
+
+        // Merge inputs in source order, including null spread results and overlapping object members.
+        FlushFields();
+        return Call(Seed(), "merge", parts.ToImmutable());
+
+        void FlushFields()
+        {
+            if (fields.Count > 0)
+            {
+                parts.Add(Group(new ObjectValueSelectionNode(fields.ToImmutable())));
+                fields.Clear();
+                names.Clear();
+            }
+        }
+    }
+
+    private IValueSelectionNode ConvertPath(ApolloPathNode path, IType? type, Scope scope)
+    {
+        var start = 0;
+        var receiver = path.Head switch
+        {
+            ApolloKeyNode key => Property(Root(), key.Name, HasOptionalStep(path, 0)),
+            ApolloVariableNode { Name: { } name } => BindVariable(name, path.Steps, scope, out start),
+            ApolloVariableNode => Root(),
+            ApolloCurrentValueNode => (IValueSelectionNode?)scope.Current ?? Root(),
+            ApolloExpressionHeadNode head =>
+                ConvertExpression(head.Expression, path.Steps.IsEmpty ? type : null, scope),
+            IApolloExpressionNode literal => ConvertExpression(literal, null, scope),
+            _ => Encode(path.Location, "path head")
+        };
+
+        return ConvertTail(path, start, receiver, type, scope);
+    }
+
+    private IValueSelectionNode ConvertTail(
+        ApolloPathNode path,
+        int start,
+        IValueSelectionNode receiver,
+        IType? type,
+        Scope scope)
+    {
+        for (var i = start; i < path.Steps.Length; i++)
+        {
+            switch (path.Steps[i])
+            {
+                case ApolloKeyStepNode key:
+                    receiver = Property(receiver, key.Key.Name, HasOptionalStep(path, i + 1));
+                    break;
+
+                case ApolloOptionalStepNode:
+                    receiver = new FunctionCallNode(AsReceiver(receiver), new NameNode("fusion__optional"), []);
+                    break;
+
+                case ApolloMethodStepNode { Name: "as" } method:
+                    return ConvertAs(path, i + 1, receiver, method, type, scope);
+
+                case ApolloMethodStepNode method:
+                    receiver = Call(AsReceiver(receiver), method.Name, ConvertMethodArguments(method, scope));
+                    break;
+            }
+        }
+
+        return path.Selection is { } selection ? Project(receiver, selection, type, scope) : receiver;
+    }
+
+    private ImmutableArray<IFunctionArgumentNode> ConvertMethodArguments(ApolloMethodStepNode method, Scope scope)
+    {
+        // Preserve the distinction only where parentheses change Apollo method behavior.
+        if (method.Arguments is not { } arguments)
+        {
+            return method.Name is "add" or "sub" or "mul" or "div" or "mod" or "and" or "or"
+                ? [Call(Seed(), "bare", [])]
+                : [];
+        }
+
+        if (arguments.IsEmpty && method.Name is "first" or "last" or "not" or "size" or "entries"
+            or "jsonStringify" or "jsonParse" or "keysToCamelCase" or "keysToCamelCaseDeep"
+            or "trim" or "trimStart" or "trimEnd")
+        {
+            return [Call(Seed(), "parenthesized", [])];
+        }
+
+        return method.Name is "match"
+            ? arguments.Select(argument => ConvertMatchArm(argument, scope)).ToImmutableArray()
+            : arguments.Select(argument => ConvertMethodArgument(argument, scope)).ToImmutableArray();
+    }
+
+    private IFunctionArgumentNode ConvertMatchArm(IApolloExpressionNode argument, Scope scope)
+        => argument is ApolloArrayNode { Items: [var pattern, var result] }
+            ? new FunctionArgumentListNode(
+                [ConvertMethodArgument(pattern, scope), ConvertMethodArgument(result, scope)])
+            : new NullValueNode();
+
+    private IFunctionArgumentNode ConvertMethodArgument(IApolloExpressionNode argument, Scope scope)
+    {
+        if (TryConvertLiteral(argument, out var literal))
+        {
+            return literal;
+        }
+
+        var current = NewParameter();
+        return Lambda(current, ConvertExpression(argument, null, scope with { Current = current }));
+    }
+
+    private IValueSelectionNode ConvertAs(
+        ApolloPathNode path,
+        int start,
+        IValueSelectionNode receiver,
+        ApolloMethodStepNode method,
+        IType? type,
+        Scope scope)
+    {
+        if (method.Arguments is not { Length: 1 or 2 } arguments
+            || arguments[0] is not ApolloPathNode
+            {
+                Head: ApolloVariableNode { Name: { } name },
+                Steps.IsEmpty: true,
+                Selection: null
+            })
+        {
+            return Encode(path.Location, "invalid as binding");
+        }
+
+        var local = NewParameter();
+        var nextScope = scope with { Locals = scope.Locals.SetItem(name, local) };
+
+        if (arguments.Length == 1)
+        {
+            return Call(AsReceiver(receiver), "as", [Lambda(local, ConvertTail(path, start, local, type, nextScope))]);
+        }
+
+        // The derived binding does not replace the chain receiver. The last thunk supplies
+        // the previous binding only if the binding expression is missing.
+        var current = NewParameter();
+        var argument = ConvertMethodArgument(arguments[1], scope);
+        var tail = ConvertTail(path, start, current, type, nextScope);
+        var previous = Lambda(NewParameter(), BindVariable(name, [], scope, out _));
+        var bind = Call(current, "as", [argument, Lambda(local, tail), previous]);
+        return Call(AsReceiver(receiver), "as", [Lambda(current, bind)]);
+    }
+
+    private IValueSelectionNode BindVariable(
+        string name,
+        ImmutableArray<IApolloPathStepNode> steps,
+        Scope scope,
+        out int consumed)
+    {
+        consumed = 0;
+        if (scope.Locals.TryGetValue(name, out var local))
+        {
+            return local;
+        }
+
+        var key = "$" + name;
+        bindings.TryGetValue(key, out var binding);
+
+        for (var i = 0; i < steps.Length && steps[i] is ApolloKeyStepNode property; i++)
+        {
+            var nameSegment = IsGraphQLName(property.Key.Name)
+                ? property.Key.Name
+                : new StringValueNode(property.Key.Name).ToString(indented: false);
+            key += "." + nameSegment;
+            if (bindings.TryGetValue(key, out var match))
+            {
+                binding = match;
+                consumed = i + 1;
+            }
+        }
+
+        return binding ?? Call(Seed(), "variable", [new StringValueNode("$" + name)]);
+    }
+
+    private IValueSelectionNode Project(
+        IValueSelectionNode receiver,
+        ApolloSelectionListNode selection,
+        IType? type,
+        Scope scope)
+    {
+        var body = ConvertObject(selection, type, scope with { Current = null });
+        receiver = AsReceiver(receiver);
+
+        if (IsList(type))
+        {
+            return new FunctionCallListValueSelectionNode(Call(receiver, "as_list", []), WrapList(body, type!));
+        }
+
+        if (type is not null && body is ObjectValueSelectionNode obj)
+        {
+            return new FunctionCallObjectValueSelectionNode(Call(receiver, "as_object", []), obj);
+        }
+
+        // Without a static shape, project over the runtime shape. The lambda's evaluation
+        // input is rebound to the projected value (or to each item of an array).
+        return Call(
+            type is null ? receiver : Call(receiver, "as_object", []),
+            "project",
+            [Lambda(NewParameter(), body)]);
+    }
+
+    private bool TryConvertQuotedOutputKey(ApolloSelectionListNode selection, out IValueSelectionNode encoded)
+    {
+        if (selection.Items.Any(item => GetOutputKey(item) is { } name && !IsGraphQLName(name)))
+        {
+            encoded = Encode(selection.Location, "quoted output key");
+            return true;
+        }
+
+        encoded = null!;
+        return false;
+    }
+
+    private IValueSelectionNode Encode(ApolloMappingLocation location, string construct)
+    {
+        log.Write(new LogEntry
+        {
+            Code = "APOLLO_MAPPING_ENCODED",
+            Severity = LogSeverity.Warning,
+            Message = $"Apollo mapping uses an encoded fallback for {construct}."
+        });
+
+        var encoded = System.Convert.ToBase64String(Encoding.UTF8.GetBytes(source[location.Start..location.End]));
+        var versionText = version switch
+        {
+            ConnectVersion.V02 => "v0.2",
+            ConnectVersion.V03 => "v0.3",
+            _ => "v0.4"
+        };
+        return Call(new LiteralValueSelectionNode(new StringValueNode(encoded)), "encoded",
+            [new StringValueNode(versionText)]);
+    }
+
+    private static bool TryConvertLiteral(IApolloExpressionNode expression, out IValueNode value)
+    {
+        switch (expression)
+        {
+            case ApolloStringNode text:
+                value = new StringValueNode(text.Value);
+                return true;
+
+            case ApolloNumberNode { Value: var number }:
+                value = number.Contains('.') ? new FloatValueNode(number) : new IntValueNode(number);
+                return true;
+
+            case ApolloBooleanNode boolean:
+                value = new BooleanValueNode(boolean.Value);
+                return true;
+
+            case ApolloNullNode:
+                value = new NullValueNode();
+                return true;
+
+            case ApolloArrayNode array:
+                var values = ImmutableArray.CreateBuilder<IValueNode>(array.Items.Length);
+                foreach (var item in array.Items)
+                {
+                    if (!TryConvertLiteral(item, out var child))
+                    {
+                        value = null!;
+                        return false;
+                    }
+
+                    values.Add(child);
+                }
+
+                value = new ListValueNode(values.MoveToImmutable());
+                return true;
+
+            default:
+                value = null!;
+                return false;
+        }
+    }
+
+    private static string? GetOutputKey(IApolloSelectionNode item)
+        => item switch
+        {
+            ApolloAliasedValueNode value => value.Alias.Name,
+            ApolloAliasedGroupNode group => group.Alias.Name,
+            ApolloPathSelectionNode path => path.Name,
+            _ => null
+        };
+
+    private static bool IsGraphQLName(string name)
+        => name.Length > 0
+            && (name[0] == '_' || char.IsAsciiLetter(name[0]))
+            && name.All(c => c == '_' || char.IsAsciiLetterOrDigit(c));
+
+    private static IType? GetFieldType(IType? type, string name)
+        => type?.AsTypeDefinition() is IComplexTypeDefinition complex && complex.Fields.TryGetField(name, out var field)
+            ? field.Type
+            : null;
+
+    private static bool IsList(IType? type) => type?.NullableType() is ListType;
+
+    private static ListValueSelectionNode WrapList(IValueSelectionNode value, IType type)
+        => new(type.NullableType() is ListType { ElementType: var element } && IsList(element)
+            ? WrapList(value, element)
+            : value);
+
+    private static LiteralValueSelectionNode Seed() => new(new BooleanValueNode(true));
+
+    private static FunctionCallNode Root() => Call(Seed(), "root", []);
+
+    private static bool HasOptionalStep(ApolloPathNode path, int index)
+        => index < path.Steps.Length && path.Steps[index] is ApolloOptionalStepNode;
+
+    // The second argument suppresses warnings for absent object keys, not shape mismatches.
+    private static FunctionCallNode Property(IValueSelectionNode receiver, string key, bool optional)
+        => Call(AsReceiver(receiver), "prop",
+            optional ? [new StringValueNode(key), new BooleanValueNode(true)] : [new StringValueNode(key)]);
+
+    private static FunctionCallNode Call(
+        IValueSelectionNode receiver,
+        string method,
+        ImmutableArray<IFunctionArgumentNode> arguments)
+        => new(receiver, new NameNode(Prefix + method), arguments);
+
+    private static IValueSelectionNode AsReceiver(IValueSelectionNode value)
+        => value is ObjectValueSelectionNode or ListValueSelectionNode or ChoiceValueSelectionNode
+            or CoalesceValueSelectionNode or FunctionCallObjectValueSelectionNode or PathObjectValueSelectionNode
+            ? Group(value)
+            : value;
+
+    // The singleton projection gives a grouped expression a full value-selection position.
+    // It runs on the same Apollo input and boxes missing separately from an explicit null.
+    private static FunctionCallNode Group(IValueSelectionNode value)
+        => Call(
+            new FunctionCallListValueSelectionNode(
+                Call(Root(), "group", []),
+                new ListValueSelectionNode(new ObjectValueSelectionNode([new(new NameNode("value"), value)]))),
+            "ungroup",
+            []);
+
+    private PathNode NewParameter()
+    {
+        var index = _nextParameter++;
+        var name = index == 0 ? "x" : FormattableString.Invariant($"x{index}");
+        var parameter = new PathNode(new PathSegmentNode(new NameNode(name)));
+        _parameters.Add(parameter);
+        return parameter;
+    }
+
+    private LambdaNode Lambda(PathNode parameter, IValueSelectionNode body)
+        => new(parameter.PathSegment.FieldName, AsArgument(body));
+
+    private IValueSelectionNode AsArgument(IValueSelectionNode value)
+    {
+        value = AsReceiver(value);
+
+        // Unqualified native binding paths are not valid at the start of an argument or lambda body.
+        var start = value;
+        while (true)
+        {
+            if (start is PathNode { ContextName: null } path && !_parameters.Contains(path))
+            {
+                return Group(value);
+            }
+
+            var receiver = start switch
+            {
+                FunctionCallNode call => call.Receiver,
+                FunctionCallPathNode property => property.Receiver,
+                FunctionCallListValueSelectionNode list => list.Receiver,
+                PathListValueSelectionNode list => list.Path,
+                _ => null
+            };
+            if (receiver is null)
+            {
+                break;
+            }
+
+            start = receiver;
+        }
+
+        return value;
+    }
+
+    private readonly record struct Scope(PathNode? Current, ImmutableDictionary<string, PathNode> Locals);
+}
