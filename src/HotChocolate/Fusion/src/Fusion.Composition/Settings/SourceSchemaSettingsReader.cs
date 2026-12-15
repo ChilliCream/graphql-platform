@@ -36,7 +36,7 @@ internal static class SourceSchemaSettingsReader
             return false;
         }
 
-        var schemaSettings = BatchSourceSchemaSettings.IsBatch(sourceSchemaSettings.RootElement)
+        var schemaSettings = IsBatch(sourceSchemaSettings.RootElement)
             ? ReadBatchSettings(sourceSchemaSettings.RootElement)
             : sourceSchemaSettings.Deserialize(SettingsJsonSerializerContext.Default.SourceSchemaSettings)!;
         var options = schemaSettings.ToOptions();
@@ -49,23 +49,41 @@ internal static class SourceSchemaSettingsReader
         return true;
     }
 
-    /// <summary>
-    /// Reads the name and schema-level options from the top level of a batch document.
-    /// </summary>
     private static SourceSchemaSettings ReadBatchSettings(JsonElement batch)
     {
         var settings = new JsonObject();
 
         foreach (var property in batch.EnumerateObject())
         {
-            if (property.Name is BatchSourceSchemaSettings.NamePropertyName
-                || BatchSourceSchemaSettings.IsSchemaLevelOption(property.Name))
+            if (property.Name is "name" || IsSchemaLevelOption(property.Name))
             {
                 settings[property.Name] = JsonNode.Parse(property.Value.GetRawText());
             }
         }
 
         return settings.Deserialize(SettingsJsonSerializerContext.Default.SourceSchemaSettings)!;
+    }
+
+    internal static bool IsSchemaLevelOption(string name)
+        => name is "version" or "parser" or "preprocessor" or "satisfiability";
+
+    internal static bool IsBatch(JsonElement settings)
+    {
+        if (settings.ValueKind is not JsonValueKind.Object)
+        {
+            return false;
+        }
+
+        foreach (var property in settings.EnumerateObject())
+        {
+            if (property.Name is not ("extensions" or "environments" or "name" or "transports" or "config")
+                && !IsSchemaLevelOption(property.Name))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static JsonDocument RemoveApolloFederationSupport(JsonDocument sourceSchemaSettings)

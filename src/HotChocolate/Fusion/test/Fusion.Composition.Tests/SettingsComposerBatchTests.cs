@@ -444,6 +444,20 @@ public sealed class SettingsComposerBatchTests
     }
 
     [Fact]
+    public void Compose_Should_ThrowMissingName_When_OnlySharedPropertiesArePresent()
+    {
+        // arrange
+        var settings = Parse("""{ "extensions": {}, "environments": {} }""");
+
+        // act
+        void Act() => Compose([settings], new CompositionLog());
+
+        // assert
+        var exception = Assert.Throws<InvalidOperationException>(Act);
+        Assert.Equal("Source schema missing required 'name' property", exception.Message);
+    }
+
+    [Fact]
     public void TryResolveVariables_Should_UseSharedEnvironments_When_SettingsAreBatch()
     {
         // arrange
@@ -508,7 +522,7 @@ public sealed class SettingsComposerBatchTests
     }
 
     [Fact]
-    public void TryRead_BatchSettings_Should_ReturnVersionAndName_When_VersionIsSet()
+    public void TryRead_Should_ReturnVersionAndName_When_BatchVersionIsSet()
     {
         // arrange
         using var settings = JsonDocument.Parse(
@@ -538,7 +552,7 @@ public sealed class SettingsComposerBatchTests
     }
 
     [Fact]
-    public void TryRead_BatchSettings_Should_ReturnParserAndPreprocessorOptions_When_Configured()
+    public void TryRead_Should_ReturnParserAndPreprocessorOptions_When_ConfiguredInBatch()
     {
         // arrange
         using var settings = JsonDocument.Parse(
@@ -568,7 +582,7 @@ public sealed class SettingsComposerBatchTests
     }
 
     [Fact]
-    public void TryRead_BatchSettings_Should_ReturnSatisfiabilityOptions_When_Configured()
+    public void TryRead_Should_ReturnSatisfiabilityOptions_When_ConfiguredInBatch()
     {
         // arrange
         using var settings = JsonDocument.Parse(
@@ -599,7 +613,7 @@ public sealed class SettingsComposerBatchTests
     }
 
     [Fact]
-    public void Compose_BatchSettings_Should_NotTreatVersionAsEntry()
+    public void Compose_Should_OmitSchemaOptions_When_BatchOptionsAreConfigured()
     {
         // arrange
         var settings = Parse(
@@ -643,7 +657,7 @@ public sealed class SettingsComposerBatchTests
     [InlineData("parser", "{}")]
     [InlineData("preprocessor", "{}")]
     [InlineData("satisfiability", "{}")]
-    public void Compose_BatchSettings_Should_Throw_When_EntryDefinesSchemaLevelOption(
+    public void Compose_Should_Throw_When_BatchEntryDefinesSchemaLevelOption(
         string name,
         string value)
     {
@@ -658,6 +672,76 @@ public sealed class SettingsComposerBatchTests
         Assert.Equal(
             $"'{name}' is a schema-level option and cannot be set in the settings entry 'crm'.",
             exception.Message);
+    }
+
+    [Theory]
+    [InlineData("parser", "transports")]
+    [InlineData("parser", "config")]
+    [InlineData("parser", "extensions")]
+    [InlineData("preprocessor", "transports")]
+    [InlineData("preprocessor", "config")]
+    [InlineData("preprocessor", "extensions")]
+    [InlineData("satisfiability", "transports")]
+    [InlineData("satisfiability", "config")]
+    [InlineData("satisfiability", "extensions")]
+    public void Compose_Should_Throw_When_BatchSchemaOptionContainsEntryFields(string name, string field)
+    {
+        // arrange
+        var settings = Parse($$"""{ "name": "subgraph", "crm": {}, "{{name}}": { "{{field}}": {} } }""");
+
+        // act
+        void Act() => Compose([settings], new CompositionLog());
+
+        // assert
+        var exception = Assert.Throws<InvalidOperationException>(Act);
+        Assert.Equal($"'{name}' cannot be used as an entry name in a batch settings file.", exception.Message);
+    }
+
+    [Theory]
+    [InlineData("version", "{\"name\":\"x\"}")]
+    [InlineData("version", "{}")]
+    [InlineData("parser", "{\"name\":\"x\"}")]
+    [InlineData("preprocessor", "{\"name\":\"x\"}")]
+    [InlineData("satisfiability", "{\"name\":\"x\"}")]
+    public void Compose_Should_Throw_When_BatchSchemaOptionContainsUnknownFields(string name, string value)
+    {
+        // arrange
+        var settings = Parse($$"""{ "name": "subgraph", "crm": {}, "{{name}}": {{value}} }""");
+
+        // act
+        void Act() => Compose([settings], new CompositionLog());
+
+        // assert
+        var exception = Assert.Throws<InvalidOperationException>(Act);
+        Assert.Equal($"'{name}' cannot be used as an entry name in a batch settings file.", exception.Message);
+    }
+
+    [Theory]
+    [InlineData("parser")]
+    [InlineData("preprocessor")]
+    [InlineData("satisfiability")]
+    public void TryRead_Should_UseDefaults_When_BatchOptionIsEmpty(string name)
+    {
+        // arrange
+        using var settings = JsonDocument.Parse($$"""{ "name": "crm", "crm": {}, "{{name}}": {} }""");
+        var log = new CompositionLog();
+
+        // act
+        var success = SourceSchemaSettingsReader.TryRead("crm", settings, log, out var result);
+        var composed = Compose([settings.RootElement], log);
+
+        // assert
+        Assert.True(success);
+        Assert.Equal("crm", result.Settings.Name);
+        composed.MatchInlineSnapshot(
+            """
+            {
+              "sourceSchemas": {
+                "crm": {}
+              }
+            }
+            """);
+        Assert.True(log.IsEmpty);
     }
 
     [Fact]
