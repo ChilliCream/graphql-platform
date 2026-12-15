@@ -3,7 +3,6 @@ using HotChocolate.Fetching;
 
 namespace HotChocolate.Execution.Processing;
 
-#pragma warning disable CS0067
 internal sealed class NoopBatchDispatcher : IBatchDispatcher
 {
     public void Schedule(Batch batch)

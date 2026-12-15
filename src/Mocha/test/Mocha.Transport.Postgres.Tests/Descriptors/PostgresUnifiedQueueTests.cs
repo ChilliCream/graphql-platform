@@ -91,7 +91,7 @@ public class PostgresUnifiedQueueTests
     {
         // arrange
         var runtime = CreateRuntime(
-            b => { },
+            _ => { },
             t =>
             {
                 t.BindExplicitly();
@@ -164,7 +164,7 @@ public class PostgresUnifiedQueueTests
     {
         // arrange
         var runtime = CreateRuntime(
-            b => { },
+            _ => { },
             t =>
             {
                 t.BindExplicitly();
@@ -188,7 +188,7 @@ public class PostgresUnifiedQueueTests
     {
         // arrange
         var runtime = CreateRuntime(
-            b => { },
+            _ => { },
             t =>
             {
                 t.BindExplicitly();

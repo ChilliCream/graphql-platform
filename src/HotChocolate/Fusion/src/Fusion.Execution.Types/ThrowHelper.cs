@@ -32,7 +32,9 @@ internal static class ThrowHelper
         string location,
         string argument,
         Exception exception)
-        => new($"Invalid `{argument}` mapping on @{directive.Name.Value} at `{location}`: {exception.Message}", exception);
+        => new(
+            $"Invalid `{argument}` mapping on @{directive.Name.Value} at `{location}`: {exception.Message}",
+            exception);
 
     public static DirectiveParserException PolicyDirectiveArgumentNotSupported(string argumentName)
         => new($"The argument `{argumentName}` is not supported on @fusion__policy.");

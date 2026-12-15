@@ -7,14 +7,17 @@ using DbRow = HotChocolate.Fusion.Text.Json.CompositeResultDocument.DbRow;
 namespace HotChocolate.Fusion.Execution.Benchmarks;
 
 /// <summary>
+/// <para>
 /// Compares row-write strategies for each MetaDb append pattern.
 /// All benchmarks write <see cref="Rows"/> rows of 20 bytes each to a
 /// pre-allocated buffer; we measure the per-row write cost only.
-///
+/// </para>
+/// <para>
 /// Patterns (mapped to real MetaDb methods):
 ///   - AppendNull:            1 variable int  + 4 zero ints
 ///   - AppendEmptyProperty:   2 variable ints + 3 zero ints
 ///   - AppendStartObject:     4 variable ints + 1 zero int
+/// </para>
 /// </summary>
 internal static class DbRowBenchData
 {

@@ -28,9 +28,8 @@ public abstract class VisitorTestBase : IAsyncLifetime
         return Resource.CreateDatabase(dbName);
     }
 
-    protected IRequestExecutor CreateSchema<TEntity, T>(
+    protected IRequestExecutor CreateSchemaCore<TEntity, T>(
         TEntity[] entities,
-        FilterConvention? convention = null,
         bool withPaging = false,
         Action<IRequestExecutorBuilder>? configure = null)
         where TEntity : class

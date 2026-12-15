@@ -102,8 +102,10 @@ internal sealed record ConnectorMetadata(
             .OfType<ScalarTypeDefinitionNode>()
             .Where(type => type.Directives.Any(d => d.Name.Value == FusionBuiltIns.Inaccessible))
             .ToDictionary(type => type.Name.Value, StringComparer.Ordinal);
-        var reachable = ImmutableDictionary.CreateBuilder<string, InputObjectTypeDefinitionNode>(StringComparer.Ordinal);
-        var reachableScalars = ImmutableDictionary.CreateBuilder<string, ScalarTypeDefinitionNode>(StringComparer.Ordinal);
+        var reachable =
+            ImmutableDictionary.CreateBuilder<string, InputObjectTypeDefinitionNode>(StringComparer.Ordinal);
+        var reachableScalars =
+            ImmutableDictionary.CreateBuilder<string, ScalarTypeDefinitionNode>(StringComparer.Ordinal);
         var pending = new Stack<InputObjectTypeDefinitionNode>();
         pending.Push(root);
 

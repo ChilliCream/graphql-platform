@@ -1,7 +1,6 @@
 using HotChocolate.Execution;
 using HotChocolate.Execution.Processing;
 
-// ReSharper disable once CheckNamespace
 namespace GreenDonut.Data;
 
 /// <summary>

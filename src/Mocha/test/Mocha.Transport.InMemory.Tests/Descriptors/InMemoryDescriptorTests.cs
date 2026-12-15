@@ -9,8 +9,8 @@ public class InMemoryDescriptorTests
     {
         // arrange & act
         var runtime = InMemoryBusFixture.CreateRuntimeWithTransport(
-            b => { },
-            t => { });
+            _ => { },
+            _ => { });
         var transport = runtime.Transports.OfType<InMemoryMessagingTransport>().Single();
 
         // assert
@@ -22,7 +22,7 @@ public class InMemoryDescriptorTests
     {
         // arrange & act
         var runtime = InMemoryBusFixture.CreateRuntimeWithTransport(
-            b => { },
+            _ => { },
             t => t.BindExplicitly());
         var transport = runtime.Transports.OfType<InMemoryMessagingTransport>().Single();
 
@@ -35,7 +35,7 @@ public class InMemoryDescriptorTests
     {
         // arrange & act
         var runtime = InMemoryBusFixture.CreateRuntimeWithTransport(
-            b => { },
+            _ => { },
             t => t.Endpoint("temporary-endpoint").Temporary());
         var endpoint = (InMemoryReceiveEndpoint)runtime.Transports[0].ReceiveEndpoints
             .Single(e => e.Name == "temporary-endpoint");
@@ -49,7 +49,7 @@ public class InMemoryDescriptorTests
     {
         // arrange & act
         var runtime = InMemoryBusFixture.CreateRuntimeWithTransport(
-            b => { },
+            _ => { },
             t =>
             {
                 t.BindExplicitly();
@@ -67,7 +67,7 @@ public class InMemoryDescriptorTests
     {
         // arrange & act
         var runtime = InMemoryBusFixture.CreateRuntimeWithTransport(
-            b => { },
+            _ => { },
             t =>
             {
                 t.BindExplicitly();
