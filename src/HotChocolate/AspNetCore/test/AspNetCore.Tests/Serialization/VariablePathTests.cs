@@ -112,6 +112,40 @@ public class VariablePathTests
     }
 
     [Theory]
+    [InlineData("variables")]
+    [InlineData("0.variables")]
+    public void Parse_Should_ReturnPath_When_PathHas64Segments(string prefix)
+    {
+        // arrange
+        const int segments = 64;
+        var input = prefix + string.Concat(Enumerable.Repeat(".item", segments));
+
+        // act
+        var path = VariablePath.Parse(input);
+
+        // assert
+        Assert.Equal(segments, path.Count());
+    }
+
+    [Theory]
+    [InlineData("variables")]
+    [InlineData("0.variables")]
+    public void Parse_Should_Throw_When_PathHasMoreThan64Segments(string prefix)
+    {
+        // arrange
+        var input = prefix + string.Concat(Enumerable.Repeat(".item", count: 65));
+        Action parse = () => VariablePath.Parse(input);
+
+        // act
+        var exception = Assert.Throws<GraphQLRequestException>(parse);
+
+        // assert
+        var error = Assert.Single(exception.Errors);
+        Assert.Equal("The variable structure is invalid.", error.Message);
+        Assert.Equal("HC0040", error.Code);
+    }
+
+    [Theory]
     [InlineData("", "Invalid variable path `` in `map`.", "HC0041")]
     [InlineData("...", "Invalid variable path `...` in `map`.", "HC0041")]
     [InlineData("variables", "Invalid variable path `variables` in `map`.", "HC0041")]

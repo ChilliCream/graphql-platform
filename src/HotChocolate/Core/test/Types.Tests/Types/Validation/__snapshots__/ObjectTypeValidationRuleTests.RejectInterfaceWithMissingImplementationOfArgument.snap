@@ -1,4 +1,4 @@
-﻿{
+{
   "message": "The argument `second` of the implemented field `first` must be defined. The field `first` must include an argument of the same name for every argument defined on the implemented field of the interface type `Test`.",
   "type": "Foo",
   "extensions": {

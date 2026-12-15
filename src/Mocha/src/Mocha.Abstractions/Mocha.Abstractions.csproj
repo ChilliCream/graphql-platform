@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <AssemblyName>Mocha.Abstractions</AssemblyName>
     <RootNamespace>Mocha.Abstractions</RootNamespace>

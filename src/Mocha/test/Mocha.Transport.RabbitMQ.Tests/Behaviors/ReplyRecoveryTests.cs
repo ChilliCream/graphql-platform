@@ -165,12 +165,13 @@ public sealed class ReplyRecoveryTests(RabbitMQFixture fixture)
 
         // the requester cannot attach again until its permissions are restored, so the reply is sent while its
         // reply queue has no consumer
-        await vhost.Faults.SetPermissionsAsync(requesterFactory.UserName, configure: "^$", write: "^$", read: "^$");
-        await vhost.Faults.CloseConsumerConnectionAsync(replyQueue);
-        await vhost.Broker.WaitForNoConsumerAsync(replyQueue);
-        gate.Release.TrySetResult();
-        await vhost.Broker.WaitForMessagesAsync(replyQueue, 1);
-        await vhost.Faults.SetPermissionsAsync(requesterFactory.UserName, configure: ".*", write: ".*", read: ".*");
+        await using (await vhost.Faults.RestrictAndCloseAsync(
+            replyQueue, configure: "^$", write: "^$", read: "^$", userName: requesterFactory.UserName))
+        {
+            await vhost.Broker.WaitForNoConsumerAsync(replyQueue);
+            gate.Release.TrySetResult();
+            await vhost.Broker.WaitForMessagesAsync(replyQueue, 1);
+        }
 
         var reply = await request;
 
