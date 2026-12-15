@@ -9,10 +9,19 @@ public sealed class MappingPlaceValidatorTests
 {
     [Theory]
     [InlineData("<User>.id", null)]
-    [InlineData("owner<User>.id", "'<User>' is not allowed in @is (A, Query.field, 1:7): a type condition must start a map.")]
-    [InlineData("id(scope: LOCAL)", "'field arguments' is not allowed in @is (A, Query.field, 1:4): a lookup map cannot pass arguments to a field.")]
-    [InlineData("ids->first()", "'first()' is not allowed in @is (A, Query.field, 1:6): a lookup map cannot call functions.")]
-    [InlineData("$tenant.id", "'$tenant' is not allowed in @is (A, Query.field, 1:1): a lookup map cannot read a context or variable.")]
+    [InlineData(
+        "owner<User>.id",
+        "'<User>' is not allowed in @is (A, Query.field, 1:7): a type condition must start a map.")]
+    [InlineData(
+        "id(scope: LOCAL)",
+        "'field arguments' is not allowed in @is (A, Query.field, 1:4): "
+        + "a lookup map cannot pass arguments to a field.")]
+    [InlineData(
+        "ids->first()",
+        "'first()' is not allowed in @is (A, Query.field, 1:6): a lookup map cannot call functions.")]
+    [InlineData(
+        "$tenant.id",
+        "'$tenant' is not allowed in @is (A, Query.field, 1:1): a lookup map cannot read a context or variable.")]
     public void Validate_Is(string text, string? message)
     {
         // arrange
@@ -35,15 +44,39 @@ public sealed class MappingPlaceValidatorTests
     [InlineData("$context.http.{ request }", true, null)]
     [InlineData("$context.http.{ missing: request }", true, null)]
     [InlineData("$context.http.request.headers.{ authorization }", true, null)]
-    [InlineData("$context.http.{ missing }", true, "'missing' is not allowed in @require (A, Query.field, 1:17): the router context has no field named 'missing' at this path.")]
-    [InlineData("$context.http.{ alias: missing }", true, "'missing' is not allowed in @require (A, Query.field, 1:24): the router context has no field named 'missing' at this path.")]
+    [InlineData(
+        "$context.http.{ missing }",
+        true,
+        "'missing' is not allowed in @require (A, Query.field, 1:17): "
+        + "the router context has no field named 'missing' at this path.")]
+    [InlineData(
+        "$context.http.{ alias: missing }",
+        true,
+        "'missing' is not allowed in @require (A, Query.field, 1:24): "
+        + "the router context has no field named 'missing' at this path.")]
     [InlineData("$context.http[{ alias: request }]", true, null)]
     [InlineData("$context.http.{ out: $({ custom: 1 }).{ custom } }", true, null)]
     [InlineData("$context.http.{ out: $([{ custom: 1 }])[{ custom }] }", true, null)]
-    [InlineData("$context.http.{ out: $({ custom: 1 }).{ alias: $context.missing } }", true, "'missing' is not allowed in @require (A, Query.field, 1:57): the router context has no field named 'missing' at this path.")]
-    [InlineData("$context.http[{ alias: missing }]", true, "'missing' is not allowed in @require (A, Query.field, 1:24): the router context has no field named 'missing' at this path.")]
-    [InlineData("$args.x", false, "'$args' is not allowed in @require (A, Query.field, 1:1): a requirement cannot read the field's own arguments.")]
-    [InlineData("$context.missing", true, "'missing' is not allowed in @require (A, Query.field, 1:10): the router context has no field named 'missing' at this path.")]
+    [InlineData(
+        "$context.http.{ out: $({ custom: 1 }).{ alias: $context.missing } }",
+        true,
+        "'missing' is not allowed in @require (A, Query.field, 1:57): "
+        + "the router context has no field named 'missing' at this path.")]
+    [InlineData(
+        "$context.http[{ alias: missing }]",
+        true,
+        "'missing' is not allowed in @require (A, Query.field, 1:24): "
+        + "the router context has no field named 'missing' at this path.")]
+    [InlineData(
+        "$args.x",
+        false,
+        "'$args' is not allowed in @require (A, Query.field, 1:1): "
+        + "a requirement cannot read the field's own arguments.")]
+    [InlineData(
+        "$context.missing",
+        true,
+        "'missing' is not allowed in @require (A, Query.field, 1:10): "
+        + "the router context has no field named 'missing' at this path.")]
     public void Validate_Require(string text, bool extended, string? message)
     {
         // arrange
@@ -60,8 +93,12 @@ public sealed class MappingPlaceValidatorTests
 
     [Theory]
     [InlineData("/users/{$args.id}", null)]
-    [InlineData("/users/\n{$response.status}", "'$response' is not allowed in route (A, Query.field, 2:2): the HTTP response is not available here.")]
-    [InlineData("/users/{$parent.id}", "'$parent' is not allowed in route (A, Query.field, 1:9): connector mappings cannot read a parent context.")]
+    [InlineData(
+        "/users/\n{$response.status}",
+        "'$response' is not allowed in route (A, Query.field, 2:2): the HTTP response is not available here.")]
+    [InlineData(
+        "/users/{$parent.id}",
+        "'$parent' is not allowed in route (A, Query.field, 1:9): connector mappings cannot read a parent context.")]
     public void Validate_Request(string text, string? message)
     {
         // arrange
@@ -79,9 +116,16 @@ public sealed class MappingPlaceValidatorTests
     [InlineData("$response.status", null)]
     [InlineData("$response.headers.authorization", null)]
     [InlineData("$args.id", null)]
-    [InlineData("$response.body", "'body' is not allowed in selection (A, Query.field, 1:11): $response only exposes status and headers.")]
-    [InlineData("ids->fusion__first()", "'fusion__first()' is not allowed in selection (A, Query.field, 1:6): internal functions cannot be used in authored mappings.")]
-    [InlineData("ids->unknown()", "'unknown()' is not allowed in selection (A, Query.field, 1:6): the function is not recognized.")]
+    [InlineData(
+        "$response.body",
+        "'body' is not allowed in selection (A, Query.field, 1:11): $response only exposes status and headers.")]
+    [InlineData(
+        "ids->fusion__first()",
+        "'fusion__first()' is not allowed in selection (A, Query.field, 1:6): "
+        + "internal functions cannot be used in authored mappings.")]
+    [InlineData(
+        "ids->unknown()",
+        "'unknown()' is not allowed in selection (A, Query.field, 1:6): the function is not recognized.")]
     public void Validate_Response(string text, string? message)
     {
         // arrange
@@ -111,8 +155,10 @@ public sealed class MappingPlaceValidatorTests
         Assert.False(valid);
         Assert.Equal(
             [
-                $"'??' is not allowed in @is (A, Query.field, {firstLine}:{firstColumn}): a lookup map cannot use null coalescing.",
-                $"'??' is not allowed in @is (A, Query.field, {secondLine}:{secondColumn}): a lookup map cannot use null coalescing."
+                $"'??' is not allowed in @is (A, Query.field, {firstLine}:{firstColumn}): "
+                + "a lookup map cannot use null coalescing.",
+                $"'??' is not allowed in @is (A, Query.field, {secondLine}:{secondColumn}): "
+                + "a lookup map cannot use null coalescing."
             ],
             log.Where(e => e.Message.StartsWith("'??'", StringComparison.Ordinal))
                 .Select(e => e.Message)
@@ -206,6 +252,12 @@ public sealed class MappingPlaceValidatorTests
         log = new CompositionLog();
         var schema = new MutableSchemaDefinition { Name = "A" };
         var routerContext = new RouterContextComposer([schema], null, log).Compose().Value;
-        return new MappingPlaceValidator(routerContext, schema, place, site, new SchemaCoordinate("Query", "field"), log.Write);
+        return new MappingPlaceValidator(
+            routerContext,
+            schema,
+            place,
+            site,
+            new SchemaCoordinate("Query", "field"),
+            log.Write);
     }
 }

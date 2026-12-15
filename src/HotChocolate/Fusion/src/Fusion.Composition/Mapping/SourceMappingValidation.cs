@@ -94,7 +94,12 @@ internal static class SourceMappingValidation
                         {
                             foreach (var property in header.Fields.Where(f => f.Name.Value == ArgumentNames.Value))
                             {
-                                Check(property.Value, "headers.value", argument.Name, MappingPlace.Request, template: true);
+                                Check(
+                                    property.Value,
+                                    "headers.value",
+                                    argument.Name,
+                                    MappingPlace.Request,
+                                    template: true);
                             }
                         }
 
@@ -105,7 +110,12 @@ internal static class SourceMappingValidation
                         {
                             if (property.Name.Value is ArgumentNames.Message or ArgumentNames.Extensions)
                             {
-                                Check(property.Value, $"errors.{property.Name.Value}", argument.Name, MappingPlace.Response, template: false);
+                                Check(
+                                    property.Value,
+                                    $"errors.{property.Name.Value}",
+                                    argument.Name,
+                                    MappingPlace.Response,
+                                    template: false);
                             }
                         }
 

@@ -1,4 +1,4 @@
-﻿For more details look at the `Errors` property.
+For more details look at the `Errors` property.
 
 1. The named argument `a` on field `a` must accept the same type `String` (invariant) as that named argument on the interface `A`. (HotChocolate.Types.ObjectType)
 2. The named argument `a` on field `a` must accept the same type `String` (invariant) as that named argument on the interface `B`. (HotChocolate.Types.ObjectType)

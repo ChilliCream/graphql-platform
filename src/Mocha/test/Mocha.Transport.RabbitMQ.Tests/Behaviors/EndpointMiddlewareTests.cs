@@ -236,7 +236,7 @@ public class EndpointMiddlewareTests
                     .Publish<ProcessPayment>()
                     .UseDispatch(
                         new DispatchMiddlewareConfiguration(
-                            (ctx, next) =>
+                            (_, next) =>
                                 async context =>
                                 {
                                     tracker.Add("prepend-dispatch-mw");

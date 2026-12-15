@@ -91,7 +91,7 @@ public class RabbitMQUnifiedQueueTests
     {
         // arrange
         var runtime = CreateRuntime(
-            b => { },
+            _ => { },
             t =>
             {
                 t.BindExplicitly();
@@ -250,7 +250,7 @@ public class RabbitMQUnifiedQueueTests
         // WithArgument on the Queue() descriptor stores the argument on the backing queue configuration.
         // The argument flows through the queue configuration's arguments.
         var runtime = CreateRuntime(
-            b => { },
+            _ => { },
             t =>
             {
                 t.BindExplicitly();
@@ -303,7 +303,7 @@ public class RabbitMQUnifiedQueueTests
         // Temporary() on the Queue() descriptor must produce the same durable, auto-delete queue
         // with a queue expiry as a temporary receive endpoint.
         var runtime = CreateRuntime(
-            b => { },
+            _ => { },
             t =>
             {
                 t.BindExplicitly();
@@ -327,7 +327,7 @@ public class RabbitMQUnifiedQueueTests
     {
         // arrange
         var runtime = CreateRuntime(
-            b => { },
+            _ => { },
             t =>
             {
                 t.BindExplicitly();

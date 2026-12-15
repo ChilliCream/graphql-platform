@@ -1,9 +1,6 @@
 using System.Runtime.CompilerServices;
 
-#pragma warning disable IDE0130
-// ReSharper disable once CheckNamespace
 namespace HotChocolate.Types;
-#pragma warning restore IDE0130
 
 public static class HotChocolateTypesAbstractionsArgumentAssertExtensions
 {

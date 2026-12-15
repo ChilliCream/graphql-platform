@@ -1,7 +1,6 @@
 using GreenDonut.Data.Internal;
 using static GreenDonut.Data.Internal.DataLoaderStateHelper;
 
-// ReSharper disable once CheckNamespace
 namespace GreenDonut.Data;
 
 /// <summary>

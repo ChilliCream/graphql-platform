@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <AssemblyName>HotChocolate.Demo.Contracts</AssemblyName>
     <RootNamespace>HotChocolate.Demo.Contracts</RootNamespace>
