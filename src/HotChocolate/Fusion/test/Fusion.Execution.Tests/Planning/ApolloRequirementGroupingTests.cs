@@ -1,14 +1,18 @@
 using System.Buffers;
+using System.Text;
 using System.Text.Json;
 using HotChocolate.Buffers;
 using HotChocolate.Fusion.Execution.Clients;
 using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Fusion.Execution.Nodes.Serialization;
 using HotChocolate.Fusion.Execution.Results;
+using HotChocolate.Fusion.Logging;
+using HotChocolate.Fusion.Options;
 using HotChocolate.Fusion.Policies;
 using HotChocolate.Fusion.Text.Json;
 using HotChocolate.Fusion.Types;
 using HotChocolate.Language;
+using HotChocolate.Text.Json;
 using Microsoft.Extensions.ObjectPool;
 using DefaultErrorHandler = HotChocolate.Execution.Errors.DefaultErrorHandler;
 using SelectionPath = HotChocolate.Execution.SelectionPath;
@@ -67,6 +71,156 @@ public sealed class ApolloRequirementGroupingTests : FusionTestBase
         }
     }
 
+    [Theory]
+    [InlineData("categoryUsd categoryEur")]
+    [InlineData("categoryEur categoryUsd")]
+    public void Plan_Should_SeparateLookups_When_NestedRequirementsReadDifferentCurrencies(string selections)
+    {
+        // arrange
+        var schema = ComposeSchema(NestedConsumerSchema, NestedProducerSchema);
+
+        // act
+        var plan = PlanOperation(schema, $"{{ products {{ {selections} }} }}");
+
+        // assert
+        foreach (var candidate in new[] { plan, RoundTrip(schema, plan) })
+        {
+            var groups = GetNestedRepresentations(schema, candidate, out _);
+            Assert.Equal(2, groups.Count);
+            MatchNestedRepresentations(groups.Single(t => t.Key.SequenceEqual(["categoryUsd"])).Value, 13, 37);
+            MatchNestedRepresentations(groups.Single(t => t.Key.SequenceEqual(["categoryEur"])).Value, 71, 97);
+        }
+    }
+
+    [Fact]
+    public void Plan_Should_PreserveClientRead_When_NestedRequirementUsesDifferentCurrency()
+    {
+        // arrange
+        var schema = ComposeSchema(NestedConsumerSchema, NestedProducerSchema);
+
+        // act
+        var plan = PlanOperation(schema,
+            """{ products { upc catalog: category { euros: averagePrice(currency: "EUR") } categoryUsd } }""");
+
+        // assert
+        foreach (var candidate in new[] { plan, RoundTrip(schema, plan) })
+        {
+            var group = Assert.Single(GetNestedRepresentations(schema, candidate, out var data));
+            Assert.Equal(["categoryUsd"], group.Key);
+            MatchNestedRepresentations(group.Value, 13, 37);
+            data.MatchInlineSnapshot(
+                """
+                {"products":[{"upc":"p1","catalog":{"euros":71},"categoryUsd":null},
+                {"upc":"p2","catalog":{"euros":97},"categoryUsd":null}]}
+                """.ReplaceLineEndings(""));
+        }
+    }
+
+    [Fact]
+    public void Plan_Should_ShareLookup_When_NestedRequirementsReadTheSameCurrency()
+    {
+        // arrange
+        var schema = ComposeSchema(NestedConsumerSchema, NestedProducerSchema);
+
+        // act
+        var plan = PlanOperation(schema, "{ products { categoryUsd categoryUsdAgain } }");
+
+        // assert
+        foreach (var candidate in new[] { plan, RoundTrip(schema, plan) })
+        {
+            var group = Assert.Single(GetNestedRepresentations(schema, candidate, out _));
+            Assert.Equal(["categoryUsd", "categoryUsdAgain"], group.Key.Order(StringComparer.Ordinal));
+            MatchNestedRepresentations(group.Value, 13, 37);
+        }
+    }
+
+    [Theory]
+    [InlineData("WholesaleCategory", 1)]
+    [InlineData("RetailCategory", 2)]
+    public void Plan_Should_GroupScopedRequirements_OnlyWhenConcreteChildTypesDoNotOverlap(
+        string eurScope,
+        int expectedGroups)
+    {
+        // arrange
+        var consumer = NestedConsumerSchema
+            .Replace("""category { averagePrice(currency: \"USD\") }""",
+                """category { ... on RetailCategory { averagePrice(currency: \"USD\") } }""",
+                StringComparison.Ordinal)
+            .Replace("""category { averagePrice(currency: \"EUR\") }""",
+                $$"""category { ... on {{eurScope}} { averagePrice(currency: \"EUR\") } }""",
+                StringComparison.Ordinal);
+        var consumerSdl = WithCategoryTypes(consumer, " @external") + """
+
+            extend type Product {
+              wholesalePrice: Int!
+                @requires(fields: "category { ... on WholesaleCategory { averagePrice(currency: \"EUR\") } }")
+            }
+            """;
+        var producerSdl = WithCategoryTypes(NestedProducerSchema, "");
+        var log = new CompositionLog();
+        var options = new SchemaComposerOptions { Merger = { EnableGlobalObjectIdentification = true } };
+        var result = new SchemaComposer(
+            [new SourceSchemaText("a", consumerSdl), new SourceSchemaText("b", producerSdl)], options, log).Compose();
+        Assert.True(result.IsSuccess, string.Join(Environment.NewLine, log.Select(entry => entry.Message)));
+        var schema = FusionSchemaDefinition.Create(result.Value.ToSyntaxNode());
+
+        // act
+        var plan = PlanOperation(schema, "{ products { categoryUsd categoryEur } }");
+
+        // assert
+        foreach (var candidate in new[] { plan, RoundTrip(schema, plan) })
+        {
+            var groups = GetNestedRepresentations(schema, candidate, out _);
+            Assert.Equal(expectedGroups, groups.Count);
+            if (expectedGroups == 1)
+            {
+                var group = groups.Single();
+                Assert.Equal(["categoryEur", "categoryUsd"], group.Key.Order(StringComparer.Ordinal));
+                MatchScopedRepresentations(group.Value, ",\"averagePrice\":13", ",\"averagePrice\":97");
+            }
+            else
+            {
+                MatchScopedRepresentations(groups.Single(t => t.Key.SequenceEqual(["categoryUsd"])).Value,
+                    ",\"averagePrice\":13", "");
+                MatchScopedRepresentations(groups.Single(t => t.Key.SequenceEqual(["categoryEur"])).Value,
+                    ",\"averagePrice\":71", "");
+            }
+        }
+    }
+
+    private static void MatchScopedRepresentations(string representations, string retail, string wholesale)
+        => representations.MatchInlineSnapshot(
+            $$"""
+            [{"__typename":"Product","category":{"__typename":"RetailCategory"{{retail}}},"upc":"p1"},
+            {"__typename":"Product","category":{"__typename":"WholesaleCategory"{{wholesale}}},"upc":"p2"}]
+            """.ReplaceLineEndings(""));
+
+    private static string WithCategoryTypes(string schema, string external)
+        => schema.Replace($"type Category{external}", "interface Category", StringComparison.Ordinal)
+            + $$"""
+
+                type RetailCategory implements Category{{external}} {
+                  averagePrice(currency: String!): Int!
+                }
+
+                type WholesaleCategory implements Category{{external}} {
+                  averagePrice(currency: String!): Int!
+                }
+                """;
+
+    private static Dictionary<string[], string> GetNestedRepresentations(
+        FusionSchemaDefinition schema,
+        OperationPlan plan,
+        out string data)
+        => GetRepresentations(schema, plan, CreateNestedProduct, out data);
+
+    private static void MatchNestedRepresentations(string representations, int firstPrice, int secondPrice)
+        => representations.MatchInlineSnapshot(
+            $$"""
+            [{"__typename":"Product","category":{"averagePrice":{{firstPrice}}},"upc":"p1"},
+            {"__typename":"Product","category":{"averagePrice":{{secondPrice}}},"upc":"p2"}]
+            """.ReplaceLineEndings(""));
+
     private static OperationPlan RoundTrip(FusionSchemaDefinition schema, OperationPlan plan)
     {
         using var buffer = new PooledArrayWriter();
@@ -79,6 +233,13 @@ public sealed class ApolloRequirementGroupingTests : FusionTestBase
     }
 
     private static Dictionary<string[], string> GetRepresentations(FusionSchemaDefinition schema, OperationPlan plan)
+        => GetRepresentations(schema, plan, CreateProduct, out _);
+
+    private static Dictionary<string[], string> GetRepresentations(
+        FusionSchemaDefinition schema,
+        OperationPlan plan,
+        Func<FieldNode[], int, Dictionary<string, object>> createProduct,
+        out string data)
     {
         using var arena = new MemoryArena();
         using var sourceArena = new MemoryArena();
@@ -88,11 +249,18 @@ public sealed class ApolloRequirementGroupingTests : FusionTestBase
             includeFlags: default, deferFlags: default, pathSegmentLocalPoolCapacity: 16);
 
         var producer = plan.AllNodes.OfType<OperationExecutionNode>().Single(t => t.SchemaName == "b");
-        var products = GetFields(producer.Operation).Single().SelectionSet!.Selections.OfType<FieldNode>().ToArray();
+        var products = GetFields(producer.Operation).Single(t => t.Name.Value == "products");
+        var fields = products.SelectionSet!.Selections.OfType<FieldNode>().ToArray();
         var payload = JsonSerializer.SerializeToUtf8Bytes(new
         {
-            data = new { products = new[] { CreateProduct(products, 1), CreateProduct(products, 2) } }
+            data = new Dictionary<string, object>
+            {
+                [ResponseKey(products)] = new[] { createProduct(fields, 1), createProduct(fields, 2) }
+            }
         });
+        TestContext.Current.TestOutputHelper?.WriteLine(
+            $"Plan {plan.Id}: {Encoding.UTF8.GetString(producer.Operation.Value.Span)}");
+        TestContext.Current.TestOutputHelper?.WriteLine(Encoding.UTF8.GetString(payload));
         var document = SourceResultDocument.Parse(sourceArena, payload, payload.Length);
         Assert.True(store.AddPartialResults(SelectionPath.Root,
             [new SourceSchemaResult(CompactPath.Root, document)], producer.ResultSelectionSet, containsErrors: false));
@@ -114,6 +282,9 @@ public sealed class ApolloRequirementGroupingTests : FusionTestBase
             }
         }
 
+        using var buffer = new PooledArrayWriter();
+        store.Result.WriteDataTo(new JsonWriter(buffer, new JsonWriterOptions { Indented = false }));
+        data = Encoding.UTF8.GetString(buffer.WrittenSpan);
         return groups;
 
         void AddGroup(ApolloEntityLookup lookup, SelectionPath target, ReadOnlySpan<OperationRequirement> requirements)
@@ -128,7 +299,10 @@ public sealed class ApolloRequirementGroupingTests : FusionTestBase
             var values = json.RootElement.GetProperty(lookup.RepresentationsVariableName).EnumerateArray()
                 .Select(t => new SortedDictionary<string, JsonElement>(
                     t.EnumerateObject().ToDictionary(p => p.Name, p => p.Value), StringComparer.Ordinal));
-            groups.Add(consumers, JsonSerializer.Serialize(values));
+            var emitted = JsonSerializer.Serialize(values);
+            TestContext.Current.TestOutputHelper?.WriteLine(
+                $"Lookup: {Encoding.UTF8.GetString(lookup.Operation.Value.Span)}\nRepresentations: {emitted}");
+            groups.Add(consumers, emitted);
         }
     }
 
@@ -150,6 +324,69 @@ public sealed class ApolloRequirementGroupingTests : FusionTestBase
                 _ => throw new InvalidOperationException(t.Name.Value)
             });
 
+    private static string ResponseKey(FieldNode field) => field.Alias?.Value ?? field.Name.Value;
+
+    private static Dictionary<string, object> CreateNestedProduct(FieldNode[] fields, int product)
+        => fields.ToDictionary(
+            ResponseKey,
+            field => (object)(field.Name.Value switch
+            {
+                "upc" => $"p{product}",
+                "__typename" => "Product",
+                "category" => CreateCategory(field.SelectionSet!, product),
+                _ => throw new InvalidOperationException(field.ToString())
+            }));
+
+    private static Dictionary<string, object> CreateCategory(SelectionSetNode selections, int product)
+    {
+        var type = product == 1 ? "RetailCategory" : "WholesaleCategory";
+        var fields = new Dictionary<string, object>(StringComparer.Ordinal);
+        AddSelections(selections);
+        return fields;
+
+        void AddSelections(SelectionSetNode set)
+        {
+            foreach (var selection in set.Selections)
+            {
+                switch (selection)
+                {
+                    case InlineFragmentNode fragment:
+                        switch (fragment.TypeCondition?.Name.Value)
+                        {
+                            case null or "Category":
+                            case "RetailCategory" when type == "RetailCategory":
+                            case "WholesaleCategory" when type == "WholesaleCategory":
+                                AddSelections(fragment.SelectionSet);
+                                break;
+                            case "RetailCategory" or "WholesaleCategory":
+                                break;
+                            default:
+                                throw new InvalidOperationException(fragment.ToString());
+                        }
+                        break;
+
+                    case FieldNode { Name.Value: "__typename", Arguments.Count: 0 } field:
+                        fields[ResponseKey(field)] = type;
+                        break;
+
+                    case FieldNode { Name.Value: "averagePrice" } field:
+                        fields[ResponseKey(field)] = (field.Arguments.Single(), product) switch
+                        {
+                            ({ Name.Value: "currency", Value: StringValueNode { Value: "USD" } }, 1) => 13,
+                            ({ Name.Value: "currency", Value: StringValueNode { Value: "USD" } }, 2) => 37,
+                            ({ Name.Value: "currency", Value: StringValueNode { Value: "EUR" } }, 1) => 71,
+                            ({ Name.Value: "currency", Value: StringValueNode { Value: "EUR" } }, 2) => 97,
+                            _ => throw new InvalidOperationException(field.ToString())
+                        };
+                        break;
+
+                    default:
+                        throw new InvalidOperationException(selection.ToString());
+                }
+            }
+        }
+    }
+
     private static void MatchRepresentations(KeyValuePair<string[], string> group, int firstPrice, int secondPrice)
     {
         var category1 = group.Key.Contains("isExpensiveCategory", StringComparer.Ordinal)
@@ -162,6 +399,45 @@ public sealed class ApolloRequirementGroupingTests : FusionTestBase
             {"__typename":"Product",{{category2}}"price":{{secondPrice}},"upc":"p2","weight":2}]
             """.ReplaceLineEndings(""));
     }
+
+    private const string NestedConsumerSchema =
+        """
+        # name: a
+        extend schema
+          @link(url: "https://specs.apollo.dev/federation/v2.11", import: ["@key", "@external", "@requires"])
+
+        type Product @key(fields: "upc") {
+          upc: ID!
+          category: Category! @external
+          categoryUsd: Int! @requires(fields: "category { averagePrice(currency: \"USD\") }")
+          categoryEur: Int! @requires(fields: "category { averagePrice(currency: \"EUR\") }")
+          categoryUsdAgain: Int! @requires(fields: "category { averagePrice(currency: \"USD\") }")
+        }
+
+        type Category @external {
+          averagePrice(currency: String!): Int!
+        }
+        """;
+
+    private const string NestedProducerSchema =
+        """
+        # name: b
+        extend schema
+          @link(url: "https://specs.apollo.dev/federation/v2.11", import: ["@key"])
+
+        type Query {
+          products: [Product!]!
+        }
+
+        type Product @key(fields: "upc") {
+          upc: ID!
+          category: Category!
+        }
+
+        type Category {
+          averagePrice(currency: String!): Int!
+        }
+        """;
 
     private const string ConsumerSchema =
         """
