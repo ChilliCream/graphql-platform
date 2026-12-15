@@ -48,6 +48,72 @@ public sealed class SchemaComposerTests
     }
 
     [Fact]
+    public void Compose_Should_ReportUnsetContext_When_RequireMapReferencesArgs()
+    {
+        // arrange
+        var source = new SourceSchemaText(
+            "A",
+            """
+            type Query {
+                value(x: ID!, input: ID! @require(field: "$args.x")): ID
+            }
+            """);
+        var log = new CompositionLog();
+        var composer = new SchemaComposer([source], new SchemaComposerOptions(), log);
+
+        // act
+        var result = composer.Compose();
+
+        // assert
+        Assert.True(result.IsFailure);
+        Assert.Single(log).ToString().MatchInlineSnapshot(
+            """
+            {
+                "message": "The @require directive on argument 'Query.value(input:)' in schema 'A' references the context 'args', which is not set by any type in the schema.",
+                "code": "REQUIRE_CONTEXT_NOT_SET",
+                "severity": "Error",
+                "coordinate": "Query.value(input:)",
+                "member": "require",
+                "schema": "A",
+                "extensions": {}
+            }
+            """);
+    }
+
+    [Fact]
+    public void Compose_Should_ReportUnsetContext_When_RequireMapReferencesResponse()
+    {
+        // arrange
+        var source = new SourceSchemaText(
+            "A",
+            """
+            type Query {
+                value(input: Int! @require(field: "$response.status")): ID
+            }
+            """);
+        var log = new CompositionLog();
+        var composer = new SchemaComposer([source], new SchemaComposerOptions(), log);
+
+        // act
+        var result = composer.Compose();
+
+        // assert
+        Assert.True(result.IsFailure);
+        Assert.Single(log).ToString().MatchInlineSnapshot(
+            """
+            {
+                "message": "The @require directive on argument 'Query.value(input:)' in schema 'A' references the context 'response', which is not set by any type in the schema.",
+                "code": "REQUIRE_CONTEXT_NOT_SET",
+                "severity": "Error",
+                "coordinate": "Query.value(input:)",
+                "member": "require",
+                "schema": "A",
+                "extensions": {}
+            }
+            """);
+    }
+
+    [Fact]
     public void Compose_Should_EmitExecutionMetadataDefinitions()
     {
         // arrange
