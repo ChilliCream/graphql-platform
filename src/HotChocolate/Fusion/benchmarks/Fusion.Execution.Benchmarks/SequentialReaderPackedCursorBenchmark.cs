@@ -23,30 +23,35 @@ using PropertyMetadata =
 namespace HotChocolate.Fusion.Execution.Benchmarks;
 
 /// <summary>
+/// <para>
 /// Measures the navigation cost of the composite MetaDb <c>SequentialReader</c>, the
 /// per-row engine of response serialization (RawJsonFormatter.WriteObject/WriteArray,
 /// CompositeResultDocument.WriteTo.cs lines 133-212).
-///
+/// </para>
+/// <para>
 /// Per serialized property the current reader pays: a <c>Cursor</c> getter that repacks
 /// (chunk, row) through <c>Cursor.From</c> with two throw-checked range validations and
 /// a <c>RowsPerChunkFor</c> recomputation (Cursor.cs lines 74-87 and 60-68), and an
 /// <c>Advance</c> whose in-chunk fast path recomputes <c>_chunkLength / DbRow.Size</c>
 /// (MetaDb.cs lines 722-735), even though the position is valid by construction: the
 /// reader only moves via MoveTo/Advance over rows it already bounds-checked.
-///
+/// </para>
+/// <para>
 /// The candidate keeps the packed cursor value and the chunk row capacity as reader
 /// fields, set in MoveTo: Advance's fast path becomes a packed increment (safe: the row
 /// occupies the low 13 bits and rows-per-chunk maxes at 6553, and the fast path only
 /// fires when nextRow stays below the chunk capacity) compared against the cached
 /// capacity, and the Cursor getter becomes the trusting <c>new Cursor(packed)</c>
 /// (Cursor.cs line 54).
-///
+/// </para>
+/// <para>
 /// Both kernels replicate the WriteObject reader sequence (ReadProperty, Cursor,
 /// PeekRow, Advance including the internal/excluded branch) over the same materialized
 /// document without the JsonWriter, so the delta isolates pure reader navigation. The
 /// baseline drives the real product <c>MetaDb.SequentialReader</c>; the candidate is a
 /// byte-faithful local replica differing only in the tracked state. The 500-object
 /// corpus spans the geometric chunk ramp, so chunk-roll MoveTo paths execute in both.
+/// </para>
 /// </summary>
 [MemoryDiagnoser]
 [Config(typeof(BenchmarkConfig))]

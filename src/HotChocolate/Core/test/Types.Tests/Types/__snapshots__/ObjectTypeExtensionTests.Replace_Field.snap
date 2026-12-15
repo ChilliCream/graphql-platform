@@ -1,4 +1,4 @@
-﻿schema {
+schema {
   query: Replace_Field_PersonDto
 }
 

@@ -215,7 +215,7 @@ public class SortConventionTests
             });
 
         var convention = new SortConvention(
-            descriptor =>
+            _ =>
             {
             });
 

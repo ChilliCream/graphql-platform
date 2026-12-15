@@ -5,7 +5,9 @@
     "**/*.code-search": true,
     "**/PublicAPI*.txt": true
   },
-  "editor.rulers": [120],
+  "[csharp]": {
+    "editor.rulers": [120]
+  },
   "files.trimTrailingWhitespace": true,
   "files.associations": {
     "*.*proj": "xml",
