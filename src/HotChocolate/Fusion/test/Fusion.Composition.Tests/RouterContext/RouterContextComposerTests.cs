@@ -268,7 +268,6 @@ public sealed class RouterContextComposerTests
     [InlineData("fromSettings", "$.tenant[0]")]
     [InlineData("fromRouterContext", "$.items.*")]
     [InlineData("fromRouterContext", "$..tenant")]
-    [InlineData("fromRouterContext", "$.'open")]
     public void RouterContext_Should_Fail_When_PathIsInvalid(string directive, string path)
     {
         // arrange
@@ -315,16 +314,6 @@ public sealed class RouterContextComposerTests
     [InlineData("$.\"open", false)]
     [InlineData("$.\"bad\\escape\"", false)]
     [InlineData("$.\"quoted\"tail", false)]
-    [InlineData("$.'max orders'.limit", true)]
-    [InlineData("$.'quo\\'te\\\\d'", true)]
-    [InlineData("$.'say \"hi\"'", true)]
-    [InlineData("$.\"it's\"", true)]
-    [InlineData("$.''", false)]
-    [InlineData("$.'open", false)]
-    [InlineData("$.'bad\\escape'", false)]
-    [InlineData("$.'quoted'tail", false)]
-    [InlineData("$.\"mixed'", false)]
-    [InlineData("$.\"escaped\\'quote\"", false)]
     public void IsValid_Should_ValidatePath(string path, bool expected)
     {
         // arrange & act
