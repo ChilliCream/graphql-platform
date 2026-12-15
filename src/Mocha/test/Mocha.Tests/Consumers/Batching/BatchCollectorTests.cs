@@ -392,6 +392,132 @@ public sealed class BatchCollectorTests
         Assert.Equal(expected, calls);
     }
 
+    [Fact]
+    public async Task ProcessAsync_Should_RetryLiveEntries_When_HandlerObservesDerivedCancellationToken()
+    {
+        // arrange
+        using var retired = new CancellationTokenSource();
+        var testToken = TestContext.Current.CancellationToken;
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = new List<string[]>();
+        var handler = new CallbackBatchHandler(async (batch, token) =>
+        {
+            calls.Add(batch.Select(message => message.Id).ToArray());
+            if (batch[0].Id == "old")
+            {
+                using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, testToken);
+                started.SetResult();
+                await Task.Delay(Timeout.InfiniteTimeSpan, linked.Token);
+            }
+        });
+        await using var provider = CreateBatchConsumerProvider(handler);
+        var receive = CreateBatchReceiver(provider);
+
+        // act
+        var old = receive("old", retired.Token);
+        var live = receive("live", testToken);
+        await started.Task.WaitAsync(s_timeout, testToken);
+        var next = Task.WhenAll(receive("next-1", testToken), receive("next-2", testToken));
+        retired.Cancel();
+
+        // assert
+        await Task.WhenAll(live, next).WaitAsync(s_timeout, testToken);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => old.WaitAsync(s_timeout, testToken));
+        Assert.Equal<string[]>([["old", "live"], ["live"], ["next-1", "next-2"]], calls);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ProcessAsync_Should_PreserveSuccessfulReceives_When_BatchScopeDisposalThrows(bool cancel)
+    {
+        // arrange
+        using var firstReceive = new CancellationTokenSource();
+        var testToken = TestContext.Current.CancellationToken;
+        var calls = new List<string[]>();
+        var handler = new CallbackBatchHandler((batch, _) =>
+        {
+            calls.Add(batch.Select(message => message.Id).ToArray());
+            return ValueTask.CompletedTask;
+        });
+        var disposals = 0;
+        await using var provider = CreateBatchConsumerProvider(handler, builder =>
+        {
+            builder.Services.AddScoped<BatchScopeCleanup>();
+            builder.UseConsume(new ConsumerMiddlewareConfiguration((_, next) => context =>
+            {
+                if (((IBatchConsumeContext<TestEvent>)context).Message[0].Id == "first")
+                {
+                    var token = context.CancellationToken;
+                    context.Services.GetRequiredService<BatchScopeCleanup>().OnDispose = () =>
+                    {
+                        disposals++;
+                        if (cancel)
+                        {
+                            firstReceive.Cancel();
+                            token.ThrowIfCancellationRequested();
+                        }
+
+                        return ValueTask.FromException(new InvalidOperationException("Batch scope disposal failed."));
+                    };
+                }
+
+                return next(context);
+            }, "CaptureBatchScope"), before: "Retry");
+        });
+        var receive = CreateBatchReceiver(provider);
+
+        // act
+        var first = receive("first", firstReceive.Token);
+        var second = receive("second", testToken);
+        var next = Task.WhenAll(receive("next-1", testToken), receive("next-2", testToken));
+
+        // assert
+        await Task.WhenAll(first, second, next).WaitAsync(s_timeout, testToken);
+        Assert.Equal(1, disposals);
+        Assert.Equal(cancel, firstReceive.IsCancellationRequested);
+        Assert.Equal<string[]>([["first", "second"], ["next-1", "next-2"]], calls);
+    }
+
+    private static ServiceProvider CreateBatchConsumerProvider(
+        CallbackBatchHandler handler,
+        Action<IMessageBusHostBuilder>? configure = null)
+    {
+        var services = new ServiceCollection();
+        var builder = services.AddMessageBus().AddInMemory();
+        builder.AddBatchHandler<CallbackBatchHandler>(opts => opts.MaxBatchSize = 2);
+        services.AddSingleton(handler);
+        services.AddSingleton<TimeProvider>(new FakeTimeProvider());
+        configure?.Invoke(builder);
+        return services.BuildServiceProvider();
+    }
+
+    private static Func<string, CancellationToken, Task> CreateBatchReceiver(ServiceProvider provider)
+    {
+        var runtime = (MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>();
+        var consumer = runtime.Consumers.OfType<BatchConsumer<CallbackBatchHandler, TestEvent>>().Single();
+        var endpoint = runtime.Router.GetInboundByConsumer(consumer).Single().Endpoint!;
+        return (id, token) =>
+        {
+            var context = new ReceiveContext
+            {
+                Endpoint = endpoint,
+                Transport = endpoint.Transport,
+                Runtime = runtime,
+                CancellationToken = token
+            };
+            context.Features.Configure<MessageParsingFeature>(feature => feature.Message = new TestEvent { Id = id });
+            return consumer.ProcessAsync(context).AsTask();
+        };
+    }
+
+    private sealed class BatchScopeCleanup : IAsyncDisposable
+    {
+        public Func<ValueTask> OnDispose { get; set; } = null!;
+
+        public ValueTask DisposeAsync() => OnDispose();
+    }
+
     private sealed class CallbackBatchHandler(Func<IMessageBatch<TestEvent>, CancellationToken, ValueTask> callback)
         : IBatchEventHandler<TestEvent>
     {

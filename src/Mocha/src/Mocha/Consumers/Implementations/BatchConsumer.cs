@@ -143,8 +143,7 @@ internal sealed class BatchConsumer<THandler, TEvent> : Consumer
 
                 return;
             }
-            catch (OperationCanceledException ex) when (batchToken.IsCancellationRequested
-                && (!ex.CancellationToken.CanBeCanceled || ex.CancellationToken == batchToken))
+            catch (OperationCanceledException) when (batchToken.IsCancellationRequested)
             {
                 List<BufferedEntry<TEvent>>? live = null;
                 foreach (var entry in batch.Entries)
@@ -198,6 +197,7 @@ internal sealed class BatchConsumer<THandler, TEvent> : Consumer
         // The batch has no receive scope of its own, so it gets one here, mirroring the scope
         // ReceiveEndpoint creates per receive context. Each consumer attempt then runs in a child scope.
         var scope = _applicationServices.CreateAsyncScope();
+        var completed = false;
 
         try
         {
@@ -211,15 +211,24 @@ internal sealed class BatchConsumer<THandler, TEvent> : Consumer
 
             batchToken.ThrowIfCancellationRequested();
             await Pipeline(batchContext).ConfigureAwait(false);
+
+            foreach (var entry in batch.Entries)
+            {
+                entry.Complete();
+            }
+
+            completed = true;
         }
         finally
         {
-            await scope.DisposeAsync().ConfigureAwait(false);
-        }
-
-        foreach (var entry in batch.Entries)
-        {
-            entry.Complete();
+            try
+            {
+                await scope.DisposeAsync().ConfigureAwait(false);
+            }
+            catch (Exception ex) when (completed)
+            {
+                _logger.BatchScopeDisposalFailed(ex, batch.Count);
+            }
         }
     }
 
@@ -317,6 +326,9 @@ internal static partial class Logs
 
     [LoggerMessage(LogLevel.Error, "Batch handler failed for batch of {BatchSize} messages.")]
     public static partial void BatchHandlerFailed(this ILogger logger, Exception exception, int batchSize);
+
+    [LoggerMessage(LogLevel.Error, "Failed to dispose the batch scope after handling {BatchSize} messages.")]
+    public static partial void BatchScopeDisposalFailed(this ILogger logger, Exception exception, int batchSize);
 
     [LoggerMessage(LogLevel.Error, "Failed to fault entry for message.")]
     public static partial void FaultingEntryFailed(this ILogger logger, Exception exception);
