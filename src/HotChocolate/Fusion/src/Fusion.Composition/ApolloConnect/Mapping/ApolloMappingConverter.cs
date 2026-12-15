@@ -125,26 +125,12 @@ internal sealed class ApolloMappingConverter(
                 // A spread consumes the operand's actual shape, not the output field's list shape.
                 var ordinal = spreadOperands.Count;
                 spreadOperands.Add(AsArgument(ConvertPath(spread.Path, null, scope)));
-                if (GetSpreadSelection(spread.Path) is { } spreadSelection)
+                foreach (var key in GetExpressionKeys(spread.Path).Distinct(StringComparer.Ordinal))
                 {
-                    foreach (var key in GetStaticKeys(spreadSelection).Distinct(StringComparer.Ordinal))
-                    {
-                        AddContribution(key, i, SpreadKey(ordinal, key));
-                    }
+                    AddContribution(key, i, SpreadKey(ordinal, key));
                 }
-                else if (GetMatch(spread.Path) is { } match)
-                {
-                    foreach (var key in GetMatchKeys(match).Distinct(StringComparer.Ordinal))
-                    {
-                        AddContribution(key, i, SpreadKey(ordinal, key));
-                    }
 
-                    if (HasUnknownMatchKeys(match))
-                    {
-                        unknownSpreads.Add((i, ordinal));
-                    }
-                }
-                else
+                if (HasUnknownExpressionKeys(spread.Path))
                 {
                     unknownSpreads.Add((i, ordinal));
                 }
