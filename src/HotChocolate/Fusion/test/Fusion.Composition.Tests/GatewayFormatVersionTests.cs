@@ -34,7 +34,9 @@ public sealed class GatewayFormatVersionTests
         // assert
         using var archive = FusionArchive.Open(stream, leaveOpen: true);
         Assert.Equal([new Version(2, 1, 0)], await archive.GetSupportedGatewayFormatsAsync(cancellationToken));
-        using var legacyConfiguration = await archive.TryGetGatewayConfigurationAsync(new Version(2, 0, 0), cancellationToken);
+        using var legacyConfiguration = await archive.TryGetGatewayConfigurationAsync(
+            new Version(2, 0, 0),
+            cancellationToken);
         Assert.Null(legacyConfiguration);
         Assert.Equal(composedSchema, await ReadGatewaySchemaAsync(archive, new Version(2, 1, 0), cancellationToken));
         AssertGatewayEntries(stream, "2.1.0");
@@ -113,9 +115,13 @@ public sealed class GatewayFormatVersionTests
         using var updatedArchive = FusionArchive.Open(stream, leaveOpen: true);
         Assert.Equal([new Version(2, 1, 0)], await updatedArchive.GetSupportedGatewayFormatsAsync(cancellationToken));
         // Old plain ZIP entries can remain, but they are no longer selectable through the archive metadata.
-        using var legacyConfiguration = await updatedArchive.TryGetGatewayConfigurationAsync(new Version(2, 0, 0), cancellationToken);
+        using var legacyConfiguration = await updatedArchive.TryGetGatewayConfigurationAsync(
+            new Version(2, 0, 0),
+            cancellationToken);
         Assert.Null(legacyConfiguration);
-        Assert.Equal(composedSchema, await ReadGatewaySchemaAsync(updatedArchive, new Version(2, 1, 0), cancellationToken));
+        Assert.Equal(
+            composedSchema,
+            await ReadGatewaySchemaAsync(updatedArchive, new Version(2, 1, 0), cancellationToken));
     }
 
     private static async Task<string> CreateArchiveAsync(
