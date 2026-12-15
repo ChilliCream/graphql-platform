@@ -120,7 +120,7 @@ public sealed class NestedDeferForwardingTests : FusionTestBase
     [InlineData("{ monies { code(region: 2) } }", "$tenant.monies[code(region: 1)]", false)]
     [InlineData("{ money { code fallback } }", "{ code: $tenant.money.code | $tenant.money.fallback }", true)]
     [InlineData("{ money { code other: fallback } }", "{ code: $tenant.money.code | $tenant.money.fallback }", false)]
-    public void CaptureDeferredContext_Should_RequireActiveSelectionWithMatchingIdentity(
+    public void CaptureDeferredContext_Should_ForwardValue_When_SelectionIsActiveAndMatches(
         string query, string map, bool expected)
     {
         // arrange
@@ -154,6 +154,22 @@ public sealed class NestedDeferForwardingTests : FusionTestBase
 
         // assert
         Assert.Equal(expected ? 1 : 0, rows.Length);
+
+        if (query is "{ label other: currency }" or "{ code money { other: code } }")
+        {
+            var isCurrency = map == "$tenant.currency";
+            using var goodProducer = CreateStore(schema, arena, sources,
+                isCurrency ? "{ currency }" : "{ money { code } }",
+                isCurrency ? """{"data":{"currency":"EUR"}}""" : """{"data":{"money":{"code":"EUR"}}}""",
+                out _);
+            receiver.CaptureDeferredContext([goodProducer], requirement, forSnapshot: false, receiver);
+            var fallbackRows = receiver.CreateVariableValueSets(anchor, [], [requirement]);
+
+            Assert.Single(fallbackRows);
+            using var json = JsonDocument.Parse(fallbackRows[0].Values.AsSequence());
+            Assert.Equal(isCurrency ? "\"EUR\"" : "{\"code\":\"EUR\"}",
+                json.RootElement.GetProperty("value").GetRawText());
+        }
     }
 
     [Theory]
@@ -163,7 +179,7 @@ public sealed class NestedDeferForwardingTests : FusionTestBase
     [InlineData("{ code: $tenant.money.code | code }", false)]
     [InlineData("{ code: $tenant.money.code | $other.money.code }", false)]
     [InlineData("{ code: $tenant.money.code, fallback }", false)]
-    public void CaptureDeferredContext_Should_RequireAllReadsToStartAtTheSameContext(string map, bool expected)
+    public void CaptureDeferredContext_Should_ForwardValue_When_AllReadsUseTheBoundContext(string map, bool expected)
     {
         // arrange
         var list = map.Contains('[');
