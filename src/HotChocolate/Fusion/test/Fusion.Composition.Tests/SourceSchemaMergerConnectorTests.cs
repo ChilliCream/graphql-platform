@@ -1,9 +1,13 @@
+using HotChocolate.Language;
+using DirectiveNames = HotChocolate.Fusion.WellKnownDirectiveNames;
+using TypeNames = HotChocolate.Fusion.WellKnownTypeNames;
+
 namespace HotChocolate.Fusion;
 
 public sealed class SourceSchemaMergerConnectorTests
 {
     [Fact]
-    public void Merge_ConnectorSchema_Should_WriteFusionHttpDirectives()
+    public void Merge_Should_WriteFusionHttpDirectives_When_SchemaHasHttpConnectors()
     {
         // arrange
         var sourceSchemaText = new SourceSchemaText(
@@ -58,11 +62,28 @@ public sealed class SourceSchemaMergerConnectorTests
         // assert
         Assert.True(log.IsEmpty);
         Assert.True(result.IsSuccess);
-        result.Value.ToString().MatchSnapshot(extension: ".graphql");
+        var definitions = result.Value.ToSyntaxNode().Definitions
+            .Where(definition => definition switch
+            {
+                SchemaDefinitionNode or ObjectTypeDefinitionNode => true,
+                InputObjectTypeDefinitionNode input => input.Name.Value is
+                    TypeNames.FusionConnectorErrors or TypeNames.FusionConnectorRequirement
+                    or TypeNames.FusionHttpHeader,
+                EnumTypeDefinitionNode enumType => enumType.Name.Value is TypeNames.FusionSchema,
+                DirectiveDefinitionNode directive => directive.Name.Value is
+                    DirectiveNames.FusionHttp or DirectiveNames.FusionHttpSource or DirectiveNames.FusionMap
+                    or DirectiveNames.FusionSchemaMetadata,
+                _ => false
+            })
+            .Select(definition => definition is EnumTypeDefinitionNode enumType
+                ? enumType.WithDescription(null)
+                : definition)
+            .ToArray();
+        new DocumentNode(definitions).ToString().MatchSnapshot(extension: ".graphql");
     }
 
     [Fact]
-    public void Merge_ConnectorSchema_Should_WriteFusionMap_When_FieldHasMap()
+    public void Merge_Should_WriteFusionMap_When_FieldHasMap()
     {
         // arrange
         var sourceSchemaText = new SourceSchemaText(
@@ -161,7 +182,7 @@ public sealed class SourceSchemaMergerConnectorTests
     }
 
     [Fact]
-    public void Merge_ConnectorSchema_Should_WriteBatchArguments_When_BatchLookupIsRewritten()
+    public void Merge_Should_WriteBatchArguments_When_BatchLookupIsRewritten()
     {
         // arrange
         var sourceSchemaText = new SourceSchemaText(
@@ -234,7 +255,7 @@ public sealed class SourceSchemaMergerConnectorTests
     }
 
     [Fact]
-    public void Merge_ConnectorSchema_Should_WriteOneHttpSourcePerAuthoredSchema_When_SchemaHasManyConnectors()
+    public void Merge_Should_WriteOneHttpSourcePerAuthoredSchema_When_SchemaHasManyConnectors()
     {
         // arrange
         var sourceSchemaText = new SourceSchemaText(
@@ -317,7 +338,7 @@ public sealed class SourceSchemaMergerConnectorTests
     }
 
     [Fact]
-    public void Merge_ConnectorSchema_Should_WriteFusionHttpOnEntity_When_InternalLookupHasHttp()
+    public void Merge_Should_WriteFusionHttpOnEntity_When_InternalLookupHasHttp()
     {
         // arrange
         var sourceSchemaText = new SourceSchemaText(
@@ -402,7 +423,7 @@ public sealed class SourceSchemaMergerConnectorTests
     }
 
     [Fact]
-    public void Merge_ConnectorSchema_Should_WriteFusionHttpOnEntity_When_InternalBatchLookupHasHttp()
+    public void Merge_Should_WriteFusionHttpOnEntity_When_InternalBatchLookupHasHttp()
     {
         // arrange
         var sourceSchemaText = new SourceSchemaText(

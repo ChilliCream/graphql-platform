@@ -1,0 +1,152 @@
+schema
+  @fusion__http_source(
+    schema: "crm"
+    name: "crm"
+    baseUrl: "https://crm.example.com"
+    headers: [{ name: "x-api-key", from: "x-api-key" }]
+    isSuccess: "status < 400"
+    errors: { message: "error.message" }
+  )
+  @fusion__execution(
+    nodeResolution: GATEWAY
+    shareableFieldRuntimeTypeRouting: SOURCE_LOCAL
+  ) {
+  query: Query
+}
+
+type Query
+  @fusion__type(schema: CRM_QUERY_USER_0)
+  @fusion__type(schema: CRM_USER_ORDERS_0) {
+  user(id: ID! @fusion__inputField(schema: CRM_QUERY_USER_0)): User
+    @fusion__field(schema: CRM_QUERY_USER_0)
+    @fusion__http(
+      schema: CRM_QUERY_USER_0
+      source: "crm"
+      method: "GET"
+      route: "/users/{$args.id}"
+      selection: "{ id name }"
+    )
+}
+
+type Order @fusion__type(schema: CRM_USER_ORDERS_0) {
+  id: ID! @fusion__field(schema: CRM_USER_ORDERS_0)
+}
+
+type User
+  @fusion__type(schema: CRM_QUERY_USER_0)
+  @fusion__type(schema: CRM_USER_ORDERS_0)
+  @fusion__lookup(
+    schema: CRM_QUERY_USER_0
+    key: "id"
+    field: "user(id: ID!): User"
+    map: ["id"]
+    path: null
+    internal: false
+  )
+  @fusion__lookup(
+    schema: CRM_USER_ORDERS_0
+    key: "id"
+    field: "fusion__lookup_userById(id: ID!): User"
+    map: ["id"]
+    path: null
+    internal: true
+  ) {
+  id: ID!
+    @fusion__field(schema: CRM_QUERY_USER_0)
+    @fusion__field(schema: CRM_USER_ORDERS_0)
+  name: String @fusion__field(schema: CRM_QUERY_USER_0)
+  orders(status: String @fusion__inputField(schema: CRM_USER_ORDERS_0)): [Order]
+    @fusion__field(schema: CRM_USER_ORDERS_0)
+    @fusion__http(
+      schema: CRM_USER_ORDERS_0
+      source: "crm"
+      method: "POST"
+      route: "/users/{$args.userId}/orders"
+      headers: [{ name: "x-tenant", value: "acme" }]
+      body: "{ status: $args.status }"
+      queryParams: "limit=10"
+      pathSegments: "v2"
+      selection: "items[{ id }]"
+      isSuccess: "status = 200"
+      errors: { message: "error.title", extensions: "{ code: error.code }" }
+      requirements: [{ argument: "userId", map: "id" }]
+    )
+}
+
+input fusion__ConnectorErrors {
+  extensions: String
+  message: String
+}
+
+input fusion__ConnectorRequirement {
+  argument: String!
+  map: String!
+}
+
+input fusion__HttpHeader {
+  from: String
+  name: String!
+  value: String
+}
+
+enum fusion__Schema {
+  CRM_QUERY_USER_0
+    @fusion__schema_metadata(
+      name: "crm_Query_user_0"
+      kind: "Http"
+      origin: "crm"
+      label: "Query.user#0"
+    )
+  CRM_USER_ORDERS_0
+    @fusion__schema_metadata(
+      name: "crm_User_orders_0"
+      kind: "Http"
+      origin: "crm"
+      label: "User.orders#0"
+    )
+}
+
+directive @fusion__http(
+  batchArgument: String
+  batchKey: String
+  batchMaxSize: Int
+  body: String
+  errors: fusion__ConnectorErrors
+  headers: [fusion__HttpHeader!]
+  isSuccess: String
+  method: String!
+  pathSegments: String
+  queryParams: String
+  requirements: [fusion__ConnectorRequirement!]
+  route: String!
+  schema: fusion__Schema!
+  selection: String!
+  source: String
+) repeatable on OBJECT | FIELD_DEFINITION | INTERFACE | UNION
+
+directive @fusion__http_source(
+  baseUrl: String!
+  errors: fusion__ConnectorErrors
+  headers: [fusion__HttpHeader!]
+  isSuccess: String
+  name: String!
+  pathSegments: String
+  queryParams: String
+  schema: String!
+) repeatable on SCHEMA
+
+directive @fusion__map(
+  requirements: [fusion__ConnectorRequirement!]
+  schema: fusion__Schema!
+  selection: String!
+) repeatable on FIELD_DEFINITION
+
+"The @fusion__schema_metadata directive is used to provide additional metadata for a source schema."
+directive @fusion__schema_metadata(
+  allowNonResolvableInterfaceObjects: Boolean
+  kind: String
+  label: String
+  "The name of the source schema."
+  name: String!
+  origin: String
+) on ENUM_VALUE
