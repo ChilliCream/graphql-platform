@@ -114,9 +114,15 @@ public sealed class ConnectorDefinitionTests
         }
 
         // assert
-        Assert.Equal(("{ tenant: $context.tenant }", FieldSelectionMapSyntaxKind.ObjectValueSelection), ReadMapping(options.QueryParams));
-        Assert.Equal(("$args.items[id]", FieldSelectionMapSyntaxKind.PathListValueSelection), ReadMapping(options.PathSegments));
-        Assert.Equal(("$response.status->lt(400)", FieldSelectionMapSyntaxKind.FunctionCall), ReadMapping(options.IsSuccess));
+        Assert.Equal(
+            ("{ tenant: $context.tenant }", FieldSelectionMapSyntaxKind.ObjectValueSelection),
+            ReadMapping(options.QueryParams));
+        Assert.Equal(
+            ("$args.items[id]", FieldSelectionMapSyntaxKind.PathListValueSelection),
+            ReadMapping(options.PathSegments));
+        Assert.Equal(
+            ("$response.status->lt(400)", FieldSelectionMapSyntaxKind.FunctionCall),
+            ReadMapping(options.IsSuccess));
 
         static (string?, FieldSelectionMapSyntaxKind?) ReadMapping(ConnectorMapping<IValueSelectionNode>? mapping)
             => (mapping?.Text, mapping?.Syntax.Kind);
@@ -248,7 +254,8 @@ public sealed class ConnectorDefinitionTests
             """;
 
         // act
-        var context = Create(nestedFirst ? $"{schemaText}\n{nested}\n{root}" : $"{schemaText}\n{root}\n{nested}").RouterContext;
+        var context = Create(
+            nestedFirst ? $"{schemaText}\n{nested}\n{root}" : $"{schemaText}\n{root}\n{nested}").RouterContext;
 
         // assert
         Assert.Equal("fusion__RouterContext2", context?.RootType.Name.Value);
@@ -354,7 +361,9 @@ public sealed class ConnectorDefinitionTests
 
         // assert
         Assert.Equal("fusion__RouterContext", context.RootType.Name.Value);
-        Assert.Equal(["Claims", "HttpContext", "fusion__RouterContext"], context.InputTypes.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(
+            ["Claims", "HttpContext", "fusion__RouterContext"],
+            context.InputTypes.Keys.Order(StringComparer.Ordinal));
         Assert.Equal(
             ["fusion__from_environment_variable", "fusion__from_settings", "fusion__from_http_context"],
             context.RootType.Fields.SelectMany(field => field.Directives).Select(binding => binding.Name.Value));
