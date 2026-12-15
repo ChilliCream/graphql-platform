@@ -10,7 +10,7 @@ public class ProductType : ObjectType<Product>
     {
         descriptor
             .Key("id")
-            .ResolveReferenceWith(t => GetProductById(null!, null!));
+            .ResolveReferenceWith(_ => GetProductById(null!, null!));
 
         descriptor
             .Field(t => t.Id)
@@ -18,11 +18,11 @@ public class ProductType : ObjectType<Product>
 
         descriptor
             .Key("sku package")
-            .ResolveReferenceWith(t => GetProductByPackage(null!, null!, null!));
+            .ResolveReferenceWith(_ => GetProductByPackage(null!, null!, null!));
 
         descriptor
             .Key("sku variation { id }")
-            .ResolveReferenceWith(t => GetProductByVariation(null!, null!, null!));
+            .ResolveReferenceWith(_ => GetProductByVariation(null!, null!, null!));
 
         ProvidesDescriptorExtensions.Provides(
                 descriptor

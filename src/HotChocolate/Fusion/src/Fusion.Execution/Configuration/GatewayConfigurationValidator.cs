@@ -26,7 +26,8 @@ internal static class GatewayConfigurationValidator
             }
         }
 
-        foreach (var type in schema.Types.AsEnumerable(allowInaccessibleFields: true).OfType<FusionComplexTypeDefinition>())
+        foreach (var type in schema.Types.AsEnumerable(allowInaccessibleFields: true)
+            .OfType<FusionComplexTypeDefinition>())
         {
             foreach (var field in type.Fields.AsEnumerable(allowInaccessibleFields: true))
             {
@@ -35,7 +36,8 @@ internal static class GatewayConfigurationValidator
                     if (source.Requirements is { } requirements
                         && requirements.Fields.Any(UsesRouterMapping))
                     {
-                        throw ThrowHelper.RequirementRequiresNitroRouter(type.Name, field.Name, requirements.SchemaName);
+                        throw ThrowHelper.RequirementRequiresNitroRouter(
+                            type.Name, field.Name, requirements.SchemaName);
                     }
                 }
             }

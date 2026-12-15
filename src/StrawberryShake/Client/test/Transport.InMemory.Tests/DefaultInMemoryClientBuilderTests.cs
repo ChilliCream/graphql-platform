@@ -108,7 +108,7 @@ public class DefaultInMemoryClientBuilderTests
         var optionsMonitor =
             new ServiceCollection()
                 .Configure<InMemoryClientFactoryOptions>("Foo",
-                    x => x.InMemoryClientActions.Add((memoryClient, token) =>
+                    x => x.InMemoryClientActions.Add((memoryClient, _) =>
                     {
                         memoryClient.SchemaName = nameString;
                         return default;

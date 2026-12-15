@@ -1,7 +1,6 @@
 using HotChocolate.Adapters.Mcp.Directives;
 using HotChocolate.Types.Descriptors.Configurations;
 
-// ReSharper disable once CheckNamespace
 namespace HotChocolate.Types;
 
 /// <summary>

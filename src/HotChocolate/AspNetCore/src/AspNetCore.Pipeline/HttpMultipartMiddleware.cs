@@ -3,7 +3,6 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using HotChocolate.AspNetCore.Instrumentation;
 using HotChocolate.AspNetCore.Parsers;
 using HotChocolate.Buffers;
@@ -26,7 +25,8 @@ public sealed class HttpMultipartMiddleware : HttpPostMiddlewareBase
     private static readonly JsonReaderOptions s_variablesReaderOptions =
         new()
         {
-            CommentHandling = JsonCommentHandling.Skip
+            CommentHandling = JsonCommentHandling.Skip,
+            MaxDepth = VariablePath.MaxSegments
         };
     private static readonly JsonWriterOptions s_variableWriterOptions =
         new()
@@ -128,7 +128,10 @@ public sealed class HttpMultipartMiddleware : HttpPostMiddlewareBase
         var options = GetOptions(context);
 
         // Parse the string values of interest from the IFormCollection
-        var multipartRequest = ParseMultipartRequest(form);
+        var multipartRequest = ParseMultipartRequest(
+            form,
+            maxFileKeys: _formOptions.ValueCountLimit,
+            maxPaths: _formOptions.ValueCountLimit);
         var fileMap = multipartRequest.FileMap;
         var requests = session.ParseRequest(multipartRequest.Operations);
 
@@ -219,7 +222,10 @@ public sealed class HttpMultipartMiddleware : HttpPostMiddlewareBase
         return requests;
     }
 
-    private static HttpMultipartRequest ParseMultipartRequest(IFormCollection form)
+    private static HttpMultipartRequest ParseMultipartRequest(
+        IFormCollection form,
+        int maxFileKeys,
+        int maxPaths)
     {
         string? operations = null;
         Dictionary<string, string[]>? map = null;
@@ -241,15 +247,7 @@ public sealed class HttpMultipartMiddleware : HttpPostMiddlewareBase
                 }
 
                 field.Value.TryPeek(out var mapString);
-
-                try
-                {
-                    map = JsonSerializer.Deserialize(mapString!, FormsMapJsonContext.Default.Map);
-                }
-                catch
-                {
-                    throw ThrowHelper.HttpMultipartMiddleware_InvalidMapJson();
-                }
+                map = FileMapReader.Read(mapString!, maxFileKeys, maxPaths);
             }
         }
 
@@ -467,6 +465,3 @@ public sealed class HttpMultipartMiddleware : HttpPostMiddlewareBase
         }
     }
 }
-
-[JsonSerializable(typeof(Dictionary<string, string[]>), TypeInfoPropertyName = "Map")]
-internal partial class FormsMapJsonContext : JsonSerializerContext;

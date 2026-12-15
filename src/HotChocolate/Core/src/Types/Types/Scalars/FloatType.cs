@@ -6,12 +6,15 @@ using HotChocolate.Text.Json;
 namespace HotChocolate.Types;
 
 /// <summary>
+/// <para>
 /// The Float scalar type represents signed double‐precision fractional
 /// values as specified by IEEE 754. Response formats that support an
 /// appropriate double‐precision number type should use that type to
 /// represent this scalar.
-///
+/// </para>
+/// <para>
 /// http://facebook.github.io/graphql/June2018/#sec-Float
+/// </para>
 /// </summary>
 public class FloatType : FloatTypeBase<double>
 {

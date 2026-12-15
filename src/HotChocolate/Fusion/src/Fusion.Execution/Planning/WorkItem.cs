@@ -9,9 +9,11 @@ internal abstract record WorkItem
     public ImmutableHashSet<int> Dependents { get; init; } = [];
 
     /// <summary>
-    /// Depth of the operation step that produced this work item.
+    /// The projected depth of the operation step supplying the lookup key.
     /// </summary>
     public int ParentDepth { get; init; }
+
+    public int? KeyProviderStepId { get; init; }
 
     /// <summary>
     /// Estimated depth of the operation step this work item will create.

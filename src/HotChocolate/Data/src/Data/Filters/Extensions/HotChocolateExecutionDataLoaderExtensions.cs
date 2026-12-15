@@ -1,7 +1,6 @@
 using HotChocolate.Data.Filters;
 using HotChocolate.Data.Sorting;
 
-// ReSharper disable once CheckNamespace
 namespace GreenDonut.Data;
 
 /// <summary>
