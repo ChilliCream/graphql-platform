@@ -1,7 +1,3 @@
-using HotChocolate.Language;
-using DirectiveNames = HotChocolate.Fusion.WellKnownDirectiveNames;
-using TypeNames = HotChocolate.Fusion.WellKnownTypeNames;
-
 namespace HotChocolate.Fusion;
 
 public sealed class SourceSchemaMergerConnectorTests
@@ -62,24 +58,7 @@ public sealed class SourceSchemaMergerConnectorTests
         // assert
         Assert.True(log.IsEmpty);
         Assert.True(result.IsSuccess);
-        var definitions = result.Value.ToSyntaxNode().Definitions
-            .Where(definition => definition switch
-            {
-                SchemaDefinitionNode or ObjectTypeDefinitionNode => true,
-                InputObjectTypeDefinitionNode input => input.Name.Value is
-                    TypeNames.FusionConnectorErrors or TypeNames.FusionConnectorRequirement
-                    or TypeNames.FusionHttpHeader,
-                EnumTypeDefinitionNode enumType => enumType.Name.Value is TypeNames.FusionSchema,
-                DirectiveDefinitionNode directive => directive.Name.Value is
-                    DirectiveNames.FusionHttp or DirectiveNames.FusionHttpSource or DirectiveNames.FusionMap
-                    or DirectiveNames.FusionSchemaMetadata,
-                _ => false
-            })
-            .Select(definition => definition is EnumTypeDefinitionNode enumType
-                ? enumType.WithDescription(null)
-                : definition)
-            .ToArray();
-        new DocumentNode(definitions).ToString().MatchSnapshot(extension: ".graphql");
+        result.Value.ToString().MatchSnapshot(extension: ".graphql");
     }
 
     [Fact]
