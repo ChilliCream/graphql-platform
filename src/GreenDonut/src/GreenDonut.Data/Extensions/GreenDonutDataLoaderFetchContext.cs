@@ -1,6 +1,5 @@
 using GreenDonut.Data.Internal;
 
-// ReSharper disable once CheckNamespace
 namespace GreenDonut.Data;
 
 /// <summary>

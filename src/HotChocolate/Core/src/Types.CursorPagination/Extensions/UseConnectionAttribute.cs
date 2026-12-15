@@ -8,7 +8,6 @@ using HotChocolate.Utilities;
 using static HotChocolate.Types.Pagination.CursorPagingArgumentNames;
 using static HotChocolate.WellKnownMiddleware;
 
-// ReSharper disable once CheckNamespace
 namespace HotChocolate.Types;
 
 /// <summary>

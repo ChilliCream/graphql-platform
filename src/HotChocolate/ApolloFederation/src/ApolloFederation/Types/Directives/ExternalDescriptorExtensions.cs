@@ -3,12 +3,13 @@ namespace HotChocolate.ApolloFederation.Types;
 public static class ExternalDescriptorExtensions
 {
     /// <summary>
+    /// <para>
     /// Applies the @external directive which indicates that given object and/or field is not usually
     /// resolved by the subgraph. If an object is marked as @external then all its fields are
     /// automatically external without the need for explicitly marking them with @external directive.
     /// All the external fields should either be referenced by the @requires or @provides directives
     /// field sets.
-    ///
+    /// </para>
     /// <example>
     /// type Foo @key(fields: "id") {
     ///   id: ID!
@@ -39,12 +40,13 @@ public static class ExternalDescriptorExtensions
     }
 
     /// <summary>
+    /// <para>
     /// Applies the @external directive which indicates that given object and/or field is not usually
     /// resolved by the subgraph. If an object is marked as @external then all its fields are
     /// automatically external without the need for explicitly marking them with @external directive.
     /// All the external fields should either be referenced by the @requires or @provides directives
     /// field sets.
-    ///
+    /// </para>
     /// <example>
     /// type Foo @key(fields: "id") {
     ///   id: ID!
@@ -75,15 +77,17 @@ public static class ExternalDescriptorExtensions
     }
 
     /// <summary>
+    /// <para>
     /// Applies the @external directive which is used to mark a field as owned by another service.
     /// This allows service A to use fields from service B while also knowing at runtime
     /// the types of that field. All the external fields should either be referenced from the @key,
     /// @requires or @provides directives field sets.
-    ///
+    /// </para>
+    /// <para>
     /// Due to the smart merging of entity types, Federation v2 no longer requires @external directive
     /// on @key fields and can be safely omitted from the schema. @external directive is only required
     /// on fields referenced by the @requires and @provides directive.
-    ///
+    /// </para>
     /// <example>
     /// type Foo @key(fields: "id") {
     ///   id: ID!

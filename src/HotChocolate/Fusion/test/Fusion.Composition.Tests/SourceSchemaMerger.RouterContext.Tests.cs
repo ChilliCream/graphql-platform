@@ -8,7 +8,7 @@ namespace HotChocolate.Fusion;
 public sealed class SourceSchemaMergerRouterContextTests
 {
     [Fact]
-    public void Merge_Should_WriteRouterContextWithBindings()
+    public void Merge_Should_WriteRouterContextBindings_When_GatewayAndSourceContribute()
     {
         // arrange
         var options = new SchemaComposerOptions

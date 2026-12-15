@@ -5,7 +5,6 @@ using HotChocolate.Data.Projections.Expressions.Handlers;
 using HotChocolate.Execution.Processing;
 using HotChocolate.Types;
 
-// ReSharper disable once CheckNamespace
 namespace HotChocolate.Data.Projections.Handlers;
 
 public abstract class QueryableTakeHandlerInterceptor

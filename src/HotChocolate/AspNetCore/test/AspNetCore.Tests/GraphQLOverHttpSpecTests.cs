@@ -1395,7 +1395,7 @@ public class GraphQLOverHttpSpecTests(TestServerFactory serverFactory) : ServerT
                 .AddGraphQLServer("test")
                 .AddQueryType(d => d.Name("Query").Field("foo").Resolve("bar"))
                 .UseRequest(
-                    _ => context => throw new InvalidOperationException("Unexpected."),
+                    _ => _ => throw new InvalidOperationException("Unexpected."),
                     key: "ThrowingMiddleware",
                     after: WellKnownRequestMiddleware.ExceptionMiddleware)
                 .AddHttpResponseFormatter(

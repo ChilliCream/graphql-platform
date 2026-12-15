@@ -31,6 +31,7 @@ public sealed partial class OperationPlanner
         SelectionSetIndexBuilder index,
         ref Backlog backlog,
         ref ImmutableList<PlanStep> steps,
+        List<(int Provider, int Dependent)>? depthUpdates,
         RequirementAliasContext requirementAliases,
         Dictionary<string, ImmutableArray<RequirementFieldAlias>> contextAliases)
     {
@@ -114,6 +115,7 @@ public sealed partial class OperationPlanner
                     index,
                     ref backlog,
                     ref steps,
+                    depthUpdates,
                     contextAliasContext);
 
                 if (leftover is not null && target.Path.IsRoot)
@@ -148,7 +150,7 @@ public sealed partial class OperationPlanner
                         target.Path,
                         lookup.SchemaName,
                         ImmutableHashSet<int>.Empty.Add(dependentStepId),
-                        stepDepth,
+                        depthUpdates is null ? stepDepth : workItem.ParentDepth,
                         workItem.Conditions,
                         workItem.SourceSchemaNodePolicy);
                 }
@@ -638,7 +640,7 @@ public sealed partial class OperationPlanner
 
                 foreach (var importedRoot in importedRoots)
                 {
-                    var parentStepId =
+                    var provider =
                         contextSelections.TryGetValue(importedRoot.Name, out var selections)
                             ? TryInlineContextRootInEnclosingScopes(
                                 importedRoot.Path,
@@ -649,7 +651,7 @@ public sealed partial class OperationPlanner
                                 scopeStateFor)
                             : null;
 
-                    if (parentStepId is not { } resolvedParentStepId)
+                    if (provider is not { } resolvedProvider)
                     {
                         throw CreateUnsatisfiableDeferRequirementException(
                             consumer,
@@ -657,7 +659,10 @@ public sealed partial class OperationPlanner
                             $"no parent-reachable subgraph provides the context '{importedRoot.Name}'");
                     }
 
-                    lifted.Add(new LiftedDeferRequirement(requirement, consumer.Id, resolvedParentStepId));
+                    lifted.Add(new LiftedDeferRequirement(requirement, consumer.Id, resolvedProvider.StepId)
+                    {
+                        Scope = resolvedProvider.Scope
+                    });
                     importsContext = true;
                 }
             }
@@ -666,7 +671,7 @@ public sealed partial class OperationPlanner
         return importsContext;
     }
 
-    private int? TryInlineContextRootInEnclosingScopes(
+    private (int StepId, ScopeState Scope)? TryInlineContextRootInEnclosingScopes(
         SelectionPath rootPath,
         SelectionSetNode selections,
         string? preferredSchemaName,
@@ -695,7 +700,7 @@ public sealed partial class OperationPlanner
                     out var parentStepId,
                     out _))
                 {
-                    return parentStepId;
+                    return (parentStepId, scopeState);
                 }
             }
         }

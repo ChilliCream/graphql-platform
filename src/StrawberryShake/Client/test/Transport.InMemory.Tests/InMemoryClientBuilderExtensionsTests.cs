@@ -343,7 +343,7 @@ public class InMemoryClientBuilderExtensionsTests
         // arrange
         IInMemoryRequestInterceptor interceptor = new StubInterceptor();
         IInMemoryClientBuilder builder = null!;
-        Func<IServiceProvider, IInMemoryRequestInterceptor> factory = provider => interceptor;
+        Func<IServiceProvider, IInMemoryRequestInterceptor> factory = _ => interceptor;
 
         // act
         var ex =
