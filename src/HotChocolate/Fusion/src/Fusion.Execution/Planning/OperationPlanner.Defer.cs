@@ -720,6 +720,8 @@ public sealed partial class OperationPlanner
             }
         }
 
+        var promotionLiftCount = lifted.Count;
+
         // Every remaining step's requirement anchored exactly at the defer's own path is
         // retried against the parent scope; the edge and the now-unconsumed field are
         // cleaned up below once it succeeds.
@@ -786,7 +788,10 @@ public sealed partial class OperationPlanner
                     continue;
                 }
 
-                lifted.Add(new LiftedDeferRequirement(requirement, downstreamStep.Id, resolvedId));
+                lifted.Add(new LiftedDeferRequirement(requirement, downstreamStep.Id, resolvedId)
+                {
+                    Scope = scopeState
+                });
 
                 var fieldName = requirement.InternalAlias ?? ExtractRootFieldName(requirement.Map.ToString());
                 if (fieldName is not null)
@@ -818,6 +823,7 @@ public sealed partial class OperationPlanner
         var rewrittenIncrementalPlan = RewriteIncrementalPlanAfterDeferRequirementRouting(
             incrementalPlanSteps,
             lifted,
+            ScopeStateFor(parentContext),
             droppedStepIds);
 
         // Record the parent-scope requirements on the descriptor. A step without a
@@ -838,8 +844,9 @@ public sealed partial class OperationPlanner
         // A requirement routed to the same scope as its promoted lookup is an execution dependency.
         foreach (var (originalStepId, promotedStepId, scope) in promotedLookups)
         {
-            foreach (var entry in lifted)
+            for (var i = 0; i < promotionLiftCount; i++)
             {
+                var entry = lifted[i];
                 if (entry.DownstreamStepId == originalStepId
                     && entry.Scope == scope
                     && entry.ParentStepId != promotedStepId
@@ -1949,18 +1956,40 @@ public sealed partial class OperationPlanner
     private static ImmutableList<PlanStep> RewriteIncrementalPlanAfterDeferRequirementRouting(
         ImmutableList<PlanStep> incrementalPlanSteps,
         List<LiftedDeferRequirement> lifted,
+        ScopeState immediateParentScope,
         HashSet<int> droppedStepIds)
     {
-        var parentRefsByStepId = new Dictionary<int, ImmutableHashSet<ParentStepRef>.Builder>();
+        var parentRefsByStepId = new Dictionary<
+            int,
+            (ImmutableHashSet<ParentStepRef>.Builder Refs, bool IsImmediate)>();
         foreach (var entry in lifted)
         {
-            if (!parentRefsByStepId.TryGetValue(entry.DownstreamStepId, out var builder))
+            if (droppedStepIds.Contains(entry.DownstreamStepId))
             {
-                builder = ImmutableHashSet.CreateBuilder<ParentStepRef>();
-                parentRefsByStepId[entry.DownstreamStepId] = builder;
+                continue;
             }
 
-            builder.Add(new ParentStepRef(entry.ParentStepId));
+            // Prefer actual parent-scope providers for each consumer. Keep the existing
+            // import marker when that consumer has no immediate lift.
+            var isImmediate = entry.Scope == immediateParentScope;
+            if (!parentRefsByStepId.TryGetValue(entry.DownstreamStepId, out var candidate))
+            {
+                candidate = (ImmutableHashSet.CreateBuilder<ParentStepRef>(), isImmediate);
+                parentRefsByStepId.Add(entry.DownstreamStepId, candidate);
+            }
+            else if (candidate.IsImmediate != isImmediate)
+            {
+                if (!isImmediate)
+                {
+                    continue;
+                }
+
+                candidate.Refs.Clear();
+                candidate.IsImmediate = true;
+                parentRefsByStepId[entry.DownstreamStepId] = candidate;
+            }
+
+            candidate.Refs.Add(new ParentStepRef(entry.ParentStepId));
         }
 
         var survivors = new List<PlanStep>(incrementalPlanSteps.Count - droppedStepIds.Count);
@@ -1986,9 +2015,9 @@ public sealed partial class OperationPlanner
                 var newDependents = RenumberDeferDependents(operationStep.Dependents, droppedStepIds, oldToNewId);
                 var newParentDependencies = operationStep.ParentDependencies;
 
-                if (parentRefsByStepId.TryGetValue(operationStep.Id, out var parentRefBuilder))
+                if (parentRefsByStepId.TryGetValue(operationStep.Id, out var parentRefs))
                 {
-                    newParentDependencies = newParentDependencies.Union(parentRefBuilder.ToImmutable());
+                    newParentDependencies = newParentDependencies.Union(parentRefs.Refs.ToImmutable());
                 }
 
                 rewritten.Add(operationStep with
