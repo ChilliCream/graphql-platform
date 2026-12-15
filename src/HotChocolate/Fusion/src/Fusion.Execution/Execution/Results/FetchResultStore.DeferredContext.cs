@@ -17,7 +17,7 @@ internal sealed partial class FetchResultStore
     private Dictionary<OperationRequirement, Dictionary<(Path Path, string Type), byte[]?>>?
         _deferredSnapshotContextValues;
 
-    internal static bool IsDeferredContextMap(IValueSelectionNode map, ReadOnlySpan<RequirementContextRoot> roots)
+    private static bool IsDeferredContextMap(IValueSelectionNode map, ReadOnlySpan<RequirementContextRoot> roots)
     {
         var used = roots.Length <= 32 ? stackalloc bool[roots.Length] : new bool[roots.Length].AsSpan();
         used.Clear();
@@ -251,7 +251,7 @@ internal sealed partial class FetchResultStore
             : SelectsDeferredContext(_operation.RootSelectionSet, path, 0, CountFieldSegments(path),
                 requirement.Map, context, overlap: true);
 
-    internal bool SelectsDeferredContext(
+    private bool SelectsDeferredContext(
         SelectionPath path,
         IValueSelectionNode map,
         CompositeResultElement context)

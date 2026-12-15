@@ -120,23 +120,40 @@ public sealed class NestedDeferForwardingTests : FusionTestBase
     [InlineData("{ monies { code(region: 2) } }", "$tenant.monies[code(region: 1)]", false)]
     [InlineData("{ money { code fallback } }", "{ code: $tenant.money.code | $tenant.money.fallback }", true)]
     [InlineData("{ money { code other: fallback } }", "{ code: $tenant.money.code | $tenant.money.fallback }", false)]
-    public void SelectsDeferredContext_Should_RequireActiveSelectionWithMatchingIdentity(
+    public void CaptureDeferredContext_Should_RequireActiveSelectionWithMatchingIdentity(
         string query, string map, bool expected)
     {
         // arrange
         var schema = ComposeSchema("""
-            type Query @context(name: "tenant") { label: String currency(region: Int): String code: String money: Money monies: [Money] }
+            type Query @context(name: "tenant") {
+                label: String currency(region: Int): String code: String money: Money monies: [Money]
+                product: Product test(input: CurrencyInput): String
+            }
             type Money { label: String code(region: Int): String fallback: String }
+            type Product { id: ID! }
+            input CurrencyInput { code: String fallback: String }
             """);
         using var arena = new MemoryArena();
-        using var store = CreateStore(schema, arena, arena, query, null, out _);
-        var read = new FieldSelectionMapParser(map).Parse();
+        using var sources = new MemoryArena();
+        using var receiver = CreateStore(schema, arena, sources, "{ product { id } }",
+            """{"data":{"product":{"id":"1"}}}""", out _);
+        using var producer = CreateStore(schema, arena, sources, query,
+            "{\"data\":{\"label\":\"L\",\"currency\":\"EUR\",\"other\":\"EUR\","
+            + "\"money\":{\"label\":\"L\",\"code\":\"EUR\",\"fallback\":\"USD\",\"other\":\"USD\"},"
+            + "\"monies\":[{\"code\":\"EUR\"}]}}", out _);
+        var anchor = SelectionPath.Parse("$.product");
+        ITypeNode type = map.Contains('[')
+            ? new ListTypeNode(new NamedTypeNode("String"))
+            : map.Contains('{') ? new NamedTypeNode("CurrencyInput") : new NamedTypeNode("String");
+        var requirement = new OperationRequirement("value", type, anchor,
+            new FieldSelectionMapParser(map).Parse(), [new("tenant", SelectionPath.Root, [])]);
 
         // act
-        var ownsRead = store.SelectsDeferredContext(SelectionPath.Root, read, default);
+        receiver.CaptureDeferredContext([producer], requirement, forSnapshot: false, receiver);
+        var rows = receiver.CreateVariableValueSets(anchor, [], [requirement]);
 
         // assert
-        Assert.Equal(expected, ownsRead);
+        Assert.Equal(expected ? 1 : 0, rows.Length);
     }
 
     [Theory]
@@ -146,17 +163,40 @@ public sealed class NestedDeferForwardingTests : FusionTestBase
     [InlineData("{ code: $tenant.money.code | code }", false)]
     [InlineData("{ code: $tenant.money.code | $other.money.code }", false)]
     [InlineData("{ code: $tenant.money.code, fallback }", false)]
-    public void IsDeferredContextMap_Should_RequireAllReadsToStartAtTheSameContext(string map, bool expected)
+    public void CaptureDeferredContext_Should_RequireAllReadsToStartAtTheSameContext(string map, bool expected)
     {
         // arrange
-        var read = new FieldSelectionMapParser(map).Parse();
+        var list = map.Contains('[');
+        var schema = ComposeSchema($$"""
+            type Query @context(name: "tenant") {
+                money: {{(list ? "[Money]" : "Money")}} code: String fallback: String
+                product: Product test(input: CurrencyInput): String
+            }
+            type Money { code: String fallback: String }
+            type Product { id: ID! }
+            input CurrencyInput { code: String fallback: String }
+            """);
+        using var arena = new MemoryArena();
+        using var sources = new MemoryArena();
+        using var receiver = CreateStore(schema, arena, sources, "{ product { id } }",
+            """{"data":{"product":{"id":"1"}}}""", out _);
+        using var producer = CreateStore(schema, arena, sources, "{ code fallback money { code fallback } }",
+            list
+                ? """{"data":{"code":"EUR","fallback":"USD","money":[{"code":"EUR","fallback":"USD"}]}}"""
+                : """{"data":{"code":"EUR","fallback":"USD","money":{"code":"EUR","fallback":"USD"}}}""", out _);
+        var anchor = SelectionPath.Parse("$.product");
+        ITypeNode type = map.Contains('[')
+            ? new ListTypeNode(new NamedTypeNode("String"))
+            : new NamedTypeNode("CurrencyInput");
+        var requirement = new OperationRequirement("value", type, anchor,
+            new FieldSelectionMapParser(map).Parse(), [new("tenant", SelectionPath.Root, [])]);
 
         // act
-        var eligible = FetchResultStore.IsDeferredContextMap(read, [new RequirementContextRoot("tenant",
-            SelectionPath.Root, [])]);
+        receiver.CaptureDeferredContext([producer], requirement, forSnapshot: false, receiver);
+        var rows = receiver.CreateVariableValueSets(anchor, [], [requirement]);
 
         // assert
-        Assert.Equal(expected, eligible);
+        Assert.Equal(expected ? 1 : 0, rows.Length);
     }
 
     [Theory]
