@@ -74,7 +74,10 @@ internal sealed class MappingPlaceValidator(
         switch (node)
         {
             case ListValueSelectionNode when atMappingRoot && place is MappingPlace.Is or MappingPlace.Require:
-                Report("root list", "root lists are only allowed in connector request and response mappings", node.Location);
+                Report(
+                    "root list",
+                    "root lists are only allowed in connector request and response mappings",
+                    node.Location);
                 return null;
 
             case PathNode path:
