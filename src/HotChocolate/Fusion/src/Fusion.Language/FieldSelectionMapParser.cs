@@ -173,7 +173,7 @@ public ref struct FieldSelectionMapParser
                         break;
 
                     case TokenKind.LeftSquareBracket:
-                        var listValueSelection = ParseListValueSelection(out var listEnd);
+                        var listValueSelection = ParseListValueSelection(allowArrowContinuation: true, out var listEnd);
                         var continuesWithCall = _reader.TokenKind == TokenKind.Arrow;
                         var location = continuesWithCall ? CreateLocation(in start, listEnd) : CreateLocation(in start);
                         var projection = new PathListValueSelectionNode(location, path, listValueSelection);
@@ -283,7 +283,7 @@ public ref struct FieldSelectionMapParser
 
                 case TokenKind.LeftSquareBracket:
                     CountNode();
-                    var listValueSelection = ParseListValueSelection(out var listEnd);
+                    var listValueSelection = ParseListValueSelection(allowArrowContinuation: hasCall, out var listEnd);
                     var continuesWithCall = hasCall && _reader.TokenKind == TokenKind.Arrow;
                     var location = continuesWithCall ? CreateLocation(in start, listEnd) : CreateLocation(in start);
                     receiver = new FunctionCallListValueSelectionNode(location, receiver, listValueSelection);
@@ -845,9 +845,10 @@ public ref struct FieldSelectionMapParser
         };
     }
 
-    private ListValueSelectionNode ParseListValueSelection() => ParseListValueSelection(out _);
+    private ListValueSelectionNode ParseListValueSelection()
+        => ParseListValueSelection(allowArrowContinuation: false, out _);
 
-    private ListValueSelectionNode ParseListValueSelection(out int end)
+    private ListValueSelectionNode ParseListValueSelection(bool allowArrowContinuation, out int end)
     {
         var start = Start();
 
@@ -873,7 +874,9 @@ public ref struct FieldSelectionMapParser
         end = _reader.End;
         Expect(TokenKind.RightSquareBracket);
 
-        var location = CreateLocation(in start);
+        var location = allowArrowContinuation && _reader.TokenKind == TokenKind.Arrow
+            ? CreateLocation(in start, end)
+            : CreateLocation(in start);
 
         if (selectedListValue is not null)
         {
