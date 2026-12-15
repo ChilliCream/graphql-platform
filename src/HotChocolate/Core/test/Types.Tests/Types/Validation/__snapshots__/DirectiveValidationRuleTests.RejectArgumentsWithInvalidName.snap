@@ -1,4 +1,4 @@
-﻿{
+{
   "message": "Argument names starting with `__` are reserved for the GraphQL specification.",
   "extensions": {
     "argument": "__badArg",

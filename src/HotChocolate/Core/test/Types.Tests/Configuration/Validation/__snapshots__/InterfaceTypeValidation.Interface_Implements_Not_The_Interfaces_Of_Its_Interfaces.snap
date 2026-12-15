@@ -1,4 +1,4 @@
-﻿{
+{
   "message": "The interface type must also declare all interfaces declared by implemented interfaces.",
   "type": "A",
   "extensions": {
