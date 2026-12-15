@@ -9,7 +9,7 @@ using static System.Math;
 namespace HotChocolate.Types;
 
 /// <summary>
-/// The `LatitudeType` scalar represents a valid decimal degrees latitude number.
+/// The <c>LatitudeType</c> scalar represents a valid decimal degrees latitude number.
 /// <a href="https://en.wikipedia.org/wiki/Latitude">Read More</a>
 /// </summary>
 public partial class LatitudeType : ScalarType<double, StringValueNode>
