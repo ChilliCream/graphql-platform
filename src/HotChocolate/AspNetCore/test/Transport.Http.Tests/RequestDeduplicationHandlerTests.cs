@@ -12,7 +12,7 @@ public class RequestDeduplicationHandlerTests
         var callCount = 0;
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        var innerHandler = new MockHandler(async (request, ct) =>
+        var innerHandler = new MockHandler(async (_, ct) =>
         {
             Interlocked.Increment(ref callCount);
             await gate.Task.WaitAsync(ct);
@@ -57,7 +57,7 @@ public class RequestDeduplicationHandlerTests
         var callCount = 0;
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        var innerHandler = new MockHandler(async (request, ct) =>
+        var innerHandler = new MockHandler(async (_, ct) =>
         {
             Interlocked.Increment(ref callCount);
             await gate.Task.WaitAsync(ct);
@@ -94,7 +94,7 @@ public class RequestDeduplicationHandlerTests
         var callCount = 0;
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        var innerHandler = new MockHandler(async (request, ct) =>
+        var innerHandler = new MockHandler(async (_, ct) =>
         {
             Interlocked.Increment(ref callCount);
             await gate.Task.WaitAsync(ct);
@@ -134,7 +134,7 @@ public class RequestDeduplicationHandlerTests
         var callCount = 0;
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        var innerHandler = new MockHandler(async (request, ct) =>
+        var innerHandler = new MockHandler(async (_, ct) =>
         {
             Interlocked.Increment(ref callCount);
             await gate.Task.WaitAsync(ct);
@@ -177,7 +177,7 @@ public class RequestDeduplicationHandlerTests
         // arrange
         var callCount = 0;
 
-        var innerHandler = new MockHandler((request, ct) =>
+        var innerHandler = new MockHandler((_, _) =>
         {
             Interlocked.Increment(ref callCount);
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
@@ -208,7 +208,7 @@ public class RequestDeduplicationHandlerTests
         // arrange
         var callCount = 0;
 
-        var innerHandler = new MockHandler((request, ct) =>
+        var innerHandler = new MockHandler((_, _) =>
         {
             Interlocked.Increment(ref callCount);
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
@@ -239,7 +239,7 @@ public class RequestDeduplicationHandlerTests
         // arrange
         var callCount = 0;
 
-        var innerHandler = new MockHandler((request, ct) =>
+        var innerHandler = new MockHandler((_, _) =>
         {
             Interlocked.Increment(ref callCount);
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
@@ -270,7 +270,7 @@ public class RequestDeduplicationHandlerTests
         // arrange
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        var innerHandler = new MockHandler(async (request, ct) =>
+        var innerHandler = new MockHandler(async (_, ct) =>
         {
             await gate.Task.WaitAsync(ct);
             throw new HttpRequestException("Connection refused");
@@ -300,7 +300,7 @@ public class RequestDeduplicationHandlerTests
         // arrange
         var callCount = 0;
 
-        var innerHandler = new MockHandler((request, ct) =>
+        var innerHandler = new MockHandler((_, _) =>
         {
             Interlocked.Increment(ref callCount);
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
@@ -337,7 +337,7 @@ public class RequestDeduplicationHandlerTests
         // arrange
         var callCount = 0;
 
-        var innerHandler = new MockHandler((request, ct) =>
+        var innerHandler = new MockHandler((_, _) =>
         {
             Interlocked.Increment(ref callCount);
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
@@ -367,7 +367,7 @@ public class RequestDeduplicationHandlerTests
         var callCount = 0;
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        var innerHandler = new MockHandler(async (request, ct) =>
+        var innerHandler = new MockHandler(async (_, ct) =>
         {
             Interlocked.Increment(ref callCount);
             await gate.Task.WaitAsync(ct);

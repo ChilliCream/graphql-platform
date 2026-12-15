@@ -1,4 +1,4 @@
-﻿{
+{
   "message": "Field names starting with `__` are reserved for the GraphQL specification.",
   "type": "Query",
   "extensions": {

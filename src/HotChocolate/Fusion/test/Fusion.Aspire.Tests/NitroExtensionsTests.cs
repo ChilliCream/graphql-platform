@@ -73,9 +73,7 @@ public sealed class NitroExtensionsTests
         var builder = DistributedApplication.CreateBuilder();
 
         // act
-#pragma warning disable CS0618 // Verify the compatibility shim.
         var result = builder.AddGraphQLOrchestrator();
-#pragma warning restore CS0618
 
         // assert
         Assert.Same(builder, result);

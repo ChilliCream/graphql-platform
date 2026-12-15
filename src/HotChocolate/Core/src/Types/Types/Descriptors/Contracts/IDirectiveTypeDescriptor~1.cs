@@ -41,10 +41,13 @@ public interface IDirectiveTypeDescriptor<T>
     IDirectiveTypeDescriptor<T> Deprecated();
 
     /// <summary>
+    /// <para>
     /// Defines the argument binding behavior.
-    ///
+    /// </para>
+    /// <para>
     /// The default binding behavior is set to
     /// <see cref="BindingBehavior.Implicit"/>.
+    /// </para>
     /// </summary>
     /// <param name="behavior">
     /// The binding behavior.

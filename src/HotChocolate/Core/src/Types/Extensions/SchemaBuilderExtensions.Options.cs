@@ -1,7 +1,6 @@
 using HotChocolate.Features;
 using HotChocolate.Types.Pagination;
 
-// ReSharper disable once CheckNamespace
 namespace HotChocolate;
 
 public static partial class SchemaBuilderExtensions
