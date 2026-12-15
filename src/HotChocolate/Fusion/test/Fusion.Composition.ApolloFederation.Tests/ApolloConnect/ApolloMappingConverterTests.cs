@@ -420,6 +420,45 @@ public sealed class ApolloMappingConverterTests
         Assert.True(log.IsEmpty);
     }
 
+    [Theory]
+    [InlineData("...$->match(['a', { id: 1, __typename: 'User' }], ['b', { id: 2, unrelated: 'B' }])",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_match(["a", x => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { id: $(1), __typename: $("User") } }]->fusion__apollo_ungroup()], ["b", x1 => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { id: $(2), unrelated: $("B") } }]->fusion__apollo_ungroup()])).{ id: $(true)->fusion__apollo_spread_key(0, "id"), __typename: $(true)->fusion__apollo_spread_key(0, "__typename"), unrelated: $(true)->fusion__apollo_spread_key(0, "unrelated") }
+        """)]
+    [InlineData("id ...$->match(['a', { unrelated: 'A' }], ['b', $.unknown])",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_match(["a", x => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { unrelated: $("A") } }]->fusion__apollo_ungroup()], ["b", x1 => $(true)->fusion__apollo_root()->fusion__apollo_prop("unknown")])).{ id: $(true)->fusion__apollo_merge($(true)->fusion__apollo_root()->fusion__apollo_prop("id"), $(true)->fusion__apollo_spread_key(0, "id")), unrelated: $(true)->fusion__apollo_spread_key(0, "unrelated") }
+        """)]
+    [InlineData("bestFriend: $.user { ...$->match(['a', { id: 1 }], ['b', { unrelated: 'B' }]) }",
+        """
+        { bestFriend: $(true)->fusion__apollo_root()->fusion__apollo_prop("user")->fusion__apollo_project(x2 => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_match(["a", x => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { id: $(1) } }]->fusion__apollo_ungroup()], ["b", x1 => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { unrelated: $("B") } }]->fusion__apollo_ungroup()])).{ id: $(true)->fusion__apollo_spread_key(0, "id"), unrelated: $(true)->fusion__apollo_spread_key(0, "unrelated") } }]->fusion__apollo_ungroup()) }
+        """)]
+    public void Convert_Should_DeriveUnionOfKeys_When_SpreadContainsMatch(string source, string snapshot)
+    {
+        // arrange
+        var log = new CompositionLog();
+        var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
+
+        // act
+        var native = ApolloMappingConverter.Convert(document, new Dictionary<string, IValueSelectionNode>(),
+            source, null, log);
+
+        // assert
+        AssertRoundTrip(native);
+        Assert.Equal(snapshot, native);
+        Assert.True(log.IsEmpty);
+    }
+
+    [Fact]
+    public void Parse_Should_RejectSpread_When_VersionIsV03()
+    {
+        // arrange
+        const string source = "...$->match(['a', { id: 1 }])";
+
+        // act and assert
+        Assert.Throws<ApolloMappingSyntaxException>(() => ApolloMappingParser.Parse(source, ConnectVersion.V03));
+    }
+
     private static void AssertRoundTrip(string native)
         => Assert.Equal(native, FieldSelectionMapParser.Parse(native).ToString(indented: false));
 
