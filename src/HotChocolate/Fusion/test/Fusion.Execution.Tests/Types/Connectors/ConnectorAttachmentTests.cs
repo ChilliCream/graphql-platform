@@ -95,7 +95,10 @@ public sealed class ConnectorAttachmentTests
         var connector = (MapConnectorDefinition)GetConnector(schema, LabelSource);
 
         // act
-        var equivalent = new MapConnectorDefinition(connector.SourceSchema, connector.Requirements, connector.Selection);
+        var equivalent = new MapConnectorDefinition(
+            connector.SourceSchema,
+            connector.Requirements,
+            connector.Selection);
 
         // assert
         Assert.Equal(equivalent, connector);
