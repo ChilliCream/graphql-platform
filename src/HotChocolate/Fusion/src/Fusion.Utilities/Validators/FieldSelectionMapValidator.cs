@@ -1165,7 +1165,9 @@ public sealed class FieldSelectionMapValidator(
                 && (outputList is null || outputList.ElementType.NamedType().IsLeafType()))
             {
                 context.Errors.Add(
-                    string.Format(FieldSelectionMapValidator_FieldInvalidSubselections, GetLastFieldName(pathList.Path)));
+                    string.Format(
+                        FieldSelectionMapValidator_FieldInvalidSubselections,
+                        GetLastFieldName(pathList.Path)));
 
                 return Break;
             }
@@ -1173,7 +1175,10 @@ public sealed class FieldSelectionMapValidator(
             if (outputList is null)
             {
                 context.Errors.Add(
-                    string.Format(FieldSelectionMapValidator_InvalidFieldParentType, selectionNode.ElementSelection, outputType));
+                    string.Format(
+                        FieldSelectionMapValidator_InvalidFieldParentType,
+                        selectionNode.ElementSelection,
+                        outputType));
 
                 return Break;
             }
