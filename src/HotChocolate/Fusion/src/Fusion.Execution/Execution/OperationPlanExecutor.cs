@@ -250,7 +250,8 @@ internal static partial class OperationPlanExecutor
         // plans are starting. Stored contexts are disposed when the iterator
         // finishes.
         var started = new HashSet<IncrementalPlan>();
-        var incrementalPlanContexts = new Dictionary<IncrementalPlan, (OperationPlanContext? Context, DeliveryScope Parent)>();
+        var incrementalPlanContexts = new Dictionary<IncrementalPlan, (OperationPlanContext? Context,
+            DeliveryScope Parent)>();
         var rootScope = new DeliveryScope(rootContext, null);
         var channel = Channel.CreateUnbounded<IncrementalPlanResult>();
         var pendingIncrementalPlanCount = 0;
@@ -524,7 +525,8 @@ internal static partial class OperationPlanExecutor
 
             var parentResultStore = enclosingScope.Context?.GetResultStoreForChildDefer()
                 ?? enclosingScope.RootContext.GetResultStoreForChildDefer();
-            BindIncrementalContext(enclosingScope, incrementalPlan, parentResultStore, context.GetResultStoreForChildDefer());
+            BindIncrementalContext(enclosingScope, incrementalPlan, parentResultStore,
+                context.GetResultStoreForChildDefer());
             CollectIncrementalPlanRequirements(parentResultStore, incrementalPlan, context);
         }
         catch

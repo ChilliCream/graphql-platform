@@ -113,7 +113,8 @@ public sealed class NestedDeferForwardingTests : FusionTestBase
     [InlineData("{ currency: label }", "$tenant.currency", false)]
     [InlineData("{ money { code } }", "$tenant.money.{ code }", true)]
     [InlineData("{ code money { other: code } }", "$tenant.money.{ code }", false)]
-    [InlineData("query($include: Boolean!) { money { label code @include(if: $include) } }", "$tenant.money.{ code }", false)]
+    [InlineData("query($include: Boolean!) { money { label code @include(if: $include) } }",
+        "$tenant.money.{ code }", false)]
     [InlineData("{ money { code(region: 2) } }", "$tenant.money.{ code: code(region: 1) }", false)]
     [InlineData("{ monies { code(region: 1) } }", "$tenant.monies[code(region: 1)]", true)]
     [InlineData("{ monies { code(region: 2) } }", "$tenant.monies[code(region: 1)]", false)]
@@ -151,7 +152,8 @@ public sealed class NestedDeferForwardingTests : FusionTestBase
         var read = new FieldSelectionMapParser(map).Parse();
 
         // act
-        var eligible = FetchResultStore.IsDeferredContextMap(read, [new RequirementContextRoot("tenant", SelectionPath.Root, [])]);
+        var eligible = FetchResultStore.IsDeferredContextMap(read, [new RequirementContextRoot("tenant",
+            SelectionPath.Root, [])]);
 
         // assert
         Assert.Equal(expected, eligible);
@@ -201,7 +203,8 @@ public sealed class NestedDeferForwardingTests : FusionTestBase
         Assert.Equal(new (string?, string?)[] { ("EUR", "1"), ("JPY", "2") }, rows.Select(row =>
         {
             using var json = JsonDocument.Parse(row.Values.AsSequence());
-            return (json.RootElement.GetProperty("currency").GetString(), json.RootElement.GetProperty("id").GetString());
+            return (json.RootElement.GetProperty("currency").GetString(),
+                json.RootElement.GetProperty("id").GetString());
         }));
     }
 
@@ -276,7 +279,8 @@ public sealed class NestedDeferForwardingTests : FusionTestBase
         var anchor = SelectionPath.Parse("$.regions.product");
         OperationRequirement[] requirements =
         [
-            new("currency", new NamedTypeNode("String"), anchor, new FieldSelectionMapParser("$tenant.currency").Parse(), [context]),
+            new("currency", new NamedTypeNode("String"), anchor,
+                new FieldSelectionMapParser("$tenant.currency").Parse(), [context]),
             new("id", new NamedTypeNode("ID"), anchor, new FieldSelectionMapParser("id").Parse(), []),
             new("sku", new NamedTypeNode("String"), anchor, new FieldSelectionMapParser("sku").Parse(), [])
         ];
@@ -304,7 +308,8 @@ public sealed class NestedDeferForwardingTests : FusionTestBase
             using var json = JsonDocument.Parse(row.Values.AsSequence());
             var value = json.RootElement;
             Assert.Equal((i == 0 ? first : second, "1", "one"),
-                (value.GetProperty("currency").GetString(), value.GetProperty("id").GetString(), value.GetProperty("sku").GetString()));
+                (value.GetProperty("currency").GetString(), value.GetProperty("id").GetString(),
+                    value.GetProperty("sku").GetString()));
         }
     }
 
@@ -332,7 +337,8 @@ public sealed class NestedDeferForwardingTests : FusionTestBase
         var anchor = SelectionPath.Parse("$.market.product");
         var requirement = new OperationRequirement("currency", new NamedTypeNode("String"), anchor,
             new FieldSelectionMapParser("{ code: $tenant.currency, copy: $other.currency }").Parse(),
-            [new("tenant", SelectionPath.Parse("$.market"), []), new(name, SelectionPath.Parse(otherPath), type is null ? [] : [type])]);
+            [new("tenant", SelectionPath.Parse("$.market"), []), new(name, SelectionPath.Parse(otherPath),
+                type is null ? [] : [type])]);
 
         // act
         receiver.CaptureDeferredContext([producer], requirement, forSnapshot: false, receiver);
@@ -457,7 +463,8 @@ public sealed class NestedDeferForwardingTests : FusionTestBase
             var externalFallback = hasChoice ? " fallback: String! @external" : "";
             schemas[1] = schemas[1].Replace("currency: String!", $"money: {moneyType}", StringComparison.Ordinal)
                 + $"\ntype Money {{ code: String!{fallback} }}";
-            schemas[^1] = schemas[^1].Replace("currency: String! @external", $"money: {moneyType} @external", StringComparison.Ordinal)
+            schemas[^1] = schemas[^1].Replace("currency: String! @external", $"money: {moneyType} @external",
+                StringComparison.Ordinal)
                 + $"\ntype Money {{ code: String! @external{externalFallback} }}";
             schemas[^1] = schemas[^1].Replace(
                 "currency: String! @require(field: \"$tenant.currency\")",
@@ -489,7 +496,8 @@ public sealed class NestedDeferForwardingTests : FusionTestBase
                 .Replace("code: String! }", "code: String! copy: String }", StringComparison.Ordinal);
             if (distinct)
             {
-                schemas[1] = schemas[1].Replace("currency: String!", "currency: String! otherCurrency: String!", StringComparison.Ordinal);
+                schemas[1] = schemas[1].Replace("currency: String!", "currency: String! otherCurrency: String!",
+                    StringComparison.Ordinal);
                 schemas[^1] = schemas[^1].Replace("currency: String! @external",
                     "currency: String! @external otherCurrency: String! @external", StringComparison.Ordinal);
             }
@@ -549,7 +557,8 @@ public sealed class NestedDeferForwardingTests : FusionTestBase
                 switch (name)
                 {
                     case "catalog":
-                        builder.AddResolver("Query", "product", ctx => Record("catalog product", ctx.ArgumentValue<string>("id")))
+                        builder.AddResolver("Query", "product", ctx => Record("catalog product",
+                            ctx.ArgumentValue<string>("id")))
                             .AddResolver("Product", "id", ctx => ctx.Parent<string>())
                             .AddResolver("Product", "name", ctx => $"Product-{ctx.Parent<string>()}");
                         break;
@@ -558,12 +567,14 @@ public sealed class NestedDeferForwardingTests : FusionTestBase
                         AddCurrencyResolvers(builder, "market", () => marketCurrency, "OTHER");
                         break;
                     case "firstKey":
-                        builder.AddResolver("Query", "productById", ctx => Record("firstKey lookup", ctx.ArgumentValue<string>("id")))
+                        builder.AddResolver("Query", "productById", ctx => Record("firstKey lookup",
+                            ctx.ArgumentValue<string>("id")))
                             .AddResolver("Product", "id", ctx => ctx.Parent<string>())
                             .AddResolver("Product", "key1", ctx => $"K1-{ctx.Parent<string>()}");
                         break;
                     case "secondKey":
-                        builder.AddResolver("Query", "productByKey1", ctx => Record("secondKey lookup", ctx.ArgumentValue<string>("key1")))
+                        builder.AddResolver("Query", "productByKey1", ctx => Record("secondKey lookup",
+                            ctx.ArgumentValue<string>("key1")))
                             .AddResolver("Product", "key1", ctx => ctx.Parent<string>())
                             .AddResolver("Product", "key2", ctx => $"K2-{ctx.Parent<string>()}");
                         break;
@@ -572,20 +583,25 @@ public sealed class NestedDeferForwardingTests : FusionTestBase
                         builder.AddResolver("Query", useId ? "productById" : "productByKey2",
                                 ctx => Record("plainSku lookup", ctx.ArgumentValue<string>(useId ? "id" : "key2")))
                             .AddResolver("Product", useId ? "id" : "key2", ctx => ctx.Parent<string>())
-                            .AddResolver("Product", "productSku", ctx => Record("plainSku sku", $"SKU-{ctx.Parent<string>()}"));
+                            .AddResolver("Product", "productSku", ctx => Record("plainSku sku",
+                                $"SKU-{ctx.Parent<string>()}"));
                         break;
                     case "contextualSku":
-                        builder.AddResolver("Query", "currency", _ => Record("unexpected contextualSku currency", "WRONG"))
-                            .AddResolver("Query", "productById", ctx => Record("contextualSku lookup", ctx.ArgumentValue<string>("id")))
+                        builder.AddResolver("Query", "currency",
+                            _ => Record("unexpected contextualSku currency", "WRONG"))
+                            .AddResolver("Query", "productById", ctx => Record("contextualSku lookup",
+                                ctx.ArgumentValue<string>("id")))
                             .AddResolver("Product", "id", ctx => ctx.Parent<string>())
                             .AddResolver("Product", "productSku", ctx => Record("contextualSku sku",
                                 $"SKU-{ctx.ArgumentValue<string>("currency")}-{ctx.Parent<string>()}"));
                         break;
                     case "reviews":
                         AddCurrencyResolvers(builder, "unexpected reviews", () => "WRONG", "WRONG");
-                        builder.AddResolver("Query", "productById", ctx => Record("reviews lookup", ctx.ArgumentValue<string>("id")))
+                        builder.AddResolver("Query", "productById", ctx => Record("reviews lookup",
+                            ctx.ArgumentValue<string>("id")))
                             .AddResolver("Product", "id", ctx => ctx.Parent<string>())
-                            .AddResolver("Product", "reviews", ctx => new[] { Record("outer", $"{ctx.Parent<string>()}/{ctx.ArgumentValue<string>("sku")}") })
+                            .AddResolver("Product", "reviews", ctx => new[] { Record("outer",
+                                $"{ctx.Parent<string>()}/{ctx.ArgumentValue<string>("sku")}") })
                             .AddResolver("Product", "summary", ctx => Record("inner",
                                 $"{ctx.Parent<string>()}/{ctx.ArgumentValue<string>("sku")}/{(listProjection
                                     ? string.Join(",", ctx.ArgumentValue<string[]>("currency"))
@@ -605,7 +621,8 @@ public sealed class NestedDeferForwardingTests : FusionTestBase
             .Replace("{ summary }", "{ details: summary }", StringComparison.Ordinal);
         if (single)
         {
-            query = query.Replace("... @defer(label: \"inner\") { details: summary }", "details: summary", StringComparison.Ordinal);
+            query = query.Replace("... @defer(label: \"inner\") { details: summary }", "details: summary",
+                StringComparison.Ordinal);
         }
 
         var request = OperationRequestBuilder.New().SetDocument(query).Build();
@@ -654,7 +671,8 @@ public sealed class NestedDeferForwardingTests : FusionTestBase
                     ? "\"marketName\":\"Market\",\"other\":{\"name\":\"Product-2\"},\"product\":{\"name\":\"Product-1\"}"
                     : "\"product\":{\"name\":\"Product-1\"},\"other\":{\"name\":\"Product-2\"},\"marketName\":\"Market\""
                 : "\"product\":{\"name\":\"Product-1\"},\"marketName\":\"Market\"";
-            var initial = $$$"""{"data":{ {{{data}}} },"pending":[{"id":"0","path":["product"],"label":"outer"}],"hasNext":true}""";
+            var initial =
+                $$$"""{"data":{ {{{data}}} },"pending":[{"id":"0","path":["product"],"label":"outer"}],"hasNext":true}""";
             var outerPatch = single
                 ? $$$"""{"incremental":[{"id":"0","data":{"reviews":["{{{outer}}}"],"details":"{{{inner}}}"}}],"completed":[{"id":"0"}],"hasNext":false}"""
                 : $$$"""{"pending":[{"id":"1","path":["product"],"label":"inner"}],"incremental":[{"id":"0","data":{"reviews":["{{{outer}}}"]}}],"completed":[{"id":"0"}],"hasNext":true}""";
@@ -734,7 +752,8 @@ public sealed class NestedDeferForwardingTests : FusionTestBase
             {
                 using var http = JsonDocument.Parse(detailCalls[0]["HTTP reviews: ".Length..]);
                 var variables = http.RootElement.GetProperty("variables").EnumerateObject().ToArray();
-                var input = variables.Single(variable => variable.Name.EndsWith("_currency", StringComparison.Ordinal)).Value;
+                var input = variables.Single(variable => variable.Name.EndsWith("_currency",
+                    StringComparison.Ordinal)).Value;
                 var values = variables.Where(variable => !variable.Name.EndsWith("_currency", StringComparison.Ordinal))
                     .OrderBy(variable => variable.Name.Split('_')[^1], StringComparer.Ordinal)
                     .Select(variable => variable.Value.GetString());
@@ -781,14 +800,16 @@ public sealed class NestedDeferForwardingTests : FusionTestBase
             runs.Add((currentCurrency, omit, [.. payloads], [.. calls]));
         }
 
-        void AddCurrencyResolvers(IRequestExecutorBuilder builder, string source, Func<string?> getCurrency, string fallback)
+        void AddCurrencyResolvers(IRequestExecutorBuilder builder, string source, Func<string?> getCurrency,
+            string fallback)
         {
             if (projection is null)
             {
                 builder.AddResolver("Query", "currency", _ => Record($"{source} currency", getCurrency()));
                 if (distinct)
                 {
-                    builder.AddResolver("Query", "otherCurrency", _ => Record($"{source} other currency", source == "market" ? "JPY" : "WRONG"));
+                    builder.AddResolver("Query", "otherCurrency", _ => Record($"{source} other currency",
+                        source == "market" ? "JPY" : "WRONG"));
                 }
 
                 return;
@@ -809,9 +830,11 @@ public sealed class NestedDeferForwardingTests : FusionTestBase
         }
     }
 
-    private sealed class CaptureRequests(string schema, ConcurrentQueue<string> calls, Func<bool> omitCurrency) : DelegatingHandler
+    private sealed class CaptureRequests(string schema, ConcurrentQueue<string> calls,
+        Func<bool> omitCurrency) : DelegatingHandler
     {
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
+            CancellationToken cancellationToken)
         {
             if (request.Content is { } content)
             {

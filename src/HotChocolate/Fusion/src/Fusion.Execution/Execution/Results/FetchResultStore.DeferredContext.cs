@@ -14,7 +14,8 @@ namespace HotChocolate.Fusion.Execution.Results;
 internal sealed partial class FetchResultStore
 {
     private Dictionary<OperationRequirement, Dictionary<(Path Path, string Type), byte[]?>>? _deferredContextValues;
-    private Dictionary<OperationRequirement, Dictionary<(Path Path, string Type), byte[]?>>? _deferredSnapshotContextValues;
+    private Dictionary<OperationRequirement, Dictionary<(Path Path, string Type), byte[]?>>?
+        _deferredSnapshotContextValues;
 
     internal static bool IsDeferredContextMap(IValueSelectionNode map, ReadOnlySpan<RequirementContextRoot> roots)
     {
@@ -38,7 +39,8 @@ internal sealed partial class FetchResultStore
                     && IsDeferredContextMap(pathObject.ObjectValueSelection, roots, used, withinProjection: true);
             case PathListValueSelectionNode pathList:
                 return IsContextPath(pathList.Path, roots, used, withinProjection)
-                    && IsDeferredContextMap(pathList.ListValueSelection.ElementSelection, roots, used, withinProjection: true);
+                    && IsDeferredContextMap(pathList.ListValueSelection.ElementSelection, roots, used,
+                        withinProjection: true);
             case ChoiceValueSelectionNode choice:
                 foreach (var branch in choice.Branches)
                 {
@@ -242,7 +244,8 @@ internal sealed partial class FetchResultStore
         return element;
     }
 
-    private bool ShadowsDeferredContext(SelectionPath path, OperationRequirement requirement, CompositeResultElement context)
+    private bool ShadowsDeferredContext(SelectionPath path, OperationRequirement requirement,
+        CompositeResultElement context)
         => requirement.Map is PathNode
             ? SelectsDeferredContext(path, requirement.Map, context)
             : SelectsDeferredContext(_operation.RootSelectionSet, path, 0, CountFieldSegments(path),
@@ -252,7 +255,8 @@ internal sealed partial class FetchResultStore
         SelectionPath path,
         IValueSelectionNode map,
         CompositeResultElement context)
-        => SelectsDeferredContext(_operation.RootSelectionSet, path, 0, CountFieldSegments(path), map, context, overlap: false);
+        => SelectsDeferredContext(_operation.RootSelectionSet, path, 0, CountFieldSegments(path), map, context,
+            overlap: false);
 
     private bool SelectsDeferredContext(
         SelectionSet set,
@@ -448,7 +452,8 @@ internal sealed partial class FetchResultStore
             foreach (var type in _operation.GetPossibleTypes(selection))
             {
                 var child = _operation.GetSelectionSet(selection, type);
-                if ((concreteType is not null && type.Name != concreteType) || !MatchesType(child, segment.TypeName?.Value))
+                if ((concreteType is not null && type.Name != concreteType) || !MatchesType(child,
+                    segment.TypeName?.Value))
                 {
                     continue;
                 }
