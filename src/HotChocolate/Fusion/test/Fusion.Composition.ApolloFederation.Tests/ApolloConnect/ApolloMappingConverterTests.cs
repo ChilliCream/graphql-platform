@@ -21,12 +21,12 @@ public sealed class ApolloMappingConverterTests
     private const string SpreadKey = "$(true)->fusion__apollo_spread_key(";
     private const string Guard = Root + "->fusion__apollo_spread_guard(";
     private const string Details = Root + "->fusion__apollo_prop(\"details\")";
-    private const string DetailsId = SpreadKey + Details + ", \"id\")";
+    private const string FirstSpreadId = SpreadKey + "0, \"id\")";
     private const string Info = Root + "->fusion__apollo_prop(\"info\")->fusion__apollo_project(x => "
         + Group + "[{ value: { unrelated: " + Root + "->fusion__apollo_prop(\"unrelated\") } }]" + Ungroup + ")";
-    private const string DetailsMapping = Guard + Details + ").{ id: " + Merge + Id + ", " + DetailsId + ") }";
+    private const string DetailsMapping = Guard + Details + ").{ id: " + Merge + Id + ", " + FirstSpreadId + ") }";
     private const string InfoMapping = Guard + Info + ").{ id: " + Id
-        + ", unrelated: " + SpreadKey + Info + ", \"unrelated\") }";
+        + ", unrelated: " + SpreadKey + "0, \"unrelated\") }";
     private const string LiteralSpread = Group + "[{ value: { name: $(\"N\"), id: $(1) } }]" + Ungroup;
     private const string DuplicateId = Merge + Root + "->fusion__apollo_prop(\"first\"), "
         + Root + "->fusion__apollo_prop(\"second\"))";
@@ -75,10 +75,16 @@ public sealed class ApolloMappingConverterTests
         + "->fusion__apollo_as(x1 => x1->fusion__apollo_as(x2 => x2->fusion__apollo_prop(\"label\"), "
         + "x => x1->fusion__apollo_echo(x3 => x), x4 => $(true)->fusion__apollo_variable(\"$v\")))")]
     [InlineData("...$.id", Guard + Id + ").{  }")]
-    [InlineData("id ...$.details id: 2", Guard + Details + ").{ id: " + Merge + Id + ", " + DetailsId + ", $(2)) }")]
+    [InlineData("id ...$.details id: 2",
+        Guard + Details + ").{ id: " + Merge + Id + ", " + FirstSpreadId + ", $(2)) }")]
     [InlineData("id $.info { unrelated }", InfoMapping)]
+    [InlineData("id ...$.details ...$.branch { ...$.inner { id } }", Guard + Details + ", " + Root
+        + "->fusion__apollo_prop(\"branch\")->fusion__apollo_project(x1 => " + Group + "[{ value: "
+        + Guard + Root + "->fusion__apollo_prop(\"inner\")->fusion__apollo_project(x => " + Group
+        + "[{ value: { id: " + Id + " } }]" + Ungroup + ")).{ id: " + FirstSpreadId + " } }]" + Ungroup
+        + ")).{ id: " + Merge + Id + ", " + FirstSpreadId + ", " + SpreadKey + "1, \"id\")) }")]
     [InlineData("...$({ name: 'N', id: 1 }) id: 2", Guard + LiteralSpread + ").{ name: " + SpreadKey
-        + LiteralSpread + ", \"name\"), id: " + Merge + SpreadKey + LiteralSpread + ", \"id\"), $(2)) }")]
+        + "0, \"name\"), id: " + Merge + SpreadKey + "0, \"id\"), $(2)) }")]
     [InlineData("bestFriend: $({ id: 1 }) bestFriend: $({ unrelated: 'U' })", "{ bestFriend: " + Merge + Group
         + "[{ value: { id: $(1) } }]" + Ungroup + ", " + Group
         + "[{ value: { unrelated: $(\"U\") } }]" + Ungroup + ") }")]
@@ -116,7 +122,7 @@ public sealed class ApolloMappingConverterTests
     [InlineData("[User!]!", "id $.info { unrelated }", "[" + InfoMapping + "]")]
     [InlineData("User", "bestFriend: $.user { id ...$.details }", "{ bestFriend: " + Root
         + "->fusion__apollo_prop(\"user\")->fusion__apollo_as_object()->fusion__apollo_spread_guard(" + Details
-        + ").{ id: " + Merge + Id + ", " + DetailsId + ") } }")]
+        + ").{ id: " + Merge + Id + ", " + FirstSpreadId + ") } }")]
     [InlineData("User", "bestFriend: { id }", "{ bestFriend: " + Root
         + "->fusion__apollo_as_object().{ id: " + Id + " } }")]
     public void Convert_Should_ProduceParsableNativeText_When_TargetTypeDeterminesProjection(
@@ -312,6 +318,32 @@ public sealed class ApolloMappingConverterTests
             .Select(field => field.Name));
         AssertRoundTrip(native);
         native.MatchInlineSnapshot(snapshot);
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(4)]
+    public void Convert_Should_KeepNativeTextBounded_When_StaticSpreadsAreNested(int depth)
+    {
+        // arrange
+        var source = "id name code";
+        for (var i = 0; i < depth; i++)
+        {
+            source = "...$.branch { " + source + " }";
+        }
+
+        source = "id ...$.fallback " + source;
+        var log = new CompositionLog();
+        var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
+
+        // act
+        var native = ApolloMappingConverter.Convert(document, new Dictionary<string, IValueSelectionNode>(),
+            source, null, log);
+
+        // assert
+        AssertRoundTrip(native);
+        Assert.InRange(native.Length, 1, 500 * (depth + 1));
+        Assert.True(log.IsEmpty);
     }
 
     private static void AssertRoundTrip(string native)

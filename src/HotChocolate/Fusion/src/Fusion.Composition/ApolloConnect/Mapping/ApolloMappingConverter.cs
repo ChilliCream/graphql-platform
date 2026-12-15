@@ -111,7 +111,7 @@ internal sealed class ApolloMappingConverter(
         var names = new List<string>();
         var contributions = new Dictionary<string, List<(int Index, IValueSelectionNode Value)>>(
             StringComparer.Ordinal);
-        var unknownSpreads = new List<(int Index, IValueSelectionNode Operand)>();
+        var unknownSpreads = new List<(int Index, int Ordinal)>();
         var spreadOperands = ImmutableArray.CreateBuilder<IFunctionArgumentNode>();
 
         for (var i = 0; i < selection.Items.Length; i++)
@@ -121,18 +121,18 @@ internal sealed class ApolloMappingConverter(
                 { Kind: ApolloPathSelectionKind.Spread or ApolloPathSelectionKind.ImplicitSpread } spread)
             {
                 // A spread consumes the operand's actual shape, not the output field's list shape.
-                var operand = AsArgument(ConvertPath(spread.Path, null, scope));
-                spreadOperands.Add(operand);
+                var ordinal = spreadOperands.Count;
+                spreadOperands.Add(AsArgument(ConvertPath(spread.Path, null, scope)));
                 if (GetSpreadSelection(spread.Path) is { } spreadSelection)
                 {
                     foreach (var key in GetStaticKeys(spreadSelection).Distinct(StringComparer.Ordinal))
                     {
-                        AddContribution(key, i, SpreadKey(operand, key));
+                        AddContribution(key, i, SpreadKey(ordinal, key));
                     }
                 }
                 else
                 {
-                    unknownSpreads.Add((i, operand));
+                    unknownSpreads.Add((i, ordinal));
                 }
 
                 continue;
@@ -156,9 +156,9 @@ internal sealed class ApolloMappingConverter(
             var values = contributions[name];
             if (unknownSpreads.Count > 0)
             {
-                foreach (var (index, operand) in unknownSpreads)
+                foreach (var (index, ordinal) in unknownSpreads)
                 {
-                    values.Add((index, SpreadKey(operand, name)));
+                    values.Add((index, SpreadKey(ordinal, name)));
                 }
 
                 values.Sort((left, right) => left.Index.CompareTo(right.Index));
@@ -171,7 +171,8 @@ internal sealed class ApolloMappingConverter(
             fields.Add(new ObjectFieldSelectionNode(new NameNode(name), value));
         }
 
-        // The guard checks operands against its receiver and returns that same receiver unless a spread is null.
+        // The guard evaluates its operands once against its receiver and returns that receiver unless a spread is null.
+        // Spread keys resolve zero-based ordinals against the cached operands of their enclosing guard projection.
         var body = new ObjectValueSelectionNode(fields.MoveToImmutable());
         return spreadOperands.Count == 0
             ? body
@@ -217,8 +218,9 @@ internal sealed class ApolloMappingConverter(
             Head: ApolloExpressionHeadNode { Expression: ApolloObjectNode obj }
         } ? obj.Selection : null);
 
-    private static FunctionCallNode SpreadKey(IValueSelectionNode operand, string name)
-        => Call(Seed(), "spread_key", [operand, new StringValueNode(name)]);
+    private static FunctionCallNode SpreadKey(int ordinal, string name)
+        => Call(Seed(), "spread_key", [new IntValueNode(FormattableString.Invariant($"{ordinal}")),
+            new StringValueNode(name)]);
 
     private IValueSelectionNode ConvertPath(
         ApolloPathNode path,
