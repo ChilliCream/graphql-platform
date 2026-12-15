@@ -606,7 +606,8 @@ public sealed class NestedDeferForwardingTests : FusionTestBase
                                 $"{ctx.Parent<string>()}/{ctx.ArgumentValue<string>("sku")}/{(listProjection
                                     ? string.Join(",", ctx.ArgumentValue<string[]>("currency"))
                                     : objectInput || projection is not null
-                                        ? ((StringValueNode)ctx.ArgumentLiteral<ObjectValueNode>("currency").Fields.Single(field => field.Name.Value == "code").Value).Value
+                                        ? ((StringValueNode)ctx.ArgumentLiteral<ObjectValueNode>("currency")
+                                            .Fields.Single(field => field.Name.Value == "code").Value).Value
                                         : direct ? ctx.ArgumentValue<string?>("currency") ?? "null" : "indirect")}"));
                         break;
                 }
