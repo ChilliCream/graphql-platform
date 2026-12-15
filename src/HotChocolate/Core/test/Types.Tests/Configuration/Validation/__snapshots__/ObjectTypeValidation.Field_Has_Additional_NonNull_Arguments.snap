@@ -1,4 +1,4 @@
-﻿{
+{
   "message": "The field `abc` must only declare additional arguments to an implemented field that are nullable.",
   "type": "Foo",
   "extensions": {
