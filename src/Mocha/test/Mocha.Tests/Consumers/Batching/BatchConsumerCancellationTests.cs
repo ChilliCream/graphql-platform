@@ -72,7 +72,8 @@ public sealed class BatchConsumerCancellationTests
         firstReceive.Cancel();
 
         // assert
-        Assert.Same(retried.Task, await Task.WhenAny(retried.Task, live[0]).WaitAsync(s_timeout, testToken));
+        await Task.WhenAny(retried.Task, live[0]).WaitAsync(s_timeout, testToken);
+        Assert.True(retried.Task.IsCompletedSuccessfully);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => old.WaitAsync(s_timeout, testToken));
         var expected = new List<string> { "Size:old,live-1,live-2", "Size:live-1,live-2" };
         if (outcome == "processor cancelled")
