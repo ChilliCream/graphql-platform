@@ -8,11 +8,17 @@ namespace HotChocolate.Fusion.Planning;
 /// Every push and pop keeps the cost in sync with the stack,
 /// so branch scoring stays O(1) per transition.
 /// </summary>
-internal readonly struct Backlog(ImmutableStack<WorkItem> items, BacklogCost cost)
+internal readonly struct Backlog(
+    ImmutableStack<WorkItem> items,
+    BacklogCost cost,
+    LookupOperationBoundCache? lookupBounds)
 {
     private readonly ImmutableStack<WorkItem> _items = items;
 
-    public static Backlog Empty { get; } = new([], BacklogCost.Empty);
+    public static Backlog Empty { get; } = new([], BacklogCost.Empty, null);
+
+    public static Backlog Create(LookupOperationBoundCache lookupBounds)
+        => new([], BacklogCost.Empty, lookupBounds);
 
     /// <summary>
     /// The cost tracking state for all items in this backlog.
@@ -34,8 +40,8 @@ internal readonly struct Backlog(ImmutableStack<WorkItem> items, BacklogCost cos
     /// </summary>
     public Backlog Push(WorkItem workItem)
     {
-        var cost = PlannerCostEstimator.AddWorkItemCost(Cost, workItem);
-        return new Backlog(_items.Push(workItem), cost);
+        var cost = PlannerCostEstimator.AddWorkItemCost(Cost, workItem, lookupBounds);
+        return new Backlog(_items.Push(workItem), cost, lookupBounds);
     }
 
     /// <summary>
@@ -44,8 +50,24 @@ internal readonly struct Backlog(ImmutableStack<WorkItem> items, BacklogCost cos
     public Backlog Pop(out WorkItem workItem)
     {
         var items = _items.Pop(out workItem);
-        var cost = PlannerCostEstimator.RemoveWorkItemCost(Cost, workItem);
-        return new Backlog(items, cost);
+        var cost = PlannerCostEstimator.RemoveWorkItemCost(Cost, workItem, lookupBounds);
+        return new Backlog(items, cost, lookupBounds);
+    }
+
+    public Backlog UpdateKeyProviderDepths(ImmutableDictionary<int, int> depths)
+    {
+        var updated = new Backlog([], BacklogCost.Empty, lookupBounds);
+        foreach (var item in _items.Reverse())
+        {
+            updated = updated.Push(
+                item.KeyProviderStepId is { } providerId
+                    && depths.TryGetValue(providerId, out var depth)
+                    && depth != item.ParentDepth
+                        ? item with { ParentDepth = depth }
+                        : item);
+        }
+
+        return updated;
     }
 
     public Backlog BindSourceSchemaNodeCandidate(int candidateGroupId, string schemaName)
@@ -68,7 +90,7 @@ internal readonly struct Backlog(ImmutableStack<WorkItem> items, BacklogCost cos
             items = items.Push(workItem);
         }
 
-        return new Backlog(items, Cost);
+        return new Backlog(items, Cost, lookupBounds);
     }
 
     /// <summary>
@@ -81,7 +103,9 @@ internal readonly struct Backlog(ImmutableStack<WorkItem> items, BacklogCost cos
         int parentDepth,
         ImmutableHashSet<int>? dependents = null,
         bool allowSourceSchemaReentry = false,
-        SourceSchemaNodePlanningPolicy? sourceSchemaNodePolicy = null)
+        SourceSchemaNodePlanningPolicy? sourceSchemaNodePolicy = null,
+        OperationWorkItem? sibling = null,
+        int? keyProviderStepId = null)
     {
         if (unresolvable.IsEmpty)
         {
@@ -93,6 +117,11 @@ internal readonly struct Backlog(ImmutableStack<WorkItem> items, BacklogCost cos
         foreach (var entry in unresolvable.Reverse())
         {
             var selectionSet = entry.SelectionSet;
+            var siblingOrigin = sibling is not null
+                && selectionSet.Id == sibling.SelectionSet.Id
+                && selectionSet.Path.Equals(sibling.SelectionSet.Path)
+                    ? sibling
+                    : null;
             var workItem = new OperationWorkItem(
                 selectionSet.Path.IsRoot
                     ? OperationWorkItemKind.Root
@@ -100,7 +129,8 @@ internal readonly struct Backlog(ImmutableStack<WorkItem> items, BacklogCost cos
                 selectionSet,
                 FromSchema: fromSchema)
             {
-                ParentDepth = parentDepth,
+                ParentDepth = siblingOrigin?.ParentDepth ?? parentDepth,
+                KeyProviderStepId = siblingOrigin is null ? keyProviderStepId : siblingOrigin.KeyProviderStepId,
                 Conditions = entry.Conditions,
                 Dependents = dependents ?? [],
                 AllowSourceSchemaReentry = allowSourceSchemaReentry,
@@ -121,12 +151,14 @@ internal readonly struct Backlog(ImmutableStack<WorkItem> items, BacklogCost cos
     /// <param name="dependents">The steps that need the data of the fields.</param>
     /// <param name="parentDepth">The depth of the step that produced the fields.</param>
     /// <param name="sourceSchemaNodePolicy">The source schema node planning policy, or null.</param>
+    /// <param name="keyProviderStepId">The projected key provider step, if known.</param>
     public Backlog PushRequirements(
         ImmutableStack<ConditionedFieldSelection> fieldsWithRequirements,
         RequirementConsumer consumer,
         ImmutableHashSet<int> dependents,
         int parentDepth,
-        SourceSchemaNodePlanningPolicy? sourceSchemaNodePolicy = null)
+        SourceSchemaNodePlanningPolicy? sourceSchemaNodePolicy = null,
+        int? keyProviderStepId = null)
     {
         if (fieldsWithRequirements.IsEmpty)
         {
@@ -140,6 +172,7 @@ internal readonly struct Backlog(ImmutableStack<WorkItem> items, BacklogCost cos
             var workItem = new FieldRequirementWorkItem(entry.FieldSelection, consumer)
             {
                 Dependents = dependents,
+                KeyProviderStepId = keyProviderStepId,
                 ParentDepth = parentDepth,
                 Conditions = entry.Conditions,
                 SourceSchemaNodePolicy = sourceSchemaNodePolicy

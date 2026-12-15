@@ -1,4 +1,3 @@
-// ReSharper disable once CheckNamespace
 namespace HotChocolate.Types.Descriptors;
 
 public class ClrTypeReferenceTests

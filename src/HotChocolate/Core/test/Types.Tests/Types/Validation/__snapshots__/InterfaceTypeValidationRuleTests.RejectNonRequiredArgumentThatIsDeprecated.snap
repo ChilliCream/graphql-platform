@@ -1,4 +1,4 @@
-﻿{
+{
   "message": "Required argument Bar.field(arg:) cannot be deprecated.",
   "type": "Bar",
   "extensions": {

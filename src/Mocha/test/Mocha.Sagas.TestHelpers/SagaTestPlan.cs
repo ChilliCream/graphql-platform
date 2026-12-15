@@ -73,7 +73,7 @@ public sealed class SagaTestPlan<T> where T : SagaStateBase
     /// </summary>
     public SagaTestPlan<T> ExpectState(string expected)
     {
-        return AddStep(async tester =>
+        return AddStep(async _ =>
         {
             Assert.NotNull(_lastState);
             Assert.Equal(expected, _lastState.State);

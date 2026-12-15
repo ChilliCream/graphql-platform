@@ -208,7 +208,7 @@ public class FilterConventionTests
             });
 
         var convention = new FilterConvention(
-            descriptor =>
+            _ =>
             {
             });
 

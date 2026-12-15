@@ -1072,10 +1072,6 @@ internal class SchemaComposition(
         return sourceSchemas;
     }
 
-    [SuppressMessage(
-        "Trimming",
-        "IL2075:\'this\' argument does not satisfy \'DynamicallyAccessedMembersAttribute\' "
-        + "in call to target method. The return value of the source method does not have matching annotations.")]
     [SuppressMessage("ReSharper", "UnusedVariable")]
     internal static List<IResourceWithEndpoints> GetReferencedResources(
         IResourceWithEndpoints compositionResource,
