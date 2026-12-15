@@ -16,6 +16,7 @@ using SelectionSet = HotChocolate.Fusion.Execution.Nodes.SelectionSet;
 namespace HotChocolate.Fusion.Execution.Benchmarks;
 
 /// <summary>
+/// <para>
 /// Measures the per-property child selection set resolution of the merge completion
 /// loops. Today ValueCompletion resolves the child <see cref="ResultSelectionSet"/>
 /// by response name for every property that misses the scalar fast path:
@@ -28,7 +29,8 @@ namespace HotChocolate.Fusion.Execution.Benchmarks;
 /// fragment bodies. For a batch of N rows with k such properties the identical
 /// (response name to child) answers are recomputed N times k times per merge, and
 /// leaf selections always resolve to null yet pay the full lookup.
-///
+/// </para>
+/// <para>
 /// The optimized variant is the reconciled two-stage design. Stage 1 is a leaf
 /// gate on the cached <c>Selection.IsLeaf</c> flag (Selection.cs line 85): leaf
 /// named types never have a child set, so the lookup is skipped. Stage 2 is a
@@ -42,7 +44,8 @@ namespace HotChocolate.Fusion.Execution.Benchmarks;
 /// excludes the @interfaceObject divergence case). In the product the memo would
 /// live on the plan-lifetime ResultSelectionSet itself; the benchmark keeps it in
 /// a local wrapper because product code stays unchanged.
-///
+/// </para>
+/// <para>
 /// Shapes: Small (5 direct fields, linear scan) and Large (9 direct fields,
 /// dictionary) exercise the type-unaware BuildResult sites; Fragment (3 direct
 /// fields plus 2 type-conditioned inline fragments) exercises the type-aware
@@ -52,6 +55,7 @@ namespace HotChocolate.Fusion.Execution.Benchmarks;
 /// missing the scalar fast path, matching null-heavy or error-carrying rows; fast
 /// path properties never reach this lookup in either variant. The cold variant
 /// rebuilds the memo per invocation to expose the first-use build cost.
+/// </para>
 /// </summary>
 [MemoryDiagnoser]
 [Config(typeof(BenchmarkConfig))]

@@ -10,7 +10,7 @@ public class SortVisitorTestBase
         params TResult?[] results)
         where TResult : class
     {
-        return ctx => results.AsQueryable()!;
+        return _ => results.AsQueryable()!;
     }
 
     protected T[] CreateEntity<T>(params T[] entities) => entities;

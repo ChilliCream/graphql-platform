@@ -173,6 +173,6 @@ public class QueryableFilteringExtensionsTests
         }
 
         private static ApplyFiltering CreateApplicatorAsync<TEntityType>() =>
-            (context, input) => new object();
+            (_, _) => new object();
     }
 }

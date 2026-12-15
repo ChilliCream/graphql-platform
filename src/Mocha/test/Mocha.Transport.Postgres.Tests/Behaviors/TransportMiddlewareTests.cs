@@ -33,7 +33,7 @@ public class TransportMiddlewareTests
 
                 t.UseReceive(
                     new ReceiveMiddlewareConfiguration(
-                        (ctx, next) =>
+                        (_, next) =>
                             async context =>
                             {
                                 tracker.Add("transport-receive-mw");
@@ -78,7 +78,7 @@ public class TransportMiddlewareTests
 
                 t.UseReceive(
                     new ReceiveMiddlewareConfiguration(
-                        (ctx, next) =>
+                        (_, next) =>
                             async context =>
                             {
                                 tracker.Add("transport-append-receive");
@@ -124,7 +124,7 @@ public class TransportMiddlewareTests
 
                 t.UseReceive(
                     new ReceiveMiddlewareConfiguration(
-                        (ctx, next) =>
+                        (_, next) =>
                             async context =>
                             {
                                 tracker.Add("transport-prepend-receive");
@@ -170,7 +170,7 @@ public class TransportMiddlewareTests
 
                 t.UseDispatch(
                     new DispatchMiddlewareConfiguration(
-                        (ctx, next) =>
+                        (_, next) =>
                             async context =>
                             {
                                 tracker.Add("transport-dispatch-mw");
@@ -209,7 +209,7 @@ public class TransportMiddlewareTests
 
                 t.UseDispatch(
                     new DispatchMiddlewareConfiguration(
-                        (ctx, next) =>
+                        (_, next) =>
                             async context =>
                             {
                                 tracker.Add("transport-append-dispatch");
@@ -249,7 +249,7 @@ public class TransportMiddlewareTests
 
                 t.UseDispatch(
                     new DispatchMiddlewareConfiguration(
-                        (ctx, next) =>
+                        (_, next) =>
                             async context =>
                             {
                                 tracker.Add("transport-prepend-dispatch");

@@ -1,6 +1,5 @@
 using HotChocolate.Types.Pagination;
 
-// ReSharper disable once CheckNamespace
 namespace GreenDonut.Data;
 
 /// <summary>

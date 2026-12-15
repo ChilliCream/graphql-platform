@@ -1,4 +1,4 @@
-﻿{
+{
   "Schema": "schema.graphql",
   "Documents": [
     "**/*.graphql",
