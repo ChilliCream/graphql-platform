@@ -44,11 +44,6 @@ internal static class ApolloTemplateConverter
     {
         var parts = ApolloTemplateParser.Parse(text, version);
         var result = new StringBuilder();
-        if (route && !parts.Any(p => p is ApolloTemplateExpression))
-        {
-            result.Append("{$(\"\")->fusion__apollo_template()}");
-        }
-
         foreach (var part in parts)
         {
             if (part is ApolloTemplateLiteral literal)
@@ -69,6 +64,11 @@ internal static class ApolloTemplateConverter
                     expression.Mapping, bindings, expression.Text, log));
                 result.Append('}');
             }
+        }
+
+        if (route && !parts.Any(p => p is ApolloTemplateExpression))
+        {
+            result.Append("{$(\"\")->fusion__apollo_template()}");
         }
 
         return result.ToString();

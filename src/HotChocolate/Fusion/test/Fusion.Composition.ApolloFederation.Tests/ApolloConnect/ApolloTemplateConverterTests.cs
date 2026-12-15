@@ -14,8 +14,8 @@ public sealed class ApolloTemplateConverterTests
     [InlineData("x{$(\"}\")}y", """x{$("}")->fusion__apollo_template()}y""")]
     [InlineData("{$args.id}{$args.id}",
         """{$(true)->fusion__apollo_variable("$args")->fusion__apollo_prop("id")->fusion__apollo_template()}{$(true)->fusion__apollo_variable("$args")->fusion__apollo_prop("id")->fusion__apollo_template()}""")]
-    [InlineData("/static#fragment", """{$("")->fusion__apollo_template()}/static#fragment""")]
-    [InlineData("/a b\t%20?x=1#part", """{$("")->fusion__apollo_template()}/a b	%20?x=1#part""")]
+    [InlineData("/static#fragment", """/static#fragment{$("")->fusion__apollo_template()}""")]
+    [InlineData("/a b\t%20?x=1#part", """/a b	%20?x=1#part{$("")->fusion__apollo_template()}""")]
     public void ConvertTemplate_Should_ProduceParsableNativeTemplate(string source, string expected)
     {
         // act
@@ -25,6 +25,52 @@ public sealed class ApolloTemplateConverterTests
         // assert
         MappingTemplateParser.Parse(result);
         result.MatchInlineSnapshot(expected);
+    }
+
+    [Theory]
+    [InlineData("/static#fragment", """/static#fragment{$("")->fusion__apollo_template()}""")]
+    [InlineData("/a b\t%20?x=1#part", """/a b	%20?x=1#part{$("")->fusion__apollo_template()}""")]
+    [InlineData("https://example.test/path", """https://example.test/path{$("")->fusion__apollo_template()}""")]
+    [InlineData("http://example.test/#", """http://example.test/#{$("")->fusion__apollo_template()}""")]
+    [InlineData("/path?", """/path?{$("")->fusion__apollo_template()}""")]
+    [InlineData("/path\\", """/path\{$("")->fusion__apollo_template()}""")]
+    [InlineData("/path}", """/path}{$("")->fusion__apollo_template()}""")]
+    [InlineData("/path ", """/path {$("")->fusion__apollo_template()}""")]
+    public void ConvertRoute_Should_KeepStaticLiteralBeforeMarker(string source, string expected)
+    {
+        // act
+        var result = ApolloTemplateConverter.ConvertRoute(
+            source, ConnectVersion.V04, new Dictionary<string, IValueSelectionNode>(), new CompositionLog());
+        var parsed = MappingTemplateParser.Parse(result);
+
+        // assert
+        Assert.Equal(expected, result);
+        Assert.Collection(
+            parsed.Parts,
+            part => Assert.Equal(source, Assert.IsType<TemplateTextNode>(part).Value),
+            part => Assert.IsType<TemplateExpressionNode>(part));
+    }
+
+    [Fact]
+    public void ConvertRoute_Should_RejectUnclosedExpression_When_StaticTextEndsWithOpeningBrace()
+    {
+        // act and assert
+        Assert.Throws<ApolloMappingSyntaxException>(() => ApolloTemplateConverter.ConvertRoute(
+            "/path{", ConnectVersion.V04, new Dictionary<string, IValueSelectionNode>(), new CompositionLog()));
+    }
+
+    [Fact]
+    public void ConvertBaseUrl_Should_KeepAbsoluteStaticPrefix()
+    {
+        // act
+        var result = ApolloTemplateConverter.ConvertBaseUrl(
+            "https://example.test", ConnectVersion.V04, new Dictionary<string, IValueSelectionNode>(),
+            new CompositionLog(), "api", "products");
+
+        // assert
+        Assert.Equal("https://example.test", result);
+        var part = Assert.Single(MappingTemplateParser.Parse(result).Parts);
+        Assert.Equal(result, Assert.IsType<TemplateTextNode>(part).Value);
     }
 
     [Theory]
