@@ -656,7 +656,14 @@ public sealed class SettingsComposerBatchTests
         // assert
         Assert.True(success);
         Assert.Equal("crm", result.Settings.Name);
-        Assert.Equal("{\n  \"sourceSchemas\": {\n    \"crm\": {}\n  }\n}", composed);
+        composed.MatchInlineSnapshot(
+            """
+            {
+              "sourceSchemas": {
+                "crm": {}
+              }
+            }
+            """);
         Assert.True(log.IsEmpty);
     }
 
