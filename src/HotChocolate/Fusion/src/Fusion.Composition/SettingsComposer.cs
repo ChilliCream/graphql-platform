@@ -151,17 +151,17 @@ internal sealed partial class SettingsComposer
 
             if (entry.Name is NamePropertyName or TransportsPropertyName or ConfigPropertyName)
             {
-                throw SettingsThrowHelper.ReservedBatchEntryName(entry.Name);
+                throw ThrowHelper.ReservedBatchEntryName(entry.Name);
             }
 
             if (entry.Value.ValueKind is not JsonValueKind.Object)
             {
-                throw SettingsThrowHelper.BatchEntryMustBeObject(entry.Name);
+                throw ThrowHelper.BatchEntryMustBeObject(entry.Name);
             }
 
             if (!definedNames.Add(entry.Name))
             {
-                throw SettingsThrowHelper.DuplicateSettingsEntry(entry.Name);
+                throw ThrowHelper.DuplicateSettingsEntry(entry.Name);
             }
 
             WriteSourceSchema(
@@ -200,7 +200,7 @@ internal sealed partial class SettingsComposer
 
         if (!definedNames.Add(schemaName))
         {
-            throw SettingsThrowHelper.DuplicateSettingsEntry(schemaName);
+            throw ThrowHelper.DuplicateSettingsEntry(schemaName);
         }
 
         // next we collect the variables
