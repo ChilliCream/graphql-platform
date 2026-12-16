@@ -35,6 +35,16 @@ public sealed class MappingTemplateParserTests
         ]);
     }
 
+    [Theory]
+    [InlineData("{[id]}")]
+    [InlineData("{$args.x | [id]}")]
+    [InlineData("{$args.x ?? [id]}")]
+    public void ParseTemplate_Should_RejectRootList_When_ExpressionContainsOne(string source)
+    {
+        // act and assert
+        Assert.Throws<FieldSelectionMapSyntaxException>(() => MappingTemplateParser.Parse(source));
+    }
+
     [Fact]
     public void ParseTemplate_Should_KeepOrderedPartsAndTextVerbatim_When_TemplateContainsExpressions()
     {
