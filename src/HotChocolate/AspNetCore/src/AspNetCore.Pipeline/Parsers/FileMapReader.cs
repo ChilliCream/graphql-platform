@@ -10,20 +10,21 @@ namespace HotChocolate.AspNetCore.Parsers;
 /// </summary>
 internal static class FileMapReader
 {
+    private const int MaxPaths = 1024;
+
     /// <summary>
     /// Reads <paramref name="json"/> as an object that maps each file key to an array of variable paths.
     /// </summary>
     /// <param name="json">The JSON text of the <c>map</c> field.</param>
     /// <param name="maxFileKeys">The maximum number of file keys, repeated keys included.</param>
-    /// <param name="maxPaths">The maximum number of paths across all file keys.</param>
     /// <returns>
     /// The paths by file key, or <c>null</c> when <paramref name="json"/> is the JSON literal <c>null</c>.
     /// </returns>
     /// <exception cref="GraphQLRequestException">
     /// <paramref name="json"/> is not an object of path arrays, or it has more than
-    /// <paramref name="maxFileKeys"/> file keys or more than <paramref name="maxPaths"/> paths.
+    /// <paramref name="maxFileKeys"/> file keys or more than 1,024 paths across all file keys.
     /// </exception>
-    public static Dictionary<string, string[]>? Read(string json, int maxFileKeys, int maxPaths)
+    public static Dictionary<string, string[]>? Read(string json, int maxFileKeys)
     {
         var buffer = ArrayPool<byte>.Shared.Rent(Encoding.UTF8.GetByteCount(json));
 
@@ -31,7 +32,7 @@ internal static class FileMapReader
         {
             var length = Encoding.UTF8.GetBytes(json, buffer);
             var reader = new Utf8JsonReader(buffer.AsSpan(0, length));
-            return ReadMap(ref reader, maxFileKeys, maxPaths);
+            return ReadMap(ref reader, maxFileKeys);
         }
         catch (Exception exception) when (exception is JsonException or InvalidOperationException)
         {
@@ -51,10 +52,7 @@ internal static class FileMapReader
         }
     }
 
-    private static Dictionary<string, string[]>? ReadMap(
-        ref Utf8JsonReader reader,
-        int maxFileKeys,
-        int maxPaths)
+    private static Dictionary<string, string[]>? ReadMap(ref Utf8JsonReader reader, int maxFileKeys)
     {
         reader.Read();
 
@@ -86,7 +84,7 @@ internal static class FileMapReader
 
             map[fileKey] = reader.TokenType switch
             {
-                JsonTokenType.StartArray => ReadPaths(ref reader, ref pathCount, maxPaths),
+                JsonTokenType.StartArray => ReadPaths(ref reader, ref pathCount),
                 JsonTokenType.Null => null!,
                 _ => throw ThrowHelper.HttpMultipartMiddleware_InvalidMapJson()
             };
@@ -96,16 +94,16 @@ internal static class FileMapReader
         return map;
     }
 
-    private static string[] ReadPaths(ref Utf8JsonReader reader, ref int pathCount, int maxPaths)
+    private static string[] ReadPaths(ref Utf8JsonReader reader, ref int pathCount)
     {
         var paths = new List<string>();
 
         while (reader.Read() && reader.TokenType is not JsonTokenType.EndArray)
         {
-            if (++pathCount > maxPaths)
+            if (++pathCount > MaxPaths)
             {
                 throw ThrowHelper.HttpMultipartMiddleware_Invalid_Form(
-                    ThrowHelper.MultipartFormReader_ValueCountLimitExceeded(maxPaths));
+                    ThrowHelper.FileMapReader_PathLimitExceeded(MaxPaths));
             }
 
             paths.Add(
