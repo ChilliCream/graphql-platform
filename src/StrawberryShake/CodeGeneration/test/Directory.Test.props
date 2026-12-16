@@ -23,7 +23,7 @@
 
   <ItemGroup>
     <!-- Some integration-test snapshots are *.Client.cs files written alongside the test sources;
-         a failed assertion drops them under __snapshots__/__mismatch__/ where the default compile
+         a failed assertion drops them under __mismatch__/ where the default compile
          glob would otherwise pick them up and break the next build with duplicate-type errors. -->
     <Compile Remove="**\__mismatch__\**" />
   </ItemGroup>

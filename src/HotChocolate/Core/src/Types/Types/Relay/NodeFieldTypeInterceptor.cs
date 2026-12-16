@@ -13,7 +13,7 @@ using static HotChocolate.Types.Relay.NodeFieldResolvers;
 namespace HotChocolate.Types.Relay;
 
 /// <summary>
-/// This type interceptor adds the fields `node` and the `nodes` to the query type.
+/// This type interceptor adds the fields <c>node</c> and the <c>nodes</c> to the query type.
 /// </summary>
 internal sealed class NodeFieldTypeInterceptor : TypeInterceptor
 {
