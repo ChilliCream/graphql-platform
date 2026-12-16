@@ -247,6 +247,38 @@ public sealed class MappingPlaceValidatorTests
             Assert.Single(log).Message);
     }
 
+    [Theory]
+    [InlineData("id->first()", 1)]
+    [InlineData("id->first()->last()", 2)]
+    [InlineData("id->filter(x => x->eq(x))", 3)]
+    [InlineData("id ?? fallback", 1)]
+    [InlineData("$(42)", 1)]
+    [InlineData("{ value: id->first() }", 1)]
+    [InlineData("{ value: id->first()->last() }", 2)]
+    [InlineData("{ value: id->filter(x => x->eq(x)) }", 3)]
+    [InlineData("{ value: id ?? fallback }", 1)]
+    [InlineData("{ value: $(42) }", 1)]
+    public void Compose_Should_ReportPlaceDiagnostics_When_LookupUsesExtendedIs(string mapping, int diagnostics)
+    {
+        // arrange
+        var schema = new SourceSchemaText("A", $$"""
+            type Query {
+                product(id: ID! @is(field: "{{mapping}}")): Product @lookup
+            }
+
+            type Product {
+                id: ID!
+            }
+            """);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([schema]);
+
+        // assert
+        Assert.True(result.IsFailure);
+        Assert.Equal(Enumerable.Repeat("MAPPING_CONSTRUCT_NOT_ALLOWED", diagnostics), log.Select(e => e.Code));
+    }
+
     private static MappingPlaceValidator CreateValidator(MappingPlace place, string site, out CompositionLog log)
     {
         log = new CompositionLog();
