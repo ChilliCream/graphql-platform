@@ -44,7 +44,7 @@ internal static class NodeFieldResolvers
     }
 
     /// <summary>
-    /// This is the resolver of the `nodes` field.
+    /// This is the resolver of the <c>nodes</c> field.
     /// </summary>
     public static async ValueTask ResolveManyNodeAsync(
         IMiddlewareContext context,

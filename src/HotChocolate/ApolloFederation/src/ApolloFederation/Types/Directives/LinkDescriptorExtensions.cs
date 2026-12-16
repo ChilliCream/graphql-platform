@@ -9,7 +9,7 @@ public static class LinkDescriptorExtensions
     /// <para>
     /// Applies @link directive definitions to link the document to external schemas.
     /// External schemas are identified by their url, which optionally ends with a name and version with
-    /// the following format: `{NAME}/v{MAJOR}.{MINOR}`
+    /// the following format: <c>{NAME}/v{MAJOR}.{MINOR}</c>
     /// </para>
     /// <para>
     /// By default, external types should be namespaced (prefixed with namespace__, e.g. key directive
@@ -66,7 +66,7 @@ public static class LinkDescriptorExtensions
     /// <para>
     /// Applies @link directive definitions to link the document to external schemas.
     /// External schemas are identified by their url, which optionally ends with a name and version with
-    /// the following format: `{NAME}/v{MAJOR}.{MINOR}`
+    /// the following format: <c>{NAME}/v{MAJOR}.{MINOR}</c>
     /// </para>
     /// <para>
     /// By default, external types should be namespaced (prefixed with namespace__, e.g. key directive

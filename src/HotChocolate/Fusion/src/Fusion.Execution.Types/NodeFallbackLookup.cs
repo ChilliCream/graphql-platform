@@ -7,8 +7,8 @@ using HotChocolate.Types;
 namespace HotChocolate.Fusion.Types;
 
 /// <summary>
-/// Provides lookup functionality on where a `Node` can be resolved from when using the `Query.node` field.
-/// This lookup is only uses for fallback resolution. The `Node` could actually be resolvable from more than
+/// Provides lookup functionality on where a <c>Node</c> can be resolved from when using the <c>Query.node</c> field.
+/// This lookup is only used for fallback resolution. The <c>Node</c> could actually be resolvable from more than
 /// one schema.
 /// </summary>
 internal sealed class NodeFallbackLookup : INeedsCompletion
