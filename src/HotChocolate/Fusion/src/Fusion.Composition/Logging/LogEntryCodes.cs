@@ -22,6 +22,8 @@ public static class LogEntryCodes
     public const string ConnectInvalidHttpMethod = "CONNECT_INVALID_HTTP_METHOD";
     public const string ConnectUnknownArgument = "CONNECT_UNKNOWN_ARGUMENT";
     public const string ConnectVersionNotSupported = "CONNECT_VERSION_NOT_SUPPORTED";
+    public const string ConnectorBatchArgumentsInvalid = "CONNECTOR_BATCH_ARGUMENTS_INVALID";
+    public const string ConnectorBatchKeyMissing = "CONNECTOR_BATCH_KEY_MISSING";
     public const string ConnectorDirectiveRedefined = "CONNECTOR_DIRECTIVE_REDEFINED";
     public const string ConnectorTypeNameReserved = "CONNECTOR_TYPE_NAME_RESERVED";
     public const string ConnectorParentKeyMissing = "CONNECTOR_PARENT_KEY_MISSING";
