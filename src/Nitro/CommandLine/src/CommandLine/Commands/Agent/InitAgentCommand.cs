@@ -466,7 +466,7 @@ internal sealed class InitAgentCommand : Command
 
     /// <summary>
     /// Prints the "Upgraded..." line for a human-readable console, or sets
-    /// the JSON result otherwise, for a plain `init` against an existing
+    /// the JSON result otherwise, for a plain <c>init</c> against an existing
     /// database at an upgradable schema version. Distinct from
     /// <see cref="WriteResult"/>: nothing was freshly initialized, and the
     /// prefix was read back unchanged, not set.
