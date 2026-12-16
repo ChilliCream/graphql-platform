@@ -431,35 +431,48 @@ internal static class ConnectorSchemaSplitter
             return LogEntryHelper.BatchArgumentNotList(field, type, schema);
         }
 
-        if (field.Type.NullableType() is not ListType)
+        if (field.Type.NullableType() is not ListType resultType)
         {
             return LogEntryHelper.BatchResultNotList(field, type, schema);
         }
 
-        if (!field.Directives[Batch].First().Arguments.TryGetValue(ArgumentNames.MaxSize, out var value)
-            || value is NullValueNode)
+        if (field.Directives[Batch].First().Arguments.TryGetValue(ArgumentNames.MaxSize, out var value)
+            && value is not NullValueNode)
         {
-            return null;
+            if (value is not IntValueNode number)
+            {
+                return LogEntryHelper.BatchMaxSizeInvalid(field, type, schema, isNonPositive: false);
+            }
+
+            var literal = number.AsSpan();
+
+            if (!Utf8Parser.TryParse(literal, out int size, out var consumed) || consumed != literal.Length)
+            {
+                return LogEntryHelper.BatchMaxSizeInvalid(field, type, schema, isNonPositive: false);
+            }
+
+            if (size <= 0)
+            {
+                return LogEntryHelper.BatchMaxSizeInvalid(field, type, schema, isNonPositive: true);
+            }
+
+            maxSize = size;
         }
 
-        if (value is not IntValueNode number)
+        if (field.Arguments.Count != 1)
         {
-            return LogEntryHelper.BatchMaxSizeInvalid(field, type, schema, isNonPositive: false);
+            return LogEntryHelper.ConnectorBatchArgumentsInvalid(field, type, schema);
         }
 
-        var literal = number.AsSpan();
+        var argument = field.Arguments.AsEnumerable().Single();
 
-        if (!Utf8Parser.TryParse(literal, out int size, out var consumed) || consumed != literal.Length)
+        if (!argument.Directives.ContainsName(Is)
+            && (resultType.ElementType.AsTypeDefinition() is not IComplexTypeDefinition elementType
+                || !elementType.Fields.ContainsName(argument.Name)))
         {
-            return LogEntryHelper.BatchMaxSizeInvalid(field, type, schema, isNonPositive: false);
+            return LogEntryHelper.ConnectorBatchKeyMissing(argument, field, type, schema);
         }
 
-        if (size <= 0)
-        {
-            return LogEntryHelper.BatchMaxSizeInvalid(field, type, schema, isNonPositive: true);
-        }
-
-        maxSize = size;
         return null;
     }
 
