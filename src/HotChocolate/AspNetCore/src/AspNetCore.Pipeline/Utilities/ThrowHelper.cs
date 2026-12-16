@@ -175,6 +175,9 @@ internal static class ThrowHelper
     public static InvalidDataException MultipartFormReader_ValueCountLimitExceeded(int limit) =>
         new(string.Format(ThrowHelper_MultipartFormReader_ValueCountLimitExceeded, limit));
 
+    public static InvalidDataException FileMapReader_PathLimitExceeded(int limit) =>
+        new(string.Format(ThrowHelper_FileMapReader_PathLimitExceeded, limit));
+
     public static NotSupportedException Formatter_ResultKindNotSupported()
         => new(ThrowHelper_Formatter_ResultKindNotSupported);
 
