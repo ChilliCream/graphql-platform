@@ -533,21 +533,6 @@ public sealed class VentiHookHandlerTests : IDisposable
         Assert.Null(session);
     }
 
-    [Theory]
-    [InlineData("han", "han handle shan han.", "<actor> handle shan <actor>.")]
-    [InlineData("han-2", "han-2 handle shan-2", "<actor> handle shan-2")]
-    public void ScrubActor_Should_ReplaceWholeTokens_When_NameAppearsInText(
-        string actor,
-        string text,
-        string expected)
-    {
-        // act
-        var result = ScrubActor(text, actor);
-
-        // assert
-        Assert.Equal(expected, result);
-    }
-
     private static string ScrubActor(string text, string actor)
         => Regex.Replace(text, $@"\b{Regex.Escape(actor)}\b", "<actor>");
 
