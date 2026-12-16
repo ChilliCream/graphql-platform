@@ -81,6 +81,46 @@ public sealed class PublishingConcurrencyTests(RabbitMQFixture fixture)
         Assert.Equal(2, await vhost.Broker.GetConnectionCountAsync());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SendAsync_Should_WaitForChannel_When_CancelledSendStillOccupiesIt(bool warmup)
+    {
+        // arrange
+        await using var vhost = await fixture.CreateVhostAsync();
+        vhost.ConnectionSettings.RequestedChannelMax = 1;
+        await using var bus = await new ServiceCollection()
+            .AddSingleton(vhost.ConnectionFactory)
+            .AddMessageBus()
+            .AddRabbitMQ(t =>
+            {
+                t.DeclareQueue("payments");
+                t.DispatchEndpoint("payment-send").ToQueue("payments").Send<ProcessPayment>();
+            })
+            .BuildTestBusAsync();
+        if (warmup)
+        {
+            await SendAsync(bus, new ProcessPayment { OrderId = "warmup", Amount = 1 });
+        }
+
+        // act
+        await using (await vhost.Faults.FreezeConnectionsAsync())
+        {
+            foreach (var orderId in new[] { "first", "second" })
+            {
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => SendAsync(
+                    bus,
+                    new ProcessPayment { OrderId = orderId, Amount = 1 },
+                    TimeSpan.FromMilliseconds(300)));
+            }
+        }
+
+        await SendAsync(bus, new ProcessPayment { OrderId = "resumed", Amount = 1 });
+
+        // assert
+        Assert.InRange((await vhost.Broker.GetQueueAsync("payments"))?.Messages ?? 0, warmup ? 2 : 1, warmup ? 3 : 1);
+    }
+
     [Fact]
     public async Task PublishAsync_Should_DeliverEveryMessage_When_FirstPublishesRunConcurrently()
     {
