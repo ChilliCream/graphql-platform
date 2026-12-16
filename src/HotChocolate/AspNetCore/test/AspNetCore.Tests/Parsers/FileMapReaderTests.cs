@@ -121,8 +121,8 @@ public class FileMapReaderTests
     public void Read_Should_Throw_When_FileKeyExceedsMaxLengthAsEscapedJson()
     {
         // arrange
-        // 43 escaped control characters are 43 characters but 258 bytes as JSON text.
-        var fileKey = string.Concat(Enumerable.Repeat("\\u007F", 43));
+        // 43 DEL characters are 43 bytes in the map but 258 bytes once escaped as JSON text.
+        var fileKey = new string('\u007f', 43);
         var json = $$"""{ "{{fileKey}}": ["variables.a"] }""";
         void Read() => FileMapReader.Read(json, maxFileKeys: 1024);
 
