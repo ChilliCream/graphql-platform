@@ -603,6 +603,90 @@ public sealed class ConnectorBatchLookupTests
             entry.Message);
     }
 
+    [Theory]
+    [InlineData("@batch")]
+    [InlineData("@batch(maxSize: null)")]
+    [InlineData("@batch(maxSize: 50)")]
+    public void BatchLookup_Should_Fail_When_ListArgumentHasNoKeyMapping(string directive)
+    {
+        // arrange
+        var sourceSchemaText = CreateInvalidBatchSchema($"@lookup {directive}", "ids: [ID!]!", "[User]");
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
+
+        // assert
+        Assert.True(result.IsFailure);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.ConnectorBatchKeyMissing, entry.Code);
+        Assert.Equal(
+            "The @batch lookup 'Query.usersById' in schema 'crm' must map its list argument 'ids' to a key with @is.",
+            entry.Message);
+    }
+
+    [Theory]
+    [InlineData("@batch")]
+    [InlineData("@batch(maxSize: null)")]
+    [InlineData("@batch(maxSize: 50)")]
+    public void BatchLookup_Should_Fail_When_FieldHasOtherArguments(string directive)
+    {
+        // arrange
+        var sourceSchemaText = CreateInvalidBatchSchema(
+            $"@lookup {directive}",
+            "tenant: ID!, ids: [ID!]! @is(field: \"id\")",
+            "[User]");
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
+
+        // assert
+        Assert.True(result.IsFailure);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.ConnectorBatchArgumentsInvalid, entry.Code);
+        Assert.Equal(
+            "The @batch lookup 'Query.usersById' in schema 'crm' can only declare its key list argument. "
+            + "Read other values from $context.",
+            entry.Message);
+    }
+
+    [Fact]
+    public void BatchLookup_Should_ReportInvalidMaxSize_When_MaxSizeIsMalformedAndFieldHasOtherArguments()
+    {
+        // arrange
+        var sourceSchemaText = CreateInvalidBatchSchema(
+            "@lookup @batch(maxSize: 2147483648)",
+            "tenant: ID!, ids: [ID!]! @is(field: \"id\")",
+            "[User]");
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
+
+        // assert
+        Assert.True(result.IsFailure);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.BatchMaxSizeInvalid, entry.Code);
+        Assert.Equal(
+            "The argument 'maxSize' on @batch at 'Query.usersById' in schema 'crm' has an invalid value.",
+            entry.Message);
+    }
+
+    [Theory]
+    [InlineData("@batch")]
+    [InlineData("@batch(maxSize: null)")]
+    [InlineData("@batch(maxSize: 50)")]
+    public void BatchLookup_Should_Compose_When_ListArgumentHasNoIsAndNamesKeyField(string directive)
+    {
+        // arrange
+        var sourceSchemaText = CreateInvalidBatchSchema($"@lookup {directive}", "id: [ID!]!", "[User]");
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
+
+        // assert
+        Assert.True(log.IsEmpty);
+        Assert.True(result.IsSuccess);
+    }
+
     [Fact]
     public void BatchLookup_Should_Fail_When_SchemaIsNotConnectorSchema()
     {
