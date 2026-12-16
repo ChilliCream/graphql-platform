@@ -38,7 +38,7 @@ namespace HotChocolate.Types;
 ///   withoutDefault: String
 /// }
 /// </code>
-/// In the schema, the `withStringDefault` field will default to "abc", and the `enum` field will
+/// In the schema, the <c>withStringDefault</c> field will default to "abc", and the <c>enum</c> field will
 /// default to BAR if no value is provided.
 /// </example>
 [AttributeUsage(AttributeTargets.Parameter | AttributeTargets.Property)]
