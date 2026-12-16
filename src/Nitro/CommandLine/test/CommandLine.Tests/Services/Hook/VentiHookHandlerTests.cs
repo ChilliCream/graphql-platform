@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using ChilliCream.Nitro.CommandLine.Services.Hook;
 using ChilliCream.Nitro.CommandLine.Services.Mail;
 using ChilliCream.Nitro.CommandLine.Services.Workspace;
@@ -182,7 +183,9 @@ public sealed class VentiHookHandlerTests : IDisposable
             payload, skipSessionFileLookup: false, cancellationToken);
 
         // assert
-        outcome.AdditionalContext!.Replace(actor, "<actor>").Replace(message.Id, "<message-id>").MatchInlineSnapshot(
+        ScrubActor(outcome.AdditionalContext!, actor)
+            .Replace(message.Id, "<message-id>")
+            .MatchInlineSnapshot(
             """
             You have 1 unread nitro message; 1 shown below as `nitro agent mail read --thread --output json` prints them. Reply with `nitro agent mail reply --message <id> --actor <actor> --body "..."` or ack with `nitro agent mail ack --message <id> --actor <actor>`; anything not shown is in `nitro agent mail inbox --unread --actor <actor>`.
             {
@@ -222,7 +225,9 @@ public sealed class VentiHookHandlerTests : IDisposable
 
         // assert
         Assert.True(outcome.Block);
-        outcome.BlockReason!.Replace(actor, "<actor>").Replace(message.Id, "<message-id>").MatchInlineSnapshot(
+        ScrubActor(outcome.BlockReason!, actor)
+            .Replace(message.Id, "<message-id>")
+            .MatchInlineSnapshot(
             """
             Unread nitro mail is waiting; handle it before ending this turn, or ignore this once if it is not actionable right now.
             You have 1 unread nitro message; 1 shown below as `nitro agent mail read --thread --output json` prints them. Reply with `nitro agent mail reply --message <id> --actor <actor> --body "..."` or ack with `nitro agent mail ack --message <id> --actor <actor>`; anything not shown is in `nitro agent mail inbox --unread --actor <actor>`.
@@ -322,7 +327,7 @@ public sealed class VentiHookHandlerTests : IDisposable
 
         // assert
         var row = await _agentStore.FindBySessionAsync(AgentSessionHarness.Venti, SessionId, cancellationToken);
-        outcome.AdditionalContext!.Replace(row!.Name, "<actor>").MatchInlineSnapshot(
+        ScrubActor(outcome.AdditionalContext!, row!.Name).MatchInlineSnapshot(
             """
             Your Nitro actor name is "<actor>". Pass this name to the `--actor` option to act under this actor explicitly.
             """);
@@ -367,9 +372,14 @@ public sealed class VentiHookHandlerTests : IDisposable
         var rows = await _agentStore.ListAsync(cancellationToken);
         new
         {
-            Rows = rows.Select(row => new { Name = row.Name.Replace(naming.AgentName!, "<actor>"), row.Role, row.SessionId }),
-            Start = start.AdditionalContext!.Replace(naming.AgentName!, "<actor>"),
-            Resume = resume.AdditionalContext!.Replace(naming.AgentName!, "<actor>")
+            Rows = rows.Select(row => new
+            {
+                Name = ScrubActor(row.Name, naming.AgentName!),
+                row.Role,
+                row.SessionId
+            }),
+            Start = ScrubActor(start.AdditionalContext!, naming.AgentName!),
+            Resume = ScrubActor(resume.AdditionalContext!, naming.AgentName!)
         }.MatchInlineSnapshot(
             """
             {
@@ -522,6 +532,24 @@ public sealed class VentiHookHandlerTests : IDisposable
         // assert
         Assert.Null(session);
     }
+
+    [Theory]
+    [InlineData("han", "han handle shan han.", "<actor> handle shan <actor>.")]
+    [InlineData("han-2", "han-2 handle shan-2", "<actor> handle shan-2")]
+    public void ScrubActor_Should_ReplaceWholeTokens_When_NameAppearsInText(
+        string actor,
+        string text,
+        string expected)
+    {
+        // act
+        var result = ScrubActor(text, actor);
+
+        // assert
+        Assert.Equal(expected, result);
+    }
+
+    private static string ScrubActor(string text, string actor)
+        => Regex.Replace(text, $@"\b{Regex.Escape(actor)}\b", "<actor>");
 
     private ClaudeHookHandler CreateHandler(string harness, IClaudeSessionFileReader sessionFileReader) => new(
         _fileSystem,
