@@ -133,7 +133,7 @@ public class RabbitMQConsumerManagerRecoveryTests
         Assert.Equal("B", await received.NextAsync());
 
         await abandonedHandlerCancelled.Task.WaitAsync(s_promptly, TestContext.Current.CancellationToken);
-        Assert.True(manager.AreConsumersAttached());
+        Assert.True(await Condition.WaitAsync(manager.AreConsumersAttached, s_promptly));
     }
 
     [Fact]
