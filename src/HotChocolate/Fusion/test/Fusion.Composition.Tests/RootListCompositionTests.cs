@@ -27,8 +27,7 @@ public sealed class RootListCompositionTests
         var entry = Assert.Single(log);
         Assert.Equal("REQUIRE_INVALID_SYNTAX", entry.Code);
         Assert.Equal(
-            "The @require directive on argument 'User.value(arg:)' in schema 'A' contains invalid syntax "
-                + "in the 'field' argument.",
+            "The @require directive on argument 'User.value(arg:)' in schema 'A' contains invalid syntax in the 'field' argument.",
             entry.Message);
         Assert.Empty(entry.Extensions);
     }
@@ -50,8 +49,7 @@ public sealed class RootListCompositionTests
         var entry = Assert.Single(log);
         Assert.Equal("IS_INVALID_SYNTAX", entry.Code);
         Assert.Equal(
-            "The @is directive on argument 'Query.userById(id:)' in schema 'A' contains invalid syntax "
-                + "in the 'field' argument.",
+            "The @is directive on argument 'Query.userById(id:)' in schema 'A' contains invalid syntax in the 'field' argument.",
             entry.Message);
         Assert.Empty(entry.Extensions);
     }
