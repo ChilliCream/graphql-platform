@@ -69,7 +69,7 @@ public sealed class SagaTestPlan<T> where T : SagaStateBase
     }
 
     /// <summary>
-    /// Queues a step that asserts the Saga's internal state matches `expected`.
+    /// Queues a step that asserts the Saga's internal state matches <c>expected</c>.
     /// </summary>
     public SagaTestPlan<T> ExpectState(string expected)
     {
@@ -82,7 +82,7 @@ public sealed class SagaTestPlan<T> where T : SagaStateBase
     }
 
     /// <summary>
-    /// Queues a step that checks we sent exactly one `TMessage`
+    /// Queues a step that checks we sent exactly one <c>TMessage</c>
     /// and that it satisfies the given predicate.
     /// </summary>
     public SagaTestPlan<T> ExpectSendMessage<TMessage>(Action<T, TMessage> assert)

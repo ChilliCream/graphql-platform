@@ -443,7 +443,7 @@ public static class HotChocolateValidationBuilderExtensions
     }
 
     /// <summary>
-    /// Adds a validation rule that only allows requests to use `__schema` or `__type`
+    /// Adds a validation rule that only allows requests to use <c>__schema</c> or <c>__type</c>
     /// if the request carries an introspection allowed flag.
     /// </summary>
     public static DocumentValidatorBuilder AddIntrospectionAllowedRule(
