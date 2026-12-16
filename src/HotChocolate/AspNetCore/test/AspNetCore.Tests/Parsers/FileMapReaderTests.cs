@@ -1,15 +1,18 @@
+using System.Text.Json;
+using CookieCrumble.Xunit3.Attributes;
+
 namespace HotChocolate.AspNetCore.Parsers;
 
 public class FileMapReaderTests
 {
     [Fact]
-    public void Read_Should_ReturnPathsByFileKey_When_MapHasMaxFileKeysAndMaxPaths()
+    public void Read_Should_ReturnPathsByFileKey_When_MapHasMaxFileKeys()
     {
         // arrange
         const string json = """{ "0": ["variables.a", "variables.b"], "1": ["variables.c"] }""";
 
         // act
-        var map = FileMapReader.Read(json, maxFileKeys: 2, maxPaths: 3);
+        var map = FileMapReader.Read(json, maxFileKeys: 2);
 
         // assert
         Assert.Collection(
@@ -31,7 +34,7 @@ public class FileMapReaderTests
     {
         // arrange
         const string json = """{ "0": null, "1": null, "2": null }""";
-        static void Read() => FileMapReader.Read(json, maxFileKeys: 2, maxPaths: 1024);
+        static void Read() => FileMapReader.Read(json, maxFileKeys: 2);
 
         // act
         var exception = Assert.Throws<GraphQLRequestException>(Read);
@@ -44,11 +47,27 @@ public class FileMapReaderTests
     }
 
     [Fact]
-    public void Read_Should_Throw_When_MapHasMoreThanMaxPaths()
+    public void Read_Should_ReturnPaths_When_MapHas1024Paths()
     {
         // arrange
-        const string json = """{ "0": ["variables.a", "variables.b"], "1": ["variables.c"] }""";
-        static void Read() => FileMapReader.Read(json, maxFileKeys: 1024, maxPaths: 2);
+        const int paths = 1024;
+        var json = CreateMap(paths);
+
+        // act
+        var map = FileMapReader.Read(json, maxFileKeys: 1024);
+
+        // assert
+        var entry = Assert.Single(map!);
+        Assert.Equal(paths, entry.Value.Length);
+    }
+
+    [Fact]
+    [UseCulture("en-US")]
+    public void Read_Should_Throw_When_MapHasMoreThan1024Paths()
+    {
+        // arrange
+        var json = CreateMap(paths: 1025);
+        void Read() => FileMapReader.Read(json, maxFileKeys: 1024);
 
         // act
         var exception = Assert.Throws<GraphQLRequestException>(Read);
@@ -57,7 +76,9 @@ public class FileMapReaderTests
         var error = Assert.Single(exception.Errors);
         Assert.Equal("The multipart form could not be read.", error.Message);
         Assert.Equal("HC0033", error.Code);
-        Assert.Equal("Form value count limit 2 exceeded.", error.Extensions?["underlyingError"]);
+        Assert.Equal(
+            "The `map` field has more than 1,024 variable paths.",
+            error.Extensions?["underlyingError"]);
     }
 
     [Fact]
@@ -67,7 +88,7 @@ public class FileMapReaderTests
         const string json = """{ "0": ["variables.a"], "0": ["variables.b"] }""";
 
         // act
-        var map = FileMapReader.Read(json, maxFileKeys: 1024, maxPaths: 1024);
+        var map = FileMapReader.Read(json, maxFileKeys: 1024);
 
         // assert
         var entry = Assert.Single(map!);
@@ -82,7 +103,7 @@ public class FileMapReaderTests
         const string json = "null";
 
         // act
-        var map = FileMapReader.Read(json, maxFileKeys: 1024, maxPaths: 1024);
+        var map = FileMapReader.Read(json, maxFileKeys: 1024);
 
         // assert
         Assert.Null(map);
@@ -95,7 +116,7 @@ public class FileMapReaderTests
         const string json = """{ "0": ["variables.a", null] }""";
 
         // act
-        var map = FileMapReader.Read(json, maxFileKeys: 1024, maxPaths: 1024);
+        var map = FileMapReader.Read(json, maxFileKeys: 1024);
 
         // assert
         var entry = Assert.Single(map!);
@@ -113,7 +134,7 @@ public class FileMapReaderTests
         const string json = """{ "0": null }""";
 
         // act
-        var map = FileMapReader.Read(json, maxFileKeys: 1024, maxPaths: 1024);
+        var map = FileMapReader.Read(json, maxFileKeys: 1024);
 
         // assert
         var entry = Assert.Single(map!);
@@ -137,7 +158,7 @@ public class FileMapReaderTests
     public void Read_Should_Throw_When_MapIsNotAnObjectOfPathArrays(string json)
     {
         // arrange
-        void Read() => FileMapReader.Read(json, maxFileKeys: 1024, maxPaths: 1024);
+        void Read() => FileMapReader.Read(json, maxFileKeys: 1024);
 
         // act
         var exception = Assert.Throws<GraphQLRequestException>(Read);
@@ -148,5 +169,11 @@ public class FileMapReaderTests
             "Invalid JSON in the `map` multipart field; Expected type of Dictionary<string, string[]>.",
             error.Message);
         Assert.Equal("HC0043", error.Code);
+    }
+
+    private static string CreateMap(int paths)
+    {
+        var pathArray = JsonSerializer.Serialize(Enumerable.Range(0, paths).Select(i => $"variables.files.{i}"));
+        return $$"""{ "0": {{pathArray}} }""";
     }
 }
