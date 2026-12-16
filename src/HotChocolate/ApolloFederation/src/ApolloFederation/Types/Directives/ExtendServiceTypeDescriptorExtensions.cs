@@ -8,8 +8,8 @@ public static class ExtendServiceTypeDescriptorExtensions
     /// corresponding @key directive defined that specifies primary key required to fetch the underlying object.
     /// </para>
     /// <para>
-    /// NOTE: Federation v2 no longer requires `@extends` directive due to the smart entity type merging. All usage of @extends
-    /// directive should be removed from your Federation v2 schemas.
+    /// NOTE: Federation v2 no longer requires <c>@extends</c> directive due to the smart entity type merging.
+    /// All usage of @extends directive should be removed from your Federation v2 schemas.
     /// </para>
     /// <example>
     /// # extended from the Users service
@@ -47,8 +47,8 @@ public static class ExtendServiceTypeDescriptorExtensions
     /// corresponding @key directive defined that specifies primary key required to fetch the underlying object.
     /// </para>
     /// <para>
-    /// NOTE: Federation v2 no longer requires `@extends` directive due to the smart entity type merging. All usage of @extends
-    /// directive should be removed from your Federation v2 schemas.
+    /// NOTE: Federation v2 no longer requires <c>@extends</c> directive due to the smart entity type merging.
+    /// All usage of @extends directive should be removed from your Federation v2 schemas.
     /// </para>
     /// <example>
     /// # extended from the Users service
