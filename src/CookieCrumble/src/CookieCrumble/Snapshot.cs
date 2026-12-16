@@ -228,10 +228,11 @@ public class Snapshot
         EnsureEndOfBufferNewline(writer);
 
         var snapshotFile = Combine(CreateSnapshotDirectoryName(), CreateSnapshotFileName());
+        var mismatchFile = Combine(CreateMismatchDirectoryName(), CreateSnapshotFileName());
 
         if (!File.Exists(snapshotFile))
         {
-            CheckStrictMode();
+            CheckStrictMode(mismatchFile, writer.WrittenSpan);
             EnsureDirectoryExists(snapshotFile);
             var stream = File.Create(snapshotFile);
             await using var streamDisposal = stream.ConfigureAwait(false);
@@ -239,7 +240,6 @@ public class Snapshot
         }
         else
         {
-            var mismatchFile = Combine(CreateMismatchDirectoryName(), CreateSnapshotFileName());
             EnsureFileDoesNotExist(mismatchFile);
 
             var before = await File
@@ -267,17 +267,17 @@ public class Snapshot
         EnsureEndOfBufferNewline(writer);
 
         var snapshotFile = Combine(CreateSnapshotDirectoryName(), CreateSnapshotFileName());
+        var mismatchFile = Combine(CreateMismatchDirectoryName(), CreateSnapshotFileName());
 
         if (!File.Exists(snapshotFile))
         {
-            CheckStrictMode();
+            CheckStrictMode(mismatchFile, writer.WrittenSpan);
             EnsureDirectoryExists(snapshotFile);
             using var stream = File.Create(snapshotFile);
             stream.Write(writer.WrittenSpan);
         }
         else
         {
-            var mismatchFile = Combine(CreateMismatchDirectoryName(), CreateSnapshotFileName());
             EnsureFileDoesNotExist(mismatchFile);
             var before = File.ReadAllText(snapshotFile);
             var after = s_utf8.GetString(writer.WrittenSpan);
@@ -305,10 +305,11 @@ public class Snapshot
         WriteMarkdownSegments(writer);
 
         var snapshotFile = Combine(CreateSnapshotDirectoryName(), CreateMarkdownSnapshotFileName());
+        var mismatchFile = Combine(CreateMismatchDirectoryName(), CreateMarkdownSnapshotFileName());
 
         if (!File.Exists(snapshotFile))
         {
-            CheckStrictMode();
+            CheckStrictMode(mismatchFile, writer.WrittenSpan);
             EnsureDirectoryExists(snapshotFile);
             var stream = File.Create(snapshotFile);
             await using var streamDisposal = stream.ConfigureAwait(false);
@@ -316,7 +317,6 @@ public class Snapshot
         }
         else
         {
-            var mismatchFile = Combine(CreateMismatchDirectoryName(), CreateMarkdownSnapshotFileName());
             EnsureFileDoesNotExist(mismatchFile);
             var before = await File
                 .ReadAllTextAsync(snapshotFile, cancellationToken)
@@ -347,17 +347,17 @@ public class Snapshot
         WriteMarkdownSegments(writer);
 
         var snapshotFile = Combine(CreateSnapshotDirectoryName(), CreateMarkdownSnapshotFileName());
+        var mismatchFile = Combine(CreateMismatchDirectoryName(), CreateMarkdownSnapshotFileName());
 
         if (!File.Exists(snapshotFile))
         {
-            CheckStrictMode();
+            CheckStrictMode(mismatchFile, writer.WrittenSpan);
             EnsureDirectoryExists(snapshotFile);
             using var stream = File.Create(snapshotFile);
             stream.Write(writer.WrittenSpan);
         }
         else
         {
-            var mismatchFile = Combine(CreateMismatchDirectoryName(), CreateMarkdownSnapshotFileName());
             EnsureFileDoesNotExist(mismatchFile);
             var before = File.ReadAllText(snapshotFile);
             var after = s_utf8.GetString(writer.WrittenSpan);
@@ -732,13 +732,19 @@ public class Snapshot
         return actualMethodInfo;
     }
 
-    private static void CheckStrictMode()
+    /// <summary>
+    /// Writes the received snapshot to <paramref name="mismatchFile"/> and fails the test if strict mode is enabled.
+    /// </summary>
+    private static void CheckStrictMode(string mismatchFile, ReadOnlySpan<byte> receivedSnapshot)
     {
         var value = Environment.GetEnvironmentVariable("COOKIE_CRUMBLE_STRICT_MODE");
 
         if (string.Equals(value, "on", StringComparison.Ordinal)
             || (bool.TryParse(value, out var b) && b))
         {
+            EnsureDirectoryExists(mismatchFile);
+            using var stream = File.Create(mismatchFile);
+            stream.Write(receivedSnapshot);
             s_testFramework.ThrowTestException(
                 "Strict mode is enabled and no snapshot has been found "
                 + "for the current test. Create a new snapshot locally and "

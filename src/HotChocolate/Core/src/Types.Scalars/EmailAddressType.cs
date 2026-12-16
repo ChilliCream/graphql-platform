@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace HotChocolate.Types;
 
 /// <summary>
-/// The `EmailAddress` scalar type constitutes a valid email address, represented as a UTF-8
+/// The <c>EmailAddress</c> scalar type constitutes a valid email address, represented as a UTF-8
 /// character sequence. The scalar follows the specification defined by the
 /// <a href="https://html.spec.whatwg.org/multipage/input.html#valid-e-mail-address">
 /// HTML Spec
