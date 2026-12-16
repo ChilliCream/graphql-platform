@@ -105,7 +105,8 @@ public sealed class RabbitMQConsumerCapacityTests(RabbitMQFixture fixture)
             Assert.Equal(
                 new HandlerState(ActiveHandlers: 1, PeakConcurrency: 2, Invocations: 3),
                 gate.State);
-            Assert.True(await Condition.WaitAsync(manager.AreConsumersAttached, TestTimeouts.Signal));
+            Assert.True(
+                await Condition.WaitAsync(manager.AreConsumersAttached, TestTimeouts.Signal));
             Assert.Equal(["order-0", "order-1"], gate.Delivered.Order());
         }
         finally
