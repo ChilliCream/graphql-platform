@@ -33,8 +33,8 @@ namespace HotChocolate.Types;
 /// }
 /// </code>
 /// <para>
-/// In the resulting schema, the field `<c>User.id</c>` will be rewritten from `<c>Int</c>`
-/// to `<c>ID</c>`
+/// In the resulting schema, the field <c>User.id</c> will be rewritten from <c>Int</c>
+/// to <c>ID</c>
 /// </para>
 /// <code>
 /// type User
@@ -43,9 +43,9 @@ namespace HotChocolate.Types;
 /// }
 /// </code>
 /// <para>
-/// If `<c>User.id</c>` is requested in a query, the value is transformed to a base64 string
+/// If <c>User.id</c> is requested in a query, the value is transformed to a base64 string
 /// combined with the typename
-/// Assuming `<c>User.id</c>` has the value 1. The following string is base64 encoded
+/// Assuming <c>User.id</c> has the value 1. The following string is base64 encoded
 /// <code>
 /// User
 /// i1

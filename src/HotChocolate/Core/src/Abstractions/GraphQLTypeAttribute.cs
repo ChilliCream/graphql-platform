@@ -25,7 +25,7 @@ public class GraphQLTypeAttribute : Attribute
     }
 
     /// <summary>
-    /// Specifies the GraphQL type with SDL type syntax e.g. `[String!]!`.
+    /// Specifies the GraphQL type with SDL type syntax e.g. <c>[String!]!</c>.
     /// </summary>
     /// <param name="typeSyntax">A string representing a GraphQL type.</param>
     /// <exception cref="ArgumentNullException">

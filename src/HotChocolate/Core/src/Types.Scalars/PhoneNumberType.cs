@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace HotChocolate.Types;
 
 /// <summary>
-/// The `PhoneNumber` scalar type represents a value that conforms to the standard
+/// The <c>PhoneNumber</c> scalar type represents a value that conforms to the standard
 /// E.164 format. <a href="https://en.wikipedia.org/wiki/E.164">See More</a>.
 /// </summary>
 public partial class PhoneNumberType : RegexType
