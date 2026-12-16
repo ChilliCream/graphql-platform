@@ -56,20 +56,22 @@ public sealed class RootListCompositionTests
         Assert.Empty(entry.Extensions);
     }
 
-    [Fact]
-    public void Compose_Should_Succeed_When_RequireUsesPathList()
+    [Theory]
+    [InlineData("[Item]", "[ItemInput]", "items[{ id }]")]
+    [InlineData("[[Item]]", "[[ItemInput]]", "items[[{ id }]]")]
+    public void Compose_Should_Succeed_When_RequireUsesPathList(string outputType, string inputType, string mapping)
     {
         // arrange
-        const string schemaA = """
+        var schemaA = $$"""
             type Query { user: User userById(id: ID!): User @lookup @internal }
-            type User @key(fields: "id") { id: ID! items: [Item] }
+            type User @key(fields: "id") { id: ID! items: {{outputType}} }
             type Item { id: ID }
             """;
-        const string schemaB = """
+        var schemaB = $$"""
             type Query { userById(id: ID!): User @lookup @internal }
             type User @key(fields: "id") {
                 id: ID!
-                value(arg: [ItemInput] @require(field: "items[{ id }]")): String
+                value(arg: {{inputType}} @require(field: "{{mapping}}")): String
             }
             input ItemInput { id: ID }
             """;

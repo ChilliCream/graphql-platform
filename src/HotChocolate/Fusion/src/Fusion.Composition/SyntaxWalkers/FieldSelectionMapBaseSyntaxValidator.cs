@@ -16,7 +16,7 @@ internal sealed class FieldSelectionMapBaseSyntaxValidator() : FieldSelectionMap
         IFieldSelectionMapSyntaxNode node,
         IFieldSelectionMapSyntaxNode? parent,
         bool context)
-        => parent is PathListValueSelectionNode;
+        => parent is PathListValueSelectionNode or ListValueSelectionNode;
 
     protected override ISyntaxVisitorAction Enter(IFieldSelectionMapSyntaxNode node, bool context)
         => node.Kind is FieldSelectionMapSyntaxKind.Name
