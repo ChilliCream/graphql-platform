@@ -54,7 +54,7 @@ When a change edits `TargetFrameworks` in `src/Directory.Build.props` or the SDK
 
 - Always use curly braces for loops and conditionals, no exceptions.
 - Use file-scoped namespaces and 4-space indentation.
-- Keep lines you write or change within 120 characters, the `max_line_length` in `.editorconfig`. Wrap rather than shorten a name: one argument per line, or one call per line in a chain.
+- Aim to keep lines you write or change within 100 characters. 120 characters, the `max_line_length` in `.editorconfig`, is the maximum, for lines that need the room, such as test method names. Wrap rather than shorten a name: one argument per line, or one call per line in a chain.
 - Test naming: `Method_Should_Outcome_When_Condition`.
 - No vacuous assertions (`Assert.NotNull` alone is not a test).
 - If a test requires excessive stubs and reflection, you're at the wrong test tier.
