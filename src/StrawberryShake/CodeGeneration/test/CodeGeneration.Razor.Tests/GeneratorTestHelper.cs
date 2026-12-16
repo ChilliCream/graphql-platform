@@ -232,7 +232,7 @@ public static class GeneratorTestHelper
 
         if (!File.Exists(snapshotFile))
         {
-            CheckStrictMode();
+            CheckStrictMode(snapshotFile, content);
             File.WriteAllText(snapshotFile, content);
             return;
         }
@@ -243,22 +243,31 @@ public static class GeneratorTestHelper
             return;
         }
 
-        var folder = System.IO.Path.GetDirectoryName(snapshotFile)!;
-        var mismatchDir = System.IO.Path.Combine(folder, "__snapshots__", "__mismatch__");
-        Directory.CreateDirectory(mismatchDir);
-        var mismatchFile = System.IO.Path.Combine(mismatchDir, System.IO.Path.GetFileName(snapshotFile));
-        File.WriteAllText(mismatchFile, content);
+        var mismatchFile = WriteMismatchFile(snapshotFile, content);
 
         Assert.Fail($"Snapshot mismatch. Mismatch file written to {mismatchFile}");
     }
 
-    private static void CheckStrictMode()
+    private static string WriteMismatchFile(string snapshotFile, string content)
+    {
+        var folder = System.IO.Path.GetDirectoryName(snapshotFile)!;
+        var mismatchDir = System.IO.Path.Combine(folder, "__mismatch__");
+        Directory.CreateDirectory(mismatchDir);
+        var mismatchFile = System.IO.Path.Combine(mismatchDir, System.IO.Path.GetFileName(snapshotFile));
+        File.WriteAllText(mismatchFile, content);
+
+        return mismatchFile;
+    }
+
+    private static void CheckStrictMode(string snapshotFile, string content)
     {
         var value = Environment.GetEnvironmentVariable("COOKIE_CRUMBLE_STRICT_MODE");
 
         if (string.Equals(value, "on", StringComparison.Ordinal)
             || (bool.TryParse(value, out var b) && b))
         {
+            WriteMismatchFile(snapshotFile, content);
+
             Assert.Fail(
                 "Strict mode is enabled and no snapshot has been found "
                 + "for the current test. Create a new snapshot locally and "

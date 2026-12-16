@@ -56,4 +56,44 @@ public sealed class IsInvalidSyntaxRuleTests : RuleTestBase
                 """
             ]);
     }
+
+    [Theory]
+    [InlineData("id->first()")]
+    [InlineData("id->first()->last()")]
+    [InlineData("id->filter(x => x->eq(x))")]
+    [InlineData("id ?? fallback")]
+    [InlineData("$(42)")]
+    [InlineData("{ value: id->first() }")]
+    [InlineData("{ value: id->first()->last() }")]
+    [InlineData("{ value: id->filter(x => x->eq(x)) }")]
+    [InlineData("{ value: id ?? fallback }")]
+    [InlineData("{ value: $(42) }")]
+    public void Validate_Should_ReportInvalidSyntax_When_MappingUsesExtendedSyntax(string mapping)
+    {
+        AssertInvalid(
+            [
+                $$"""
+                type Query {
+                    product(id: ID! @is(field: "{{mapping}}")): Product @lookup
+                }
+
+                type Product {
+                    id: ID!
+                }
+                """
+            ],
+            [
+                """
+                {
+                    "message": "The @is directive on argument 'Query.product(id:)' in schema 'A' contains invalid syntax in the 'field' argument.",
+                    "code": "IS_INVALID_SYNTAX",
+                    "severity": "Error",
+                    "coordinate": "Query.product(id:)",
+                    "member": "is",
+                    "schema": "A",
+                    "extensions": {}
+                }
+                """
+            ]);
+    }
 }
