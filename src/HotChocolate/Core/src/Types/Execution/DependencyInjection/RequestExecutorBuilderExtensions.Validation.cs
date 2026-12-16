@@ -167,9 +167,9 @@ public static partial class RequestExecutorBuilderExtensions
     /// The <see cref="IRequestExecutorBuilder"/>.
     /// </param>
     /// <param name="disable">
-    /// If `true` introspection is disabled, except for requests
+    /// If <c>true</c> introspection is disabled, except for requests
     /// that carry an introspection-allowed flag.
-    /// If `false` introspection is enabled.
+    /// If <c>false</c> introspection is enabled.
     /// </param>
     public static IRequestExecutorBuilder DisableIntrospection(
         this IRequestExecutorBuilder builder,
@@ -189,9 +189,9 @@ public static partial class RequestExecutorBuilderExtensions
     /// The <see cref="IRequestExecutorBuilder"/>.
     /// </param>
     /// <param name="disable">
-    /// If `true` introspection is disabled, except for requests
+    /// If <c>true</c> introspection is disabled, except for requests
     /// that carry an introspection-allowed flag.
-    /// If `false` introspection is enabled.
+    /// If <c>false</c> introspection is enabled.
     /// </param>
     public static IRequestExecutorBuilder DisableIntrospection(
         this IRequestExecutorBuilder builder,
