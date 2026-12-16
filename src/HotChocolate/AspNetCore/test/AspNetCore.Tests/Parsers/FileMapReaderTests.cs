@@ -47,26 +47,25 @@ public class FileMapReaderTests
     }
 
     [Fact]
-    public void Read_Should_ReturnPaths_When_MapHas1024Paths()
+    public void Read_Should_ReturnPaths_When_FileKeysHave1024PathsInTotal()
     {
         // arrange
         const int paths = 1024;
-        var json = CreateMap(paths);
+        var json = CreateMapWithTwoFileKeys(paths);
 
         // act
         var map = FileMapReader.Read(json, maxFileKeys: 1024);
 
         // assert
-        var entry = Assert.Single(map!);
-        Assert.Equal(paths, entry.Value.Length);
+        Assert.Equal(paths, map!.Values.Sum(filePaths => filePaths.Length));
     }
 
     [Fact]
     [UseCulture("en-US")]
-    public void Read_Should_Throw_When_MapHasMoreThan1024Paths()
+    public void Read_Should_Throw_When_FileKeysHaveMoreThan1024PathsInTotal()
     {
         // arrange
-        var json = CreateMap(paths: 1025);
+        var json = CreateMapWithTwoFileKeys(paths: 1025);
         void Read() => FileMapReader.Read(json, maxFileKeys: 1024);
 
         // act
@@ -171,9 +170,11 @@ public class FileMapReaderTests
         Assert.Equal("HC0043", error.Code);
     }
 
-    private static string CreateMap(int paths)
+    private static string CreateMapWithTwoFileKeys(int paths)
     {
-        var pathArray = JsonSerializer.Serialize(Enumerable.Range(0, paths).Select(i => $"variables.files.{i}"));
-        return $$"""{ "0": {{pathArray}} }""";
+        var allPaths = Enumerable.Range(0, paths).Select(i => $"variables.files.{i}").ToArray();
+        var firstFilePaths = JsonSerializer.Serialize(allPaths.Where((_, i) => i % 2 == 0));
+        var secondFilePaths = JsonSerializer.Serialize(allPaths.Where((_, i) => i % 2 == 1));
+        return $$"""{ "0": {{firstFilePaths}}, "1": {{secondFilePaths}} }""";
     }
 }
