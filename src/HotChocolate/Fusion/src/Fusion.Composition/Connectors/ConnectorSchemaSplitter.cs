@@ -1,3 +1,4 @@
+using System.Buffers.Text;
 using System.Collections.Immutable;
 using System.Text;
 using HotChocolate.Features;
@@ -15,7 +16,9 @@ using HotChocolate.Types;
 using HotChocolate.Types.Mutable;
 using static HotChocolate.Fusion.WellKnownDirectiveNames;
 using ArgumentNames = HotChocolate.Fusion.WellKnownArgumentNames;
+using IntValueNode = HotChocolate.Language.IntValueNode;
 using LanguageArgumentNode = HotChocolate.Language.ArgumentNode;
+using NullValueNode = HotChocolate.Language.NullValueNode;
 using StringValueNode = HotChocolate.Language.StringValueNode;
 
 namespace HotChocolate.Fusion.Connectors;
@@ -66,6 +69,11 @@ internal static class ConnectorSchemaSplitter
         {
             if (schema.Features.Get<ConnectorKindMetadata>()?.Kind != HttpKind)
             {
+                if (!ValidateBatchNotUsed(schema, log))
+                {
+                    hasErrors = true;
+                }
+
                 result.Add(schema);
                 schemaNames[StringUtilities.ToConstantCase(schema.Name)] = schema.Name;
                 continue;
@@ -111,12 +119,14 @@ internal static class ConnectorSchemaSplitter
         var document = SchemaFormatter.FormatAsDocument(schema, s_formatterOptions);
         var groupingFields = GetGroupingFields(schema);
         var groupingTypes = GetGroupingTypes(schema, groupingFields);
+        var invalidBatchFields = ValidateBatchLookups(schema, log, out var batchMaxSizes);
         var generatedSchemas = new List<MutableSchemaDefinition>();
-        var success = true;
+        var success = invalidBatchFields.Count == 0;
 
         foreach (var occurrence in GetConnectorOccurrences(schema))
         {
-            if (groupingFields.Contains(occurrence.Field))
+            if (groupingFields.Contains(occurrence.Field)
+                || invalidBatchFields.Contains(occurrence.Field))
             {
                 continue;
             }
@@ -198,6 +208,16 @@ internal static class ConnectorSchemaSplitter
                     occurrence.Index));
             generatedSchema.Features.Set(new ConnectorRequirementMetadata(requirements));
 
+            if (batchMaxSizes.TryGetValue(occurrence.Field, out var maxSize))
+            {
+                generatedSchema.Features.Set(
+                    RewriteBatchLookup(
+                        generatedSchema,
+                        occurrence.Type.Name,
+                        occurrence.Field.Name,
+                        maxSize));
+            }
+
             generatedSchemas.Add(generatedSchema);
         }
 
@@ -205,6 +225,261 @@ internal static class ConnectorSchemaSplitter
         result.AddRange(generatedSchemas);
 
         return success;
+    }
+
+    /// <summary>
+    /// Reports every <c>@batch</c> in a schema that is not a connector schema.
+    /// </summary>
+    /// <param name="schema">
+    /// The source schema to inspect.
+    /// </param>
+    /// <param name="log">
+    /// The composition log that receives the errors.
+    /// </param>
+    /// <returns>
+    /// <c>true</c> when the schema does not apply <c>@batch</c>; otherwise, <c>false</c>.
+    /// </returns>
+    private static bool ValidateBatchNotUsed(MutableSchemaDefinition schema, ICompositionLog log)
+    {
+        var isValid = true;
+
+        foreach (var (type, field) in GetBatchFields(schema))
+        {
+            log.Write(LogEntryHelper.BatchNotInConnectorSchema(field, type, schema));
+            isValid = false;
+        }
+
+        return isValid;
+    }
+
+    /// <summary>
+    /// Validates the authored <c>@batch</c> fields of a connector schema before rewriting them.
+    /// </summary>
+    /// <param name="schema">
+    /// The authored connector schema.
+    /// </param>
+    /// <param name="log">
+    /// The composition log that receives the errors.
+    /// </param>
+    /// <param name="maxSizes">
+    /// The validated size limit for each valid <c>@batch</c> field, or <c>null</c> for no limit.
+    /// </param>
+    /// <returns>
+    /// The <c>@batch</c> fields that are invalid.
+    /// </returns>
+    private static HashSet<MutableOutputFieldDefinition> ValidateBatchLookups(
+        MutableSchemaDefinition schema,
+        ICompositionLog log,
+        out Dictionary<MutableOutputFieldDefinition, int?> maxSizes)
+    {
+        var invalidFields = new HashSet<MutableOutputFieldDefinition>();
+        maxSizes = [];
+
+        foreach (var (type, field) in GetBatchFields(schema))
+        {
+            if (GetBatchShapeError(type, field, schema, out var maxSize) is { } entry)
+            {
+                log.Write(entry);
+                invalidFields.Add(field);
+            }
+            else
+            {
+                maxSizes.Add(field, maxSize);
+            }
+        }
+
+        return invalidFields;
+    }
+
+    /// <summary>
+    /// Rewrites the <c>@batch</c> lookup in a generated schema into an internal single-entity
+    /// lookup and removes <c>@batch</c> from the schema.
+    /// </summary>
+    /// <param name="schema">
+    /// The generated source schema.
+    /// </param>
+    /// <param name="typeName">
+    /// The name of the type that declares the <c>@batch</c> field.
+    /// </param>
+    /// <param name="fieldName">
+    /// The name of the <c>@batch</c> field.
+    /// </param>
+    /// <param name="maxSize">
+    /// The validated size limit, or <c>null</c> for no limit.
+    /// </param>
+    /// <returns>
+    /// The batch facts of the rewritten lookup.
+    /// </returns>
+    private static ConnectorBatchMetadata RewriteBatchLookup(
+        MutableSchemaDefinition schema,
+        string typeName,
+        string fieldName,
+        int? maxSize)
+    {
+        var type = (MutableComplexTypeDefinition)schema.Types[typeName];
+        var field = type.Fields[fieldName];
+        var argument = field.Arguments.AsEnumerable().Single(a => a.Type.NullableType() is ListType);
+        var keyType = ((ListType)argument.Type.NullableType()).ElementType.NullableType();
+        var resultType = ((ListType)field.Type.NullableType()).ElementType.NullableType();
+        var isDirective = argument.Directives.FirstOrDefault(Is);
+        var keyFieldSelection =
+            isDirective is not null
+            && isDirective.Arguments.TryGetValue(ArgumentNames.Field, out var value)
+            && value is StringValueNode { Value: { Length: > 0 } isMap }
+                ? isMap
+                : argument.Name;
+
+        var lookup = new MutableOutputFieldDefinition(
+            LookupFieldPrefix + field.Name,
+            (IOutputType)resultType);
+        var lookupArgument = new MutableInputFieldDefinition(
+            GetPlainFieldName(keyFieldSelection) ?? argument.Name,
+            new NonNullType(keyType));
+
+        if (isDirective is not null)
+        {
+            lookupArgument.Directives.Add(
+                new Directive(
+                    schema.DirectiveDefinitions[Is],
+                    new ArgumentAssignment(ArgumentNames.Field, keyFieldSelection)));
+        }
+
+        lookup.Arguments.Add(lookupArgument);
+        lookup.Directives.Add(new Directive(schema.DirectiveDefinitions[WellKnownDirectiveNames.Internal]));
+        lookup.Directives.Add(new Directive(schema.DirectiveDefinitions[Lookup]));
+
+        if (field.Directives.ContainsName(WellKnownDirectiveNames.Internal))
+        {
+            type.Fields.Remove(field);
+        }
+        else
+        {
+            field.Directives.Remove(field.Directives[Lookup].First());
+
+            foreach (var authoredArgument in field.Arguments)
+            {
+                if (authoredArgument.Directives.FirstOrDefault(Is) is { } authoredIs)
+                {
+                    authoredArgument.Directives.Remove(authoredIs);
+                }
+            }
+        }
+
+        type.Fields.Add(lookup);
+        ApplyBatchLookupKeys(schema, lookup);
+        RemoveBatchDirectives(schema);
+
+        return new ConnectorBatchMetadata(argument.Name, maxSize, keyFieldSelection);
+    }
+
+    private static void ApplyBatchLookupKeys(MutableSchemaDefinition schema, MutableOutputFieldDefinition lookup)
+    {
+        var resultType = lookup.Type.AsTypeDefinition();
+        var possibleTypes = schema.GetPossibleTypes(resultType).ToArray();
+
+        try
+        {
+            foreach (var valueSelectionGroup in lookup.GetValueSelectionGroups())
+            {
+                var keyFields = lookup.GetKeyFields(valueSelectionGroup, schema);
+
+                if (keyFields.Length == 0)
+                {
+                    continue;
+                }
+
+                foreach (var possibleType in possibleTypes)
+                {
+                    possibleType.ApplyKeyDirective(keyFields);
+                }
+
+                if (resultType is MutableInterfaceTypeDefinition interfaceType)
+                {
+                    interfaceType.ApplyKeyDirective(keyFields);
+                }
+            }
+        }
+        catch (FieldSelectionMapSyntaxException)
+        {
+            // The rules that validate the generated lookup report the invalid map.
+        }
+    }
+
+    private static void RemoveBatchDirectives(MutableSchemaDefinition schema)
+    {
+        foreach (var (_, field) in GetBatchFields(schema))
+        {
+            field.Directives.Remove(field.Directives[Batch].First());
+        }
+    }
+
+    private static LogEntry? GetBatchShapeError(
+        MutableComplexTypeDefinition type,
+        MutableOutputFieldDefinition field,
+        MutableSchemaDefinition schema,
+        out int? maxSize)
+    {
+        maxSize = null;
+
+        if (!field.Directives.ContainsName(Lookup))
+        {
+            return LogEntryHelper.BatchLookupMissing(field, type, schema);
+        }
+
+        if (field.Arguments.AsEnumerable().Count(a => a.Type.NullableType() is ListType) != 1)
+        {
+            return LogEntryHelper.BatchArgumentNotList(field, type, schema);
+        }
+
+        if (field.Type.NullableType() is not ListType)
+        {
+            return LogEntryHelper.BatchResultNotList(field, type, schema);
+        }
+
+        if (!field.Directives[Batch].First().Arguments.TryGetValue(ArgumentNames.MaxSize, out var value)
+            || value is NullValueNode)
+        {
+            return null;
+        }
+
+        if (value is not IntValueNode number)
+        {
+            return LogEntryHelper.BatchMaxSizeInvalid(field, type, schema, isNonPositive: false);
+        }
+
+        var literal = number.AsSpan();
+
+        if (!Utf8Parser.TryParse(literal, out int size, out var consumed) || consumed != literal.Length)
+        {
+            return LogEntryHelper.BatchMaxSizeInvalid(field, type, schema, isNonPositive: false);
+        }
+
+        if (size <= 0)
+        {
+            return LogEntryHelper.BatchMaxSizeInvalid(field, type, schema, isNonPositive: true);
+        }
+
+        maxSize = size;
+        return null;
+    }
+
+    private static List<(MutableComplexTypeDefinition Type, MutableOutputFieldDefinition Field)>
+        GetBatchFields(MutableSchemaDefinition schema)
+    {
+        var fields = new List<(MutableComplexTypeDefinition, MutableOutputFieldDefinition)>();
+
+        foreach (var type in schema.Types.OfType<MutableComplexTypeDefinition>())
+        {
+            foreach (var field in type.Fields)
+            {
+                if (field.Directives.ContainsName(Batch))
+                {
+                    fields.Add((type, field));
+                }
+            }
+        }
+
+        return fields;
     }
 
     private static IEnumerable<ConnectorOccurrence> GetConnectorOccurrences(MutableSchemaDefinition schema)
