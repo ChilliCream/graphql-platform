@@ -2,10 +2,10 @@ namespace HotChocolate.Types;
 
 /// <summary>
 /// <para>
-/// The `@stream` directive may be provided for a field of `List` type so that the
+/// The <c>@stream</c> directive may be provided for a field of <c>List</c> type so that the
 /// backend can leverage technology such as asynchronous iterators to provide a partial
 /// list in the initial response, and additional list items in subsequent responses.
-/// `@include` and `@skip` take precedence over `@stream`.
+/// <c>@include</c> and <c>@skip</c> take precedence over <c>@stream</c>.
 /// </para>
 /// <para>
 /// directive @stream(label: String, initialCount: Int!, if: Boolean) on FIELD
