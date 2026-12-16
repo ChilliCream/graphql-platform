@@ -11,6 +11,50 @@ namespace HotChocolate.Fusion.Connectors;
 public sealed class ConnectorDirectiveTests
 {
     [Fact]
+    public void Compose_Should_ReportInvalidSyntax_When_GeneratedSchemaKeepsExtendedRequirement()
+    {
+        // arrange
+        var schema = new SourceSchemaText(
+            "crm",
+            // lang=graphql
+            """
+            type Query {
+                userById(id: ID!): User
+                    @lookup
+                    @http(route: "https://api.example.com/users/{$args.id}", selection: "{ id address: { city street } }")
+            }
+
+            type User {
+                id: ID!
+                address: Address
+                shipping(
+                    userId: ID! @require(field: "id")
+                    city: String @require(field: "address.city->first()")
+                ): Float
+                    @http(route: "https://api.example.com/users/{$args.userId}/shipping/{$args.city}", selection: "price")
+            }
+
+            type Address {
+                city: String
+                street: String
+            }
+            """);
+        var compositionLog = new CompositionLog();
+        var composer = new SchemaComposer([schema], new SchemaComposerOptions(), compositionLog);
+
+        // act
+        var result = composer.Compose();
+
+        // assert
+        Assert.True(result.IsFailure);
+        var entry = Assert.Single(compositionLog);
+        Assert.Equal("REQUIRE_INVALID_SYNTAX", entry.Code);
+        Assert.Equal(
+            "The @require directive on argument 'User.shipping(city:)' in schema 'crm_User_shipping_0' contains invalid syntax in the 'field' argument.",
+            entry.Message);
+    }
+
+    [Fact]
     public void Parse_ConnectorSchema_Should_AcceptNativeDirectives()
     {
         // arrange
