@@ -84,6 +84,7 @@ public sealed class RabbitMQDispatcher : IAsyncDisposable
             }
         }
 
+        Task<IChannel>? abandonedOpen = null;
         try
         {
             while (true)
@@ -112,15 +113,19 @@ public sealed class RabbitMQDispatcher : IAsyncDisposable
                     var connection = await _connectionManager
                         .GetConnectionAsync(cancellationToken)
                         .ConfigureAwait(false);
-                    var channel = await _connectionManager
-                        .OpenChannelAsync(
-                            connection,
-                            s_publishChannelOptions,
-                            _options.ChannelOpenTimeout,
-                            cancellationToken)
-                        .ConfigureAwait(false);
-
-                    return new ChannelLease(this, connection, channel);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var opening = _connectionManager.OpenChannelAsync(
+                        connection, s_publishChannelOptions, _options.ChannelOpenTimeout);
+                    try
+                    {
+                        var channel = await opening.WaitAsync(cancellationToken).ConfigureAwait(false);
+                        return new ChannelLease(this, connection, channel);
+                    }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                    {
+                        abandonedOpen = opening;
+                        throw;
+                    }
                 }
                 catch (ChannelOpenBlockedException)
                 {
@@ -130,7 +135,15 @@ public sealed class RabbitMQDispatcher : IAsyncDisposable
         }
         catch
         {
-            _slots.Writer.TryWrite(idle);
+            if (abandonedOpen is null)
+            {
+                _slots.Writer.TryWrite(idle);
+            }
+            else
+            {
+                _ = ReturnSlotAfterOpenAsync(abandonedOpen);
+            }
+
             throw;
         }
     }
@@ -146,7 +159,26 @@ public sealed class RabbitMQDispatcher : IAsyncDisposable
             return;
         }
 
-        _ = _connectionManager.CloseChannelAsync(lease.Channel);
+        _ = ReturnSlotAfterCloseAsync(lease.Channel);
+    }
+
+    private async Task ReturnSlotAfterOpenAsync(Task<IChannel> opening)
+    {
+        await ((Task)opening).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        if (opening.IsCompletedSuccessfully)
+        {
+            await ReturnSlotAfterCloseAsync(opening.Result).ConfigureAwait(false);
+        }
+        else
+        {
+            _slots.Writer.TryWrite(null);
+        }
+    }
+
+    private async Task ReturnSlotAfterCloseAsync(IChannel channel)
+    {
+        // The client still counts the channel until its session shuts down.
+        await channel.CloseCompletelyAsync().ConfigureAwait(false);
         _slots.Writer.TryWrite(null);
     }
 
