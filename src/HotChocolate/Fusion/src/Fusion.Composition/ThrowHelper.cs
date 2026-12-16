@@ -32,4 +32,34 @@ internal static class ThrowHelper
 
     public static InvalidOperationException UnknownSourceSchema(string schemaName)
         => new($"The source schema '{schemaName}' has no index in the schema set table.");
+
+    public static ArgumentOutOfRangeException InvalidDefaultListSize(int value)
+        => new(
+            nameof(SourceSchemaMergerOptions.DefaultListSize),
+            value,
+            "The value must be non-negative.");
+
+    public static ArgumentOutOfRangeException InvalidMaxFieldCost(double value)
+        => new(
+            nameof(SourceSchemaMergerOptions.MaxFieldCost),
+            value,
+            "The value must be a non-negative finite number.");
+
+    public static ArgumentOutOfRangeException InvalidMaxTypeCost(double value)
+        => new(
+            nameof(SourceSchemaMergerOptions.MaxTypeCost),
+            value,
+            "The value must be a non-negative finite number.");
+
+    public static ArgumentOutOfRangeException InvalidMaxResponseSize(double value)
+        => new(
+            nameof(SourceSchemaMergerOptions.MaxResponseSize),
+            value,
+            "The value must be a non-negative finite number.");
+
+    public static ArgumentOutOfRangeException InvalidCostPlanCacheSize(int value)
+        => new(
+            nameof(SourceSchemaMergerOptions.CostPlanCacheSize),
+            value,
+            "The value must be positive.");
 }
