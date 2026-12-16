@@ -42,7 +42,7 @@ public interface ISortInputTypeDescriptor<T> : ISortInputTypeDescriptor
     /// from the specified <typeparamref name="T"/>.
     ///
     /// Explicit:
-    /// All sorting fields have to be specified explicitly via one of the `Sort`
+    /// All sorting fields have to be specified explicitly via one of the <c>Sort</c>
     /// methods.
     /// </param>
     ISortInputTypeDescriptor<T> BindFields(BindingBehavior bindingBehavior);

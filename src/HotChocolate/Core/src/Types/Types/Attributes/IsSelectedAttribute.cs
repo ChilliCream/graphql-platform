@@ -4,7 +4,7 @@ namespace HotChocolate.Types;
 
 /// <summary>
 /// Adds a middleware that checks if the specified fields are selected.
-/// This middleware adds a local state called `isSelected`.
+/// This middleware adds a local state called <c>isSelected</c>.
 /// <code>
 /// <![CDATA[
 /// [UseSelected("address", "items")]
@@ -23,7 +23,7 @@ public class IsSelectedAttribute : Attribute
 {
     /// <summary>
     /// Adds a middleware that checks if the specified fields are selected.
-    /// This middleware adds a local state called `isSelected`.
+    /// This middleware adds a local state called <c>isSelected</c>.
     /// <code>
     /// <![CDATA[
     /// [UseSelected("address", "items")]
@@ -64,7 +64,7 @@ public class IsSelectedAttribute : Attribute
 
     /// <summary>
     /// Adds a middleware that checks if the specified fields are selected.
-    /// This middleware adds a local state called `isSelected`.
+    /// This middleware adds a local state called <c>isSelected</c>.
     /// <code>
     /// <![CDATA[
     /// [UseSelected("address", "items")]
@@ -88,7 +88,7 @@ public class IsSelectedAttribute : Attribute
 
     /// <summary>
     /// Adds a middleware that checks if the specified fields are selected.
-    /// This middleware adds a local state called `isSelected`.
+    /// This middleware adds a local state called <c>isSelected</c>.
     /// <code>
     /// <![CDATA[
     /// [UseSelected("address", "items")]
@@ -115,7 +115,7 @@ public class IsSelectedAttribute : Attribute
 
     /// <summary>
     /// Adds a middleware that checks if the specified fields are selected.
-    /// This middleware adds a local state called `isSelected`.
+    /// This middleware adds a local state called <c>isSelected</c>.
     /// <code>
     /// <![CDATA[
     /// [UseSelected("address", "items")]
