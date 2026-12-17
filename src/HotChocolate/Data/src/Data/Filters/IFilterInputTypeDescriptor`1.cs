@@ -42,7 +42,7 @@ public interface IFilterInputTypeDescriptor<T> : IFilterInputTypeDescriptor
     /// from the specified <typeparamref name="T"/>.
     ///
     /// Explicit:
-    /// All filters have to be specified explicitly via one of the `Filter`
+    /// All filters have to be specified explicitly via one of the <c>Filter</c>
     /// methods.
     /// </param>
     IFilterInputTypeDescriptor<T> BindFields(BindingBehavior bindingBehavior);
