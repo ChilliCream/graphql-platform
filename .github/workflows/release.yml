@@ -37,7 +37,8 @@ jobs:
           GIT_TAG="${GITHUB_REF#refs/tags/}"
           MAJOR="${GIT_TAG%%.*}"
 
-          if [[ ! "$GIT_TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+          number='(0|[1-9][0-9]*)'
+          if [[ ! "$GIT_TAG" =~ ^$number\.$number\.$number(-[0-9A-Za-z.-]+)?$ ]]; then
             echo "::error::$GIT_TAG is not a valid version. Expected X.Y.Z or X.Y.Z-<suffix>."
             exit 1
           fi
