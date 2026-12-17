@@ -36,8 +36,10 @@ internal static class SourceSchemaSettingsReader
             return false;
         }
 
-        var schemaSettings =
-            sourceSchemaSettings.Deserialize(SettingsJsonSerializerContext.Default.SourceSchemaSettings)!;
+        // a batch document has no name of its own and no settings that apply to the source schema.
+        var schemaSettings = IsBatch(sourceSchemaSettings.RootElement)
+            ? new SourceSchemaSettings { Name = sourceSchemaName }
+            : sourceSchemaSettings.Deserialize(SettingsJsonSerializerContext.Default.SourceSchemaSettings)!;
         var options = schemaSettings.ToOptions();
 
         options.IsApolloFederationV1 = version is ApolloFederationVersion.Version1;
@@ -46,6 +48,30 @@ internal static class SourceSchemaSettingsReader
             options,
             version is null ? null : RemoveApolloFederationSupport(sourceSchemaSettings));
         return true;
+    }
+
+    internal static bool IsBatch(JsonElement settings)
+    {
+        if (settings.ValueKind is not JsonValueKind.Object)
+        {
+            return false;
+        }
+
+        if (settings.TryGetProperty("name", out var name)
+            && name.ValueKind is JsonValueKind.String)
+        {
+            return false;
+        }
+
+        foreach (var property in settings.EnumerateObject())
+        {
+            if (property.Name is not ("extensions" or "environments" or "name" or "transports" or "config"))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static JsonDocument RemoveApolloFederationSupport(JsonDocument sourceSchemaSettings)
