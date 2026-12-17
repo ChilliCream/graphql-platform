@@ -85,7 +85,8 @@ public sealed class RabbitMQQuorumRecoveryTests(RabbitMQFixture fixture)
 
             // each message was delivered once before, to the consumer that the broker took away
             Assert.Equal([("first", 1L), ("second", 1L)], delivered.Order());
-            Assert.True(manager.AreConsumersAttached());
+            Assert.True(
+                await Condition.WaitAsync(manager.AreConsumersAttached, TestTimeouts.Signal));
         }
         finally
         {
