@@ -387,6 +387,29 @@ internal static class LogEntryHelper
             .Build();
     }
 
+    public static LogEntry ConnectorFunctionNameReserved(
+        Directive directive,
+        string functionName,
+        string mapping,
+        string location,
+        SchemaCoordinate? coordinate,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_ConnectorFunctionNameReserved,
+                functionName,
+                mapping,
+                location,
+                schema.Name)
+            .SetCode(LogEntryCodes.ConnectorFunctionNameReserved)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(coordinate)
+            .SetTypeSystemMember(directive)
+            .SetSchema(schema)
+            .Build();
+    }
+
     public static LogEntry ConnectorFieldNotProvided(
         MutableObjectTypeDefinition type,
         MutableOutputFieldDefinition field,
