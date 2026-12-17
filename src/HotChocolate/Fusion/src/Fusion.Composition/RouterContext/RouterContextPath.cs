@@ -6,13 +6,14 @@ namespace HotChocolate.Fusion.RouterContext;
 internal static class RouterContextPath
 {
     /// <summary>
-    /// Determines whether the path is <c>$</c> followed by one or more <c>.name</c> segments. A
-    /// segment is either a plain name or a double quoted name that can escape <c>"</c> and
-    /// <c>\</c> with a backslash. Functions, wildcards and indexes are not valid.
+    /// Determines whether the path is <c>$</c> alone, which addresses the whole root, or <c>$</c>
+    /// followed by one or more <c>.name</c> segments. A segment is either a plain name or a name
+    /// in single or double quotes that can escape its quote character and <c>\</c> with a
+    /// backslash. Functions, wildcards and indexes are not valid.
     /// </summary>
     public static bool IsValid(string path)
     {
-        if (path.Length < 2 || path[0] != '$')
+        if (path.Length < 1 || path[0] != '$')
         {
             return false;
         }
@@ -33,7 +34,7 @@ internal static class RouterContextPath
                 return false;
             }
 
-            position = path[position] == '"'
+            position = path[position] is '"' or '\''
                 ? SkipQuotedSegment(path, position)
                 : SkipPlainSegment(path, position);
 
@@ -65,6 +66,8 @@ internal static class RouterContextPath
 
     private static int SkipQuotedSegment(string path, int position)
     {
+        var quote = path[position];
+
         // Skip the opening quote.
         position++;
 
@@ -74,14 +77,21 @@ internal static class RouterContextPath
         {
             var current = path[position];
 
-            if (current == '"')
+            if (current == quote)
             {
                 return length > 0 ? position + 1 : -1;
             }
 
             if (current == '\\')
             {
-                if (position + 1 >= path.Length || path[position + 1] is not ('"' or '\\'))
+                if (position + 1 >= path.Length)
+                {
+                    return -1;
+                }
+
+                var escaped = path[position + 1];
+
+                if (escaped != quote && escaped != '\\')
                 {
                     return -1;
                 }

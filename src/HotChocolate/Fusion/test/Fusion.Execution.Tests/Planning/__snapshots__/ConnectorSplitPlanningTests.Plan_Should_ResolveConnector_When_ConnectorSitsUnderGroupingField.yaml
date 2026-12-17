@@ -1,0 +1,36 @@
+id: d6c7084bedd88b34c38e671b0163d2406e823bf31c7945e2ee89d9423673b753
+operation:
+  - document: |
+      mutation {
+        user {
+          createOrder(userId: "1") {
+            id
+          }
+        }
+      }
+    kind: Mutation
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 1
+nodes:
+  - id: 1
+    type: Operation
+    schema: crm_UserMutations_createOrder_0
+    operation:
+      name: Op_123456789101112_1
+      kind: Mutation
+      document: |
+        mutation Op_123456789101112_1 {
+          user {
+            createOrder(userId: "1") {
+              id
+            }
+          }
+        }
+      hash: 6078d4dc2b188baa1ed13469331baab4409182c1dfb0d18bbdc05067cf256ee6
+      shortHash: 6078d4dc
+      xxHash: 6710610651260578465
+    resultSelectionSet: >-
+      { user }

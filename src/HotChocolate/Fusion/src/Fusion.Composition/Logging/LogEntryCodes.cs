@@ -30,6 +30,7 @@ public static class LogEntryCodes
     public const string ConnectorSourceDuplicated = "CONNECTOR_SOURCE_DUPLICATED";
     public const string ConnectorSourceUnknown = "CONNECTOR_SOURCE_UNKNOWN";
     public const string ConnectorRouteNotAbsolute = "CONNECTOR_ROUTE_NOT_ABSOLUTE";
+    public const string ConnectorFunctionNameReserved = "CONNECTOR_FUNCTION_NAME_RESERVED";
     public const string ConnectorHeaderInvalid = "CONNECTOR_HEADER_INVALID";
     public const string ConnectorFieldNotProvided = "CONNECTOR_FIELD_NOT_PROVIDED";
     public const string ConnectorSubscriptionNotSupported = "CONNECTOR_SUBSCRIPTION_NOT_SUPPORTED";
@@ -146,6 +147,7 @@ public static class LogEntryCodes
     public const string RouterContextInvalidGraphQL = "ROUTER_CONTEXT_INVALID_GRAPHQL";
     public const string RouterContextPathInvalid = "ROUTER_CONTEXT_PATH_INVALID";
     public const string RouterContextNestedRoot = "ROUTER_CONTEXT_NESTED_ROOT";
+    public const string RouterContextTypeClash = "ROUTER_CONTEXT_TYPE_CLASH";
     public const string RouterContextTypeShared = "ROUTER_CONTEXT_TYPE_SHARED";
     public const string SourceSchemaDevUrlMissing = "SOURCE_SCHEMA_DEV_URL_MISSING";
     public const string SourceSchemaUrlVariableUnresolved = "SOURCE_SCHEMA_URL_VARIABLE_UNRESOLVED";

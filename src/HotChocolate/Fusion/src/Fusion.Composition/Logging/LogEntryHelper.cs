@@ -387,6 +387,29 @@ internal static class LogEntryHelper
             .Build();
     }
 
+    public static LogEntry ConnectorFunctionNameReserved(
+        Directive directive,
+        string functionName,
+        string mapping,
+        string location,
+        SchemaCoordinate? coordinate,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_ConnectorFunctionNameReserved,
+                functionName,
+                mapping,
+                location,
+                schema.Name)
+            .SetCode(LogEntryCodes.ConnectorFunctionNameReserved)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(coordinate)
+            .SetTypeSystemMember(directive)
+            .SetSchema(schema)
+            .Build();
+    }
+
     public static LogEntry ConnectorFieldNotProvided(
         MutableObjectTypeDefinition type,
         MutableOutputFieldDefinition field,
@@ -2469,6 +2492,19 @@ internal static class LogEntryHelper
             .SetCode(LogEntryCodes.RouterContextPathInvalid)
             .SetSeverity(LogSeverity.Error)
             .SetTypeSystemMember(field)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry RouterContextTypeClash(
+        ITypeDefinition type,
+        ISchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(LogEntryHelper_RouterContextTypeClash, type.Name)
+            .SetCode(LogEntryCodes.RouterContextTypeClash)
+            .SetSeverity(LogSeverity.Error)
+            .SetTypeSystemMember(type)
             .SetSchema(schema)
             .Build();
     }
