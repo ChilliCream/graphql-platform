@@ -106,6 +106,14 @@ public class ProjectedListCallParserTests
         var call = Assert.IsType<FunctionCallNode>(branch);
         Assert.Equal(new Location(0, receiverText.Length, 1, 1), call.Receiver.Location);
         Assert.Equal(new Location(0, callText.Length, 1, 1), call.Location);
+        var list = call.Receiver switch
+        {
+            PathListValueSelectionNode path => path.ListValueSelection,
+            FunctionCallListValueSelectionNode function => function.ListValueSelection,
+            _ => throw new InvalidOperationException("Expected a list projection.")
+        };
+        var listStart = receiverText.IndexOf('[');
+        Assert.Equal(new Location(listStart, receiverText.Length, 1, listStart + 1), list.Location);
     }
 
     [Theory]
