@@ -54,9 +54,9 @@ internal static class ApolloTemplateConverter
             {
                 if (sourceName is not null && HasDisallowedVariable(expression.Mapping, []))
                 {
-                    throw new InvalidOperationException(
-                        $"The baseURL of source '{sourceName}' in schema '{schemaName}' "
-                        + "can only use $config and $env.");
+                    throw HotChocolate.Fusion.ThrowHelper.ApolloBaseUrlDisallowedVariable(
+                        sourceName,
+                        schemaName);
                 }
 
                 result.Append('{');

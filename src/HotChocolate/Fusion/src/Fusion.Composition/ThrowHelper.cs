@@ -6,6 +6,12 @@ namespace HotChocolate.Fusion;
 
 internal static class ThrowHelper
 {
+    public static InvalidOperationException ApolloBaseUrlDisallowedVariable(
+        string sourceName,
+        string? schemaName)
+        => new($"The baseURL of source '{sourceName}' in schema '{schemaName}' "
+            + "can only use $config and $env.");
+
     public static InvalidOperationException ReservedBatchEntryName(string name)
         => new($"'{name}' cannot be used as an entry name in a batch settings file.");
 

@@ -124,11 +124,11 @@ public sealed class ApolloTemplateConverterTests
     [InlineData("/items/{$args.items}",
         """/items/{$(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: $(true)->fusion__apollo_root()[id] }]->fusion__apollo_ungroup()->fusion__apollo_template()}""")]
     [InlineData("/items/{$args.items ?? $(\"fallback\")}",
-        """/items/{$(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: $(true)->fusion__apollo_root()[id] ?? $("fallback") }]->fusion__apollo_ungroup()->fusion__apollo_template()}""")]
+        """/items/{$(true)->fusion__apollo_coalesce($(true)->fusion__apollo_root()[id], $("fallback"))->fusion__apollo_template()}""")]
     [InlineData("/items/{$args.items ?! $(\"fallback\")}",
         """/items/{$(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: $(true)->fusion__apollo_root()[id] | $("fallback") }]->fusion__apollo_ungroup()->fusion__apollo_template()}""")]
     [InlineData("/items/{$(42) ?? $args.items}",
-        """/items/{$(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: $(42) ?? $(true)->fusion__apollo_root()[id] }]->fusion__apollo_ungroup()->fusion__apollo_template()}""")]
+        """/items/{$(true)->fusion__apollo_coalesce($(42), $(true)->fusion__apollo_root()[id])->fusion__apollo_template()}""")]
     public void ConvertRoute_Should_NormalizeRootList_When_UsedInTemplate(string source, string expected)
     {
         // arrange
