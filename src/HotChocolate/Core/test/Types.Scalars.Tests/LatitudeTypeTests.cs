@@ -1,5 +1,4 @@
 using System.Text.Json;
-using CookieCrumble.Xunit3.Attributes;
 using HotChocolate.Execution;
 using HotChocolate.Features;
 using HotChocolate.Language;
@@ -131,14 +130,14 @@ public class LatitudeTypeTests : ScalarTypeTestBase
         Assert.IsType<LeafCoercionException>(result);
     }
 
-    [Theory]
-    [UseCulture("en-US")]
+    [CulturedTheory(["en-US", "de-DE"])]
     [InlineData("38° 36' 0.000\" S", -38.6, 1)]
     [InlineData("66° 54' 0.000\" S", -66.9, 1)]
     [InlineData("39° 51' 21.600\" N", 39.86, 2)]
     [InlineData("52° 19' 48.000\" N", 52.33, 2)]
     [InlineData("51° 30' 28.800\" N", 51.508, 3)]
     [InlineData("64° 45' 18.000\" N", 64.755, 3)]
+    [InlineData("39° 51.36' N", 39.856, 3)]
     [InlineData("36° 16' 57.360\" N", 36.2826, 4)]
     [InlineData("6° 10' 50.160\" S", -6.1806, 4)]
     [InlineData("41° 53' 30.95\" N", 41.89193, 5)]
@@ -193,8 +192,7 @@ public class LatitudeTypeTests : ScalarTypeTestBase
         Assert.Equal(typeof(StringValueNode), result.GetType());
     }
 
-    [Theory]
-    [UseCulture("en-US")]
+    [CulturedTheory(["en-US", "de-DE"])]
     [InlineData(-38.6, "38° 36' 0\" S")]
     [InlineData(-66.9, "66° 54' 0\" S")]
     [InlineData(52.33, "52° 19' 48\" N")]
