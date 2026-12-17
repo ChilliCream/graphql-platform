@@ -292,6 +292,21 @@ public static class MessageBusHostBuilderExtensions
     }
 
     /// <summary>
+    /// Configures host information with services from the application when the runtime is built.
+    /// </summary>
+    public static IMessageBusHostBuilder Host(
+        this IMessageBusHostBuilder builder,
+        Action<IServiceProvider, IHostInfoDescriptor> configure)
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+
+        builder.Services.AddOptions<MessageBusSetup>(builder.Name)
+            .Configure<IServiceProvider>((setup, services) =>
+                setup.ConfigureMessageBus.Add(bus => bus.Host(host => configure(services, host))));
+        return builder;
+    }
+
+    /// <summary>
     /// Modifies messaging options through the host builder.
     /// </summary>
     /// <param name="builder">The host builder.</param>

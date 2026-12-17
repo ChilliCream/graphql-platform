@@ -1,7 +1,29 @@
+using Microsoft.Extensions.DependencyInjection;
+
 namespace Mocha.Transport.Postgres.Tests;
 
 public class PostgresTransportConfigurationTests
 {
+    [Fact]
+    public async Task AddPostgres_Should_UseApplicationServices_When_ConfiguringRuntime()
+    {
+        // arrange
+        var services = new ServiceCollection();
+        services.AddMessageBus()
+            .Host((sp, host) => host.ServiceName(sp.GetRequiredService<Settings>().Name))
+            .AddPostgres((sp, transport) =>
+                transport.ConnectionString(sp.GetRequiredService<Settings>().ConnectionString));
+        services.AddSingleton(new Settings("orders", "Host=localhost;Database=orders"));
+        await using var provider = services.BuildServiceProvider();
+
+        // act
+        var runtime = provider.GetRequiredService<IMessagingRuntime>();
+
+        // assert
+        Assert.Equal("orders", runtime.Host.ServiceName);
+        Assert.IsType<PostgresMessagingTransport>(Assert.Single(runtime.Transports));
+    }
+
     [Fact]
     public void DefaultName_Should_BePostgres()
     {
@@ -69,4 +91,6 @@ public class PostgresTransportConfigurationTests
         // assert
         Assert.Equal(5433, config.Port);
     }
+
+    private sealed record Settings(string Name, string ConnectionString);
 }
