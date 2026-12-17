@@ -913,7 +913,10 @@
     <value>The router context definitions contain invalid GraphQL: {0}</value>
   </data>
   <data name="LogEntryHelper_RouterContextPathInvalid" xml:space="preserve">
-    <value>The path '{0}' of the @{1} directive on the router context field '{2}' is invalid. A path is '$' followed by '.name' segments, where a segment can be quoted, and must not contain functions, wildcards or indexes.</value>
+    <value>The path '{0}' of the @{1} directive on the router context field '{2}' is invalid. A path is '$' optionally followed by '.name' segments, where a segment can be quoted with single or double quotes, and must not contain functions, wildcards or indexes.</value>
+  </data>
+  <data name="LogEntryHelper_RouterContextTypeClash" xml:space="preserve">
+    <value>The type '{0}' is used by the router context and by the composite schema.</value>
   </data>
   <data name="LogEntryHelper_RouterContextNestedRoot" xml:space="preserve">
     <value>The input type '{0}' in schema '{1}' is marked @routerContext but is used as the type of router context field '{2}'. Remove the marker.</value>

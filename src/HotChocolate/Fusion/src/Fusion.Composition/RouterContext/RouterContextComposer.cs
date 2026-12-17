@@ -85,19 +85,28 @@ internal sealed class RouterContextComposer
         var types = Merge(rootName, contributions, out var accepted);
         ValidateUnboundFields(accepted);
 
-        if (_log.HasErrors)
-        {
-            return ErrorHelper.RouterContextCompositionFailed();
-        }
-
         var scalarNames = builtIn.Types
             .OfType<MutableScalarTypeDefinition>()
             .Select(static t => t.Name)
             .ToImmutableArray();
 
+        var isUsed = accepted.Exists(static c => c.Owner.Kind is not RouterContextOwnerKind.BuiltIn)
+            || _sourceSchemas.Any(ConnectorContextReference.Exists);
+
+        if (isUsed)
+        {
+            ValidateTypeNames(types.Keys.Concat(scalarNames));
+        }
+
+        if (_log.HasErrors)
+        {
+            return ErrorHelper.RouterContextCompositionFailed();
+        }
+
         return new RouterContextDefinition(
             [.. types.Values.Select(static t => t.ToType())],
-            scalarNames);
+            scalarNames,
+            isUsed);
     }
 
     private static string GetRootName(
@@ -381,6 +390,7 @@ internal sealed class RouterContextComposer
                 new RouterContextField(
                     contribution.Field.Name,
                     contribution.TypeNode,
+                    contribution.DefaultValue,
                     contribution.Binding,
                     contribution.Owner));
         }
@@ -401,6 +411,21 @@ internal sealed class RouterContextComposer
         }
     }
 
+    private void ValidateTypeNames(IEnumerable<string> routerContextTypeNames)
+    {
+        foreach (var name in routerContextTypeNames)
+        {
+            foreach (var schema in _sourceSchemas)
+            {
+                if (schema.Types.TryGetType(name, out var type))
+                {
+                    _log.Write(RouterContextTypeClash(type, schema));
+                    break;
+                }
+            }
+        }
+    }
+
     private sealed record Contribution(
         string TypeName,
         MutableInputFieldDefinition Field,
@@ -408,7 +433,11 @@ internal sealed class RouterContextComposer
         RouterContextOwner Owner,
         MutableSchemaDefinition Schema)
     {
-        public ITypeNode TypeNode { get; } = Field.ToSyntaxNode().Type;
+        private readonly InputValueDefinitionNode _fieldNode = Field.ToSyntaxNode();
+
+        public ITypeNode TypeNode => _fieldNode.Type;
+
+        public IValueNode? DefaultValue => _fieldNode.DefaultValue;
     }
 
     private sealed class TypeBuilder(string name)
