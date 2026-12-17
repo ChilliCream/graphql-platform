@@ -1156,53 +1156,55 @@ public sealed class FieldSelectionMapValidator(
         ListValueSelectionNode selectionNode,
         FieldSelectionMapValidatorContext context)
     {
-        ListType? outputList = null;
+        context.OutputTypes.TryPeek(out var outputType);
+        var pathList = context.Nodes.ElementAtOrDefault(1) as PathListValueSelectionNode;
 
-        if (context.OutputTypes.TryPeek(out var outputType))
+        if (pathList is not null
+            && outputType?.NullableType() is ListType leafList
+            && leafList.ElementType().NamedType().IsLeafType())
         {
-            outputList = outputType.NullableType() as ListType;
-            if (context.Nodes.ElementAtOrDefault(1) is PathListValueSelectionNode pathList
-                && (outputList is null || outputList.ElementType.NamedType().IsLeafType()))
-            {
-                context.Errors.Add(
-                    string.Format(
-                        FieldSelectionMapValidator_FieldInvalidSubselections,
-                        GetLastFieldName(pathList.Path)));
+            context.Errors.Add(
+                string.Format(
+                    FieldSelectionMapValidator_FieldInvalidSubselections,
+                    GetLastFieldName(pathList.Path)));
 
-                return Break;
-            }
-
-            if (outputList is null)
-            {
-                context.Errors.Add(
-                    string.Format(
-                        FieldSelectionMapValidator_InvalidFieldParentType,
-                        selectionNode.ElementSelection,
-                        outputType));
-
-                return Break;
-            }
+            return Break;
         }
 
+        ListType? inputList = null;
         if (UsesListDestination(selectionNode, context))
         {
             var inputType = context.InputTypes.Peek();
-            if (inputType.NullableType() is not ListType inputList)
+            inputList = inputType.NullableType() as ListType;
+            if (inputList is null)
             {
-                context.Errors.Add(
-                    string.Format(
-                        FieldSelectionMapValidator_ExpectedListInputType,
-                        inputType.ToTypeNode().ToString(indented: false)));
+                context.Errors.Add(string.Format(
+                    FieldSelectionMapValidator_ExpectedListInputType,
+                    inputType.ToTypeNode().Print(indented: false)));
+                return Break;
+            }
+        }
 
+        if (outputType is not null)
+        {
+            if (outputType.NullableType() is not ListType outputList)
+            {
+                var printedType = outputType.ToTypeNode().Print(indented: false);
+                context.Errors.Add(pathList is null
+                    ? string.Format(FieldSelectionMapValidator_ExpectedListOutputType, printedType)
+                    : string.Format(
+                        FieldSelectionMapValidator_FieldExpectedListType,
+                        GetLastFieldName(pathList.Path),
+                        printedType));
                 return Break;
             }
 
-            context.InputTypes.Push(inputList.ElementType);
+            context.OutputTypes.Push(outputList.ElementType());
         }
 
-        if (outputList is not null)
+        if (inputList is not null)
         {
-            context.OutputTypes.Push(outputList.ElementType);
+            context.InputTypes.Push(inputList.ElementType());
         }
 
         return Continue;

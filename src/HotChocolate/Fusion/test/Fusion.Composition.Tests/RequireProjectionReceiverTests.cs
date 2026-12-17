@@ -473,7 +473,7 @@ public sealed class RequireProjectionReceiverTests
     [InlineData(
         "address[zip]->first()",
         "String!",
-        "The field 'address' does not return a composite type and cannot have subselections.")]
+        "The field 'address' must have a list type but has type 'Address!'.")]
     [InlineData(
         "codes[zip]->first()",
         "String!",
