@@ -21,6 +21,11 @@ internal sealed record OperationWorkItem(
     /// </summary>
     public bool AllowSourceSchemaReentry { get; init; }
 
+    /// <summary>
+    /// The template before alternative lookup branches were omitted, or null when none were omitted.
+    /// </summary>
+    public PlanNode? LookupOrderSplit { get; init; }
+
     public override int EstimatedDepth
         => Kind is OperationWorkItemKind.Root
             ? 1

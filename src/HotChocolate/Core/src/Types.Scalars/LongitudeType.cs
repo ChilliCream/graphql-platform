@@ -8,7 +8,7 @@ using static System.Math;
 namespace HotChocolate.Types;
 
 /// <summary>
-/// The `LongitudeType` scalar represents a valid decimal degrees longitude number.
+/// The <c>LongitudeType</c> scalar represents a valid decimal degrees longitude number.
 /// <a href="https://en.wikipedia.org/wiki/Longitude">Read More</a>
 /// </summary>
 public class LongitudeType : ScalarType<double, StringValueNode>

@@ -128,10 +128,7 @@ public sealed class HttpMultipartMiddleware : HttpPostMiddlewareBase
         var options = GetOptions(context);
 
         // Parse the string values of interest from the IFormCollection
-        var multipartRequest = ParseMultipartRequest(
-            form,
-            maxFileKeys: _formOptions.ValueCountLimit,
-            maxPaths: _formOptions.ValueCountLimit);
+        var multipartRequest = ParseMultipartRequest(form, maxFileKeys: _formOptions.ValueCountLimit);
         var fileMap = multipartRequest.FileMap;
         var requests = session.ParseRequest(multipartRequest.Operations);
 
@@ -222,10 +219,7 @@ public sealed class HttpMultipartMiddleware : HttpPostMiddlewareBase
         return requests;
     }
 
-    private static HttpMultipartRequest ParseMultipartRequest(
-        IFormCollection form,
-        int maxFileKeys,
-        int maxPaths)
+    private static HttpMultipartRequest ParseMultipartRequest(IFormCollection form, int maxFileKeys)
     {
         string? operations = null;
         Dictionary<string, string[]>? map = null;
@@ -247,7 +241,7 @@ public sealed class HttpMultipartMiddleware : HttpPostMiddlewareBase
                 }
 
                 field.Value.TryPeek(out var mapString);
-                map = FileMapReader.Read(mapString!, maxFileKeys, maxPaths);
+                map = FileMapReader.Read(mapString!, maxFileKeys);
             }
         }
 
@@ -307,22 +301,7 @@ public sealed class HttpMultipartMiddleware : HttpPostMiddlewareBase
                     // If we have a file key, replace it
                     if (hasChildNode && childNode!.FileKey is not null)
                     {
-                        if (reader.TokenType is not JsonTokenType.Null)
-                        {
-                            if (enforceNullValues)
-                            {
-                                throw ThrowHelper.HttpMultipartMiddleware_FileVariableValueNotNull(
-                                    childNode.FileKey);
-                            }
-
-                            // lenient: discard the structured placeholder the client sent
-                            if (reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray)
-                            {
-                                reader.Skip();
-                            }
-                        }
-
-                        writer.WriteStringValue(childNode.FileKey);
+                        WriteFileKey(ref reader, writer, childNode, enforceNullValues);
                     }
                     else if (hasChildNode)
                     {
@@ -350,22 +329,7 @@ public sealed class HttpMultipartMiddleware : HttpPostMiddlewareBase
                     // If we have a file key, replace it
                     if (hasChildNode && childNode!.FileKey is not null)
                     {
-                        if (reader.TokenType is not JsonTokenType.Null)
-                        {
-                            if (enforceNullValues)
-                            {
-                                throw ThrowHelper.HttpMultipartMiddleware_FileVariableValueNotNull(
-                                    childNode.FileKey);
-                            }
-
-                            // lenient: discard the structured placeholder the client sent
-                            if (reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray)
-                            {
-                                reader.Skip();
-                            }
-                        }
-
-                        writer.WriteStringValue(childNode.FileKey);
+                        WriteFileKey(ref reader, writer, childNode, enforceNullValues);
                     }
                     else if (hasChildNode)
                     {
@@ -388,6 +352,34 @@ public sealed class HttpMultipartMiddleware : HttpPostMiddlewareBase
                 CopyCurrentValue(ref reader, writer);
                 break;
         }
+    }
+
+    private static void WriteFileKey(
+        ref Utf8JsonReader reader,
+        Utf8JsonWriter writer,
+        FileMapTrieNode node,
+        bool enforceNullValues)
+    {
+        if (reader.TokenType is not JsonTokenType.Null)
+        {
+            if (enforceNullValues)
+            {
+                throw ThrowHelper.HttpMultipartMiddleware_FileVariableValueNotNull(node.FileKey!);
+            }
+
+            // lenient: discard the structured placeholder the client sent
+            if (reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray)
+            {
+                reader.Skip();
+            }
+        }
+
+        if (!node.TryBind())
+        {
+            throw ThrowHelper.HttpMultipartMiddleware_VariableStructureInvalid();
+        }
+
+        writer.WriteStringValue(node.FileKey);
     }
 
     private static void CopyCurrentValue(ref Utf8JsonReader reader, Utf8JsonWriter writer)
