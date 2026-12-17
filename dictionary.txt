@@ -157,6 +157,7 @@ Linq
 Liquibase
 longpaths
 lscache
+ltrimstr
 mapfile
 Marek
 marocchino
