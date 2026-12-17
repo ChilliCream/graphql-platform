@@ -3969,7 +3969,7 @@ public sealed partial class OperationPlanner
 
         public string MintAlias(
             FieldNode field,
-            Func<string, bool>? isAvailable = null,
+            Func<string, bool> isAvailable,
             Func<string, bool>? isPresent = null)
         {
             var key = new RequirementFieldSelectionKey(field);
@@ -3981,7 +3981,7 @@ public sealed partial class OperationPlanner
                     continue;
                 }
 
-                if (isAvailable?.Invoke(existing.Alias) != false)
+                if (isAvailable(existing.Alias))
                 {
                     return existing.Alias;
                 }
@@ -4247,13 +4247,13 @@ public sealed partial class OperationPlanner
         public RequirementAliasRegistry GetOrAdd(
             FieldNode field,
             out string alias,
-            Func<string, bool>? isAvailable,
+            Func<string, bool> isAvailable,
             Func<string, bool>? isPresent)
         {
             string? reusable = null;
             foreach (var entry in _entries)
             {
-                if (!entry.Key.Matches(field) || isAvailable?.Invoke(entry.Alias) == false)
+                if (!entry.Key.Matches(field) || !isAvailable(entry.Alias))
                 {
                     continue;
                 }
@@ -4277,7 +4277,7 @@ public sealed partial class OperationPlanner
             do
             {
                 alias = $"fusion__requirement_{field.Name.Value}_{nextAliasId++}";
-            } while (isAvailable?.Invoke(alias) == false);
+            } while (!isAvailable(alias));
 
             return new(
                 _entries.Add(new RequirementFieldAlias(new RequirementFieldSelectionKey(field), alias)), nextAliasId);

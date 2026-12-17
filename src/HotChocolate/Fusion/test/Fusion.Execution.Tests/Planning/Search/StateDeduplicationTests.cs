@@ -155,7 +155,7 @@ public sealed class StateDeduplicationTests(ITestOutputHelper output) : FusionTe
             RequirementAliases = node.RequirementAliases.GetOrAdd(
                 new FieldNode("id"),
                 out _,
-                isAvailable: null,
+                isAvailable: _ => true,
                 isPresent: null)
         };
 
