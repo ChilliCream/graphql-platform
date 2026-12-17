@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Text.Json;
 using HotChocolate.Features;
 using HotChocolate.Language;
@@ -96,13 +97,15 @@ public class LongitudeType : ScalarType<double, StringValueNode>
             var coords = LatitudeType.ValidationPattern.Matches(serialized);
             if (coords.Count > 0)
             {
-                var minute = double.TryParse(coords[0].Groups[2].Value, out var min)
-                    ? min / 60
-                    : 0;
-                var second = double.TryParse(coords[0].Groups[4].Value, out var sec)
+                var minute =
+                    double.Parse(coords[0].Groups[2].Value, CultureInfo.InvariantCulture) / 60;
+                var second = double.TryParse(
+                    coords[0].Groups[4].Value,
+                    CultureInfo.InvariantCulture,
+                    out var sec)
                     ? sec / 3600
                     : 0;
-                var degree = double.Parse(coords[0].Groups[1].Value);
+                var degree = double.Parse(coords[0].Groups[1].Value, CultureInfo.InvariantCulture);
                 var result = degree + minute + second;
 
                 // Southern and western coordinates must be negative decimals
@@ -136,14 +139,14 @@ public class LongitudeType : ScalarType<double, StringValueNode>
                 var seconds =
                     Round(minutesDecimal * 60, MaxPrecision, MidpointRounding.AwayFromZero);
 
-                var serializedLatitude = degree switch
-                {
-                    >= 0 and < Max => $"{degree}° {minutes}' {seconds}\" E",
-                    < 0 and > Min => $"{Abs(degree)}° {Abs(minutes)}' {Abs(seconds)}\" W",
-                    _ => $"{degree}° {minutes}' {seconds}\""
-                };
+                resultValue = degree >= 0
+                    ? string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"{degree}° {minutes}' {seconds}\" E")
+                    : string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"{Abs(degree)}° {Abs(minutes)}' {Abs(seconds)}\" W");
 
-                resultValue = serializedLatitude;
                 return true;
             }
 
