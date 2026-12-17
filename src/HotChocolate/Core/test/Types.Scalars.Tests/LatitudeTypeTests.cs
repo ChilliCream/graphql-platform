@@ -132,8 +132,10 @@ public class LatitudeTypeTests : ScalarTypeTestBase
 
     [CulturedTheory(["en-US", "de-DE"])]
     [InlineData("38° 36' 0.000\" S", -38.6, 1)]
+    [InlineData("38° 36' 0.000\" s", -38.6, 1)]
     [InlineData("66° 54' 0.000\" S", -66.9, 1)]
     [InlineData("39° 51' 21.600\" N", 39.86, 2)]
+    [InlineData("39° 51' 21.600\" n", 39.86, 2)]
     [InlineData("52° 19' 48.000\" N", 52.33, 2)]
     [InlineData("51° 30' 28.800\" N", 51.508, 3)]
     [InlineData("64° 45' 18.000\" N", 64.755, 3)]

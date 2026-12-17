@@ -119,7 +119,9 @@ public partial class LatitudeType : ScalarType<double, StringValueNode>
                 var result = degree + minute + second;
 
                 // Southern and western coordinates must be negative decimals
-                var deserialized = coords[0].Groups[7].Value is "W" or "S" ? -result : result;
+                var deserialized = coords[0].Groups[7].Value is "S" or "s" or "W" or "w"
+                    ? -result
+                    : result;
 
                 value = deserialized;
                 return IsValid(deserialized);

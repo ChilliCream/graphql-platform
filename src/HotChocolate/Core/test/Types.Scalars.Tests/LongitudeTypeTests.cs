@@ -133,7 +133,9 @@ public class LongitudeTypeTests : ScalarTypeTestBase
 
     [CulturedTheory(["en-US", "de-DE"])]
     [InlineData("176° 19' 26.576\" E", 176.3, 1)]
+    [InlineData("176° 19' 26.576\" e", 176.3, 1)]
     [InlineData("62° 12' 48.831\" W", -62.2, 1)]
+    [InlineData("62° 12' 48.831\" w", -62.2, 1)]
     [InlineData("4° 46' 6.456\" W", -4.77, 2)]
     [InlineData("6° 28' 33.481\" W", -6.48, 2)]
     [InlineData("0° 10' 6.902\" W", -0.169, 3)]
