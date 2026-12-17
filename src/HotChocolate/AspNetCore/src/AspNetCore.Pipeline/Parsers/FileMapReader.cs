@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using HotChocolate.AspNetCore.Utilities;
 
@@ -11,6 +12,7 @@ namespace HotChocolate.AspNetCore.Parsers;
 internal static class FileMapReader
 {
     private const int MaxPaths = 1024;
+    private const int MaxFileKeyLength = 256;
 
     /// <summary>
     /// Reads <paramref name="json"/> as an object that maps each file key to an array of variable paths.
@@ -22,7 +24,8 @@ internal static class FileMapReader
     /// </returns>
     /// <exception cref="GraphQLRequestException">
     /// <paramref name="json"/> is not an object of path arrays, or it has more than
-    /// <paramref name="maxFileKeys"/> file keys or more than 1,024 paths across all file keys.
+    /// <paramref name="maxFileKeys"/> file keys, a file key longer than 256 bytes once
+    /// JSON-escaped, or more than 1,024 paths across all file keys.
     /// </exception>
     public static Dictionary<string, string[]>? Read(string json, int maxFileKeys)
     {
@@ -80,6 +83,13 @@ internal static class FileMapReader
             }
 
             var fileKey = reader.GetString()!;
+
+            if (ExceedsMaxFileKeyLength(fileKey))
+            {
+                throw ThrowHelper.HttpMultipartMiddleware_Invalid_Form(
+                    ThrowHelper.FileMapReader_FileKeyLengthExceeded(MaxFileKeyLength));
+            }
+
             reader.Read();
 
             map[fileKey] = reader.TokenType switch
@@ -93,6 +103,11 @@ internal static class FileMapReader
         EnsureEnd(ref reader);
         return map;
     }
+
+    private static bool ExceedsMaxFileKeyLength(string fileKey)
+        => fileKey.Length > MaxFileKeyLength
+            || JsonEncodedText.Encode(fileKey, JavaScriptEncoder.UnsafeRelaxedJsonEscaping)
+                .EncodedUtf8Bytes.Length > MaxFileKeyLength;
 
     private static string[] ReadPaths(ref Utf8JsonReader reader, ref int pathCount)
     {
