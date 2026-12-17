@@ -22,6 +22,10 @@ internal static class WellKnownDirectiveNames
     public const string FusionEnumValue = "fusion__enumValue";
     public const string FusionExecution = "fusion__execution";
     public const string FusionField = "fusion__field";
+    public const string FusionFromEnvironmentVariable = "fusion__from_environment_variable";
+    public const string FusionFromHttpContext = "fusion__from_http_context";
+    public const string FusionFromRouterContext = "fusion__from_router_context";
+    public const string FusionFromSettings = "fusion__from_settings";
     public const string FusionGatewayField = "fusion__gateway_field";
     public const string FusionImplements = "fusion__implements";
     public const string FusionHttp = "fusion__http";

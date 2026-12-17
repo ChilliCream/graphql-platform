@@ -2495,4 +2495,17 @@ internal static class LogEntryHelper
             .SetSchema(schema)
             .Build();
     }
+
+    public static LogEntry RouterContextTypeClash(
+        ITypeDefinition type,
+        ISchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(LogEntryHelper_RouterContextTypeClash, type.Name)
+            .SetCode(LogEntryCodes.RouterContextTypeClash)
+            .SetSeverity(LogSeverity.Error)
+            .SetTypeSystemMember(type)
+            .SetSchema(schema)
+            .Build();
+    }
 }
