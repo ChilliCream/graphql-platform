@@ -160,7 +160,7 @@ internal sealed partial class SettingsComposer
 
                     if (optionType is null)
                     {
-                        throw SettingsThrowHelper.ReservedBatchEntryName(entry.Name);
+                        throw ThrowHelper.ReservedBatchEntryName(entry.Name);
                     }
 
                     var properties = SettingsJsonSerializerContext.Default.GetTypeInfo(optionType)!.Properties;
@@ -168,7 +168,7 @@ internal sealed partial class SettingsComposer
                     {
                         if (!properties.Any(p => p.Name == property.Name))
                         {
-                            throw SettingsThrowHelper.ReservedBatchEntryName(entry.Name);
+                            throw ThrowHelper.ReservedBatchEntryName(entry.Name);
                         }
                     }
                 }
@@ -176,26 +176,28 @@ internal sealed partial class SettingsComposer
                 continue;
             }
 
-            if (entry.Name is NamePropertyName or ExtensionsPropertyName or EnvironmentsPropertyName)
+            if (entry.Name is NamePropertyName
+                or ExtensionsPropertyName
+                or EnvironmentsPropertyName)
             {
                 continue;
             }
 
             if (entry.Name is TransportsPropertyName or ConfigPropertyName)
             {
-                throw SettingsThrowHelper.ReservedBatchEntryName(entry.Name);
+                throw ThrowHelper.ReservedBatchEntryName(entry.Name);
             }
 
             if (entry.Value.ValueKind is not JsonValueKind.Object)
             {
-                throw SettingsThrowHelper.BatchEntryMustBeObject(entry.Name);
+                throw ThrowHelper.BatchEntryMustBeObject(entry.Name);
             }
 
             foreach (var property in entry.Value.EnumerateObject())
             {
                 if (SourceSchemaSettingsReader.IsSchemaLevelOption(property.Name))
                 {
-                    throw SettingsThrowHelper.SchemaLevelOptionInBatchEntry(
+                    throw ThrowHelper.SchemaLevelOptionInBatchEntry(
                         property.Name,
                         entry.Name);
                 }
@@ -203,7 +205,7 @@ internal sealed partial class SettingsComposer
 
             if (!definedNames.Add(entry.Name))
             {
-                throw SettingsThrowHelper.DuplicateSettingsEntry(entry.Name);
+                throw ThrowHelper.DuplicateSettingsEntry(entry.Name);
             }
 
             WriteSourceSchema(
@@ -232,7 +234,7 @@ internal sealed partial class SettingsComposer
 
         if (!definedNames.Add(schemaName))
         {
-            throw SettingsThrowHelper.DuplicateSettingsEntry(schemaName);
+            throw ThrowHelper.DuplicateSettingsEntry(schemaName);
         }
 
         // next we collect the variables

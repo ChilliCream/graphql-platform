@@ -724,15 +724,23 @@ public sealed class SettingsComposerBatchTests
     {
         // arrange
         using var settings = JsonDocument.Parse($$"""{ "name": "crm", "crm": {}, "{{name}}": {} }""");
+        using var defaults = JsonDocument.Parse("""{ "name": "crm", "crm": {} }""");
         var log = new CompositionLog();
 
         // act
         var success = SourceSchemaSettingsReader.TryRead("crm", settings, log, out var result);
+        SourceSchemaSettingsReader.TryRead("crm", defaults, log, out var defaultResult);
+        var satisfiability = new Options.SatisfiabilityOptions();
+        var defaultSatisfiability = new Options.SatisfiabilityOptions();
+        result.Settings.Satisfiability?.MergeInto(satisfiability);
+        defaultResult.Settings.Satisfiability?.MergeInto(defaultSatisfiability);
         var composed = Compose([settings.RootElement], log);
 
         // assert
         Assert.True(success);
         Assert.Equal("crm", result.Settings.Name);
+        Assert.Equivalent(defaultResult.Options, result.Options, strict: true);
+        Assert.Equivalent(defaultSatisfiability, satisfiability, strict: true);
         composed.MatchInlineSnapshot(
             """
             {
