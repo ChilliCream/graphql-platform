@@ -80,6 +80,29 @@ To inspect a stored message, parse its envelope with `MessageEnvelopeReader.Pars
 `runtime.DeserializeMessage(envelope)` on the configured `IMessagingRuntime`. The message type
 and serializer must be registered on that runtime.
 
+## Wait for a delivery
+
+Register a probe before building the provider. Each wait starts at the beginning of the recorded
+history. Multiple waits can match the same event, including one delivered before the wait began.
+
+```csharp
+var builder = new ServiceCollection().AddMessageBus().AddInMemory();
+var orders = builder.Observe<OrderPlaced>();
+
+await using var provider = builder.Services.BuildServiceProvider();
+await using var running = await provider.StartMessageBusAsync(ct);
+await using var scope = provider.CreateAsyncScope();
+var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+await bus.PublishAsync(new OrderPlaced(42), ct);
+
+var placed = await orders.WaitAsync(o => o.OrderId == 42, cancellationToken: ct);
+Assert.Equal(placed, Assert.Single(orders.Messages));
+```
+
+The default timeout is ten seconds. Pass `timeout` to change it. A timeout reports the message
+type and how many deliveries the predicate examined. To observe a callback directly, pass
+`probe.Record` as an `Action<T>` on a new `MessageProbe<T>`.
+
 ## Test a saga
 
 Supply a fresh saga definition. Each message goes through its consumer and the in-memory saga
