@@ -200,7 +200,8 @@ internal sealed class ApolloMappingConverter(
 
     private static IEnumerable<string> GetStaticKeys(ApolloSelectionListNode selection)
     {
-        if (selection.Items is [ApolloPathSelectionNode { Kind: ApolloPathSelectionKind.Anonymous } item])
+        if (selection.Items is
+            [ApolloPathSelectionNode { Kind: ApolloPathSelectionKind.Anonymous } item])
         {
             return GetExpressionKeys(item.Path);
         }
@@ -217,7 +218,8 @@ internal sealed class ApolloMappingConverter(
                 yield return name;
             }
             else if (item is ApolloPathSelectionNode spread
-                && spread.Kind is ApolloPathSelectionKind.Spread or ApolloPathSelectionKind.ImplicitSpread)
+                && spread.Kind is ApolloPathSelectionKind.Spread
+                    or ApolloPathSelectionKind.ImplicitSpread)
             {
                 var keys = GetSpreadSelection(spread.Path) is { } nested
                     ? GetStaticKeys(nested)
@@ -263,7 +265,8 @@ internal sealed class ApolloMappingConverter(
         => UnwrapExpression(expression) switch
         {
             ApolloObjectNode obj => GetStaticKeys(obj.Selection),
-            ApolloPathNode path when GetSpreadSelection(path) is { } selection => GetStaticKeys(selection),
+            ApolloPathNode path when GetSpreadSelection(path) is { } selection
+                => GetStaticKeys(selection),
             ApolloPathNode path when GetMatch(path) is { } match => GetMatchKeys(match),
             _ => []
         };
@@ -272,7 +275,8 @@ internal sealed class ApolloMappingConverter(
         => UnwrapExpression(expression) switch
         {
             ApolloObjectNode obj => HasUnknownSpreadKeys(obj.Selection),
-            ApolloPathNode path when GetSpreadSelection(path) is { } selection => HasUnknownSpreadKeys(selection),
+            ApolloPathNode path when GetSpreadSelection(path) is { } selection
+                => HasUnknownSpreadKeys(selection),
             ApolloPathNode path when GetMatch(path) is { } match => HasUnknownMatchKeys(match),
             _ => true
         };
@@ -302,10 +306,12 @@ internal sealed class ApolloMappingConverter(
             || HasUnknownExpressionKeys(result));
 
     private static bool HasUnknownSpreadKeys(ApolloSelectionListNode selection)
-        => selection.Items is [ApolloPathSelectionNode { Kind: ApolloPathSelectionKind.Anonymous } item]
+        => selection.Items is
+            [ApolloPathSelectionNode { Kind: ApolloPathSelectionKind.Anonymous } item]
             ? HasUnknownExpressionKeys(item.Path)
             : selection.Items.Any(member => member is ApolloPathSelectionNode spread
-                && spread.Kind is ApolloPathSelectionKind.Spread or ApolloPathSelectionKind.ImplicitSpread
+                && spread.Kind is ApolloPathSelectionKind.Spread
+                    or ApolloPathSelectionKind.ImplicitSpread
                 && (GetSpreadSelection(spread.Path) is { } nested
                     ? HasUnknownSpreadKeys(nested)
                     : GetMatch(spread.Path) is not { } match || HasUnknownMatchKeys(match)));
