@@ -102,6 +102,9 @@
   <data name="ThrowHelper_MultipartFormReader_ValueCountLimitExceeded" xml:space="preserve">
     <value>Form value count limit {0} exceeded.</value>
   </data>
+  <data name="ThrowHelper_FileMapReader_FileKeyLengthExceeded" xml:space="preserve">
+    <value>A file key in the `map` field is longer than {0:N0} bytes.</value>
+  </data>
   <data name="ThrowHelper_FileMapReader_PathLimitExceeded" xml:space="preserve">
     <value>The `map` field has more than {0:N0} variable paths.</value>
   </data>
