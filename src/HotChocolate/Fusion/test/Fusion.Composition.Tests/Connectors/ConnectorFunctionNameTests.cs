@@ -66,6 +66,30 @@ public sealed class ConnectorFunctionNameTests
             entry.Message);
     }
 
+    [Fact]
+    public void Compose_Should_RejectOrderedApolloMerge_When_AuthoredSelectionClaimsFields()
+    {
+        // arrange
+        const string sdl = """
+            type Query { user: User @map(selection: "$({})->fusion__apollo_merge({ id: $(1) })") }
+            type User { id: ID }
+            """;
+        var log = new CompositionLog();
+        var composer = new SchemaComposer([new("crm", sdl)], new SchemaComposerOptions(), log);
+
+        // act
+        var result = composer.Compose();
+
+        // assert
+        Assert.True(result.IsFailure);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogEntryCodes.ConnectorFunctionNameReserved, entry.Code);
+        Assert.Equal(
+            "The function 'fusion__apollo_merge' is reserved and cannot be called in @map selection "
+            + "on 'Query.user' in schema 'crm'.",
+            entry.Message);
+    }
+
     [Theory]
     [InlineData("https://example.com/{$(true)->fusion__x()}", "fixed", "@http route")]
     [InlineData("https://example.com", "{$(true)->fusion__x()}", "@http headers.value for header 'X-Test'")]

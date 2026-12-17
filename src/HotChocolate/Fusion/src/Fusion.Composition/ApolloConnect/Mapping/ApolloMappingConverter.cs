@@ -40,7 +40,9 @@ internal sealed class ApolloMappingConverter(
         {
             result = converter.ConvertObject(selection, targetType, scope);
 
-            if (result is ObjectValueSelectionNode or FunctionCallObjectValueSelectionNode && IsList(targetType))
+            if ((result is ObjectValueSelectionNode or FunctionCallObjectValueSelectionNode
+                || IsOrderedObjectMerge(result))
+                && IsList(targetType))
             {
                 result = WrapList(result, targetType!);
             }
@@ -119,6 +121,12 @@ internal sealed class ApolloMappingConverter(
             StringComparer.Ordinal);
         var unknownSpreads = new List<(int Index, int Ordinal)>();
         var spreadOperands = ImmutableArray.CreateBuilder<IFunctionArgumentNode>();
+        var entries = new List<(string? Name, IValueSelectionNode Value, string[]? SpreadKeys)>();
+        var guaranteedKeys = new HashSet<string>(StringComparer.Ordinal);
+        var firstPositions = new Dictionary<string, int>(StringComparer.Ordinal);
+        (string? Key, int Position) previousCandidate = (null, -1);
+        var position = 0;
+        var requiresOrderedMerge = false;
 
         for (var i = 0; i < selection.Items.Length; i++)
         {
@@ -128,10 +136,20 @@ internal sealed class ApolloMappingConverter(
             {
                 // A spread consumes the operand's actual shape, not the output field's list shape.
                 var ordinal = spreadOperands.Count;
-                spreadOperands.Add(AsArgument(ConvertPath(spread.Path, null, scope)));
+                var operand = AsArgument(ConvertPath(spread.Path, null, scope));
+                spreadOperands.Add(operand);
                 if (GetSpreadSelection(spread.Path) is { } spreadSelection)
                 {
-                    foreach (var key in GetStaticKeys(spreadSelection).Distinct(StringComparer.Ordinal))
+                    var keys = GetStaticKeys(spreadSelection)
+                        .Distinct(StringComparer.Ordinal).ToArray();
+                    entries.Add((null, operand, keys));
+                    requiresOrderedMerge |= IsOrderedObjectMerge(operand)
+                        || operand is FunctionCallNode
+                        {
+                            Name.Value: Prefix + "project",
+                            Arguments: [LambdaNode lambda]
+                        } && IsOrderedObjectMerge(lambda.Body);
+                    foreach (var key in keys)
                     {
                         AddContribution(key, i, SpreadKey(ordinal, key));
                     }
@@ -139,6 +157,8 @@ internal sealed class ApolloMappingConverter(
                 else
                 {
                     unknownSpreads.Add((i, ordinal));
+                    entries.Add((null, operand, []));
+                    previousCandidate = (null, position++);
                 }
 
                 continue;
@@ -153,7 +173,27 @@ internal sealed class ApolloMappingConverter(
                 ApolloPathSelectionNode field => ConvertPath(field.Path, fieldType, scope),
                 _ => Encode(member.Location, "object member")
             };
+            entries.Add((name, fieldValue, null));
             AddContribution(name, i, fieldValue);
+        }
+
+        if (requiresOrderedMerge)
+        {
+            var ordered = ImmutableArray.CreateBuilder<IFunctionArgumentNode>(entries.Count);
+            // A fixed value keeps the spread hint separate from a postfix list projection.
+            foreach (var (name, value, spreadKeys) in entries)
+            {
+                ordered.Add(name is not null
+                    ? new FunctionArgumentObjectNode([new(new NameNode(name), AsArgument(value))])
+                    : new FunctionArgumentListNode(
+                        [value, new LiteralValueSelectionNode(new ListValueNode(
+                            [.. spreadKeys!.Select(key => new StringValueNode(key))]))]));
+            }
+
+            return Call(
+                new LiteralValueSelectionNode(new ObjectValueNode([])),
+                "merge",
+                ordered.MoveToImmutable());
         }
 
         var fields = ImmutableArray.CreateBuilder<ObjectFieldSelectionNode>(names.Count);
@@ -193,9 +233,34 @@ internal sealed class ApolloMappingConverter(
                 names.Add(name);
             }
 
+            // Only contributions that can insert a new key affect its position.
+            if (!guaranteedKeys.Contains(name))
+            {
+                if (!firstPositions.TryAdd(name, position)
+                    && previousCandidate.Key != name
+                    && previousCandidate.Position > firstPositions[name])
+                {
+                    requiresOrderedMerge = true;
+                }
+
+                previousCandidate = (name, position++);
+
+                if (value is LiteralValueSelectionNode)
+                {
+                    guaranteedKeys.Add(name);
+                }
+            }
+
             values.Add((index, value));
         }
     }
+
+    private static bool IsOrderedObjectMerge(IValueSelectionNode value)
+        => value is FunctionCallNode
+        {
+            Name.Value: Prefix + "merge",
+            Receiver: LiteralValueSelectionNode { Value: ObjectValueNode { Fields.IsEmpty: true } }
+        };
 
     private static IEnumerable<string> GetStaticKeys(ApolloSelectionListNode selection)
     {

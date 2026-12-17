@@ -96,7 +96,7 @@ public sealed class ApolloMappingConverterTests
         """)]
     [InlineData("id ...$.details id: 2",
         """
-        $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_prop("details")).{ id: $(true)->fusion__apollo_merge($(true)->fusion__apollo_root()->fusion__apollo_prop("id"), $(true)->fusion__apollo_spread_key(0, "id"), $(2)) }
+        $({})->fusion__apollo_merge({ id: $(true)->fusion__apollo_root()->fusion__apollo_prop("id") }, [$(true)->fusion__apollo_root()->fusion__apollo_prop("details"), $([])], { id: $(2) })
         """)]
     [InlineData("id $.info { unrelated }",
         """
@@ -104,7 +104,7 @@ public sealed class ApolloMappingConverterTests
         """)]
     [InlineData("id ...$.details ...$.branch { ...$.inner { id } }",
         """
-        $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_prop("details"), $(true)->fusion__apollo_root()->fusion__apollo_prop("branch")->fusion__apollo_project(x1 => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_prop("inner")->fusion__apollo_project(x => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { id: $(true)->fusion__apollo_root()->fusion__apollo_prop("id") } }]->fusion__apollo_ungroup())).{ id: $(true)->fusion__apollo_spread_key(0, "id") } }]->fusion__apollo_ungroup())).{ id: $(true)->fusion__apollo_merge($(true)->fusion__apollo_root()->fusion__apollo_prop("id"), $(true)->fusion__apollo_spread_key(0, "id"), $(true)->fusion__apollo_spread_key(1, "id")) }
+        $({})->fusion__apollo_merge({ id: $(true)->fusion__apollo_root()->fusion__apollo_prop("id") }, [$(true)->fusion__apollo_root()->fusion__apollo_prop("details"), $([])], [$(true)->fusion__apollo_root()->fusion__apollo_prop("branch")->fusion__apollo_project(x1 => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_prop("inner")->fusion__apollo_project(x => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { id: $(true)->fusion__apollo_root()->fusion__apollo_prop("id") } }]->fusion__apollo_ungroup())).{ id: $(true)->fusion__apollo_spread_key(0, "id") } }]->fusion__apollo_ungroup()), $(["id"])])
         """)]
     [InlineData("...$({ name: 'N', id: 1 }) id: 2",
         """
@@ -149,6 +149,44 @@ public sealed class ApolloMappingConverterTests
         AssertRoundTrip(native);
         native.MatchInlineSnapshot(
             """{ sample: $(true)->fusion__apollo_coalesce($(null), $(null)) }""");
+        Assert.True(log.IsEmpty);
+    }
+
+    [Theory]
+    // With absent missing, Apollo inserts land first; with absent present, it inserts sky first.
+    [InlineData("{ sky: $.absent?, land: 1, sky: 2 }",
+        """
+        $({})->fusion__apollo_merge({ sky: $(true)->fusion__apollo_root()->fusion__apollo_prop("absent", true)->fusion__optional() }, { land: $(1) }, { sky: $(2) })
+        """)]
+    // Consecutive contributions keep sky before land with either input.
+    [InlineData("{ sky: $.absent?, sky: 2, land: 1 }",
+        """
+        { sky: $(true)->fusion__apollo_merge($(true)->fusion__apollo_root()->fusion__apollo_prop("absent", true)->fusion__optional(), $(2)), land: $(1) }
+        """)]
+    // The first sky is always present, so it fixes the position with either input.
+    [InlineData("{ sky: 2, land: 1, sky: $.absent? }",
+        """
+        { sky: $(true)->fusion__apollo_merge($(2), $(true)->fusion__apollo_root()->fusion__apollo_prop("absent", true)->fusion__optional()), land: $(1) }
+        """)]
+    [InlineData("{ sky: null, land: 1, sky: $.absent? }",
+        """
+        { sky: $(true)->fusion__apollo_merge($(null), $(true)->fusion__apollo_root()->fusion__apollo_prop("absent", true)->fusion__optional()), land: $(1) }
+        """)]
+    public void Convert_Should_PreserveContributionOrder_When_ObjectKeysRepeat(
+        string source,
+        string snapshot)
+    {
+        // arrange
+        var log = new CompositionLog();
+        var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
+
+        // act
+        var native = ApolloMappingConverter.Convert(
+            document, new Dictionary<string, IValueSelectionNode>(), source, null, log);
+
+        // assert
+        AssertRoundTrip(native);
+        native.MatchInlineSnapshot(snapshot);
         Assert.True(log.IsEmpty);
     }
 
@@ -411,6 +449,44 @@ public sealed class ApolloMappingConverterTests
             .Select(field => field.Name));
         AssertRoundTrip(native);
         native.MatchInlineSnapshot(snapshot);
+    }
+
+    [Theory]
+    [InlineData("[User!]!", "id: $.absent? ...$.details unrelated: 'N' id: 2",
+        """
+        [$({})->fusion__apollo_merge({ id: $(true)->fusion__apollo_root()->fusion__apollo_prop("absent", true)->fusion__optional() }, [$(true)->fusion__apollo_root()->fusion__apollo_prop("details"), $([])], { unrelated: $("N") }, { id: $(2) })]
+        """, new[] { "id", "unrelated" })]
+    [InlineData("User", "id: $.absent? ...$.details { unrelated: 'N' } id: 2",
+        """
+        $({})->fusion__apollo_merge({ id: $(true)->fusion__apollo_root()->fusion__apollo_prop("absent", true)->fusion__optional() }, [$(true)->fusion__apollo_root()->fusion__apollo_prop("details")->fusion__apollo_project(x => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { unrelated: $("N") } }]->fusion__apollo_ungroup()), $(["unrelated"])], { id: $(2) })
+        """, new[] { "id", "unrelated" })]
+    public void Convert_Should_PreserveProvidedFields_When_OrderedMergeContainsSpreads(
+        string returnType,
+        string source,
+        string snapshot,
+        string[] providedFields)
+    {
+        // arrange
+        var log = new CompositionLog();
+        var type = GetUserType(ParseSchema(returnType, "{ id }", log));
+        var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
+        var native = ApolloMappingConverter.Convert(
+            document, new Dictionary<string, IValueSelectionNode>(), source, type, log);
+        var schema = ParseSchema(returnType, native, log);
+        var schemas = ImmutableSortedSet.Create(
+            new SchemaByNameComparer<MutableSchemaDefinition>(), schema);
+        new SourceSchemaPreprocessor(schema, schemas, log).Preprocess();
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, log);
+
+        // assert
+        AssertRoundTrip(native);
+        native.MatchInlineSnapshot(snapshot);
+        Assert.True(result.IsSuccess);
+        var user = (MutableObjectTypeDefinition)Assert.Single(result.Value).Types["User"];
+        Assert.Equal(providedFields, ((IEnumerable<MutableOutputFieldDefinition>)user.Fields)
+            .Select(field => field.Name));
     }
 
     [Theory]

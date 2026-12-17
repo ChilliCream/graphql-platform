@@ -67,6 +67,52 @@ public sealed class ConnectorSelectionReaderTests
             result.Fields.Select(f => f.Type.Name).ToArray());
     }
 
+    [Theory]
+    [InlineData(
+        """$({})->fusion__apollo_merge({ id: $(1) }, { address: $({})->fusion__apollo_merge({ city: $("N") }) }, { id: $(2) })""",
+        "User.id,User.address,Address.city,User.id")]
+    [InlineData(
+        """[$({})->fusion__apollo_merge({ name: $("N") }, [$args.spread, $(["id"])])]""",
+        "User.name,User.id")]
+    [InlineData("""$({})->merge({ id: $(1) })""", "")]
+    [InlineData("""$(true)->fusion__apollo_merge({ id: $(1) })""", "")]
+    public void ReadProvidedFields_Should_VisitOnlyOrderedApolloObjectMerge(
+        string source,
+        string expected)
+    {
+        // arrange
+        var schema = CreateSchema();
+
+        // act
+        var result = ConnectorSelectionReader.ReadProvidedFields(
+            schema, source, schema.Types["User"]);
+
+        // assert
+        Assert.True(result.IsParsed);
+        Assert.Equal(expected, string.Join(',', result.Fields.Select(f => f.Field.Coordinate)));
+    }
+
+    [Fact]
+    public void ReadProvidedFields_Should_PreserveParents_When_OrderedMergeIsProjected()
+    {
+        // arrange
+        var schema = CreateSchema();
+        const string source = """
+            { address: $args.value->fusion__apollo_project(x => $({})->fusion__apollo_merge({ city: $(1) })) }
+            """;
+
+        // act
+        var result = ConnectorSelectionReader.ReadProvidedFields(
+            schema, source, schema.Types["User"]);
+
+        // assert
+        Assert.True(result.IsParsed);
+        Assert.Equal(["User.address", "Address.city"],
+            result.Fields.Select(f => f.Field.Coordinate.ToString()));
+        Assert.Equal(
+            [null, "User.address"], result.Fields.Select(f => f.Parent?.Field.Coordinate.ToString()));
+    }
+
     private static MutableSchemaDefinition CreateSchema()
         => SchemaParser.Parse(
             // lang=graphql
