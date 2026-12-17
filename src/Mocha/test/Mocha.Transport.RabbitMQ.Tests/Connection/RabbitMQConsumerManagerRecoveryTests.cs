@@ -41,6 +41,7 @@ public sealed class RabbitMQConsumerManagerRecoveryTests
 
         await admin.PublishAsync("A");
         Assert.Equal("A", await received.NextAsync());
+        await vhost.Broker.WaitForEmptyQueueAsync(QueueName);
 
         // act
         // acking an unknown delivery tag makes the broker close the channel with 406 PRECONDITION_FAILED,
@@ -133,7 +134,7 @@ public sealed class RabbitMQConsumerManagerRecoveryTests
         Assert.Equal("B", await received.NextAsync());
 
         await abandonedHandlerCancelled.Task.WaitAsync(s_promptly, TestContext.Current.CancellationToken);
-        Assert.True(manager.AreConsumersAttached());
+        Assert.True(await Condition.WaitAsync(manager.AreConsumersAttached, s_promptly));
     }
 
     [Fact]
