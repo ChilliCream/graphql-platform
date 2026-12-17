@@ -329,6 +329,8 @@ public sealed class NitroSeedUpdateMonitorTests : IAsyncLifetime
         // act
         monitor.Start(stopping.Token);
         await WaitUntilAsync(() => attempts == 1);
+        await gate.WaitAsync(TestContext.Current.CancellationToken);
+        gate.Release();
         var rolledBack = coordinator.GetSeed("gateway")!.SchemaHash == originalHash;
         var filesAfterRollback = Directory.GetFiles(_directory.GetPath("run"), "*.far").Length;
         timeProvider.Advance(TimeSpan.FromSeconds(13));
