@@ -2702,7 +2702,8 @@ AddErrors_Next:
 
             if (!contextRoots.IsDefaultOrEmpty)
             {
-                resolvers[i] = new ContextRootResolver(contextRoots, requiredData[i].ContextReadBindings, targetDepth);
+                resolvers[i] = new ContextRootResolver(
+                    contextRoots, requiredData[i].ContextReadBindings, targetDepth);
             }
         }
 
@@ -4591,7 +4592,8 @@ AddErrors_Next:
                 {
                     if (TryGetRoot(target, candidate, out var root))
                     {
-                        _resolved[count++] = new ContextRootElement(context.Name, root, candidate.ReadBindings);
+                        _resolved[count++] = new ContextRootElement(
+                            context.Name, root, candidate.ReadBindings);
                         break;
                     }
                 }

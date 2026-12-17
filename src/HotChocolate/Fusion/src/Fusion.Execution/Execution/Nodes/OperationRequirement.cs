@@ -98,7 +98,8 @@ public record OperationRequirement(
     {
         var reads = ValueSelectionToSelectionSetRewriter.Rewrite([Map]);
         var parents = ResolveReadParents(operation, Path);
-        var contextReads = ValueSelectionToSelectionSetRewriter.RewriteContextPaths([AuthoredContextMap ?? Map]);
+        var contextReads = ValueSelectionToSelectionSetRewriter.RewriteContextPaths(
+            [AuthoredContextMap ?? Map]);
         var contextBindings = ImmutableArray.CreateBuilder<SelectionSetNode?>(ContextRoots.Length);
         foreach (var root in ContextRoots)
         {
@@ -109,14 +110,16 @@ public record OperationRequirement(
             }
 
             contextBindings.Add(contextReads.TryGetValue(root.Name, out var selectionSet)
-                ? BindReads(selectionSet, contextParents, expectedKey: null, responsePath: AuthoredContextMap is null)
+                ? BindReads(selectionSet, contextParents, expectedKey: null,
+                    responsePath: AuthoredContextMap is null)
                     ?? UnresolvedReadBindings
                 : null);
         }
 
         return this with
         {
-            ReadBindings = BindReads(reads, parents, InternalAlias, responsePath: false) ?? UnresolvedReadBindings,
+            ReadBindings = BindReads(reads, parents, InternalAlias, responsePath: false)
+                ?? UnresolvedReadBindings,
             ContextReadBindings = contextBindings.MoveToImmutable()
         };
     }
@@ -139,7 +142,8 @@ public record OperationRequirement(
                     continue;
                 }
 
-                if (BindReads(fragment.SelectionSet, scoped, expectedKey, responsePath) is not { } children)
+                if (BindReads(fragment.SelectionSet, scoped, expectedKey, responsePath)
+                    is not { } children)
                 {
                     return null;
                 }
@@ -203,10 +207,12 @@ public record OperationRequirement(
                 return null;
             }
 
-            bool AddBoundField(string responseKey, List<Selection> matches, out FieldNode boundField)
+            bool AddBoundField(
+                string responseKey, List<Selection> matches, out FieldNode boundField)
             {
                 var children = field.SelectionSet is { } selectionSet
-                    ? BindReads(selectionSet, GetReadChildren(matches), expectedKey: null, responsePath)
+                    ? BindReads(selectionSet, GetReadChildren(matches),
+                        expectedKey: null, responsePath)
                     : null;
                 var logical = field;
                 if (responsePath && matches[0].Field.Name != field.Name.Value)
@@ -264,11 +270,13 @@ public record OperationRequirement(
         return reads;
     }
 
-    private static SelectionSetNode? GetCompatibleReadChildren(ISelectionNode left, ISelectionNode right)
+    private static SelectionSetNode? GetCompatibleReadChildren(
+        ISelectionNode left, ISelectionNode right)
         => (left, right) switch
         {
             (FieldNode field, FieldNode other)
-                when field.Name.Value == other.Name.Value && field.Alias?.Value == other.Alias?.Value
+                when field.Name.Value == other.Name.Value
+                    && field.Alias?.Value == other.Alias?.Value
                     && HaveSameArguments(field.Arguments, other.Arguments) => other.SelectionSet,
             (InlineFragmentNode fragment, InlineFragmentNode other)
                 when fragment.TypeCondition?.Name.Value == other.TypeCondition?.Name.Value
@@ -280,7 +288,8 @@ public record OperationRequirement(
     internal static bool HaveSameArguments(
         IReadOnlyList<HotChocolate.Language.ArgumentNode> left,
         IReadOnlyList<HotChocolate.Language.ArgumentNode> right)
-        => left.Count == right.Count && left.All(argument => right.Contains(argument, SyntaxComparer.BySyntax));
+        => left.Count == right.Count
+            && left.All(argument => right.Contains(argument, SyntaxComparer.BySyntax));
 
     private static Selection? MatchRead(
         SelectionSet parent, FieldNode field, string? expectedKey, bool responsePath)
@@ -296,7 +305,9 @@ public record OperationRequirement(
                 continue;
             }
 
-            if (responsePath && candidate.ResponseName == field.Name.Value && candidate.Field.Name != field.Name.Value)
+            if (responsePath
+                && candidate.ResponseName == field.Name.Value
+                && candidate.Field.Name != field.Name.Value)
             {
                 return candidate;
             }
@@ -313,7 +324,8 @@ public record OperationRequirement(
                     continue;
                 }
 
-                var candidateRank = syntax.Node.Directives.Any(d => d.Name.Value == "fusion__requirement")
+                var candidateRank = syntax.Node.Directives.Any(
+                    d => d.Name.Value == "fusion__requirement")
                     ? 3
                     : candidate.ResponseName == field.Name.Value ? 2 : 1;
                 if (candidateRank > rank)
@@ -381,7 +393,8 @@ public record OperationRequirement(
         return children;
     }
 
-    private static List<SelectionSet> NarrowReadParents(List<SelectionSet> parents, string? typeName)
+    private static List<SelectionSet> NarrowReadParents(
+        List<SelectionSet> parents, string? typeName)
     {
         if (typeName is null)
         {
@@ -390,6 +403,7 @@ public record OperationRequirement(
 
         return parents.FindAll(parent => parent.Type.Name == typeName
             || ((FusionSchemaDefinition)parent.DeclaringOperation.Schema).Types.TryGetType(
-                typeName, allowInaccessibleFields: true, out var type) && type.IsAssignableFrom(parent.Type));
+                typeName, allowInaccessibleFields: true, out var type)
+                && type.IsAssignableFrom(parent.Type));
     }
 }

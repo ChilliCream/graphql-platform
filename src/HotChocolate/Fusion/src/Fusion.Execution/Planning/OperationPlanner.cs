@@ -1976,7 +1976,9 @@ public sealed partial class OperationPlanner
     }
 
     private static IValueNode? GetRequirementDefault(RequiredArgument argument, IValueSelectionNode map)
-        => argument.DefaultValue is { } value && OperationRequirement.UsesExtendedSyntax(map) ? value : null;
+        => argument.DefaultValue is { } value && OperationRequirement.UsesExtendedSyntax(map)
+            ? value
+            : null;
 
     private void PlanFieldWithRequirement(
         FieldRequirementWorkItem workItem,

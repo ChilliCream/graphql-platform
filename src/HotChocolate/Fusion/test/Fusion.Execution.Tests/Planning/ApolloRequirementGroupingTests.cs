@@ -266,7 +266,8 @@ public sealed class ApolloRequirementGroupingTests : FusionTestBase
                 """category { ... on WholesaleCategory { averagePrice(currency: \"EUR\") } }""",
                 StringComparison.Ordinal);
         var schema = ComposeSchema(
-            WithCategoryTypes(scopedConsumer, " @external"), WithCategoryTypes(NestedProducerSchema, ""));
+            WithCategoryTypes(scopedConsumer, " @external"),
+            WithCategoryTypes(NestedProducerSchema, ""));
         var unqualifiedMap = HotChocolate.Fusion.Language.FieldSelectionMapParser.Parse(
             """category.averagePrice(currency: "USD")""");
         var lookupPlan = PlanOperation(schema, "{ products { categoryUsd } }");
@@ -299,7 +300,8 @@ public sealed class ApolloRequirementGroupingTests : FusionTestBase
             """{ products { upc category { averagePrice(currency: "EUR") } } }""");
 
         // act
-        var error = Record.Exception(() => CombineLookupWithProducer(schema, lookupPlan, producerPlan));
+        var error = Record.Exception(
+            () => CombineLookupWithProducer(schema, lookupPlan, producerPlan));
 
         // assert
         Assert.IsType<InvalidOperationException>(error);
@@ -312,7 +314,8 @@ public sealed class ApolloRequirementGroupingTests : FusionTestBase
     {
         // arrange
         var schema = ComposeSchema(NestedConsumerSchema, NestedProducerSchema);
-        var plan = PlanOperation(schema, "{ products { categoryUsd categoryEur ... @defer { upc } } }");
+        var plan = PlanOperation(schema,
+            "{ products { categoryUsd categoryEur ... @defer { upc } } }");
 
         // act
         var candidate = roundTrip ? RoundTrip(schema, plan) : plan;
@@ -321,8 +324,10 @@ public sealed class ApolloRequirementGroupingTests : FusionTestBase
         // assert
         Assert.Empty(candidate.DeliveryGroups);
         Assert.Empty(candidate.IncrementalPlans);
-        MatchNestedRepresentations(groups.Single(t => t.Key.SequenceEqual(["categoryUsd"])).Value, 13, 37);
-        MatchNestedRepresentations(groups.Single(t => t.Key.SequenceEqual(["categoryEur"])).Value, 71, 97);
+        MatchNestedRepresentations(
+            groups.Single(t => t.Key.SequenceEqual(["categoryUsd"])).Value, 13, 37);
+        MatchNestedRepresentations(
+            groups.Single(t => t.Key.SequenceEqual(["categoryEur"])).Value, 71, 97);
     }
 
     [Theory]
@@ -348,8 +353,10 @@ public sealed class ApolloRequirementGroupingTests : FusionTestBase
             """);
         var plan = PlanOperation(schema, "{ profile { details { name(short: false) } display } }");
         var candidate = roundTrip ? RoundTrip(schema, plan) : plan;
-        var producer = candidate.AllNodes.OfType<OperationExecutionNode>().Single(t => t.SchemaName == "a");
-        var consumer = candidate.AllNodes.OfType<OperationExecutionNode>().Single(t => t.SchemaName == "b");
+        var producer = candidate.AllNodes.OfType<OperationExecutionNode>()
+            .Single(t => t.SchemaName == "a");
+        var consumer = candidate.AllNodes.OfType<OperationExecutionNode>()
+            .Single(t => t.SchemaName == "b");
         var payload = """
             {"data":{"profile":{"id":"p1","details":{"name":"long","fusion__requirement_name_0":"short"}}}}
             """u8.ToArray();
@@ -357,11 +364,13 @@ public sealed class ApolloRequirementGroupingTests : FusionTestBase
         using var sourceArena = new MemoryArena();
         using var store = new FetchResultStore();
         store.Initialize(
-            arena, schema, DefaultErrorHandler.Default, candidate.Operation, ErrorHandlingMode.Propagate,
+            arena, schema, DefaultErrorHandler.Default, candidate.Operation,
+            ErrorHandlingMode.Propagate,
             includeFlags: default, deferFlags: default, pathSegmentLocalPoolCapacity: 16);
         var document = SourceResultDocument.Parse(sourceArena, payload, payload.Length);
         Assert.True(store.AddPartialResults(SelectionPath.Root,
-            [new SourceSchemaResult(CompactPath.Root, document)], producer.ResultSelectionSet, containsErrors: false));
+            [new SourceSchemaResult(CompactPath.Root, document)],
+            producer.ResultSelectionSet, containsErrors: false));
 
         // act
         var values = store.CreateVariableValueSets(consumer.Target, [], consumer.Requirements);
@@ -388,7 +397,8 @@ public sealed class ApolloRequirementGroupingTests : FusionTestBase
             .Select(r => r.BindIfSupported(operation, lookup.Lookup.EntityTypeName))
             .ToArray();
         var consumer = ApolloOperationExecutionNode.CreateFromParser(
-            producer.Id + 1, lookup.Lookup.Operation, lookup.Lookup.EntityTypeName, lookup.SchemaName,
+            producer.Id + 1, lookup.Lookup.Operation, lookup.Lookup.EntityTypeName,
+            lookup.SchemaName,
             lookup.Target, requirements, [], lookup.ResultSelectionSet, [], [], false, schema);
         return OperationPlan.Create(operation, [producer, consumer], [producer, consumer], [], [],
             PolicyPlan.Empty, searchSpace: 0, expandedNodes: 0);
@@ -469,7 +479,8 @@ public sealed class ApolloRequirementGroupingTests : FusionTestBase
         TestContext.Current.TestOutputHelper?.WriteLine(Encoding.UTF8.GetString(payload));
         var document = SourceResultDocument.Parse(sourceArena, payload, payload.Length);
         Assert.True(store.AddPartialResults(SelectionPath.Root,
-            [new SourceSchemaResult(CompactPath.Root, document)], producer.ResultSelectionSet, containsErrors: false));
+            [new SourceSchemaResult(CompactPath.Root, document)],
+            producer.ResultSelectionSet, containsErrors: false));
 
         var groups = new Dictionary<string[], string>();
         foreach (var node in plan.AllNodes)

@@ -136,19 +136,24 @@ internal static class ResultDataMapper
         switch (node)
         {
             case ChoiceValueSelectionNode choice:
-                return VisitChoice(choice, result, type, schema, contextRoots, internalAlias, reads, writer);
+                return VisitChoice(
+                    choice, result, type, schema, contextRoots, internalAlias, reads, writer);
 
             case PathNode path:
-                return VisitPath(path, result, type, schema, contextRoots, internalAlias, reads, writer);
+                return VisitPath(
+                    path, result, type, schema, contextRoots, internalAlias, reads, writer);
 
             case ObjectValueSelectionNode objectValue:
-                return VisitObject(objectValue, result, schema, contextRoots, internalAlias, reads, writer);
+                return VisitObject(
+                    objectValue, result, schema, contextRoots, internalAlias, reads, writer);
 
             case PathObjectValueSelectionNode pathObject:
-                return VisitPathObject(pathObject, result, type, schema, contextRoots, internalAlias, reads, writer);
+                return VisitPathObject(
+                    pathObject, result, type, schema, contextRoots, internalAlias, reads, writer);
 
             case PathListValueSelectionNode pathList:
-                return VisitPathList(pathList, result, type, schema, contextRoots, internalAlias, reads, writer);
+                return VisitPathList(
+                    pathList, result, type, schema, contextRoots, internalAlias, reads, writer);
 
             default:
                 throw new NotSupportedException("Unknown value selection node type.");
@@ -296,13 +301,16 @@ internal static class ResultDataMapper
 
             if (field.ValueSelection is null)
             {
-                var pathNode = new PathNode(new PathSegmentNode(null, field.Name, field.Arguments, null, null));
-                written = VisitPath(pathNode, result, null, schema, contextRoots, fieldInternalAlias, reads, writer);
+                var pathNode = new PathNode(
+                    new PathSegmentNode(null, field.Name, field.Arguments, null, null));
+                written = VisitPath(
+                    pathNode, result, null, schema, contextRoots, fieldInternalAlias, reads, writer);
             }
             else
             {
                 written = Visit(
-                    field.ValueSelection, result, null, schema, contextRoots, fieldInternalAlias, reads, writer);
+                    field.ValueSelection, result, null, schema,
+                    contextRoots, fieldInternalAlias, reads, writer);
             }
 
             if (!written)
@@ -325,7 +333,8 @@ internal static class ResultDataMapper
         SelectionSetNode? reads,
         JsonWriter writer)
     {
-        var resolved = ResolvePath(schema, contextRoots, result, node.Path, internalAlias, ref reads);
+        var resolved = ResolvePath(
+            schema, contextRoots, result, node.Path, internalAlias, ref reads);
         var valueKind = resolved.ValueKind;
 
         if (valueKind is JsonValueKind.Undefined)
@@ -350,7 +359,8 @@ internal static class ResultDataMapper
         }
 
         return VisitObject(
-            node.ObjectValueSelection, resolved, schema, contextRoots, internalAlias: null, reads, writer);
+            node.ObjectValueSelection, resolved, schema, contextRoots,
+            internalAlias: null, reads, writer);
     }
 
     private static bool VisitPathList(
@@ -363,7 +373,8 @@ internal static class ResultDataMapper
         SelectionSetNode? reads,
         JsonWriter writer)
     {
-        var resolved = ResolvePath(schema, contextRoots, result, node.Path, internalAlias, ref reads);
+        var resolved = ResolvePath(
+            schema, contextRoots, result, node.Path, internalAlias, ref reads);
         var valueKind = resolved.ValueKind;
 
         switch (valueKind)
@@ -382,7 +393,8 @@ internal static class ResultDataMapper
 
             case JsonValueKind.Array:
                 return VisitList(
-                    node.ListValueSelection, resolved, GetElementType(type), schema, contextRoots, reads, writer);
+                    node.ListValueSelection, resolved, GetElementType(type),
+                    schema, contextRoots, reads, writer);
 
             default:
                 return false;
@@ -419,7 +431,8 @@ internal static class ResultDataMapper
             }
 
             if (!Visit(
-                node.ElementSelection, item, elementType, schema, contextRoots, internalAlias: null, reads, writer))
+                node.ElementSelection, item, elementType, schema,
+                contextRoots, internalAlias: null, reads, writer))
             {
                 return false;
             }
@@ -506,7 +519,8 @@ internal static class ResultDataMapper
             var currentFieldName = internalAlias ?? currentSegment.FieldName.Value;
             if (reads is not null)
             {
-                var arguments = FieldSelectionMapValueNodeConverter.Convert(currentSegment.Arguments);
+                var arguments = FieldSelectionMapValueNodeConverter.Convert(
+                    currentSegment.Arguments);
                 if (!TryResolveRead(reads, currentSegment.FieldName.Value, arguments,
                     schema, currentResult.AssertSelectionSet().Type, isContextPath, out var read)
                     || read is null)
@@ -585,7 +599,8 @@ internal static class ResultDataMapper
             FieldNode? candidate = null;
             if (selection is FieldNode field)
             {
-                if ((field.Name.Value == name && OperationRequirement.HaveSameArguments(arguments, field.Arguments))
+                if ((field.Name.Value == name
+                        && OperationRequirement.HaveSameArguments(arguments, field.Arguments))
                     || (isContextPath && arguments.Count == 0 && field.Alias?.Value == name))
                 {
                     candidate = field;
@@ -593,10 +608,12 @@ internal static class ResultDataMapper
             }
             else if (selection is InlineFragmentNode fragment
                 && (fragment.TypeCondition is null || schema.Types
-                    .GetType<IOutputTypeDefinition>(fragment.TypeCondition.Name.Value).IsAssignableFrom(runtimeType)))
+                    .GetType<IOutputTypeDefinition>(fragment.TypeCondition.Name.Value)
+                    .IsAssignableFrom(runtimeType)))
             {
                 if (!TryResolveRead(
-                    fragment.SelectionSet, name, arguments, schema, runtimeType, isContextPath, out candidate))
+                    fragment.SelectionSet, name, arguments, schema,
+                    runtimeType, isContextPath, out candidate))
                 {
                     return false;
                 }
