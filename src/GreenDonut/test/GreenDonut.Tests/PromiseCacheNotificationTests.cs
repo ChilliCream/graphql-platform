@@ -175,12 +175,39 @@ public class PromiseCacheNotificationTests
         Assert.Equal(2, store.LookupCount);
     }
 
-    [Fact]
-    public async Task Subscribe_Should_SkipNotFoundResult_When_DataLoaderIsCreatedAfterLoad()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Subscribe_Should_SkipNotFoundResult_When_ByIdCachedNullBeforeByNameIsCreated(
+        bool useKeyValuePairLookups)
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
-        var store = new OrganizationStore();
+        var store = new OrganizationStore { UseKeyValuePairLookups = useKeyValuePairLookups };
+        var options = new DataLoaderOptions { Cache = new PromiseCache(100) };
+        var byId = new OrganizationByIdDataLoader(store, AutoBatchScheduler.Default, options);
+        await byId.LoadAsync(0, ct);
+
+        // act
+        var byName = new OrganizationByNameDataLoader(store, AutoBatchScheduler.Default, options);
+        var organization = await byName.LoadAsync("org-1", ct);
+        var missing = await byId.LoadAsync(0, ct);
+
+        // assert
+        Assert.Equal(new Organization(1, "org-1", 1), organization);
+        Assert.Null(missing);
+        Assert.Equal(2, store.FetchCount);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Subscribe_Should_SkipNotFoundResult_When_ByNameCachedNullBeforeByIdIsCreated(
+        bool useKeyValuePairLookups)
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var store = new OrganizationStore { UseKeyValuePairLookups = useKeyValuePairLookups };
         var options = new DataLoaderOptions { Cache = new PromiseCache(100) };
         var byName = new OrganizationByNameDataLoader(store, AutoBatchScheduler.Default, options);
         await byName.LoadAsync("unknown", ct);
@@ -188,9 +215,32 @@ public class PromiseCacheNotificationTests
         // act
         var byId = new OrganizationByIdDataLoader(store, AutoBatchScheduler.Default, options);
         var organization = await byId.LoadAsync(1, ct);
+        var missing = await byName.LoadAsync("unknown", ct);
 
         // assert
         Assert.Equal(new Organization(1, "org-1", 1), organization);
+        Assert.Null(missing);
+        Assert.Equal(2, store.FetchCount);
+    }
+
+    [Fact]
+    public void Subscribe_Should_SkipNullValues_When_ValuesArePublished()
+    {
+        // arrange
+        var cache = new PromiseCache(10);
+        cache.PublishMany(["a", null]);
+
+        var observed = new List<string?>();
+        using var subscription = cache.Subscribe<string?>(
+            (_, promise) => observed.Add(promise.Task.Result),
+            skipCacheKeyType: null);
+
+        // act
+        cache.Publish<string?>(null);
+        cache.Publish<string?>("b");
+
+        // assert
+        Assert.Equal(["a", "b"], observed);
     }
 
     private static void AddLookup<TKey>(
@@ -233,6 +283,7 @@ public class PromiseCacheNotificationTests
     {
         private int _version = 1;
         private int _lookupCount;
+        private int _fetchCount;
 
         public bool UseKeyValuePairLookups { get; init; }
 
@@ -244,7 +295,11 @@ public class PromiseCacheNotificationTests
 
         public int LookupCount => Volatile.Read(ref _lookupCount);
 
+        public int FetchCount => Volatile.Read(ref _fetchCount);
+
         public void CountLookup() => Interlocked.Increment(ref _lookupCount);
+
+        public void CountFetch() => Interlocked.Increment(ref _fetchCount);
 
         public Organization? FindById(int id)
             => id > 0 ? new Organization(id, $"org-{id}", Version) : null;
@@ -277,6 +332,7 @@ public class PromiseCacheNotificationTests
         {
             for (var i = 0; i < keys.Count; i++)
             {
+                _store.CountFetch();
                 results.Span[i] = Result<Organization?>.Resolve(_store.FindById(keys[i]));
             }
 
@@ -306,6 +362,7 @@ public class PromiseCacheNotificationTests
         {
             for (var i = 0; i < keys.Count; i++)
             {
+                _store.CountFetch();
                 results.Span[i] = Result<Organization?>.Resolve(_store.FindByName(keys[i]));
             }
 
