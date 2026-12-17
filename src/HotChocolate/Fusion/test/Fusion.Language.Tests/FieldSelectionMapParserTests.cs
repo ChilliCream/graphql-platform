@@ -193,6 +193,67 @@ public sealed class FieldSelectionMapParserTests
     }
 
     [Fact]
+    public void Parse_RootList_Valid()
+    {
+        // arrange
+        string[] sources =
+        [
+            "[{ id name }]",
+            "[id]",
+            "[[{ id }]]",
+            "[{ id }] | items[{ id }]",
+            "items[id] | [id]",
+            "[id] ?? items[id]",
+            "items[id] ?? [id] | [name]"
+        ];
+
+        // act
+        var printed = sources.Select(source => FieldSelectionMapParser.Parse(source).Print(indented: false)).ToArray();
+
+        // assert
+        printed.MatchInlineSnapshots(
+        [
+            "[{ id, name }]",
+            "[id]",
+            "[[{ id }]]",
+            "[{ id }] | items[{ id }]",
+            "items[id] | [id]",
+            "[id] ?? items[id]",
+            "items[id] ?? [id] | [name]"
+        ]);
+    }
+
+    [Theory]
+    [InlineData("{ a: [{ id }] }")]
+    [InlineData("{ a: b | [id] }")]
+    [InlineData("{ a: b ?? [id] }")]
+    [InlineData("items[[id] | [name]]")]
+    [InlineData("a->f(x => [id])")]
+    [InlineData("a->f([{ id }])")]
+    [InlineData("[]")]
+    [InlineData("[id, name]")]
+    public void Parse_RootList_Invalid(string sourceText)
+    {
+        // act
+        void Act() => new FieldSelectionMapParser(sourceText).Parse();
+
+        // assert
+        Assert.Throws<FieldSelectionMapSyntaxException>(Act);
+    }
+
+    [Fact]
+    public void Parse_RootList_Should_ProduceNestedListNodes()
+    {
+        // act
+        var node = new FieldSelectionMapParser("[[id]]").Parse();
+
+        // assert
+        var outer = Assert.IsType<ListValueSelectionNode>(node);
+        var inner = Assert.IsType<ListValueSelectionNode>(outer.ElementSelection);
+        Assert.IsType<PathNode>(inner.ElementSelection);
+    }
+
+    [Fact]
     public void Parse_SelectedListValue_MatchesSnapshot()
     {
         // arrange

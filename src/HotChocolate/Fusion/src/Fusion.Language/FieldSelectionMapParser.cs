@@ -32,6 +32,43 @@ public ref struct FieldSelectionMapParser
         _reader = new FieldSelectionMapReader(sourceText, options.MaxAllowedTokens);
     }
 
+    internal FieldSelectionMapParser(
+        ReadOnlySpan<char> sourceText,
+        int position,
+        int line,
+        int lineStart)
+    {
+        _options = FieldSelectionMapParserOptions.Default;
+        _reader = new FieldSelectionMapReader(sourceText, _options.MaxAllowedTokens, position, line, lineStart);
+    }
+
+    internal (IValueSelectionNode Node, int Position) ParseTemplateExpression()
+    {
+        var opening = _reader;
+        try
+        {
+            Expect(TokenKind.StartOfFile);
+            Expect(TokenKind.LeftBrace);
+            var node = ParseValueSelectionOrChoice(allowRootList: false);
+            if (_reader.TokenKind == TokenKind.EndOfFile)
+            {
+                throw new FieldSelectionMapSyntaxException(opening, "Unterminated template expression.");
+            }
+
+            if (_reader.TokenKind != TokenKind.RightBrace)
+            {
+                throw new FieldSelectionMapSyntaxException(_reader, InvalidToken, TokenKind.RightBrace, _reader.TokenKind);
+            }
+
+            return (node, _reader.Position);
+        }
+        catch (FieldSelectionMapSyntaxException) when (
+            _reader.TokenKind == TokenKind.EndOfFile || _reader.ReachedEndDuringToken)
+        {
+            throw new FieldSelectionMapSyntaxException(opening, "Unterminated template expression.");
+        }
+    }
+
     public static IValueSelectionNode Parse(
         string sourceText,
         FieldSelectionMapParserOptions? options = null)
@@ -49,18 +86,18 @@ public ref struct FieldSelectionMapParser
 
         Expect(TokenKind.StartOfFile);
 
-        var selectedValue = ParseValueSelectionOrChoice();
+        var selectedValue = ParseValueSelectionOrChoice(allowRootList: true);
 
         Expect(TokenKind.EndOfFile);
 
         return selectedValue;
     }
 
-    private IValueSelectionNode ParseValueSelectionOrChoice()
+    private IValueSelectionNode ParseValueSelectionOrChoice(bool allowRootList)
     {
         var start = Start();
 
-        var first = ParseCoalesce();
+        var first = ParseCoalesce(allowRootList);
         ImmutableArray<IValueSelectionNode>.Builder? branches = null;
 
         while (_reader.TokenKind == TokenKind.Pipe)
@@ -72,7 +109,7 @@ public ref struct FieldSelectionMapParser
             }
 
             MoveNext(); // skip "|"
-            branches.Add(ParseCoalesce());
+            branches.Add(ParseCoalesce(allowRootList));
         }
 
         var location = CreateLocation(in start);
@@ -82,11 +119,11 @@ public ref struct FieldSelectionMapParser
             : new ChoiceValueSelectionNode(location, branches.ToImmutable());
     }
 
-    private IValueSelectionNode ParseCoalesce()
+    private IValueSelectionNode ParseCoalesce(bool allowRootList)
     {
         var start = CurrentToken();
 
-        var first = ParseValueSelection();
+        var first = ParseValueSelection(allowRootList);
 
         if (_reader.TokenKind != TokenKind.QuestionQuestion)
         {
@@ -102,13 +139,13 @@ public ref struct FieldSelectionMapParser
         while (_reader.TokenKind == TokenKind.QuestionQuestion)
         {
             MoveNext(); // skip "??"
-            branches.Add(ParseValueSelection());
+            branches.Add(ParseValueSelection(allowRootList));
         }
 
         return new CoalesceValueSelectionNode(CreateLocation(in start), branches.ToImmutable());
     }
 
-    private IValueSelectionNode ParseValueSelection()
+    private IValueSelectionNode ParseValueSelection(bool allowRootList)
     {
         var start = Start();
 
@@ -145,6 +182,9 @@ public ref struct FieldSelectionMapParser
                 }
 
                 break;
+
+            case TokenKind.LeftSquareBracket when allowRootList:
+                return ParseListValueSelection();
 
             case TokenKind.LeftBrace:
                 objectValueSelection = ParseObjectValueSelection();
@@ -309,10 +349,10 @@ public ref struct FieldSelectionMapParser
                 return ParseLambda();
 
             case TokenKind.Dollar:
-                return ParseValueSelection();
+                return ParseValueSelection(allowRootList: false);
 
             case TokenKind.Name when IsLambdaParameterInScope(_reader.Value):
-                return ParseValueSelection();
+                return ParseValueSelection(allowRootList: false);
 
             case TokenKind.LeftSquareBracket:
                 return ParseFunctionArgumentList();
@@ -360,7 +400,7 @@ public ref struct FieldSelectionMapParser
             throw new FieldSelectionMapSyntaxException(_reader, LambdaBodyMustStartWithParameter);
         }
 
-        return ParseValueSelection();
+        return ParseValueSelection(allowRootList: false);
     }
 
     private IFunctionArgumentNode ParseFunctionArgumentList()
@@ -582,7 +622,7 @@ public ref struct FieldSelectionMapParser
         if (_reader.TokenKind == TokenKind.Colon)
         {
             MoveNext(); // skip ":"
-            selectedValue = ParseValueSelectionOrChoice();
+            selectedValue = ParseValueSelectionOrChoice(allowRootList: false);
         }
 
         var location = CreateLocation(in start);
@@ -810,7 +850,7 @@ public ref struct FieldSelectionMapParser
         }
         else
         {
-            selectedValue = ParseValueSelectionOrChoice();
+            selectedValue = ParseValueSelectionOrChoice(allowRootList: false);
         }
 
         _isCommaSignificant = wasCommaSignificant;
