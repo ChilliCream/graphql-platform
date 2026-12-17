@@ -4,6 +4,7 @@ using HotChocolate.Fusion.Language;
 using HotChocolate.Fusion.Types;
 using HotChocolate.Fusion.Types.Rewriters;
 using HotChocolate.Language;
+using HotChocolate.Types;
 using IValueNode = HotChocolate.Language.IValueNode;
 
 namespace HotChocolate.Fusion.Execution.Nodes;
@@ -384,7 +385,9 @@ public record OperationRequirement(
             }
 
             var operation = selection.DeclaringSelectionSet.DeclaringOperation;
-            foreach (var type in operation.GetPossibleTypes(selection))
+            var schema = (FusionSchemaDefinition)operation.Schema;
+            foreach (var type in schema.GetPossibleTypes(
+                selection.Field.Type.NamedType(), includeInaccessible: true))
             {
                 children.Add(operation.GetSelectionSet(selection, type));
             }
