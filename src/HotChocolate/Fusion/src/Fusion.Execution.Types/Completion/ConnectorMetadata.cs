@@ -88,17 +88,16 @@ internal sealed record ConnectorMetadata(
 
     private static RouterContextDefinition? ReadRouterContext(DocumentNode document)
     {
-        var types = document.Definitions
-            .OfType<InputObjectTypeDefinitionNode>()
-            .Where(type => type.Directives.Any(d => d.Name.Value == FusionBuiltIns.Inaccessible))
-            .ToDictionary(type => type.Name.Value, StringComparer.Ordinal);
-
-        var root = FindRouterContextRoot(document, types.Values);
+        var root = FindRouterContextRoot(document);
         if (root is null)
         {
             return null;
         }
 
+        var types = document.Definitions
+            .OfType<InputObjectTypeDefinitionNode>()
+            .Where(type => type.Directives.Any(d => d.Name.Value == FusionBuiltIns.Inaccessible))
+            .ToDictionary(type => type.Name.Value, StringComparer.Ordinal);
         var scalars = document.Definitions
             .OfType<ScalarTypeDefinitionNode>()
             .Where(type => type.Directives.Any(d => d.Name.Value == FusionBuiltIns.Inaccessible))
@@ -137,14 +136,34 @@ internal sealed record ConnectorMetadata(
         };
     }
 
-    private static InputObjectTypeDefinitionNode? FindRouterContextRoot(
-        DocumentNode document,
-        IEnumerable<InputObjectTypeDefinitionNode> inaccessibleTypes)
+    private static InputObjectTypeDefinitionNode? FindRouterContextRoot(DocumentNode document)
     {
-        var candidates = inaccessibleTypes.Where(IsRouterContextCandidate).ToArray();
-        if (candidates.Length <= 1)
+        InputObjectTypeDefinitionNode? first = null;
+        List<InputObjectTypeDefinitionNode>? candidates = null;
+
+        foreach (var definition in document.Definitions)
         {
-            return candidates.Length == 0 ? null : candidates[0];
+            if (definition is not InputObjectTypeDefinitionNode type
+                || !IsRouterContextCandidate(type)
+                || !type.Directives.Any(d => d.Name.Value == FusionBuiltIns.Inaccessible))
+            {
+                continue;
+            }
+
+            if (first is null)
+            {
+                first = type;
+            }
+            else
+            {
+                candidates ??= [first];
+                candidates.Add(type);
+            }
+        }
+
+        if (candidates is null)
+        {
+            return first;
         }
 
         var inputTypes = document.Definitions.OfType<InputObjectTypeDefinitionNode>()
