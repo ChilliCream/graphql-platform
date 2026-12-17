@@ -86,6 +86,12 @@ internal static class ThrowHelper
             position,
             $"The mapping exceeds the maximum nesting depth of {maxDepth}.");
 
+    public static ApolloMappingSyntaxException InvalidTemplateExpression(
+        ApolloMappingReader reader,
+        int position,
+        string message)
+        => Create(reader, position, message);
+
     private static ApolloMappingSyntaxException Create(
         ApolloMappingReader reader,
         int position,
