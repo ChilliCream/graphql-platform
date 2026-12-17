@@ -216,6 +216,8 @@ builder.Services.Configure<FormOptions>(options =>
 
 `MultipartBodyLengthLimit` applies to every section, and a section over it is rejected with the error code `HC0135`. The `operations` field is also limited by the [maximum request size](./endpoints.md#maxallowedrequestsize), and when that is the smaller of the two limits, an `operations` field over it is rejected with the error code `HC0010`. A request body over the web server's limit, or over `BufferBodyLengthLimit` when `BufferBody` is set, is rejected with the error code `HC0136`. Under the `September2026` [transport version](./http-transport.md#transport-versions), these responses have a `413` status code.
 
+`ValueCountLimit` limits the number of sections, and also the number of file keys in `map`. `map` can have at most 1,024 paths, counted across all files, and a path at most 64 segments after `variables`. A `map` with more file keys or paths is rejected with the error code `HC0033`, and a longer path with the error code `HC0040`.
+
 Depending on your web server, you might need to configure these limits elsewhere as well. [Kestrel](https://docs.microsoft.com/aspnet/core/mvc/models/file-uploads#kestrel-maximum-request-body-size) and [IIS](https://docs.microsoft.com/aspnet/core/mvc/models/file-uploads#iis) are covered in the ASP.NET Core documentation.
 
 ## Presigned Upload URLs

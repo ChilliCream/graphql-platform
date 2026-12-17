@@ -255,14 +255,52 @@ public sealed class VhostFaults
     }
 
     /// <summary>
-    /// Removes the guest user's permission to declare or delete queues, exchanges and bindings in the vhost,
-    /// until the returned handle is disposed.
+    /// Restricts a user's permissions and closes the original consumer connection, or all original connections
+    /// if no queue is specified. A null configure pattern revokes access. Disposal restores full permissions.
     /// </summary>
-    public async Task<IAsyncDisposable> DenyDeclaresAsync()
+    public async Task<IAsyncDisposable> RestrictAndCloseAsync(
+        string? queueName, string? configure, string write = ".*", string read = ".*", string userName = "guest")
     {
-        await SetPermissionsAsync("guest", "^$", ".*", ".*");
+        var requestedAt = Stopwatch.GetTimestamp();
+        var connections = queueName is null
+            ? await _broker.GetConnectionsAsync()
+            : [await _broker.GetConsumerConnectionAsync(queueName)];
+        if (connections.Count == 0)
+        {
+            throw new InvalidOperationException($"Vhost '{_vhostName}' has no connection to close.");
+        }
 
-        return new AsyncDisposable(() => SetPermissionsAsync("guest", ".*", ".*", ".*"));
+        await WaitForConsumersToSettleAsync(requestedAt);
+        var restore = new AsyncDisposable(() => SetPermissionsAsync(userName, ".*", ".*", ".*"));
+        var closed = false;
+        try
+        {
+            if (configure is null)
+            {
+                await _fixture.DeleteAsync(
+                    $"permissions/{Uri.EscapeDataString(_vhostName)}/{Uri.EscapeDataString(userName)}");
+            }
+            else
+            {
+                await SetPermissionsAsync(userName, configure, write, read);
+            }
+
+            foreach (var connection in connections)
+            {
+                await _fixture.CloseConnectionAsync(connection);
+            }
+
+            await WaitForClosedAsync(connections);
+            closed = true;
+            return restore;
+        }
+        finally
+        {
+            if (!closed)
+            {
+                await restore.DisposeAsync();
+            }
+        }
     }
 
     /// <summary>
@@ -308,14 +346,11 @@ public sealed class VhostFaults
             $"permissions/{Uri.EscapeDataString(_vhostName)}/{Uri.EscapeDataString(userName)}",
             new { configure, write, read });
 
-    public Task SetReadPermissionAsync(string pattern)
-        => SetPermissionsAsync("guest", ".*", ".*", pattern);
-
-    public async Task AllowReadingQueuesOnlyAsync()
+    public async Task<IAsyncDisposable> RestrictReadsToQueuesAndCloseAsync(string queueName)
     {
         var queues = await _broker.GetQueuesAsync();
         var pattern = $"^({string.Join("|", queues.Keys.Select(Regex.Escape))})$";
-        await SetReadPermissionAsync(pattern);
+        return await RestrictAndCloseAsync(queueName, configure: ".*", read: pattern);
     }
 
     // Completes once a consumer that was attached at the given time has been attached for the settle time.
