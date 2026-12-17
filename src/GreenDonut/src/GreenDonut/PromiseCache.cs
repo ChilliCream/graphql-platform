@@ -22,6 +22,7 @@ public sealed class PromiseCache : IPromiseCache
     private readonly int _order;
     private List<(PromiseCacheKey? Key, IPromise Promise)>? _buffer;
     private int _usage;
+    private int _generation;
     private Entry? _head;
 
     /// <summary>
@@ -55,6 +56,7 @@ public sealed class PromiseCache : IPromiseCache
         ArgumentNullException.ThrowIfNull(createPromise);
 
         var interceptor = Interceptor;
+        var generation = Volatile.Read(ref _generation);
         var read = true;
 
         var entry = _map.GetOrAdd(key, k =>
@@ -65,16 +67,15 @@ public sealed class PromiseCache : IPromiseCache
                 : new Entry(k, interceptor.GetOrAddPromise(k, createPromise));
         });
 
+        var promise = (Promise<T>)entry.Value;
+
         if (read)
         {
             TouchEntryUnsafe(entry);
         }
-
-        var promise = (Promise<T>)entry.Value;
-
-        if (!promise.IsClone)
+        else if (!promise.IsClone)
         {
-            promise.OnComplete(NotifySubscribers, new CacheAndKey(this, key));
+            promise.OnComplete(NotifySubscribers, new CacheAndKey(this, key, generation));
         }
 
         return promise.Task;
@@ -93,6 +94,7 @@ public sealed class PromiseCache : IPromiseCache
             throw new ArgumentNullException(nameof(promise));
         }
 
+        var generation = Volatile.Read(ref _generation);
         var read = true;
 
         _map.GetOrAdd(key, k =>
@@ -104,11 +106,11 @@ public sealed class PromiseCache : IPromiseCache
         if (!read)
         {
             Interceptor?.TryAdd(key, promise);
-        }
 
-        if (!promise.IsClone)
-        {
-            promise.OnComplete(NotifySubscribers, new CacheAndKey(this, key));
+            if (!promise.IsClone)
+            {
+                promise.OnComplete(NotifySubscribers, new CacheAndKey(this, key, generation));
+            }
         }
 
         return !read;
@@ -124,6 +126,7 @@ public sealed class PromiseCache : IPromiseCache
 
         ArgumentNullException.ThrowIfNull(createPromise);
 
+        var generation = Volatile.Read(ref _generation);
         var read = true;
 
         var entry = _map.GetOrAdd(key, k =>
@@ -134,14 +137,14 @@ public sealed class PromiseCache : IPromiseCache
 
         if (!read)
         {
-            Interceptor?.TryAdd(key, (Promise<T>)entry.Value);
-        }
+            var promise = (Promise<T>)entry.Value;
 
-        var promise = (Promise<T>)entry.Value;
+            Interceptor?.TryAdd(key, promise);
 
-        if (!promise.IsClone)
-        {
-            promise.OnComplete(NotifySubscribers, new CacheAndKey(this, key));
+            if (!promise.IsClone)
+            {
+                promise.OnComplete(NotifySubscribers, new CacheAndKey(this, key, generation));
+            }
         }
 
         return !read;
@@ -292,10 +295,22 @@ public sealed class PromiseCache : IPromiseCache
         return subscription;
     }
 
-    private void NotifySubscribers<T>(PromiseCacheKey key, Promise<T> promise)
+    private void NotifySubscribers<T>(PromiseCacheKey key, Promise<T> promise, int generation)
     {
-        if (_subscriptions.TryGetValue(typeof(T), out var subscriptions))
+        if (!_subscriptions.ContainsKey(typeof(T)))
         {
+            return;
+        }
+
+        // Clear() takes the same lock, so it cannot run while subscribers add entries.
+        lock (_sync)
+        {
+            if (generation != _generation
+                || !_subscriptions.TryGetValue(typeof(T), out var subscriptions))
+            {
+                return;
+            }
+
             promise = promise.Clone();
 
             foreach (var subscription in subscriptions)
@@ -309,13 +324,15 @@ public sealed class PromiseCache : IPromiseCache
     }
 
     private static void NotifySubscribers<T>(Promise<T> promise, CacheAndKey state)
-        => state.Cache.NotifySubscribers(state.Key, promise);
+        => state.Cache.NotifySubscribers(state.Key, promise, state.Generation);
 
     /// <inheritdoc />
     public void Clear()
     {
         lock (_sync)
         {
+            _generation++;
+
             var current = _head;
 
             if (current is not null)
@@ -439,6 +456,7 @@ public sealed class PromiseCache : IPromiseCache
         public void OnNext(PromiseCacheKey key, Promise<T> promise)
         {
             if (promise.Task.IsCompletedSuccessfully
+                && promise.Task.Result is not null
                 && skipCacheKeyType?.Equals(key.Type, StringComparison.Ordinal) != true)
             {
                 next(owner, promise);
@@ -447,7 +465,8 @@ public sealed class PromiseCache : IPromiseCache
 
         public void OnNext(Promise<T> promise)
         {
-            if (promise.Task.IsCompletedSuccessfully)
+            if (promise.Task.IsCompletedSuccessfully
+                && promise.Task.Result is not null)
             {
                 next(owner, promise);
             }
@@ -475,10 +494,12 @@ public sealed class PromiseCache : IPromiseCache
         }
     }
 
-    private readonly struct CacheAndKey(PromiseCache cache, PromiseCacheKey key)
+    private readonly struct CacheAndKey(PromiseCache cache, PromiseCacheKey key, int generation)
     {
         public PromiseCache Cache { get; } = cache;
 
         public PromiseCacheKey Key { get; } = key;
+
+        public int Generation { get; } = generation;
     }
 }
