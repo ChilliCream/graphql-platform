@@ -13,6 +13,11 @@ public class SagaFeature : IPooledFeature
     public ISagaStore Store { get; set; } = null!;
 
     /// <summary>
+    /// The instance processed by the current attempt, including a state removed on completion.
+    /// </summary>
+    internal SagaStateBase? State { get; set; }
+
+    /// <summary>
     /// Gets the messages that the saga produced in the current attempt, in the order it produced them.
     /// They are dispatched after the saga transaction is committed.
     /// </summary>
@@ -21,6 +26,7 @@ public class SagaFeature : IPooledFeature
     /// <inheritdoc />
     public void Initialize(object state)
     {
+        State = null;
         Store = null!;
         PendingDispatches.Clear();
     }
@@ -28,6 +34,7 @@ public class SagaFeature : IPooledFeature
     /// <inheritdoc />
     public void Reset()
     {
+        State = null;
         Store = null!;
         PendingDispatches.Clear();
     }

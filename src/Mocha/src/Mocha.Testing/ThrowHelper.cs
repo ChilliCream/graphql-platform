@@ -2,6 +2,9 @@ namespace Mocha.Testing;
 
 internal static class ThrowHelper
 {
+    public static TimeoutException ProbeTimedOut(Type type, TimeSpan timeout, int count)
+        => new($"No matching {type.Name} within {timeout:c}. Checked {count} message(s).");
+
     public static InvalidOperationException MissingResponse(Type request, Type response)
         => new($"No response configured for {request.Name}. "
             + $"Call Respond<{request.Name}, {response.Name}> before making the request.");
@@ -24,4 +27,31 @@ internal static class ThrowHelper
 
     public static InvalidOperationException CannotDeserializeMessage(string identity, string? contentType)
         => new($"Could not read '{identity}' using content type '{contentType}'.");
+
+    public static InvalidOperationException NoState()
+        => new("Expected a saga state. Deliver a message or seed a state first.");
+
+    public static InvalidOperationException WrongState(string expected, string? actual)
+        => new($"Expected saga state '{expected}', found '{actual ?? "<none>"}'.");
+
+    public static InvalidOperationException SagaAlreadyStarted()
+        => new("A state can only be seeded before the first step.");
+
+    public static InvalidOperationException SagaCompleted()
+        => new("The saga has completed. Use a new tester for another instance.");
+
+    public static InvalidOperationException SagaNotCompleted(string? state)
+        => new($"Expected a completed saga, found state '{state ?? "<none>"}'.");
+
+    public static InvalidOperationException ExpectedSend()
+        => new("Call ExpectSendMessage before checking send options.");
+
+    public static InvalidOperationException NoSagaRoute(string saga, Type message)
+        => new($"Saga '{saga}' has no route for {message.Name}.");
+
+    public static InvalidOperationException UnexpectedMessages(
+        MessageOperation kind,
+        Type message,
+        int count)
+        => new($"Expected one {kind} of {message.Name} in the last saga step, found {count}.");
 }

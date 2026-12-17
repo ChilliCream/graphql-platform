@@ -252,6 +252,9 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
 
         using var _ = OpenTelemetry.Source.StartActivity($"{Name} process {@event!.GetType().Name}");
 
+        var feature = context.GetSagaFeature();
+        feature.State = null;
+
         TState? state;
         if (context.TryGetSagaId(@event, out var correlationId))
         {
@@ -301,6 +304,7 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
             }
         }
 
+        feature.State = state;
         await OnHandleTransitionAsync(state, @event, context).ConfigureAwait(false);
 
         if (_states.TryGetValue(state.State, out var nextState))
@@ -316,7 +320,7 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
 
         using var __ = OpenTelemetry.Source.StartActivity($"{Name} persist");
 
-        await context.GetSagaFeature().Store.SaveAsync(this, state, ct).ConfigureAwait(false);
+        await feature.Store.SaveAsync(this, state, ct).ConfigureAwait(false);
 
         return true;
     }
