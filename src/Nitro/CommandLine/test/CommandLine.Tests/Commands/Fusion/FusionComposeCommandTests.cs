@@ -158,7 +158,7 @@ public sealed class FusionComposeCommandTests(NitroCommandFixture fixture)
         var archiveFileName = CreateTempFile();
         var schemaDirectory = Path.Combine(s_resourcesDir, "valid-example-1");
         var contextFile = Path.Combine(schemaDirectory, "context.graphqls");
-        SetupSourceSchemaFromResources("valid-example-1/source-schema-1.graphqls");
+        SetupSourceSchemaFromResources(Path.Combine("valid-example-1", "source-schema-1.graphqls"));
         SetupDirectory(schemaDirectory, contextFile, Path.Combine(schemaDirectory, "source-schema-1.graphqls"));
         SetupFile(
             contextFile,
@@ -201,7 +201,7 @@ public sealed class FusionComposeCommandTests(NitroCommandFixture fixture)
                 tenant: String @fromEnvironmentVariable(name: "TENANT")
             }
             """;
-        SetupSourceSchemaFromResources("valid-example-1/source-schema-1.graphqls");
+        SetupSourceSchemaFromResources(Path.Combine("valid-example-1", "source-schema-1.graphqls"));
         SetupDirectory(
             schemaDirectory,
             contextFile,
@@ -231,7 +231,7 @@ public sealed class FusionComposeCommandTests(NitroCommandFixture fixture)
         var archiveFileName = CreateTempFile();
         var sourceSchemaPath = Path.Combine(s_resourcesDir, "valid-example-1/source-schema-1.graphqls");
         SetupSourceSchemaFromResources("valid-example-1/source-schema-1.graphqls");
-        const string missingFile = "/missing-context.graphqls";
+        var missingFile = Path.GetFullPath("/missing-context.graphqls");
 
         // act
         var result = await ExecuteCommandAsync(
