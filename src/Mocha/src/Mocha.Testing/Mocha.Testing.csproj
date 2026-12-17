@@ -3,8 +3,10 @@
     <AssemblyName>Mocha.Testing</AssemblyName>
     <RootNamespace>Mocha.Testing</RootNamespace>
     <Description>Test Mocha handlers and sagas and run messaging integration tests.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
   <ItemGroup>
+    <None Update="README.md" Pack="true" PackagePath="/" />
     <ProjectReference Include="..\Mocha.Transport.InMemory\Mocha.Transport.InMemory.csproj" />
     <ProjectReference Include="..\Mocha\Mocha.csproj" />
   </ItemGroup>
