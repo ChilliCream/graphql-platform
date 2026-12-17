@@ -95,5 +95,7 @@ public abstract class PageInfo : IPageInfo
         public const string HasPreviousPage = "hasPreviousPage";
         public const string StartCursor = "startCursor";
         public const string EndCursor = "endCursor";
+        public const string ForwardCursors = "forwardCursors";
+        public const string BackwardCursors = "backwardCursors";
     }
 }

@@ -18,6 +18,16 @@ namespace HotChocolate.Types;
 [AttributeUsage(AttributeTargets.Method | AttributeTargets.Property, AllowMultiple = false)]
 public sealed class UseConnectionAttribute : DescriptorAttribute
 {
+    private static readonly ExecutionGroupEntry[] s_streamPageExecutionGroupEntries =
+    [
+        new(ConnectionType.Names.Edges, 0, isStreamable: true) { IsOptional = true },
+        new(ConnectionType.Names.Nodes, 1, isStreamable: true) { IsOptional = true },
+        new($"{ConnectionType.Names.PageInfo}.{PageInfo.Names.HasNextPage}", int.MaxValue, isStreamable: false) { IsOptional = true },
+        new($"{ConnectionType.Names.PageInfo}.{PageInfo.Names.EndCursor}", int.MaxValue, isStreamable: false) { IsOptional = true },
+        new($"{ConnectionType.Names.PageInfo}.{PageInfo.Names.ForwardCursors}", int.MaxValue, isStreamable: false) { IsOptional = true },
+        new($"{ConnectionType.Names.PageInfo}.{PageInfo.Names.BackwardCursors}", int.MaxValue, isStreamable: false) { IsOptional = true }
+    ];
+
     private int? _defaultPageSize;
     private int? _maxPageSize;
     private bool? _includeTotalCount;
@@ -156,7 +166,7 @@ public sealed class UseConnectionAttribute : DescriptorAttribute
             {
                 definition.Flags |= CoreFieldFlags.HasSelectionSetHandler;
                 definition.Features.Set<ISelectionSetHandler>(StreamPageDataRequirementPrecomputer.Instance);
-                StreamPageConnectionExecutionGroup.Apply(definition);
+                ApplyStreamPageExecutionGroup(definition);
 
                 var index = definition.MiddlewareConfigurations.IndexOf(middleware);
 
@@ -183,6 +193,19 @@ public sealed class UseConnectionAttribute : DescriptorAttribute
             if (lastArg is not null)
             {
                 definition.Arguments.Remove(lastArg);
+            }
+        }
+    }
+
+    private static void ApplyStreamPageExecutionGroup(ObjectFieldConfiguration field)
+    {
+        var group = field.ExecutionGroup ??= new ExecutionGroupConfiguration();
+
+        foreach (var entry in s_streamPageExecutionGroupEntries)
+        {
+            if (!group.Entries.Exists(e => e.Path.Equals(entry.Path, StringComparison.Ordinal)))
+            {
+                group.Entries.Add(entry);
             }
         }
     }

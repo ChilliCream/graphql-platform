@@ -7,9 +7,6 @@ namespace HotChocolate.Types.Pagination;
 
 internal static class StreamPageDataRequirementAnalyzer
 {
-    private const string ForwardCursors = "forwardCursors";
-    private const string BackwardCursors = "backwardCursors";
-
     /// <summary>
     /// Gets the requirements of a connection field other than <c>pageInfo</c>.
     /// </summary>
@@ -28,8 +25,10 @@ internal static class StreamPageDataRequirementAnalyzer
         => fieldName switch
         {
             PageInfo.Names.HasPreviousPage or PageInfo.Names.StartCursor => StreamPageDataRequirements.FirstRow,
-            PageInfo.Names.HasNextPage or PageInfo.Names.EndCursor or ForwardCursors or BackwardCursors
-                => StreamPageDataRequirements.AllRows,
+            PageInfo.Names.HasNextPage
+                or PageInfo.Names.EndCursor
+                or PageInfo.Names.ForwardCursors
+                or PageInfo.Names.BackwardCursors => StreamPageDataRequirements.AllRows,
             _ => StreamPageDataRequirements.None
         };
 
