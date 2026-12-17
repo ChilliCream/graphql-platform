@@ -148,11 +148,24 @@ public partial class LatitudeType : ScalarType<double, StringValueNode>
                     MaxPrecision,
                     MidpointRounding.AwayFromZero);
 
+                // Rounding can produce 60 seconds
+                if (seconds >= 60)
+                {
+                    seconds = 0;
+                    minutes++;
+                }
+
+                if (minutes >= 60)
+                {
+                    minutes = 0;
+                    degree++;
+                }
+
                 var hemisphere = runtimeValue < 0 ? 'S' : 'N';
 
                 resultValue = string.Create(
                     CultureInfo.InvariantCulture,
-                    $"{degree}° {minutes}' {seconds}\" {hemisphere}");
+                    $"{degree}° {minutes}' {seconds:0.########}\" {hemisphere}");
 
                 return true;
             }

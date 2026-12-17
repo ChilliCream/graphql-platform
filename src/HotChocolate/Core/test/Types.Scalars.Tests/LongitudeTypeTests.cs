@@ -217,6 +217,9 @@ public class LongitudeTypeTests : ScalarTypeTestBase
     [InlineData(-79.0000275, "79° 0' 0.099\" W")]
     [InlineData(-148.56920111, "148° 34' 9.123996\" W")]
     [InlineData(-44.73392194, "44° 44' 2.118984\" W")]
+    [InlineData(10.00000001, "10° 0' 0.000036\" E")]
+    [InlineData(-10.2, "10° 12' 0\" W")]
+    [InlineData(9.999999999999, "10° 0' 0\" E")]
     protected void Longitude_ExpectValueToLiteralToMatch(double runtime, string literal)
     {
         // arrange
@@ -237,6 +240,7 @@ public class LongitudeTypeTests : ScalarTypeTestBase
     [InlineData(-0.0)]
     [InlineData(0.189)]
     [InlineData(139.3191)]
+    [InlineData(10.00000001)]
     protected void CoerceInputLiteral_Should_ReturnOriginalValue_When_LiteralIsFromValueToLiteral(
         double runtimeValue)
     {

@@ -213,6 +213,9 @@ public class LatitudeTypeTests : ScalarTypeTestBase
     [InlineData(-23.3220703, "23° 19' 19.45308\" S")]
     [InlineData(66.00610639, "66° 0' 21.983004\" N")]
     [InlineData(76.82079028, "76° 49' 14.845008\" N")]
+    [InlineData(-45.00000001, "45° 0' 0.000036\" S")]
+    [InlineData(10.1, "10° 6' 0\" N")]
+    [InlineData(-9.999999999999, "10° 0' 0\" S")]
     protected void Latitude_ExpectValueToLiteralToMatch(double runtime, string literal)
     {
         // arrange
@@ -229,6 +232,7 @@ public class LatitudeTypeTests : ScalarTypeTestBase
     [CulturedTheory(["en-US", "de-DE"])]
     [InlineData(-23.1066658)]
     [InlineData(-0.1807)]
+    [InlineData(-45.00000001)]
     [InlineData(-0.005)]
     [InlineData(-0.0)]
     [InlineData(0.189)]
