@@ -17,11 +17,12 @@ This file provides guidance to coding agents when working with this repository.
 
 ## Patch Releases
 
+- Write the migration guide entries of a patch release in their own pull request, when the release is prepared. Do not add an entry in the pull request of a change, and do not ask for one in a review.
 - Document every change in a patch release that could affect an application in the migration guides under `website/content/docs`. This includes a bug fix whose old behavior someone may rely on: a new limit, a stricter check, or a corrected result.
 - Add the entry to the guide of each minor version that gets the change. A change that ships in 17.0.5 and 17.1.2 goes in both `migrate-from-16-to-17.md` and `migrate-from-17-0-to-17-1.md`, and each entry names the other version. A line without a minor guide, such as 15.1, uses the guide of its major version, `migrate-from-14-to-15.md`.
 - Put the entry in `# Changes in patch releases`, the last section of the guide, under a `## <patch version>` heading, newest version first. Give each change a `###` heading that states the new behavior.
 - State the new behavior, the behavior before that version, and what to change in an application.
-- Commit the entry to `main`, the only branch the website is published from. Add it in the pull request of the change, or in its own pull request when the backport is decided later.
+- Commit the entries to `main`, the only branch the website is published from. Merge them after the patch version is released.
 - Start the guide of a new minor version with a link to the patch changes of the previous minor version.
 
 ## Build
