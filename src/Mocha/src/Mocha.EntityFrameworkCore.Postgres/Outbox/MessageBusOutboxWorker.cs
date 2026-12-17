@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Hosting;
 using Mocha.Threading;
 
 namespace Mocha.Outbox;
@@ -8,7 +7,8 @@ namespace Mocha.Outbox;
 /// running the processing loop as a continuous background task.
 /// </summary>
 /// <param name="processor">The outbox processor that performs the message dispatch loop.</param>
-internal sealed class PostgresMessageBusOutboxWorker(PostgresOutboxProcessor processor) : IHostedService
+internal sealed class PostgresMessageBusOutboxWorker(PostgresOutboxProcessor processor)
+    : IMessagingHostedService
 {
     private readonly object _lock = new();
     private ContinuousTask? _task;

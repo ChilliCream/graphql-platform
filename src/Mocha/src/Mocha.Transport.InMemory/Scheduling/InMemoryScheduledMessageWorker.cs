@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.ObjectPool;
 using Mocha.Middlewares;
@@ -19,7 +18,7 @@ internal sealed class InMemoryScheduledMessageWorker(
     InMemoryTransportScheduledMessageStore store,
     TimeProvider timeProvider,
     ILogger<InMemoryScheduledMessageWorker> logger)
-    : IHostedService, IAsyncDisposable
+    : IMessagingHostedService, IAsyncDisposable
 {
     private readonly ObjectPool<DispatchContext> _contextPool = pools.DispatchContext;
 
