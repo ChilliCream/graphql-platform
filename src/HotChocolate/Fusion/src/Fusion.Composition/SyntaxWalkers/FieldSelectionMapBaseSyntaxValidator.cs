@@ -45,7 +45,8 @@ internal sealed class FieldSelectionMapBaseSyntaxValidator()
             or FieldSelectionMapSyntaxKind.EnumValue
             or FieldSelectionMapSyntaxKind.ListValue
             or FieldSelectionMapSyntaxKind.ObjectValue
-            || (node.Kind == FieldSelectionMapSyntaxKind.ListValueSelection && context.IsListProjection)
+            || (node.Kind == FieldSelectionMapSyntaxKind.ListValueSelection
+                && context.IsListProjection)
             || (context.AllowExtendedSyntax && node.Kind is
                 FieldSelectionMapSyntaxKind.FunctionCall
                 or FieldSelectionMapSyntaxKind.FunctionCallPath
