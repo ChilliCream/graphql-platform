@@ -19,6 +19,16 @@ public sealed class OperationPlannerOptions
         }
     }
 
+    internal bool ReduceLookupOrder
+    {
+        get;
+        set
+        {
+            ExpectMutableOptions();
+            field = value;
+        }
+    }
+
     internal bool UseExactPruneBound
     {
         get;
