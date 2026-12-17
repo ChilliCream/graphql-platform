@@ -1196,6 +1196,15 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The function &apos;{0}&apos; is reserved and cannot be called in {1} on &apos;{2}&apos; in schema &apos;{3}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_ConnectorFunctionNameReserved {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ConnectorFunctionNameReserved", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to No connector provides the field &apos;{0}.{1}&apos; in schema &apos;{2}&apos;. Add @http or @map to it, or list it in the selection of a connector that returns &apos;{0}&apos;..
         /// </summary>
         internal static string LogEntryHelper_ConnectorFieldNotProvided {

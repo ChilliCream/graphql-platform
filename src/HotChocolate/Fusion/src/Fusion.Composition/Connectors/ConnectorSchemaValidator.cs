@@ -5,6 +5,7 @@ using HotChocolate.Types;
 using HotChocolate.Types.Mutable;
 using static HotChocolate.Fusion.WellKnownDirectiveNames;
 using ArgumentNames = HotChocolate.Fusion.WellKnownArgumentNames;
+using Mapping = HotChocolate.Fusion.Language;
 
 namespace HotChocolate.Fusion.Connectors;
 
@@ -13,6 +14,8 @@ namespace HotChocolate.Fusion.Connectors;
 /// </summary>
 internal static class ConnectorSchemaValidator
 {
+    private const string ReservedFunctionPrefix = "fusion__";
+
     /// <summary>
     /// Validates a connector schema and writes every violation to the log.
     /// </summary>
@@ -65,8 +68,10 @@ internal static class ConnectorSchemaValidator
 
         ValidateDirectivePlacement(schema, Write);
 
+        var allArgumentMapsParsed = TryGetKeyFields(schema, Write, out var keyFields);
+
         // Coverage is skipped when a selection, @require or @is map cannot be parsed.
-        if (allMapsParsed && TryGetKeyFields(schema, out var keyFields))
+        if (allMapsParsed && allArgumentMapsParsed)
         {
             ValidateCoverage(schema, provided, keyFields, Write);
         }
@@ -91,6 +96,7 @@ internal static class ConnectorSchemaValidator
             }
 
             ValidateHeaders(directive, name ?? string.Empty, null, schema, write);
+            ValidateHttpMappings(directive, name ?? "schema", null, schema, write);
         }
 
         return sourceNames;
@@ -115,7 +121,10 @@ internal static class ConnectorSchemaValidator
             if (directive.Name == Http)
             {
                 ValidateSourceReference(schema, field, directive, sourceNames, write);
-                ValidateHeaders(directive, field.Coordinate.ToString(), field.Coordinate, schema, write);
+                var coordinate = field.Coordinate;
+                var location = coordinate.ToString();
+                ValidateHeaders(directive, location, coordinate, schema, write);
+                ValidateHttpMappings(directive, location, coordinate, schema, write);
             }
 
             isParsed &= ValidateSelection(schema, field, directive, provided, write);
@@ -183,6 +192,7 @@ internal static class ConnectorSchemaValidator
 
             var setCount = 0;
             var headerName = string.Empty;
+            string? template = null;
 
             foreach (var field in header.Fields)
             {
@@ -194,12 +204,136 @@ internal static class ConnectorSchemaValidator
                     && field.Value is not NullValueNode)
                 {
                     setCount++;
+
+                    if (field.Name.Value == ArgumentNames.Value
+                        && field.Value is StringValueNode value)
+                    {
+                        template = value.Value;
+                    }
                 }
             }
+
+            ValidateMapping(
+                template,
+                true,
+                $"@{directive.Name} headers.value for header '{headerName}'",
+                location,
+                coordinate,
+                directive,
+                schema,
+                write);
 
             if (setCount != 1)
             {
                 write(LogEntryHelper.ConnectorHeaderInvalid(directive, headerName, location, coordinate, schema));
+            }
+        }
+    }
+
+    private static void ValidateHttpMappings(
+        Directive directive,
+        string location,
+        SchemaCoordinate? coordinate,
+        MutableSchemaDefinition schema,
+        Action<LogEntry> write)
+    {
+        foreach (var argument in directive.Arguments)
+        {
+            switch (argument.Name)
+            {
+                case ArgumentNames.Route or ArgumentNames.BaseUrl:
+                    Validate(argument.Value as StringValueNode, argument.Name, isTemplate: true);
+                    break;
+
+                case ArgumentNames.Body or ArgumentNames.PathSegments or ArgumentNames.QueryParams
+                    or ArgumentNames.IsSuccess:
+                    Validate(argument.Value as StringValueNode, argument.Name);
+                    break;
+
+                case ArgumentNames.Errors when argument.Value is ObjectValueNode errors:
+                    foreach (var field in errors.Fields)
+                    {
+                        if (field.Name.Value is ArgumentNames.Message or ArgumentNames.Extensions)
+                        {
+                            Validate(field.Value as StringValueNode, $"errors.{field.Name.Value}");
+                        }
+                    }
+
+                    break;
+            }
+        }
+
+        void Validate(StringValueNode? value, string argumentName, bool isTemplate = false)
+            => ValidateMapping(
+                value?.Value, isTemplate, $"@{directive.Name} {argumentName}",
+                location, coordinate, directive, schema, write);
+    }
+
+    private static void ValidateMapping(
+        string? text,
+        bool isTemplate,
+        string mapping,
+        string location,
+        SchemaCoordinate? coordinate,
+        Directive directive,
+        MutableSchemaDefinition schema,
+        Action<LogEntry> write)
+    {
+        if (text is null || !text.Contains(ReservedFunctionPrefix, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        if (isTemplate)
+        {
+            Mapping.MappingTemplateNode template;
+
+            try
+            {
+                template = Mapping.MappingTemplateParser.Parse(text);
+            }
+            catch (Mapping.FieldSelectionMapSyntaxException)
+            {
+                return;
+            }
+
+            foreach (var expression in template.Parts.OfType<Mapping.TemplateExpressionNode>())
+            {
+                ValidateFunctionNames(
+                    expression.Value, mapping, location, coordinate, directive, schema, write);
+            }
+        }
+        else if (ConnectorSelectionReader.TryParse(text, out var selection, out _))
+        {
+            ValidateFunctionNames(
+                selection, mapping, location, coordinate, directive, schema, write);
+        }
+    }
+
+    private static void ValidateFunctionNames(
+        Mapping.IFieldSelectionMapSyntaxNode node,
+        string mapping,
+        string location,
+        SchemaCoordinate? coordinate,
+        Directive directive,
+        MutableSchemaDefinition schema,
+        Action<LogEntry> write)
+    {
+        var pending = new Stack<Mapping.IFieldSelectionMapSyntaxNode>();
+        pending.Push(node);
+
+        while (pending.TryPop(out var current))
+        {
+            if (current is Mapping.FunctionCallNode call
+                && call.Name.Value.StartsWith(ReservedFunctionPrefix, StringComparison.Ordinal))
+            {
+                write(LogEntryHelper.ConnectorFunctionNameReserved(
+                    directive, call.Name.Value, mapping, location, coordinate, schema));
+            }
+
+            foreach (var child in current.GetNodes())
+            {
+                pending.Push(child);
             }
         }
     }
@@ -216,9 +350,19 @@ internal static class ConnectorSchemaValidator
             return true;
         }
 
-        var result = ConnectorSelectionReader.ReadProvidedFields(schema, text, field.Type.AsTypeDefinition());
+        if (!ConnectorSelectionReader.TryParse(text, out var selection, out _))
+        {
+            return false;
+        }
 
-        foreach (var providedField in result.Fields.Select(f => f.Field).Distinct())
+        ValidateFunctionNames(
+            selection, $"@{directive.Name} selection", field.Coordinate.ToString(),
+            field.Coordinate, directive, schema, write);
+
+        var fields = ConnectorSelectionReader.ReadProvidedFields(
+            schema, selection, field.Type.AsTypeDefinition());
+
+        foreach (var providedField in fields.Select(f => f.Field).Distinct())
         {
             provided.Add(providedField);
 
@@ -228,7 +372,7 @@ internal static class ConnectorSchemaValidator
             }
         }
 
-        return result.IsParsed;
+        return true;
     }
 
     private static void ValidateDirectivePlacement(MutableSchemaDefinition schema, Action<LogEntry> write)
@@ -357,6 +501,7 @@ internal static class ConnectorSchemaValidator
     /// </summary>
     private static bool TryGetKeyFields(
         MutableSchemaDefinition schema,
+        Action<LogEntry> write,
         out HashSet<MutableOutputFieldDefinition> keyFields)
     {
         keyFields = [];
@@ -373,7 +518,11 @@ internal static class ConnectorSchemaValidator
                     {
                         if (ConnectorSelectionReader.TryParse(requireMap, out var requireSelection, out _))
                         {
-                            ConnectorSelectionReader.CollectReadFields(schema, requireSelection, type, keyFields);
+                            ValidateFunctionNames(
+                                requireSelection, "@require field", argument.Coordinate.ToString(),
+                                argument.Coordinate, require, schema, write);
+                            ConnectorSelectionReader.CollectReadFields(
+                                schema, requireSelection, type, keyFields);
                         }
                         else
                         {
@@ -386,6 +535,9 @@ internal static class ConnectorSchemaValidator
                     {
                         if (ConnectorSelectionReader.TryParse(isMap, out var isSelection, out _))
                         {
+                            ValidateFunctionNames(
+                                isSelection, "@is field", argument.Coordinate.ToString(),
+                                argument.Coordinate, isDirective, schema, write);
                             ConnectorSelectionReader.CollectReadFields(
                                 schema,
                                 isSelection,
