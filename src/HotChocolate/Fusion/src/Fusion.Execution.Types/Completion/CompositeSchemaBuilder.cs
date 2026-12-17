@@ -689,6 +689,17 @@ internal static class CompositeSchemaBuilder
         context.Interceptor.OnAfterCompleteSchema(context, schema);
         schema.Seal();
         context.Complete(schema);
+
+        // Lookups can be inherited from interfaces and unions,
+        // so entity types are only known once all types are completed.
+        foreach (var type in context.TypeDefinitions)
+        {
+            if (type is FusionComplexTypeDefinition complexType)
+            {
+                complexType.CompleteEntityType(schema);
+            }
+        }
+
         schema.EnsurePlannerTopologyCacheInitialized();
 
         return schema;

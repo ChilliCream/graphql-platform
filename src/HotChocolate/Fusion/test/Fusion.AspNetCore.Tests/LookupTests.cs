@@ -1,3 +1,4 @@
+using HotChocolate.Language;
 using HotChocolate.Transport;
 using HotChocolate.Transport.Http;
 using HotChocolate.Types;
@@ -214,6 +215,142 @@ public class LookupTests : FusionTestBase
               }
             }
             """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Lookup_Should_ReportNonNullErrors_When_InterfaceLookupReturnsNull()
+    {
+        // arrange
+        using var server1 = CreateSourceSchema(
+            "a",
+            """
+            type Query {
+              review: Review!
+            }
+
+            type Review {
+              id: ID!
+              article: Article
+            }
+
+            type Article @key(fields: "id") {
+              id: ID! @shareable
+            }
+            """);
+
+        using var server2 = CreateSourceSchema(
+            "b",
+            """
+            type Query {
+              node(id: ID!): Node @lookup @shareable @null
+            }
+
+            interface Node {
+              id: ID!
+            }
+
+            type Article implements Node @key(fields: "id") {
+              id: ID! @shareable
+              title: String!
+            }
+            """);
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("a", server1),
+            ("b", server2)
+        ]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+              review {
+                article {
+                  id
+                  title
+                }
+              }
+            }
+            """,
+            onError: ErrorHandlingMode.Null);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Lookup_Should_ReportNonNullErrors_When_UnionLookupReturnsNull()
+    {
+        // arrange
+        using var server1 = CreateSourceSchema(
+            "a",
+            """
+            type Query {
+              review: Review!
+            }
+
+            type Review {
+              id: ID!
+              article: Article
+            }
+
+            type Article @key(fields: "id") {
+              id: ID! @shareable
+            }
+            """);
+
+        using var server2 = CreateSourceSchema(
+            "b",
+            """
+            type Query {
+              contentById(id: ID!): Content @lookup @null
+            }
+
+            union Content = Article
+
+            type Article @key(fields: "id") {
+              id: ID! @shareable
+              title: String!
+            }
+            """);
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("a", server1),
+            ("b", server2)
+        ]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+              review {
+                article {
+                  id
+                  title
+                }
+              }
+            }
+            """,
+            onError: ErrorHandlingMode.Null);
 
         using var result = await client.PostAsync(
             request,
