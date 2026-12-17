@@ -304,7 +304,8 @@ internal static class ResultDataMapper
                 var pathNode = new PathNode(
                     new PathSegmentNode(null, field.Name, field.Arguments, null, null));
                 written = VisitPath(
-                    pathNode, result, null, schema, contextRoots, fieldInternalAlias, reads, writer);
+                    pathNode, result, null, schema, contextRoots,
+                    fieldInternalAlias, reads, writer);
             }
             else
             {
