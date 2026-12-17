@@ -1,4 +1,4 @@
-id: b51be5fd187f212ab10f0a257aa18370f2e75047719e6a2be398e855cd4774c9
+id: 47f37b77cca2b4f3ec6ce48bd8e21738b04c74278abad7e844fa06a0c19408f0
 operation:
   - document: |
       {
@@ -12,8 +12,8 @@ operation:
     id: "123456789101112"
     hash: "123456789101112"
     shortHash: "123456789101112"
-searchSpace: 2
-expandedNodes: 3
+searchSpace: 1
+expandedNodes: 2
 nodes:
   - id: 1
     type: Operation
@@ -34,23 +34,23 @@ nodes:
       { topUsers }
   - id: 2
     type: Operation
-    schema: crm_Query_userById_0
+    schema: crm_Query_usersById_0
     operation:
       name: Op_123456789101112_2
       kind: Query
       document: |
         query Op_123456789101112_2($__fusion_1_id: ID!) {
-          userById(id: $__fusion_1_id) {
+          fusion__lookup_usersById(id: $__fusion_1_id) {
             name
           }
         }
-      hash: 0d835b9274d0bf72f267102866c47c9db830c3e8827fb4b1d9cf0938458532aa
-      shortHash: 0d835b92
-      xxHash: 7853144587343374477
+      hash: 9f58426581700bd25050963796f3b2c535799069a1eff25572c04a72ef105bb1
+      shortHash: 9f584265
+      xxHash: 715883101752609054
     lookupTypeName: User
     resultSelectionSet: >-
       { name }
-    source: $.userById
+    source: $.fusion__lookup_usersById
     target: $.topUsers
     requirements:
       - name: __fusion_1_id
