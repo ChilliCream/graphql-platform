@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - main-version-*
       - release/v*
     paths:
       - 'src/Nitro/CommandLine/**'
