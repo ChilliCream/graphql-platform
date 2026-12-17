@@ -1,0 +1,62 @@
+id: b51be5fd187f212ab10f0a257aa18370f2e75047719e6a2be398e855cd4774c9
+operation:
+  - document: |
+      {
+        topUsers {
+          id
+          id @fusion__requirement
+          name
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 2
+expandedNodes: 3
+nodes:
+  - id: 1
+    type: Operation
+    schema: social
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          topUsers {
+            id
+          }
+        }
+      hash: 9261670fef3b3ea535c271744be12632371cf43b8c990d40c0400d9ebb32bff3
+      shortHash: 9261670f
+      xxHash: 12989952112789229878
+    resultSelectionSet: >-
+      { topUsers }
+  - id: 2
+    type: Operation
+    schema: crm_Query_userById_0
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_id: ID!) {
+          userById(id: $__fusion_1_id) {
+            name
+          }
+        }
+      hash: 0d835b9274d0bf72f267102866c47c9db830c3e8827fb4b1d9cf0938458532aa
+      shortHash: 0d835b92
+      xxHash: 7853144587343374477
+    lookupTypeName: User
+    resultSelectionSet: >-
+      { name }
+    source: $.userById
+    target: $.topUsers
+    requirements:
+      - name: __fusion_1_id
+        type: ID!
+        path: $.topUsers
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
