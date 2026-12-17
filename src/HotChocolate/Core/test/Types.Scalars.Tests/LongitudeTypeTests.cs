@@ -1,5 +1,4 @@
 using System.Text.Json;
-using CookieCrumble.Xunit3.Attributes;
 using HotChocolate.Execution;
 using HotChocolate.Features;
 using HotChocolate.Language;
@@ -132,14 +131,14 @@ public sealed class LongitudeTypeTests : ScalarTypeTestBase
         Assert.IsType<LeafCoercionException>(result);
     }
 
-    [Theory]
-    [UseCulture("en-US")]
+    [CulturedTheory(["en-US", "de-DE"])]
     [InlineData("176° 19' 26.576\" E", 176.3, 1)]
     [InlineData("62° 12' 48.831\" W", -62.2, 1)]
     [InlineData("4° 46' 6.456\" W", -4.77, 2)]
     [InlineData("6° 28' 33.481\" W", -6.48, 2)]
     [InlineData("0° 10' 6.902\" W", -0.169, 3)]
     [InlineData("118° 45' 3.780\" E", 118.751, 3)]
+    [InlineData("12° 30.5' E", 12.508, 3)]
     [InlineData("139° 19' 8.803\" E", 139.3191, 4)]
     [InlineData("141° 59' 27.377\" E", 141.9909, 4)]
     [InlineData("12°30'40.79\"E", 12.51133, 5)]
@@ -194,8 +193,7 @@ public sealed class LongitudeTypeTests : ScalarTypeTestBase
         Assert.Equal(typeof(StringValueNode), result.GetType());
     }
 
-    [Theory]
-    [UseCulture("en-US")]
+    [CulturedTheory(["en-US", "de-DE"])]
     [InlineData(179d, "179° 0' 0\" E")]
     [InlineData(-179d, "179° 0' 0\" W")]
     [InlineData(174.3, "174° 18' 0\" E")]
