@@ -30,6 +30,7 @@ public static class LogEntryCodes
     public const string ConnectorSourceDuplicated = "CONNECTOR_SOURCE_DUPLICATED";
     public const string ConnectorSourceUnknown = "CONNECTOR_SOURCE_UNKNOWN";
     public const string ConnectorRouteNotAbsolute = "CONNECTOR_ROUTE_NOT_ABSOLUTE";
+    public const string ConnectorFunctionNameReserved = "CONNECTOR_FUNCTION_NAME_RESERVED";
     public const string ConnectorHeaderInvalid = "CONNECTOR_HEADER_INVALID";
     public const string ConnectorFieldNotProvided = "CONNECTOR_FIELD_NOT_PROVIDED";
     public const string ConnectorSubscriptionNotSupported = "CONNECTOR_SUBSCRIPTION_NOT_SUPPORTED";

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using HotChocolate.Fusion.Language;
 using HotChocolate.Types;
@@ -73,11 +74,20 @@ internal static class ConnectorSelectionReader
             return new ConnectorSelectionResult([], error);
         }
 
+        return new ConnectorSelectionResult(ReadProvidedFields(schema, selectionMap, type), null);
+    }
+
+    /// <summary>
+    /// Lists the fields provided by a parsed connector selection.
+    /// </summary>
+    public static ImmutableArray<ConnectorProvidedField> ReadProvidedFields(
+        MutableSchemaDefinition schema,
+        IValueSelectionNode selectionMap,
+        ITypeDefinition type)
+    {
         var provided = new List<ConnectorProvidedField>();
-
         CollectProvidedFields(schema, selectionMap, type, null, provided);
-
-        return new ConnectorSelectionResult([.. provided], null);
+        return [.. provided];
     }
 
     /// <summary>
