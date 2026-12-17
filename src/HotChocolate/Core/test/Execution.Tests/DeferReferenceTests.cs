@@ -675,7 +675,7 @@ public class DeferReferenceTests
 
     /// <summary>
     /// @defer(if: $shouldDefer) with a nullable Boolean variable that is not provided.
-    /// In HotChocolate, a null `if` argument on @defer disables deferral
+    /// In HotChocolate, a null <c>if</c> argument on @defer disables deferral
     /// (differs from graphql-js where null defaults to true).
     /// </summary>
     [Fact]
