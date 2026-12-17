@@ -1,4 +1,3 @@
-using HotChocolate.Fusion.Options;
 using HotChocolate.Fusion.RouterContext;
 using HotChocolate.Language;
 using HotChocolate.Types.Mutable;
