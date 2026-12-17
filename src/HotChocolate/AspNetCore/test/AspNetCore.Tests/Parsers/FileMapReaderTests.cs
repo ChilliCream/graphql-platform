@@ -81,6 +81,64 @@ public class FileMapReaderTests
     }
 
     [Fact]
+    public void Read_Should_ReturnPaths_When_FileKeyHasMaxLength()
+    {
+        // arrange
+        const int maxFileKeyLength = 256;
+        var fileKey = new string('k', maxFileKeyLength);
+        var json = $$"""{ "{{fileKey}}": ["variables.a"] }""";
+
+        // act
+        var map = FileMapReader.Read(json, maxFileKeys: 1024);
+
+        // assert
+        var entry = Assert.Single(map!);
+        Assert.Equal(["variables.a"], entry.Value);
+    }
+
+    [Fact]
+    public void Read_Should_Throw_When_FileKeyIsLongerThanMaxLength()
+    {
+        // arrange
+        const int maxFileKeyLength = 256;
+        var fileKey = new string('k', maxFileKeyLength + 1);
+        var json = $$"""{ "{{fileKey}}": ["variables.a"] }""";
+        void Read() => FileMapReader.Read(json, maxFileKeys: 1024);
+
+        // act
+        var exception = Assert.Throws<GraphQLRequestException>(Read);
+
+        // assert
+        var error = Assert.Single(exception.Errors);
+        Assert.Equal("The multipart form could not be read.", error.Message);
+        Assert.Equal("HC0033", error.Code);
+        Assert.Equal(
+            "A file key in the `map` field is longer than 256 bytes.",
+            error.Extensions?["underlyingError"]);
+    }
+
+    [Fact]
+    public void Read_Should_Throw_When_FileKeyExceedsMaxLengthAsEscapedJson()
+    {
+        // arrange
+        // 43 DEL characters are 43 bytes in the map but 258 bytes once escaped as JSON text.
+        var fileKey = new string('\u007f', 43);
+        var json = $$"""{ "{{fileKey}}": ["variables.a"] }""";
+        void Read() => FileMapReader.Read(json, maxFileKeys: 1024);
+
+        // act
+        var exception = Assert.Throws<GraphQLRequestException>(Read);
+
+        // assert
+        var error = Assert.Single(exception.Errors);
+        Assert.Equal("The multipart form could not be read.", error.Message);
+        Assert.Equal("HC0033", error.Code);
+        Assert.Equal(
+            "A file key in the `map` field is longer than 256 bytes.",
+            error.Extensions?["underlyingError"]);
+    }
+
+    [Fact]
     public void Read_Should_KeepLastPaths_When_FileKeyRepeats()
     {
         // arrange
