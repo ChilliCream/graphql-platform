@@ -63,12 +63,15 @@ internal sealed class ApolloMappingConverter(
         }
         else
         {
-            result = converter.ConvertExpression(apolloAst.Value!, targetType, scope, allowRootList: !template);
+            result = converter.ConvertExpression(
+                apolloAst.Value!, targetType, scope, allowRootList: !template);
         }
 
         if (template)
         {
-            var receiver = result is FunctionCallListValueSelectionNode ? Group(result) : AsReceiver(result);
+            var receiver = result is FunctionCallListValueSelectionNode
+                ? Group(result)
+                : AsReceiver(result);
             result = Call(receiver, "template", []);
         }
 

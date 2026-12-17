@@ -78,24 +78,29 @@ internal static class ApolloTemplateConverter
         => node switch
         {
             null => false,
-            ApolloVariableNode { Name: { } name } => name is not ("config" or "env") && !locals.Contains(name),
+            ApolloVariableNode { Name: { } name } =>
+                name is not ("config" or "env") && !locals.Contains(name),
             ApolloMappingDocumentNode document => HasDisallowedVariable(document.Value, locals)
                 || HasDisallowedVariable(document.Selection, locals),
             ApolloPathNode path => HasDisallowedVariableInPath(path, locals),
             ApolloExpressionHeadNode head => HasDisallowedVariable(head.Expression, locals),
             ApolloMethodStepNode method => method.Arguments is { } arguments
                 && arguments.Any(argument => HasDisallowedVariable(argument, locals)),
-            ApolloSelectionListNode selection => selection.Items.Any(item => HasDisallowedVariable(item, locals)),
+            ApolloSelectionListNode selection =>
+                selection.Items.Any(item => HasDisallowedVariable(item, locals)),
             ApolloPathSelectionNode selection => HasDisallowedVariable(selection.Path, locals),
             ApolloAliasedValueNode alias => HasDisallowedVariable(alias.Value, locals),
             ApolloAliasedGroupNode group => HasDisallowedVariable(group.Selection, locals),
             ApolloObjectNode obj => HasDisallowedVariable(obj.Selection, locals),
             ApolloArrayNode array => array.Items.Any(item => HasDisallowedVariable(item, locals)),
-            ApolloOperatorNode op => op.Operands.Any(operand => HasDisallowedVariable(operand, locals)),
+            ApolloOperatorNode op =>
+                op.Operands.Any(operand => HasDisallowedVariable(operand, locals)),
             _ => false
         };
 
-    private static bool HasDisallowedVariableInPath(ApolloPathNode path, ImmutableHashSet<string> locals)
+    private static bool HasDisallowedVariableInPath(
+        ApolloPathNode path,
+        ImmutableHashSet<string> locals)
     {
         if (HasDisallowedVariable(path.Head, locals))
         {
