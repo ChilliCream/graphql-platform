@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - main-version-*
+      - release/v*
 
 concurrency:
   group: ci-new-2-${{ github.event.pull_request.number }}
