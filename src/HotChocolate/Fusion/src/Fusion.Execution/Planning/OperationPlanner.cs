@@ -1156,6 +1156,18 @@ public sealed partial class OperationPlanner
             depthUpdates,
             out var unresolvedRequirements);
 
+        if (workItem.LookupOrderSplit is { } split)
+        {
+            var firstLaterStepId = split.Steps.NextId();
+            if (unresolvedRequirements is not null
+                || !current.Backlog.HasSameItems(backlog)
+                || depthUpdates!.Count == 0
+                || depthUpdates.Exists(edge => edge.Provider >= firstLaterStepId))
+            {
+                possiblePlans.EnqueueOmittedLookupBranches(split, lookup.SchemaName);
+            }
+        }
+
         // A self-cyclic lookup can proceed only when an existing step supplies its key.
         // If requirement inlining leaves the identical selection unresolved, this direct
         // branch made no progress. The parent-path alternatives were enqueued separately.
