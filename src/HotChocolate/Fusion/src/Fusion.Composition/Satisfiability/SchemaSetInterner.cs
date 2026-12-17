@@ -1,5 +1,4 @@
 using System.Numerics;
-using HotChocolate.Fusion.Options;
 
 namespace HotChocolate.Fusion.Satisfiability;
 

@@ -81,6 +81,24 @@ namespace HotChocolate.Fusion {
             }
         }
         
+        internal static string FieldSelectionMapValidator_ExpectedListInputType {
+            get {
+                return ResourceManager.GetString("FieldSelectionMapValidator_ExpectedListInputType", resourceCulture);
+            }
+        }
+
+        internal static string FieldSelectionMapValidator_ExpectedListOutputType {
+            get {
+                return ResourceManager.GetString("FieldSelectionMapValidator_ExpectedListOutputType", resourceCulture);
+            }
+        }
+
+        internal static string FieldSelectionMapValidator_FieldExpectedListType {
+            get {
+                return ResourceManager.GetString("FieldSelectionMapValidator_FieldExpectedListType", resourceCulture);
+            }
+        }
+
         internal static string FieldSelectionMapValidator_ExpectedInputObjectType {
             get {
                 return ResourceManager.GetString("FieldSelectionMapValidator_ExpectedInputObjectType", resourceCulture);
