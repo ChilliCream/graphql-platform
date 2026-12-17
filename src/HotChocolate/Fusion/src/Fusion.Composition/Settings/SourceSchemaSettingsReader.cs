@@ -36,9 +36,8 @@ internal static class SourceSchemaSettingsReader
             return false;
         }
 
-        // a batch document has no name of its own and no settings that apply to the source schema.
         var schemaSettings = IsBatch(sourceSchemaSettings.RootElement)
-            ? new SourceSchemaSettings { Name = sourceSchemaName }
+            ? ReadBatchSettings(sourceSchemaName, sourceSchemaSettings.RootElement)
             : sourceSchemaSettings.Deserialize(SettingsJsonSerializerContext.Default.SourceSchemaSettings)!;
         var options = schemaSettings.ToOptions();
 
@@ -49,6 +48,24 @@ internal static class SourceSchemaSettingsReader
             version is null ? null : RemoveApolloFederationSupport(sourceSchemaSettings));
         return true;
     }
+
+    private static SourceSchemaSettings ReadBatchSettings(string sourceSchemaName, JsonElement batch)
+    {
+        var settings = new JsonObject { ["name"] = sourceSchemaName };
+
+        foreach (var property in batch.EnumerateObject())
+        {
+            if (IsSchemaLevelOption(property.Name))
+            {
+                settings[property.Name] = JsonNode.Parse(property.Value.GetRawText());
+            }
+        }
+
+        return settings.Deserialize(SettingsJsonSerializerContext.Default.SourceSchemaSettings)!;
+    }
+
+    internal static bool IsSchemaLevelOption(string name)
+        => name is "version" or "parser" or "preprocessor" or "satisfiability";
 
     internal static bool IsBatch(JsonElement settings)
     {
@@ -65,7 +82,8 @@ internal static class SourceSchemaSettingsReader
 
         foreach (var property in settings.EnumerateObject())
         {
-            if (property.Name is not ("extensions" or "environments" or "name" or "transports" or "config"))
+            if (property.Name is not ("extensions" or "environments" or "name" or "transports" or "config")
+                && !IsSchemaLevelOption(property.Name))
             {
                 return true;
             }
