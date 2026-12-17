@@ -127,6 +127,38 @@ public sealed class ConnectorFunctionNameTests
     }
 
     [Theory]
+    [InlineData("require")]
+    [InlineData("is")]
+    public void Compose_Should_ReportReservedArgumentFunction_When_AnotherSelectionIsMalformed(
+        string directive)
+    {
+        // arrange
+        var sdl = $$"""
+            type Query {
+                bad: String @http(route: "/bad", selection: "{")
+                value(id: ID @{{directive}}(field: "$(true)->fusion__x()")): String
+                    @map(selection: "value")
+            }
+            """;
+        var log = new CompositionLog();
+        var composer = new SchemaComposer([new("crm", sdl)], new SchemaComposerOptions(), log);
+
+        // act
+        var result = composer.Compose();
+
+        // assert
+        Assert.True(result.IsFailure);
+        Assert.Collection(
+            log,
+            entry => Assert.Equal(LogEntryCodes.ConnectorRouteNotAbsolute, entry.Code),
+            entry =>
+            {
+                Assert.Equal(LogEntryCodes.ConnectorFunctionNameReserved, entry.Code);
+                Assert.Equal("Query.value(id:)", entry.Coordinate?.ToString());
+            });
+    }
+
+    [Theory]
     [InlineData("values->first()")]
     [InlineData("value")]
     [InlineData("fusion__x")]

@@ -68,8 +68,10 @@ internal static class ConnectorSchemaValidator
 
         ValidateDirectivePlacement(schema, Write);
 
+        var allArgumentMapsParsed = TryGetKeyFields(schema, Write, out var keyFields);
+
         // Coverage is skipped when a selection, @require or @is map cannot be parsed.
-        if (allMapsParsed && TryGetKeyFields(schema, Write, out var keyFields))
+        if (allMapsParsed && allArgumentMapsParsed)
         {
             ValidateCoverage(schema, provided, keyFields, Write);
         }
