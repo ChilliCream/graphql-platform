@@ -1196,6 +1196,15 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The function &apos;{0}&apos; is reserved and cannot be called in {1} on &apos;{2}&apos; in schema &apos;{3}&apos;..
+        /// </summary>
+        internal static string LogEntryHelper_ConnectorFunctionNameReserved {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_ConnectorFunctionNameReserved", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to No connector provides the field &apos;{0}.{1}&apos; in schema &apos;{2}&apos;. Add @http or @map to it, or list it in the selection of a connector that returns &apos;{0}&apos;..
         /// </summary>
         internal static string LogEntryHelper_ConnectorFieldNotProvided {
@@ -2744,7 +2753,7 @@ namespace HotChocolate.Fusion.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to The path &apos;{0}&apos; of the @{1} directive on the router context field &apos;{2}&apos; is invalid. A path is &apos;$&apos; followed by &apos;.name&apos; segments, where a segment can be quoted, and must not contain functions, wildcards or indexes..
+        ///   Looks up a localized string similar to The path &apos;{0}&apos; of the @{1} directive on the router context field &apos;{2}&apos; is invalid. A path is &apos;$&apos; optionally followed by &apos;.name&apos; segments, where a segment can be quoted with single or double quotes, and must not contain functions, wildcards or indexes..
         /// </summary>
         internal static string LogEntryHelper_RouterContextPathInvalid {
             get {
@@ -2758,6 +2767,15 @@ namespace HotChocolate.Fusion.Properties {
         internal static string LogEntryHelper_RouterContextNestedRoot {
             get {
                 return ResourceManager.GetString("LogEntryHelper_RouterContextNestedRoot", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The type &apos;{0}&apos; is used by the router context and by the composite schema..
+        /// </summary>
+        internal static string LogEntryHelper_RouterContextTypeClash {
+            get {
+                return ResourceManager.GetString("LogEntryHelper_RouterContextTypeClash", resourceCulture);
             }
         }
 

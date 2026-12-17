@@ -1,4 +1,5 @@
 using HotChocolate.Fusion.Options;
+using HotChocolate.Fusion.RouterContext;
 using HotChocolate.Types;
 using static HotChocolate.Fusion.Properties.CompositionResources;
 
@@ -21,6 +22,10 @@ internal static class ThrowHelper
     public static InvalidOperationException UnexpectedCaseBudgetExceededBehavior(
         CaseBudgetExceededBehavior behavior)
         => new($"The case budget exceeded behavior '{behavior}' is invalid.");
+
+    public static InvalidOperationException UnexpectedRouterContextBindingKind(
+        RouterContextBindingKind kind)
+        => new($"The router context binding kind '{kind}' is invalid.");
 
     public static ArgumentOutOfRangeException UnexpectedCostCoordinateKind(CostCoordinateKind kind)
         => new(nameof(kind));
