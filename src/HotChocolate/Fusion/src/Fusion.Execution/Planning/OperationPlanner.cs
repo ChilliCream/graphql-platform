@@ -4224,12 +4224,9 @@ public sealed partial class OperationPlanner
     }
 
     /// <summary>
-    /// An operation-level registry that assigns a stable internal alias to each distinct
-    /// requirement-field identity (field name and arguments). Identical identities from any
-    /// requiring field resolve to the same alias so their fetches merge, while identities that
-    /// differ by arguments receive distinct aliases. The registry is threaded through the plan
-    /// node like other operation-level plan state and is immutable so planner branches stay
-    /// isolated.
+    /// An immutable operation-level registry that reuses compatible, locally available aliases
+    /// for requirement fields. It allocates a replacement when a local response key conflicts
+    /// and no compatible alias is available.
     /// </summary>
     internal readonly struct RequirementAliasRegistry
     {
@@ -4250,8 +4247,8 @@ public sealed partial class OperationPlanner
         public RequirementAliasRegistry GetOrAdd(
             FieldNode field,
             out string alias,
-            Func<string, bool>? isAvailable = null,
-            Func<string, bool>? isPresent = null)
+            Func<string, bool>? isAvailable,
+            Func<string, bool>? isPresent)
         {
             string? reusable = null;
             foreach (var entry in _entries)

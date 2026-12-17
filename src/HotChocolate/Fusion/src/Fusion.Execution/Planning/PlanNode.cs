@@ -118,9 +118,8 @@ internal sealed record PlanNode
     public required FrozenSet<uint> ReservedRequirementIds { get; init; }
 
     /// <summary>
-    /// The operation-level registry that assigns a stable internal alias to each distinct
-    /// requirement-field identity, so identical requirements from any requiring field share
-    /// one alias while requirements differing by arguments receive distinct aliases.
+    /// The operation-level registry that reuses compatible, locally available requirement aliases.
+    /// A local response key conflict requires a replacement if no compatible alias is available.
     /// </summary>
     public OperationPlanner.RequirementAliasRegistry RequirementAliases { get; init; }
         = OperationPlanner.RequirementAliasRegistry.Empty;

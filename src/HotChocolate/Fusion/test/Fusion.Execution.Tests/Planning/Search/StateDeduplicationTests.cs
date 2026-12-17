@@ -150,7 +150,14 @@ public sealed class StateDeduplicationTests(ITestOutputHelper output) : FusionTe
     {
         // arrange
         var (queue, node) = CreateKeyableNode();
-        var aliased = node with { RequirementAliases = node.RequirementAliases.GetOrAdd(new FieldNode("id"), out _) };
+        var aliased = node with
+        {
+            RequirementAliases = node.RequirementAliases.GetOrAdd(
+                new FieldNode("id"),
+                out _,
+                isAvailable: null,
+                isPresent: null)
+        };
 
         // act
         var (controlCount, aliasedCount) = EnqueueTwice(queue, node, aliased);
