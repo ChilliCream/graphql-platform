@@ -333,6 +333,18 @@ namespace HotChocolate.AspNetCore.Properties {
             }
         }
         
+        internal static string ThrowHelper_FileMapReader_FileKeyLengthExceeded {
+            get {
+                return ResourceManager.GetString("ThrowHelper_FileMapReader_FileKeyLengthExceeded", resourceCulture);
+            }
+        }
+        
+        internal static string ThrowHelper_FileMapReader_PathLimitExceeded {
+            get {
+                return ResourceManager.GetString("ThrowHelper_FileMapReader_PathLimitExceeded", resourceCulture);
+            }
+        }
+        
         internal static string ThrowHelper_RequestBodyTooLarge {
             get {
                 return ResourceManager.GetString("ThrowHelper_RequestBodyTooLarge", resourceCulture);
