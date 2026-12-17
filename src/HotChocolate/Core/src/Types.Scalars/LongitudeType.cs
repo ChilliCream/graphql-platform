@@ -97,12 +97,8 @@ public class LongitudeType : ScalarType<double, StringValueNode>
             var coords = LatitudeType.ValidationPattern.Matches(serialized);
             if (coords.Count > 0)
             {
-                var minute = double.TryParse(
-                    coords[0].Groups[2].Value,
-                    CultureInfo.InvariantCulture,
-                    out var min)
-                    ? min / 60
-                    : 0;
+                var minute =
+                    double.Parse(coords[0].Groups[2].Value, CultureInfo.InvariantCulture) / 60;
                 var second = double.TryParse(
                     coords[0].Groups[4].Value,
                     CultureInfo.InvariantCulture,
@@ -143,20 +139,14 @@ public class LongitudeType : ScalarType<double, StringValueNode>
                 var seconds =
                     Round(minutesDecimal * 60, MaxPrecision, MidpointRounding.AwayFromZero);
 
-                var serializedLatitude = degree switch
-                {
-                    >= 0 and < Max => string.Create(
+                resultValue = degree >= 0
+                    ? string.Create(
                         CultureInfo.InvariantCulture,
-                        $"{degree}° {minutes}' {seconds}\" E"),
-                    < 0 and > Min => string.Create(
+                        $"{degree}° {minutes}' {seconds}\" E")
+                    : string.Create(
                         CultureInfo.InvariantCulture,
-                        $"{Abs(degree)}° {Abs(minutes)}' {Abs(seconds)}\" W"),
-                    _ => string.Create(
-                        CultureInfo.InvariantCulture,
-                        $"{degree}° {minutes}' {seconds}\"")
-                };
+                        $"{Abs(degree)}° {Abs(minutes)}' {Abs(seconds)}\" W");
 
-                resultValue = serializedLatitude;
                 return true;
             }
 
