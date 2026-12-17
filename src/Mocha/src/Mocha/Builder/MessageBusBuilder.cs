@@ -175,9 +175,11 @@ public partial class MessageBusBuilder : IMessageBusBuilder
 
     /// <inheritdoc />
     public IMessageBusBuilder AddSaga<TSaga>() where TSaga : Saga, new()
-    {
-        _sagas.TryAdd(typeof(TSaga), static () => new TSaga());
+        => AddSaga(static () => new TSaga());
 
+    internal IMessageBusBuilder AddSaga<TSaga>(Func<TSaga> createSaga) where TSaga : Saga
+    {
+        _sagas.TryAdd(typeof(TSaga), createSaga);
         return this;
     }
 

@@ -121,6 +121,20 @@ public static class MessageBusHostBuilderExtensions
     }
 
     /// <summary>
+    /// Registers a saga factory. Each runtime build must receive a fresh saga instance.
+    /// </summary>
+    public static IMessageBusHostBuilder AddSaga<TSaga>(
+        this IMessageBusHostBuilder builder,
+        Func<TSaga> createSaga)
+        where TSaga : Saga
+    {
+        ArgumentNullException.ThrowIfNull(createSaga);
+        builder.Configure<MessageBusSetup>(options =>
+            options.ConfigureMessageBus.Add(b => b.AddSaga(createSaga)));
+        return builder;
+    }
+
+    /// <summary>
     /// Registers a request handler with the message bus and adds it to the service collection.
     /// </summary>
     /// <typeparam name="THandler">The request handler type.</typeparam>
