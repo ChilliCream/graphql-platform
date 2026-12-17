@@ -86,6 +86,31 @@ public sealed class SagaTesterTests
     }
 
     [Fact]
+    public async Task ExpectSendOptions_Should_FindRecordedOptions_When_MessageIsAValueType()
+    {
+        // arrange
+        var saga = Saga.Create<CheckoutState>(s =>
+        {
+            s.Initially()
+                .OnEvent<Accepted>()
+                .StateFactory(m => new CheckoutState { OrderId = m.OrderId })
+                .Send(state => new Ship(state.OrderId))
+                .TransitionTo("Completed");
+            s.Finally("Completed");
+        });
+        await using var tester = SagaTester.Create(saga);
+        await tester.ExecuteAsync(new Accepted(12), TestContext.Current.CancellationToken);
+        var command = tester.ExpectSentMessage<Ship>();
+
+        // act
+        var options = tester.ExpectSendOptions(command);
+
+        // assert
+        Assert.Equal(new Ship(12), command);
+        Assert.Equal(tester.State!.Id.ToString("D"), options.Headers!["saga-id"]);
+    }
+
+    [Fact]
     public async Task RunAll_Should_CorrelateWithSeededInstance_When_FaultReceived()
     {
         // arrange
@@ -110,6 +135,8 @@ public sealed class SagaTesterTests
     public sealed record Reserved;
 
     public sealed record Accepted(int OrderId);
+
+    public readonly record struct Ship(int OrderId);
 
     public sealed record Receipt(bool Succeeded);
 

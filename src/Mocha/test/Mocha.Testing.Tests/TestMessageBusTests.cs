@@ -13,7 +13,10 @@ public sealed class TestMessageBusTests
         // act
         await bus.PublishAsync("published", TestContext.Current.CancellationToken);
         await bus.SendAsync("sent", TestContext.Current.CancellationToken);
-        await bus.ReplyAsync("reply", new ReplyOptions { CorrelationId = "abc" }, TestContext.Current.CancellationToken);
+        await bus.ReplyAsync(
+            "reply",
+            new ReplyOptions { CorrelationId = "abc" },
+            TestContext.Current.CancellationToken);
 
         // assert
         Assert.Equal(

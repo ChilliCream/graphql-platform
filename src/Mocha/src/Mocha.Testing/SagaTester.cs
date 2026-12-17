@@ -163,8 +163,10 @@ public sealed class SagaTester<TState> : IAsyncDisposable where TState : SagaSta
     public SendOptions ExpectSendOptions(object message)
     {
         ArgumentNullException.ThrowIfNull(message);
+        var isValueType = message.GetType().IsValueType;
         var sent = Bus.Messages.Skip(_stepStart)
-            .Where(m => m.Kind == MessageOperation.Send && ReferenceEquals(m.Message, message))
+            .Where(m => m.Kind == MessageOperation.Send
+                && (isValueType ? message.Equals(m.Message) : ReferenceEquals(message, m.Message)))
             .ToArray();
         return sent.Length == 1
             ? (SendOptions)sent[0].Options
