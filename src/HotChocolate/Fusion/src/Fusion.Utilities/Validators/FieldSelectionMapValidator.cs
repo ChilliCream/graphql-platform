@@ -679,10 +679,13 @@ public sealed class FieldSelectionMapValidator(
         ListValueSelectionNode selectionNode,
         FieldSelectionMapValidatorContext context)
     {
-        // The node itself is on top of the stack, its parent is below.
-        if (context.Nodes.ElementAtOrDefault(1) is PathListValueSelectionNode pathList
-            && context.OutputTypes.Peek().NullableType() is ListType listType
-            && listType.ElementType().NamedType().IsLeafType())
+        var inputType = context.InputTypes.Peek();
+        context.OutputTypes.TryPeek(out var outputType);
+        var pathList = context.Nodes.ElementAtOrDefault(1) as PathListValueSelectionNode;
+
+        if (pathList is not null
+            && outputType?.NullableType() is ListType leafList
+            && leafList.ElementType().NamedType().IsLeafType())
         {
             context.Errors.Add(
                 string.Format(
@@ -692,12 +695,32 @@ public sealed class FieldSelectionMapValidator(
             return Break;
         }
 
-        context.InputTypes.Push(context.InputTypes.Peek().ElementType());
-
-        if (context.OutputTypes.TryPeek(out var outputType))
+        if (inputType.NullableType() is not ListType inputList)
         {
-            context.OutputTypes.Push(outputType.ElementType());
+            context.Errors.Add(string.Format(
+                FieldSelectionMapValidator_ExpectedListInputType,
+                inputType.ToTypeNode().Print(indented: false)));
+            return Break;
         }
+
+        if (outputType is not null)
+        {
+            if (outputType.NullableType() is not ListType outputList)
+            {
+                var printedType = outputType.ToTypeNode().Print(indented: false);
+                context.Errors.Add(pathList is null
+                    ? string.Format(FieldSelectionMapValidator_ExpectedListOutputType, printedType)
+                    : string.Format(
+                        FieldSelectionMapValidator_FieldExpectedListType,
+                        GetLastFieldName(pathList.Path),
+                        printedType));
+                return Break;
+            }
+
+            context.OutputTypes.Push(outputList.ElementType());
+        }
+
+        context.InputTypes.Push(inputList.ElementType());
 
         return Continue;
     }

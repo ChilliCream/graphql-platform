@@ -36,11 +36,17 @@
   <data name="ConstantArgumentValidator_ValueIncompatible" xml:space="preserve">
     <value>The value provided for argument '{0}' on field '{1}' is not compatible with the type '{2}'.</value>
   </data>
-  <data name="FieldSelectionMapValidator_ExpectedInputObjectType" xml:space="preserve">
-    <value>Expected an input object type but found '{0}'.</value>
-  </data>
   <data name="FieldSelectionMapValidator_ExpectedListInputType" xml:space="preserve">
     <value>Expected a list input type but found '{0}'.</value>
+  </data>
+  <data name="FieldSelectionMapValidator_ExpectedListOutputType" xml:space="preserve">
+    <value>Expected a list output type but found '{0}'.</value>
+  </data>
+  <data name="FieldSelectionMapValidator_FieldExpectedListType" xml:space="preserve">
+    <value>The field '{0}' must have a list type but has type '{1}'.</value>
+  </data>
+  <data name="FieldSelectionMapValidator_ExpectedInputObjectType" xml:space="preserve">
+    <value>Expected an input object type but found '{0}'.</value>
   </data>
   <data name="FieldSelectionMapValidator_FieldDoesNotExistOnInputType" xml:space="preserve">
     <value>The field '{0}' does not exist on the input type '{1}'.</value>
