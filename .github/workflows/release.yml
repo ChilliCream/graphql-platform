@@ -5,7 +5,7 @@ run-name: Release v${{ github.ref_name }}
 on:
   push:
     tags:
-      - "16.*"
+      - "17.*"
 
 permissions:
   contents: read
@@ -36,6 +36,11 @@ jobs:
           set -euo pipefail
           GIT_TAG="${GITHUB_REF#refs/tags/}"
           MAJOR="${GIT_TAG%%.*}"
+
+          if [[ ! "$GIT_TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::$GIT_TAG is not a valid version. Expected X.Y.Z or X.Y.Z-<suffix>."
+            exit 1
+          fi
 
           if [[ "$GIT_TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             IS_STABLE=true
@@ -69,6 +74,37 @@ jobs:
             echo "is_active_major=$IS_ACTIVE_MAJOR"
             echo "is_highest_stable_major=$IS_HIGHEST_STABLE_MAJOR"
           } | tee -a "$GITHUB_OUTPUT"
+
+      - name: 🛣️ Require release branch
+        if: steps.ctx.outputs.is_stable == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GIT_TAG: ${{ steps.ctx.outputs.git_tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          IFS=. read -r major minor _ <<< "$GIT_TAG"
+          branch="release/v$major.$minor"
+
+          branch_ref=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/$branch" \
+            --jq ".[] | select(.ref == \"refs/heads/$branch\") | .ref")
+
+          if [[ -z "$branch_ref" ]]; then
+            echo "::error::Stable releases come from a release branch, and $branch does not exist." \
+              "Create it, with ./prepare-release.sh for a new minor or major version," \
+              "then re-run this workflow."
+            exit 1
+          fi
+
+          # "identical" and "behind" mean that the branch contains the tagged commit.
+          status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$branch...$GITHUB_SHA" --jq .status)
+
+          if [[ "$status" != "identical" && "$status" != "behind" ]]; then
+            echo "::error::Stable releases come from a release branch, and $GIT_TAG is not on $branch." \
+              "If its commit belongs there, push it to $branch and re-run this workflow." \
+              "Otherwise, delete the tag, and tag a commit on $branch."
+            exit 1
+          fi
 
   create-draft:
     name: 📝 Create Draft Release
