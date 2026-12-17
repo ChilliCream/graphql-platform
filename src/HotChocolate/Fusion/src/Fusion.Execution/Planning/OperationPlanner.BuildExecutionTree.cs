@@ -61,7 +61,13 @@ public sealed partial class OperationPlanner
             return introspectionPlan;
         }
 
-        var ctx = new ExecutionPlanBuildContext(nextNodeId);
+        var ctx = new ExecutionPlanBuildContext(nextNodeId)
+        {
+            RequirementReadOperation = deliveryGroups.IsDefaultOrEmpty
+                && incrementalPlans.IsDefaultOrEmpty
+                    ? operation
+                    : null
+        };
         var marker = policyContext is null
             ? null
             : PolicyMarker.TryCreate(_schema, policyContext, operation);
@@ -880,6 +886,14 @@ public sealed partial class OperationPlanner
         var requirements = operationStep.Requirements.IsEmpty
             ? []
             : operationStep.Requirements.OrderBy(t => t.Key).Select(t => t.Value).ToArray();
+
+        if (ctx.RequirementReadOperation is { } readOperation)
+        {
+            for (var i = 0; i < requirements.Length; i++)
+            {
+                requirements[i] = requirements[i].Bind(readOperation);
+            }
+        }
 
         var forwardedVariables = Array.Empty<string>();
 
@@ -2800,7 +2814,8 @@ public sealed partial class OperationPlanner
             var requirements = string.Join(
                 ",",
                 Requirements
-                    .Select(r => $"{r.Type}:{r.Path.RelativeTo(target)}:{r.InternalAlias}:{r.Map}")
+                    .Select(r => $"{r.Type}:{r.Path.RelativeTo(target)}:{r.InternalAlias}:{r.Map}"
+                        + r.ReadBindings?.ToString(indented: false))
                     .Order(StringComparer.Ordinal));
             var conditions = FormatCanonicalConditions(Conditions);
             var conditionAlternatives = FormatCanonicalConditionAlternatives(ConditionAlternatives);
@@ -2890,7 +2905,8 @@ public sealed partial class OperationPlanner
             node.Requirements.ToArray()
                 .Select(r =>
                     $"{ApplyPrefixReplacements(r.Key, replacements)}:{r.Type}:"
-                    + $"{r.Path.RelativeTo(node.Target)}:{r.InternalAlias}:{r.Map}")
+                    + $"{r.Path.RelativeTo(node.Target)}:{r.InternalAlias}:{r.Map}"
+                    + r.ReadBindings?.ToString(indented: false))
                 .Order(StringComparer.Ordinal));
         var contextRoots = FormatCanonicalContextRoots(node.Requirements, node.Target, replacements);
         var forwardedVariables = string.Join(
@@ -4172,6 +4188,7 @@ public sealed partial class OperationPlanner
     {
         private int _nextNodeId = nextNodeId;
 
+        public Operation? RequirementReadOperation { get; init; }
         public HashSet<int> ProcessedStepIds { get; } = [];
         public Dictionary<int, ExecutionNode> ExecutionNodes { get; } = [];
         public Dictionary<int, OperationSourceText> ApolloLookupOperationsByStepId { get; } = [];

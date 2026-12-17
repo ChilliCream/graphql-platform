@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using HotChocolate.Execution;
+using HotChocolate.Fusion.Converters;
 using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Fusion.Language;
 using HotChocolate.Fusion.Types;
@@ -259,7 +260,8 @@ internal static class RepresentationShapeBuilder
                 index,
                 [],
                 requiredData[index].Type,
-                requiredData[index].InternalAlias);
+                requiredData[index].InternalAlias,
+                requiredData[index].ReadBindings);
         }
 
         for (var i = 0; i < requiredData.Length; i++)
@@ -672,30 +674,35 @@ internal static class RepresentationShapeBuilder
         int requirementIndex,
         List<string> lhsPath,
         ITypeNode? inputType,
-        string? rootResponseName)
+        string? rootResponseName,
+        SelectionSetNode? reads)
     {
         switch (selection)
         {
             case PathNode path:
-                AddPath(level, path, requirementIndex, lhsPath, inputType, rootResponseName);
+                AddPath(level, path, requirementIndex, lhsPath, inputType, rootResponseName, reads);
                 break;
 
             case ObjectValueSelectionNode objectValue:
-                AddObjectFields(level, objectValue, requirementIndex, lhsPath, rootResponseName);
+                AddObjectFields(
+                    level, objectValue, requirementIndex, lhsPath, rootResponseName, reads);
                 break;
 
             case PathObjectValueSelectionNode pathObject:
-                var terminal = EnsureCompositeChain(level, pathObject.Path, rootResponseName);
+                var terminal = EnsureCompositeChain(
+                    level, pathObject.Path, rootResponseName, ref reads);
                 AddObjectFields(
                     terminal,
                     pathObject.ObjectValueSelection,
                     requirementIndex,
                     lhsPath,
-                    rootResponseName: null);
+                    rootResponseName: null,
+                    reads);
                 break;
 
             case PathListValueSelectionNode pathList:
-                AddPathList(level, pathList, requirementIndex, lhsPath, inputType, rootResponseName);
+                AddPathList(
+                    level, pathList, requirementIndex, lhsPath, inputType, rootResponseName, reads);
                 break;
 
             default:
@@ -711,12 +718,15 @@ internal static class RepresentationShapeBuilder
         int requirementIndex,
         List<string> lhsPath,
         ITypeNode? inputType,
-        string? rootResponseName)
+        string? rootResponseName,
+        SelectionSetNode? reads)
     {
         var currentLevel = level;
         var parentTypeCondition = path.TypeName?.Value;
         var segment = path.PathSegment;
-        var responseName = rootResponseName ?? segment.FieldName.Value;
+        var responseName = ResolveReadKey(ref reads, segment, parentTypeCondition)
+            ?? rootResponseName
+            ?? segment.FieldName.Value;
 
         while (segment.PathSegment is not null)
         {
@@ -729,9 +739,10 @@ internal static class RepresentationShapeBuilder
                 parentTypeCondition,
                 segment.TypeName?.Value,
                 skipOnNull: false);
+            var readType = segment.TypeName?.Value;
             parentTypeCondition = null;
             segment = segment.PathSegment;
-            responseName = segment.FieldName.Value;
+            responseName = ResolveReadKey(ref reads, segment, readType) ?? segment.FieldName.Value;
         }
 
         AddLeafNode(
@@ -751,7 +762,8 @@ internal static class RepresentationShapeBuilder
         int requirementIndex,
         List<string> lhsPath,
         ITypeNode? inputType,
-        string? rootResponseName)
+        string? rootResponseName,
+        SelectionSetNode? reads)
     {
         if (pathList.ListValueSelection.ElementSelection
             is not ObjectValueSelectionNode elementSelection)
@@ -764,7 +776,9 @@ internal static class RepresentationShapeBuilder
         var currentLevel = level;
         var parentTypeCondition = pathList.Path.TypeName?.Value;
         var segment = pathList.Path.PathSegment;
-        var responseName = rootResponseName ?? segment.FieldName.Value;
+        var responseName = ResolveReadKey(ref reads, segment, parentTypeCondition)
+            ?? rootResponseName
+            ?? segment.FieldName.Value;
 
         while (segment.PathSegment is not null)
         {
@@ -777,9 +791,10 @@ internal static class RepresentationShapeBuilder
                 parentTypeCondition,
                 segment.TypeName?.Value,
                 skipOnNull: false);
+            var readType = segment.TypeName?.Value;
             parentTypeCondition = null;
             segment = segment.PathSegment;
-            responseName = segment.FieldName.Value;
+            responseName = ResolveReadKey(ref reads, segment, readType) ?? segment.FieldName.Value;
         }
 
         var elementType = GetElementType(inputType);
@@ -816,7 +831,9 @@ internal static class RepresentationShapeBuilder
 
         // Element fields resolve against a single list element, so the input
         // path restarts at the list boundary.
-        AddObjectFields(listNode.Children, elementSelection, requirementIndex, [], rootResponseName: null);
+        AddObjectFields(
+            listNode.Children, elementSelection, requirementIndex, [],
+            rootResponseName: null, reads);
     }
 
     private static void AddObjectFields(
@@ -824,7 +841,8 @@ internal static class RepresentationShapeBuilder
         ObjectValueSelectionNode objectValue,
         int requirementIndex,
         List<string> lhsPath,
-        string? rootResponseName)
+        string? rootResponseName,
+        SelectionSetNode? reads)
     {
         foreach (var field in objectValue.Fields)
         {
@@ -836,10 +854,17 @@ internal static class RepresentationShapeBuilder
 
             if (field.ValueSelection is null)
             {
+                var read = reads is null
+                    ? null
+                    : ResolveReadField(
+                        reads,
+                        field.Name.Value,
+                        FieldSelectionMapValueNodeConverter.Convert(field.Arguments),
+                        parentType: null);
                 AddLeafNode(
                     level,
                     field.Name.Value,
-                    fieldRootResponseName ?? field.Name.Value,
+                    read?.Alias?.Value ?? fieldRootResponseName ?? field.Name.Value,
                     requirementIndex,
                     lhsPath,
                     parentTypeCondition: null,
@@ -854,7 +879,8 @@ internal static class RepresentationShapeBuilder
                     requirementIndex,
                     lhsPath,
                     inputType: null,
-                    rootResponseName: fieldRootResponseName);
+                    rootResponseName: fieldRootResponseName,
+                    reads);
             }
 
             lhsPath.RemoveAt(lhsPath.Count - 1);
@@ -864,12 +890,15 @@ internal static class RepresentationShapeBuilder
     private static List<MutableRepresentationShapeNode> EnsureCompositeChain(
         List<MutableRepresentationShapeNode> level,
         PathNode path,
-        string? rootResponseName)
+        string? rootResponseName,
+        ref SelectionSetNode? reads)
     {
         var currentLevel = level;
         var parentTypeCondition = path.TypeName?.Value;
         var segment = path.PathSegment;
-        var responseName = rootResponseName ?? segment.FieldName.Value;
+        var responseName = ResolveReadKey(ref reads, segment, parentTypeCondition)
+            ?? rootResponseName
+            ?? segment.FieldName.Value;
 
         while (true)
         {
@@ -888,10 +917,63 @@ internal static class RepresentationShapeBuilder
                 return currentLevel;
             }
 
+            var readType = segment.TypeName?.Value;
             parentTypeCondition = null;
             segment = segment.PathSegment;
-            responseName = segment.FieldName.Value;
+            responseName = ResolveReadKey(ref reads, segment, readType) ?? segment.FieldName.Value;
         }
+    }
+
+    private static string? ResolveReadKey(
+        ref SelectionSetNode? reads,
+        PathSegmentNode segment,
+        string? parentType)
+    {
+        if (reads is null)
+        {
+            return null;
+        }
+
+        var match = ResolveReadField(reads, segment.FieldName.Value,
+            FieldSelectionMapValueNodeConverter.Convert(segment.Arguments), parentType);
+        reads = match?.SelectionSet;
+        return match?.Alias?.Value ?? match?.Name.Value;
+    }
+
+    private static FieldNode? ResolveReadField(
+        SelectionSetNode? reads,
+        string name,
+        IReadOnlyList<HotChocolate.Language.ArgumentNode> arguments,
+        string? parentType)
+    {
+        FieldNode? result = null;
+        foreach (var selection in reads?.Selections ?? [])
+        {
+            var candidate = selection switch
+            {
+                FieldNode field when field.Name.Value == name
+                    && arguments.Count == field.Arguments.Count
+                    && arguments.All(arg => field.Arguments.Contains(arg, SyntaxComparer.BySyntax))
+                    => field,
+                InlineFragmentNode fragment when fragment.TypeCondition is null
+                    || fragment.TypeCondition.Name.Value == parentType
+                    => ResolveReadField(fragment.SelectionSet, name, arguments, parentType),
+                _ => null
+            };
+            if (candidate is null)
+            {
+                continue;
+            }
+
+            if (result is not null && !SyntaxComparer.BySyntax.Equals(result, candidate))
+            {
+                throw ThrowHelper.ConflictingRepresentationReadBindings(name);
+            }
+
+            result = candidate;
+        }
+
+        return result;
     }
 
     // A structural node always emits an object. A list-valued structural field is

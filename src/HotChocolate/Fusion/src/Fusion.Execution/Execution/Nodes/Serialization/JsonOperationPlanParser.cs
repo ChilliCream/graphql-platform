@@ -68,7 +68,11 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
             expandedNodes = expandedNodesElement.GetInt32();
         }
 
-        var nodes = ParseNodes(rootElement.GetProperty("nodes"), operation);
+        var nodes = ParseNodes(
+            rootElement.GetProperty("nodes"),
+            operation,
+            bindRequirementReads: !rootElement.TryGetProperty("deliveryGroups", out _)
+                && !rootElement.TryGetProperty("incrementalPlans", out _));
 
         var deliveryGroups = ImmutableArray<DeliveryGroup>.Empty;
         var incrementalPlans = ImmutableArray<IncrementalPlan>.Empty;
@@ -461,7 +465,10 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
         return _operationCompiler.Compile(id, hash, shortHash, operationDefinition);
     }
 
-    private ImmutableArray<ExecutionNode> ParseNodes(JsonElement nodesElement, Operation operation)
+    private ImmutableArray<ExecutionNode> ParseNodes(
+        JsonElement nodesElement,
+        Operation operation,
+        bool bindRequirementReads = false)
     {
         // Phase 1: Read every JSON node element into a lightweight intermediate
         // object. We do not create real execution nodes yet because we first need
@@ -470,7 +477,17 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
 
         foreach (var nodeElement in nodesElement.EnumerateArray())
         {
-            parsedNodes.Add(ParseNodeInfo(nodeElement, operation));
+            var parsed = ParseNodeInfo(nodeElement, operation);
+            if (bindRequirementReads && parsed is ParsedOperationNodeInfo operationNode)
+            {
+                var requirements = operationNode.Requirements;
+                for (var i = 0; i < requirements.Length; i++)
+                {
+                    requirements[i] = requirements[i].Bind(operation);
+                }
+            }
+
+            parsedNodes.Add(parsed);
         }
 
         // Phase 2: Separate operations that share a batching group identifier
