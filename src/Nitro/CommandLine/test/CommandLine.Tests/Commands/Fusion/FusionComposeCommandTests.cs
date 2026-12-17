@@ -183,6 +183,47 @@ public sealed class FusionComposeCommandTests(NitroCommandFixture fixture)
         Assert.Contains("tenant: String @fusion__from_environment_variable(name: \"TENANT\")", schema);
     }
 
+    [Theory]
+    [InlineData("--working-directory")]
+    [InlineData("--source-schema-file")]
+    public async Task Compose_Should_ExcludeRouterContext_When_PathDiffersInCase(string directoryOption)
+    {
+        // arrange
+        Assert.SkipUnless(
+            OperatingSystem.IsMacOS() || OperatingSystem.IsWindows(),
+            "This test exercises case-insensitive path comparison on macOS and Windows.");
+        var archiveFileName = CreateTempFile();
+        var schemaDirectory = Path.Combine(s_resourcesDir, "valid-example-1");
+        var contextFile = Path.Combine(schemaDirectory, "context.graphqls");
+        var contextArgument = Path.Combine(schemaDirectory, "CONTEXT.graphqls");
+        const string contextSource = """
+            input GatewayContext @routerContext {
+                tenant: String @fromEnvironmentVariable(name: "TENANT")
+            }
+            """;
+        SetupSourceSchemaFromResources("valid-example-1/source-schema-1.graphqls");
+        SetupDirectory(
+            schemaDirectory,
+            contextFile,
+            Path.Combine(schemaDirectory, "source-schema-1.graphqls"));
+        SetupFile(contextFile, contextSource);
+        SetupFile(contextArgument, contextSource);
+
+        // act
+        var result = await ExecuteCommandAsync(
+            "fusion", "compose",
+            directoryOption, schemaDirectory,
+            "--router-context-file", contextArgument,
+            "--archive", archiveFileName);
+
+        // assert
+        Assert.Equal(0, result.ExitCode);
+        using var archive = FusionArchive.Open(archiveFileName);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var sourceSchemas = await archive.GetSourceSchemaNamesAsync(cancellationToken);
+        Assert.Equal(["Schema1"], sourceSchemas);
+    }
+
     [Fact]
     public async Task Compose_Should_ReportMissingFile_When_RouterContextFileDoesNotExist()
     {

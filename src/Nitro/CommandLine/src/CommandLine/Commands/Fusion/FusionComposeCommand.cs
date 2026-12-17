@@ -211,7 +211,7 @@ internal sealed class FusionComposeCommand : Command
             sourceSchemaFiles.AddRange(
                 fileSystem.GetFiles(workingDirectory, "*.graphql*", SearchOption.AllDirectories)
                     .Where(f => FusionCompositionHelpers.IsSchemaFile(Path.GetFileName(f))
-                        && (routerContextFile is null || Path.GetFullPath(f) != routerContextFile)));
+                        && !IsRouterContextFile(f, routerContextFile)));
         }
         else
         {
@@ -728,13 +728,22 @@ internal sealed class FusionComposeCommand : Command
             var schemaFile = fileSystem.GetFiles(path, "*.graphql*", SearchOption.AllDirectories)
                 .FirstOrDefault(f => FusionCompositionHelpers.IsSchemaFile(Path.GetFileName(f))
                     && !FusionCompositionHelpers.IsExtensionsFile(Path.GetFileName(f))
-                    && Path.GetFullPath(f) != routerContextFile);
+                    && !IsRouterContextFile(f, routerContextFile));
 
             return schemaFile is null
                 ? throw new ExitException(Messages.SchemaFileDoesNotExist(path))
                 : Path.GetFullPath(schemaFile);
         }
     }
+
+    private static bool IsRouterContextFile(string path, string? routerContextFile)
+        => routerContextFile is not null
+            && string.Equals(
+                Path.GetFullPath(path),
+                routerContextFile,
+                OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+                    ? StringComparison.OrdinalIgnoreCase
+                    : StringComparison.Ordinal);
 
     /// <summary>
     /// Opens the archive for update, or creates it when it does not exist. An attempt
