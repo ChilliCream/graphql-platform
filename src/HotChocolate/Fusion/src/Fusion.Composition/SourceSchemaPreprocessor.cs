@@ -9,6 +9,7 @@ using HotChocolate.Fusion.Logging;
 using HotChocolate.Fusion.Logging.Contracts;
 using HotChocolate.Fusion.Options;
 using HotChocolate.Fusion.Results;
+using HotChocolate.Fusion.SyntaxWalkers;
 using HotChocolate.Language;
 using HotChocolate.Logging;
 using HotChocolate.Types;
@@ -574,7 +575,16 @@ internal sealed partial class SourceSchemaPreprocessor(
 
             try
             {
-                foreach (var valueSelectionGroup in lookupFieldDefinition.GetValueSelectionGroups())
+                var valueSelectionGroups = lookupFieldDefinition.GetValueSelectionGroups();
+
+                if (valueSelectionGroups.Any(group =>
+                    group.Exists(selection => !FieldSelectionMapBaseSyntaxValidator.Instance.IsBaseSyntax(selection))))
+                {
+                    // Validated later.
+                    continue;
+                }
+
+                foreach (var valueSelectionGroup in valueSelectionGroups)
                 {
                     var keyFields = lookupFieldDefinition.GetKeyFields(valueSelectionGroup, schema);
 
