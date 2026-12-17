@@ -4245,11 +4245,13 @@ public sealed partial class OperationPlanner
 
         public static RequirementAliasRegistry Empty { get; } = new([], 0);
 
+        public bool IsEmpty => _entries.IsDefaultOrEmpty;
+
         public RequirementAliasRegistry GetOrAdd(
             FieldNode field,
             out string alias,
-            Func<string, bool>? isAvailable,
-            Func<string, bool>? isPresent)
+            Func<string, bool>? isAvailable = null,
+            Func<string, bool>? isPresent = null)
         {
             string? reusable = null;
             foreach (var entry in _entries)
