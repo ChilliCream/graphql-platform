@@ -37,7 +37,7 @@ internal static class SourceSchemaSettingsReader
         }
 
         var schemaSettings = IsBatch(sourceSchemaSettings.RootElement)
-            ? ReadBatchSettings(sourceSchemaName, sourceSchemaSettings.RootElement)
+            ? ReadBatchSettings(sourceSchemaSettings.RootElement)
             : sourceSchemaSettings.Deserialize(SettingsJsonSerializerContext.Default.SourceSchemaSettings)!;
         var options = schemaSettings.ToOptions();
 
@@ -49,13 +49,13 @@ internal static class SourceSchemaSettingsReader
         return true;
     }
 
-    private static SourceSchemaSettings ReadBatchSettings(string sourceSchemaName, JsonElement batch)
+    private static SourceSchemaSettings ReadBatchSettings(JsonElement batch)
     {
-        var settings = new JsonObject { ["name"] = sourceSchemaName };
+        var settings = new JsonObject();
 
         foreach (var property in batch.EnumerateObject())
         {
-            if (IsSchemaLevelOption(property.Name))
+            if (property.Name is "name" || IsSchemaLevelOption(property.Name))
             {
                 settings[property.Name] = JsonNode.Parse(property.Value.GetRawText());
             }
@@ -70,12 +70,6 @@ internal static class SourceSchemaSettingsReader
     internal static bool IsBatch(JsonElement settings)
     {
         if (settings.ValueKind is not JsonValueKind.Object)
-        {
-            return false;
-        }
-
-        if (settings.TryGetProperty("name", out var name)
-            && name.ValueKind is JsonValueKind.String)
         {
             return false;
         }
