@@ -1,0 +1,69 @@
+id: 16214dde8a25fcd9a30ec1dde0f248a33db6e992480500a2913546727c5231c9
+operation:
+  - document: |
+      {
+        userById(id: "1") {
+          name
+          orders {
+            id
+            total
+          }
+          id @fusion__requirement
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 2
+nodes:
+  - id: 1
+    type: Operation
+    schema: crm_Query_userById_0
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          userById(id: "1") {
+            name
+            id
+          }
+        }
+      hash: 3490fce4c9e8eb075950fd75c02cc55a312c7faf6bc03ee03d52b9c538f92af9
+      shortHash: 3490fce4
+      xxHash: 5662803410177925850
+    resultSelectionSet: >-
+      { userById }
+  - id: 2
+    type: Operation
+    schema: crm_User_orders_0
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_id: ID!) {
+          fusion__lookup_userById(id: $__fusion_1_id) {
+            orders {
+              id
+              total
+            }
+          }
+        }
+      hash: 95259f2db4a2ce162c83442b1461f98fc82a7658ccbba2e3da9a6e465be7d9d5
+      shortHash: 95259f2d
+      xxHash: 12188805761723258491
+    lookupTypeName: User
+    resultSelectionSet: >-
+      { orders }
+    source: $.fusion__lookup_userById
+    target: $.userById
+    requirements:
+      - name: __fusion_1_id
+        type: ID!
+        path: $.userById
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
