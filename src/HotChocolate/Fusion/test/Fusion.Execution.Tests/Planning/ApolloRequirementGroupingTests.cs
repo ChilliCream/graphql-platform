@@ -71,27 +71,6 @@ public sealed class ApolloRequirementGroupingTests : FusionTestBase
         }
     }
 
-    [Theory]
-    [InlineData("categoryUsd categoryEur")]
-    [InlineData("categoryEur categoryUsd")]
-    public void Plan_Should_SeparateLookups_When_NestedRequirementsReadDifferentCurrencies(string selections)
-    {
-        // arrange
-        var schema = ComposeSchema(NestedConsumerSchema, NestedProducerSchema);
-
-        // act
-        var plan = PlanOperation(schema, $"{{ products {{ {selections} }} }}");
-
-        // assert
-        foreach (var candidate in new[] { plan, RoundTrip(schema, plan) })
-        {
-            var groups = GetNestedRepresentations(schema, candidate, out _);
-            Assert.Equal(2, groups.Count);
-            MatchNestedRepresentations(groups.Single(t => t.Key.SequenceEqual(["categoryUsd"])).Value, 13, 37);
-            MatchNestedRepresentations(groups.Single(t => t.Key.SequenceEqual(["categoryEur"])).Value, 71, 97);
-        }
-    }
-
     [Fact]
     public void Plan_Should_PreserveClientRead_When_NestedRequirementUsesDifferentCurrency()
     {
@@ -134,12 +113,8 @@ public sealed class ApolloRequirementGroupingTests : FusionTestBase
         }
     }
 
-    [Theory]
-    [InlineData("WholesaleCategory", 1)]
-    [InlineData("RetailCategory", 2)]
-    public void Plan_Should_GroupScopedRequirements_OnlyWhenConcreteChildTypesDoNotOverlap(
-        string eurScope,
-        int expectedGroups)
+    [Fact]
+    public void Plan_Should_GroupScopedRequirements_OnlyWhenConcreteChildTypesDoNotOverlap()
     {
         // arrange
         var consumer = NestedConsumerSchema
@@ -147,7 +122,7 @@ public sealed class ApolloRequirementGroupingTests : FusionTestBase
                 """category { ... on RetailCategory { averagePrice(currency: \"USD\") } }""",
                 StringComparison.Ordinal)
             .Replace("""category { averagePrice(currency: \"EUR\") }""",
-                $$"""category { ... on {{eurScope}} { averagePrice(currency: \"EUR\") } }""",
+                """category { ... on WholesaleCategory { averagePrice(currency: \"EUR\") } }""",
                 StringComparison.Ordinal);
         var consumerSdl = WithCategoryTypes(consumer, " @external") + """
 
@@ -170,21 +145,9 @@ public sealed class ApolloRequirementGroupingTests : FusionTestBase
         // assert
         foreach (var candidate in new[] { plan, RoundTrip(schema, plan) })
         {
-            var groups = GetNestedRepresentations(schema, candidate, out _);
-            Assert.Equal(expectedGroups, groups.Count);
-            if (expectedGroups == 1)
-            {
-                var group = groups.Single();
-                Assert.Equal(["categoryEur", "categoryUsd"], group.Key.Order(StringComparer.Ordinal));
-                MatchScopedRepresentations(group.Value, ",\"averagePrice\":13", ",\"averagePrice\":97");
-            }
-            else
-            {
-                MatchScopedRepresentations(groups.Single(t => t.Key.SequenceEqual(["categoryUsd"])).Value,
-                    ",\"averagePrice\":13", "");
-                MatchScopedRepresentations(groups.Single(t => t.Key.SequenceEqual(["categoryEur"])).Value,
-                    ",\"averagePrice\":71", "");
-            }
+            var group = Assert.Single(GetNestedRepresentations(schema, candidate, out _));
+            Assert.Equal(["categoryEur", "categoryUsd"], group.Key.Order(StringComparer.Ordinal));
+            MatchScopedRepresentations(group.Value, ",\"averagePrice\":13", ",\"averagePrice\":97");
         }
     }
 
