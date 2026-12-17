@@ -84,14 +84,20 @@ internal sealed class ApolloMappingConverter(
                         item => AsArgument(ConvertExpression(item, itemType, scope))).ToImmutableArray());
 
             case ApolloOperatorNode op:
-                var branches = op.Operands.Select(operand => ConvertExpression(operand, type, scope, allowRootList));
-                return op.Operator is ApolloOperator.NullishCoalescing
-                    ? new CoalesceValueSelectionNode(
-                        branches.Select(branch => branch is ChoiceValueSelectionNode
-                                ? Group(NormalizeEmbeddedBinding(branch))
-                                : branch)
-                            .ToImmutableArray())
-                    : new ChoiceValueSelectionNode(branches.ToImmutableArray());
+                if (op.Operator is ApolloOperator.NullishCoalescing)
+                {
+                    return Call(
+                        Seed(),
+                        "coalesce",
+                        op.Operands
+                            .Select<IApolloExpressionNode, IFunctionArgumentNode>(
+                                operand => AsArgument(ConvertExpression(operand, type, scope)))
+                            .ToImmutableArray());
+                }
+
+                return new ChoiceValueSelectionNode(op.Operands
+                    .Select(operand => ConvertExpression(operand, type, scope, allowRootList))
+                    .ToImmutableArray());
 
             default:
                 return Encode(expression.Location, "expression");

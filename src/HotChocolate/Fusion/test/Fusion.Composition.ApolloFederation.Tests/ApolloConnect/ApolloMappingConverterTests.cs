@@ -47,16 +47,16 @@ public sealed class ApolloMappingConverterTests
         $(true)->fusion__apollo_array($(1), $(true)->fusion__apollo_root()->fusion__apollo_prop("id"), $([false, null]))
         """)]
     [InlineData("$.id ?? null ?? 3",
-        """$(true)->fusion__apollo_root()->fusion__apollo_prop("id") ?? $(null) ?? $(3)""")]
+        """$(true)->fusion__apollo_coalesce($(true)->fusion__apollo_root()->fusion__apollo_prop("id"), $(null), $(3))""")]
     [InlineData("id: $.id ?! null ?! 3",
         """{ id: $(true)->fusion__apollo_root()->fusion__apollo_prop("id") | $(null) | $(3) }""")]
     [InlineData("$($.id ?! 1) ?? 2",
         """
-        $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: $(true)->fusion__apollo_root()->fusion__apollo_prop("id") | $(1) }]->fusion__apollo_ungroup() ?? $(2)
+        $(true)->fusion__apollo_coalesce($(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: $(true)->fusion__apollo_root()->fusion__apollo_prop("id") | $(1) }]->fusion__apollo_ungroup(), $(2))
         """)]
     [InlineData("$($.id ?? 1).label",
         """
-        $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: $(true)->fusion__apollo_root()->fusion__apollo_prop("id") ?? $(1) }]->fusion__apollo_ungroup()->fusion__apollo_prop("label")
+        $(true)->fusion__apollo_coalesce($(true)->fusion__apollo_root()->fusion__apollo_prop("id"), $(1))->fusion__apollo_prop("label")
         """)]
     [InlineData("$.id->first->last()->add(2, 3)",
         """
@@ -72,7 +72,7 @@ public sealed class ApolloMappingConverterTests
         """)]
     [InlineData("$.id->map(@.label ?? $.id)",
         """
-        $(true)->fusion__apollo_root()->fusion__apollo_prop("id")->fusion__apollo_map(x => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: x->fusion__apollo_prop("label") ?? $(true)->fusion__apollo_root()->fusion__apollo_prop("id") }]->fusion__apollo_ungroup())
+        $(true)->fusion__apollo_root()->fusion__apollo_prop("id")->fusion__apollo_map(x => $(true)->fusion__apollo_coalesce(x->fusion__apollo_prop("label"), $(true)->fusion__apollo_root()->fusion__apollo_prop("id")))
         """)]
     [InlineData("$.id->map({ label: @.label })",
         """
@@ -115,7 +115,7 @@ public sealed class ApolloMappingConverterTests
         { bestFriend: $(true)->fusion__apollo_merge($(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { id: $(1) } }]->fusion__apollo_ungroup(), $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { unrelated: $("U") } }]->fusion__apollo_ungroup()) }
         """)]
     [InlineData("id: 'id'", """{ id: $(true)->fusion__apollo_root()->fusion__apollo_prop("id") }""", "V02")]
-    [InlineData("$(id ?? 2)", """$(true)->fusion__apollo_root()->fusion__apollo_prop("id") ?? $(2)""", "V03")]
+    [InlineData("$(id ?? 2)", """$(true)->fusion__apollo_coalesce($(true)->fusion__apollo_root()->fusion__apollo_prop("id"), $(2))""", "V03")]
     [InlineData("$({ id: 1, name: 'N' })", """{ id: $(1), name: $("N") }""", "V02")]
     public void Convert_Should_ProduceParsableNativeText(string source, string snapshot, string version = "V04")
     {
@@ -130,6 +130,25 @@ public sealed class ApolloMappingConverterTests
         // assert
         AssertRoundTrip(native);
         native.MatchInlineSnapshot(snapshot);
+        Assert.True(log.IsEmpty);
+    }
+
+    [Fact]
+    public void Convert_Should_PreserveFinalNull_When_ApolloCoalescesNulls()
+    {
+        // arrange
+        const string source = "{ sample: null ?? null }";
+        var log = new CompositionLog();
+        var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
+
+        // act
+        var native = ApolloMappingConverter.Convert(
+            document, new Dictionary<string, IValueSelectionNode>(), source, null, log);
+
+        // assert
+        AssertRoundTrip(native);
+        native.MatchInlineSnapshot(
+            """{ sample: $(true)->fusion__apollo_coalesce($(null), $(null)) }""");
         Assert.True(log.IsEmpty);
     }
 
@@ -216,7 +235,7 @@ public sealed class ApolloMappingConverterTests
         AssertRoundTrip(native);
         native.MatchInlineSnapshot(
             """
-            $context.sku->fusion__apollo_prop("code") ?? $context.args->fusion__apollo_prop("backup") ?? $context.requestId
+            $(true)->fusion__apollo_coalesce($context.sku->fusion__apollo_prop("code"), $context.args->fusion__apollo_prop("backup"), $context.requestId)
             """);
         Assert.True(log.IsEmpty);
     }
