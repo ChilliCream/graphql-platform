@@ -304,6 +304,40 @@ public sealed class VhostFaults
     }
 
     /// <summary>
+    /// Restricts a user's permissions and closes the original vhost connections without scheduling a broker sweep
+    /// that could close replacements. Disposal restores full permissions.
+    /// </summary>
+    public async Task<IAsyncDisposable> RestrictAndCloseOriginalConnectionsAsync(
+        string configure, string write, string read, string userName = "guest")
+    {
+        static string Escape(string value)
+            => value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal);
+
+        var restore = new AsyncDisposable(() => SetPermissionsAsync(userName, ".*", ".*", ".*"));
+        var closed = false;
+        try
+        {
+            await _fixture.EvalAsync(
+                $$"""
+                ok = rabbit_auth_backend_internal:set_permissions(
+                    <<"{{Escape(userName)}}">>, <<"{{Escape(_vhostName)}}">>,
+                    <<"{{Escape(configure)}}">>, <<"{{Escape(write)}}">>, <<"{{Escape(read)}}">>,
+                    <<"{{RabbitMQFixture.ManagementUser}}">>).
+                """);
+            await CloseConnectionsAsync();
+            closed = true;
+            return restore;
+        }
+        finally
+        {
+            if (!closed)
+            {
+                await restore.DisposeAsync();
+            }
+        }
+    }
+
+    /// <summary>
     /// Creates a user with full permissions on the vhost, and deletes it when the returned handle is disposed.
     /// </summary>
     public async Task<IAsyncDisposable> AddUserAsync(string userName, string password)
@@ -341,10 +375,22 @@ public sealed class VhostFaults
     /// Sets the configure, write and read permissions of a user on the vhost, each a regular expression of
     /// resource names.
     /// </summary>
-    public Task SetPermissionsAsync(string userName, string configure, string write, string read)
-        => _fixture.PutAsync(
-            $"permissions/{Uri.EscapeDataString(_vhostName)}/{Uri.EscapeDataString(userName)}",
-            new { configure, write, read });
+    public async Task SetPermissionsAsync(string userName, string configure, string write, string read)
+    {
+        var path = $"permissions/{Uri.EscapeDataString(_vhostName)}/{Uri.EscapeDataString(userName)}";
+        var permissions = new { configure, write, read };
+        try
+        {
+            await _fixture.PutAsync(path, permissions);
+        }
+        catch (HttpRequestException ex) when (ex.HttpRequestError == HttpRequestError.ResponseEnded)
+        {
+            if (await _fixture.GetPermissionsAsync(path) != (configure, write, read))
+            {
+                await _fixture.PutAsync(path, permissions);
+            }
+        }
+    }
 
     public async Task<IAsyncDisposable> RestrictReadsToQueuesAndCloseAsync(string queueName)
     {
