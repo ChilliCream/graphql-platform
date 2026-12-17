@@ -88,7 +88,7 @@ public class LongitudeType : ScalarType<double, StringValueNode>
         private const double Max = 180.0;
         private const int MaxPrecision = 8;
 
-        public static bool IsValid(double value) => value is > Min and < Max;
+        public static bool IsValid(double value) => value is >= Min and <= Max;
 
         public static bool TryDeserialize(
             string serialized,

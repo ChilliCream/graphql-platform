@@ -195,6 +195,8 @@ public class LatitudeTypeTests : ScalarTypeTestBase
     }
 
     [CulturedTheory(["en-US", "de-DE"])]
+    [InlineData(90d, "90° 0' 0\" N")]
+    [InlineData(-90d, "90° 0' 0\" S")]
     [InlineData(-38.6, "38° 36' 0\" S")]
     [InlineData(-66.9, "66° 54' 0\" S")]
     [InlineData(-0.0, "0° 0' 0\" N")]
@@ -237,6 +239,9 @@ public class LatitudeTypeTests : ScalarTypeTestBase
     [InlineData(-0.0)]
     [InlineData(0.189)]
     [InlineData(51.508)]
+    [InlineData(89.999999999999)]
+    [InlineData(90d)]
+    [InlineData(-90d)]
     protected void CoerceInputLiteral_Should_ReturnOriginalValue_When_LiteralIsFromValueToLiteral(
         double runtimeValue)
     {
@@ -249,6 +254,22 @@ public class LatitudeTypeTests : ScalarTypeTestBase
 
         // assert
         Assert.Equal(runtimeValue, result, tolerance: 1e-9);
+    }
+
+    [Theory]
+    [InlineData("90° 0' 1\" N")]
+    [InlineData("90° 0' 1\" S")]
+    protected void CoerceInputLiteral_Should_Throw_When_ValueIsPastLimit(string literal)
+    {
+        // arrange
+        var scalar = CreateType<LatitudeType>();
+        StringValueNode valueSyntax = new(literal);
+
+        // act
+        var result = Record.Exception(() => scalar.CoerceInputLiteral(valueSyntax));
+
+        // assert
+        Assert.IsType<LeafCoercionException>(result);
     }
 
     [Fact]

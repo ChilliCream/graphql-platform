@@ -196,6 +196,8 @@ public class LongitudeTypeTests : ScalarTypeTestBase
     }
 
     [CulturedTheory(["en-US", "de-DE"])]
+    [InlineData(180d, "180° 0' 0\" E")]
+    [InlineData(-180d, "180° 0' 0\" W")]
     [InlineData(179d, "179° 0' 0\" E")]
     [InlineData(-179d, "179° 0' 0\" W")]
     [InlineData(-0.0, "0° 0' 0\" E")]
@@ -241,6 +243,9 @@ public class LongitudeTypeTests : ScalarTypeTestBase
     [InlineData(0.189)]
     [InlineData(139.3191)]
     [InlineData(10.00000001)]
+    [InlineData(179.999999999999)]
+    [InlineData(180d)]
+    [InlineData(-180d)]
     protected void CoerceInputLiteral_Should_ReturnOriginalValue_When_LiteralIsFromValueToLiteral(
         double runtimeValue)
     {
@@ -253,6 +258,22 @@ public class LongitudeTypeTests : ScalarTypeTestBase
 
         // assert
         Assert.Equal(runtimeValue, result, tolerance: 1e-9);
+    }
+
+    [Theory]
+    [InlineData("180° 0' 1\" E")]
+    [InlineData("180° 0' 1\" W")]
+    protected void CoerceInputLiteral_Should_Throw_When_ValueIsPastLimit(string literal)
+    {
+        // arrange
+        var scalar = CreateType<LongitudeType>();
+        StringValueNode valueSyntax = new(literal);
+
+        // act
+        var result = Record.Exception(() => scalar.CoerceInputLiteral(valueSyntax));
+
+        // assert
+        Assert.IsType<LeafCoercionException>(result);
     }
 
     [Fact]
