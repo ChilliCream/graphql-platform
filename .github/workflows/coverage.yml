@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - main-version-*
+      - release/v*
     paths:
       - 'src/**'
 
