@@ -32,7 +32,8 @@ internal sealed class RepresentationShapeNode
         ITypeNode? elementInputType,
         string? parentTypeCondition,
         string? typeCondition,
-        bool requiresTypeName)
+        bool requiresTypeName,
+        ImmutableArray<RepresentationShapeBranch> readAlternatives = default)
     {
         Name = name;
         _nameUtf8 = Encoding.UTF8.GetBytes(name);
@@ -51,6 +52,7 @@ internal sealed class RepresentationShapeNode
         ParentTypeCondition = parentTypeCondition;
         TypeCondition = typeCondition;
         RequiresTypeName = requiresTypeName;
+        ReadAlternatives = readAlternatives.IsDefault ? [] : readAlternatives;
     }
 
     /// <summary>
@@ -97,6 +99,11 @@ internal sealed class RepresentationShapeNode
     /// conditioned branches.
     /// </summary>
     public ImmutableArray<RepresentationShapeBranch> Branches { get; }
+
+    /// <summary>
+    /// Gets the alternative reads for this property, indexed by concrete parent type.
+    /// </summary>
+    public ImmutableArray<RepresentationShapeBranch> ReadAlternatives { get; }
 
     /// <summary>
     /// Gets the index of the requirement that supplies the value for this node.

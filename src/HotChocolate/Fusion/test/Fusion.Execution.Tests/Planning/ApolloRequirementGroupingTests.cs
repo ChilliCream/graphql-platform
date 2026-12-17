@@ -252,6 +252,148 @@ public sealed class ApolloRequirementGroupingTests : FusionTestBase
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Plan_Should_ReadConcreteResponseNames_When_RequirementIsUnqualified(bool roundTrip)
+    {
+        // arrange
+        var scopedConsumer = NestedConsumerSchema
+            .Replace("""category { averagePrice(currency: \"USD\") }""",
+                """category { ... on RetailCategory { averagePrice(currency: \"USD\") } }""",
+                StringComparison.Ordinal)
+            .Replace("""category { averagePrice(currency: \"EUR\") }""",
+                """category { ... on WholesaleCategory { averagePrice(currency: \"EUR\") } }""",
+                StringComparison.Ordinal);
+        var schema = ComposeSchema(
+            WithCategoryTypes(scopedConsumer, " @external"), WithCategoryTypes(NestedProducerSchema, ""));
+        var unqualifiedMap = HotChocolate.Fusion.Language.FieldSelectionMapParser.Parse(
+            """category.averagePrice(currency: "USD")""");
+        var lookupPlan = PlanOperation(schema, "{ products { categoryUsd } }");
+        var producerPlan = PlanOperation(schema,
+            """
+            { products { upc category {
+                __typename
+                averagePrice(currency: "EUR")
+                ... on RetailCategory { retail: averagePrice(currency: "USD") }
+                ... on WholesaleCategory { wholesale: averagePrice(currency: "USD") }
+            } } }
+            """);
+
+        // act
+        var plan = CombineLookupWithProducer(schema, lookupPlan, producerPlan, unqualifiedMap);
+        var candidate = roundTrip ? RoundTrip(schema, plan) : plan;
+
+        // assert
+        var group = Assert.Single(GetNestedRepresentations(schema, candidate, out _));
+        MatchScopedRepresentations(group.Value, ",\"averagePrice\":13", ",\"averagePrice\":37");
+    }
+
+    [Fact]
+    public void Plan_Should_RejectUnresolvedBinding_When_UnrelatedUnaliasedSelectionExists()
+    {
+        // arrange
+        var schema = ComposeSchema(NestedConsumerSchema, NestedProducerSchema);
+        var lookupPlan = PlanOperation(schema, "{ products { categoryUsd } }");
+        var producerPlan = PlanOperation(schema,
+            """{ products { upc category { averagePrice(currency: "EUR") } } }""");
+
+        // act
+        var error = Record.Exception(() => CombineLookupWithProducer(schema, lookupPlan, producerPlan));
+
+        // assert
+        Assert.IsType<InvalidOperationException>(error);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Plan_Should_KeepScopedReads_When_DeferIsFullyAbsorbed(bool roundTrip)
+    {
+        // arrange
+        var schema = ComposeSchema(NestedConsumerSchema, NestedProducerSchema);
+        var plan = PlanOperation(schema, "{ products { categoryUsd categoryEur ... @defer { upc } } }");
+
+        // act
+        var candidate = roundTrip ? RoundTrip(schema, plan) : plan;
+        var groups = GetNestedRepresentations(schema, candidate, out _);
+
+        // assert
+        Assert.Empty(candidate.DeliveryGroups);
+        Assert.Empty(candidate.IncrementalPlans);
+        MatchNestedRepresentations(groups.Single(t => t.Key.SequenceEqual(["categoryUsd"])).Value, 13, 37);
+        MatchNestedRepresentations(groups.Single(t => t.Key.SequenceEqual(["categoryEur"])).Value, 71, 97);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Plan_Should_PreserveOrdinaryRequirementRead_When_NoDeferIsPresent(bool roundTrip)
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: a
+            type Query { profile: Profile }
+            type Profile { id: ID! @shareable details: Details }
+            type Details { name(short: Boolean!): String }
+            """,
+            """
+            # name: b
+            type Query { profileById(id: ID!): Profile @lookup @internal }
+            type Profile {
+              id: ID! @shareable
+              display(value: String @require(field: "details.name(short: true)")): String
+            }
+            """);
+        var plan = PlanOperation(schema, "{ profile { details { name(short: false) } display } }");
+        var candidate = roundTrip ? RoundTrip(schema, plan) : plan;
+        var producer = candidate.AllNodes.OfType<OperationExecutionNode>().Single(t => t.SchemaName == "a");
+        var consumer = candidate.AllNodes.OfType<OperationExecutionNode>().Single(t => t.SchemaName == "b");
+        var payload = """
+            {"data":{"profile":{"id":"p1","details":{"name":"long","fusion__requirement_name_0":"short"}}}}
+            """u8.ToArray();
+        using var arena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+        using var store = new FetchResultStore();
+        store.Initialize(
+            arena, schema, DefaultErrorHandler.Default, candidate.Operation, ErrorHandlingMode.Propagate,
+            includeFlags: default, deferFlags: default, pathSegmentLocalPoolCapacity: 16);
+        var document = SourceResultDocument.Parse(sourceArena, payload, payload.Length);
+        Assert.True(store.AddPartialResults(SelectionPath.Root,
+            [new SourceSchemaResult(CompactPath.Root, document)], producer.ResultSelectionSet, containsErrors: false));
+
+        // act
+        var values = store.CreateVariableValueSets(consumer.Target, [], consumer.Requirements);
+        using var json = JsonDocument.Parse(values.Single().Values.AsSequence());
+
+        // assert
+        Assert.Equal("long", json.RootElement.GetProperty("__fusion_2_value").GetString());
+    }
+
+    private static OperationPlan CombineLookupWithProducer(
+        FusionSchemaDefinition schema,
+        OperationPlan lookupPlan,
+        OperationPlan producerPlan,
+        HotChocolate.Fusion.Language.IValueSelectionNode? nestedMap = null)
+    {
+        var lookup = lookupPlan.AllNodes.OfType<ApolloOperationExecutionNode>().Single();
+        var producer = producerPlan.AllNodes.OfType<OperationExecutionNode>().Single();
+        var operation = producerPlan.Operation;
+        var requirements = lookup.Requirements.ToArray()
+            .Select(r => nestedMap is not null
+                && r.Map.ToString().Contains("averagePrice", StringComparison.Ordinal)
+                ? r with { Map = nestedMap }
+                : r)
+            .Select(r => r.BindIfSupported(operation, lookup.Lookup.EntityTypeName))
+            .ToArray();
+        var consumer = ApolloOperationExecutionNode.CreateFromParser(
+            producer.Id + 1, lookup.Lookup.Operation, lookup.Lookup.EntityTypeName, lookup.SchemaName,
+            lookup.Target, requirements, [], lookup.ResultSelectionSet, [], [], false, schema);
+        return OperationPlan.Create(operation, [producer, consumer], [producer, consumer], [], [],
+            PolicyPlan.Empty, searchSpace: 0, expandedNodes: 0);
+    }
+
     private static void MatchScopedRepresentations(string representations, string retail, string wholesale)
         => representations.MatchInlineSnapshot(
             $$"""

@@ -57,7 +57,44 @@ public record OperationRequirement(
 
     internal ImmutableArray<SelectionSetNode?> ContextReadBindings { get; init; }
 
-    internal OperationRequirement Bind(Operation operation)
+    internal OperationRequirement BindIfSupported(Operation operation, string? apolloEntityType)
+    {
+#if NITRO
+        if (UsesExtendedSyntax(Map))
+        {
+            return Bind(operation);
+        }
+#endif
+        if (apolloEntityType is not null
+            && HasNestedReads(ValueSelectionToSelectionSetRewriter.Rewrite([Map]))
+            && operation.Schema is FusionSchemaDefinition schema
+            && schema.GetPossibleTypes(
+                schema.Types.GetType(apolloEntityType, allowInaccessibleFields: true),
+                includeInaccessible: true).Length > 0)
+        {
+            return Bind(operation);
+        }
+
+        return this;
+    }
+
+    private static bool HasNestedReads(SelectionSetNode reads)
+        => reads.Selections.Any(selection => selection switch
+        {
+            FieldNode { SelectionSet: not null } => true,
+            InlineFragmentNode fragment => HasNestedReads(fragment.SelectionSet),
+            _ => false
+        });
+
+    internal static bool UsesExtendedSyntax(IFieldSelectionMapSyntaxNode node)
+        => node.Kind is FieldSelectionMapSyntaxKind.FunctionCall
+                or FieldSelectionMapSyntaxKind.Lambda
+                or FieldSelectionMapSyntaxKind.CoalesceValueSelection
+                or FieldSelectionMapSyntaxKind.LiteralValueSelection
+            || node is PathNode { ContextName.Value: "context" }
+            || node.GetNodes().Any(UsesExtendedSyntax);
+
+    private OperationRequirement Bind(Operation operation)
     {
         var reads = ValueSelectionToSelectionSetRewriter.Rewrite([Map]);
         var parents = ResolveReadParents(operation, Path);
@@ -169,7 +206,7 @@ public record OperationRequirement(
             bool AddBoundField(string responseKey, List<Selection> matches, out FieldNode boundField)
             {
                 var children = field.SelectionSet is { } selectionSet
-                    ? BindReads(selectionSet, GetReadChildren(matches, null), expectedKey: null, responsePath)
+                    ? BindReads(selectionSet, GetReadChildren(matches), expectedKey: null, responsePath)
                     : null;
                 var logical = field;
                 if (responsePath && matches[0].Field.Name != field.Name.Value)
@@ -245,7 +282,7 @@ public record OperationRequirement(
         IReadOnlyList<HotChocolate.Language.ArgumentNode> right)
         => left.Count == right.Count && left.All(argument => right.Contains(argument, SyntaxComparer.BySyntax));
 
-    internal static Selection? MatchRead(
+    private static Selection? MatchRead(
         SelectionSet parent, FieldNode field, string? expectedKey, bool responsePath)
     {
         Selection? match = null;
@@ -295,7 +332,7 @@ public record OperationRequirement(
         return ambiguous ? null : match;
     }
 
-    internal static List<SelectionSet> ResolveReadParents(Operation operation, SelectionPath path)
+    private static List<SelectionSet> ResolveReadParents(Operation operation, SelectionPath path)
     {
         var parents = new List<SelectionSet> { operation.RootSelectionSet };
 
@@ -317,14 +354,14 @@ public record OperationRequirement(
                     }
                 }
 
-                parents = GetReadChildren(matches, null);
+                parents = GetReadChildren(matches);
             }
         }
 
         return parents;
     }
 
-    internal static List<SelectionSet> GetReadChildren(IEnumerable<Selection> selections, string? typeName)
+    private static List<SelectionSet> GetReadChildren(IEnumerable<Selection> selections)
     {
         var children = new List<SelectionSet>();
         foreach (var selection in selections)
@@ -341,10 +378,10 @@ public record OperationRequirement(
             }
         }
 
-        return NarrowReadParents(children, typeName);
+        return children;
     }
 
-    internal static List<SelectionSet> NarrowReadParents(List<SelectionSet> parents, string? typeName)
+    private static List<SelectionSet> NarrowReadParents(List<SelectionSet> parents, string? typeName)
     {
         if (typeName is null)
         {

@@ -3407,16 +3407,10 @@ AddErrors_Next:
                 } pathSegment
             })
         {
-            if (requirement.ReadBindings is { } reads)
+            if (requirement.ReadBindings is not null)
             {
-                if (reads.Selections is not [FieldNode read])
-                {
-                    fieldName = null;
-                    return false;
-                }
-
-                fieldName = read.Alias?.Value ?? read.Name.Value;
-                return true;
+                fieldName = null;
+                return false;
             }
 
             fieldName = requirement.InternalAlias ?? pathSegment.FieldName.Value;

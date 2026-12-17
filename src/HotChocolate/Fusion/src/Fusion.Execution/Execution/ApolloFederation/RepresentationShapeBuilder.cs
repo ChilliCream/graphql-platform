@@ -478,6 +478,18 @@ internal static class RepresentationShapeBuilder
         {
             var node = level[i];
 
+            if (node.ReadAlternatives is { } alternatives)
+            {
+                foreach (var (type, nodes) in alternatives)
+                {
+                    var concrete = schema.Types.GetType<FusionComplexTypeDefinition>(
+                        type, allowInaccessibleFields: true);
+                    AnnotateAbstractComposites(nodes, concrete, schema);
+                }
+
+                continue;
+            }
+
             if (node.Children is null || node.IsList)
             {
                 continue;
@@ -689,15 +701,17 @@ internal static class RepresentationShapeBuilder
                 break;
 
             case PathObjectValueSelectionNode pathObject:
-                var terminal = EnsureCompositeChain(
-                    level, pathObject.Path, rootResponseName, ref reads);
-                AddObjectFields(
-                    terminal,
-                    pathObject.ObjectValueSelection,
-                    requirementIndex,
-                    lhsPath,
-                    rootResponseName: null,
-                    reads);
+                var compositePath = pathObject.Path;
+                AddPathNodes(level, compositePath.PathSegment,
+                    compositePath.TypeName?.Value, compositePath.TypeName?.Value,
+                    rootResponseName, reads, skipOnNull: true,
+                    (target, segment, parentType, responseName, children) =>
+                    {
+                        var composite = GetOrCreateCompositeNode(target, segment.FieldName.Value,
+                            responseName, parentType, segment.TypeName?.Value, skipOnNull: true);
+                        AddObjectFields(composite, pathObject.ObjectValueSelection,
+                            requirementIndex, lhsPath, rootResponseName: null, children);
+                    });
                 break;
 
             case PathListValueSelectionNode pathList:
@@ -721,39 +735,11 @@ internal static class RepresentationShapeBuilder
         string? rootResponseName,
         SelectionSetNode? reads)
     {
-        var currentLevel = level;
-        var parentTypeCondition = path.TypeName?.Value;
-        var segment = path.PathSegment;
-        var responseName = ResolveReadKey(ref reads, segment, parentTypeCondition)
-            ?? rootResponseName
-            ?? segment.FieldName.Value;
-
-        while (segment.PathSegment is not null)
-        {
-            // A null intermediate of a plain path resolves the leaf value to
-            // null, so the node must not make the entity unresolvable.
-            currentLevel = GetOrCreateCompositeNode(
-                currentLevel,
-                segment.FieldName.Value,
-                responseName,
-                parentTypeCondition,
-                segment.TypeName?.Value,
-                skipOnNull: false);
-            var readType = segment.TypeName?.Value;
-            parentTypeCondition = null;
-            segment = segment.PathSegment;
-            responseName = ResolveReadKey(ref reads, segment, readType) ?? segment.FieldName.Value;
-        }
-
-        AddLeafNode(
-            currentLevel,
-            segment.FieldName.Value,
-            responseName,
-            requirementIndex,
-            lhsPath,
-            parentTypeCondition,
-            segment.TypeName?.Value,
-            inputType);
+        AddPathNodes(level, path.PathSegment, path.TypeName?.Value, path.TypeName?.Value,
+            rootResponseName, reads, skipOnNull: false,
+            (target, segment, parentType, responseName, _) =>
+                AddLeafNode(target, segment.FieldName.Value, responseName, requirementIndex,
+                    lhsPath, parentType, segment.TypeName?.Value, inputType));
     }
 
     private static void AddPathList(
@@ -773,32 +759,27 @@ internal static class RepresentationShapeBuilder
                 + "requirement map.");
         }
 
-        var currentLevel = level;
-        var parentTypeCondition = pathList.Path.TypeName?.Value;
-        var segment = pathList.Path.PathSegment;
-        var responseName = ResolveReadKey(ref reads, segment, parentTypeCondition)
-            ?? rootResponseName
-            ?? segment.FieldName.Value;
+        var path = pathList.Path;
+        AddPathNodes(level, path.PathSegment, path.TypeName?.Value, path.TypeName?.Value,
+            rootResponseName, reads, skipOnNull: false,
+            (target, segment, parentType, responseName, children) =>
+                AddListNode(target, segment, parentType, responseName, children,
+                    elementSelection, requirementIndex, lhsPath, inputType));
+    }
 
-        while (segment.PathSegment is not null)
-        {
-            // A null intermediate of a list path resolves the list value to
-            // null, so the node must not make the entity unresolvable.
-            currentLevel = GetOrCreateCompositeNode(
-                currentLevel,
-                segment.FieldName.Value,
-                responseName,
-                parentTypeCondition,
-                segment.TypeName?.Value,
-                skipOnNull: false);
-            var readType = segment.TypeName?.Value;
-            parentTypeCondition = null;
-            segment = segment.PathSegment;
-            responseName = ResolveReadKey(ref reads, segment, readType) ?? segment.FieldName.Value;
-        }
-
+    private static void AddListNode(
+        List<MutableRepresentationShapeNode> level,
+        PathSegmentNode segment,
+        string? parentTypeCondition,
+        string responseName,
+        SelectionSetNode? reads,
+        ObjectValueSelectionNode elementSelection,
+        int requirementIndex,
+        List<string> lhsPath,
+        ITypeNode? inputType)
+    {
         var elementType = GetElementType(inputType);
-        var existing = FindNode(currentLevel, segment.FieldName.Value);
+        var existing = FindNode(level, segment.FieldName.Value);
 
         if (existing is not null)
         {
@@ -827,7 +808,7 @@ internal static class RepresentationShapeBuilder
         listNode.TypeCondition = segment.TypeName?.Value;
         listNode.SkipOnNull = IsNonNullPosition(inputType);
         listNode.ElementInputType = elementType;
-        currentLevel.Add(listNode);
+        level.Add(listNode);
 
         // Element fields resolve against a single list element, so the input
         // path restarts at the list boundary.
@@ -854,22 +835,12 @@ internal static class RepresentationShapeBuilder
 
             if (field.ValueSelection is null)
             {
-                var read = reads is null
-                    ? null
-                    : ResolveReadField(
-                        reads,
-                        field.Name.Value,
-                        FieldSelectionMapValueNodeConverter.Convert(field.Arguments),
-                        parentType: null);
-                AddLeafNode(
-                    level,
-                    field.Name.Value,
-                    read?.Alias?.Value ?? fieldRootResponseName ?? field.Name.Value,
-                    requirementIndex,
-                    lhsPath,
-                    parentTypeCondition: null,
-                    typeCondition: null,
-                    inputType: null);
+                AddReadSelections(level, field.Name.Value,
+                    FieldSelectionMapValueNodeConverter.Convert(field.Arguments),
+                    parentType: null, fieldRootResponseName, reads,
+                    (target, responseName, _) => AddLeafNode(
+                        target, field.Name.Value, responseName, requirementIndex, lhsPath,
+                        parentTypeCondition: null, typeCondition: null, inputType: null));
             }
             else
             {
@@ -887,93 +858,121 @@ internal static class RepresentationShapeBuilder
         }
     }
 
-    private static List<MutableRepresentationShapeNode> EnsureCompositeChain(
+    private static void AddPathNodes(
         List<MutableRepresentationShapeNode> level,
-        PathNode path,
+        PathSegmentNode segment,
+        string? parentTypeCondition,
+        string? readType,
         string? rootResponseName,
-        ref SelectionSetNode? reads)
+        SelectionSetNode? reads,
+        bool skipOnNull,
+        Action<List<MutableRepresentationShapeNode>, PathSegmentNode, string?, string, SelectionSetNode?> addEnd)
     {
-        var currentLevel = level;
-        var parentTypeCondition = path.TypeName?.Value;
-        var segment = path.PathSegment;
-        var responseName = ResolveReadKey(ref reads, segment, parentTypeCondition)
-            ?? rootResponseName
-            ?? segment.FieldName.Value;
-
-        while (true)
-        {
-            // An object value selection is unresolvable when any segment of
-            // its path is null, so the whole chain skips the entity on null.
-            currentLevel = GetOrCreateCompositeNode(
-                currentLevel,
-                segment.FieldName.Value,
-                responseName,
-                parentTypeCondition,
-                segment.TypeName?.Value,
-                skipOnNull: true);
-
-            if (segment.PathSegment is null)
+        AddReadSelections(level, segment.FieldName.Value,
+            FieldSelectionMapValueNodeConverter.Convert(segment.Arguments),
+            readType, rootResponseName, reads,
+            (target, responseName, children) =>
             {
-                return currentLevel;
-            }
+                if (segment.PathSegment is not { } next)
+                {
+                    addEnd(target, segment, parentTypeCondition, responseName, children);
+                    return;
+                }
 
-            var readType = segment.TypeName?.Value;
-            parentTypeCondition = null;
-            segment = segment.PathSegment;
-            responseName = ResolveReadKey(ref reads, segment, readType) ?? segment.FieldName.Value;
-        }
+                var childLevel = GetOrCreateCompositeNode(target, segment.FieldName.Value,
+                    responseName, parentTypeCondition, segment.TypeName?.Value, skipOnNull);
+                AddPathNodes(childLevel, next, null, segment.TypeName?.Value,
+                    null, children, skipOnNull, addEnd);
+            });
     }
 
-    private static string? ResolveReadKey(
-        ref SelectionSetNode? reads,
-        PathSegmentNode segment,
-        string? parentType)
+    private static void AddReadSelections(
+        List<MutableRepresentationShapeNode> level,
+        string name,
+        IReadOnlyList<HotChocolate.Language.ArgumentNode> arguments,
+        string? parentType,
+        string? rootResponseName,
+        SelectionSetNode? reads,
+        Action<List<MutableRepresentationShapeNode>, string, SelectionSetNode?> add)
     {
         if (reads is null)
         {
-            return null;
+            add(level, rootResponseName ?? name, null);
+            return;
         }
 
-        var match = ResolveReadField(reads, segment.FieldName.Value,
-            FieldSelectionMapValueNodeConverter.Convert(segment.Arguments), parentType);
-        reads = match?.SelectionSet;
-        return match?.Alias?.Value ?? match?.Name.Value;
-    }
-
-    private static FieldNode? ResolveReadField(
-        SelectionSetNode? reads,
-        string name,
-        IReadOnlyList<HotChocolate.Language.ArgumentNode> arguments,
-        string? parentType)
-    {
-        FieldNode? result = null;
-        foreach (var selection in reads?.Selections ?? [])
+        var matches = new Dictionary<string, FieldNode>(StringComparer.Ordinal);
+        Collect(reads, null, inExplicitScope: false);
+        if (matches.Count == 0)
         {
-            var candidate = selection switch
-            {
-                FieldNode field when field.Name.Value == name
-                    && arguments.Count == field.Arguments.Count
-                    && arguments.All(arg => field.Arguments.Contains(arg, SyntaxComparer.BySyntax))
-                    => field,
-                InlineFragmentNode fragment when fragment.TypeCondition is null
-                    || fragment.TypeCondition.Name.Value == parentType
-                    => ResolveReadField(fragment.SelectionSet, name, arguments, parentType),
-                _ => null
-            };
-            if (candidate is null)
-            {
-                continue;
-            }
+            throw ThrowHelper.UnresolvedRepresentationReadBinding(name);
+        }
 
-            if (result is not null && !SyntaxComparer.BySyntax.Equals(result, candidate))
+        if (matches.TryGetValue(string.Empty, out var common))
+        {
+            if (matches.Count != 1)
             {
                 throw ThrowHelper.ConflictingRepresentationReadBindings(name);
             }
 
-            result = candidate;
+            add(level, common.Alias?.Value ?? common.Name.Value, common.SelectionSet);
+            return;
         }
 
-        return result;
+        var node = FindNode(level, name);
+        if (node is null)
+        {
+            node = CreateNode(name, name);
+            node.ReadAlternatives = [];
+            level.Add(node);
+        }
+
+        var alternatives = node.ReadAlternatives
+            ?? throw ThrowHelper.ConflictingRepresentationReadBindings(name);
+        foreach (var (type, field) in matches)
+        {
+            if (!alternatives.TryGetValue(type, out var alternative))
+            {
+                alternative = [];
+                alternatives.Add(type, alternative);
+            }
+
+            add(alternative, field.Alias?.Value ?? field.Name.Value, field.SelectionSet);
+        }
+
+        void Collect(SelectionSetNode set, string? type, bool inExplicitScope)
+        {
+            foreach (var selection in set.Selections)
+            {
+                switch (selection)
+                {
+                    case FieldNode field when field.Name.Value == name
+                        && OperationRequirement.HaveSameArguments(arguments, field.Arguments):
+                        var key = type ?? string.Empty;
+                        if (!matches.TryAdd(key, field)
+                            && !SyntaxComparer.BySyntax.Equals(matches[key], field))
+                        {
+                            throw ThrowHelper.ConflictingRepresentationReadBindings(name);
+                        }
+
+                        break;
+
+                    case InlineFragmentNode fragment:
+                        var scope = fragment.TypeCondition?.Name.Value;
+                        if (scope is null || scope == parentType)
+                        {
+                            Collect(fragment.SelectionSet, type,
+                                inExplicitScope || scope is not null);
+                        }
+                        else if (parentType is null || inExplicitScope)
+                        {
+                            Collect(fragment.SelectionSet, scope, inExplicitScope);
+                        }
+
+                        break;
+                }
+            }
+        }
     }
 
     // A structural node always emits an object. A list-valued structural field is
@@ -1168,23 +1167,36 @@ internal static class RepresentationShapeBuilder
 
         foreach (var node in nodes)
         {
-            builder.Add(
-                new RepresentationShapeNode(
-                    node.Name,
-                    node.ResponseName,
-                    node.Children is null ? default : Freeze(node.Children),
-                    FreezeBranches(node.Branches),
-                    node.RequirementIndex,
-                    [.. node.LhsPath],
-                    node.IsList,
-                    node.SkipOnNull,
-                    node.ElementInputType,
-                    node.ParentTypeCondition,
-                    node.TypeCondition,
-                    node.RequiresTypeName));
+            builder.Add(FreezeNode(node));
         }
 
         return builder.MoveToImmutable();
+    }
+
+    private static RepresentationShapeNode FreezeNode(MutableRepresentationShapeNode node)
+    {
+        ImmutableArray<RepresentationShapeBranch> alternatives = [];
+        if (node.ReadAlternatives is { } scoped)
+        {
+            alternatives = [.. scoped.Select(t =>
+                new RepresentationShapeBranch(t.Key, Freeze(t.Value)))];
+            node = scoped.First().Value[0];
+        }
+
+        return new RepresentationShapeNode(
+            node.Name,
+            node.ResponseName,
+            node.Children is null ? default : Freeze(node.Children),
+            FreezeBranches(node.Branches),
+            node.RequirementIndex,
+            [.. node.LhsPath],
+            node.IsList,
+            node.SkipOnNull,
+            node.ElementInputType,
+            node.ParentTypeCondition,
+            node.TypeCondition,
+            node.RequiresTypeName,
+            alternatives);
     }
 
     private static ImmutableArray<RepresentationShapeBranch> FreezeBranches(
@@ -1234,6 +1246,8 @@ internal static class RepresentationShapeBuilder
         public required string Name { get; init; }
 
         public required string ResponseName { get; init; }
+
+        public Dictionary<string, List<MutableRepresentationShapeNode>>? ReadAlternatives { get; set; }
 
         public List<MutableRepresentationShapeNode>? Children { get; set; }
 

@@ -483,7 +483,8 @@ public sealed class JsonOperationPlanParser : OperationPlanParser
                 var requirements = operationNode.Requirements;
                 for (var i = 0; i < requirements.Length; i++)
                 {
-                    requirements[i] = requirements[i].Bind(operation);
+                    requirements[i] = requirements[i].BindIfSupported(
+                        operation, (parsed as ParsedApolloOperationNodeInfo)?.EntityTypeName);
                 }
             }
 
