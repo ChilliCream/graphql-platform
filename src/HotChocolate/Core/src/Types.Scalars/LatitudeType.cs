@@ -98,7 +98,7 @@ public partial class LatitudeType : ScalarType<double, StringValueNode>
         private const double Max = 90.0;
         private const int MaxPrecision = 8;
 
-        public static bool IsValid(double value) => value is > Min and < Max;
+        public static bool IsValid(double value) => value is >= Min and <= Max;
 
         public static bool TryDeserialize(
             string serialized,
@@ -119,7 +119,9 @@ public partial class LatitudeType : ScalarType<double, StringValueNode>
                 var result = degree + minute + second;
 
                 // Southern and western coordinates must be negative decimals
-                var deserialized = coords[0].Groups[7].Value is "W" or "S" ? -result : result;
+                var deserialized = coords[0].Groups[7].Value is "S" or "s" or "W" or "w"
+                    ? -result
+                    : result;
 
                 value = deserialized;
                 return IsValid(deserialized);
@@ -135,27 +137,35 @@ public partial class LatitudeType : ScalarType<double, StringValueNode>
         {
             if (IsValid(runtimeValue))
             {
-                var degree = runtimeValue >= 0
-                    ? Floor(runtimeValue)
-                    : Ceiling(runtimeValue);
-                var degreeDecimals = runtimeValue - degree;
+                var absoluteValue = Abs(runtimeValue);
+                var degree = Floor(absoluteValue);
 
-                var minutesWhole = degreeDecimals * 60;
-                var minutes = minutesWhole >= 0
-                    ? Floor(minutesWhole)
-                    : Ceiling(minutesWhole);
-                var minutesDecimal = minutesWhole - minutes;
+                var minutesWhole = (absoluteValue - degree) * 60;
+                var minutes = Floor(minutesWhole);
 
-                var seconds =
-                    Round(minutesDecimal * 60, MaxPrecision, MidpointRounding.AwayFromZero);
+                var seconds = Round(
+                    (minutesWhole - minutes) * 60,
+                    MaxPrecision,
+                    MidpointRounding.AwayFromZero);
 
-                resultValue = degree >= 0
-                    ? string.Create(
-                        CultureInfo.InvariantCulture,
-                        $"{degree}° {minutes}' {seconds}\" N")
-                    : string.Create(
-                        CultureInfo.InvariantCulture,
-                        $"{Abs(degree)}° {Abs(minutes)}' {Abs(seconds)}\" S");
+                // Rounding can produce 60 seconds
+                if (seconds >= 60)
+                {
+                    seconds = 0;
+                    minutes++;
+                }
+
+                if (minutes >= 60)
+                {
+                    minutes = 0;
+                    degree++;
+                }
+
+                var hemisphere = runtimeValue < 0 ? 'S' : 'N';
+
+                resultValue = string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"{degree}° {minutes}' {seconds:0.########}\" {hemisphere}");
 
                 return true;
             }
