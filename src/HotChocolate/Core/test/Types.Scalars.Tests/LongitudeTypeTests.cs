@@ -133,7 +133,9 @@ public class LongitudeTypeTests : ScalarTypeTestBase
 
     [CulturedTheory(["en-US", "de-DE"])]
     [InlineData("176° 19' 26.576\" E", 176.3, 1)]
+    [InlineData("176° 19' 26.576\" e", 176.3, 1)]
     [InlineData("62° 12' 48.831\" W", -62.2, 1)]
+    [InlineData("62° 12' 48.831\" w", -62.2, 1)]
     [InlineData("4° 46' 6.456\" W", -4.77, 2)]
     [InlineData("6° 28' 33.481\" W", -6.48, 2)]
     [InlineData("0° 10' 6.902\" W", -0.169, 3)]
@@ -194,13 +196,18 @@ public class LongitudeTypeTests : ScalarTypeTestBase
     }
 
     [CulturedTheory(["en-US", "de-DE"])]
+    [InlineData(180d, "180° 0' 0\" E")]
+    [InlineData(-180d, "180° 0' 0\" W")]
     [InlineData(179d, "179° 0' 0\" E")]
     [InlineData(-179d, "179° 0' 0\" W")]
+    [InlineData(-0.0, "0° 0' 0\" E")]
     [InlineData(174.3, "174° 18' 0\" E")]
     [InlineData(-82.2, "82° 12' 0\" W")]
     [InlineData(-165.77, "165° 46' 12\" W")]
     [InlineData(-9.48, "9° 28' 48\" W")]
     [InlineData(0.189, "0° 11' 20.4\" E")]
+    [InlineData(-0.005, "0° 0' 18\" W")]
+    [InlineData(-0.169, "0° 10' 8.4\" W")]
     [InlineData(134.296, "134° 17' 45.6\" E")]
     [InlineData(153.7891, "153° 47' 20.76\" E")]
     [InlineData(111.2939, "111° 17' 38.04\" E")]
@@ -212,6 +219,9 @@ public class LongitudeTypeTests : ScalarTypeTestBase
     [InlineData(-79.0000275, "79° 0' 0.099\" W")]
     [InlineData(-148.56920111, "148° 34' 9.123996\" W")]
     [InlineData(-44.73392194, "44° 44' 2.118984\" W")]
+    [InlineData(10.00000001, "10° 0' 0.000036\" E")]
+    [InlineData(-10.2, "10° 12' 0\" W")]
+    [InlineData(9.999999999999, "10° 0' 0\" E")]
     protected void Longitude_ExpectValueToLiteralToMatch(double runtime, string literal)
     {
         // arrange
@@ -223,6 +233,47 @@ public class LongitudeTypeTests : ScalarTypeTestBase
 
         // assert
         Assert.Equal(expected, result, BySyntax);
+    }
+
+    [CulturedTheory(["en-US", "de-DE"])]
+    [InlineData(-74.00597)]
+    [InlineData(-0.169)]
+    [InlineData(-0.005)]
+    [InlineData(-0.0)]
+    [InlineData(0.189)]
+    [InlineData(139.3191)]
+    [InlineData(10.00000001)]
+    [InlineData(179.999999999999)]
+    [InlineData(180d)]
+    [InlineData(-180d)]
+    protected void CoerceInputLiteral_Should_ReturnOriginalValue_When_LiteralIsFromValueToLiteral(
+        double runtimeValue)
+    {
+        // arrange
+        var scalar = CreateType<LongitudeType>();
+        var literal = scalar.ValueToLiteral(runtimeValue);
+
+        // act
+        var result = (double)scalar.CoerceInputLiteral(literal)!;
+
+        // assert
+        Assert.Equal(runtimeValue, result, tolerance: 1e-9);
+    }
+
+    [Theory]
+    [InlineData("180° 0' 1\" E")]
+    [InlineData("180° 0' 1\" W")]
+    protected void CoerceInputLiteral_Should_Throw_When_ValueIsPastLimit(string literal)
+    {
+        // arrange
+        var scalar = CreateType<LongitudeType>();
+        StringValueNode valueSyntax = new(literal);
+
+        // act
+        var result = Record.Exception(() => scalar.CoerceInputLiteral(valueSyntax));
+
+        // assert
+        Assert.IsType<LeafCoercionException>(result);
     }
 
     [Fact]
