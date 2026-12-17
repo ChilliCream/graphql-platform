@@ -13,4 +13,22 @@ public sealed record RecordedMessage(
     object Message,
     object Options,
     SchedulingResult? Schedule = null,
-    bool IsCancelled = false);
+    bool IsCancelled = false)
+{
+    /// <summary>The local ID of this test operation, retained by correlated responses.</summary>
+    public string MessageId { get; init; } = Guid.NewGuid().ToString("D");
+
+    public string CorrelationId { get; init; }
+        = (Options as ReplyOptions?)?.CorrelationId ?? Guid.NewGuid().ToString("D");
+
+    public string ConversationId { get; init; }
+        = (Options as ReplyOptions?)?.ConversationId ?? Guid.NewGuid().ToString("D");
+
+    /// <summary>Gets the explicit schedule or delay supplied on a normal send or publication.</summary>
+    public DateTimeOffset? ScheduledTime => Schedule?.ScheduledTime ?? Options switch
+    {
+        SendOptions send => send.ScheduledTime,
+        PublishOptions publish => publish.ScheduledTime,
+        _ => null
+    };
+}

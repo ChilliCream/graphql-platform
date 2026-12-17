@@ -50,6 +50,7 @@ internal sealed class ReceiveRedeliveryMiddleware(
             {
                 case RedeliveryAction.Discard:
                     logger.MessageDiscarded(ex, context.MessageId);
+                    context.ReportDelivery(MessageDeliveryKind.Discarded, ex);
                     context.Features.GetOrSet<ReceiveConsumerFeature>().MessageConsumed = true;
                     return;
 
@@ -61,6 +62,10 @@ internal sealed class ReceiveRedeliveryMiddleware(
                             delayedRetryCount,
                             scheduledTime)
                         .ConfigureAwait(false);
+                    context.ReportDelivery(
+                        MessageDeliveryKind.Redelivered,
+                        ex,
+                        delay: isScheduled ? decision.Delay : TimeSpan.Zero);
                     logger.MessageRedelivered(
                         context.MessageId,
                         delayedRetryCount + 1,
@@ -70,6 +75,11 @@ internal sealed class ReceiveRedeliveryMiddleware(
                     return;
 
                 default:
+                    if (decision.IsExhausted)
+                    {
+                        context.ReportDelivery(MessageDeliveryKind.RedeliveriesExhausted, ex);
+                    }
+
                     throw;
             }
         }

@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Transactions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Mocha.Middlewares;
 
 namespace Mocha.EntityFrameworkCore;
 
@@ -57,6 +58,18 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
     public bool IsSaving { get; private set; }
 
     public int Version { get; private set; }
+
+    public OutboxDeliveryNotifications? Notifications { get; set; }
+
+    public void ObserveEntry(object entity, MessageDeliveryObservers observers, MessageEnvelope envelope)
+    {
+        Notifications ??= new OutboxDeliveryNotifications();
+        Notifications.Stage(entity, observers, envelope);
+        if (_saveTransactionId is { } id)
+        {
+            Notifications.Saving(entity, id);
+        }
+    }
 
     /// <summary>
     /// Marks the start of a save of the context.
@@ -131,6 +144,7 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
     public void ResetState()
     {
         Version++;
+        Notifications = null;
         HasUncommittedMessages = false;
         HasStagedMessages = false;
         SuppressCommitSignal = false;

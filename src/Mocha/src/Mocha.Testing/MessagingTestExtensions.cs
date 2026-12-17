@@ -1,5 +1,5 @@
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Mocha.Middlewares;
 
 namespace Mocha.Testing;
@@ -13,23 +13,36 @@ public static class MessagingTestExtensions
     /// Starts the registered Mocha hosted services in registration order. Disposing the result
     /// stops them in reverse order. Use a fresh service provider for each run.
     /// </summary>
+    public static ValueTask<IAsyncDisposable> StartMessageBusAsync(
+        this IServiceProvider services,
+        CancellationToken cancellationToken = default)
+        => services.StartMessageBusAsync(MessagingWorkers.All, cancellationToken);
+
+    /// <summary>
+    /// Starts only the selected messaging workers. The returned handle owns their shutdown.
+    /// </summary>
     public static async ValueTask<IAsyncDisposable> StartMessageBusAsync(
         this IServiceProvider services,
+        MessagingWorkers workers,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(services);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var workers = services.GetServices<IHostedService>().OfType<IMessagingHostedService>();
+        if ((workers & MessagingWorkers.Runtime) != 0
+            && services.GetService<IMessagingRuntime>() is MessagingRuntime { IsStarted: true })
+        {
+            throw ThrowHelper.WorkerAlreadyStarted();
+        }
+
         var running = new RunningServices();
 
         try
         {
-            foreach (var worker in workers)
+            foreach (var worker in services.GetMessagingHostedServices(workers))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                await worker.StartAsync(cancellationToken).ConfigureAwait(false);
-                running.Started.Push(worker);
+                await running.StartAsync(worker, cancellationToken).ConfigureAwait(false);
             }
         }
         catch (Exception startupError)
@@ -46,7 +59,7 @@ public static class MessagingTestExtensions
             throw;
         }
 
-        if (running.Started.Count == 0)
+        if (running.Started.Count == 0 && workers != MessagingWorkers.None)
         {
             throw ThrowHelper.NoHostedServices();
         }
@@ -62,8 +75,24 @@ public static class MessagingTestExtensions
         ArgumentNullException.ThrowIfNull(runtime);
         ArgumentNullException.ThrowIfNull(envelope);
 
-        var messageType = runtime.GetMessageType(envelope.MessageType)
-            ?? throw ThrowHelper.UnknownMessageType(envelope.MessageType);
+        var messageType = runtime.GetMessageType(envelope.MessageType);
+        if (messageType is null && envelope.EnclosedMessageTypes is { } identities)
+        {
+            foreach (var identity in identities)
+            {
+                if (runtime.GetMessageType(identity) is { } enclosed)
+                {
+                    messageType = enclosed;
+                    break;
+                }
+            }
+        }
+
+        if (messageType is null)
+        {
+            throw ThrowHelper.UnknownMessageType(envelope.MessageType);
+        }
+
         var contentType = MessageContentType.Parse(envelope.ContentType);
         var serializer = contentType is null ? null : messageType.GetSerializer(contentType);
         return serializer?.Deserialize(envelope.Body)
@@ -72,7 +101,28 @@ public static class MessagingTestExtensions
 
     private sealed class RunningServices : IAsyncDisposable
     {
+        private static readonly ConditionalWeakTable<IMessagingHostedService, RunningServices> s_owners = [];
+
         public Stack<IMessagingHostedService> Started { get; } = [];
+
+        public async Task StartAsync(IMessagingHostedService worker, CancellationToken cancellationToken)
+        {
+            if (!s_owners.TryAdd(worker, this))
+            {
+                throw ThrowHelper.WorkerAlreadyStarted();
+            }
+
+            try
+            {
+                await worker.StartAsync(cancellationToken).ConfigureAwait(false);
+                Started.Push(worker);
+            }
+            catch
+            {
+                s_owners.Remove(worker);
+                throw;
+            }
+        }
 
         public async ValueTask DisposeAsync()
         {
@@ -87,6 +137,10 @@ public static class MessagingTestExtensions
                 catch (Exception error)
                 {
                     (errors ??= []).Add(error);
+                }
+                finally
+                {
+                    s_owners.Remove(service);
                 }
             }
 

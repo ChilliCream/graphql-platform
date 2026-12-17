@@ -143,6 +143,11 @@ internal sealed class InMemoryScheduledMessageWorker(
                     cancellationToken);
                 context.Envelope = envelope;
 
+                runtime.GetDeliveryObservers()?.Report(new(
+                    MessageDeliveryKind.ScheduleReleased,
+                    context,
+                    envelope,
+                    Token: InMemoryTransportScheduledMessageStore.TokenPrefix + entry.Id.ToString("D")));
                 await endpoint.DispatchInternalAsync(context).ConfigureAwait(false);
             }
             finally

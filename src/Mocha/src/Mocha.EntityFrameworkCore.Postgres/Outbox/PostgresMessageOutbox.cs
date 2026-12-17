@@ -22,7 +22,7 @@ namespace Mocha.Outbox;
 /// A publish or send without a transaction throws when a transaction is required,
 /// and otherwise signals immediately after insert.
 /// </remarks>
-internal sealed class PostgresMessageOutbox : IMessageOutbox, IDisposable
+internal sealed class PostgresMessageOutbox : IMessageOutbox, ITransactionalMessageOutbox, IDisposable
 {
     private readonly DbContext _originalDbContext;
     private readonly IOutboxSignal _signal;
@@ -85,7 +85,20 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, IDisposable
     /// <exception cref="InvalidOperationException">
     /// A transaction is required and a publish or send is persisted without one.
     /// </exception>
-    public async ValueTask PersistAsync(MessageEnvelope envelope, CancellationToken cancellationToken)
+    public ValueTask PersistAsync(MessageEnvelope envelope, CancellationToken cancellationToken)
+        => PersistAsync(envelope, cancellationToken, null, null);
+
+    ValueTask ITransactionalMessageOutbox.PersistAsync(
+        MessageEnvelope envelope,
+        IDispatchContext context,
+        MessageDeliveryObservers observers)
+        => PersistAsync(envelope, context.CancellationToken, context, observers);
+
+    private async ValueTask PersistAsync(
+        MessageEnvelope envelope,
+        CancellationToken cancellationToken,
+        IDispatchContext? context,
+        MessageDeliveryObservers? observers)
     {
         if (_requireTransaction && RequiresTransaction(envelope) && !HasTransaction())
         {
@@ -128,12 +141,31 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, IDisposable
 
                 await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
 
+                observers?.Report(new(
+                    MessageDeliveryKind.OutboxStaged,
+                    context,
+                    envelope,
+                    TransactionId: transactionId));
                 if (_originalDbContext.Database.CurrentTransaction?.GetDbTransaction() is NpgsqlTransaction)
                 {
                     state?.HasUncommittedMessages = true;
+                    if (state is not null && observers is not null)
+                    {
+                        state.Notifications ??= new OutboxDeliveryNotifications();
+                        state.Notifications.Written(observers, envelope, transactionId);
+                    }
                 }
                 else
                 {
+                    if (observers is not null)
+                    {
+                        OutboxDeliveryNotifications.AfterSave(
+                            observers,
+                            envelope,
+                            transactionId,
+                            _originalDbContext.GetSystemTransaction());
+                    }
+
                     _signal.SetAfterAmbientTransaction();
                 }
             }

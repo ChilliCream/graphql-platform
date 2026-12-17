@@ -1,6 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Mocha.Scheduling;
 
@@ -24,9 +23,7 @@ public static class MessageBusServiceCollectionExtensions
     /// </returns>
     public static IMessageBusHostBuilder AddMessageBus(this IServiceCollection services)
     {
-        if (services.Any(d => d.ServiceType == typeof(IHostedService)
-            && !d.IsKeyedService
-            && d.ImplementationType == typeof(MessagingRuntimeHostedService)))
+        if (services.Any(d => d.ServiceType == typeof(MessagingRuntimeHostedService)))
         {
             return new MessageBusHostBuilder(services, string.Empty);
         }
@@ -59,7 +56,8 @@ public static class MessageBusServiceCollectionExtensions
             return builder.Build(x);
         });
 
-        services.AddSingleton<IHostedService, MessagingRuntimeHostedService>();
+        services.AddSingleton<MessagingRuntimeHostedService>();
+        services.AddMessagingHostedService<MessagingRuntimeHostedService>(MessagingWorkers.Runtime);
 
         return new MessageBusHostBuilder(services, string.Empty);
     }

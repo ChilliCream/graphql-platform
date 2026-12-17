@@ -5,6 +5,7 @@
     <Project Path="CookieCrumble/src/CookieCrumble.Fusion/CookieCrumble.Fusion.csproj" />
     <Project Path="CookieCrumble/src/CookieCrumble.HotChocolate.Language/CookieCrumble.HotChocolate.Language.csproj" />
     <Project Path="CookieCrumble/src/CookieCrumble.HotChocolate/CookieCrumble.HotChocolate.csproj" />
+    <Project Path="CookieCrumble/src/CookieCrumble.Mocha/CookieCrumble.Mocha.csproj" />
     <Project Path="CookieCrumble/src/CookieCrumble.Resources/CookieCrumble.Resources.csproj" />
     <Project Path="CookieCrumble/src/CookieCrumble.Resources.AzureStorage/CookieCrumble.Resources.AzureStorage.csproj" />
     <Project Path="CookieCrumble/src/CookieCrumble.Resources.Kafka/CookieCrumble.Resources.Kafka.csproj" />

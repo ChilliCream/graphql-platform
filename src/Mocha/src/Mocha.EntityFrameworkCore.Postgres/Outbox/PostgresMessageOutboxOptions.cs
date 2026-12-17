@@ -9,6 +9,11 @@ namespace Mocha.Outbox;
 internal sealed class PostgresMessageOutboxOptions
 {
     /// <summary>
+    /// Gets or sets the clock for database polling delays. Defaults to system time.
+    /// </summary>
+    public TimeProvider PollingTimeProvider { get; set; } = TimeProvider.System;
+
+    /// <summary>
     /// Gets or sets the pre-built SQL queries used for outbox insert, poll, process, and delete operations.
     /// </summary>
     public PostgresMessageOutboxQueries Queries { get; set; } = null!;

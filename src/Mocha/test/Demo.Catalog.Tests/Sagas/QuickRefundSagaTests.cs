@@ -1,7 +1,7 @@
 using Demo.Catalog.Sagas;
 using Demo.Contracts.Commands;
 using Demo.Contracts.Saga;
-using Mocha.Sagas.Tests;
+using Mocha.Testing;
 
 namespace Demo.Catalog.Tests.Sagas;
 
@@ -60,7 +60,7 @@ public sealed class QuickRefundSagaTests
                     Assert.Equal(Reason, cmd.Reason);
                     Assert.Equal(CustomerId, cmd.CustomerId);
                 })
-            .RunAll();
+            .RunAll(TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public sealed class QuickRefundSagaTests
             .Plan()
             .On(CreateRequest())
             .ExpectState("AwaitingRefund")
-            .ThenOn(CreateSuccessResponse())
+            .On(CreateSuccessResponse())
             .ExpectState("Completed")
             .ExpectReplyMessage<QuickRefundResponse>(
                 (_, resp) =>
@@ -83,7 +83,7 @@ public sealed class QuickRefundSagaTests
                     Assert.Equal(s_orderId, resp.OrderId);
                 })
             .ExpectCompletion()
-            .RunAll();
+            .RunAll(TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -95,7 +95,7 @@ public sealed class QuickRefundSagaTests
             .Plan()
             .On(CreateRequest())
             .ExpectState("AwaitingRefund")
-            .ThenOn(CreateFailureResponse())
+            .On(CreateFailureResponse())
             .ExpectState("Completed")
             .ExpectReplyMessage<QuickRefundResponse>(
                 (_, resp) =>
@@ -106,7 +106,7 @@ public sealed class QuickRefundSagaTests
                     Assert.Equal(s_orderId, resp.OrderId);
                 })
             .ExpectCompletion()
-            .RunAll();
+            .RunAll(TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -114,7 +114,7 @@ public sealed class QuickRefundSagaTests
     {
         var tester = SagaTester.Create(new QuickRefundSaga());
 
-        await tester.Plan().On(CreateRequest()).RunAll();
+        await tester.Plan().On(CreateRequest()).RunAll(TestContext.Current.CancellationToken);
 
         var state = tester.State!;
         Assert.Equal(s_orderId, state.OrderId);
@@ -133,6 +133,6 @@ public sealed class QuickRefundSagaTests
             .On(CreateRequest())
             .ExpectSendMessage<ProcessRefundCommand>()
             .ExpectSendOptions(opts => Assert.NotNull(opts.Headers))
-            .RunAll();
+            .RunAll(TestContext.Current.CancellationToken);
     }
 }

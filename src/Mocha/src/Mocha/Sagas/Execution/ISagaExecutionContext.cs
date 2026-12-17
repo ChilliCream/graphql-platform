@@ -7,15 +7,42 @@ namespace Mocha.Sagas;
 /// </summary>
 public class SagaFeature : IPooledFeature
 {
+    private Saga? _saga;
+
     /// <summary>
     /// Gets or sets the saga store used for persisting saga state.
     /// </summary>
     public ISagaStore Store { get; set; } = null!;
 
     /// <summary>
-    /// The instance processed by the current attempt, including a state removed on completion.
+    /// The result of this attempt, or null while the store transaction is in progress.
     /// </summary>
+    public SagaExecutionResult? Result { get; private set; }
+
     internal SagaStateBase? State { get; set; }
+    internal Guid? SagaId { get; set; }
+    internal string? PreviousState { get; set; }
+    internal SagaOutcome Outcome { get; set; }
+
+    /// <summary>
+    /// Copies a saved or removed state using the configured serializer.
+    /// Returns null if this attempt did not save or remove a state.
+    /// </summary>
+    public TState? CaptureState<TState>() where TState : SagaStateBase
+        => Result?.Outcome is SagaOutcome.Saved or SagaOutcome.Removed && State is TState state
+            ? _saga!.CopyState(state)
+            : null;
+
+    internal void Complete(Saga saga, SagaOutcome outcome)
+    {
+        _saga = saga;
+        Result = new SagaExecutionResult(
+            saga.Name,
+            SagaId,
+            PreviousState,
+            outcome is SagaOutcome.Faulted or SagaOutcome.Ignored ? PreviousState : State?.State,
+            outcome);
+    }
 
     /// <summary>
     /// Gets the messages that the saga produced in the current attempt, in the order it produced them.
@@ -24,17 +51,17 @@ public class SagaFeature : IPooledFeature
     internal List<Func<IMessageBus, CancellationToken, ValueTask>> PendingDispatches { get; } = [];
 
     /// <inheritdoc />
-    public void Initialize(object state)
-    {
-        State = null;
-        Store = null!;
-        PendingDispatches.Clear();
-    }
+    public void Initialize(object state) => Reset();
 
     /// <inheritdoc />
     public void Reset()
     {
+        _saga = null;
+        Result = null;
         State = null;
+        SagaId = null;
+        PreviousState = null;
+        Outcome = SagaOutcome.Ignored;
         Store = null!;
         PendingDispatches.Clear();
     }

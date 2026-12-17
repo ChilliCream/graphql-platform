@@ -7,7 +7,7 @@ namespace Mocha.Sagas;
 /// </summary>
 public sealed class InMemorySagaStateStorage
 {
-    private readonly ConcurrentDictionary<(string SagaName, Guid Id), SagaStateBase> _states = new();
+    private readonly ConcurrentDictionary<(string SagaName, Guid Id), InMemorySagaState> _states = new();
 
     /// <summary>
     /// Saves a saga state to in-memory storage, creating or overwriting an existing entry.
@@ -16,6 +16,11 @@ public sealed class InMemorySagaStateStorage
     /// <param name="id">The unique identifier of the saga instance.</param>
     /// <param name="state">The saga state to save.</param>
     public void Save(string sagaName, Guid id, SagaStateBase state)
+    {
+        Save(sagaName, id, new InMemorySagaState(state));
+    }
+
+    internal void Save(string sagaName, Guid id, InMemorySagaState state)
     {
         _states[(sagaName, id)] = state;
     }
@@ -39,12 +44,12 @@ public sealed class InMemorySagaStateStorage
     /// <returns>The saga state cast to <typeparamref name="T"/>, or <c>default</c> if not found or not of the expected type.</returns>
     public T? Load<T>(string sagaName, Guid id)
     {
-        if (_states.TryGetValue((sagaName, id), out var state) && state is T typed)
-        {
-            return typed;
-        }
+        return _states.TryGetValue((sagaName, id), out var state) ? state.Read<T>() : default;
+    }
 
-        return default;
+    internal T? Load<T>(Saga saga, Guid id)
+    {
+        return _states.TryGetValue((saga.Name, id), out var state) ? state.Read<T>(saga) : default;
     }
 
     /// <summary>

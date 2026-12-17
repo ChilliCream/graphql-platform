@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Mocha.Events;
 using Mocha.Features;
+using Mocha.Utils;
 
 namespace Mocha.Sagas;
 
@@ -39,6 +40,19 @@ public abstract partial class Saga : IFeatureProvider
     /// Gets the serializer used to persist and restore saga state.
     /// </summary>
     public ISagaStateSerializer StateSerializer { get; protected internal set; } = null!;
+
+    /// <summary>
+    /// Returns a detached copy of the state using this saga's configured serializer.
+    /// </summary>
+    public TState CopyState<TState>(TState state) where TState : SagaStateBase
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        var serializer = StateSerializer ?? throw ThrowHelper.SagaNotInitialized();
+        using var writer = new PooledArrayWriter();
+        serializer.Serialize(state, writer);
+        return serializer.Deserialize<TState>(writer.WrittenMemory)
+            ?? throw ThrowHelper.InvalidSagaSnapshot(typeof(TState));
+    }
 
     /// <summary>
     /// Gets the logical name of this saga, used for logging, diagnostics, and state store identification.
@@ -254,16 +268,21 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
 
         var feature = context.GetSagaFeature();
         feature.State = null;
+        feature.Outcome = SagaOutcome.Ignored;
+        feature.PreviousState = null;
+        feature.SagaId = null;
 
         TState? state;
         if (context.TryGetSagaId(@event, out var correlationId))
         {
+            feature.SagaId = correlationId;
             state = await LoadStateAsync(correlationId, context, ct).ConfigureAwait(false);
             if (state is null)
             {
                 return HandleMissingInstance(@event, correlationId);
             }
 
+            feature.PreviousState = state.State;
             _logger!.LoadedSagaStateForCorrelationId(Name, correlationId);
 
             // Only a state with OnAnyReply or OnReply<AcknowledgedEvent> handles the acknowledgement of a
@@ -279,6 +298,7 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
         else
         {
             state = CreateState(@event, context);
+            feature.SagaId = state.Id;
 
             _logger!.CreatedSagaState(Name, state.Id);
 
@@ -313,7 +333,6 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
 
             if (nextState.IsFinal)
             {
-                // we need to save the state after the initial state is entered
                 return true;
             }
         }
@@ -321,6 +340,7 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
         using var __ = OpenTelemetry.Source.StartActivity($"{Name} persist");
 
         await feature.Store.SaveAsync(this, state, ct).ConfigureAwait(false);
+        feature.Outcome = SagaOutcome.Saved;
 
         return true;
     }
@@ -509,8 +529,9 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
                 context.GetSagaFeature().PendingDispatches.Add((bus, ct) => bus.ReplyAsync(response, options, ct));
             }
 
-            var store = context.GetSagaFeature().Store;
-            await store.DeleteAsync(this, state.Id, ct).ConfigureAwait(false);
+            var feature = context.GetSagaFeature();
+            await feature.Store.DeleteAsync(this, state.Id, ct).ConfigureAwait(false);
+            feature.Outcome = SagaOutcome.Removed;
 
             // TODO this needs to be done differently
             // var cleanup = context.Services.GetRequiredService<ISagaCleanup>();

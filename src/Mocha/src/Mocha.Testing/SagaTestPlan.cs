@@ -22,19 +22,14 @@ public sealed class SagaTestPlan<TState> where TState : SagaStateBase
     {
         ArgumentNullException.ThrowIfNull(replyAddress);
         ArgumentException.ThrowIfNullOrEmpty(correlationId);
-        return Check(() =>
-        {
-            var state = GetState();
-            state.Metadata.Set(SagaContextData.ReplyAddress, replyAddress.ToString());
-            state.Metadata.Set(SagaContextData.CorrelationId, correlationId);
-        });
+        return Check(() => _tester.SetMetadata(replyAddress, correlationId));
     }
 
     /// <summary>Sets the test reply address and a stable correlation identifier.</summary>
     public SagaTestPlan<TState> WithDefaultMetadata()
         => WithMetadata(SagaTester.ReplyAddress, "7a921d31-b758-4cc8-b849-296669b97e41");
 
-    /// <summary>Delivers the next message to the saga consumer.</summary>
+    /// <summary>Delivers a message correlated to the active instance, if any.</summary>
     public SagaTestPlan<TState> On(object message)
     {
         ArgumentNullException.ThrowIfNull(message);
@@ -58,14 +53,29 @@ public sealed class SagaTestPlan<TState> where TState : SagaStateBase
         Action<TState, TMessage>? assert = null)
         => ExpectMessage(MessageOperation.Send, assert);
 
+    /// <summary>Awaits the assertion on the single matching send message.</summary>
+    public SagaTestPlan<TState> ExpectSendMessage<TMessage>(
+        Func<TState, TMessage, Task> assert)
+        => ExpectMessage(MessageOperation.Send, assert);
+
     /// <summary>Checks exactly one publication of the specified type in the current step.</summary>
     public SagaTestPlan<TState> ExpectPublishedMessage<TMessage>(
         Action<TState, TMessage>? assert = null)
         => ExpectMessage(MessageOperation.Publish, assert);
 
+    /// <summary>Awaits the assertion on the single matching published message.</summary>
+    public SagaTestPlan<TState> ExpectPublishedMessage<TMessage>(
+        Func<TState, TMessage, Task> assert)
+        => ExpectMessage(MessageOperation.Publish, assert);
+
     /// <summary>Checks exactly one reply of the specified type in the current step.</summary>
     public SagaTestPlan<TState> ExpectReplyMessage<TMessage>(
         Action<TState, TMessage>? assert = null)
+        => ExpectMessage(MessageOperation.Reply, assert);
+
+    /// <summary>Awaits the assertion on the single matching reply message.</summary>
+    public SagaTestPlan<TState> ExpectReplyMessage<TMessage>(
+        Func<TState, TMessage, Task> assert)
         => ExpectMessage(MessageOperation.Reply, assert);
 
     /// <summary>Checks the options of the most recently matched send in the current step.</summary>
@@ -75,6 +85,16 @@ public sealed class SagaTestPlan<TState> where TState : SagaStateBase
         return Check(() => assert(_lastMessage?.Options is SendOptions options
             ? options
             : throw ThrowHelper.ExpectedSend()));
+    }
+
+    /// <summary>Awaits the assertion on the most recently matched send options.</summary>
+    public SagaTestPlan<TState> ExpectSendOptions(Func<SendOptions, Task> assert)
+    {
+        ArgumentNullException.ThrowIfNull(assert);
+        _steps.Add(_ => assert(_lastMessage?.Options is SendOptions options
+            ? options
+            : throw ThrowHelper.ExpectedSend()));
+        return this;
     }
 
     /// <summary>
@@ -100,6 +120,19 @@ public sealed class SagaTestPlan<TState> where TState : SagaStateBase
             _lastMessage = _tester.Single<TMessage>(operation);
             assert?.Invoke(GetState(), (TMessage)_lastMessage.Message);
         });
+
+    private SagaTestPlan<TState> ExpectMessage<TMessage>(
+        MessageOperation operation,
+        Func<TState, TMessage, Task> assert)
+    {
+        ArgumentNullException.ThrowIfNull(assert);
+        _steps.Add(_ =>
+        {
+            _lastMessage = _tester.Single<TMessage>(operation);
+            return assert(GetState(), (TMessage)_lastMessage.Message);
+        });
+        return this;
+    }
 
     private SagaTestPlan<TState> Check(Action check)
     {

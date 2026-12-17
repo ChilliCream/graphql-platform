@@ -68,10 +68,13 @@ public sealed class MessagingTestExtensionsTests
         // arrange
         var calls = new List<string>();
         await using var provider = new ServiceCollection()
-            .AddSingleton<IHostedService>(new Worker("one", calls))
-            .AddSingleton<IHostedService>(new UnrelatedWorker())
-            .AddSingleton<IHostedService>(new Worker("two", calls))
-            .AddSingleton<IHostedService>(new Worker("three", calls, fail: true))
+            .AddKeyedSingleton("one", new Worker("one", calls))
+            .AddMessagingHostedService<Worker>(MessagingWorkers.Runtime, "one")
+            .AddSingleton<IHostedService>(_ => throw new NotSupportedException())
+            .AddKeyedSingleton("two", new Worker("two", calls))
+            .AddMessagingHostedService<Worker>(MessagingWorkers.Outbox, "two")
+            .AddKeyedSingleton("three", new Worker("three", calls, fail: true))
+            .AddMessagingHostedService<Worker>(MessagingWorkers.Scheduler, "three")
             .BuildServiceProvider();
 
         // act
@@ -84,7 +87,95 @@ public sealed class MessagingTestExtensionsTests
     }
 
     [Fact]
-    public async Task DeserializeMessage_Should_UseRuntimeSerializer_When_ReadingEnvelope()
+    public async Task StartMessageBusAsync_Should_RejectOwnership_When_RuntimeBelongsToHost()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        await using var provider = new ServiceCollection()
+            .AddMessageBus()
+            .AddInMemory()
+            .Services.BuildServiceProvider();
+        var runtime = (MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>();
+        await runtime.StartAsync(ct);
+
+        // act
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(
+            async () => await provider.StartMessageBusAsync(ct));
+
+        // assert
+        Assert.Contains("already running", error.Message);
+        Assert.True(runtime.IsStarted);
+    }
+
+    [Fact]
+    public async Task StartMessageBusAsync_Should_RejectSecondOwner_When_WorkersOverlap()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var calls = new List<string>();
+        await using var provider = new ServiceCollection()
+            .AddSingleton(new Worker("outbox", calls))
+            .AddMessagingHostedService<Worker>(MessagingWorkers.Outbox)
+            .BuildServiceProvider();
+        var owner = await provider.StartMessageBusAsync(MessagingWorkers.Outbox, ct);
+
+        // act
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            async () => await provider.StartMessageBusAsync(MessagingWorkers.Outbox, ct));
+        await owner.DisposeAsync();
+        await owner.DisposeAsync();
+
+        // assert
+        Assert.Equal(["start outbox", "stop outbox"], calls);
+    }
+
+    [Fact]
+    public async Task DisposeAsync_Should_DisposeWorkerOnce_When_HostAliasResolved()
+    {
+        // arrange
+        var provider = new ServiceCollection()
+            .AddSingleton<DisposableWorker>()
+            .AddMessagingHostedService<DisposableWorker>(MessagingWorkers.Outbox)
+            .BuildServiceProvider();
+        var worker = provider.GetRequiredService<DisposableWorker>();
+        var hosted = provider.GetRequiredService<IHostedService>();
+        await hosted.StartAsync(TestContext.Current.CancellationToken);
+        await hosted.StopAsync(TestContext.Current.CancellationToken);
+
+        // act
+        await provider.DisposeAsync();
+
+        // assert
+        Assert.Equal(["start", "stop", "dispose"], worker.Calls);
+    }
+
+    [Fact]
+    public async Task StartMessageBusAsync_Should_ResolveOnlySelectedWorkers_When_Filtered()
+    {
+        // arrange
+        var calls = new List<string>();
+        await using var provider = new ServiceCollection()
+            .AddSingleton(new Worker("runtime", calls))
+            .AddMessagingHostedService<Worker>(MessagingWorkers.Runtime)
+            .AddKeyedSingleton<Worker>("outbox", (_, _) => throw new NotSupportedException())
+            .AddMessagingHostedService<Worker>(MessagingWorkers.Outbox, "outbox")
+            .AddSingleton<IHostedService>(_ => throw new NotSupportedException())
+            .BuildServiceProvider();
+
+        // act
+        var running = await provider.StartMessageBusAsync(
+            MessagingWorkers.Runtime,
+            TestContext.Current.CancellationToken);
+        await running.DisposeAsync();
+
+        // assert
+        Assert.Equal(["start runtime", "stop runtime"], calls);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DeserializeMessage_Should_UseRuntimeSerializer_When_ReadingEnvelope(bool fallback)
     {
         // arrange
         await using var provider = new ServiceCollection()
@@ -95,7 +186,8 @@ public sealed class MessagingTestExtensionsTests
         var runtime = provider.GetRequiredService<IMessagingRuntime>();
         var envelope = new MessageEnvelope
         {
-            MessageType = runtime.GetMessageType(typeof(Changed)).Identity,
+            MessageType = fallback ? "urn:unknown" : runtime.GetMessageType(typeof(Changed)).Identity,
+            EnclosedMessageTypes = [runtime.GetMessageType(typeof(Changed)).Identity],
             ContentType = MessageContentType.Json.Value,
             Body = """{"Id":17}"""u8.ToArray()
         };
@@ -113,6 +205,25 @@ public sealed class MessagingTestExtensionsTests
 
     public sealed record Changed(int Id);
 
+    private sealed class DisposableWorker : IMessagingHostedService, IDisposable
+    {
+        public List<string> Calls { get; } = [];
+
+        public Task StartAsync(CancellationToken cancellationToken)
+        {
+            Calls.Add("start");
+            return Task.CompletedTask;
+        }
+
+        public Task StopAsync(CancellationToken cancellationToken)
+        {
+            Calls.Add("stop");
+            return Task.CompletedTask;
+        }
+
+        public void Dispose() => Calls.Add("dispose");
+    }
+
     private sealed class Worker(string name, List<string> calls, bool fail = false)
         : IMessagingHostedService
     {
@@ -127,12 +238,5 @@ public sealed class MessagingTestExtensionsTests
             calls.Add($"stop {name}");
             return Task.CompletedTask;
         }
-    }
-
-    private sealed class UnrelatedWorker : IHostedService
-    {
-        public Task StartAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public Task StopAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 }

@@ -19,6 +19,7 @@ internal sealed class ReceiveExpiryMiddleware(TimeProvider timeProvider)
         if (context.DeliverBy.HasValue && context.DeliverBy.Value < timeProvider.GetUtcNow())
         {
             // Expired messages are considered settled to avoid retries of work that is no longer valid.
+            context.ReportDelivery(MessageDeliveryKind.Expired);
             feature.MessageConsumed = true;
 
             return;

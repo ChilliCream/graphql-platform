@@ -109,26 +109,29 @@ public sealed class SagaConsumer(Saga saga) : Consumer(saga.GetType())
     protected override async ValueTask ConsumeAsync(IConsumeContext context)
     {
         var sagaFeature = context.Features.GetOrSet<SagaFeature>();
-        sagaFeature.Store ??= context.Services.GetRequiredService<ISagaStore>();
-
         var ct = context.CancellationToken;
-
-        // a retried attempt starts without the messages of the failed attempt
         sagaFeature.PendingDispatches.Clear();
 
-        var transaction = await sagaFeature.Store.StartTransactionAsync(ct).ConfigureAwait(false);
-        await using var transactionDisposal = transaction.ConfigureAwait(false);
-
-        await saga.HandleEvent(context).ConfigureAwait(false);
-
-        await transaction.CommitAsync(ct).ConfigureAwait(false);
-
-        // The messages leave after the state is committed, so a reply cannot arrive before the state
-        // that handles it exists.
-        var bus = context.GetBus();
-        foreach (var dispatch in sagaFeature.PendingDispatches)
+        try
         {
-            await dispatch(bus, ct).ConfigureAwait(false);
+            sagaFeature.Store ??= context.Services.GetRequiredService<ISagaStore>();
+            var transaction = await sagaFeature.Store.StartTransactionAsync(ct).ConfigureAwait(false);
+            await using var transactionDisposal = transaction.ConfigureAwait(false);
+            await saga.HandleEvent(context).ConfigureAwait(false);
+            await transaction.CommitAsync(ct).ConfigureAwait(false);
+            sagaFeature.Complete(saga, sagaFeature.Outcome);
+
+            // Replies must see the state that handles them.
+            var bus = context.GetBus();
+            foreach (var dispatch in sagaFeature.PendingDispatches)
+            {
+                await dispatch(bus, ct).ConfigureAwait(false);
+            }
+        }
+        catch when (sagaFeature.Result is null)
+        {
+            sagaFeature.Complete(saga, SagaOutcome.Faulted);
+            throw;
         }
     }
 }

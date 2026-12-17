@@ -6,7 +6,7 @@ namespace Mocha.Sagas;
 internal sealed class InMemorySagaTransaction : ISagaTransaction
 {
     private readonly InMemorySagaStateStorage _storage;
-    private readonly Dictionary<(string SagaName, Guid Id), SagaStateBase?> _stagedChanges = [];
+    private readonly Dictionary<(string SagaName, Guid Id), InMemorySagaState?> _stagedChanges = [];
     private bool _isActive = true;
 
     public InMemorySagaTransaction(InMemorySagaStateStorage storage)
@@ -17,6 +17,9 @@ internal sealed class InMemorySagaTransaction : ISagaTransaction
     public bool IsActive => _isActive;
 
     public void StageSave(string sagaName, Guid id, SagaStateBase state)
+        => StageSave(sagaName, id, new InMemorySagaState(state));
+
+    public void StageSave(string sagaName, Guid id, InMemorySagaState state)
     {
         if (!_isActive)
         {
@@ -40,14 +43,7 @@ internal sealed class InMemorySagaTransaction : ISagaTransaction
     {
         if (_stagedChanges.TryGetValue((sagaName, id), out var staged))
         {
-            if (staged is T typed)
-            {
-                state = typed;
-                return true;
-            }
-
-            // Staged for deletion
-            state = default;
+            state = staged.HasValue ? staged.Value.Read<T>() : default;
             return true;
         }
 
@@ -72,7 +68,7 @@ internal sealed class InMemorySagaTransaction : ISagaTransaction
             }
             else
             {
-                _storage.Save(sagaName, id, state);
+                _storage.Save(sagaName, id, state.Value);
             }
         }
 

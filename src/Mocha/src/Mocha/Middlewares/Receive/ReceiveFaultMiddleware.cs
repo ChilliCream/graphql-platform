@@ -51,7 +51,14 @@ internal sealed class ReceiveFaultMiddleware(
 
                 if (destination is not null)
                 {
+                    context.ReportDelivery(
+                        reply ? MessageDeliveryKind.Faulted : MessageDeliveryKind.DeadLettered,
+                        ex);
                     logger.FaultDelivered(context.MessageId, fault.Id, destination);
+                }
+                else
+                {
+                    context.ReportDelivery(MessageDeliveryKind.Discarded, ex);
                 }
             }
             catch (Exception deliveryException)

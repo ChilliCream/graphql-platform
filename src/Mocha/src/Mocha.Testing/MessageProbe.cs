@@ -55,6 +55,12 @@ public sealed class MessageProbe<T> where T : notnull
         }
 
         var start = Stopwatch.GetTimestamp();
+        int existing;
+        lock (_messages)
+        {
+            existing = _messages.Count;
+        }
+
         var index = 0;
         while (true)
         {
@@ -84,7 +90,7 @@ public sealed class MessageProbe<T> where T : notnull
             var remaining = duration == Timeout.InfiniteTimeSpan
                 ? duration
                 : duration - Stopwatch.GetElapsedTime(start);
-            if (duration != Timeout.InfiniteTimeSpan && remaining <= TimeSpan.Zero)
+            if (index >= existing && duration != Timeout.InfiniteTimeSpan && remaining <= TimeSpan.Zero)
             {
                 throw ThrowHelper.ProbeTimedOut(typeof(T), duration, index);
             }
@@ -109,6 +115,10 @@ public static class MessageProbeExtensions
 {
     /// <summary>Subscribes a new probe to deliveries of <typeparamref name="T"/>.</summary>
     public static MessageProbe<T> Observe<T>(this IMessageBusHostBuilder builder) where T : notnull
+        => builder.SubscribeProbe<T>();
+
+    /// <summary>Adds a real event subscriber that records its own deliveries.</summary>
+    public static MessageProbe<T> SubscribeProbe<T>(this IMessageBusHostBuilder builder) where T : notnull
     {
         ArgumentNullException.ThrowIfNull(builder);
 

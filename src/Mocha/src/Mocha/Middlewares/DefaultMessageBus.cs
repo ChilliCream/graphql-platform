@@ -488,7 +488,13 @@ public sealed class DefaultMessageBus(
         }
 
         var resolver = services.GetRequiredService<ScheduledMessageStoreResolver>();
-        return await resolver.CancelAsync(token, cancellationToken).ConfigureAwait(false);
+        var cancelled = await resolver.CancelAsync(token, cancellationToken).ConfigureAwait(false);
+        if (cancelled)
+        {
+            runtime.GetDeliveryObservers()?.Report(new(MessageDeliveryKind.ScheduleCancelled, Token: token));
+        }
+
+        return cancelled;
     }
 
     private void PropagateCorrelationIds(DispatchContext context)

@@ -11,6 +11,21 @@ namespace Mocha.EntityFrameworkCore;
 internal sealed class OutboxDbTransactionInterceptor : DbTransactionInterceptor
 {
     /// <inheritdoc />
+    public override Task TransactionRolledBackAsync(
+        DbTransaction transaction,
+        TransactionEndEventData eventData,
+        CancellationToken cancellationToken = default)
+    {
+        TransactionRolledBack(transaction, eventData);
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public override void TransactionRolledBack(DbTransaction transaction, TransactionEndEventData eventData)
+        => eventData.Context?.GetService<DbContextOutboxState>().Notifications?
+            .Completed(eventData.TransactionId, committed: false);
+
+    /// <inheritdoc />
     public override Task TransactionCommittedAsync(
         DbTransaction transaction,
         TransactionEndEventData eventData,
@@ -31,6 +46,7 @@ internal sealed class OutboxDbTransactionInterceptor : DbTransactionInterceptor
 
         var state = context.GetService<DbContextOutboxState>();
 
+        state.Notifications?.Completed(eventData.TransactionId, committed: true);
         if (state.HasUncommittedMessages)
         {
             state.HasUncommittedMessages = false;

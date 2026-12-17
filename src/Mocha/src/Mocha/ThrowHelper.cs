@@ -7,6 +7,15 @@ namespace Mocha;
 
 internal static class ThrowHelper
 {
+    public static InvalidOperationException NullSagaFactoryResult()
+        => new("A saga factory returned null.");
+
+    public static InvalidOperationException DuplicateSagaFactory(Type type)
+        => new($"More than one registration produced the saga type '{type.FullName}'.");
+
+    public static InvalidOperationException InvalidSagaSnapshot(Type type)
+        => new($"The configured saga serializer could not restore state '{type.FullName}'.");
+
     public static Exception HeaderDictionaryKeyMustBeString(string headerKey, object? dictionaryKey)
     {
         var keyType = dictionaryKey?.GetType().FullName ?? "null";

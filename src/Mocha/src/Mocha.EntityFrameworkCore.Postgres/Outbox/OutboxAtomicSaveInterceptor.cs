@@ -74,7 +74,14 @@ internal sealed class OutboxAtomicSaveInterceptor : SaveChangesInterceptor
     }
 
     private static void CompleteSave(DbContext? context, bool succeeded)
-        => context?.GetService<DbContextOutboxState>().EndSave(succeeded);
+    {
+        if (context is not null)
+        {
+            var state = context.GetService<DbContextOutboxState>();
+            state.EndSave(succeeded);
+            state.Notifications?.Saved(context, succeeded);
+        }
+    }
 
     private static void PrepareSave(DbContext? context)
     {
@@ -104,7 +111,9 @@ internal sealed class OutboxAtomicSaveInterceptor : SaveChangesInterceptor
                 throw ThrowHelper.OutboxRequiresAtomicSave(context.GetType());
             }
 
-            entry.Entity.TransactionId = state.GetSaveTransactionId(context, entry.Entity.Id);
+            var id = state.GetSaveTransactionId(context, entry.Entity.Id);
+            entry.Entity.TransactionId = id;
+            state.Notifications?.Saving(entry.Entity, id);
         }
     }
 

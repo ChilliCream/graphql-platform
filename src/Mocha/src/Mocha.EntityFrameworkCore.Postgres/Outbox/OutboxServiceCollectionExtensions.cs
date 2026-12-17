@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Mocha.EntityFrameworkCore;
@@ -88,6 +87,7 @@ public static class OutboxServiceCollectionExtensions
             .Configure<IOptionsMonitor<PostgresOutboxOptions>>((options, outboxOptions) =>
             {
                 var outbox = outboxOptions.Get(builder.Name);
+                options.PollingTimeProvider = outbox.PollingTimeProvider;
                 options.PollingInterval = outbox.PollingInterval;
                 options.MaxConcurrency = outbox.MaxConcurrency;
             });
@@ -108,8 +108,11 @@ public static class OutboxServiceCollectionExtensions
         builder.Services.AddKeyedSingleton<IOutboxTransactionDispatcher>(contextType, (sp, _) =>
             new PostgresOutboxTransactionDispatcher(sp.GetRequiredKeyedService<PostgresOutboxProcessor>(contextType)));
 
-        builder.Services.AddSingleton<IHostedService>(sp =>
-            new PostgresMessageBusOutboxWorker(sp.GetRequiredKeyedService<PostgresOutboxProcessor>(contextType)));
+        builder.Services.AddKeyedSingleton(contextType, static (sp, key) =>
+            new PostgresMessageBusOutboxWorker(sp.GetRequiredKeyedService<PostgresOutboxProcessor>(key)));
+        builder.Services.AddMessagingHostedService<PostgresMessageBusOutboxWorker>(
+            MessagingWorkers.Outbox,
+            contextType);
 
         builder.Services.TryAddScoped<IMessageOutbox>(sp =>
             PostgresMessageOutbox.Create(contextType, builder.Name, sp)

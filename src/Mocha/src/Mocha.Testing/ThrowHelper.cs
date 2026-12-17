@@ -1,7 +1,16 @@
 namespace Mocha.Testing;
 
-internal static class ThrowHelper
+internal static partial class ThrowHelper
 {
+    public static InvalidOperationException AmbiguousResponder(Type type)
+        => new($"A handler for {type.Name} is already registered. Configure the test responder on an isolated bus.");
+
+    public static InvalidOperationException DuplicatePeer(string name)
+        => new($"A consumer named '{name}' is already registered. Supply a unique test peer name.");
+
+    public static InvalidOperationException NullResponse(Type type)
+        => new($"The configured responder returned null for {type.Name}.");
+
     public static TimeoutException ProbeTimedOut(Type type, TimeSpan timeout, int count)
         => new($"No matching {type.Name} within {timeout:c}. Checked {count} message(s).");
 
@@ -12,6 +21,9 @@ internal static class ThrowHelper
     public static InvalidOperationException MissingAcknowledgement(Type request)
         => new($"No acknowledgement configured for {request.Name}. "
             + $"Call Acknowledge<{request.Name}> before making the request.");
+
+    public static InvalidOperationException WorkerAlreadyStarted()
+        => new("A selected Mocha service is already running. Use its existing lifetime owner.");
 
     public static InvalidOperationException NoHostedServices()
         => new("No Mocha hosted services were registered. Call AddMessageBus before starting the bus.");

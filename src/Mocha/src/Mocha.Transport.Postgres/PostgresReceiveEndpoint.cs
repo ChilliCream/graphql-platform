@@ -1,5 +1,7 @@
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Mocha.Middlewares;
 using Mocha.Threading;
 using Mocha.Transport.Postgres.Features;
 
@@ -19,6 +21,7 @@ namespace Mocha.Transport.Postgres;
 public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport)
     : ReceiveEndpoint<PostgresReceiveEndpointConfiguration>(transport)
 {
+    private MessageDeliveryObservers? _observers;
     private int _maxBatchSize;
     private int _maxConcurrency;
     private readonly Guid _consumerId = Guid.NewGuid();
@@ -51,6 +54,7 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
         IMessagingConfigurationContext context,
         PostgresReceiveEndpointConfiguration configuration)
     {
+        _observers = context.Services.GetService<MessageDeliveryObservers>();
         if (configuration.QueueName is null)
         {
             throw new InvalidOperationException("Queue name is required");
@@ -199,16 +203,18 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
         ILogger logger,
         CancellationToken cancellationToken)
     {
+        var settlement = _observers is null ? null : new StrongBox<MessageEnvelope?>();
         try
         {
             await ExecuteAsync(
                     static (context, state) =>
                     {
                         var feature = context.Features.GetOrSet<PostgresReceiveFeature>();
-                        feature.MessageItem = state;
-                        feature.TransportMessageId = state.TransportMessageId;
+                        feature.MessageItem = state.message;
+                        feature.TransportMessageId = state.message.TransportMessageId;
+                        feature.Settlement = state.settlement;
                     },
-                    message,
+                    (message, settlement),
                     cancellationToken)
                 .ConfigureAwait(false);
         }
@@ -220,7 +226,7 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
         }
         catch (Exception ex)
         {
-            await ReleaseFailedMessageAsync(message, ex, logger).ConfigureAwait(false);
+            await ReleaseFailedMessageAsync(message, ex, logger, settlement?.Value).ConfigureAwait(false);
             return;
         }
 
@@ -230,14 +236,20 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
             await transport.MessageStore
                 .DeleteMessageAsync(message.TransportMessageId, CancellationToken.None)
                 .ConfigureAwait(false);
+            _observers?.Report(new(MessageDeliveryKind.Acknowledged, Envelope: settlement?.Value));
         }
         catch (Exception ex)
         {
-            await ReleaseFailedMessageAsync(message, ex, logger).ConfigureAwait(false);
+            _observers?.Report(new(MessageDeliveryKind.SettlementFailed, Envelope: settlement?.Value, Exception: ex));
+            await ReleaseFailedMessageAsync(message, ex, logger, settlement?.Value).ConfigureAwait(false);
         }
     }
 
-    private async Task ReleaseFailedMessageAsync(PostgresMessageItem message, Exception exception, ILogger logger)
+    private async Task ReleaseFailedMessageAsync(
+        PostgresMessageItem message,
+        Exception exception,
+        ILogger logger,
+        MessageEnvelope? envelope)
     {
         logger.MessageProcessingFailed(exception, message.TransportMessageId);
 
@@ -247,9 +259,11 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
             await transport.MessageStore
                 .ReleaseMessageAsync(message.TransportMessageId, errorInfo, CancellationToken.None)
                 .ConfigureAwait(false);
+            _observers?.Report(new(MessageDeliveryKind.Released, Envelope: envelope));
         }
         catch (Exception releaseEx)
         {
+            _observers?.Report(new(MessageDeliveryKind.SettlementFailed, Envelope: envelope, Exception: releaseEx));
             logger.MessageReleaseFailed(releaseEx, message.TransportMessageId);
         }
     }

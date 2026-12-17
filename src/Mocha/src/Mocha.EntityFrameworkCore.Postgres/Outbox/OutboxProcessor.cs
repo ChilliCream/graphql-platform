@@ -75,7 +75,7 @@ public sealed class PostgresOutboxProcessor
     {
         using var stoppingCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var signals = Channel.CreateBounded<Signal>(s_signalChannelOptions);
-        var poll = new PollSchedule(signals.Writer, _options.PollingInterval);
+        var poll = new PollSchedule(signals.Writer, _options.PollingInterval, _options.PollingTimeProvider);
         await using var pollDisposal = poll.ConfigureAwait(false);
 
         var tasks = new Task[_options.MaxConcurrency + 1];
@@ -444,6 +444,7 @@ public sealed class PostgresOutboxProcessor
 
         if (envelope.DeliverBy is { } deadline && deadline <= _timeProvider.GetUtcNow())
         {
+            _runtime.GetDeliveryObservers()?.Report(new(MessageDeliveryKind.Expired, Envelope: envelope));
             _logger.OutboxMessageExpired(id);
 
             return true;
@@ -503,13 +504,16 @@ public sealed class PostgresOutboxProcessor
     /// </summary>
     private sealed class PollSchedule : IAsyncDisposable
     {
-        private readonly Timer _timer;
+        private readonly ITimer _timer;
         private readonly TimeSpan _pollingInterval;
 
-        public PollSchedule(ChannelWriter<Signal> signals, TimeSpan pollingInterval)
+        public PollSchedule(
+            ChannelWriter<Signal> signals,
+            TimeSpan pollingInterval,
+            TimeProvider timeProvider)
         {
             _pollingInterval = pollingInterval;
-            _timer = new Timer(
+            _timer = timeProvider.CreateTimer(
                 static state => ((ChannelWriter<Signal>)state!).TryWrite(default),
                 signals,
                 pollingInterval,
@@ -616,10 +620,11 @@ public sealed class PostgresOutboxProcessor
                     && scheduledTime > _timeProvider.GetUtcNow())
                 {
                     context.ScheduledTime = scheduledTime;
-                    await context
+                    var token = await context
                         .GetScheduledMessageStore()
                         .PersistAsync(context, cancellationToken)
                         .ConfigureAwait(false);
+                    context.ReportDelivery(MessageDeliveryKind.Scheduled, token: token);
                 }
                 else
                 {

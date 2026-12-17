@@ -6,7 +6,7 @@ namespace Mocha.Testing;
 /// Records calls to <see cref="IMessageBus"/> without starting a transport or invoking consumers.
 /// Requests require an explicit response or acknowledgement.
 /// </summary>
-public sealed class TestMessageBus : IMessageBus
+public sealed class TestMessageBus : IMessageBus, IRecordedMessages
 {
     private readonly List<RecordedMessage> _messages = [];
     private readonly ConcurrentDictionary<(Type, Type), Delegate> _responders = new();
@@ -145,9 +145,14 @@ public sealed class TestMessageBus : IMessageBus
             throw ThrowHelper.MissingResponse(message.GetType(), typeof(TResponse));
         }
 
-        return ((Func<object, CancellationToken, ValueTask<TResponse>>)responder)(
-            message,
-            cancellationToken);
+        var respond = (Func<object, CancellationToken, ValueTask<TResponse>>)responder;
+        return RequireResponseAsync(respond(message, cancellationToken));
+    }
+
+    private static async ValueTask<T> RequireResponseAsync<T>(ValueTask<T> response)
+    {
+        var result = await response.ConfigureAwait(false);
+        return result is null ? throw ThrowHelper.NullResponse(typeof(T)) : result;
     }
 
     /// <inheritdoc />

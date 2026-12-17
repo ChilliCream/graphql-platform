@@ -21,6 +21,11 @@ internal sealed class PostgresParsingMiddleware
 
         var envelope = PostgresMessageEnvelopeParser.Instance.Parse(messageItem);
 
+        if (feature.Settlement is { } settlement)
+        {
+            settlement.Value = envelope;
+        }
+
         context.SetEnvelope(envelope);
 
         await next(context).ConfigureAwait(false);

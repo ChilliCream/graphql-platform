@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Runtime.ExceptionServices;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Primitives;
 using Mocha.Middlewares;
 
@@ -43,6 +44,8 @@ public sealed class MessagingRuntime(
 
     /// <inheritdoc />
     public IServiceProvider Services => services;
+
+    internal MessageDeliveryObservers? DeliveryObservers { get; } = services.GetService<MessageDeliveryObservers>();
 
     /// <inheritdoc />
     public IBusNamingConventions Naming => naming;

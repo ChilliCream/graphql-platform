@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
 using Mocha.Middlewares;
 
 namespace Mocha;
@@ -52,6 +53,7 @@ public abstract class DispatchEndpoint : IDispatchEndpoint
     private TaskCompletionSource<bool>? _completed;
     private DispatchDelegate _pipeline;
     private TimeProvider _timeProvider = null!;
+    private MessageDeliveryObservers? _observers;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DispatchEndpoint"/> class bound to
@@ -196,6 +198,7 @@ public abstract class DispatchEndpoint : IDispatchEndpoint
     {
         OnComplete(context, Configuration);
         _timeProvider = context.Services.GetTimeProvider();
+        _observers = context.Services.GetService<MessageDeliveryObservers>();
 
         var pipeline = MiddlewareCompiler.CompileDispatch(
             new DispatchMiddlewareFactoryContext
@@ -270,7 +273,28 @@ public abstract class DispatchEndpoint : IDispatchEndpoint
         context.SentAt = sentAt;
         context.Envelope?.SetSentAt(sentAt);
 
-        return DispatchAsync(context);
+        // A decorating endpoint can forward the same dispatch to an inner endpoint.
+        return _observers is null || !ReferenceEquals(context.Endpoint, this)
+            ? DispatchAsync(context)
+            : DispatchObservedAsync(context, _observers);
+    }
+
+    private async ValueTask DispatchObservedAsync(
+        IDispatchContext context,
+        MessageDeliveryObservers observers)
+    {
+        observers.Report(new(MessageDeliveryKind.TransportSending, context, context.Envelope));
+        try
+        {
+            await DispatchAsync(context).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            observers.Report(new(MessageDeliveryKind.TransportFailed, context, context.Envelope, ex));
+            throw;
+        }
+
+        observers.Report(new(MessageDeliveryKind.TransportSent, context, context.Envelope));
     }
 
     // TODO complete lifecyle

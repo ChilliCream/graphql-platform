@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Mocha.Middlewares;
 
 namespace Mocha;
@@ -163,9 +164,16 @@ public abstract class Consumer
             Consumer = this
         };
 
+        ConsumerDelegate terminal = ConsumeAsync;
+        if (context.Services.GetService<MessageDeliveryObservers>() is { } observers)
+        {
+            var consume = terminal;
+            terminal = ctx => observers.InvokeAsync(ctx, consume);
+        }
+
         Pipeline = MiddlewareCompiler.CompileHandler(
             middlewareFactoryContext,
-            ConsumeAsync,
+            terminal,
             [context.GetConsumerMiddlewares(), Configuration!.ConsumerMiddlewares],
             [context.GetConsumerPipelineModifiers(), Configuration.ConsumerPipelineModifiers]);
     }

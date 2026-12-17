@@ -16,6 +16,8 @@ internal readonly struct RedeliveryDecision
     /// </summary>
     public RedeliveryAction Action { get; }
 
+    public bool IsExhausted { get; private init; }
+
     /// <summary>
     /// Gets the delay before redelivery. Only meaningful when <see cref="Action"/> is
     /// <see cref="RedeliveryAction.Redeliver"/>.
@@ -26,6 +28,9 @@ internal readonly struct RedeliveryDecision
     /// A decision to re-throw the exception.
     /// </summary>
     public static readonly RedeliveryDecision Rethrow = new(RedeliveryAction.Rethrow);
+
+    public static readonly RedeliveryDecision Exhausted =
+        new(RedeliveryAction.Rethrow) { IsExhausted = true };
 
     /// <summary>
     /// A decision to discard the message.
