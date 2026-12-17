@@ -196,11 +196,14 @@ public class LongitudeTypeTests : ScalarTypeTestBase
     [CulturedTheory(["en-US", "de-DE"])]
     [InlineData(179d, "179° 0' 0\" E")]
     [InlineData(-179d, "179° 0' 0\" W")]
+    [InlineData(-0.0, "0° 0' 0\" E")]
     [InlineData(174.3, "174° 18' 0\" E")]
     [InlineData(-82.2, "82° 12' 0\" W")]
     [InlineData(-165.77, "165° 46' 12\" W")]
     [InlineData(-9.48, "9° 28' 48\" W")]
     [InlineData(0.189, "0° 11' 20.4\" E")]
+    [InlineData(-0.005, "0° 0' 18\" W")]
+    [InlineData(-0.169, "0° 10' 8.4\" W")]
     [InlineData(134.296, "134° 17' 45.6\" E")]
     [InlineData(153.7891, "153° 47' 20.76\" E")]
     [InlineData(111.2939, "111° 17' 38.04\" E")]
@@ -223,6 +226,27 @@ public class LongitudeTypeTests : ScalarTypeTestBase
 
         // assert
         Assert.Equal(expected, result, BySyntax);
+    }
+
+    [CulturedTheory(["en-US", "de-DE"])]
+    [InlineData(-74.00597)]
+    [InlineData(-0.169)]
+    [InlineData(-0.005)]
+    [InlineData(-0.0)]
+    [InlineData(0.189)]
+    [InlineData(139.3191)]
+    protected void CoerceInputLiteral_Should_ReturnOriginalValue_When_LiteralIsFromValueToLiteral(
+        double runtimeValue)
+    {
+        // arrange
+        var scalar = CreateType<LongitudeType>();
+        var literal = scalar.ValueToLiteral(runtimeValue);
+
+        // act
+        var result = (double)scalar.CoerceInputLiteral(literal)!;
+
+        // assert
+        Assert.Equal(runtimeValue, result, tolerance: 1e-9);
     }
 
     [Fact]

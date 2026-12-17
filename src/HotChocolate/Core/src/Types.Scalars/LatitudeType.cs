@@ -135,27 +135,22 @@ public partial class LatitudeType : ScalarType<double, StringValueNode>
         {
             if (IsValid(runtimeValue))
             {
-                var degree = runtimeValue >= 0
-                    ? Floor(runtimeValue)
-                    : Ceiling(runtimeValue);
-                var degreeDecimals = runtimeValue - degree;
+                var absoluteValue = Abs(runtimeValue);
+                var degree = Floor(absoluteValue);
 
-                var minutesWhole = degreeDecimals * 60;
-                var minutes = minutesWhole >= 0
-                    ? Floor(minutesWhole)
-                    : Ceiling(minutesWhole);
-                var minutesDecimal = minutesWhole - minutes;
+                var minutesWhole = (absoluteValue - degree) * 60;
+                var minutes = Floor(minutesWhole);
 
-                var seconds =
-                    Round(minutesDecimal * 60, MaxPrecision, MidpointRounding.AwayFromZero);
+                var seconds = Round(
+                    (minutesWhole - minutes) * 60,
+                    MaxPrecision,
+                    MidpointRounding.AwayFromZero);
 
-                resultValue = degree >= 0
-                    ? string.Create(
-                        CultureInfo.InvariantCulture,
-                        $"{degree}° {minutes}' {seconds}\" N")
-                    : string.Create(
-                        CultureInfo.InvariantCulture,
-                        $"{Abs(degree)}° {Abs(minutes)}' {Abs(seconds)}\" S");
+                var hemisphere = runtimeValue < 0 ? 'S' : 'N';
+
+                resultValue = string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"{degree}° {minutes}' {seconds}\" {hemisphere}");
 
                 return true;
             }

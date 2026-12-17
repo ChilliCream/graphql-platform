@@ -195,11 +195,14 @@ public class LatitudeTypeTests : ScalarTypeTestBase
     [CulturedTheory(["en-US", "de-DE"])]
     [InlineData(-38.6, "38° 36' 0\" S")]
     [InlineData(-66.9, "66° 54' 0\" S")]
+    [InlineData(-0.0, "0° 0' 0\" N")]
     [InlineData(52.33, "52° 19' 48\" N")]
     [InlineData(51.508, "51° 30' 28.8\" N")]
     [InlineData(64.755, "64° 45' 18\" N")]
+    [InlineData(-0.005, "0° 0' 18\" S")]
     [InlineData(36.2826, "36° 16' 57.36\" N")]
     [InlineData(-6.1806, "6° 10' 50.16\" S")]
+    [InlineData(-0.1807, "0° 10' 50.52\" S")]
     [InlineData(41.89193, "41° 53' 30.948\" N")]
     [InlineData(40.71427, "40° 42' 51.372\" N")]
     [InlineData(42.833013, "42° 49' 58.8468\" N")]
@@ -219,6 +222,27 @@ public class LatitudeTypeTests : ScalarTypeTestBase
 
         // assert
         Assert.Equal(expected, result, SyntaxComparer.BySyntax);
+    }
+
+    [CulturedTheory(["en-US", "de-DE"])]
+    [InlineData(-23.1066658)]
+    [InlineData(-0.1807)]
+    [InlineData(-0.005)]
+    [InlineData(-0.0)]
+    [InlineData(0.189)]
+    [InlineData(51.508)]
+    protected void CoerceInputLiteral_Should_ReturnOriginalValue_When_LiteralIsFromValueToLiteral(
+        double runtimeValue)
+    {
+        // arrange
+        var scalar = CreateType<LatitudeType>();
+        var literal = scalar.ValueToLiteral(runtimeValue);
+
+        // act
+        var result = (double)scalar.CoerceInputLiteral(literal)!;
+
+        // assert
+        Assert.Equal(runtimeValue, result, tolerance: 1e-9);
     }
 
     [Fact]
