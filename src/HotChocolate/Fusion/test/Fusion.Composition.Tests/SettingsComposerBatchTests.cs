@@ -448,6 +448,247 @@ public sealed class SettingsComposerBatchTests
         Assert.True(log.IsEmpty);
     }
 
+    [Fact]
+    public void TryRead_Should_ReturnVersionAndName_When_BatchVersionIsSet()
+    {
+        // arrange
+        using var settings = JsonDocument.Parse(
+            """
+            {
+              "version": "1.0.0",
+              "parser": { "enableSchemaValidation": false },
+              "preprocessor": { "inferShareable": true },
+              "satisfiability": {
+                "ignoredNonAccessibleFields": { "Query.items": ["Query.items.id"] }
+              },
+              "crm": {
+                "transports": { "http": { "url": "https://crm.example.com/api" } }
+              }
+            }
+            """);
+        var log = new CompositionLog();
+
+        // act
+        var success = SourceSchemaSettingsReader.TryRead("crm", settings, log, out var result);
+
+        // assert
+        Assert.True(success);
+        Assert.Equal("crm", result.Settings.Name);
+        Assert.Equal(new Version(1, 0, 0), result.Options.Version);
+    }
+
+    [Fact]
+    public void TryRead_Should_ReturnParserAndPreprocessorOptions_When_ConfiguredInBatch()
+    {
+        // arrange
+        using var settings = JsonDocument.Parse(
+            """
+            {
+              "version": "1.0.0",
+              "parser": { "enableSchemaValidation": false },
+              "preprocessor": { "inferShareable": true },
+              "satisfiability": {
+                "ignoredNonAccessibleFields": { "Query.items": ["Query.items.id"] }
+              },
+              "crm": {
+                "transports": { "http": { "url": "https://crm.example.com/api" } }
+              }
+            }
+            """);
+        var log = new CompositionLog();
+
+        // act
+        var success = SourceSchemaSettingsReader.TryRead("crm", settings, log, out var result);
+
+        // assert
+        Assert.True(success);
+        Assert.False(result.Options.Parser.EnableSchemaValidation);
+        Assert.True(result.Options.Preprocessor.InferShareable);
+    }
+
+    [Fact]
+    public void TryRead_Should_ReturnSatisfiabilityOptions_When_ConfiguredInBatch()
+    {
+        // arrange
+        using var settings = JsonDocument.Parse(
+            """
+            {
+              "version": "1.0.0",
+              "parser": { "enableSchemaValidation": false },
+              "preprocessor": { "inferShareable": true },
+              "satisfiability": {
+                "ignoredNonAccessibleFields": { "Query.items": ["Query.items.id"] }
+              },
+              "crm": {
+                "transports": { "http": { "url": "https://crm.example.com/api" } }
+              }
+            }
+            """);
+        var log = new CompositionLog();
+
+        // act
+        var success = SourceSchemaSettingsReader.TryRead("crm", settings, log, out var result);
+
+        // assert
+        Assert.True(success);
+        Assert.Equal(
+            ["Query.items.id"],
+            Assert.Contains("Query.items", result.Settings.Satisfiability!.IgnoredNonAccessibleFields!));
+    }
+
+    [Fact]
+    public void Compose_Should_OmitSchemaOptions_When_BatchOptionsAreConfigured()
+    {
+        // arrange
+        var settings = Parse(
+            """
+            {
+              "version": "1.0.0",
+              "parser": { "enableSchemaValidation": false },
+              "preprocessor": { "inferShareable": true },
+              "satisfiability": {
+                "ignoredNonAccessibleFields": { "Query.items": ["Query.items.id"] }
+              },
+              "crm": {
+                "transports": { "http": { "url": "https://crm.example.com/api" } }
+              }
+            }
+            """);
+
+        // act
+        var result = Compose([settings], new CompositionLog());
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "sourceSchemas": {
+                "crm": {
+                  "transports": {
+                    "http": {
+                      "url": "https://crm.example.com/api"
+                    }
+                  }
+                }
+              }
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData("version", "\"1.0.0\"")]
+    [InlineData("parser", "{}")]
+    [InlineData("preprocessor", "{}")]
+    [InlineData("satisfiability", "{}")]
+    public void Compose_Should_Throw_When_BatchEntryDefinesSchemaLevelOption(
+        string name,
+        string value)
+    {
+        // arrange
+        var settings = Parse($$"""{ "crm": { "{{name}}": {{value}} } }""");
+
+        // act
+        void Act() => Compose([settings], new CompositionLog());
+
+        // assert
+        var exception = Assert.Throws<InvalidOperationException>(Act);
+        Assert.Equal(
+            $"'{name}' is a schema-level option and cannot be set in the settings entry 'crm'.",
+            exception.Message);
+    }
+
+    [Theory]
+    [InlineData("parser", "transports")]
+    [InlineData("parser", "config")]
+    [InlineData("parser", "extensions")]
+    [InlineData("preprocessor", "transports")]
+    [InlineData("preprocessor", "config")]
+    [InlineData("preprocessor", "extensions")]
+    [InlineData("satisfiability", "transports")]
+    [InlineData("satisfiability", "config")]
+    [InlineData("satisfiability", "extensions")]
+    public void Compose_Should_Throw_When_BatchSchemaOptionContainsEntryFields(string name, string field)
+    {
+        // arrange
+        var settings = Parse($$"""{ "crm": {}, "{{name}}": { "{{field}}": {} } }""");
+
+        // act
+        void Act() => Compose([settings], new CompositionLog());
+
+        // assert
+        var exception = Assert.Throws<InvalidOperationException>(Act);
+        Assert.Equal($"'{name}' cannot be used as an entry name in a batch settings file.", exception.Message);
+    }
+
+    [Theory]
+    [InlineData("version", "{\"name\":\"x\"}")]
+    [InlineData("version", "{}")]
+    [InlineData("parser", "{\"name\":\"x\"}")]
+    [InlineData("preprocessor", "{\"name\":\"x\"}")]
+    [InlineData("satisfiability", "{\"name\":\"x\"}")]
+    public void Compose_Should_Throw_When_BatchSchemaOptionContainsUnknownFields(string name, string value)
+    {
+        // arrange
+        var settings = Parse($$"""{ "crm": {}, "{{name}}": {{value}} }""");
+
+        // act
+        void Act() => Compose([settings], new CompositionLog());
+
+        // assert
+        var exception = Assert.Throws<InvalidOperationException>(Act);
+        Assert.Equal($"'{name}' cannot be used as an entry name in a batch settings file.", exception.Message);
+    }
+
+    [Theory]
+    [InlineData("parser")]
+    [InlineData("preprocessor")]
+    [InlineData("satisfiability")]
+    public void TryRead_Should_UseDefaults_When_BatchOptionIsEmpty(string name)
+    {
+        // arrange
+        using var settings = JsonDocument.Parse($$"""{ "crm": {}, "{{name}}": {} }""");
+        using var defaults = JsonDocument.Parse("""{ "crm": {} }""");
+        var log = new CompositionLog();
+
+        // act
+        var success = SourceSchemaSettingsReader.TryRead("crm", settings, log, out var result);
+        SourceSchemaSettingsReader.TryRead("crm", defaults, log, out var defaultResult);
+        var satisfiability = new Options.SatisfiabilityOptions();
+        var defaultSatisfiability = new Options.SatisfiabilityOptions();
+        result.Settings.Satisfiability?.MergeInto(satisfiability);
+        defaultResult.Settings.Satisfiability?.MergeInto(defaultSatisfiability);
+        var composed = Compose([settings.RootElement], log);
+
+        // assert
+        Assert.True(success);
+        Assert.Equal("crm", result.Settings.Name);
+        Assert.Equivalent(defaultResult.Options, result.Options, strict: true);
+        Assert.Equivalent(defaultSatisfiability, satisfiability, strict: true);
+        composed.MatchInlineSnapshot(
+            """
+            {
+              "sourceSchemas": {
+                "crm": {}
+              }
+            }
+            """);
+        Assert.True(log.IsEmpty);
+    }
+
+    [Fact]
+    public void Compose_Should_ReportMissingName_When_DocumentHasOnlyReservedProperties()
+    {
+        // arrange
+        var settings = Parse("""{ "version": "1.0.0", "parser": {} }""");
+
+        // act
+        void Act() => Compose([settings], new CompositionLog());
+
+        // assert
+        var exception = Assert.Throws<InvalidOperationException>(Act);
+        Assert.Equal("Source schema missing required 'name' property", exception.Message);
+    }
+
     private static string Compose(
         JsonElement[] sourceSchemaSettings,
         CompositionLog compositionLog,
