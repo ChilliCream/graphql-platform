@@ -8,7 +8,7 @@ public sealed class RootListCompositionTests
     [InlineData("ID", "[id]")]
     [InlineData("[ID]", "[id]")]
     [InlineData("ID", "[{ id }]")]
-    public void Compose_Should_ReportInvalidSyntax_When_RequireUsesRootList(string argumentType, string mapping)
+    public void Compose_Should_ReportPlaceDiagnostic_When_RequireUsesRootList(string argumentType, string mapping)
     {
         // arrange
         var schema = $$"""
@@ -25,15 +25,20 @@ public sealed class RootListCompositionTests
         // assert
         Assert.True(result.IsFailure);
         var entry = Assert.Single(log);
-        Assert.Equal("REQUIRE_INVALID_SYNTAX", entry.Code);
+        Assert.Equal("MAPPING_CONSTRUCT_NOT_ALLOWED", entry.Code);
         Assert.Equal(
-            "The @require directive on argument 'User.value(arg:)' in schema 'A' contains invalid syntax in the 'field' argument.",
+            "'root list' is not allowed in @require (A, User.value(arg:), 1:1): "
+            + "root lists are only allowed in connector request and response mappings.",
             entry.Message);
-        Assert.Empty(entry.Extensions);
+        Assert.Equal(
+            [("column", (object?)1), ("line", (object?)1)],
+            entry.Extensions
+                .OrderBy(extension => extension.Key, StringComparer.Ordinal)
+                .Select(extension => (extension.Key, extension.Value)));
     }
 
     [Fact]
-    public void Compose_Should_ReportInvalidSyntax_When_IsUsesRootList()
+    public void Compose_Should_ReportPlaceDiagnostic_When_IsUsesRootList()
     {
         // arrange
         const string schema = """
@@ -47,11 +52,16 @@ public sealed class RootListCompositionTests
         // assert
         Assert.True(result.IsFailure);
         var entry = Assert.Single(log);
-        Assert.Equal("IS_INVALID_SYNTAX", entry.Code);
+        Assert.Equal("MAPPING_CONSTRUCT_NOT_ALLOWED", entry.Code);
         Assert.Equal(
-            "The @is directive on argument 'Query.userById(id:)' in schema 'A' contains invalid syntax in the 'field' argument.",
+            "'root list' is not allowed in @is (A, Query.userById(id:), 1:1): "
+            + "root lists are only allowed in connector request and response mappings.",
             entry.Message);
-        Assert.Empty(entry.Extensions);
+        Assert.Equal(
+            [("column", (object?)1), ("line", (object?)1)],
+            entry.Extensions
+                .OrderBy(extension => extension.Key, StringComparer.Ordinal)
+                .Select(extension => (extension.Key, extension.Value)));
     }
 
     [Theory]
