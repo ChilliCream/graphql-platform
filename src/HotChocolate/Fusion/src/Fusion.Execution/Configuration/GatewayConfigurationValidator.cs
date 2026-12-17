@@ -4,6 +4,7 @@ using HotChocolate.Fusion.Types;
 using HotChocolate.Fusion.Types.Metadata;
 using HotChocolate.Language;
 using StringValueNode = HotChocolate.Language.StringValueNode;
+using ThrowHelper = HotChocolate.Fusion.Execution.ThrowHelper;
 
 namespace HotChocolate.Fusion.Configuration;
 
