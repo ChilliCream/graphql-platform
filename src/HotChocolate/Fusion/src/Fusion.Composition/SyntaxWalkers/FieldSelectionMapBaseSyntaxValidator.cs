@@ -5,20 +5,25 @@ namespace HotChocolate.Fusion.SyntaxWalkers;
 /// <summary>
 /// Checks whether a field selection map uses only base syntax.
 /// </summary>
-internal sealed class FieldSelectionMapBaseSyntaxValidator() : FieldSelectionMapSyntaxVisitor<object?>(Continue)
+internal sealed class FieldSelectionMapBaseSyntaxValidator() : FieldSelectionMapSyntaxVisitor<bool>(Continue)
 {
     public static readonly FieldSelectionMapBaseSyntaxValidator Instance = new();
 
     public bool IsBaseSyntax(IValueSelectionNode selection)
-        => Visit(selection, null).Kind != SyntaxVisitorActionKind.Break;
+        => Visit(selection, false).Kind != SyntaxVisitorActionKind.Break;
 
-    protected override ISyntaxVisitorAction Enter(IFieldSelectionMapSyntaxNode node, object? context)
+    protected override bool OnBeforeEnter(
+        IFieldSelectionMapSyntaxNode node,
+        IFieldSelectionMapSyntaxNode? parent,
+        bool context)
+        => parent is PathListValueSelectionNode or ListValueSelectionNode;
+
+    protected override ISyntaxVisitorAction Enter(IFieldSelectionMapSyntaxNode node, bool context)
         => node.Kind is FieldSelectionMapSyntaxKind.Name
             or FieldSelectionMapSyntaxKind.Path
             or FieldSelectionMapSyntaxKind.PathSegment
             or FieldSelectionMapSyntaxKind.ObjectFieldSelection
             or FieldSelectionMapSyntaxKind.ObjectValueSelection
-            or FieldSelectionMapSyntaxKind.ListValueSelection
             or FieldSelectionMapSyntaxKind.PathObjectValueSelection
             or FieldSelectionMapSyntaxKind.PathListValueSelection
             or FieldSelectionMapSyntaxKind.ChoiceValueSelection
@@ -32,6 +37,7 @@ internal sealed class FieldSelectionMapBaseSyntaxValidator() : FieldSelectionMap
             or FieldSelectionMapSyntaxKind.EnumValue
             or FieldSelectionMapSyntaxKind.ListValue
             or FieldSelectionMapSyntaxKind.ObjectValue
+            || node.Kind == FieldSelectionMapSyntaxKind.ListValueSelection && context
             ? Continue
             : Break;
 }
