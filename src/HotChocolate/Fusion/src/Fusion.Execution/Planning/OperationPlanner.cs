@@ -73,7 +73,7 @@ public sealed partial class OperationPlanner
         }
     }
 
-    public static Version Version { get; } = new(2, 19, 0);
+    public static Version Version { get; } = new(2, 20, 0);
 
     private static FrozenSet<string> CollectProtectedFieldNames(FusionSchemaDefinition schema)
     {
@@ -2481,11 +2481,24 @@ public sealed partial class OperationPlanner
 
         var incomingSelections = new SelectionSetNode(incoming);
         var entityTypes = _schema.GetPossibleTypes(step.Type, includeInaccessible: true);
+        var compareDeclaredInterface =
+            entityTypes.IsEmpty && step.Type is FusionInterfaceTypeDefinition;
+        if (compareDeclaredInterface)
+        {
+            entityTypes = default;
+        }
+
         foreach (var requirement in step.Requirements.Values)
         {
             if (requirement.ContextRoots.IsDefaultOrEmpty
                 && ProjectApolloRequirement(step, entitySelections, requirement.Path, requirement.Map) is { } existing
-                && HasApolloRequirementConflict(incomingSelections, existing, step.Type, step.Type, entityTypes))
+                && HasApolloRequirementConflict(
+                    incomingSelections,
+                    existing,
+                    step.Type,
+                    step.Type,
+                    entityTypes,
+                    compareDeclaredInterface))
             {
                 return false;
             }
@@ -2554,12 +2567,13 @@ public sealed partial class OperationPlanner
         SelectionSetNode right,
         ITypeDefinition? leftType,
         ITypeDefinition? rightType,
-        ImmutableArray<FusionObjectTypeDefinition> types)
+        ImmutableArray<FusionObjectTypeDefinition> types,
+        bool compareDeclaredInterface)
     {
         var leftFields = new List<ScopedRequirementField>();
         var rightFields = new List<ScopedRequirementField>();
-        CollectRequirementFields(left, leftFields, leftType, types);
-        CollectRequirementFields(right, rightFields, rightType, types);
+        CollectRequirementFields(left, leftFields, leftType, types, compareDeclaredInterface);
+        CollectRequirementFields(right, rightFields, rightType, types, compareDeclaredInterface);
 
         foreach (var leftField in leftFields)
         {
@@ -2584,7 +2598,8 @@ public sealed partial class OperationPlanner
                         rightChildren,
                         leftField.OutputType?.NamedType(),
                         rightField.OutputType?.NamedType(),
-                        default))
+                        default,
+                        compareDeclaredInterface: false))
                 {
                     return true;
                 }
@@ -3959,6 +3974,15 @@ public sealed partial class OperationPlanner
         List<ScopedRequirementField> fields,
         ITypeDefinition? parentType,
         ImmutableArray<FusionObjectTypeDefinition> types)
+        => CollectRequirementFields(selectionSet, fields, parentType, types,
+            compareDeclaredInterface: false);
+
+    private void CollectRequirementFields(
+        SelectionSetNode selectionSet,
+        List<ScopedRequirementField> fields,
+        ITypeDefinition? parentType,
+        ImmutableArray<FusionObjectTypeDefinition> types,
+        bool compareDeclaredInterface)
     {
         foreach (var selection in selectionSet.Selections)
         {
@@ -3969,8 +3993,16 @@ public sealed partial class OperationPlanner
             else if (selection is InlineFragmentNode fragment)
             {
                 var fragmentType = GetRequirementFragmentType(fragment, parentType);
+                var sameScope = compareDeclaredInterface
+                    && ReferenceEquals(parentType, fragmentType);
+                var fragmentTypes = sameScope
+                    ? types
+                    : NarrowRequirementTypes(
+                        compareDeclaredInterface ? [] : types,
+                        fragment,
+                        fragmentType);
                 CollectRequirementFields(
-                    fragment.SelectionSet, fields, fragmentType, NarrowRequirementTypes(types, fragment, fragmentType));
+                    fragment.SelectionSet, fields, fragmentType, fragmentTypes, sameScope);
             }
         }
     }

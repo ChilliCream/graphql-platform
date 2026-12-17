@@ -188,6 +188,70 @@ public sealed class ApolloRequirementGroupingTests : FusionTestBase
         }
     }
 
+    [Theory]
+    [InlineData("usd eur", false, "eur,usd")]
+    [InlineData("eur usd", false, "eur,usd")]
+    [InlineData("... on Node { usd eur }", false, "eur,usd")]
+    [InlineData("usd eur", true, "eur,usd")]
+    [InlineData("eur usd", true, "eur,usd")]
+    [InlineData("usd usdAgain", false, "usd usdAgain")]
+    [InlineData("usd usdAgain", true, "usd usdAgain")]
+    public void Plan_Should_GroupRequirementsByCompatibility_When_EntityInterfaceHasNoImplementors(
+        string consumers,
+        bool scopedRead,
+        string expectedGroups)
+    {
+        // arrange
+        var usdRead = scopedRead
+            ? """... on Node { price(currency: \"USD\") }"""
+            : """price(currency: \"USD\")""";
+        var schema = ComposeSchema(
+            """
+            # name: a
+            extend schema @link(url: "https://specs.apollo.dev/federation/v2.11", import: ["@key"])
+            type Query { subject: Node }
+            interface Node @key(fields: "id") { id: ID! price(currency: String!): Int! }
+            """,
+            $$"""
+            # name: b
+            extend schema @link(url: "https://specs.apollo.dev/federation/v2.11",
+              import: ["@key", "@interfaceObject", "@external", "@requires"])
+            type Node @key(fields: "id") @interfaceObject {
+              id: ID!
+              price(currency: String!): Int! @external
+              usd: Int! @requires(fields: "{{usdRead}}")
+              eur: Int! @requires(fields: "price(currency: \"EUR\")")
+              usdAgain: Int! @requires(fields: "price(currency: \"USD\")")
+            }
+            """);
+        var type = schema.Types.GetType("Node", allowInaccessibleFields: true);
+
+        // act
+        var plan = PlanOperation(schema, $"{{ subject {{ {consumers} }} }}");
+
+        // assert
+        Assert.Empty(schema.GetPossibleTypes(type, includeInaccessible: true));
+        foreach (var candidate in new[] { plan, RoundTrip(schema, plan) })
+        {
+            var lookups = candidate.AllNodes.SelectMany<ExecutionNode, ApolloEntityLookup>(
+                node => node switch
+                {
+                    ApolloOperationExecutionNode single => [single.Lookup],
+                    ApolloOperationBatchExecutionNode batch => batch.Lookups.ToArray(),
+                    _ => []
+                });
+            var groups = lookups.Select(lookup =>
+            {
+                var entities = GetFields(lookup.Operation).Single();
+                var fragment = (InlineFragmentNode)entities.SelectionSet!.Selections.Single();
+                var fields = fragment.SelectionSet.Selections.OfType<FieldNode>();
+                return string.Join(
+                    ' ', fields.Select(t => t.Name.Value).Order(StringComparer.Ordinal));
+            });
+            Assert.Equal(expectedGroups.Split(','), groups.Order(StringComparer.Ordinal));
+        }
+    }
+
     private static void MatchScopedRepresentations(string representations, string retail, string wholesale)
         => representations.MatchInlineSnapshot(
             $$"""
