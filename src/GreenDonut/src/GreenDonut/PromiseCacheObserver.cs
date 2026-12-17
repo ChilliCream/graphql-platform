@@ -148,7 +148,10 @@ internal sealed class PromiseCacheObserver<TKey, TValue, TObservedValue>
         if (keyValuePair.HasValue)
         {
             var cacheKey = new PromiseCacheKey(_cacheKeyType, keyValuePair.Value.Key);
-            cache.TryAdd(cacheKey, new Promise<TValue>(keyValuePair.Value.Value));
+            var promiseToCache = Promise<TValue>.Create(
+                keyValuePair.Value.Value,
+                cloned: typeof(TValue) == typeof(TObservedValue));
+            cache.TryAdd(cacheKey, promiseToCache);
         }
     }
 }

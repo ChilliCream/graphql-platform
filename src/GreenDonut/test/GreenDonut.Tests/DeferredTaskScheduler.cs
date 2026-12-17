@@ -50,6 +50,7 @@ internal sealed class DeferredTaskScheduler : TaskScheduler
             if (_tasks.TryDequeue(out var task))
             {
                 TryExecuteTask(task);
+                task.GetAwaiter().GetResult();
             }
         }
 

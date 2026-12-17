@@ -107,8 +107,8 @@ public interface IPromiseCache
     /// Subscribes to the cache and gets notified when a new task is added.
     /// </summary>
     /// <param name="next">
-    /// The action that is called when a new task is added. It is called only for tasks
-    /// that complete successfully with a non-null value.
+    /// The action receives a cache view and a successfully completed, non-null result.
+    /// Writes through that view cannot affect the cache after it is cleared.
     /// </param>
     /// <param name="skipCacheKeyType">
     /// The cache key type that should be skipped.
