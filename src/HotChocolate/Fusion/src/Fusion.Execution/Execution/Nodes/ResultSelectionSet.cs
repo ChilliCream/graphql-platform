@@ -92,7 +92,7 @@ internal sealed partial class ResultSelectionSet
             Abstract = abstractLookups;
             if (concreteCount > 4)
             {
-                _byType = new(concreteCount, ReferenceEqualityComparer.Instance);
+                _byType = [with(concreteCount, ReferenceEqualityComparer.Instance)];
                 _entries = [];
             }
             else

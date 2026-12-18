@@ -21,7 +21,7 @@ internal sealed class ResultSelectionLookup
 
         if (fields.Length >= SmallThreshold)
         {
-            _children = new Dictionary<string, ResultSelectionSet?>(fields.Length, StringComparer.Ordinal);
+            _children = [with(fields.Length, StringComparer.Ordinal)];
             foreach (var field in fields)
             {
                 _children[field.ResponseName] = field.Child;

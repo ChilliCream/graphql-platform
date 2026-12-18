@@ -96,7 +96,7 @@ internal sealed partial class ResultSelectionSet
 
             void Register(IComplexTypeDefinition type)
             {
-                matches ??= new(ReferenceEqualityComparer.Instance);
+                matches ??= [with(ReferenceEqualityComparer.Instance)];
                 if (!matches.ContainsKey(type))
                 {
                     matches.Add(type, []);

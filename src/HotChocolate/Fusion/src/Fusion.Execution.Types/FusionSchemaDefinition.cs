@@ -850,7 +850,7 @@ public sealed class FusionSchemaDefinition : ISchemaDefinition, IAsyncDisposable
                 var index = union.AbstractTypeIndex;
                 foreach (var member in union.Types.AsEnumerable(allowInaccessibleTypes: true))
                 {
-                    unions ??= new(ReferenceEqualityComparer.Instance);
+                    unions ??= [with(ReferenceEqualityComparer.Instance)];
                     if (!unions.TryGetValue(member, out var bits))
                     {
                         bits = new ulong[wordCount];
