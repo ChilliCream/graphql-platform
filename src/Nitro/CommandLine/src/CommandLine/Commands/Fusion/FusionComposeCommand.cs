@@ -20,6 +20,7 @@ internal sealed class FusionComposeCommand : Command
         Options.Add(Opt<OptionalSourceSchemaFileListOption>.Instance);
         Options.Add(Opt<OptionalSourceSchemaUrlListOption>.Instance);
         Options.Add(Opt<OptionalSourceSchemaSettingsFileListOption>.Instance);
+        Options.Add(Opt<OptionalRouterContextFileOption>.Instance);
         Options.Add(Opt<OptionalFusionArchiveFileOption>.Instance);
         Options.Add(Opt<FusionEnvironmentOption>.Instance);
         Options.Add(Opt<CacheControlMergeBehaviorOption>.Instance);
@@ -85,6 +86,7 @@ internal sealed class FusionComposeCommand : Command
             .Tokens
             .Select(token => token.Value)
             .ToList() ?? [];
+        var routerContextFile = parseResult.GetValue(Opt<OptionalRouterContextFileOption>.Instance);
         var archiveFile = parseResult.GetValue(Opt<OptionalFusionArchiveFileOption>.Instance);
         var environment = parseResult.GetValue(Opt<FusionEnvironmentOption>.Instance);
         var cacheControlMergeBehaviorOption = Opt<CacheControlMergeBehaviorOption>.Instance;
@@ -188,13 +190,28 @@ internal sealed class FusionComposeCommand : Command
             archiveFile = Path.Combine(workingDirectory, archiveFile);
         }
 
+        string? routerContextSourceText = null;
+
+        if (routerContextFile is not null)
+        {
+            routerContextFile = Path.GetFullPath(Path.Combine(workingDirectory, routerContextFile));
+
+            if (!fileSystem.FileExists(routerContextFile))
+            {
+                throw new ExitException($"Router context file '{routerContextFile}' does not exist.");
+            }
+
+            routerContextSourceText = await fileSystem.ReadAllTextAsync(routerContextFile, cancellationToken);
+        }
+
         if (sourceSchemaFiles.Count == 0
             && remoteSourceSchemaInputs.Count == 0
             && removeSourceSchemas.Count == 0)
         {
             sourceSchemaFiles.AddRange(
                 fileSystem.GetFiles(workingDirectory, "*.graphql*", SearchOption.AllDirectories)
-                    .Where(f => FusionCompositionHelpers.IsSchemaFile(Path.GetFileName(f))));
+                    .Where(f => FusionCompositionHelpers.IsSchemaFile(Path.GetFileName(f))
+                        && !IsRouterContextFile(f, routerContextFile)));
         }
         else
         {
@@ -225,6 +242,8 @@ internal sealed class FusionComposeCommand : Command
                 archiveFile,
                 environment,
                 compositionSettings,
+                routerContextFile,
+                routerContextSourceText,
                 httpClient,
                 cancellationToken);
         }
@@ -239,6 +258,8 @@ internal sealed class FusionComposeCommand : Command
             archiveFile,
             environment,
             compositionSettings,
+            routerContextFile,
+            routerContextSourceText,
             httpClient,
             watchedSourceSchemaNames: null,
             removeSourceSchemas,
@@ -255,6 +276,8 @@ internal sealed class FusionComposeCommand : Command
         string archiveFile,
         string? environment,
         CompositionSettings compositionSettings,
+        string? routerContextFile,
+        string? routerContextSourceText,
         HttpClient? httpClient,
         CancellationToken cancellationToken)
     {
@@ -272,6 +295,8 @@ internal sealed class FusionComposeCommand : Command
             archiveFile,
             environment,
             compositionSettings,
+            routerContextFile,
+            routerContextSourceText,
             httpClient,
             watchedSourceSchemaNames,
             [],
@@ -303,6 +328,8 @@ internal sealed class FusionComposeCommand : Command
             archiveFile,
             environment,
             compositionSettings,
+            routerContextFile,
+            routerContextSourceText,
             httpClient,
             watchedSourceSchemaNames,
             cancellationToken);
@@ -470,6 +497,8 @@ internal sealed class FusionComposeCommand : Command
         string archiveFile,
         string? environment,
         CompositionSettings compositionSettings,
+        string? routerContextFile,
+        string? routerContextSourceText,
         HttpClient? httpClient,
         HashSet<string> watchedSourceSchemaNames,
         CancellationToken cancellationToken)
@@ -507,6 +536,8 @@ internal sealed class FusionComposeCommand : Command
                     archiveFile,
                     environment,
                     compositionSettings,
+                    routerContextFile,
+                    routerContextSourceText,
                     httpClient,
                     watchedSourceSchemaNames,
                     [],
@@ -533,6 +564,8 @@ internal sealed class FusionComposeCommand : Command
         string archiveFile,
         string? environment,
         CompositionSettings compositionSettings,
+        string? routerContextFile,
+        string? routerContextSourceText,
         HttpClient? httpClient,
         HashSet<string>? watchedSourceSchemaNames,
         IReadOnlyList<string> removeSourceSchemas,
@@ -543,10 +576,14 @@ internal sealed class FusionComposeCommand : Command
 
         try
         {
+            IReadOnlyList<string> compositionFiles = routerContextFile is null
+                ? sourceSchemaFiles
+                : sourceSchemaFiles.Select(ResolveSourceSchemaFile).ToArray();
+
             var sourceSchemas = await FusionCompositionHelpers.ReadSourceSchemasAsync(
                 fileSystem,
                 workingDirectory,
-                sourceSchemaFiles,
+                compositionFiles,
                 cancellationToken);
             ownedSettings.AddRange(sourceSchemas.Values.Select(value => value.Settings));
 
@@ -636,7 +673,8 @@ internal sealed class FusionComposeCommand : Command
                 preferDevUrls: false,
                 compositionSettings,
                 legacyArchive: null,
-                cancellationToken);
+                cancellationToken,
+                routerContextSourceText);
 
             WriteCompositionLog(
                 compositionLog,
@@ -678,7 +716,34 @@ internal sealed class FusionComposeCommand : Command
                 settings.Dispose();
             }
         }
+
+        string ResolveSourceSchemaFile(string input)
+        {
+            var path = Path.Combine(workingDirectory, input);
+            if (!fileSystem.DirectoryExists(path))
+            {
+                return input;
+            }
+
+            var schemaFile = fileSystem.GetFiles(path, "*.graphql*", SearchOption.AllDirectories)
+                .FirstOrDefault(f => FusionCompositionHelpers.IsSchemaFile(Path.GetFileName(f))
+                    && !FusionCompositionHelpers.IsExtensionsFile(Path.GetFileName(f))
+                    && !IsRouterContextFile(f, routerContextFile));
+
+            return schemaFile is null
+                ? throw new ExitException(Messages.SchemaFileDoesNotExist(path))
+                : Path.GetFullPath(schemaFile);
+        }
     }
+
+    private static bool IsRouterContextFile(string path, string? routerContextFile)
+        => routerContextFile is not null
+            && string.Equals(
+                Path.GetFullPath(path),
+                routerContextFile,
+                OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+                    ? StringComparison.OrdinalIgnoreCase
+                    : StringComparison.Ordinal);
 
     /// <summary>
     /// Opens the archive for update, or creates it when it does not exist. An attempt
