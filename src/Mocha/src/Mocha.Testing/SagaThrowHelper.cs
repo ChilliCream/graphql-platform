@@ -1,9 +1,15 @@
+using Mocha.Sagas;
+
 namespace Mocha.Testing;
 
 internal static partial class ThrowHelper
 {
-    public static InvalidOperationException SagaStepFaulted(string? state)
+    public static SagaAssertionException SagaStepFaulted(string? state)
         => new($"The saga step faulted without an exception in state '{state ?? "<none>"}'.");
+
+    public static SagaAssertionException SagaStepNotHandled(SagaOutcome outcome, string? state)
+        => new($"Expected the saga to handle the message, found outcome '{outcome}' "
+            + $"in state '{state ?? "<none>"}'.");
 
     public static InvalidOperationException InvalidSagaSend()
         => new("ReplyToAsync requires a send recorded by this saga with a reply or fault endpoint.");

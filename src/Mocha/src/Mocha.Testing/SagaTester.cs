@@ -1,5 +1,6 @@
 using System.Runtime.ExceptionServices;
 using Microsoft.Extensions.DependencyInjection;
+using Mocha.Configuration.Faults;
 using Mocha.Events;
 using Mocha.Middlewares;
 using Mocha.Sagas;
@@ -228,11 +229,9 @@ public sealed class SagaTester<TState> : IAsyncDisposable where TState : SagaSta
     {
         ArgumentNullException.ThrowIfNull(sent);
         ArgumentNullException.ThrowIfNull(exception);
-        var fault = new NotAcknowledgedEvent(
-            sent.CorrelationId,
-            sent.MessageId,
-            exception.GetType().Name,
-            exception.Message);
+        var fault = FaultInfo
+            .From(Guid.NewGuid(), _clock.GetUtcNow(), exception)
+            .ToNotAcknowledged(sent.CorrelationId, sent.MessageId);
         return ReplyToAsync(sent, fault, cancellationToken);
     }
 

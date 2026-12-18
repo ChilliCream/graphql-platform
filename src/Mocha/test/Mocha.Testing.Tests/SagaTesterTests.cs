@@ -74,7 +74,7 @@ public sealed class SagaTesterTests
         await tester.ExecuteAsync(new Reserved(), ct);
 
         // act
-        var error = Assert.Throws<InvalidOperationException>(tester.ExpectSentMessage<Reserve>);
+        var error = Assert.Throws<SagaAssertionException>(tester.ExpectSentMessage<Reserve>);
 
         // assert
         Assert.Equal("Expected one Send of Reserve in the last saga step, found 0.", error.Message);

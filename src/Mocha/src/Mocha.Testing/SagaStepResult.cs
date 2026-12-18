@@ -70,4 +70,12 @@ public sealed class SagaStepResult<TState> : ISagaStepResult where TState : Saga
 
         return Outcome == SagaOutcome.Faulted ? throw ThrowHelper.SagaStepFaulted(StateName) : this;
     }
+
+    public SagaStepResult<TState> RequireHandled()
+    {
+        RequireSuccess();
+        return Outcome is SagaOutcome.Saved or SagaOutcome.Removed
+            ? this
+            : throw ThrowHelper.SagaStepNotHandled(Outcome, StateName);
+    }
 }

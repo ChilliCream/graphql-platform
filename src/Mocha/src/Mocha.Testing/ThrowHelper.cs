@@ -50,7 +50,7 @@ internal static partial class ThrowHelper
     public static InvalidOperationException NoState()
         => new("Expected a saga state. Deliver a message or seed a state first.");
 
-    public static InvalidOperationException WrongState(string expected, string? actual)
+    public static SagaAssertionException WrongState(string expected, string? actual)
         => new($"Expected saga state '{expected}', found '{actual ?? "<none>"}'.");
 
     public static InvalidOperationException SagaAlreadyStarted()
@@ -59,7 +59,7 @@ internal static partial class ThrowHelper
     public static InvalidOperationException SagaCompleted()
         => new("The saga has completed. Use a new tester for another instance.");
 
-    public static InvalidOperationException SagaNotCompleted(string? state)
+    public static SagaAssertionException SagaNotCompleted(string? state)
         => new($"Expected a completed saga, found state '{state ?? "<none>"}'.");
 
     public static InvalidOperationException ExpectedSend()
@@ -68,7 +68,7 @@ internal static partial class ThrowHelper
     public static InvalidOperationException NoSagaRoute(string saga, Type message)
         => new($"Saga '{saga}' has no route for {message.Name}.");
 
-    public static InvalidOperationException UnexpectedMessages(
+    public static SagaAssertionException UnexpectedMessages(
         MessageOperation kind,
         Type message,
         int count)

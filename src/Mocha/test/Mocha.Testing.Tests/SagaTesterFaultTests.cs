@@ -1,6 +1,5 @@
+using Mocha.Events;
 using Mocha.Sagas;
-using Mocha.TestHelpers;
-using Xunit.Sdk;
 
 namespace Mocha.Testing.Tests;
 
@@ -10,7 +9,6 @@ public sealed class SagaTesterFaultTests
     private static readonly TestRunOptions s_options = new() { Timeout = s_deadline };
 
     [Fact]
-    [Trait("KnownDefect", "H11")]
     public async Task FaultAsync_Should_DeliverTheRuntimesFault_When_HandlerThrows()
     {
         // arrange
@@ -43,13 +41,66 @@ public sealed class SagaTesterFaultTests
         Assert.NotNull(fromRuntime);
         Assert.NotNull(fromRuntime.Code);
         Assert.NotNull(fromTester.Code);
-        await KnownDefect.ExpectAsync<XunitException>(
-            "H11",
-            () =>
-            {
-                Assert.Equal(fromRuntime, fromTester);
-                return Task.CompletedTask;
-            });
+        Assert.Equal(fromRuntime, fromTester);
+    }
+
+    [Fact]
+    public async Task FaultAsync_Should_DeliverTheGenericCodeAndTheTypeName_When_ExceptionHasDetail()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        await using var saga = SagaTester.Create(new LoanSaga());
+        var started = await saga.ExecuteAsync(new Borrow(25), ct);
+        var find = Assert.Single(started.Sends<Find>());
+
+        // act
+        var step = await saga.FaultAsync(
+            find,
+            new InvalidOperationException("internal detail"),
+            ct);
+
+        // assert
+        Assert.Equal(
+            new Rejection(
+                "Exception",
+                "The message faulted with an exception of type System.InvalidOperationException"),
+            Assert.Single(step.Replies<Rejection>()).Message);
+    }
+
+    [Fact]
+    public async Task FaultAsync_Should_KeepTheIdentifiersOfTheSend_When_SagaReadsTheFault()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        NotAcknowledgedEvent? delivered = null;
+        var saga = Saga.Create<LoanState>(s =>
+        {
+            s.Initially()
+                .OnRequest<Borrow>()
+                .StateFactory(m => new LoanState { BookId = m.BookId })
+                .Send(state => new Find(state.BookId))
+                .TransitionTo("Waiting");
+            s.During("Waiting")
+                .OnFault()
+                .Then((_, fault) => delivered = fault)
+                .TransitionTo("Failed");
+            s.Finally("Failed");
+        });
+        await using var tester = SagaTester.Create(saga);
+        var started = await tester.ExecuteAsync(new Borrow(25), ct);
+        var find = Assert.Single(started.Sends<Find>());
+
+        // act
+        await tester.FaultAsync(find, new TimeoutException("internal detail"), ct);
+
+        // assert
+        Assert.Equal(
+            new NotAcknowledgedEvent(
+                find.Record.CorrelationId,
+                find.Record.MessageId,
+                "Exception",
+                "The message faulted with an exception of type System.TimeoutException"),
+            delivered);
     }
 
     public sealed record Book(int Id);

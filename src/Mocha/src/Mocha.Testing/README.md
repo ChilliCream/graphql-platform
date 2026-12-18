@@ -107,8 +107,11 @@ Assert.Equal("Failed", faulted.RequireSuccess().StateName);
 `DeliverAsync` evaluates the route with the supplied message kind, headers and optional
 destination and supplies no implicit saga identifier. It reports failures on the returned step.
 `ReplyToAsync` delivers a reply to a recorded send with its saga headers and reply address.
-`FaultAsync` delivers a negative acknowledgement for a recorded send. `RequireSuccess()`
-throws the error of a failed step.
+`FaultAsync` delivers the negative acknowledgement that the runtime sends when a handler
+throws: the error code `Exception` and a text that names the exception type, not its message.
+`RequireSuccess()` throws the error of a failed step. `RequireHandled()` also fails when the
+saga neither saved nor removed its state, as for a reply that matched no instance. A failed
+`Expect...` or `Require...` check throws `SagaAssertionException`.
 
 Each step exposes detached `PreviousState` and `State` snapshots, `Outcome`, `Error` and the
 calls from that step. Inspect `History` for earlier steps and `Bus.Messages` for all operations.

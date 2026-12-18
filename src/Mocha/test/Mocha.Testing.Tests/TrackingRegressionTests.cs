@@ -345,7 +345,7 @@ public sealed class TrackingRegressionTests
             null);
 
         // act
-        var error = Assert.Throws<InvalidOperationException>(step.RequireSuccess);
+        var error = Assert.Throws<SagaAssertionException>(step.RequireSuccess);
 
         // assert
         Assert.Equal(
