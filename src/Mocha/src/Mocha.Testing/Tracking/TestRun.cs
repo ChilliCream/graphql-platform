@@ -4,14 +4,16 @@ namespace Mocha.Testing;
 
 public sealed class TestRun : ITrackedMessages
 {
-    private readonly CausalScope _scope;
+    private readonly MessageTracker _tracker;
+    private readonly CausalScope? _causal;
     private readonly int _end;
     private readonly TestRunOptions _options;
     private readonly ImmutableArray<TrackedMessage> _timeline;
 
-    internal TestRun(CausalScope scope, int from, int end, TestRunOptions options)
+    internal TestRun(RunScope scope, int from, int end, TestRunOptions options)
     {
-        _scope = scope;
+        _tracker = scope.Tracker;
+        _causal = scope as CausalScope;
         _end = end;
         _options = options;
         _timeline = scope.Slice(from, end);
@@ -46,9 +48,14 @@ public sealed class TestRun : ITrackedMessages
     {
         ArgumentNullException.ThrowIfNull(action);
         ArgumentNullException.ThrowIfNull(options);
-        return _scope.Tracker.RunAsync(
-            _scope,
-            _end,
+        if (options.Attribution != _options.Attribution)
+        {
+            throw ThrowHelper.AttributionChanged(_options.Attribution);
+        }
+
+        return _tracker.RunAsync(
+            _causal,
+            _causal is null ? 0 : _end,
             action,
             options.TimeProvider is null
                 ? options with { TimeProvider = _options.TimeProvider }

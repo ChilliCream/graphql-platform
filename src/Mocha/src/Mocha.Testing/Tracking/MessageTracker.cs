@@ -23,12 +23,16 @@ public readonly struct MessageCheckpoint
 public sealed class MessageTracker
 {
     private readonly TrackedMessage[] _history;
+    private readonly RunLedger _ledger = new();
     private readonly List<CausalScope> _scopes = [];
+    private readonly List<CausalScope> _causalRuns = [];
     private readonly List<TrackedMessage> _unobserved = [];
     private readonly Stopwatch _elapsed = Stopwatch.StartNew();
     private long _sequence;
     private long _attempt;
     private TaskCompletionSource? _changed;
+    private RunScope? _exclusive;
+    private ImmutableArray<long> _leftRunning = [];
 
     /// <summary>The maximum number of events to retain. An expired checkpoint fails explicitly.</summary>
     public MessageTracker(int capacity = 8192)
@@ -114,11 +118,26 @@ public sealed class MessageTracker
     {
         ArgumentNullException.ThrowIfNull(action);
         ArgumentNullException.ThrowIfNull(options);
-        return RunAsync(new CausalScope(this), 0, action, options, cancellationToken);
+        return RunAsync(null, 0, action, options, cancellationToken);
     }
 
-    internal async Task<TestRun> RunAsync(
-        CausalScope scope,
+    internal Task<TestRun> RunAsync(
+        CausalScope? continued,
+        int from,
+        Func<ValueTask> action,
+        TestRunOptions options,
+        CancellationToken cancellationToken)
+    {
+        if (options is { Attribution: RunAttribution.Exclusive, Include: not null })
+        {
+            throw ThrowHelper.IncludeNeedsCausalRun();
+        }
+
+        return RunCoreAsync(continued, from, action, options, cancellationToken);
+    }
+
+    private async Task<TestRun> RunCoreAsync(
+        CausalScope? continued,
         int from,
         Func<ValueTask> action,
         TestRunOptions options,
@@ -133,23 +152,14 @@ public sealed class MessageTracker
             deadline.CancelAfter(timeout);
         }
 
-        lock (_history)
-        {
-            scope.Include = options.Include;
-            scope.WaitForOutboxRelay = options.WaitForOutboxRelay;
-            if (!_scopes.Contains(scope))
-            {
-                _scopes.Add(scope);
-            }
-        }
-
+        var scope = Open(continued, options);
         var completed = false;
         var returned = false;
         try
         {
             try
             {
-                await TestRunContext.InvokeAsync(scope, action)
+                await TestRunContext.InvokeAsync(scope as CausalScope, action)
                     .AsTask()
                     .WaitAsync(deadline.Token)
                     .ConfigureAwait(false);
@@ -222,11 +232,72 @@ public sealed class MessageTracker
         }
         finally
         {
-            lock (_history)
+            Close(scope, completed);
+        }
+    }
+
+    private RunScope Open(CausalScope? continued, TestRunOptions options)
+    {
+        lock (_history)
+        {
+            RunScope scope;
+            if (options.Attribution == RunAttribution.Exclusive)
             {
-                if (!completed || !scope.HasParkedWork)
+                if ((_exclusive ?? _causalRuns.FirstOrDefault()) is { } open)
                 {
-                    _scopes.Remove(scope);
+                    throw ThrowHelper.RunAlreadyOpen(open.Slice(0, open.Count));
+                }
+
+                if (_ledger.Executing(_leftRunning) is { Count: > 0 } executing)
+                {
+                    throw ThrowHelper.WorkLeftRunning(
+                        TrackingDiagnostics.FormatPending(executing, []));
+                }
+
+                _leftRunning = [];
+                scope = _exclusive = new RunScope(this, _ledger);
+            }
+            else
+            {
+                if (_exclusive is not null)
+                {
+                    throw ThrowHelper.ExclusiveRunOpen(_exclusive.Slice(0, _exclusive.Count));
+                }
+
+                var causal = continued ?? new CausalScope(this);
+                causal.Include = options.Include;
+                if (!_scopes.Contains(causal))
+                {
+                    _scopes.Add(causal);
+                }
+
+                _causalRuns.Add(causal);
+                scope = causal;
+            }
+
+            scope.WaitForOutboxRelay = options.WaitForOutboxRelay;
+            return scope;
+        }
+    }
+
+    private void Close(RunScope scope, bool completed)
+    {
+        lock (_history)
+        {
+            if (scope is CausalScope causal)
+            {
+                _causalRuns.Remove(causal);
+                if (!completed || !causal.HasParkedWork)
+                {
+                    _scopes.Remove(causal);
+                }
+            }
+            else
+            {
+                _exclusive = null;
+                if (!completed)
+                {
+                    _leftRunning = _ledger.OpenAttempts();
                 }
             }
         }
@@ -242,7 +313,7 @@ public sealed class MessageTracker
         }
     }
 
-    private ImmutableArray<TrackedMessage> Slice(CausalScope scope, int from)
+    private ImmutableArray<TrackedMessage> Slice(RunScope scope, int from)
     {
         lock (_history)
         {
@@ -250,7 +321,7 @@ public sealed class MessageTracker
         }
     }
 
-    private TrackedMessage? Untracked(CausalScope scope, int from)
+    private TrackedMessage? Untracked(RunScope scope, int from)
     {
         lock (_history)
         {
@@ -272,7 +343,18 @@ public sealed class MessageTracker
             signal = _changed;
             _changed = null;
 
+            var note = _ledger.Account(item);
             var observed = false;
+            if (_exclusive is { } exclusive)
+            {
+                exclusive.Append(item, note);
+                observed = true;
+                if (exclusive.TakeSignal() is { } changed)
+                {
+                    (scopes ??= []).Add(changed);
+                }
+            }
+
             foreach (var scope in _scopes)
             {
                 if (scope.TryAccept(item))

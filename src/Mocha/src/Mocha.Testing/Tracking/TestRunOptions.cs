@@ -1,8 +1,16 @@
 namespace Mocha.Testing;
 
+public enum RunAttribution
+{
+    Exclusive,
+    Causal
+}
+
 public sealed record TestRunOptions
 {
     public static TestRunOptions Default { get; } = new();
+
+    public RunAttribution Attribution { get; init; }
 
     public TimeSpan? Timeout { get; init; }
 

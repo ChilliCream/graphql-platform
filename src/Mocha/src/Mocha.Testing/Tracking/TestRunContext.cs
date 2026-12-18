@@ -9,8 +9,14 @@ internal static class TestRunContext
             ? scope
             : null;
 
-    public static async ValueTask InvokeAsync(CausalScope scope, Func<ValueTask> action)
+    public static async ValueTask InvokeAsync(CausalScope? scope, Func<ValueTask> action)
     {
+        if (scope is null)
+        {
+            await action().ConfigureAwait(false);
+            return;
+        }
+
         var root = new Root(scope);
         s_current.Value = root;
         try

@@ -68,7 +68,7 @@ public sealed class RunIsolationTests
     }
 
     [Fact]
-    public async Task RunAsync_Should_IgnoreAnotherRunsFailure_When_RunsOverlapOnOneHost()
+    public async Task RunAsync_Should_IgnoreAnotherRunsFailure_When_CausalRunsOverlapOnOneHost()
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
@@ -84,13 +84,14 @@ public sealed class RunIsolationTests
                     }
                 }),
             ct);
+        var causal = s_noDeadline with { Attribution = RunAttribution.Causal };
         gates.Release(2);
 
         // act
-        var first = host.RunAsync(bus => bus.SendAsync(new PlaceOrder(1), ct), s_noDeadline, ct);
+        var first = host.RunAsync(bus => bus.SendAsync(new PlaceOrder(1), ct), causal, ct);
         await gates.Started(1).WaitAsync(ct);
         var second = await Assert.ThrowsAsync<MessageTrackingException>(
-            () => host.RunAsync(bus => bus.SendAsync(new PlaceOrder(2), ct), s_noDeadline, ct));
+            () => host.RunAsync(bus => bus.SendAsync(new PlaceOrder(2), ct), causal, ct));
         var firstCompletedEarly = first.IsCompleted;
         gates.Release(1);
         var result = await first;

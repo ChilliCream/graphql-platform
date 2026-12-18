@@ -79,6 +79,21 @@ internal static class TrackingDiagnostics
         return output.ToString();
     }
 
+    public static string FormatPending(
+        IEnumerable<(TrackedMessage Item, string State)> pending,
+        IReadOnlyList<TrackedMessage> events)
+    {
+        var output = new StringBuilder();
+        foreach (var (item, state) in pending.OrderBy(p => p.Item.Sequence))
+        {
+            output.Append("  #").Append(item.Sequence).Append(' ')
+                .Append(NameOf(item, events)).Append(' ').Append(item.MessageId)
+                .Append(": ").Append(state).AppendLine();
+        }
+
+        return output.ToString();
+    }
+
     public static string Describe(Exception error)
     {
         var message = error.Message.Split('\n', 2)[0].TrimEnd('\r');
@@ -91,6 +106,24 @@ internal static class TrackingDiagnostics
         var where = item.ConsumerName ?? item.Endpoint ?? item.Host;
         var what = item.Delivery?.ToString() ?? item.Stage.ToString();
         return $"{message} {what} at {where}";
+    }
+
+    private static string NameOf(TrackedMessage item, IReadOnlyList<TrackedMessage> events)
+    {
+        if (item.MessageType is { } type)
+        {
+            return type.Name;
+        }
+
+        foreach (var other in events)
+        {
+            if (other.MessageId == item.MessageId && other.MessageType is { } known)
+            {
+                return known.Name;
+            }
+        }
+
+        return item.MessageIdentity ?? "<unknown>";
     }
 }
 
@@ -164,6 +197,41 @@ internal static partial class ThrowHelper
                 + TrackingDiagnostics.Describe(failure.Error!) + ".",
             TrackingDiagnostics.Format(events.ToArray()),
             failure.Error);
+
+    public static MessageTrackingException RunAlreadyOpen(IEnumerable<TrackedMessage> events)
+        => new(
+            "Another run is open on this tracker. An exclusive run holds everything the tracker "
+                + "records while it is open, so it cannot overlap another run. Await the open run "
+                + "first, or set TestRunOptions.Attribution to RunAttribution.Causal on every run "
+                + "that overlaps.",
+            TrackingDiagnostics.Format(events.ToArray()));
+
+    public static MessageTrackingException ExclusiveRunOpen(IEnumerable<TrackedMessage> events)
+        => new(
+            "An exclusive run is open on this tracker, so a causal run cannot start. Await the "
+                + "exclusive run first, or set TestRunOptions.Attribution to "
+                + "RunAttribution.Causal on every run that overlaps.",
+            TrackingDiagnostics.Format(events.ToArray()));
+
+    public static MessageTrackingException WorkLeftRunning(string executing)
+        => new(
+            "A run cannot start while work that an earlier run left running is still running. "
+                + "Let that work finish, or start from a new tracker.",
+            "Still running:" + Environment.NewLine + executing);
+
+    public static ArgumentException IncludeNeedsCausalRun()
+        => new(
+            "TestRunOptions.Include selects the roots of a causal run. An exclusive run holds "
+                + "everything the tracker records, so remove Include or set "
+                + "TestRunOptions.Attribution to RunAttribution.Causal.",
+            "options");
+
+    public static ArgumentException AttributionChanged(RunAttribution attribution)
+        => new(
+            $"The run is {attribution} and a continuation keeps its attribution. Set "
+                + $"TestRunOptions.Attribution to RunAttribution.{attribution} or continue "
+                + "without options.",
+            "options");
 
     public static MessageTrackingException UnobservedWork(IEnumerable<TrackedMessage> events)
         => new(

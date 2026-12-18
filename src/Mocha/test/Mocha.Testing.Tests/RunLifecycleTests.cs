@@ -161,7 +161,6 @@ public sealed class RunLifecycleTests
     }
 
     [Fact]
-    [Trait("KnownDefect", "B10")]
     public async Task RunAsync_Should_RefuseNextRun_When_FailedRunsSiblingIsStillRunning()
     {
         // arrange
@@ -217,17 +216,19 @@ public sealed class RunLifecycleTests
             "declined",
             Assert.IsType<MessageTrackingException>(failure).InnerException?.Message);
         Assert.True(siblingWasRunning);
-        await KnownDefect.ExpectAsync<XunitException>(
-            "B10",
-            () =>
-            {
-                Assert.NotNull(refusal);
-                return Task.CompletedTask;
-            });
+        var refused = refusal as MessageTrackingException;
+        var slow = session.Snapshot().Timeline.First(
+            m => m is { Stage: MessageStage.ConsumeStarted, ConsumerName: "slow" });
+        Assert.Equal(
+            "A run cannot start while work that an earlier run left running is still running. "
+                + "Let that work finish, or start from a new tracker.",
+            refused?.Headline());
+        Assert.Contains(
+            $"  #{slow.Sequence} Reserved {slow.MessageId}: consumer slow still running",
+            refused?.DiagnosticOutput.Split(Environment.NewLine) ?? []);
     }
 
     [Fact]
-    [Trait("KnownDefect", "B10")]
     public async Task RunAsync_Should_ReportFailure_When_ItReleasesMessageParkedByEarlierRun()
     {
         // arrange
@@ -267,13 +268,8 @@ public sealed class RunLifecycleTests
         // assert
         Assert.Equal(typeof(Reserved), Assert.Single(parking.Scheduled).MessageType);
         Assert.Equal(["late failure"], session.Snapshot().Failed.Select(m => m.Error?.Message));
-        await KnownDefect.ExpectAsync<XunitException>(
-            "B10",
-            () =>
-            {
-                Assert.Equal(["late failure"], releasing.Failed.Select(m => m.Error?.Message));
-                return Task.CompletedTask;
-            });
+        Assert.Equal(["late failure"], releasing.Failed.Select(m => m.Error?.Message));
+        Assert.Empty(releasing.Scheduled);
     }
 
     public sealed record Reserved(int Id);

@@ -1,6 +1,4 @@
 using Mocha.Sagas;
-using Mocha.TestHelpers;
-using Xunit.Sdk;
 
 namespace Mocha.Testing.Tests;
 
@@ -10,12 +8,11 @@ public sealed class RunMembershipTests
     private static readonly TestRunOptions s_options = new() { Timeout = s_deadline };
 
     [Fact]
-    [Trait("KnownDefect", "B7")]
     public async Task RunAsync_Should_IncludeMessage_When_DispatchCarriesAnImportedCause()
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
-        var host = await InMemoryTestHost.StartAsync(
+        await using var host = await InMemoryTestHost.StartAsync(
             b => b.AddEventHandler<Book>(_ => { }, "reader")
                 .UseDispatch(
                     new DispatchMiddlewareConfiguration(
@@ -27,24 +24,15 @@ public sealed class RunMembershipTests
                         "Bridge"),
                     before: "Instrumentation"),
             ct);
-        await using var cleanup = host.DisposeIgnoringUnobservedWork();
-        await using var session = host.Tracker.BeginSession(s_deadline);
 
         // act
         var run = await host.RunAsync(bus => bus.PublishAsync(new Book(1), ct), s_options, ct);
-        await session.WaitForSettledAsync<Book>(ct);
 
         // assert
-        Assert.Equal(
-            [new Book(1)],
-            host.Tracker.Snapshot().Published<Book>().Select(m => m.Message));
-        await KnownDefect.ExpectAsync<XunitException>(
-            "B7",
-            () =>
-            {
-                Assert.Equal([new Book(1)], run.Published<Book>().Select(m => m.Message));
-                return Task.CompletedTask;
-            });
+        Assert.Equal([new Book(1)], run.Published<Book>().Select(m => m.Message));
+        Assert.Equal(["upstream"], run.Published<Book>().Select(m => m.CausationId));
+        Assert.Equal(["reader"], run.Consumed<Book>().Select(m => m.ConsumerName));
+        Assert.Throws<MessageTrackingException>(run.ShouldNotHavePublished<Book>);
     }
 
     [Fact]
@@ -72,12 +60,11 @@ public sealed class RunMembershipTests
     }
 
     [Fact]
-    [Trait("KnownDefect", "B7")]
     public async Task RunAsync_Should_IncludeBatchOutput_When_BatchHandlerPublishes()
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
-        var host = await InMemoryTestHost.StartAsync(
+        await using var host = await InMemoryTestHost.StartAsync(
             b => b.AddBatchHandler<Shelver>(o =>
                 {
                     o.MaxBatchSize = 2;
@@ -85,8 +72,6 @@ public sealed class RunMembershipTests
                 })
                 .AddEventHandler<Book>(_ => { }, "reader"),
             ct);
-        await using var cleanup = host.DisposeIgnoringUnobservedWork();
-        await using var session = host.Tracker.BeginSession(s_deadline);
 
         // act
         var run = await host.RunAsync(
@@ -97,24 +82,15 @@ public sealed class RunMembershipTests
             },
             s_options,
             ct);
-        await session.WaitForSettledAsync<Book>(ct);
 
         // assert
         Assert.Equal(2, run.Consumed<Loan>().Count);
-        Assert.Equal(
-            [new Book(2)],
-            host.Tracker.Snapshot().Published<Book>().Select(m => m.Message));
-        await KnownDefect.ExpectAsync<XunitException>(
-            "B7",
-            () =>
-            {
-                Assert.Equal([new Book(2)], run.Published<Book>().Select(m => m.Message));
-                return Task.CompletedTask;
-            });
+        Assert.Equal([new Book(2)], run.Published<Book>().Select(m => m.Message));
+        Assert.Equal(["reader"], run.Consumed<Book>().Select(m => m.ConsumerName));
+        Assert.Throws<MessageTrackingException>(run.ShouldNotHavePublished<Book>);
     }
 
     [Fact]
-    [Trait("KnownDefect", "B8")]
     public async Task RunAsync_Should_RefuseSecondRun_When_AnotherRunIsStillOpen()
     {
         // arrange
@@ -158,17 +134,17 @@ public sealed class RunMembershipTests
             release.TrySetResult();
         }
 
-        await first;
+        var run = await first;
 
         // assert
         Assert.True(firstWasOpen);
-        await KnownDefect.ExpectAsync<XunitException>(
-            "B8",
-            () =>
-            {
-                Assert.NotNull(refusal);
-                return Task.CompletedTask;
-            });
+        Assert.Equal(
+            "Another run is open on this tracker. An exclusive run holds everything the tracker "
+                + "records while it is open, so it cannot overlap another run. Await the open run "
+                + "first, or set TestRunOptions.Attribution to RunAttribution.Causal on every run "
+                + "that overlaps.",
+            Assert.IsType<MessageTrackingException>(refusal).Headline());
+        Assert.Equal([new Book(1)], run.Published<Book>().Select(m => m.Message));
     }
 
     public sealed record Book(int Id);

@@ -7,6 +7,8 @@ namespace Mocha.Testing.Tests;
 
 public sealed class HttpRunTests
 {
+    private static readonly TestRunOptions s_causal = new() { Attribution = RunAttribution.Causal };
+
     [Fact]
     public async Task RunAsync_Should_CaptureWorkStartedByRequest_When_TestServerPreservesExecutionContext()
     {
@@ -19,6 +21,7 @@ public sealed class HttpRunTests
         // act
         var run = await tracker.RunAsync(
             async () => (await client.PostAsync("/orders/8", null, ct)).EnsureSuccessStatusCode(),
+            s_causal,
             ct);
 
         // assert
@@ -33,7 +36,7 @@ public sealed class HttpRunTests
         var tracker = new MessageTracker();
         await using var app = await StartAsync(tracker, preserveExecutionContext: false, ct);
         using var client = app.GetTestClient();
-        var options = new TestRunOptions { Include = m => m.Message is OrderAccepted { Id: 9 } };
+        var options = s_causal with { Include = m => m.Message is OrderAccepted { Id: 9 } };
 
         // act
         var run = await tracker.RunAsync(
@@ -46,7 +49,28 @@ public sealed class HttpRunTests
     }
 
     [Fact]
-    public async Task RunAsync_Should_SeeNothing_When_ExecutionContextDoesNotFlowAndNothingIsIncluded()
+    public async Task RunAsync_Should_SeeNothing_When_CausalRunLosesExecutionContextAndNothingIsIncluded()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var tracker = new MessageTracker();
+        await using var app = await StartAsync(tracker, preserveExecutionContext: false, ct);
+        using var client = app.GetTestClient();
+        await using var session = tracker.BeginSession(TimeSpan.FromMinutes(1));
+
+        // act
+        var run = await tracker.RunAsync(
+            async () => (await client.PostAsync("/orders/10", null, ct)).EnsureSuccessStatusCode(),
+            s_causal,
+            ct);
+        await session.WaitForConsumedAsync<OrderAccepted>(cancellationToken: ct);
+
+        // assert
+        Assert.Empty(run.Timeline);
+    }
+
+    [Fact]
+    public async Task RunAsync_Should_CaptureWorkStartedByRequest_When_ExecutionContextDoesNotFlow()
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
@@ -56,11 +80,12 @@ public sealed class HttpRunTests
 
         // act
         var run = await tracker.RunAsync(
-            async () => (await client.PostAsync("/orders/10", null, ct)).EnsureSuccessStatusCode(),
+            async () => (await client.PostAsync("/orders/11", null, ct)).EnsureSuccessStatusCode(),
             ct);
 
         // assert
-        Assert.Empty(run.Timeline);
+        Assert.Equal(new OrderAccepted(11), run.ShouldHaveConsumed<OrderAccepted>());
+        Assert.Throws<MessageTrackingException>(run.ShouldNotHavePublished<OrderAccepted>);
     }
 
     private static async Task<WebApplication> StartAsync(
