@@ -98,7 +98,7 @@ public sealed class HttpRunTests
         builder.Services.AddMessageBus()
             .AddInMemory()
             .AddMessageTracking(tracker)
-            .AddEventHandler<OrderAccepted>(_ => { });
+            .AddTestEventHandler<OrderAccepted>(_ => { });
         var app = builder.Build();
         app.MapPost("/orders/{id:int}", async (int id, IMessageBus bus, CancellationToken token) =>
         {

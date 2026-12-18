@@ -54,8 +54,17 @@ internal static class TrackingDiagnostics
             output.Append('#').Append(item.Sequence)
                 .Append(" +").Append(item.Timestamp.TotalMilliseconds.ToString("F1")).Append("ms ")
                 .Append(item.Host).Append('/').Append(item.Bus).Append(' ')
-                .Append(item.Delivery?.ToString() ?? item.Stage.ToString()).Append(' ')
-                .Append(name).Append(' ').Append(item.MessageId);
+                .Append(item.Delivery?.ToString() ?? item.Stage.ToString());
+            if (item.MessageId is not null || item.QueueAddress is null)
+            {
+                output.Append(' ').Append(name).Append(' ').Append(item.MessageId);
+            }
+
+            if (item.QueueAddress is not null)
+            {
+                output.Append(" on ").Append(item.QueueAddress);
+            }
+
             if (item.ConsumerName is not null)
             {
                 output.Append(" -> ").Append(item.ConsumerName)
@@ -272,9 +281,11 @@ internal static partial class ThrowHelper
                 + "without options.",
             "options");
 
-    public static InvalidOperationException HistoryLost(int capacity)
-        => new($"The observation exceeds the tracker's {capacity} event capacity. "
-            + "Increase capacity or use a more recent checkpoint.");
+    public static MessageTrackingException HistoryLost(int capacity)
+        => new(
+            $"The observation exceeds the tracker's {capacity} event capacity. "
+                + "Increase capacity or use a more recent checkpoint.",
+            string.Empty);
 
     public static ArgumentException InvalidCheckpoint()
         => new("Use a checkpoint created by this tracker.", "checkpoint");

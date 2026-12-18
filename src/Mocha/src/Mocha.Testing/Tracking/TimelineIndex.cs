@@ -4,8 +4,13 @@ namespace Mocha.Testing;
 
 internal static class TimelineIndex
 {
-    public static ImmutableArray<TrackedMessage> Dispatched(ImmutableArray<TrackedMessage> timeline)
-        => [.. timeline.Where(m => m.Stage == MessageStage.Dispatched)];
+    public static ImmutableArray<TrackedMessage> Dispatched(
+        ImmutableArray<TrackedMessage> timeline,
+        TimelineFacts facts)
+        => [.. timeline.Where(m => m.Stage == MessageStage.Dispatched
+            && !(m.MessageId is { } id
+                && facts.OutboxStates.TryGetValue(id, out var state)
+                && state == MessageDeliveryKind.OutboxRolledBack))];
 
     public static ImmutableArray<TrackedMessage> Consumed(
         ImmutableArray<TrackedMessage> events,
@@ -52,25 +57,41 @@ internal static class TimelineIndex
         return result.ToImmutable();
     }
 
-    public static Dictionary<string, MessageDeliveryKind> OutboxStates(
-        IEnumerable<TrackedMessage> events)
+    public static TimelineFacts Facts(IEnumerable<TrackedMessage> events)
     {
         var states = new Dictionary<string, MessageDeliveryKind>(StringComparer.Ordinal);
+        var sent = new HashSet<string>(StringComparer.Ordinal);
         foreach (var item in events)
         {
-            if (item is
-                {
-                    Delivery: MessageDeliveryKind.OutboxStaged
-                        or MessageDeliveryKind.OutboxCommitted
-                        or MessageDeliveryKind.OutboxRolledBack
-                        or MessageDeliveryKind.OutboxOutcomeUnknown,
-                    MessageId: { } id
-                })
+            if (item.MessageId is not { } id)
             {
-                states[id] = item.Delivery.Value;
+                continue;
+            }
+
+            switch (item.Delivery)
+            {
+                case MessageDeliveryKind.TransportSent:
+                    sent.Add(id);
+                    break;
+
+                case MessageDeliveryKind.OutboxStaged
+                    or MessageDeliveryKind.OutboxCommitted
+                    or MessageDeliveryKind.OutboxRolledBack
+                    or MessageDeliveryKind.OutboxOutcomeUnknown:
+                    states[id] = item.Delivery.Value;
+                    break;
             }
         }
 
-        return states;
+        return new TimelineFacts(states, sent);
     }
 }
+
+internal interface ITimelineFacts
+{
+    TimelineFacts Facts { get; }
+}
+
+internal sealed record TimelineFacts(
+    Dictionary<string, MessageDeliveryKind> OutboxStates,
+    HashSet<string> Sent);

@@ -13,7 +13,7 @@ public sealed class RunMembershipTests
         // arrange
         var ct = TestContext.Current.CancellationToken;
         await using var host = await InMemoryTestHost.StartAsync(
-            b => b.AddEventHandler<Book>(_ => { }, "reader")
+            b => b.AddTestEventHandler<Book>(_ => { }, "reader")
                 .UseDispatch(
                     new DispatchMiddlewareConfiguration(
                         (_, next) => context =>
@@ -42,7 +42,7 @@ public sealed class RunMembershipTests
         var ct = TestContext.Current.CancellationToken;
         await using var host = await InMemoryTestHost.StartAsync(
             b => b.AddSaga<LoanSaga>()
-                .AddRequestHandler<Find, Book>(f => new Book(f.Id)),
+                .AddTestRequestHandler<Find, Book>(f => new Book(f.Id)),
             ct);
         Receipt? receipt = null;
 
@@ -70,7 +70,7 @@ public sealed class RunMembershipTests
                     o.MaxBatchSize = 2;
                     o.BatchTimeout = TimeSpan.FromDays(1);
                 })
-                .AddEventHandler<Book>(_ => { }, "reader"),
+                .AddTestEventHandler<Book>(_ => { }, "reader"),
             ct);
 
         // act
@@ -98,7 +98,7 @@ public sealed class RunMembershipTests
         var opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var host = await InMemoryTestHost.StartAsync(
-            b => b.AddEventHandler<Book>(_ => { }, "reader")
+            b => b.AddTestEventHandler<Book>(_ => { }, "reader")
                 .UseDispatch(
                     new DispatchMiddlewareConfiguration(
                         (_, next) => context =>

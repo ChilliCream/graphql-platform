@@ -27,8 +27,8 @@ public sealed class RunLifecycleTests
         var jobs = Channel.CreateUnbounded<int>();
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var host = await InMemoryTestHost.StartAsync(
-            b => b.AddEventHandler<Reserved>((m, c) => jobs.Writer.WriteAsync(m.Id, c).AsTask())
-                .AddEventHandler<LateNotice>(_ => { }),
+            b => b.AddTestEventHandler<Reserved>((m, c) => jobs.Writer.WriteAsync(m.Id, c).AsTask())
+                .AddTestEventHandler<LateNotice>(_ => { }),
             ct);
         await using var session = host.Tracker.BeginSession(s_deadline);
         var worker = Task.Run(
@@ -69,7 +69,7 @@ public sealed class RunLifecycleTests
         // arrange
         var ct = TestContext.Current.CancellationToken;
         var host = await InMemoryTestHost.StartAsync(
-            b => b.AddEventHandler<Reserved>(_ => { }),
+            b => b.AddTestEventHandler<Reserved>(_ => { }),
             ct);
         await using var session = host.Tracker.BeginSession(s_deadline);
         await using (var scope = host.Services.CreateAsyncScope())
@@ -109,7 +109,7 @@ public sealed class RunLifecycleTests
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var host = await InMemoryTestHost.StartAsync(
-            b => b.AddEventHandler<Reserved>(_ => { }),
+            b => b.AddTestEventHandler<Reserved>(_ => { }),
             ct);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var first = host.RunAsync(
@@ -162,7 +162,7 @@ public sealed class RunLifecycleTests
         var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var host = await InMemoryTestHost.StartAsync(
             b => b
-                .AddEventHandler<Reserved>(
+                .AddTestEventHandler<Reserved>(
                     async _ =>
                     {
                         entered.TrySetResult();
@@ -170,7 +170,7 @@ public sealed class RunLifecycleTests
                         finished.TrySetResult();
                     },
                     "slow")
-                .AddEventHandler<Reserved>(
+                .AddTestEventHandler<Reserved>(
                     async _ =>
                     {
                         await entered.Task;
@@ -231,7 +231,7 @@ public sealed class RunLifecycleTests
             {
                 b.Services.AddSingleton<TimeProvider>(clock);
                 b.AddResilience(p => p.On<InvalidOperationException>().Discard())
-                    .AddEventHandler<Reserved>(
+                    .AddTestEventHandler<Reserved>(
                         _ => throw new InvalidOperationException("late failure"),
                         "reader");
             },

@@ -25,7 +25,7 @@ public sealed class RunEndingTests
         var ct = TestContext.Current.CancellationToken;
         var stoppedByToken = false;
         await using var host = await InMemoryTestHost.StartAsync(
-            b => b.AddEventHandler<Reserved>(_ => { }, "desk"),
+            b => b.AddTestEventHandler<Reserved>(_ => { }, "desk"),
             ct);
 
         // act
@@ -64,7 +64,7 @@ public sealed class RunEndingTests
         var ct = TestContext.Current.CancellationToken;
         var stoppedByToken = false;
         await using var host = await InMemoryTestHost.StartAsync(
-            b => b.AddEventHandler<Reserved>(
+            b => b.AddTestEventHandler<Reserved>(
                 _ => throw new InvalidOperationException("declined"),
                 "desk"),
             ct);
@@ -103,7 +103,7 @@ public sealed class RunEndingTests
         // arrange
         var ct = TestContext.Current.CancellationToken;
         await using var host = await InMemoryTestHost.StartAsync(
-            b => b.AddEventHandler<Reserved>(_ => { }, "desk"),
+            b => b.AddTestEventHandler<Reserved>(_ => { }, "desk"),
             ct);
 
         // act
@@ -128,7 +128,7 @@ public sealed class RunEndingTests
         // arrange
         var ct = TestContext.Current.CancellationToken;
         await using var host = await InMemoryTestHost.StartAsync(
-            b => b.AddEventHandler<Reserved>(
+            b => b.AddTestEventHandler<Reserved>(
                 _ => throw new InvalidOperationException("declined"),
                 "desk"),
             ct);
@@ -159,7 +159,7 @@ public sealed class RunEndingTests
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var stoppedByToken = false;
         await using var host = await SessionHost.StartAsync(
-            b => b.AddEventHandler<Reserved>(_ => { }, "desk"),
+            b => b.AddTestEventHandler<Reserved>(_ => { }, "desk"),
             ct);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var run = host.Tracker.RunAsync(
@@ -204,21 +204,21 @@ public sealed class RunEndingTests
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var host = await InMemoryTestHost.StartAsync(
             b => b
-                .AddEventHandler<Reserved>(
+                .AddTestEventHandler<Reserved>(
                     async _ =>
                     {
                         entered.TrySetResult();
                         await release.Task;
                     },
                     "slow")
-                .AddEventHandler<Reserved>(
+                .AddTestEventHandler<Reserved>(
                     async _ =>
                     {
                         await entered.Task;
                         throw new InvalidOperationException("declined");
                     },
                     "failing")
-                .AddEventHandler<LateNotice>(_ => { }, "desk"),
+                .AddTestEventHandler<LateNotice>(_ => { }, "desk"),
             ct);
 
         // act
@@ -256,14 +256,14 @@ public sealed class RunEndingTests
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var host = await InMemoryTestHost.StartAsync(
             b => b
-                .AddEventHandler<Reserved>(
+                .AddTestEventHandler<Reserved>(
                     async _ =>
                     {
                         entered.TrySetResult();
                         await release.Task;
                     },
                     "slow")
-                .AddEventHandler<Reserved>(
+                .AddTestEventHandler<Reserved>(
                     async _ =>
                     {
                         await entered.Task;
@@ -307,7 +307,7 @@ public sealed class RunEndingTests
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var host = await InMemoryTestHost.StartAsync(
-            b => b.AddEventHandler<Reserved>(
+            b => b.AddTestEventHandler<Reserved>(
                 async _ =>
                 {
                     entered.TrySetResult();
@@ -343,8 +343,8 @@ public sealed class RunEndingTests
             .AddMessageBus()
             .AddInMemory()
             .AddMessageTracking(tracker)
-            .AddEventHandler<Reserved>(_ => { }, "desk")
-            .AddEventHandler<LateNotice>(_ => { }, "mail")
+            .AddTestEventHandler<Reserved>(_ => { }, "desk")
+            .AddTestEventHandler<LateNotice>(_ => { }, "mail")
             .Services
             .BuildServiceProvider();
         await using var running = await provider.StartMessageBusAsync(ct);
@@ -379,7 +379,7 @@ public sealed class RunEndingTests
             .AddMessageBus()
             .AddInMemory()
             .AddMessageTracking(tracker)
-            .AddEventHandler<LateNotice>(_ => { }, "mail")
+            .AddTestEventHandler<LateNotice>(_ => { }, "mail")
             .Services
             .BuildServiceProvider();
         await using var running = await provider.StartMessageBusAsync(ct);
@@ -407,7 +407,7 @@ public sealed class RunEndingTests
         // arrange
         var ct = TestContext.Current.CancellationToken;
         await using var host = await InMemoryTestHost.StartAsync(
-            b => b.AddEventHandler<Reserved>(_ => { }, "desk"),
+            b => b.AddTestEventHandler<Reserved>(_ => { }, "desk"),
             ct);
         await using var session = host.Tracker.BeginSession(s_deadline);
         await PublishOutsideAsync(host.Services, new Reserved(9), ct);
@@ -430,7 +430,7 @@ public sealed class RunEndingTests
         // arrange
         var ct = TestContext.Current.CancellationToken;
         await using var host = await InMemoryTestHost.StartAsync(
-            b => b.AddEventHandler<Reserved>(_ => { }, "desk"),
+            b => b.AddTestEventHandler<Reserved>(_ => { }, "desk"),
             ct);
         await using var session = host.Tracker.BeginSession(s_deadline);
         await PublishOutsideAsync(host.Services, new Reserved(9), ct);
@@ -451,7 +451,7 @@ public sealed class RunEndingTests
         // arrange
         var ct = TestContext.Current.CancellationToken;
         await using var host = await InMemoryTestHost.StartAsync(
-            b => b.AddEventHandler<Reserved>(_ => { }, "desk"),
+            b => b.AddTestEventHandler<Reserved>(_ => { }, "desk"),
             ct);
         await using var session = host.Tracker.BeginSession(s_deadline);
         await host.RunAsync(_ => ValueTask.CompletedTask, s_options, ct);
@@ -488,7 +488,7 @@ public sealed class RunEndingTests
         var ct = TestContext.Current.CancellationToken;
         var stoppedByToken = false;
         await using var host = await InMemoryTestHost.StartAsync(
-            b => b.AddEventHandler<Reserved>(_ => { }, "desk"),
+            b => b.AddTestEventHandler<Reserved>(_ => { }, "desk"),
             ct);
         var first = await host.RunAsync(
             bus => bus.PublishAsync(new Reserved(20), ct),

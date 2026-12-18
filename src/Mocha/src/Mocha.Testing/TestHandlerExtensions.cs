@@ -1,6 +1,4 @@
 using System.Globalization;
-using System.Security.Cryptography;
-using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Mocha.Testing;
@@ -11,14 +9,14 @@ namespace Mocha.Testing;
 public static class TestHandlerExtensions
 {
     /// <summary>Subscribes a synchronous callback as an independent consumer.</summary>
-    public static IMessageBusHostBuilder AddEventHandler<TEvent>(
+    public static IMessageBusHostBuilder AddTestEventHandler<TEvent>(
         this IMessageBusHostBuilder builder,
         Action<TEvent> handler,
         string? name = null)
         where TEvent : notnull
     {
         ArgumentNullException.ThrowIfNull(handler);
-        return builder.AddEventHandler<TEvent>((message, _) =>
+        return builder.AddTestEventHandler<TEvent>((message, _) =>
         {
             handler(message);
             return Task.CompletedTask;
@@ -26,18 +24,18 @@ public static class TestHandlerExtensions
     }
 
     /// <summary>Subscribes an asynchronous callback as an independent consumer.</summary>
-    public static IMessageBusHostBuilder AddEventHandler<TEvent>(
+    public static IMessageBusHostBuilder AddTestEventHandler<TEvent>(
         this IMessageBusHostBuilder builder,
         Func<TEvent, Task> handler,
         string? name = null)
         where TEvent : notnull
     {
         ArgumentNullException.ThrowIfNull(handler);
-        return builder.AddEventHandler<TEvent>((message, _) => handler(message), name);
+        return builder.AddTestEventHandler<TEvent>((message, _) => handler(message), name);
     }
 
     /// <summary>Subscribes an asynchronous callback as an independent consumer.</summary>
-    public static IMessageBusHostBuilder AddEventHandler<TEvent>(
+    public static IMessageBusHostBuilder AddTestEventHandler<TEvent>(
         this IMessageBusHostBuilder builder,
         Func<TEvent, CancellationToken, Task> handler,
         string? name = null)
@@ -46,34 +44,32 @@ public static class TestHandlerExtensions
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(handler);
 
-        var registry = GetRegistry(builder);
-        var identity = registry.NextIdentity();
-        var unnamed = name is null ? registry.NextUnnamed(typeof(TEvent)) : 0;
-        return AddPeer<TEvent, EventPeer<TEvent>>(
+        var identity = GetRegistry(builder).NextIdentity();
+        return AddPeer<TEvent>(
             builder,
             () => new EventPeer<TEvent>(identity, handler),
             name,
-            unnamed == 0 ? string.Empty : (unnamed + 1).ToString(CultureInfo.InvariantCulture));
+            "EventHandler");
     }
 
     /// <summary>
     /// Responds to requests with a synchronous callback. The last registered callback wins.
     /// </summary>
-    public static IMessageBusHostBuilder AddRequestHandler<TRequest, TResponse>(
+    public static IMessageBusHostBuilder AddTestRequestHandler<TRequest, TResponse>(
         this IMessageBusHostBuilder builder,
         Func<TRequest, TResponse> handler,
         string? name = null)
         where TRequest : IEventRequest<TResponse>
     {
         ArgumentNullException.ThrowIfNull(handler);
-        return builder.AddRequestHandler<TRequest, TResponse>(
+        return builder.AddTestRequestHandler<TRequest, TResponse>(
             (message, _) => Task.FromResult(handler(message)), name);
     }
 
     /// <summary>
     /// Responds to requests with an asynchronous callback. The last registered callback wins.
     /// </summary>
-    public static IMessageBusHostBuilder AddRequestHandler<TRequest, TResponse>(
+    public static IMessageBusHostBuilder AddTestRequestHandler<TRequest, TResponse>(
         this IMessageBusHostBuilder builder,
         Func<TRequest, CancellationToken, Task<TResponse>> handler,
         string? name = null)
@@ -83,17 +79,17 @@ public static class TestHandlerExtensions
         ArgumentNullException.ThrowIfNull(handler);
 
         builder.Services.AddSingleton(new Responder<TRequest, TResponse>(handler));
-        return AddPeer<TRequest, Responder<TRequest, TResponse>>(
+        return AddPeer<TRequest>(
             builder,
             ConsumerFactory.Request<Responder<TRequest, TResponse>, TRequest, TResponse>,
             name,
-            string.Empty);
+            "RequestHandler");
     }
 
     /// <summary>
     /// Handles commands without a response payload. The last registered callback wins.
     /// </summary>
-    public static IMessageBusHostBuilder AddRequestHandler<TRequest>(
+    public static IMessageBusHostBuilder AddTestRequestHandler<TRequest>(
         this IMessageBusHostBuilder builder,
         Func<TRequest, CancellationToken, Task> handler,
         string? name = null)
@@ -103,29 +99,22 @@ public static class TestHandlerExtensions
         ArgumentNullException.ThrowIfNull(handler);
 
         builder.Services.AddSingleton(new Responder<TRequest>(handler));
-        return AddPeer<TRequest, Responder<TRequest>>(
+        return AddPeer<TRequest>(
             builder,
             ConsumerFactory.Send<Responder<TRequest>, TRequest>,
             name,
-            string.Empty);
+            "RequestHandler");
     }
 
-    private static IMessageBusHostBuilder AddPeer<TMessage, THandler>(
+    private static IMessageBusHostBuilder AddPeer<TMessage>(
         IMessageBusHostBuilder builder,
         Func<Consumer> factory,
         string? name,
-        string suffix)
+        string role)
     {
-        GetRegistry(builder);
-        return builder.AddConsumer(factory, descriptor =>
-        {
-            var context = descriptor.Extend().Context;
-            var identity = context.Naming.GetMessageIdentity(typeof(TMessage));
-            var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)), 0, 6);
-            var role = typeof(THandler).Name.Split('`')[0];
-            descriptor.Name(
-                name ?? $"Test{typeof(TMessage).Name.Split('`')[0]}{role}{key}{suffix}");
-        });
+        var consumer = name
+            ?? GetRegistry(builder).NextName($"Test{typeof(TMessage).Name.Split('`')[0]}{role}");
+        return builder.AddConsumer(factory, descriptor => descriptor.Name(consumer));
     }
 
     private static PeerRegistry GetRegistry(IMessageBusHostBuilder builder)
@@ -146,7 +135,7 @@ public static class TestHandlerExtensions
 
     private sealed class PeerRegistry
     {
-        private readonly Dictionary<Type, int> _unnamed = [];
+        private readonly Dictionary<string, int> _unnamed = [with(StringComparer.Ordinal)];
         private Type _last = typeof(FirstPeer);
         private int _count;
 
@@ -162,11 +151,11 @@ public static class TestHandlerExtensions
             return _last;
         }
 
-        public int NextUnnamed(Type message)
+        public string NextName(string prefix)
         {
-            _unnamed.TryGetValue(message, out var count);
-            _unnamed[message] = count + 1;
-            return count;
+            var ordinal = _unnamed.GetValueOrDefault(prefix) + 1;
+            _unnamed[prefix] = ordinal;
+            return prefix + ordinal.ToString(CultureInfo.InvariantCulture);
         }
     }
 

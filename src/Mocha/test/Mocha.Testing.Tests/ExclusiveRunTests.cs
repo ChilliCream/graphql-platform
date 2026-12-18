@@ -18,7 +18,7 @@ public sealed class ExclusiveRunTests
         var ct = TestContext.Current.CancellationToken;
         await using var host = await InMemoryTestHost.StartAsync(
             b => b.AddEventHandler<Packer>()
-                .AddEventHandler<Shipped>(_ => { }, "carrier")
+                .AddTestEventHandler<Shipped>(_ => { }, "carrier")
                 .UseDispatch(
                     new DispatchMiddlewareConfiguration(
                         (_, next) => context =>
@@ -52,7 +52,7 @@ public sealed class ExclusiveRunTests
         // arrange
         var ct = TestContext.Current.CancellationToken;
         await using var host = await SessionHost.StartAsync(
-            b => b.AddEventHandler<Ordered>(_ => { }, "warehouse"),
+            b => b.AddTestEventHandler<Ordered>(_ => { }, "warehouse"),
             ct);
 
         // act
@@ -86,7 +86,7 @@ public sealed class ExclusiveRunTests
         var opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var host = await InMemoryTestHost.StartAsync(
-            b => b.AddEventHandler<Ordered>(_ => { }),
+            b => b.AddTestEventHandler<Ordered>(_ => { }),
             ct);
         var exclusive = host.RunAsync(
             async bus =>
@@ -130,7 +130,7 @@ public sealed class ExclusiveRunTests
         var opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var host = await InMemoryTestHost.StartAsync(
-            b => b.AddEventHandler<Ordered>(_ => { }),
+            b => b.AddTestEventHandler<Ordered>(_ => { }),
             ct);
         var causal = host.RunAsync(
             async bus =>
@@ -174,7 +174,7 @@ public sealed class ExclusiveRunTests
         var ct = TestContext.Current.CancellationToken;
         await using var host = await InMemoryTestHost.StartAsync(
             b => b.AddResilience(p => p.On<InvalidOperationException>().Discard())
-                .AddEventHandler<Ordered>(
+                .AddTestEventHandler<Ordered>(
                     o =>
                     {
                         if (o.Id == 8)

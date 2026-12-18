@@ -105,7 +105,9 @@ run.ShouldHaveConsumed<OrderPlaced, OrderPlacedHandler>();
 run.ShouldHaveSent<ShipOrder>(m => m.OrderId == 42);
 ```
 
-A run completes when no message it caused is in a dispatch, queued, being received, in a consumer, staged in an open outbox transaction or committed but not yet relayed. Messages sent by handlers, replies and released schedules belong to the run that caused them. A message scheduled for a later time does not keep the run open. It is listed in `run.Scheduled`.
+A run completes when no message is in a dispatch, handed to a transport, queued, being received, in a consumer, staged in an outbox without a reported outcome or committed but not yet relayed. A message scheduled for a later time does not keep the run open. It is listed in `run.Scheduled`.
+
+A positive assertion without a count expects exactly one match and returns it. Pass a count first to expect exactly that many: `run.ShouldHaveConsumed<OrderPlaced>(2)` returns both. The failure states how many matched. `ShouldNotHavePublished`, `ShouldNotHaveSent`, `ShouldNotHaveDispatched`, `ShouldNotHaveConsumed`, `ShouldHaveNoFailures` and `ShouldHaveNoMessages` exist on a run only. A session snapshot is a position in a stream, so assert on its views instead, for example `Assert.Empty(snapshot.Published<OrderPlaced>())`.
 
 The first failure ends the run with an exception that contains the failing consumer, the error and the message timeline. Retries are not awaited. Set `AllowFailures` to let the run continue through retries and assert on `run.Failed` instead. A redelivery scheduled for a later time is listed in `run.Scheduled`. A run that does not complete within 30 seconds fails with the work still in flight. The deadline is disabled while a debugger is attached.
 
@@ -122,14 +124,17 @@ Assert.Single(run.Failed);
 | --- | --- |
 | `Timeout` | Overrides the 30 second deadline. |
 | `AllowFailures` | Waits through failures and returns them in `run.Failed`. |
-| `WaitForOutboxRelay` | When `false`, a committed outbox message completes the run without being relayed. |
+| `WaitForOutboxRelay` | When `false`, the run ends at the outbox commit. Use it only on a host whose relay does not run. A relay that sends the message later is work outside a run. |
+| `Attribution` | `Exclusive` (default) holds everything the tracker records while the run is open. `Causal` holds what the action caused and lets runs overlap. |
 | `ExternalQueues` | Names of queues that another system consumes. A message queued there is not waited for. A message on any other queue that no tracked host consumes fails the run at once, also with `AllowFailures`. |
-| `Include` | Adds dispatches that did not start in the action, such as messages sent by an HTTP request. |
+| `Include` | For a causal run, adds dispatches that did not start in the action. |
 | `TimeProvider` | Decides when a scheduled message is due. `InMemoryTestHost` uses the host's `TimeProvider`. |
 
 ## Isolation
 
-Each `InMemoryTestHost` has its own service provider, transport and tracker. Runs on one host are isolated by causality: a run contains the messages its action dispatched and everything they caused. A failure in another run, or a message dispatched by a task that outlives the action, is not part of the run. Disposing the host throws when a message was dispatched outside of a run, because its failures were not observed.
+Each `InMemoryTestHost` has its own service provider, transport and tracker. A run is exclusive by default: it holds everything the tracker records while it is open, and one exclusive run can be open on a tracker at a time. A second run is refused, and so is a run that starts while work from an earlier failed run is still executing. Work recorded while no run is open fails the next run, which lists it, because no run waited for it or checked its failures. Call `ShouldHaveNoWorkOutsideRuns()` on the host or the tracker at the end of a test to check for it explicitly. Disposing the host only stops it.
+
+Set `Attribution = RunAttribution.Causal` for runs that overlap on one tracker. A causal run holds the messages its action dispatched and everything they caused, and follows them through the execution context of its action.
 
 `run.Timeline` holds the run's events in order. `run.Dispatched`, `run.Consumed`, `run.Failed`, `run.Scheduled` and `run.Unrouted` group them. `ToDiagnosticString()` formats the timeline without payloads or header values.
 
@@ -164,18 +169,18 @@ The PostgreSQL transport keeps a scheduled message in its queues and delivers it
 
 ## Test an ASP.NET Core application
 
-A run follows messages through the execution context of its action. When the action sends an HTTP request to a `TestServer`, set `PreserveExecutionContext` so that the request runs in that context.
+An exclusive run holds everything the application's bus records while the run is open, so the action can send an HTTP request to a `TestServer`.
 
 ```csharp
 builder.Services.AddMessageBus().AddInMemory().AddMessageTracking(tracker);
-builder.WebHost.UseTestServer(o => o.PreserveExecutionContext = true);
+builder.WebHost.UseTestServer();
 
 var run = await tracker.RunAsync(
     async () => (await client.PostAsync("/orders/8", null, ct)).EnsureSuccessStatusCode(),
     ct);
 ```
 
-When the server runs out of process or the context does not flow, select the root messages with `Include`, for example `Include = m => m.Message is OrderAccepted { Id: 8 }`.
+A causal run follows messages through the execution context of its action. Set `PreserveExecutionContext` on the `TestServer` for it, or select the root messages with `Include`, for example `Include = m => m.Message is OrderAccepted { Id: 8 }`.
 
 ## Use a broker
 
@@ -195,7 +200,7 @@ RabbitMQ and Azure Service Bus do not report queue deliveries, so a run cannot t
 
 # Wait for an observation
 
-A session waits for a single observation without completion tracking. Open it with `tracker.BeginSession()` before the action. Each wait examines events since the session started and waits up to ten seconds by default.
+A session waits for a single observation without completion tracking. Open it with `tracker.BeginSession()` before the action. Each wait examines events since the session started and uses the deadline of a run by default: 30 seconds, unlimited while a debugger is attached.
 
 | Condition | Evidence |
 | --- | --- |
@@ -205,15 +210,15 @@ A session waits for a single observation without completion tracking. Open it wi
 | `WaitForConsumedAsync<T, TConsumer>` | The handler ran and the consumer pipeline finished successfully. The wait fails when the consumer gives up on the message. |
 | `WaitForFailedAsync<T>` | An attempt failed. A retry can still succeed. |
 
-Use `WaitForCountAsync` for multiple matches and `AssertNoneAsync` for a negative observation window. `Snapshot()` freezes the observed timeline. Use `ForConversation(id)` to follow related messages. The tracker retains 8,192 events by default. Use `new MessageTracker(capacity: 16384)` to increase the limit. An expired checkpoint throws.
+Use `WaitForCountAsync` for multiple matches. `ShouldObserveNoneDuringAsync` fails when a matching event exists or arrives during a time window, and `WaitForQuietPeriodAsync` waits for an interval without events. Both are timed checks: a slow broker can still deliver later. A failed wait or assertion throws `MessageTrackingException`. `Snapshot()` freezes the observed timeline. Use `ForConversation(id)` to follow related messages. The tracker retains 8,192 events by default. Use `new MessageTracker(capacity: 16384)` to increase the limit. An expired checkpoint throws.
 
 # Substitute an external peer
 
-`AddEventHandler<T>(handler)` registers a delegate as an independent subscriber, and `AddRequestHandler<TRequest, TResponse>(handler)` registers a responder that uses the normal reply and fault paths. Supply `name` to set the consumer name. `SubscribeProbe<T>()` adds a subscriber that records each message and can wait for one.
+`AddTestEventHandler<T>(handler)` registers a delegate as an independent subscriber, and `AddTestRequestHandler<TRequest, TResponse>(handler)` registers a responder that uses the normal reply and fault paths. Supply `name` to set the consumer name. Without a name the consumer is named after the message type and the order of registration, for example `TestOrderPlacedEventHandler1`.
 
 # Test durable messaging
 
-Use the real bus and provider. Start only `MessagingWorkers.Runtime` to pause outbox forwarding on a fresh test provider. Check committed business rows and outbox data from a second context. With the EF Core PostgreSQL outbox, `context.ReadOutboxMessagesAsync(ct)` returns the persisted messages in the order they were written, each with its envelope (message type, destination, headers and body), attempt count and transaction ID. It reads in the transaction of the context, and it does not return a message the relay has dispatched, because the relay deletes that row. Decode a payload with `runtime.DeserializeMessage(message.Envelope)`. Repeat with a rollback. `run.Staged<T>()` and `run.RolledBack<T>()` list outbox messages by outcome, including a rollback to a savepoint. On PostgreSQL, RabbitMQ and Azure Service Bus, `Acknowledged` records a successful settlement call. Check `Released`, `SettlementSkipped` and `SettlementFailed` separately.
+Use the real bus and provider. Start only `MessagingWorkers.Runtime` to pause outbox forwarding on a fresh test provider. Check committed business rows and outbox data from a second context. With the EF Core PostgreSQL outbox, `context.ReadOutboxMessagesAsync(ct)` returns the persisted messages in the order they were written, each with its envelope (message type, destination, headers and body), attempt count and transaction ID. It reads in the transaction of the context, and it does not return a message the relay has dispatched, because the relay deletes that row. Decode a payload with `runtime.DeserializeMessage(message.Envelope)`. Repeat with a rollback. The views say what was proven. `Dispatched`, `Published<T>()`, `Sent<T>()` and `Scheduled<T>()` list messages whose dispatch completed and that no outbox rolled back. `Staged<T>()` lists messages in an outbox without a reported outcome, `Committed<T>()` those whose commit the outbox reported, `RolledBack<T>()` those it reported as not written, and `ReachedTransport<T>()` those a transport finished sending. When the outbox cannot tell whether a message was written, for example after a rollback to a savepoint followed by a commit, it reports `OutboxOutcomeUnknown`. A run does not wait for such a message, and the outbox views and the assertions built on them throw for it with a text that says so. Read the database instead, or use `ReachedTransport<T>()` or `Consumed<T>()`. On PostgreSQL, RabbitMQ and Azure Service Bus, `Acknowledged` records a successful settlement call. Check `Released`, `SettlementSkipped` and `SettlementFailed` separately.
 
 # Snapshot a workflow
 

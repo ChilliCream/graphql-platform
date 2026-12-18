@@ -142,11 +142,11 @@ run.ShouldHaveNoFailures();
 ```
 
 `InMemoryTestHost` owns one in-memory provider with message tracking and in-memory saga
-storage. `RunAsync` runs the action in a new service scope and returns when every message
-it caused has been handled. A run completes when no message it caused is in a dispatch,
-queued, being received, in a consumer, staged in an open outbox transaction or committed but
-not yet relayed. A message scheduled for a later time does not keep the run open and is
-listed in `run.Scheduled`.
+storage. `RunAsync` runs the action in a new service scope and returns when the tracked hosts
+have no work left. A run completes when no message is in a dispatch, handed to a transport,
+queued, being received, in a consumer, staged in an outbox without a reported outcome or
+committed but not yet relayed. A message scheduled for a later time does not keep the run
+open and is listed in `run.Scheduled`.
 
 - The first failure ends the run with a `MessageTrackingException` that names the consumer,
   the error and the timeline. `AllowFailures` lets the run continue through retries and
@@ -167,18 +167,31 @@ listed in `run.Scheduled`.
 - The PostgreSQL transport keeps a scheduled message in its queues and delivers it when the
   database clock says it is due. A run lists it in `run.Scheduled` until then and waits for it
   once it is due. A `FakeTimeProvider` does not make the database deliver it.
-- Disposing the host throws when a message was dispatched outside of a run.
+- Work recorded while no run is open fails the next run, which lists it. Call
+  `ShouldHaveNoWorkOutsideRuns()` on the host or the tracker at the end of a test to check for
+  it explicitly. Disposing the host only stops it.
+
+A positive assertion without a count expects exactly one match and returns it:
+`run.ShouldHavePublished<OrderPlaced>()`. Pass a count first to expect exactly that many:
+`run.ShouldHaveConsumed<OrderPlaced>(2)` returns both. The failure states how many matched.
+`ShouldNotHavePublished`, `ShouldNotHaveSent`, `ShouldNotHaveDispatched`,
+`ShouldNotHaveConsumed`, `ShouldHaveNoFailures` and `ShouldHaveNoMessages` exist on a run only.
+A session snapshot is a position in a stream, so assert on its views instead, for example
+`Assert.Empty(snapshot.Published<OrderPlaced>())`.
 
 ### Isolation
 
-Each host has its own provider, transport and tracker. Runs on one host are isolated by
-causality: a run contains the messages its action dispatched and everything they caused, and
-nothing else. A failure in a concurrent run, or a message dispatched by a task that outlives
-the action, is not part of the run.
+A run is exclusive by default: it holds everything the tracker records while it is open, so
+it needs no execution context and also works through a `TestServer` or an out-of-process
+caller. One exclusive run can be open on a tracker at a time. A second run is refused, and
+so is a run that starts while work from an earlier failed run is still executing. Each
+`InMemoryTestHost` has its own provider, transport and tracker, so tests on separate hosts
+run in parallel.
 
-A run follows messages through the execution context of its action. For an HTTP request to a
-`TestServer`, set `PreserveExecutionContext`. Otherwise select the root messages with
-`TestRunOptions.Include`.
+Set `TestRunOptions.Attribution` to `RunAttribution.Causal` for runs that overlap on one
+tracker. A causal run holds the messages its action dispatched and everything they caused. It
+follows messages through the execution context of its action. Select other root messages
+with `TestRunOptions.Include`.
 
 ### Other transports
 
@@ -201,6 +214,10 @@ RabbitMQ and Azure Service Bus do not report queue deliveries, so a run cannot t
 their queues are empty. A run that sends over such a transport fails at once with an
 exception that says so. Wait for the expected outcome with a session instead.
 
+With an outbox, a run waits until the relay has handed each committed message to the
+transport. Set `WaitForOutboxRelay = false` only on a host whose relay does not run. The run
+then ends at the commit, and a relay that sends the message later is work outside a run.
+
 ## Wait for a single observation
 
 ```csharp
@@ -211,7 +228,8 @@ await session.WaitForConsumedAsync<ShipOrder, ShippingHandler>(
 var trace = session.Snapshot().ForConversation(conversationId);
 ```
 
-A session includes events after its starting position. Use a unique business key,
+A session includes events after its starting position. Each wait uses the deadline of a run
+by default: 30 seconds, unlimited while a debugger is attached. Use a unique business key,
 `BeginSession(filter: ...)` or a conversation ID to separate simultaneous tests sharing a
 provider. The default tracker retains 8,192 events. Reading past retained history fails.
 Configure `capacity` for larger scenarios.
@@ -226,23 +244,25 @@ Configure `capacity` for larger scenarios.
 - A session filter narrows the events a session lists. Consumer outcomes and outbox states are
   derived from all events, so a filter does not change them.
 - `WaitForFailedAsync<T>` and `Failed<T>()` include failures followed by successful retries.
-- `WaitForCountAsync` waits for a minimum count. `AssertNoneAsync` observes a time window.
-  `WaitForInactivityAsync` checks a quiet interval. A slow broker can still deliver later.
-- `TrackAsync` runs an action and a condition within one deadline.
+- `WaitForCountAsync` waits for a minimum count. `ShouldObserveNoneDuringAsync` fails when a
+  matching event exists or arrives during a time window. `WaitForQuietPeriodAsync` waits for
+  an interval without events. Both are timed checks. A slow broker can still deliver later.
+- A failed wait or assertion throws `MessageTrackingException`, also when the tracker no
+  longer retains the requested history.
 
 ## Substitute an external peer
 
 ```csharp
 var builder = services.AddMessageBus().AddInMemory()
-    .AddRequestHandler<FindStock, Stock>(q => new Stock(q.ProductId, Available: true))
-    .AddEventHandler<OrderPlaced>(o => placed.Add(o.OrderId));
-var subscriber = builder.SubscribeProbe<OrderPlaced>();
+    .AddTestRequestHandler<FindStock, Stock>(q => new Stock(q.ProductId, Available: true))
+    .AddTestEventHandler<OrderPlaced>(o => placed.Add(o.OrderId));
 ```
 
 Delegate request handlers use the normal command, reply and fault paths. Each
-`AddEventHandler` call registers an independent subscriber, so a failure in one does not affect
-the others. Supply `name` to set the consumer name. `SubscribeProbe<T>` adds a subscriber that
-records each message. Each `WaitAsync` searches the full history, including prior deliveries.
+`AddTestEventHandler` call registers an independent subscriber, so a failure in one does not
+affect the others. Supply `name` to set the consumer name. Without a name the consumer is
+named after the message type and the order of registration, for example
+`TestOrderPlacedEventHandler1` and `TestFindStockRequestHandler1`.
 
 ## Verify durable effects
 
@@ -253,12 +273,29 @@ PostgreSQL outbox, `context.ReadOutboxMessagesAsync(ct)` returns the persisted e
 `runtime.DeserializeMessage(envelope)` decodes a payload. Use `MessageEnvelopeReader.Parse` for
 bytes stored elsewhere.
 
-`Staged<T>()` and `RolledBack<T>()` list outbox messages by outcome, including a rollback to a
-savepoint. `Published<T>()` and `Sent<T>()` exclude rolled back and uncommitted outbox messages
-and scheduled messages, which `Scheduled<T>()` lists. Check `WaitForDeliveryAsync` for provider events such as
-`OutboxCommitted`, `ScheduleReleased`, `TransportSent` or `InboxDuplicate`. On PostgreSQL,
-RabbitMQ and Azure Service Bus, `Acknowledged` or `Released` records a successful transport
-settlement call. A skipped or failed settlement has its own event.
+Each view says what was proven:
+
+| View | Proof |
+| --- | --- |
+| `Dispatched`, `Published<T>()`, `Sent<T>()`, `Scheduled<T>()` | The application's dispatch completed and no outbox rolled it back. |
+| `Staged<T>()` | The message is in an outbox and no outcome was reported yet. |
+| `Committed<T>()`, `ShouldHaveCommitted<T>()` | The outbox reported the commit. |
+| `RolledBack<T>()` | The outbox reported that the message was not written. |
+| `ReachedTransport<T>()`, `ShouldHaveReachedTransport<T>()` | A transport finished sending the message. |
+| `Consumed<T>()` | The receive pipeline finished a delivery without a failure. |
+
+`Published<T>()` and `Sent<T>()` exclude scheduled messages, which `Scheduled<T>()` lists.
+
+An outbox reports the outcome `OutboxOutcomeUnknown` when it cannot tell whether a message
+was written, for example after a rollback to a savepoint followed by a commit, or a failed
+commit. A run does not wait for such a message. The outbox views and the assertions built on
+them throw for it with a text that says so. Read the database instead, or use
+`ReachedTransport<T>()` or `Consumed<T>()`, which do not depend on the outbox outcome.
+
+Check `WaitForDeliveryAsync` for provider events such as `OutboxCommitted`,
+`ScheduleReleased`, `TransportSent` or `InboxDuplicate`. On PostgreSQL, RabbitMQ and Azure
+Service Bus, `Acknowledged` or `Released` records a successful transport settlement call. A
+skipped or failed settlement has its own event.
 
 ## Optional snapshots
 

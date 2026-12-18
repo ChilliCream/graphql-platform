@@ -18,13 +18,19 @@ public sealed class MessageTrackingSession : IAsyncDisposable, IDisposable
         TimeSpan timeout,
         Func<TrackedMessage, bool>? filter)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(timeout, TimeSpan.Zero);
+        if (timeout != System.Threading.Timeout.InfiniteTimeSpan)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(timeout, TimeSpan.Zero);
+        }
+
         _tracker = tracker;
         _start = start;
         _filter = filter;
         _timeout = timeout;
         _disposed = _lifetime.Token;
     }
+
+    internal TimeSpan Timeout => _timeout;
 
     public MessageTrackingResult Snapshot() => _tracker.Snapshot(_start, _filter);
 
@@ -130,15 +136,19 @@ public sealed class MessageTrackingSession : IAsyncDisposable, IDisposable
     /// <summary>
     /// Waits for a quiet interval beginning at this call. Inactivity cannot establish delivery or completion.
     /// </summary>
-    public Task WaitForInactivityAsync(TimeSpan interval, CancellationToken cancellationToken = default)
+    public Task WaitForQuietPeriodAsync(TimeSpan interval, CancellationToken cancellationToken = default)
     {
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(interval, TimeSpan.Zero);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(interval, _timeout);
+        if (!IsUnlimited)
+        {
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(interval, _timeout);
+        }
+
         return WaitAsync(null, 0, $"inactivity for {interval}", interval, cancellationToken);
     }
 
     /// <summary>Fails on a matching event since session start or during the observation window.</summary>
-    public async Task AssertNoneAsync(
+    public async Task ShouldObserveNoneDuringAsync(
         Func<TrackedMessage, bool> predicate,
         TimeSpan window,
         CancellationToken cancellationToken = default)
@@ -267,7 +277,9 @@ public sealed class MessageTrackingSession : IAsyncDisposable, IDisposable
                 }
             }
 
-            var remaining = _timeout - Stopwatch.GetElapsedTime(start);
+            var remaining = IsUnlimited
+                ? System.Threading.Timeout.InfiniteTimeSpan
+                : _timeout - Stopwatch.GetElapsedTime(start);
             if (window.HasValue)
             {
                 var untilWindow = window.Value - Stopwatch.GetElapsedTime(quietSince);
@@ -276,13 +288,13 @@ public sealed class MessageTrackingSession : IAsyncDisposable, IDisposable
                     return matches;
                 }
 
-                if (untilWindow < remaining || predicate is not null)
+                if (IsUnlimited || untilWindow < remaining || predicate is not null)
                 {
                     remaining = untilWindow;
                 }
             }
 
-            if (remaining <= TimeSpan.Zero)
+            if (!IsUnlimited && remaining <= TimeSpan.Zero)
             {
                 throw ThrowHelper.TrackingFailure(
                     $"Timed out after {_timeout:c} waiting for {description}."
@@ -300,6 +312,8 @@ public sealed class MessageTrackingSession : IAsyncDisposable, IDisposable
             }
         }
     }
+
+    private bool IsUnlimited => _timeout == System.Threading.Timeout.InfiniteTimeSpan;
 
     public void Dispose()
     {

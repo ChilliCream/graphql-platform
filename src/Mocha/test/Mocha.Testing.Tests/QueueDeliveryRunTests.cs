@@ -18,7 +18,7 @@ public sealed class QueueDeliveryRunTests
         var ct = TestContext.Current.CancellationToken;
         var tracker = new MessageTracker();
         await using var orders = await SessionHost.StartAsync(
-            b => b.AddEventHandler<Placed>(_ => { }, "desk"),
+            b => b.AddTestEventHandler<Placed>(_ => { }, "desk"),
             ct,
             tracker);
         await tracker.RunAsync(() => orders.Bus.PublishAsync(new Placed(1), ct), s_options, ct);
@@ -26,7 +26,7 @@ public sealed class QueueDeliveryRunTests
 
         // act
         await using (await SessionHost.StartAsync(
-            b => b.AddEventHandler<Placed>(_ => { }, "second"),
+            b => b.AddTestEventHandler<Placed>(_ => { }, "second"),
             ct,
             tracker))
         {
@@ -93,7 +93,7 @@ public sealed class QueueDeliveryRunTests
             .AddDiagnosticEventListener(new HoldScheduled(released))
             .AddMessageTracking(tracker)
             .AddDiagnosticEventListener(new SignalReleased(released))
-            .AddEventHandler<Placed>(_ => { }, "desk")
+            .AddTestEventHandler<Placed>(_ => { }, "desk")
             .AddInMemory();
         await using var provider = services.BuildServiceProvider(validateScopes: true);
         await using var running = await provider.StartMessageBusAsync(ct);

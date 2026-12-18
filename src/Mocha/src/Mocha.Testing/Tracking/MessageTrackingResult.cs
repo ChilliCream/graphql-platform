@@ -12,7 +12,7 @@ public interface ITrackedMessages
 }
 
 /// <summary>Events between two positions in a tracker's history. Payloads are held by reference.</summary>
-public sealed class MessageTrackingResult : ITrackedMessages
+public sealed class MessageTrackingResult : ITrackedMessages, ITimelineFacts
 {
     private readonly ImmutableArray<TrackedMessage> _events;
     private readonly Func<TrackedMessage, bool>? _filter;
@@ -25,22 +25,24 @@ public sealed class MessageTrackingResult : ITrackedMessages
         _filter = filter;
         var timeline = filter is null ? events : [.. events.Where(filter)];
         Timeline = timeline;
-        Dispatched = TimelineIndex.Dispatched(timeline);
+        Facts = TimelineIndex.Facts(events);
+        Dispatched = TimelineIndex.Dispatched(timeline, Facts);
         Consumed = TimelineIndex.Consumed(events, timeline);
         Failed = TimelineIndex.Failed(timeline);
-        OutboxStates = TimelineIndex.OutboxStates(events);
     }
 
     public IReadOnlyList<TrackedMessage> Timeline { get; }
 
-    /// <summary>Successful logical dispatches, including messages staged in an outbox.</summary>
+    /// <summary>Completed dispatches, without messages that an outbox rolled back.</summary>
     public IReadOnlyList<TrackedMessage> Dispatched { get; }
 
     public IReadOnlyList<TrackedMessage> Consumed { get; }
 
     public IReadOnlyList<TrackedMessage> Failed { get; }
 
-    internal Dictionary<string, MessageDeliveryKind> OutboxStates { get; }
+    TimelineFacts ITimelineFacts.Facts => Facts;
+
+    private TimelineFacts Facts { get; }
 
     /// <summary>Filters the entire timeline to a single conversation.</summary>
     public MessageTrackingResult ForConversation(string conversationId)
@@ -59,19 +61,29 @@ public sealed class MessageTrackingResult : ITrackedMessages
 public static class TrackedMessageExtensions
 {
     public static IReadOnlyList<TrackedMessage> Published<T>(this ITrackedMessages source)
-        => Released<T>(source, m => m.Kind == MessageKind.Publish && m.ScheduledTime is null);
+        => source.Published<T>(null);
 
     public static IReadOnlyList<TrackedMessage> Sent<T>(this ITrackedMessages source)
-        => Released<T>(source, m => m.Kind == MessageKind.Send && m.ScheduledTime is null);
+        => source.Sent<T>(null);
 
     public static IReadOnlyList<TrackedMessage> Scheduled<T>(this ITrackedMessages source)
-        => Released<T>(source, m => m.ScheduledTime is not null);
+        => source.Scheduled<T>(null);
 
     public static IReadOnlyList<TrackedMessage> Staged<T>(this ITrackedMessages source)
-        => InOutbox<T>(source, MessageDeliveryKind.OutboxStaged);
+        => InOutbox<T>(source, source.Dispatched, null, MessageDeliveryKind.OutboxStaged);
+
+    public static IReadOnlyList<TrackedMessage> Committed<T>(this ITrackedMessages source)
+        => source.Committed<T>(null);
 
     public static IReadOnlyList<TrackedMessage> RolledBack<T>(this ITrackedMessages source)
-        => InOutbox<T>(source, MessageDeliveryKind.OutboxRolledBack);
+        => InOutbox<T>(
+            source,
+            source.Timeline.Where(m => m.Stage == MessageStage.Dispatched),
+            null,
+            MessageDeliveryKind.OutboxRolledBack);
+
+    public static IReadOnlyList<TrackedMessage> ReachedTransport<T>(this ITrackedMessages source)
+        => source.ReachedTransport<T>(null);
 
     public static IReadOnlyList<TrackedMessage> Consumed<T>(this ITrackedMessages source)
         => source.Consumed.Where(m => m.Message is T).ToArray();
@@ -84,43 +96,74 @@ public static class TrackedMessageExtensions
         MessageDeliveryKind kind)
         => source.Timeline.Where(m => m.Delivery == kind).ToArray();
 
-    private static TrackedMessage[] Released<T>(
-        ITrackedMessages source,
-        Func<TrackedMessage, bool> selects)
+    internal static TrackedMessage[] Published<T>(this ITrackedMessages source, Func<T, bool>? predicate)
+        => source.Dispatched<T>(
+            predicate,
+            m => m.Kind == MessageKind.Publish && m.ScheduledTime is null);
+
+    internal static TrackedMessage[] Sent<T>(this ITrackedMessages source, Func<T, bool>? predicate)
+        => source.Dispatched<T>(predicate, m => m.Kind == MessageKind.Send && m.ScheduledTime is null);
+
+    internal static TrackedMessage[] Scheduled<T>(this ITrackedMessages source, Func<T, bool>? predicate)
+        => source.Dispatched<T>(predicate, m => m.ScheduledTime is not null);
+
+    internal static TrackedMessage[] Committed<T>(this ITrackedMessages source, Func<T, bool>? predicate)
+        => InOutbox(source, source.Dispatched, predicate, MessageDeliveryKind.OutboxCommitted);
+
+    internal static TrackedMessage[] ReachedTransport<T>(
+        this ITrackedMessages source,
+        Func<T, bool>? predicate)
     {
-        var outbox = OutboxStates(source);
-        var released = new List<TrackedMessage>();
+        var sent = Facts(source).Sent;
+        return source.Dispatched
+            .Where(m => m.Message is T t
+                && (predicate is null || predicate(t))
+                && m.MessageId is { } id
+                && sent.Contains(id))
+            .ToArray();
+    }
+
+    internal static TrackedMessage[] Dispatched<T>(
+        this ITrackedMessages source,
+        Func<T, bool>? predicate,
+        Func<TrackedMessage, bool>? selects = null)
+    {
+        var facts = Facts(source);
+        var dispatched = new List<TrackedMessage>();
         foreach (var dispatch in source.Dispatched)
         {
-            if (dispatch.Message is not T || !selects(dispatch))
+            if (dispatch.Message is T t
+                && (selects is null || selects(dispatch))
+                && (predicate is null || predicate(t)))
             {
-                continue;
-            }
-
-            var state = StateOf(source, outbox, dispatch);
-            if (state is null or MessageDeliveryKind.OutboxCommitted)
-            {
-                released.Add(dispatch);
+                StateOf(source, facts, dispatch);
+                dispatched.Add(dispatch);
             }
         }
 
-        return [.. released];
+        return [.. dispatched];
     }
 
-    private static TrackedMessage[] InOutbox<T>(ITrackedMessages source, MessageDeliveryKind state)
+    private static TrackedMessage[] InOutbox<T>(
+        ITrackedMessages source,
+        IEnumerable<TrackedMessage> dispatches,
+        Func<T, bool>? predicate,
+        MessageDeliveryKind state)
     {
-        var outbox = OutboxStates(source);
-        return source.Dispatched
-            .Where(m => m.Message is T && StateOf(source, outbox, m) == state)
+        var facts = Facts(source);
+        return dispatches
+            .Where(m => m.Message is T t
+                && (predicate is null || predicate(t))
+                && StateOf(source, facts, m) == state)
             .ToArray();
     }
 
     private static MessageDeliveryKind? StateOf(
         ITrackedMessages source,
-        Dictionary<string, MessageDeliveryKind> outbox,
+        TimelineFacts facts,
         TrackedMessage dispatch)
     {
-        if (dispatch.MessageId is not { } id || !outbox.TryGetValue(id, out var state))
+        if (dispatch.MessageId is not { } id || !facts.OutboxStates.TryGetValue(id, out var state))
         {
             return null;
         }
@@ -133,8 +176,6 @@ public static class TrackedMessageExtensions
         return state;
     }
 
-    private static Dictionary<string, MessageDeliveryKind> OutboxStates(ITrackedMessages source)
-        => source is MessageTrackingResult result
-            ? result.OutboxStates
-            : TimelineIndex.OutboxStates(source.Timeline);
+    private static TimelineFacts Facts(ITrackedMessages source)
+        => source is ITimelineFacts indexed ? indexed.Facts : TimelineIndex.Facts(source.Timeline);
 }

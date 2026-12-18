@@ -86,6 +86,105 @@ public sealed class OutboxViewTests
         Assert.Empty(observed.RolledBack<OrderPlaced>());
     }
 
+    [Fact]
+    public void ShouldHavePublished_Should_StateHowManyMatched_When_MoreThanOneMessageMatches()
+    {
+        // arrange
+        var observed = Observed(
+            Dispatch("m1", new OrderPlaced(1), MessageKind.Publish, null),
+            Dispatch("m2", new OrderPlaced(2), MessageKind.Publish, null));
+
+        // act
+        var failure = Record.Exception(() => observed.ShouldHavePublished<OrderPlaced>());
+        var filtered = Record.Exception(() => observed.ShouldHavePublished<OrderPlaced>(2, o => o.Id == 2));
+
+        // assert
+        Assert.Equal(
+            "Expected exactly 1 OrderPlaced to be published, found 2.",
+            Assert.IsType<MessageTrackingException>(failure).Headline());
+        Assert.Equal(
+            "Expected exactly 2 OrderPlaced matching the predicate to be published, found 1.",
+            Assert.IsType<MessageTrackingException>(filtered).Headline());
+        Assert.Equal(
+            [new OrderPlaced(1), new OrderPlaced(2)],
+            observed.ShouldHavePublished<OrderPlaced>(2));
+    }
+
+    [Fact]
+    public void ShouldHavePublished_Should_ReturnTheMatch_When_UnknownOutcomeBelongsToAnotherMessage()
+    {
+        // arrange
+        var observed = Observed(
+            Dispatch("m1", new OrderPlaced(1), MessageKind.Publish, null),
+            Fact(MessageDeliveryKind.OutboxStaged, "m1"),
+            Fact(MessageDeliveryKind.OutboxOutcomeUnknown, "m1"),
+            Dispatch("m2", new OrderPlaced(2), MessageKind.Publish, null));
+
+        // act
+        var published = observed.ShouldHavePublished<OrderPlaced>(o => o.Id == 2);
+        var unknown = Record.Exception(() => observed.ShouldHaveDispatched<OrderPlaced>(o => o.Id == 1));
+
+        // assert
+        Assert.Equal(new OrderPlaced(2), published);
+        Assert.Equal(UnknownOutcome, Assert.IsType<MessageTrackingException>(unknown).Headline());
+    }
+
+    [Fact]
+    public void Dispatched_Should_LeaveOutTheMessage_When_OutboxRolledItBack()
+    {
+        // arrange
+        var rolledBack = Dispatch("m1", new OrderPlaced(1), MessageKind.Publish, null);
+        var committed = Dispatch("m2", new OrderPlaced(2), MessageKind.Publish, null);
+        var observed = Observed(
+            rolledBack,
+            Fact(MessageDeliveryKind.OutboxStaged, "m1"),
+            Fact(MessageDeliveryKind.OutboxRolledBack, "m1"),
+            committed,
+            Fact(MessageDeliveryKind.OutboxStaged, "m2"),
+            Fact(MessageDeliveryKind.OutboxCommitted, "m2"),
+            Fact(MessageDeliveryKind.TransportSent, "m2"));
+
+        // act
+        var dispatched = observed.Dispatched;
+
+        // assert
+        Assert.Equal([committed], dispatched);
+        Assert.Equal([committed], observed.Published<OrderPlaced>());
+        Assert.Equal([rolledBack], observed.RolledBack<OrderPlaced>());
+        Assert.Equal(new OrderPlaced(2), observed.ShouldHaveCommitted<OrderPlaced>());
+        Assert.Equal(new OrderPlaced(2), observed.ShouldHaveReachedTransport<OrderPlaced>());
+    }
+
+    [Fact]
+    public void Published_Should_ListTheMessage_When_ItIsStagedAndNotYetResolved()
+    {
+        // arrange
+        var staged = Dispatch("m1", new OrderPlaced(1), MessageKind.Publish, null);
+        var observed = Observed(staged, Fact(MessageDeliveryKind.OutboxStaged, "m1"));
+
+        // act
+        var published = observed.Published<OrderPlaced>();
+
+        // assert
+        Assert.Equal([staged], published);
+        Assert.Equal([staged], observed.Staged<OrderPlaced>());
+        Assert.Empty(observed.Committed<OrderPlaced>());
+        Assert.Empty(observed.ReachedTransport<OrderPlaced>());
+    }
+
+    [Fact]
+    public void BeginSession_Should_UseTheDefaultDeadlineOfARun_When_NoTimeoutIsGiven()
+    {
+        // arrange
+        var tracker = new MessageTracker();
+
+        // act
+        using var session = tracker.BeginSession();
+
+        // assert
+        Assert.Equal(TestRunOptions.Default.EffectiveTimeout, session.Timeout);
+    }
+
     private static MessageTrackingResult Observed(params TrackedMessage[] events) => new([.. events]);
 
     private static TrackedMessage Dispatch(

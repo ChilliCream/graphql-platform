@@ -62,7 +62,7 @@ public sealed class MessageTracker
         }
     }
 
-    /// <summary>Starts observing future operations. The default timeout per wait is ten seconds.</summary>
+    /// <summary>Starts observing future operations. Each wait uses the default deadline of a run.</summary>
     public MessageTrackingSession BeginSession(
         TimeSpan? timeout = null,
         Func<TrackedMessage, bool>? filter = null)
@@ -73,44 +73,13 @@ public sealed class MessageTracker
         MessageCheckpoint checkpoint,
         TimeSpan? timeout = null,
         Func<TrackedMessage, bool>? filter = null)
-        => new(this, Validate(checkpoint), timeout ?? TimeSpan.FromSeconds(10), filter);
+        => new(this, Validate(checkpoint), timeout ?? TrackingDefaults.Deadline, filter);
 
     /// <summary>Returns the complete history since the checkpoint, failing on truncation.</summary>
     public MessageTrackingResult Since(MessageCheckpoint checkpoint) => Snapshot(Validate(checkpoint));
 
     /// <summary>Returns the complete history. Use a checkpoint for long-lived fixtures.</summary>
     public MessageTrackingResult Snapshot() => Snapshot(0);
-
-    /// <summary>Runs an action and waits for an explicit condition within an independent session.</summary>
-    public async Task<MessageTrackingResult> TrackAsync(
-        Func<ValueTask> action,
-        Func<MessageTrackingSession, Task> until,
-        CancellationToken cancellationToken = default,
-        TimeSpan? timeout = null)
-    {
-        ArgumentNullException.ThrowIfNull(action);
-        ArgumentNullException.ThrowIfNull(until);
-        cancellationToken.ThrowIfCancellationRequested();
-        var budget = timeout ?? TimeSpan.FromSeconds(10);
-        var session = BeginSession(budget);
-        await using var lifetime = session.ConfigureAwait(false);
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        deadline.CancelAfter(budget);
-        try
-        {
-            await action().AsTask().WaitAsync(deadline.Token).ConfigureAwait(false);
-            await until(session).WaitAsync(deadline.Token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (deadline.IsCancellationRequested
-            && !cancellationToken.IsCancellationRequested)
-        {
-            throw ThrowHelper.TrackingFailure(
-                $"Timed out after {budget:c} running the action and its condition.",
-                session.Snapshot().Timeline);
-        }
-
-        return session.Snapshot();
-    }
 
     public Task<TestRun> RunAsync(
         Func<ValueTask> action,

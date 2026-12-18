@@ -7,21 +7,6 @@ namespace Mocha.Testing.Tests;
 public sealed class ObservationBoundaryTests
 {
     [Fact]
-    public async Task WaitAsync_Should_ScanAllExistingMessages_When_TimeoutIsZero()
-    {
-        // arrange
-        var probe = new MessageProbe<int>();
-        probe.Record(1);
-        probe.Record(2);
-
-        // act
-        var result = await probe.WaitAsync(i => i == 2, TimeSpan.Zero, TestContext.Current.CancellationToken);
-
-        // assert
-        Assert.Equal(2, result);
-    }
-
-    [Fact]
     public async Task RequestAsync_Should_RejectNull_When_ResponderReturnsNull()
     {
         // arrange
@@ -36,13 +21,13 @@ public sealed class ObservationBoundaryTests
     }
 
     [Fact]
-    public async Task AddRequestHandler_Should_RejectAmbiguousPeer_When_RealHandlerIsRegistered()
+    public async Task AddTestRequestHandler_Should_RejectAmbiguousPeer_When_RealHandlerIsRegistered()
     {
         // arrange
         var services = new ServiceCollection();
         services.AddMessageBus()
             .AddInMemory()
-            .AddRequestHandler<Find, Found>(_ => new Found())
+            .AddTestRequestHandler<Find, Found>(_ => new Found())
             .AddRequestHandler<RealHandler>();
         await using var provider = services.BuildServiceProvider();
 
@@ -57,16 +42,16 @@ public sealed class ObservationBoundaryTests
     }
 
     [Fact]
-    public async Task AddEventHandler_Should_EnsureDistinctIdentities_When_TypesShareSimpleName()
+    public async Task AddTestEventHandler_Should_EnsureDistinctIdentities_When_TypesShareSimpleName()
     {
         // arrange
         var services = new ServiceCollection();
         services.AddMessageBus()
             .AddInMemory()
-            .AddEventHandler<Order.Update>(_ => { })
-            .AddEventHandler<Customer.Update>(_ => { })
-            .AddRequestHandler<Find, Found>(_ => new Found())
-            .AddRequestHandler<Lookup, Found>(_ => new Found());
+            .AddTestEventHandler<Order.Update>(_ => { })
+            .AddTestEventHandler<Customer.Update>(_ => { })
+            .AddTestRequestHandler<Find, Found>(_ => new Found())
+            .AddTestRequestHandler<Lookup, Found>(_ => new Found());
         await using var provider = services.BuildServiceProvider();
 
         // act
@@ -75,15 +60,23 @@ public sealed class ObservationBoundaryTests
 
         // assert
         Assert.Equal(4, peers.Select(c => c.Urn).Distinct().Count());
+        Assert.Equal(
+            [
+                "TestFindRequestHandler1",
+                "TestLookupRequestHandler1",
+                "TestUpdateEventHandler1",
+                "TestUpdateEventHandler2"
+            ],
+            peers.Select(c => c.Name).Order(StringComparer.Ordinal));
     }
 
     [Fact]
-    public async Task TrackAsync_Should_DistinguishRequestAndReply_When_RealResponderAnswers()
+    public async Task ShouldHaveRequested_Should_DistinguishRequestAndReply_When_RealResponderAnswers()
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
         await using var fixture = await SessionHost.StartAsync(
-            b => b.AddRequestHandler<Find, Found>(_ => new Found()), ct);
+            b => b.AddTestRequestHandler<Find, Found>(_ => new Found()), ct);
         await using var session = fixture.Tracker.BeginSession();
 
         // act
@@ -119,9 +112,9 @@ public sealed class ObservationBoundaryTests
         // assert
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelled);
         Assert.Equal(new Found(), await stillWaiting);
-        await second.AssertNoneAsync(m => m.Message is Find, TimeSpan.Zero, ct);
+        await second.ShouldObserveNoneDuringAsync(m => m.Message is Find, TimeSpan.Zero, ct);
         await Assert.ThrowsAsync<MessageTrackingException>(() =>
-            second.AssertNoneAsync(m => m.Message is Found, TimeSpan.Zero, ct));
+            second.ShouldObserveNoneDuringAsync(m => m.Message is Found, TimeSpan.Zero, ct));
     }
 
     [Fact]
@@ -137,7 +130,7 @@ public sealed class ObservationBoundaryTests
         dispatch.Dispose();
 
         // assert
-        Assert.Throws<InvalidOperationException>(() => tracker.Since(before));
+        Assert.Throws<MessageTrackingException>(() => tracker.Since(before));
         Assert.Single(tracker.Since(after).Dispatched);
         Assert.Throws<ArgumentException>(() => tracker.Since(default));
     }
@@ -169,17 +162,17 @@ public sealed class ObservationBoundaryTests
     }
 
     [Fact]
-    public async Task WaitForInactivityAsync_Should_ReturnAfterQuietWindow_When_HistoryIsEmpty()
+    public async Task WaitForQuietPeriodAsync_Should_ReturnAfterQuietWindow_When_HistoryIsEmpty()
     {
         // arrange
         var tracker = new MessageTracker();
         await using var session = tracker.BeginSession();
 
         // act
-        await session.WaitForInactivityAsync(TimeSpan.FromMilliseconds(5), TestContext.Current.CancellationToken);
+        await session.WaitForQuietPeriodAsync(TimeSpan.FromMilliseconds(5), TestContext.Current.CancellationToken);
 
         // assert
-        session.Snapshot().ShouldHaveNoMessages();
+        Assert.Empty(session.Snapshot().Timeline);
     }
 
     public sealed record Find : IEventRequest<Found>;

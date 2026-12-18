@@ -9,14 +9,14 @@ public sealed class TrackingRegressionTests
     private static readonly TestRunOptions s_noDeadline = new() { Timeout = TimeSpan.FromDays(1) };
 
     [Fact]
-    public async Task AddEventHandler_Should_KeepNamedDelegatesSeparate_When_NamesDiffer()
+    public async Task AddTestEventHandler_Should_KeepNamedDelegatesSeparate_When_NamesDiffer()
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
         await using var host = await InMemoryTestHost.StartAsync(
             b => b
-                .AddEventHandler<Booked>(_ => { }, "audit-a")
-                .AddEventHandler<Booked>(_ => { }, "audit-b"),
+                .AddTestEventHandler<Booked>(_ => { }, "audit-a")
+                .AddTestEventHandler<Booked>(_ => { }, "audit-b"),
             ct);
 
         // act
@@ -32,17 +32,17 @@ public sealed class TrackingRegressionTests
     }
 
     [Fact]
-    public async Task SubscribeProbe_Should_ReceiveMessage_When_SiblingDelegateThrows()
+    public async Task AddTestEventHandler_Should_DeliverToSibling_When_OtherDelegateThrows()
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
-        MessageProbe<Booked>? probe = null;
+        var received = new List<Booked>();
         await using var host = await InMemoryTestHost.StartAsync(
             b =>
             {
                 b.AddResilience(p => p.On<InvalidOperationException>().Discard());
-                b.AddEventHandler<Booked>(_ => throw new InvalidOperationException("rejected"));
-                probe = b.SubscribeProbe<Booked>();
+                b.AddTestEventHandler<Booked>(_ => throw new InvalidOperationException("rejected"));
+                b.AddTestEventHandler<Booked>(received.Add);
             },
             ct);
 
@@ -53,20 +53,20 @@ public sealed class TrackingRegressionTests
             ct);
 
         // assert
-        Assert.Equal(new Booked(2, 10m), Assert.Single(probe!.Messages));
+        Assert.Equal(new Booked(2, 10m), Assert.Single(received));
         Assert.Single(run.Consumed<Booked>());
         Assert.Equal(["rejected"], run.Failed.Select(m => m.Error?.Message));
     }
 
     [Fact]
-    public async Task AssertNoneAsync_Should_Pass_When_WindowExceedsSessionTimeout()
+    public async Task ShouldObserveNoneDuringAsync_Should_Pass_When_WindowExceedsSessionTimeout()
     {
         // arrange
         var tracker = new MessageTracker();
         await using var session = tracker.BeginSession(TimeSpan.FromMilliseconds(1));
 
         // act
-        var error = await Record.ExceptionAsync(() => session.AssertNoneAsync(
+        var error = await Record.ExceptionAsync(() => session.ShouldObserveNoneDuringAsync(
             m => m.Message is Booked,
             TimeSpan.FromMilliseconds(30),
             TestContext.Current.CancellationToken));
@@ -82,7 +82,7 @@ public sealed class TrackingRegressionTests
         var ct = TestContext.Current.CancellationToken;
         await using var host = await InMemoryTestHost.StartAsync(
             b => b.AddResilience(p => p.On<InvalidOperationException>().Discard())
-                .AddEventHandler<Booked>(b => throw new InvalidOperationException(
+                .AddTestEventHandler<Booked>(b => throw new InvalidOperationException(
                     $"audit rejected booking {b.Id}: amount {b.Amount} too high\nsecond line")),
             ct);
 
@@ -114,7 +114,7 @@ public sealed class TrackingRegressionTests
             b => b
                 .AddMessageTracking(tracker)
                 .AddMessageTracking(tracker)
-                .AddEventHandler<Booked>(_ => { }),
+                .AddTestEventHandler<Booked>(_ => { }),
             ct,
             tracker);
 
@@ -127,26 +127,6 @@ public sealed class TrackingRegressionTests
         // assert
         Assert.Single(run.Published<Booked>());
         Assert.Single(run.Consumed<Booked>());
-    }
-
-    [Fact]
-    public async Task TrackAsync_Should_FailAtBudget_When_ActionNeverCompletes()
-    {
-        // arrange
-        var tracker = new MessageTracker();
-        var never = new TaskCompletionSource();
-
-        // act
-        var error = await Assert.ThrowsAsync<MessageTrackingException>(() => tracker.TrackAsync(
-            async () => await never.Task,
-            _ => Task.CompletedTask,
-            TestContext.Current.CancellationToken,
-            TimeSpan.FromMilliseconds(50)));
-
-        // assert
-        Assert.Equal(
-            "Timed out after 00:00:00.0500000 running the action and its condition.",
-            error.Headline());
     }
 
     [Fact]
@@ -225,7 +205,7 @@ public sealed class TrackingRegressionTests
             b =>
             {
                 b.Services.AddSingleton<TimeProvider>(time);
-                b.AddEventHandler<Booked>(_ => { });
+                b.AddTestEventHandler<Booked>(_ => { });
             },
             ct);
 
@@ -255,7 +235,7 @@ public sealed class TrackingRegressionTests
             b =>
             {
                 b.Services.AddSingleton<TimeProvider>(time);
-                b.AddEventHandler<Booked>(_ => { });
+                b.AddTestEventHandler<Booked>(_ => { });
             },
             ct);
         var scheduled = await host.RunAsync(
@@ -288,7 +268,7 @@ public sealed class TrackingRegressionTests
         var ct = TestContext.Current.CancellationToken;
         await using var host = await InMemoryTestHost.StartAsync(
             b => b.AddResilience(p => p.On<InvalidOperationException>().Discard())
-                .AddEventHandler<Booked>(_ => { })
+                .AddTestEventHandler<Booked>(_ => { })
                 .UseConsume(
                     new ConsumerMiddlewareConfiguration(
                         (_, next) => async context =>

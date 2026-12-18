@@ -11,9 +11,6 @@ internal static partial class ThrowHelper
     public static InvalidOperationException NullResponse(Type type)
         => new($"The configured responder returned null for {type.Name}.");
 
-    public static TimeoutException ProbeTimedOut(Type type, TimeSpan timeout, int count)
-        => new($"No matching {type.Name} within {timeout:c}. Checked {count} message(s).");
-
     public static InvalidOperationException MissingResponse(
         Type request,
         Type response,

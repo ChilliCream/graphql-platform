@@ -16,7 +16,7 @@ public sealed class RunFailureReportingTests
         // arrange
         var ct = TestContext.Current.CancellationToken;
         await using var host = await InMemoryTestHost.StartAsync(
-            b => b.AddRequestHandler<Find, Book>(
+            b => b.AddTestRequestHandler<Find, Book>(
                 _ => throw new InvalidOperationException("catalog offline")),
             ct);
 
@@ -46,7 +46,7 @@ public sealed class RunFailureReportingTests
         var ct = TestContext.Current.CancellationToken;
         var fault = new RemoteErrorException("Exception", "stock service faulted", "unseen", null);
         await using var host = await InMemoryTestHost.StartAsync(
-            b => b.AddEventHandler<Book>(_ => throw new InvalidOperationException("shelf full")),
+            b => b.AddTestEventHandler<Book>(_ => throw new InvalidOperationException("shelf full")),
             ct);
         await using var session = host.Tracker.BeginSession(s_deadline);
 
@@ -81,7 +81,7 @@ public sealed class RunFailureReportingTests
         var ct = TestContext.Current.CancellationToken;
         var failure = new InvalidOperationException("the action gave up");
         await using var host = await InMemoryTestHost.StartAsync(
-            b => b.AddEventHandler<Book>(_ => throw new InvalidOperationException("shelf full")),
+            b => b.AddTestEventHandler<Book>(_ => throw new InvalidOperationException("shelf full")),
             ct);
         await using var session = host.Tracker.BeginSession(s_deadline);
 
@@ -109,7 +109,7 @@ public sealed class RunFailureReportingTests
         var ct = TestContext.Current.CancellationToken;
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var host = await InMemoryTestHost.StartAsync(
-            b => b.AddEventHandler<Book>(_ => { }),
+            b => b.AddTestEventHandler<Book>(_ => { }),
             ct);
 
         // act
@@ -139,7 +139,7 @@ public sealed class RunFailureReportingTests
         // arrange
         var ct = TestContext.Current.CancellationToken;
         await using var host = await InMemoryTestHost.StartAsync(
-            b => b.AddEventHandler<Book>(_ => { }),
+            b => b.AddTestEventHandler<Book>(_ => { }),
             ct);
 
         // act

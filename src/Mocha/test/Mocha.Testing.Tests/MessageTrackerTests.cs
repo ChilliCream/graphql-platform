@@ -42,7 +42,7 @@ public sealed class MessageTrackerTests
     }
 
     [Fact]
-    public async Task TrackAsync_Should_KeepFailedAttempt_When_RetryPublishesToBatch()
+    public async Task RunAsync_Should_KeepFailedAttempt_When_RetryPublishesToBatch()
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
@@ -54,9 +54,9 @@ public sealed class MessageTrackerTests
             ct);
 
         // act
-        var result = await fixture.Tracker.TrackAsync(
+        var result = await fixture.Tracker.RunAsync(
             () => fixture.Bus.PublishAsync(new Ticket(3), ct),
-            session => session.WaitForConsumedAsync<Printed, Printer>(cancellationToken: ct),
+            new TestRunOptions { AllowFailures = true },
             ct);
 
         // assert
@@ -100,7 +100,7 @@ public sealed class MessageTrackerTests
         // arrange
         var ct = TestContext.Current.CancellationToken;
         await using var fixture = await SessionHost.StartAsync(
-            b => b.AddEventHandler<FastHandler>().AddEventHandler<Ticket>(async _ =>
+            b => b.AddEventHandler<FastHandler>().AddTestEventHandler<Ticket>(async _ =>
             {
                 await Task.Yield();
                 throw new InvalidOperationException("failed");
@@ -116,7 +116,7 @@ public sealed class MessageTrackerTests
         Assert.IsType<InvalidOperationException>(failure.Error);
         Assert.Equal(success, failure.Message);
         Assert.Equal(typeof(FastHandler), Assert.Single(session.Snapshot().Consumed<Ticket>()).ConsumerType);
-        Assert.Throws<MessageTrackingException>(() => session.Snapshot().ShouldHaveNoFailures());
+        Assert.NotEmpty(session.Snapshot().Failed);
     }
 
     [Fact]
@@ -165,7 +165,7 @@ public sealed class MessageTrackerTests
         Assert.Equal(2, events.Count);
         Assert.Equal(new Ticket(2), await session.WaitForConsumedAsync<Ticket>(host: "second", cancellationToken: ct));
         Assert.Equal(new Ticket(1), await session.WaitForConsumedAsync<Ticket>(host: "first", cancellationToken: ct));
-        session.Snapshot().ShouldHaveNoFailures();
+        Assert.Empty(session.Snapshot().Failed);
     }
 
     [Fact]

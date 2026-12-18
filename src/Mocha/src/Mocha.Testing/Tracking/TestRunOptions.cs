@@ -26,8 +26,13 @@ public sealed record TestRunOptions
 
     public TimeProvider? TimeProvider { get; init; }
 
-    internal TimeSpan EffectiveTimeout
-        => Timeout ?? (System.Diagnostics.Debugger.IsAttached
-            ? System.Threading.Timeout.InfiniteTimeSpan
-            : TimeSpan.FromSeconds(30));
+    internal TimeSpan EffectiveTimeout => Timeout ?? TrackingDefaults.Deadline;
+}
+
+internal static class TrackingDefaults
+{
+    public static TimeSpan Deadline
+        => System.Diagnostics.Debugger.IsAttached
+            ? Timeout.InfiniteTimeSpan
+            : TimeSpan.FromSeconds(30);
 }

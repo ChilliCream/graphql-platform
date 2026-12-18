@@ -14,7 +14,7 @@ public sealed class UnconsumedQueueTests
         // arrange
         var ct = TestContext.Current.CancellationToken;
         await using var host = await InMemoryTestHost.StartAsync(
-            b => b.AddEventHandler<Placed>(_ => { }, "desk"),
+            b => b.AddTestEventHandler<Placed>(_ => { }, "desk"),
             ct);
 
         // act
@@ -41,7 +41,7 @@ public sealed class UnconsumedQueueTests
         // arrange
         var ct = TestContext.Current.CancellationToken;
         await using var host = await InMemoryTestHost.StartAsync(
-            b => b.AddEventHandler<Placed>(_ => { }, "desk"),
+            b => b.AddTestEventHandler<Placed>(_ => { }, "desk"),
             ct);
 
         // act
@@ -68,7 +68,7 @@ public sealed class UnconsumedQueueTests
         // arrange
         var ct = TestContext.Current.CancellationToken;
         await using var host = await InMemoryTestHost.StartAsync(
-            b => b.AddEventHandler<Placed>(_ => { }, "desk"),
+            b => b.AddTestEventHandler<Placed>(_ => { }, "desk"),
             ct);
 
         // act

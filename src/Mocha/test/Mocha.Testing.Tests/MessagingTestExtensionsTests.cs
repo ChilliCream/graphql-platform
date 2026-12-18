@@ -14,7 +14,7 @@ public sealed class MessagingTestExtensionsTests
         var ct = TestContext.Current.CancellationToken;
         var services = new ServiceCollection();
         services.AddMessageBus().AddInMemory();
-        services.AddMessageBus().AddRequestHandler<Find, Result>(q => new Result(q.Id));
+        services.AddMessageBus().AddTestRequestHandler<Find, Result>(q => new Result(q.Id));
         await using var provider = services.BuildServiceProvider(validateScopes: true);
         await using var scope = provider.CreateAsyncScope();
         var bus = Assert.Single(scope.ServiceProvider.GetServices<IMessageBus>());
@@ -34,14 +34,14 @@ public sealed class MessagingTestExtensionsTests
     }
 
     [Fact]
-    public async Task AddEventHandler_Should_RegisterIndependentConsumers_When_MultipleDelegates()
+    public async Task AddTestEventHandler_Should_RegisterIndependentConsumers_When_MultipleDelegates()
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
         var events = new System.Collections.Concurrent.ConcurrentBag<int>();
         await using var host = await InMemoryTestHost.StartAsync(
-            b => b.AddEventHandler<Changed>(e => events.Add(e.Id))
-                .AddEventHandler<Changed>(e => events.Add(e.Id + 1)),
+            b => b.AddTestEventHandler<Changed>(e => events.Add(e.Id))
+                .AddTestEventHandler<Changed>(e => events.Add(e.Id + 1)),
             ct);
 
         // act

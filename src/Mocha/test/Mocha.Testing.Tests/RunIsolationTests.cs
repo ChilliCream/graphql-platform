@@ -18,8 +18,8 @@ public sealed class RunIsolationTests
         var ct = TestContext.Current.CancellationToken;
         var gates = new Gates();
         await using var host = await InMemoryTestHost.StartAsync(
-            b => b.AddEventHandler<OrderPlaced>(_ => { }, "fast")
-                .AddEventHandler<OrderPlaced>(o => gates.HoldAsync(o.Id), "slow"),
+            b => b.AddTestEventHandler<OrderPlaced>(_ => { }, "fast")
+                .AddTestEventHandler<OrderPlaced>(o => gates.HoldAsync(o.Id), "slow"),
             ct);
 
         // act
@@ -45,7 +45,7 @@ public sealed class RunIsolationTests
         var arrived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var host = await InMemoryTestHost.StartAsync(
-            b => b.AddEventHandler<OrderPlaced>(_ => { })
+            b => b.AddTestEventHandler<OrderPlaced>(_ => { })
                 .UseReceive(
                     new ReceiveMiddlewareConfiguration(
                         (_, next) => async context =>
@@ -80,7 +80,7 @@ public sealed class RunIsolationTests
         var gates = new Gates();
         await using var host = await InMemoryTestHost.StartAsync(
             b => b.AddRequestHandler<PlaceOrderHandler>()
-                .AddEventHandler<OrderPlaced>(async o =>
+                .AddTestEventHandler<OrderPlaced>(async o =>
                 {
                     await gates.HoldAsync(o.Id);
                     if (o.Id == 2)
@@ -103,7 +103,7 @@ public sealed class RunIsolationTests
 
         // assert
         Assert.Equal(
-            "The run failed: OrderPlaced HandlerFailed at TestOrderPlacedEventPeerB437F8D406EF: "
+            "The run failed: OrderPlaced HandlerFailed at TestOrderPlacedEventHandler1: "
                 + "InvalidOperationException: payment declined for order 2. "
                 + "Set TestRunOptions.AllowFailures to assert on failures instead.",
             second.Headline());
@@ -123,7 +123,7 @@ public sealed class RunIsolationTests
         await using var host = await InMemoryTestHost.StartAsync(
             b => b.AddResilience(p => p.On<InvalidOperationException>()
                     .Retry(5, TimeSpan.FromDays(1), RetryBackoffType.Constant))
-                .AddEventHandler<OrderPlaced>(
+                .AddTestEventHandler<OrderPlaced>(
                     _ => throw new InvalidOperationException("inventory service unavailable")),
             ct);
 
@@ -136,7 +136,7 @@ public sealed class RunIsolationTests
 
         // assert
         Assert.Equal(
-            "The run failed: OrderPlaced HandlerFailed at TestOrderPlacedEventPeerB437F8D406EF: "
+            "The run failed: OrderPlaced HandlerFailed at TestOrderPlacedEventHandler1: "
                 + "InvalidOperationException: inventory service unavailable. "
                 + "Set TestRunOptions.AllowFailures to assert on failures instead.",
             error.Headline());
@@ -152,7 +152,7 @@ public sealed class RunIsolationTests
             b => b.AddResilience(p => p.On<InvalidOperationException>()
                     .Retry(1, TimeSpan.Zero, RetryBackoffType.Constant)
                     .ThenRedeliver([TimeSpan.FromHours(1)]))
-                .AddEventHandler<OrderPlaced>(_ => throw new InvalidOperationException("declined")),
+                .AddTestEventHandler<OrderPlaced>(_ => throw new InvalidOperationException("declined")),
             ct);
 
         // act
@@ -175,7 +175,7 @@ public sealed class RunIsolationTests
         var ct = TestContext.Current.CancellationToken;
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var host = await InMemoryTestHost.StartAsync(
-            b => b.AddEventHandler<OrderPlaced>(_ => { }),
+            b => b.AddTestEventHandler<OrderPlaced>(_ => { }),
             ct);
         Task? background = null;
 
@@ -213,7 +213,7 @@ public sealed class RunIsolationTests
         // arrange
         var ct = TestContext.Current.CancellationToken;
         var host = await InMemoryTestHost.StartAsync(
-            b => b.AddEventHandler<OrderPlaced>(_ => { }),
+            b => b.AddTestEventHandler<OrderPlaced>(_ => { }),
             ct);
         await host.RunAsync(bus => bus.PublishAsync(new OrderPlaced(6), ct), s_noDeadline, ct);
         await using (var scope = host.Services.CreateAsyncScope())
@@ -243,7 +243,7 @@ public sealed class RunIsolationTests
         var ct = TestContext.Current.CancellationToken;
         var tracker = new MessageTracker(capacity: 16);
         await using var host = await SessionHost.StartAsync(
-            b => b.AddEventHandler<OrderPlaced>(_ => { }),
+            b => b.AddTestEventHandler<OrderPlaced>(_ => { }),
             ct,
             tracker);
 
@@ -261,7 +261,7 @@ public sealed class RunIsolationTests
 
         // assert
         Assert.Equal(40, run.Consumed<OrderPlaced>().Count);
-        Assert.Throws<InvalidOperationException>(tracker.Snapshot);
+        Assert.Throws<MessageTrackingException>(tracker.Snapshot);
     }
 
     [Fact]
@@ -271,7 +271,7 @@ public sealed class RunIsolationTests
         var ct = TestContext.Current.CancellationToken;
         var gates = new Gates();
         await using var host = await InMemoryTestHost.StartAsync(
-            b => b.AddEventHandler<OrderPlaced>(o => gates.HoldAsync(o.Id), "stuck"),
+            b => b.AddTestEventHandler<OrderPlaced>(o => gates.HoldAsync(o.Id), "stuck"),
             ct);
 
         // act
