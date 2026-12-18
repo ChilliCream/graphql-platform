@@ -340,12 +340,7 @@ namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsGetHero
     ///   hero(episode: NEW_HOPE) {
     ///     __typename
     ///     name
-    ///     ... on Droid {
-    ///       id
-    ///     }
-    ///     ... on Human {
-    ///       id
-    ///     }
+    ///     id
     ///   }
     /// }
     /// </code>
@@ -359,8 +354,8 @@ namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsGetHero
 
         public static GetHeroQueryDocument Instance { get; } = new GetHeroQueryDocument();
         public global::StrawberryShake.OperationKind Kind => global::StrawberryShake.OperationKind.Query;
-        public global::System.ReadOnlySpan<global::System.Byte> Body => "query GetHero { hero(episode: NEW_HOPE) { __typename name ... on Droid { id } ... on Human { id } } }"u8;
-        public global::StrawberryShake.DocumentHash Hash { get; } = new global::StrawberryShake.DocumentHash("sha1Hash", "95ca68547e3a55b9ff81efe79b33a417b2f0690b");
+        public global::System.ReadOnlySpan<global::System.Byte> Body => "query GetHero { hero(episode: NEW_HOPE) { __typename name id } }"u8;
+        public global::StrawberryShake.DocumentHash Hash { get; } = new global::StrawberryShake.DocumentHash("sha1Hash", "27dad21216c60c72a3606479a751e5efbdf08761");
 
         public override global::System.String ToString()
         {
@@ -380,12 +375,7 @@ namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsGetHero
     ///   hero(episode: NEW_HOPE) {
     ///     __typename
     ///     name
-    ///     ... on Droid {
-    ///       id
-    ///     }
-    ///     ... on Human {
-    ///       id
-    ///     }
+    ///     id
     ///   }
     /// }
     /// </code>
@@ -464,12 +454,7 @@ namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsGetHero
     ///   hero(episode: NEW_HOPE) {
     ///     __typename
     ///     name
-    ///     ... on Droid {
-    ///       id
-    ///     }
-    ///     ... on Human {
-    ///       id
-    ///     }
+    ///     id
     ///   }
     /// }
     /// </code>

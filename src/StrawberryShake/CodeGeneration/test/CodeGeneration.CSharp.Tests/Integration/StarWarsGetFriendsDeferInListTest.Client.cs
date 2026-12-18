@@ -603,20 +603,10 @@ namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsGetFriendsDe
     ///       nodes {
     ///         __typename
     ///         ...CharacterName @defer(label: "CharacterName")
-    ///         ... on Droid {
-    ///           id
-    ///         }
-    ///         ... on Human {
-    ///           id
-    ///         }
+    ///         id
     ///       }
     ///     }
-    ///     ... on Droid {
-    ///       id
-    ///     }
-    ///     ... on Human {
-    ///       id
-    ///     }
+    ///     id
     ///   }
     /// }
     /// 
@@ -635,8 +625,8 @@ namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsGetFriendsDe
 
         public static GetHeroQueryDocument Instance { get; } = new GetHeroQueryDocument();
         public global::StrawberryShake.OperationKind Kind => global::StrawberryShake.OperationKind.Query;
-        public global::System.ReadOnlySpan<global::System.Byte> Body => "query GetHero { hero(episode: NEW_HOPE) { __typename friends { __typename nodes { __typename ...CharacterName @defer(label: \"CharacterName\") ... on Droid { id } ... on Human { id } } } ... on Droid { id } ... on Human { id } } } fragment CharacterName on Character { _isCharacterNameFulfilled: __typename name }"u8;
-        public global::StrawberryShake.DocumentHash Hash { get; } = new global::StrawberryShake.DocumentHash("sha1Hash", "d973d4cde90cbfaceb7cc80bbaea6202fa83ab2c");
+        public global::System.ReadOnlySpan<global::System.Byte> Body => "query GetHero { hero(episode: NEW_HOPE) { __typename friends { __typename nodes { __typename ...CharacterName @defer(label: \"CharacterName\") id } } id } } fragment CharacterName on Character { _isCharacterNameFulfilled: __typename name }"u8;
+        public global::StrawberryShake.DocumentHash Hash { get; } = new global::StrawberryShake.DocumentHash("sha1Hash", "4bfb2a7e1422f6d0af9d39228f0fb85f83b27373");
 
         public override global::System.String ToString()
         {
@@ -660,20 +650,10 @@ namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsGetFriendsDe
     ///       nodes {
     ///         __typename
     ///         ...CharacterName @defer(label: "CharacterName")
-    ///         ... on Droid {
-    ///           id
-    ///         }
-    ///         ... on Human {
-    ///           id
-    ///         }
+    ///         id
     ///       }
     ///     }
-    ///     ... on Droid {
-    ///       id
-    ///     }
-    ///     ... on Human {
-    ///       id
-    ///     }
+    ///     id
     ///   }
     /// }
     /// 
@@ -761,20 +741,10 @@ namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsGetFriendsDe
     ///       nodes {
     ///         __typename
     ///         ...CharacterName @defer(label: "CharacterName")
-    ///         ... on Droid {
-    ///           id
-    ///         }
-    ///         ... on Human {
-    ///           id
-    ///         }
+    ///         id
     ///       }
     ///     }
-    ///     ... on Droid {
-    ///       id
-    ///     }
-    ///     ... on Human {
-    ///       id
-    ///     }
+    ///     id
     ///   }
     /// }
     /// 

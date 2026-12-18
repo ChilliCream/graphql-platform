@@ -182,9 +182,6 @@ namespace Foo.Bar
     ///   node(id: $id) {
     ///     __typename
     ///     id
-    ///     ... on Workspace {
-    ///       id
-    ///     }
     ///   }
     /// }
     /// </code>
@@ -198,8 +195,8 @@ namespace Foo.Bar
 
         public static NodesQueryDocument Instance { get; } = new NodesQueryDocument();
         public global::StrawberryShake.OperationKind Kind => global::StrawberryShake.OperationKind.Query;
-        public global::System.ReadOnlySpan<global::System.Byte> Body => "query Nodes($id: ID!) { node(id: $id) { __typename id ... on Workspace { id } } }"u8;
-        public global::StrawberryShake.DocumentHash Hash { get; } = new global::StrawberryShake.DocumentHash("sha1Hash", "86342fe724e154da3e9ddee8d2b79bcfabc79214");
+        public global::System.ReadOnlySpan<global::System.Byte> Body => "query Nodes($id: ID!) { node(id: $id) { __typename id } }"u8;
+        public global::StrawberryShake.DocumentHash Hash { get; } = new global::StrawberryShake.DocumentHash("sha1Hash", "d2423145d3bd515119d6b3e287467a373ed87039");
 
         public override global::System.String ToString()
         {
@@ -219,9 +216,6 @@ namespace Foo.Bar
     ///   node(id: $id) {
     ///     __typename
     ///     id
-    ///     ... on Workspace {
-    ///       id
-    ///     }
     ///   }
     /// }
     /// </code>
@@ -315,9 +309,6 @@ namespace Foo.Bar
     ///   node(id: $id) {
     ///     __typename
     ///     id
-    ///     ... on Workspace {
-    ///       id
-    ///     }
     ///   }
     /// }
     /// </code>

@@ -607,12 +607,7 @@ namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsGetFriendsDe
     ///     __typename
     ///     name
     ///     ...FriendsList @defer(label: "FriendsListLabel")
-    ///     ... on Droid {
-    ///       id
-    ///     }
-    ///     ... on Human {
-    ///       id
-    ///     }
+    ///     id
     ///   }
     /// }
     /// 
@@ -623,12 +618,7 @@ namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsGetFriendsDe
     ///     nodes {
     ///       __typename
     ///       name
-    ///       ... on Droid {
-    ///         id
-    ///       }
-    ///       ... on Human {
-    ///         id
-    ///       }
+    ///       id
     ///     }
     ///   }
     /// }
@@ -643,8 +633,8 @@ namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsGetFriendsDe
 
         public static GetHeroQueryDocument Instance { get; } = new GetHeroQueryDocument();
         public global::StrawberryShake.OperationKind Kind => global::StrawberryShake.OperationKind.Query;
-        public global::System.ReadOnlySpan<global::System.Byte> Body => "query GetHero { hero(episode: NEW_HOPE) { __typename name ...FriendsList @defer(label: \"FriendsListLabel\") ... on Droid { id } ... on Human { id } } } fragment FriendsList on Character { _isFriendsListFulfilled: __typename friends { __typename nodes { __typename name ... on Droid { id } ... on Human { id } } } }"u8;
-        public global::StrawberryShake.DocumentHash Hash { get; } = new global::StrawberryShake.DocumentHash("sha1Hash", "db5e1e606145b94143ec39702d2a9f103b2798b7");
+        public global::System.ReadOnlySpan<global::System.Byte> Body => "query GetHero { hero(episode: NEW_HOPE) { __typename name ...FriendsList @defer(label: \"FriendsListLabel\") id } } fragment FriendsList on Character { _isFriendsListFulfilled: __typename friends { __typename nodes { __typename name id } } }"u8;
+        public global::StrawberryShake.DocumentHash Hash { get; } = new global::StrawberryShake.DocumentHash("sha1Hash", "ece6d6c2df5b56ee9c944b00c3fcc290ae25b168");
 
         public override global::System.String ToString()
         {
@@ -665,12 +655,7 @@ namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsGetFriendsDe
     ///     __typename
     ///     name
     ///     ...FriendsList @defer(label: "FriendsListLabel")
-    ///     ... on Droid {
-    ///       id
-    ///     }
-    ///     ... on Human {
-    ///       id
-    ///     }
+    ///     id
     ///   }
     /// }
     /// 
@@ -681,12 +666,7 @@ namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsGetFriendsDe
     ///     nodes {
     ///       __typename
     ///       name
-    ///       ... on Droid {
-    ///         id
-    ///       }
-    ///       ... on Human {
-    ///         id
-    ///       }
+    ///       id
     ///     }
     ///   }
     /// }
@@ -767,12 +747,7 @@ namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsGetFriendsDe
     ///     __typename
     ///     name
     ///     ...FriendsList @defer(label: "FriendsListLabel")
-    ///     ... on Droid {
-    ///       id
-    ///     }
-    ///     ... on Human {
-    ///       id
-    ///     }
+    ///     id
     ///   }
     /// }
     /// 
@@ -783,12 +758,7 @@ namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsGetFriendsDe
     ///     nodes {
     ///       __typename
     ///       name
-    ///       ... on Droid {
-    ///         id
-    ///       }
-    ///       ... on Human {
-    ///         id
-    ///       }
+    ///       id
     ///     }
     ///   }
     /// }
