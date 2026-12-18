@@ -9,9 +9,9 @@ namespace Mocha.EntityFrameworkCore.Postgres.Tests.Acceptance;
 public sealed class PostgresTransportRunTests(PostgresFixture fixture) : IClassFixture<PostgresFixture>
 {
     private static readonly TestRunOptions s_shortTimeout = new() { Timeout = TimeSpan.FromSeconds(5) };
+    private static readonly TestRunOptions s_options = new() { Timeout = TimeSpan.FromMinutes(1) };
 
     [Fact]
-    [Trait("KnownDefect", "B3")]
     public async Task RunAsync_Should_ReturnAfterDownstreamConsumers_When_DownstreamQueueIsBusy()
     {
         // arrange
@@ -35,25 +35,23 @@ public sealed class PostgresTransportRunTests(PostgresFixture fixture) : IClassF
         await using var session = tracker.BeginSession(AcceptanceHost.Deadline);
 
         // act
-        var pending = tracker.RunAsync(() => bus.PublishAsync(new StepA(1), ct), ct);
+        var pending = tracker.RunAsync(() => bus.PublishAsync(new StepA(1), ct), s_options, ct);
         await session.WaitForAsync(
             m => m.Stage == MessageStage.Received && m.Message is StepA,
             "receive of StepA to close",
             ct);
+        var completedWhileBusy = pending.IsCompleted;
         plug.Release();
+        var run = await pending;
 
         // assert
-        await KnownDefect.ExpectAsync<MessageTrackingException>("B3", async () =>
-        {
-            var run = await pending;
-            run.ShouldHaveConsumed<StepB>(b => b.Id == 1);
-            run.ShouldHaveConsumed<StepC>(c => c.Id == 1);
-            Assert.Throws<MessageTrackingException>(run.ShouldNotHaveConsumed<StepC>);
-        });
+        Assert.False(completedWhileBusy);
+        run.ShouldHaveConsumed<StepB>(b => b.Id == 1);
+        run.ShouldHaveConsumed<StepC>(c => c.Id == 1);
+        Assert.Throws<MessageTrackingException>(run.ShouldNotHaveConsumed<StepC>);
     }
 
     [Fact]
-    [Trait("KnownDefect", "B3")]
     public async Task RunAsync_Should_ReturnAfterConsumerOnAnotherHost_When_ItsQueueIsBusy()
     {
         // arrange
@@ -68,25 +66,23 @@ public sealed class PostgresTransportRunTests(PostgresFixture fixture) : IClassF
         await using var session = tracker.BeginSession(AcceptanceHost.Deadline);
 
         // act
-        var pending = tracker.RunAsync(() => bus.PublishAsync(new OrderPlaced(1), ct), ct);
+        var pending = tracker.RunAsync(() => bus.PublishAsync(new OrderPlaced(1), ct), s_options, ct);
         await session.WaitForAsync(
             m => m.Stage == MessageStage.Received && m.Host == "orders" && m.Message is OrderPlaced { Id: 1 },
             "receive of OrderPlaced on orders to close",
             ct);
+        var completedWhileBusy = pending.IsCompleted;
         plug.Release();
+        var run = await pending;
 
         // assert
-        await KnownDefect.ExpectAsync<MessageTrackingException>("B3", async () =>
-        {
-            var run = await pending;
-            run.ShouldHaveConsumed<OrderPlaced, ShippingHandler>(o => o.Id == 1);
-            run.ShouldHavePublished<OrderShipped>(s => s.Id == 1);
-            Assert.Throws<MessageTrackingException>(run.ShouldNotHavePublished<OrderShipped>);
-        });
+        Assert.False(completedWhileBusy);
+        run.ShouldHaveConsumed<OrderPlaced, ShippingHandler>(o => o.Id == 1);
+        run.ShouldHavePublished<OrderShipped>(s => s.Id == 1);
+        Assert.Throws<MessageTrackingException>(run.ShouldNotHavePublished<OrderShipped>);
     }
 
     [Fact]
-    [Trait("KnownDefect", "B3")]
     public async Task RunAsync_Should_ReturnAfterSecondHopOnAnotherHost_When_ItsQueueIsBusy()
     {
         // arrange
@@ -101,20 +97,19 @@ public sealed class PostgresTransportRunTests(PostgresFixture fixture) : IClassF
         await using var session = tracker.BeginSession(AcceptanceHost.Deadline);
 
         // act
-        var pending = tracker.RunAsync(() => bus.PublishAsync(new OrderPlaced(1), ct), ct);
+        var pending = tracker.RunAsync(() => bus.PublishAsync(new OrderPlaced(1), ct), s_options, ct);
         await session.WaitForAsync(
             m => m.Stage == MessageStage.Received && m.Host == "shipping" && m.Message is OrderPlaced { Id: 1 },
             "receive of OrderPlaced on shipping to close",
             ct);
+        var completedWhileBusy = pending.IsCompleted;
         plug.Release();
+        var run = await pending;
 
         // assert
-        await KnownDefect.ExpectAsync<MessageTrackingException>("B3", async () =>
-        {
-            var run = await pending;
-            run.ShouldHaveConsumed<OrderShipped>(s => s.Id == 1);
-            Assert.Throws<MessageTrackingException>(run.ShouldNotHaveConsumed<OrderShipped>);
-        });
+        Assert.False(completedWhileBusy);
+        run.ShouldHaveConsumed<OrderShipped>(s => s.Id == 1);
+        Assert.Throws<MessageTrackingException>(run.ShouldNotHaveConsumed<OrderShipped>);
     }
 
     [Fact]

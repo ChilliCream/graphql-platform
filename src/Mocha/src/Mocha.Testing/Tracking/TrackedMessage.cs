@@ -47,6 +47,7 @@ public sealed record TrackedMessage
 
     internal object? Origin { get; init; }
     internal bool ReportsDeliveries { get; init; }
+    internal string? QueueAddress { get; init; }
 }
 
 /// <summary>A pipeline observation. The delivery stage carries a provider-specific decision.</summary>

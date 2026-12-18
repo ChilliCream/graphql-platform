@@ -2,7 +2,6 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using Mocha.Middlewares;
 using Mocha.Sagas;
-using Mocha.Transport.InMemory;
 
 namespace Mocha.Testing;
 
@@ -159,7 +158,8 @@ internal sealed class TrackingListener(MessageTracker tracker, string host, stri
             TransactionId = delivery?.TransactionId,
             Error = delivery?.Exception ?? attempt?.Error,
             Origin = TestRunContext.Current(tracker),
-            ReportsDeliveries = outgoing?.Endpoint?.Transport is InMemoryMessagingTransport
+            ReportsDeliveries = outgoing?.Endpoint?.Transport.ReportsQueueDeliveries ?? false,
+            QueueAddress = delivery?.Address?.ToString()
         });
     }
 

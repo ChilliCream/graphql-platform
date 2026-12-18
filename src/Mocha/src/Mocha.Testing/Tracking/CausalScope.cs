@@ -1,6 +1,7 @@
 namespace Mocha.Testing;
 
-internal sealed class CausalScope(MessageTracker tracker) : RunScope(tracker, new RunLedger())
+internal sealed class CausalScope(MessageTracker tracker)
+    : RunScope(tracker, new RunLedger(tracker.Consumed))
 {
     private readonly HashSet<string> _conversations = [with(StringComparer.Ordinal)];
     private readonly HashSet<string> _messages = [with(StringComparer.Ordinal)];

@@ -158,7 +158,7 @@ public sealed class CausalScopeTests
                 _ => Event(MessageStage.Dispatched, "m1", "c1", attempt: 1)),
             new(
                 "receive-a",
-                ["enqueue-a"],
+                ["dispatch-start"],
                 _ => Event(MessageStage.ReceiveStarted, "m1", "c1", attempt: 2)),
             new(
                 "consume-a",
@@ -175,7 +175,7 @@ public sealed class CausalScopeTests
             new("ack-a", ["received-a"], _ => Delivery(MessageDeliveryKind.Acknowledged, "q/a")),
             new(
                 "receive-b",
-                ["enqueue-b"],
+                ["dispatch-start"],
                 _ => Event(MessageStage.ReceiveStarted, "m1", "c1", attempt: 4)),
             new(
                 "received-b",
@@ -190,7 +190,7 @@ public sealed class CausalScopeTests
         foreach (var order in Orders(steps, []))
         {
             orders++;
-            var scope = new CausalScope(new MessageTracker());
+            var scope = new CausalScope(Consuming("q/a", "q/b"));
             for (var i = 0; i < order.Count; i++)
             {
                 scope.TryAccept(order[i].Create(scope));
@@ -229,7 +229,7 @@ public sealed class CausalScopeTests
     public void DescribePending_Should_ListWorkInFlight_When_ConsumerIsStillRunning()
     {
         // arrange
-        var scope = new CausalScope(new MessageTracker());
+        var scope = new CausalScope(Consuming("memory://h/q/audit"));
         var dispatch = Event(MessageStage.DispatchStarted, "m1", "c1", attempt: 1) with
         {
             MessageType = typeof(Order)
@@ -268,8 +268,20 @@ public sealed class CausalScopeTests
         => Event(MessageStage.Delivery, "m1", "c1", delivery: kind) with
         {
             Destination = address,
+            QueueAddress = address,
             ReportsDeliveries = true
         };
+
+    private static MessageTracker Consuming(params string[] queues)
+    {
+        var tracker = new MessageTracker();
+        foreach (var queue in queues)
+        {
+            tracker.Record(Delivery(MessageDeliveryKind.ReceiverStarted, queue));
+        }
+
+        return tracker;
+    }
 
     private static TrackedMessage Root(TrackedMessage item, CausalScope scope)
         => item with { Origin = scope };

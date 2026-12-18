@@ -24,7 +24,7 @@ public readonly struct MessageCheckpoint
 public sealed class MessageTracker
 {
     private readonly TrackedMessage[] _history;
-    private readonly RunLedger _ledger = new();
+    private readonly RunLedger _ledger;
     private readonly List<CausalScope> _scopes = [];
     private readonly List<CausalScope> _causalRuns = [];
     private readonly List<Leftover> _leftRunning = [];
@@ -42,7 +42,10 @@ public sealed class MessageTracker
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
         _history = new TrackedMessage[capacity];
+        _ledger = new RunLedger(Consumed);
     }
+
+    internal ConsumedQueues Consumed { get; } = new();
 
     /// <summary>Creates a listener to register on a host before building its runtime.</summary>
     public IMessagingDiagnosticEventListener ForHost(string host, string bus = "default")
@@ -529,8 +532,15 @@ public sealed class MessageTracker
             signal = _changed;
             _changed = null;
 
+            var receiver = item.Delivery
+                is MessageDeliveryKind.ReceiverStarted or MessageDeliveryKind.ReceiverStopped;
+            if (receiver)
+            {
+                Consumed.Account(item);
+            }
+
             var note = _ledger.Account(item);
-            var observed = false;
+            var observed = receiver;
             if (_exclusive is { } exclusive)
             {
                 exclusive.Append(item, note);
@@ -546,10 +556,15 @@ public sealed class MessageTracker
                 if (scope.TryAccept(item))
                 {
                     observed = true;
-                    if (scope.TakeSignal() is { } changed)
-                    {
-                        (scopes ??= []).Add(changed);
-                    }
+                }
+                else if (!receiver)
+                {
+                    continue;
+                }
+
+                if (scope.TakeSignal() is { } changed)
+                {
+                    (scopes ??= []).Add(changed);
                 }
             }
 
