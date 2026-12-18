@@ -22,10 +22,8 @@ jobs:
       contents: read
     outputs:
       git_tag: ${{ steps.ctx.outputs.git_tag }}
-      major: ${{ steps.ctx.outputs.major }}
       is_stable: ${{ steps.ctx.outputs.is_stable }}
-      is_active_major: ${{ steps.ctx.outputs.is_active_major }}
-      is_highest_stable_major: ${{ steps.ctx.outputs.is_highest_stable_major }}
+      is_latest: ${{ steps.ctx.outputs.is_latest }}
     steps:
       - name: 🧮 Compute
         id: ctx
@@ -35,7 +33,6 @@ jobs:
         run: |
           set -euo pipefail
           GIT_TAG="${GITHUB_REF#refs/tags/}"
-          MAJOR="${GIT_TAG%%.*}"
 
           number='(0|[1-9][0-9]*)'
           identifier='(0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)'
@@ -50,31 +47,21 @@ jobs:
             IS_STABLE=false
           fi
 
-          # Highest stable major already published as a non-prerelease, non-draft GitHub Release.
-          HIGHEST=$(gh release list --repo "$GITHUB_REPOSITORY" \
-            --exclude-drafts --exclude-pre-releases \
-            --limit 100 \
-            --json tagName \
-            --jq '[.[] | .tagName | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$")) | split(".")[0] | tonumber] | max // 0')
-
-          if [[ "$MAJOR" -ge "$HIGHEST" ]]; then
-            IS_ACTIVE_MAJOR=true
-          else
-            IS_ACTIVE_MAJOR=false
-          fi
-
-          if [[ "$IS_STABLE" == "true" && "$IS_ACTIVE_MAJOR" == "true" ]]; then
-            IS_HIGHEST_STABLE_MAJOR=true
-          else
-            IS_HIGHEST_STABLE_MAJOR=false
+          # A stable release is the latest when its tag is the highest stable tag in the repository.
+          IS_LATEST=false
+          if [[ "$IS_STABLE" == "true" ]]; then
+            HIGHEST_TAG=$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/" \
+              --jq '.[].ref | ltrimstr("refs/tags/") | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))' \
+              | sort --version-sort | tail -n 1)
+            if [[ "$HIGHEST_TAG" == "$GIT_TAG" ]]; then
+              IS_LATEST=true
+            fi
           fi
 
           {
             echo "git_tag=$GIT_TAG"
-            echo "major=$MAJOR"
             echo "is_stable=$IS_STABLE"
-            echo "is_active_major=$IS_ACTIVE_MAJOR"
-            echo "is_highest_stable_major=$IS_HIGHEST_STABLE_MAJOR"
+            echo "is_latest=$IS_LATEST"
           } | tee -a "$GITHUB_OUTPUT"
 
       - name: 🛣️ Require release branch
@@ -712,9 +699,8 @@ jobs:
       id-token: write
     env:
       GIT_TAG: ${{ needs.compute-release-context.outputs.git_tag }}
-      MAJOR: ${{ needs.compute-release-context.outputs.major }}
       IS_STABLE: ${{ needs.compute-release-context.outputs.is_stable }}
-      IS_HIGHEST_STABLE_MAJOR: ${{ needs.compute-release-context.outputs.is_highest_stable_major }}
+      IS_LATEST: ${{ needs.compute-release-context.outputs.is_latest }}
 
     steps:
       - name: 🧰 Set up Node
@@ -738,10 +724,11 @@ jobs:
           set -euo pipefail
 
           # Pick the band this release publishes under, based on release context.
-          if [[ "$IS_HIGHEST_STABLE_MAJOR" == "true" ]]; then
+          if [[ "$IS_LATEST" == "true" ]]; then
             PRIMARY_BAND="latest"
           elif [[ "$IS_STABLE" == "true" ]]; then
-            PRIMARY_BAND="latest-${MAJOR}"
+            IFS=. read -r major minor _ <<< "$GIT_TAG"
+            PRIMARY_BAND="latest-$major.$minor"
           elif [[ "$GIT_TAG" =~ -rc\. ]]; then
             PRIMARY_BAND="rc"
           else
@@ -894,6 +881,7 @@ jobs:
     env:
       GIT_TAG: ${{ needs.compute-release-context.outputs.git_tag }}
       IS_STABLE: ${{ needs.compute-release-context.outputs.is_stable }}
+      IS_LATEST: ${{ needs.compute-release-context.outputs.is_latest }}
 
     steps:
       - name: 📥 Download all release artifacts
@@ -951,7 +939,8 @@ jobs:
           gh release edit "$GIT_TAG" \
             --repo "${{ github.repository }}" \
             --draft=false \
-            --prerelease=$prerelease
+            --prerelease=$prerelease \
+            --latest="$IS_LATEST"
 
   update-homebrew:
     name: 🍺 Update Homebrew Tap
