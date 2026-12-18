@@ -1,9 +1,11 @@
+using System.Collections.Immutable;
 using HotChocolate.Fusion.Language;
 using HotChocolate.Fusion.Logging;
 using HotChocolate.Fusion.RouterContext;
 using HotChocolate.Language;
 using HotChocolate.Types.Mutable;
 using static HotChocolate.Fusion.Properties.CompositionResources;
+using MappingArgumentNode = HotChocolate.Fusion.Language.ArgumentNode;
 using MappingLocation = HotChocolate.Fusion.Language.Location;
 
 namespace HotChocolate.Fusion.Mapping;
@@ -25,6 +27,8 @@ internal sealed class MappingPlaceValidator(
         "toString", "split", "trim", "trimStart", "trimEnd", "keysToCamelCase",
         "keysToCamelCaseDeep"
     ];
+
+    private bool _valid;
 
     public bool UsesExtendedSyntax { get; private set; }
 
@@ -61,8 +65,6 @@ internal sealed class MappingPlaceValidator(
 
         return _valid;
     }
-
-    private bool _valid;
 
     private string? Visit(
         IFieldSelectionMapSyntaxNode node,
@@ -219,8 +221,7 @@ internal sealed class MappingPlaceValidator(
         }
     }
 
-    private void ValidateArguments(
-        System.Collections.Immutable.ImmutableArray<Language.ArgumentNode> arguments)
+    private void ValidateArguments(ImmutableArray<MappingArgumentNode> arguments)
     {
         if (arguments is [{ } first, ..])
         {
