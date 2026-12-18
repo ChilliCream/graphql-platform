@@ -110,7 +110,8 @@ public sealed class ConnectorSelectionReaderTests
         Assert.Equal(["User.address", "Address.city"],
             result.Fields.Select(f => f.Field.Coordinate.ToString()));
         Assert.Equal(
-            [null, "User.address"], result.Fields.Select(f => f.Parent?.Field.Coordinate.ToString()));
+            [null, "User.address"],
+            result.Fields.Select(f => f.Parent?.Field.Coordinate.ToString()));
     }
 
     private static MutableSchemaDefinition CreateSchema()
