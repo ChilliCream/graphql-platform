@@ -132,14 +132,18 @@ internal sealed class ApolloMappingConverter(
 
     private IValueSelectionNode ConvertObject(ApolloSelectionListNode selection, IType? type, Scope scope)
     {
+        // Only the object assembled by this call can be ordered, not objects nested in its values.
         if (TryConvertQuotedOutputKey(selection, out var encoded))
         {
+            _lastObjectIsOrdered = false;
             return encoded;
         }
 
         if (selection.Items is [ApolloPathSelectionNode { Kind: ApolloPathSelectionKind.Anonymous } item])
         {
-            return ConvertPath(item.Path, type, scope);
+            var anonymous = ConvertPath(item.Path, type, scope);
+            _lastObjectIsOrdered = false;
+            return anonymous;
         }
 
         var names = new List<string>();

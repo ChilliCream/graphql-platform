@@ -212,6 +212,12 @@ public sealed class ApolloMappingConverterTests
         """
         $({})->fusion__apollo_merge([$(true)->fusion__apollo_root()->fusion__apollo_prop("d")->fusion__apollo_as(x => x->fusion__apollo_project(x1 => $({})->fusion__apollo_merge({ sky: $(true)->fusion__apollo_root()->fusion__apollo_prop("a", true)->fusion__optional() }, { land: $(1) }, { sky: $(2) }))), $(["sky", "land"])])
         """)]
+    // An ordered object in a method argument does not order the enclosing object around an
+    // anonymous path selection.
+    [InlineData("{ ...$.d->echo({ sky: $.x?, land: 1, sky: 2 }) { $.x } }",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_prop("d")->fusion__apollo_echo(x => $({})->fusion__apollo_merge({ sky: $(true)->fusion__apollo_root()->fusion__apollo_prop("x", true)->fusion__optional() }, { land: $(1) }, { sky: $(2) }))->fusion__apollo_project(x1 => $(true)->fusion__apollo_root()->fusion__apollo_prop("x"))).{  }
+        """)]
     public void Convert_Should_PreserveContributionOrder_When_ObjectKeysRepeat(
         string source,
         string snapshot)
@@ -228,6 +234,27 @@ public sealed class ApolloMappingConverterTests
         AssertRoundTrip(native);
         native.MatchInlineSnapshot(snapshot);
         Assert.True(log.IsEmpty);
+    }
+
+    [Fact]
+    public void Convert_Should_KeepPerKeySpelling_When_QuotedKeySelectionFollowsOrderedObject()
+    {
+        // arrange
+        const string source = "{ ...$.d->echo({ sky: $.x?, land: 1, sky: 2 }) { 'q k': 1 } }";
+        var log = new CompositionLog();
+        var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
+
+        // act
+        var native = ApolloMappingConverter.Convert(
+            document, new Dictionary<string, IValueSelectionNode>(), source, null, log);
+
+        // assert
+        AssertRoundTrip(native);
+        Assert.Equal(
+            """
+            $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_prop("d")->fusion__apollo_echo(x => $({})->fusion__apollo_merge({ sky: $(true)->fusion__apollo_root()->fusion__apollo_prop("x", true)->fusion__optional() }, { land: $(1) }, { sky: $(2) }))->fusion__apollo_project(x1 => $("eyAncSBrJzogMSB9")->fusion__apollo_encoded("v0.4"))).{  }
+            """,
+            native);
     }
 
     [Theory]
