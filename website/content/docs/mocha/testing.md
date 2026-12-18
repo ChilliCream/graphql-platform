@@ -160,6 +160,8 @@ run = await run.ContinueAsync(() =>
 run.ShouldHaveConsumed<Reminder>();
 ```
 
+The PostgreSQL transport keeps a scheduled message in its queues and delivers it when the database clock says it is due. A run lists it in `run.Scheduled` until then and waits for it once it is due. A `FakeTimeProvider` does not make the database deliver it.
+
 ## Test an ASP.NET Core application
 
 A run follows messages through the execution context of its action. When the action sends an HTTP request to a `TestServer`, set `PreserveExecutionContext` so that the request runs in that context.

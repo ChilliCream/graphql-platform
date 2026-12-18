@@ -1,6 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
 using Mocha.EntityFrameworkCore.Postgres.Tests.Helpers;
-using Mocha.TestHelpers;
 using Mocha.Testing;
 using Mocha.Transport.Postgres;
 
@@ -8,7 +7,6 @@ namespace Mocha.EntityFrameworkCore.Postgres.Tests.Acceptance;
 
 public sealed class PostgresTransportRunTests(PostgresFixture fixture) : IClassFixture<PostgresFixture>
 {
-    private static readonly TestRunOptions s_shortTimeout = new() { Timeout = TimeSpan.FromSeconds(5) };
     private static readonly TestRunOptions s_options = new() { Timeout = TimeSpan.FromMinutes(1) };
 
     [Fact]
@@ -113,7 +111,6 @@ public sealed class PostgresTransportRunTests(PostgresFixture fixture) : IClassF
     }
 
     [Fact]
-    [Trait("KnownDefect", "B6")]
     public async Task RunAsync_Should_Complete_When_PostgresTransportDeliversScheduledMessage()
     {
         // arrange
@@ -129,14 +126,15 @@ public sealed class PostgresTransportRunTests(PostgresFixture fixture) : IClassF
         var due = new PublishOptions { ScheduledTime = DateTimeOffset.UtcNow.AddMinutes(-1) };
 
         // act
-        var pending = tracker.RunAsync(() => bus.PublishAsync(new Reminder(1), due, ct), s_shortTimeout, ct);
+        var run = await tracker.RunAsync(
+            () => bus.PublishAsync(new Reminder(1), due, ct),
+            s_options,
+            ct);
 
         // assert
-        await KnownDefect.ExpectAsync<MessageTrackingException>("B6", async () =>
-        {
-            var run = await pending;
-            Assert.Single(run.Consumed<Reminder>());
-        });
+        Assert.Single(run.Consumed<Reminder>());
+        Assert.Single(run.Deliveries(MessageDeliveryKind.Acknowledged));
+        Assert.Empty(run.Scheduled);
     }
 
     private async Task<Hosts> StartOrdersAndShippingAsync(MessageTracker tracker, Plug plug)

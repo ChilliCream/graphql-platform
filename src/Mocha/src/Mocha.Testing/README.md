@@ -164,6 +164,9 @@ listed in `run.Scheduled`.
   `Scheduled` and `Unrouted` group them. `Unrouted` lists messages that reached no queue.
 - `ContinueAsync` runs another action in the same run, for example advancing a
   `FakeTimeProvider` registered as the bus `TimeProvider`, and waits for the released messages.
+- The PostgreSQL transport keeps a scheduled message in its queues and delivers it when the
+  database clock says it is due. A run lists it in `run.Scheduled` until then and waits for it
+  once it is due. A `FakeTimeProvider` does not make the database deliver it.
 - Disposing the host throws when a message was dispatched outside of a run.
 
 ### Isolation

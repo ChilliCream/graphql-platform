@@ -1,4 +1,6 @@
+using Microsoft.Extensions.DependencyInjection;
 using Mocha.Middlewares;
+using Mocha.Transport.InMemory;
 
 namespace Mocha.Testing.Tests;
 
@@ -80,6 +82,40 @@ public sealed class QueueDeliveryRunTests
     }
 
     [Fact]
+    public async Task RunAsync_Should_Complete_When_ReleaseIsObservedBeforeScheduled()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var tracker = new MessageTracker();
+        var released = new ManualResetEventSlim();
+        var services = new ServiceCollection();
+        services.AddMessageBus()
+            .AddDiagnosticEventListener(new HoldScheduled(released))
+            .AddMessageTracking(tracker)
+            .AddDiagnosticEventListener(new SignalReleased(released))
+            .AddEventHandler<Placed>(_ => { }, "desk")
+            .AddInMemory();
+        await using var provider = services.BuildServiceProvider(validateScopes: true);
+        await using var running = await provider.StartMessageBusAsync(ct);
+        await using var scope = provider.CreateAsyncScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+        var due = DateTimeOffset.UtcNow.AddMinutes(-1);
+
+        // act
+        var run = await tracker.RunAsync(
+            async () => await bus.SchedulePublishAsync(new Placed(1), due, ct),
+            s_options,
+            ct);
+
+        // assert
+        var release = Assert.Single(run.Deliveries(MessageDeliveryKind.ScheduleReleased));
+        var scheduled = Assert.Single(run.Deliveries(MessageDeliveryKind.Scheduled));
+        Assert.True(release.Sequence < scheduled.Sequence);
+        Assert.Equal(["desk"], run.Consumed<Placed>().Select(m => m.ConsumerName));
+        Assert.Empty(run.Scheduled);
+    }
+
+    [Fact]
     public void Snapshot_Should_KeepTransportFacts_When_TheyCarryNoMessage()
     {
         // arrange
@@ -109,4 +145,28 @@ public sealed class QueueDeliveryRunTests
     }
 
     public sealed record Placed(int Id);
+
+    private sealed class HoldScheduled(ManualResetEventSlim released)
+        : MessagingDiagnosticEventListener, IMessageDeliveryObserver
+    {
+        public void OnDelivery(in MessageDeliveryEvent delivery)
+        {
+            if (delivery.Kind == MessageDeliveryKind.Scheduled && !released.Wait(s_deadline))
+            {
+                throw new TimeoutException("The scheduled message was not released.");
+            }
+        }
+    }
+
+    private sealed class SignalReleased(ManualResetEventSlim released)
+        : MessagingDiagnosticEventListener, IMessageDeliveryObserver
+    {
+        public void OnDelivery(in MessageDeliveryEvent delivery)
+        {
+            if (delivery.Kind == MessageDeliveryKind.ScheduleReleased)
+            {
+                released.Set();
+            }
+        }
+    }
 }

@@ -41,6 +41,28 @@ internal sealed class ConsumedQueues
     }
 }
 
+internal sealed class RecentTokens
+{
+    private const int Capacity = 1024;
+
+    private readonly HashSet<string> _tokens = [with(StringComparer.Ordinal)];
+    private readonly Queue<string> _order = [];
+
+    public bool Contains(string token) => _tokens.Contains(token);
+
+    public void Add(string token)
+    {
+        if (_tokens.Add(token))
+        {
+            _order.Enqueue(token);
+            while (_order.Count > Capacity)
+            {
+                _tokens.Remove(_order.Dequeue());
+            }
+        }
+    }
+}
+
 internal sealed class RunLedger(ConsumedQueues consumed)
 {
     private const int MaxEarlyClosings = 1024;
@@ -50,26 +72,36 @@ internal sealed class RunLedger(ConsumedQueues consumed)
     private readonly Dictionary<string, List<string>> _closedEarly = [with(StringComparer.Ordinal)];
     private readonly Queue<string> _closedEarlyOrder = [];
     private readonly Dictionary<string, TrackedMessage> _scheduled = [with(StringComparer.Ordinal)];
+    private readonly Dictionary<string, TrackedMessage> _queued = [with(StringComparer.Ordinal)];
+    private readonly RecentTokens _settled = new();
     private readonly Dictionary<string, TrackedMessage> _releasing = [with(StringComparer.Ordinal)];
     private readonly Dictionary<string, TrackedMessage> _staged = [with(StringComparer.Ordinal)];
     private readonly Dictionary<string, TrackedMessage> _relaying = [with(StringComparer.Ordinal)];
     private readonly Dictionary<string, int> _sending = [with(StringComparer.Ordinal)];
 
-    public bool HasParkedWork => _scheduled.Count > 0;
+    public bool HasParkedWork => _scheduled.Count > 0 || ScheduledCopies().Any();
 
     public ImmutableArray<long> OpenAttempts() => [.. _open.Keys];
 
     public bool IsOpen(long attempt) => _open.ContainsKey(attempt);
 
     public ImmutableArray<TrackedMessage> Parked()
-        => [.. _scheduled.Values.OrderBy(m => m.Sequence)];
+    {
+        var parked = new Dictionary<string, TrackedMessage>(_scheduled, StringComparer.Ordinal);
+        foreach (var copy in ScheduledCopies())
+        {
+            parked.TryAdd(copy.Token!, _queued.GetValueOrDefault(copy.Token!, copy));
+        }
+
+        return [.. parked.Values.OrderBy(m => m.Sequence)];
+    }
 
     public bool IsIdle(
         DateTimeOffset now,
         bool waitForOutboxRelay,
         IReadOnlyCollection<string> externalQueues)
         => _open.Count == 0
-            && !PendingCopies(externalQueues).Any()
+            && !PendingCopies(now, externalQueues).Any()
             && _releasing.Count == 0
             && _staged.Count == 0
             && (!waitForOutboxRelay || _relaying.Count == 0)
@@ -81,7 +113,7 @@ internal sealed class RunLedger(ConsumedQueues consumed)
         IReadOnlyCollection<string> externalQueues)
     {
         var pending = Executing(_open.Values);
-        foreach (var copy in PendingCopies(externalQueues))
+        foreach (var copy in PendingCopies(now, externalQueues))
         {
             pending.Add((copy, $"queued on {copy.QueueAddress}, not yet acknowledged"));
         }
@@ -158,7 +190,13 @@ internal sealed class RunLedger(ConsumedQueues consumed)
                     _sending[id] = enqueued + 1;
                 }
 
-                if (Open(id, address, item) && !consumed.Contains(address))
+                var opened = Open(id, address, item);
+                if (IsScheduled(item))
+                {
+                    Hold(item.Token!);
+                }
+
+                if (opened && !consumed.Contains(address))
                 {
                     return LedgerNote.Unconsumed;
                 }
@@ -168,7 +206,7 @@ internal sealed class RunLedger(ConsumedQueues consumed)
             case MessageDeliveryKind.Acknowledged or MessageDeliveryKind.Discarded
                 or MessageDeliveryKind.SettlementSkipped
                 when id is not null && item.QueueAddress is { } address:
-                Close(id, address);
+                Close(id, address, item);
                 break;
 
             case MessageDeliveryKind.TransportSent or MessageDeliveryKind.TransportFailed
@@ -188,17 +226,31 @@ internal sealed class RunLedger(ConsumedQueues consumed)
                 break;
 
             case MessageDeliveryKind.Scheduled when item.Token is { } token:
-                _scheduled[token] = item;
+                if (token.Length == 0)
+                {
+                    return LedgerNote.Unrouted;
+                }
+
+                if (HasCopies(token))
+                {
+                    _queued[token] = item;
+                }
+                else if (!_settled.Contains(token))
+                {
+                    _scheduled[token] = item;
+                }
+
                 break;
 
             case MessageDeliveryKind.ScheduleCancelled when item.Token is { } token:
                 _scheduled.Remove(token);
+                Cancel(token);
                 break;
 
             case MessageDeliveryKind.ScheduleReleased:
-                if (item.Token is { } released)
+                if (item.Token is { } released && !_scheduled.Remove(released))
                 {
-                    _scheduled.Remove(released);
+                    _settled.Add(released);
                 }
 
                 if (id is not null)
@@ -255,14 +307,23 @@ internal sealed class RunLedger(ConsumedQueues consumed)
         return true;
     }
 
-    private void Close(string id, string address)
+    private void Close(string id, string address, TrackedMessage closing)
     {
         if (_copies.TryGetValue((id, address), out var copies))
         {
-            copies.RemoveAt(0);
+            var index = Math.Max(
+                0,
+                copies.FindIndex(c => c.ScheduledTime == closing.ScheduledTime));
+            var copy = copies[index];
+            copies.RemoveAt(index);
             if (copies.Count == 0)
             {
                 _copies.Remove((id, address));
+            }
+
+            if (IsScheduled(copy))
+            {
+                Settle(copy.Token!);
             }
 
             return;
@@ -281,7 +342,47 @@ internal sealed class RunLedger(ConsumedQueues consumed)
         closed.Add(address);
     }
 
-    private IEnumerable<TrackedMessage> PendingCopies(IReadOnlyCollection<string> externalQueues)
+    private void Hold(string token)
+    {
+        if (_scheduled.Remove(token, out var scheduled))
+        {
+            _queued[token] = scheduled;
+        }
+
+        Settle(token);
+    }
+
+    private void Settle(string token)
+    {
+        if (!HasCopies(token))
+        {
+            _queued.Remove(token);
+            _settled.Add(token);
+        }
+    }
+
+    private void Cancel(string token)
+    {
+        foreach (var key in _copies.Keys.ToArray())
+        {
+            var copies = _copies[key];
+            if (copies.RemoveAll(c => c.Token == token) > 0 && copies.Count == 0)
+            {
+                _copies.Remove(key);
+            }
+        }
+
+        Settle(token);
+    }
+
+    private bool HasCopies(string token) => ScheduledCopies().Any(c => c.Token == token);
+
+    private IEnumerable<TrackedMessage> ScheduledCopies()
+        => _copies.Values.SelectMany(copies => copies).Where(IsScheduled);
+
+    private IEnumerable<TrackedMessage> PendingCopies(
+        DateTimeOffset now,
+        IReadOnlyCollection<string> externalQueues)
     {
         foreach (var (key, copies) in _copies)
         {
@@ -291,11 +392,16 @@ internal sealed class RunLedger(ConsumedQueues consumed)
             {
                 foreach (var copy in copies)
                 {
-                    yield return copy;
+                    if (!IsScheduled(copy) || IsDue(copy, now))
+                    {
+                        yield return copy;
+                    }
                 }
             }
         }
     }
+
+    private static bool IsScheduled(TrackedMessage copy) => copy.Token is { Length: > 0 };
 
     private static List<(TrackedMessage Item, string State)> Executing(
         IEnumerable<TrackedMessage> attempts)
