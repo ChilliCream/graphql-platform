@@ -225,15 +225,18 @@ public sealed class MessageTracker
                 stop.Token.ThrowIfCancellationRequested();
                 TrackedMessage? failure;
                 TrackedMessage? unconsumed;
+                TrackedMessage? untracked;
                 TestRun? candidate = null;
                 Task signal;
                 lock (_history)
                 {
                     failure = options.AllowFailures ? null : scope.FirstFailure(from);
                     unconsumed = scope.FirstUnconsumed(from);
+                    untracked = scope.FirstUntracked(from);
                     if (returned
                         && failure is null
                         && unconsumed is null
+                        && untracked is null
                         && scope.IsIdle(time.GetUtcNow()))
                     {
                         candidate = new TestRun(scope, from, scope.Count, options);
@@ -248,8 +251,15 @@ public sealed class MessageTracker
                     break;
                 }
 
-                if (unconsumed is not null
-                    && (failure is null || unconsumed.Sequence < failure.Sequence))
+                if (untracked is not null
+                    && Precedes(untracked, failure)
+                    && Precedes(untracked, unconsumed))
+                {
+                    ending = () => ThrowHelper.QueuesNotObserved(untracked, Slice(scope, from));
+                    break;
+                }
+
+                if (unconsumed is not null && Precedes(unconsumed, failure))
                 {
                     ending = () => ThrowHelper.QueueNotConsumed(unconsumed, Slice(scope, from));
                     break;
@@ -264,14 +274,8 @@ public sealed class MessageTracker
                     break;
                 }
 
-                if (candidate is not null && (options.Until?.Invoke(candidate) ?? true))
+                if (candidate is not null)
                 {
-                    if (options.Until is null && Untracked(scope, from) is { } untracked)
-                    {
-                        ending = () => ThrowHelper.RunNeedsCondition(untracked, Slice(scope, from));
-                        break;
-                    }
-
                     Close(scope, true, running);
                     return candidate;
                 }
@@ -298,7 +302,6 @@ public sealed class MessageTracker
                 timeout,
                 pending,
                 actionReturned,
-                options.Until is not null,
                 Slice(scope, from));
         }
         catch (Exception error)
@@ -523,13 +526,8 @@ public sealed class MessageTracker
         }
     }
 
-    private TrackedMessage? Untracked(RunScope scope, int from)
-    {
-        lock (_history)
-        {
-            return scope.FirstUntracked(from);
-        }
-    }
+    private static bool Precedes(TrackedMessage item, TrackedMessage? other)
+        => other is null || item.Sequence < other.Sequence;
 
     internal long NextAttemptId() => Interlocked.Increment(ref _attempt);
 

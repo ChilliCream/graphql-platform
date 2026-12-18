@@ -22,8 +22,6 @@ public sealed record TestRunOptions
 
     public IReadOnlyCollection<string> ExternalQueues { get; init; } = [];
 
-    public Func<TestRun, bool>? Until { get; init; }
-
     public Func<TrackedMessage, bool>? Include { get; init; }
 
     public TimeProvider? TimeProvider { get; init; }

@@ -124,7 +124,6 @@ Assert.Single(run.Failed);
 | `AllowFailures` | Waits through failures and returns them in `run.Failed`. |
 | `WaitForOutboxRelay` | When `false`, a committed outbox message completes the run without being relayed. |
 | `ExternalQueues` | Names of queues that another system consumes. A message queued there is not waited for. A message on any other queue that no tracked host consumes fails the run at once, also with `AllowFailures`. |
-| `Until` | Completes the run when the condition holds. Required for transports other than in-memory. |
 | `Include` | Adds dispatches that did not start in the action, such as messages sent by an HTTP request. |
 | `TimeProvider` | Decides when a scheduled message is due. `InMemoryTestHost` uses the host's `TimeProvider`. |
 
@@ -178,18 +177,19 @@ When the server runs out of process or the context does not flow, select the roo
 
 ## Use a broker
 
-Only the in-memory transport reports when a message is queued and acknowledged. A run that sends over RabbitMQ, Azure Service Bus or PostgreSQL fails unless `Until` describes the expected outcome. Register the same tracker on every host and give each a name.
+The in-memory and PostgreSQL transports report when a message is queued and acknowledged, so a run over them completes when every queue it used is empty. Register the same tracker on every host that shares the database and give each a name.
 
 ```csharp
 var tracker = new MessageTracker();
 orders.AddMessageTracking(tracker, "orders");
 shipping.AddMessageTracking(tracker, "shipping");
 
-var run = await tracker.RunAsync(
-    () => bus.PublishAsync(new OrderPlaced(42), ct),
-    new TestRunOptions { Until = r => r.Consumed.Any(m => m.Host == "shipping") },
-    ct);
+var run = await tracker.RunAsync(() => bus.PublishAsync(new OrderPlaced(42), ct), ct);
+
+run.ShouldHaveConsumed<OrderPlaced>();
 ```
+
+RabbitMQ and Azure Service Bus do not report queue deliveries, so a run cannot tell when their queues are empty. A run that sends over such a transport fails at once with an exception that says so. Open a session with `tracker.BeginSession()` before the action and wait for the expected outcome, as the next section describes.
 
 # Wait for an observation
 

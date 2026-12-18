@@ -21,7 +21,8 @@ using Mocha.Transport.InMemory;
 | How does a scoped `IConsumer<T>` use its context? | `ConsumerTester.ExecuteAsync` |
 | What changed during one saga step? | `SagaTester.Create` |
 | What did a message cause, once everything has been handled? | `InMemoryTestHost.RunAsync` |
-| Did a specific observation happen on a broker? | `MessageTracker.RunAsync` with `Until`, or a session |
+| What did a message cause across hosts on PostgreSQL? | `MessageTracker.RunAsync` |
+| Did a specific observation happen on a broker? | A session from `MessageTracker.BeginSession` |
 | Did a database write commit or a worker forward an envelope? | Provider delivery events and a fresh database context |
 
 ## Record the calls a service makes
@@ -157,9 +158,8 @@ listed in `run.Scheduled`.
   once with an exception that names the message and the queue, also with `AllowFailures`.
   List the queue name in `TestRunOptions.ExternalQueues` when another system consumes it. A
   message on such a queue is not waited for.
-- A run fails after 30 seconds with a description of the work still in flight, or with a note
-  that `Until` is not satisfied when all work has finished. Set `Timeout` to change the
-  deadline. The deadline is disabled while a debugger is attached.
+- A run fails after 30 seconds with a description of the work still in flight. Set `Timeout`
+  to change the deadline. The deadline is disabled while a debugger is attached.
 - `run.Timeline` holds the events of the run in order. `Dispatched`, `Consumed`, `Failed`,
   `Scheduled` and `Unrouted` group them. `Unrouted` lists messages that reached no queue.
 - `ContinueAsync` runs another action in the same run, for example advancing a
@@ -180,19 +180,23 @@ A run follows messages through the execution context of its action. For an HTTP 
 ### Other transports
 
 `MessageTracker.RunAsync` runs an action on any bus registered with `AddMessageTracking`.
-Only the in-memory transport reports when a message is queued and acknowledged, so a run that
-sends over another transport needs `TestRunOptions.Until`.
+The in-memory and PostgreSQL transports report when a message is queued and acknowledged, so
+a run over them completes when every queue it used is empty. Register the same tracker on
+every host that shares the database and give each a name.
 
 ```csharp
 var tracker = new MessageTracker();
 orders.AddMessageTracking(tracker, "orders");
 shipping.AddMessageTracking(tracker, "shipping");
 
-var run = await tracker.RunAsync(
-    () => bus.PublishAsync(new OrderPlaced(42), ct),
-    new TestRunOptions { Until = r => r.Consumed.Any(m => m.Host == "shipping") },
-    ct);
+var run = await tracker.RunAsync(() => bus.PublishAsync(new OrderPlaced(42), ct), ct);
+
+run.ShouldHaveConsumed<OrderPlaced>();
 ```
+
+RabbitMQ and Azure Service Bus do not report queue deliveries, so a run cannot tell when
+their queues are empty. A run that sends over such a transport fails at once with an
+exception that says so. Wait for the expected outcome with a session instead.
 
 ## Wait for a single observation
 

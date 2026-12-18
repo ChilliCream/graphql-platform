@@ -103,30 +103,6 @@ public sealed class RunFailureReportingTests
     }
 
     [Fact]
-    public async Task ContinueAsync_Should_NameUntil_When_AllWorkFinishedAndUntilIsNotSatisfied()
-    {
-        // arrange
-        var ct = TestContext.Current.CancellationToken;
-        await using var host = await InMemoryTestHost.StartAsync(
-            b => b.AddEventHandler<Book>(_ => { }),
-            ct);
-        var run = await host.RunAsync(bus => bus.PublishAsync(new Book(1), ct), s_options, ct);
-
-        // act
-        var error = await Assert.ThrowsAsync<MessageTrackingException>(
-            () => run.ContinueAsync(
-                () => default,
-                new TestRunOptions { Timeout = TimeSpan.FromMilliseconds(1), Until = _ => false },
-                ct));
-
-        // assert
-        Assert.Equal(
-            "The run did not complete within 00:00:00.0010000. All observed work has finished, "
-                + "but TestRunOptions.Until is not satisfied.",
-            error.Headline());
-    }
-
-    [Fact]
     public async Task RunAsync_Should_NameTheAction_When_ActionHasNotReturnedAtTheDeadline()
     {
         // arrange

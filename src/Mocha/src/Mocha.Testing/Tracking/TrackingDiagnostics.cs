@@ -162,15 +162,11 @@ internal static partial class ThrowHelper
         TimeSpan timeout,
         string pending,
         bool actionReturned,
-        bool hasCondition,
         IEnumerable<TrackedMessage> events)
         => new(
             $"The run did not complete within {timeout:c}. "
                 + (actionReturned && pending.Length == 0
-                    ? "All observed work has finished"
-                        + (hasCondition
-                            ? ", but TestRunOptions.Until is not satisfied."
-                            : " as the deadline passed.")
+                    ? "All observed work has finished as the deadline passed."
                     : "Still in flight:"
                         + Environment.NewLine
                         + (actionReturned
@@ -179,14 +175,16 @@ internal static partial class ThrowHelper
                         + pending),
             TrackingDiagnostics.Format(events.ToArray()));
 
-    public static MessageTrackingException RunNeedsCondition(
+    public static MessageTrackingException QueuesNotObserved(
         TrackedMessage dispatch,
-        IEnumerable<TrackedMessage> events)
+        IReadOnlyList<TrackedMessage> events)
         => new(
-            $"The run sent {dispatch.MessageType?.Name ?? dispatch.MessageIdentity} from host "
-                + $"'{dispatch.Host}' over a transport that does not report deliveries, "
-                + "so completion cannot be observed. Set TestRunOptions.Until.",
-            TrackingDiagnostics.Format(events.ToArray()));
+            $"The run sent {TrackingDiagnostics.NameOf(dispatch, events)} from host "
+                + $"'{dispatch.Host}' over a transport that does not report queue deliveries, "
+                + "so the run cannot tell when its queues are empty. Open a session with "
+                + "MessageTracker.BeginSession before the action and wait for the expected "
+                + "outcome with one of its WaitFor methods, for example WaitForConsumedAsync.",
+            TrackingDiagnostics.Format(events));
 
     public static MessageTrackingException QueueNotConsumed(
         TrackedMessage copy,

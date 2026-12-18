@@ -45,6 +45,41 @@ public sealed class QueueDeliveryRunTests
     }
 
     [Fact]
+    public async Task RunAsync_Should_FailPointingToSessions_When_TransportDoesNotReportQueueDeliveries()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var tracker = new MessageTracker();
+        var observer = (IMessageDeliveryObserver)tracker.ForHost("orders");
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var options = s_options with { AllowFailures = true, StopTimeout = TimeSpan.Zero };
+        var sent = new MessageEnvelope { MessageId = "m1", MessageType = "urn:message:placed" };
+
+        // act
+        var error = await Record.ExceptionAsync(
+            () => tracker.RunAsync(
+                async () =>
+                {
+                    observer.OnDelivery(new(MessageDeliveryKind.TransportSending, Envelope: sent));
+                    await release.Task;
+                },
+                options,
+                ct));
+        var actionWasRunning = !release.Task.IsCompleted;
+        release.SetResult();
+
+        // assert
+        Assert.True(actionWasRunning);
+        Assert.Equal(
+            "The run sent urn:message:placed from host 'orders' over a transport that does not "
+                + "report queue deliveries, so the run cannot tell when its queues are empty. "
+                + "Open a session with MessageTracker.BeginSession before the action and wait "
+                + "for the expected outcome with one of its WaitFor methods, for example "
+                + "WaitForConsumedAsync.",
+            Assert.IsType<MessageTrackingException>(error).Headline());
+    }
+
+    [Fact]
     public void Snapshot_Should_KeepTransportFacts_When_TheyCarryNoMessage()
     {
         // arrange

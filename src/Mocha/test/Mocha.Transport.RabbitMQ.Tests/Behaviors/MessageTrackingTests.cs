@@ -61,7 +61,7 @@ public sealed class MessageTrackingTests(RabbitMQFixture fixture)
     }
 
     [Fact]
-    public async Task RunAsync_Should_CompleteWhenConditionHolds_When_TransportIsRabbitMQ()
+    public async Task WaitForConsumedAsync_Should_ReturnTheMessage_When_OtherHostConsumesIt()
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
@@ -72,26 +72,22 @@ public sealed class MessageTrackingTests(RabbitMQFixture fixture)
         await using var sender = await CreateSenderAsync(vhost, tracker);
         await using var scope = sender.Provider.CreateAsyncScope();
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
-        var options = new TestRunOptions
-        {
-            Until = run => run.Consumed.Any(m => m.Host == "fulfillment")
-        };
+        await using var session = tracker.BeginSession(TestTimeouts.Signal);
 
         // act
-        var run = await tracker.RunAsync(
-            () => bus.PublishAsync(new OrderCreated { OrderId = "ORD-18" }, ct),
-            options,
-            ct);
+        await bus.PublishAsync(new OrderCreated { OrderId = "ORD-18" }, ct);
+        var consumed = await session.WaitForConsumedAsync<OrderCreated>(
+            host: "fulfillment",
+            cancellationToken: ct);
 
         // assert
-        var consumed = run.ShouldHaveConsumed<OrderCreated>();
         Assert.Equal("ORD-18", consumed.OrderId);
         Assert.Same(consumed, recorder.Messages.Single());
-        Assert.Empty(run.Failed);
+        Assert.Empty(session.Snapshot().Failed);
     }
 
     [Fact]
-    public async Task RunAsync_Should_RequireCondition_When_TransportDoesNotReportDeliveries()
+    public async Task RunAsync_Should_FailPointingToSessions_When_TransportDoesNotReportQueueDeliveries()
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
@@ -111,7 +107,10 @@ public sealed class MessageTrackingTests(RabbitMQFixture fixture)
         // assert
         Assert.Equal(
             "The run sent OrderCreated from host 'orders' over a transport that does not report "
-                + "deliveries, so completion cannot be observed. Set TestRunOptions.Until.",
+                + "queue deliveries, so the run cannot tell when its queues are empty. Open a "
+                + "session with MessageTracker.BeginSession before the action and wait for the "
+                + "expected outcome with one of its WaitFor methods, for example "
+                + "WaitForConsumedAsync.",
             error.Message.Split(Environment.NewLine)[0]);
     }
 

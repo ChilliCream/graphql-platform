@@ -249,6 +249,27 @@ public sealed class QueuedCopyTests
     }
 
     [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void Account_Should_NoteUntracked_When_TransportDoesNotReportQueueDeliveries(
+        bool reports,
+        bool untracked)
+    {
+        // arrange
+        var ledger = Consuming(Orders);
+        var sending = Queue(MessageDeliveryKind.TransportSending, "m1", null) with
+        {
+            ReportsDeliveries = reports
+        };
+
+        // act
+        var note = ledger.Account(sending);
+
+        // assert
+        Assert.Equal(untracked ? LedgerNote.Untracked : LedgerNote.None, note);
+    }
+
+    [Theory]
     [InlineData("postgres://localhost:5432/q/orders", "orders")]
     [InlineData("memory://mocha.testing.tests/q/desk.placed/", "desk.placed")]
     [InlineData("memory://host/q/a%20b", "a b")]
