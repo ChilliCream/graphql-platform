@@ -116,7 +116,10 @@ public sealed partial class PromiseCache
             {
                 foreach (var intercepted in _intercepted)
                 {
-                    Collect(intercepted);
+                    if (_map.TryGetValue(intercepted.Key, out var cached) && cached == intercepted)
+                    {
+                        Collect(intercepted);
+                    }
                 }
             }
 
@@ -219,7 +222,7 @@ public sealed partial class PromiseCache
         {
             if (!_disposed && IsCurrent && entry.Promise.Task.Result is not null)
             {
-                new Delivery<T>(entry, this).Send();
+                new Delivery<T>(Owner, entry, this).Send();
             }
         }
 

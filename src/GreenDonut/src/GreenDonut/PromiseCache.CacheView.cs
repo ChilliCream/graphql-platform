@@ -2,7 +2,7 @@ namespace GreenDonut;
 
 public sealed partial class PromiseCache
 {
-    // Subscribers can write through this view only during the generation that notified them.
+    // A view changes the cache only while the cache is in the generation the view belongs to.
     private abstract class CacheView(PromiseCache owner, int generation) : IPromiseCache
     {
         protected PromiseCache Owner => owner;
@@ -40,51 +40,56 @@ public sealed partial class PromiseCache
         public void Clear() => owner.Clear(generation);
     }
 
+    // The cache key types that a transformed value was propagated through.
     private sealed class LookupSource(string type, LookupSource? parent)
     {
-        public readonly string Type = type;
-        public readonly LookupSource? Parent = parent;
+        public string Type { get; } = type;
+
+        public LookupSource? Parent { get; } = parent;
+
+        public bool Contains(string type)
+        {
+            for (var current = this; current is not null; current = current.Parent)
+            {
+                if (current.Type == type)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
     }
 
-    private sealed class Lookup<T>(PromiseCacheKey key, Delivery<T> view, Lookup<T>? next)
+    private sealed class Lookup<T>(PromiseCacheKey key, Delivery<T> delivery, Lookup<T>? next)
     {
-        public readonly PromiseCacheKey Key = key;
-        public readonly Delivery<T> View = view;
-        public readonly Lookup<T>? Next = next;
+        public PromiseCacheKey Key { get; } = key;
+
+        public Delivery<T> Delivery { get; } = delivery;
+
+        public Lookup<T>? Next { get; } = next;
     }
 
-    private sealed class Delivery<T>(Entry<T> entry, Subscription<T> subscription)
-        : CacheView(entry.Owner, entry.Generation)
+    private sealed class Delivery<T>(
+        PromiseCache owner,
+        Entry<T> entry,
+        Subscription<T> subscription)
+        : CacheView(owner, entry.Generation)
     {
         protected override Entry Track(PromiseCacheKey key)
         {
             lock (Owner._sync)
             {
-                if (!IsCurrent)
+                if (IsCurrent)
                 {
-                    return entry;
+                    entry.AddLookupUnsafe(key, this, Owner);
                 }
-
-                for (var item = entry.Lookups; item is not null; item = item.Next)
-                {
-                    if (item.View == this && item.Key == key)
-                    {
-                        return entry;
-                    }
-                }
-
-                if (entry.Lookups is null)
-                {
-                    entry.CheckedAt = Owner._removals;
-                }
-
-                entry.Lookups = new Lookup<T>(key, this, entry.Lookups);
             }
 
             return entry;
         }
 
-        public void Refresh()
+        public void Redeliver()
             => entry.Promise.Task.ContinueWith(
                 static (_, state) => ((Delivery<T>)state!).Send(),
                 this,

@@ -107,8 +107,8 @@ public interface IPromiseCache
     /// Subscribes to the cache and gets notified when a new task is added.
     /// </summary>
     /// <param name="next">
-    /// The action receives a cache view and a successfully completed, non-null result.
-    /// Writes through that view cannot affect the cache after it is cleared.
+    /// The action that is called with each successfully completed, non-null result and the
+    /// cache to write lookups to. Writes to that cache are ignored once the cache is cleared.
     /// </param>
     /// <param name="skipCacheKeyType">
     /// The cache key type that should be skipped.
@@ -124,8 +124,8 @@ public interface IPromiseCache
         string? skipCacheKeyType);
 
     /// <summary>
-    /// Clears the complete cache. Tasks that were added before the cache was cleared
-    /// no longer notify subscribers when they complete.
+    /// Clears the complete cache. Tasks added before the cache was cleared do not notify
+    /// subscribers when they complete.
     /// </summary>
     void Clear();
 }

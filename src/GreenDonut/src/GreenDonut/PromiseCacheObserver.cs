@@ -144,17 +144,22 @@ internal sealed class PromiseCacheObserver<TKey, TValue, TObservedValue>
 
     public override void OnNext(IPromiseCache cache, Promise<TObservedValue> promise)
     {
-        var keyValuePair = _createLookup(promise.Task.Result);
+        var observed = promise.Task.Result;
+        var keyValuePair = _createLookup(observed);
         if (keyValuePair.HasValue)
         {
             var cacheKey = new PromiseCacheKey(_cacheKeyType, keyValuePair.Value.Key);
             var value = keyValuePair.Value.Value;
-            var isAlias = typeof(TValue) == typeof(TObservedValue)
-                && (typeof(TValue).IsValueType
-                    ? EqualityComparer<TValue>.Default.Equals(value, (TValue)(object)promise.Task.Result!)
-                    : ReferenceEquals(value, promise.Task.Result));
-            var promiseToCache = Promise<TValue>.Create(value, cloned: isAlias);
-            cache.TryAdd(cacheKey, promiseToCache);
+
+            // A clone of the observed value does not notify subscribers again.
+            var cloned = IsObservedValue(value, observed);
+            cache.TryAdd(cacheKey, Promise<TValue>.Create(value, cloned));
         }
     }
+
+    private static bool IsObservedValue(TValue value, TObservedValue observed)
+        => typeof(TValue) == typeof(TObservedValue)
+            && (typeof(TValue).IsValueType
+                ? EqualityComparer<TValue>.Default.Equals(value, (TValue)(object)observed!)
+                : ReferenceEquals(value, observed));
 }

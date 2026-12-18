@@ -23,9 +23,9 @@ public sealed partial class PromiseCache : IPromiseCache
     private List<(object Item, ReplayAction Action)>? _replayBuffer;
     private int _usage;
     private volatile int _generation;
+    private volatile int _removals;
     private Entry? _head;
     private List<Entry>? _intercepted;
-    private volatile int _removals;
 
     /// <summary>
     /// Creates a new instance of <see cref="PromiseCache"/>.
@@ -68,23 +68,25 @@ public sealed partial class PromiseCache : IPromiseCache
             return entry.Promise.Task;
         }
 
-        var interceptor = Interceptor;
         if (generation != _generation)
         {
             return createPromise(key).Task;
         }
 
+        var interceptor = Interceptor;
         var promise = interceptor is null
             ? createPromise(key)
             : interceptor.GetOrAddPromise(key, createPromise);
-        var candidate = new Entry<T>(this, generation, key, promise);
+        var candidate = new Entry<T>(generation, key, promise, null);
         var winner = Insert(candidate, interceptor is not null, out var observe);
         if (observe)
         {
             candidate.Observe();
         }
 
-        return winner?.Promise.Task ?? promise.Task;
+        return winner is null || winner == candidate
+            ? promise.Task
+            : ((Entry<T>)winner).Promise.Task;
     }
 
     /// <inheritdoc />
@@ -132,25 +134,21 @@ public sealed partial class PromiseCache : IPromiseCache
         Entry? source)
     {
         var interceptor = Interceptor;
-        if (!promise.IsClone && source is not null)
+        LookupSource? lookupSource = null;
+        if (source is not null && !promise.IsClone)
         {
-            // A chain of transformed lookups stops when it returns to a previous loader.
-            for (var current = source.Source; current is not null; current = current.Parent)
+            // A value that returns to a cache key type it came from stops propagating.
+            if (source.Source?.Contains(key.Type) == true)
             {
-                if (current.Type == key.Type)
-                {
-                    promise = promise.Clone();
-                    break;
-                }
+                promise = promise.Clone();
+            }
+            else
+            {
+                lookupSource = new LookupSource(source.Key.Type, source.Source);
             }
         }
 
-        var candidate = new Entry<T>(this, generation, key, promise);
-        if (source is not null && !promise.IsClone)
-        {
-            candidate.Source = new LookupSource(source.Key.Type, source.Source);
-        }
-
+        var candidate = new Entry<T>(generation, key, promise, lookupSource);
         if (Insert(candidate, false, out var observe) != candidate)
         {
             return false;
@@ -165,7 +163,7 @@ public sealed partial class PromiseCache : IPromiseCache
         return true;
     }
 
-    private Entry<T>? Insert<T>(
+    private Entry? Insert<T>(
         Entry<T> candidate,
         bool intercepted,
         out bool observe)
@@ -181,9 +179,10 @@ public sealed partial class PromiseCache : IPromiseCache
             var winner = _map.GetOrAdd(candidate.Key, candidate);
             if (winner != candidate)
             {
-                return (Entry<T>)winner;
+                return winner;
             }
 
+            // This cache does not evict or cancel intercepted entries.
             if (intercepted)
             {
                 (_intercepted ??= []).Add(candidate);
@@ -216,22 +215,19 @@ public sealed partial class PromiseCache : IPromiseCache
     {
         lock (_sync)
         {
-            if (generation == _generation && _map.TryRemove(key, out var entry))
+            if (generation != _generation || !_map.TryRemove(key, out var entry))
             {
-                if (entry.Next is null)
-                {
-                    _intercepted!.Remove(entry);
-                }
-                else
-                {
-                    RemoveEntryUnsafe(entry);
-                }
-
-                _removals++;
-                return true;
+                return false;
             }
 
-            return false;
+            // A removed intercepted entry stays in its list until the cache is cleared.
+            if (entry.Next is not null)
+            {
+                RemoveEntryUnsafe(entry);
+            }
+
+            _removals++;
+            return true;
         }
     }
 
@@ -271,8 +267,7 @@ public sealed partial class PromiseCache : IPromiseCache
 
     private void TouchEntry<T>(Entry<T> entry)
     {
-        if ((_order > _usage || _head == entry)
-            && (entry.Lookups is null || entry.CheckedAt == _removals))
+        if ((_order > _usage || _head == entry) && !entry.HasLookupsToCheck(this))
         {
             return;
         }
@@ -291,20 +286,14 @@ public sealed partial class PromiseCache : IPromiseCache
                 AppendEntryUnsafe(entry);
             }
 
-            if (entry.Lookups is null || entry.CheckedAt == _removals)
-            {
-                return;
-            }
-
-            entry.CheckedAt = _removals;
-            lookups = entry.Lookups;
+            lookups = entry.CheckLookupsUnsafe(this);
         }
 
         for (var lookup = lookups; lookup is not null; lookup = lookup.Next)
         {
             if (!_map.ContainsKey(lookup.Key))
             {
-                lookup.View.Refresh();
+                lookup.Delivery.Redeliver();
             }
         }
     }

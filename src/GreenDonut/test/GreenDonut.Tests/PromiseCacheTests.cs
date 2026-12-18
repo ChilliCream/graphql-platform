@@ -311,6 +311,449 @@ public sealed class PromiseCacheTests
         Assert.Equal("quox", await secondLevelEntry);
     }
 
+    [Fact]
+    public void GetOrAddTask_Should_KeepInterceptedEntry_When_CapacityIsExceeded()
+    {
+        // arrange
+        var cache = new PromiseCache(10) { Interceptor = new PassThrough() };
+        var key = new PromiseCacheKey("a", 1);
+        var first = cache.GetOrAddTask(key, _ => new Promise<string>("value"));
+        for (var i = 0; i < 11; i++)
+        {
+            cache.TryAdd(new PromiseCacheKey("b", i), Promise<int>.Create(i));
+        }
+
+        // act
+        var second = cache.GetOrAddTask(key, _ => new Promise<string>("other"));
+
+        // assert
+        Assert.Same(first, second);
+        Assert.Equal(10, cache.Usage);
+    }
+
+    [Fact]
+    public void GetOrAddTask_Should_NotifyOnce_When_KeyIsReadAgain()
+    {
+        // arrange
+        var scheduler = new DeferredTaskScheduler();
+        var cache = new PromiseCache(10);
+        var key = new PromiseCacheKey("a", 1);
+        var observed = new List<string>();
+        using var subscription = cache.Subscribe<string>(
+            (_, promise) => observed.Add(promise.Task.Result),
+            skipCacheKeyType: null);
+
+        // act
+        scheduler.Run(() =>
+        {
+            cache.GetOrAddTask(key, _ => new Promise<string>("value"));
+            cache.GetOrAddTask(key, _ => new Promise<string>("other"));
+            return cache.GetOrAddTask(key, _ => new Promise<string>("other"));
+        });
+        scheduler.RunPending();
+
+        // assert
+        Assert.Equal(["value"], observed);
+    }
+
+    [Fact]
+    public void GetOrAddTask_Should_NotifyOnce_When_PendingPromiseIsReadRepeatedly()
+    {
+        // arrange
+        var cache = new PromiseCache(10);
+        var scheduler = new DeferredTaskScheduler();
+        var key = new PromiseCacheKey("a", 1);
+        var promise = Promise<string>.Create();
+        var observed = new List<string>();
+        using var subscription = cache.Subscribe<string>(
+            (_, value) => observed.Add(value.Task.Result),
+            skipCacheKeyType: null);
+
+        // act
+        var first = scheduler.Run(() => cache.GetOrAddTask(key, _ => promise));
+        var second = scheduler.Run(
+            () => cache.GetOrAddTask(key, _ => new Promise<string>("other")));
+        promise.TrySetResult("value");
+        scheduler.RunPending();
+
+        // assert
+        Assert.Same(first, second);
+        Assert.Equal(["value"], observed);
+    }
+
+    [Fact]
+    public async Task GetOrAddTask_Should_UseWinningTask_When_AnotherInsertionWins()
+    {
+        // arrange
+        var scheduler = new DeferredTaskScheduler();
+        var cache = new PromiseCache(10);
+        var key = new PromiseCacheKey("a", 1);
+        var observed = new List<string>();
+        using var subscription = cache.Subscribe<string>(
+            (_, promise) => observed.Add(promise.Task.Result),
+            skipCacheKeyType: null);
+
+        // act
+        var result = await scheduler.Run(() => cache.GetOrAddTask(key, _ =>
+        {
+            cache.TryAdd(key, new Promise<string>("winner"));
+            return new Promise<string>("loser");
+        }));
+        scheduler.RunPending();
+
+        // assert
+        Assert.Equal("winner", result);
+        Assert.Equal(1, cache.Usage);
+        Assert.Equal(["winner"], observed);
+    }
+
+    [Fact]
+    public void TryAdd_Should_NotifyOnlyWinner_When_AnotherInsertionWins()
+    {
+        // arrange
+        var scheduler = new DeferredTaskScheduler();
+        var cache = new PromiseCache(10);
+        var key = new PromiseCacheKey("a", 1);
+        var observed = new List<string>();
+        var replayed = new List<string>();
+        using var first = cache.Subscribe<string>(
+            (_, promise) => observed.Add(promise.Task.Result),
+            skipCacheKeyType: null);
+
+        // act
+        var added = scheduler.Run(() => cache.TryAdd(key, () =>
+        {
+            cache.TryAdd(key, new Promise<string>("winner"));
+            return new Promise<string>("loser");
+        }));
+        scheduler.RunPending();
+        using var second = cache.Subscribe<string>(
+            (_, promise) => replayed.Add(promise.Task.Result),
+            skipCacheKeyType: null);
+
+        // assert
+        Assert.False(added);
+        Assert.Equal(1, cache.Usage);
+        Assert.Equal(["winner"], observed);
+        Assert.Equal(["winner"], replayed);
+    }
+
+    [Fact]
+    public async Task TryAdd_Should_DiscardCandidate_When_CacheClearsDuringFactory()
+    {
+        // arrange
+        var cache = new PromiseCache(10);
+        var key = new PromiseCacheKey("a", 1);
+
+        // act
+        var added = cache.TryAdd(key, () =>
+        {
+            cache.Clear();
+            return new Promise<string>("stale");
+        });
+        var result = await cache.GetOrAddTask(key, _ => new Promise<string>("fresh"));
+
+        // assert
+        Assert.False(added);
+        Assert.Equal("fresh", result);
+        Assert.Equal(1, cache.Usage);
+    }
+
+    [Fact]
+    public void TryAdd_Should_SkipContinuation_When_NoSubscriberMatches()
+    {
+        // arrange
+        var cache = new PromiseCache(10);
+        var scheduler = new DeferredTaskScheduler();
+        var observed = new List<string>();
+        using var subscription = cache.Subscribe<string>(
+            (_, promise) => observed.Add(promise.Task.Result),
+            skipCacheKeyType: "a");
+
+        // act
+        scheduler.Run(() => cache.TryAdd(new PromiseCacheKey("a", 1), new Promise<string>("skip")));
+        scheduler.Run(() => cache.TryAdd(new PromiseCacheKey("b", 1), new Promise<int>(1)));
+        using var late = cache.Subscribe<string>(
+            (_, promise) => observed.Add(promise.Task.Result),
+            skipCacheKeyType: null);
+
+        // assert
+        Assert.Equal(0, scheduler.PendingCount);
+        Assert.Equal(["skip"], observed);
+    }
+
+    [Fact]
+    public void TryAdd_Should_QueueOneNotification_When_SeveralSubscribersObserveTheSameType()
+    {
+        // arrange
+        var scheduler = new DeferredTaskScheduler();
+        var cache = new PromiseCache(10);
+        var observed = new List<string>();
+        using var first = cache.Subscribe<string>(
+            (_, promise) => observed.Add("first " + promise.Task.Result),
+            skipCacheKeyType: null);
+        using var second = cache.Subscribe<string>(
+            (_, promise) => observed.Add("second " + promise.Task.Result),
+            skipCacheKeyType: null);
+        using var skipped = cache.Subscribe<string>(
+            (_, promise) => observed.Add("skipped " + promise.Task.Result),
+            skipCacheKeyType: "a");
+
+        // act
+        scheduler.Run(
+            () => cache.TryAdd(new PromiseCacheKey("a", 1), new Promise<string>("value")));
+        var queued = scheduler.RunPending();
+
+        // assert
+        Assert.Equal(1, queued);
+        Assert.Equal(["first value", "second value"], observed);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Subscribe_Should_NotifyOnce_When_CompletionOverlapsReplay(bool completeBeforeSubscribe)
+    {
+        // arrange
+        var scheduler = new DeferredTaskScheduler();
+        var cache = new PromiseCache(10);
+        var promise = Promise<string>.Create();
+        var early = new List<string>();
+        var late = new List<string>();
+        using var first = cache.Subscribe<string>(
+            (_, value) => early.Add(value.Task.Result),
+            skipCacheKeyType: null);
+        scheduler.Run(() => cache.TryAdd(new PromiseCacheKey("a", 1), promise));
+        if (completeBeforeSubscribe)
+        {
+            promise.TrySetResult("value");
+        }
+
+        // act
+        using var second = scheduler.Run(() => cache.Subscribe<string>(
+            (_, value) => late.Add(value.Task.Result),
+            skipCacheKeyType: null));
+        if (!completeBeforeSubscribe)
+        {
+            promise.TrySetResult("value");
+        }
+
+        scheduler.RunPending();
+
+        // assert
+        Assert.Equal(["value"], early);
+        Assert.Equal(["value"], late);
+    }
+
+    [Theory]
+    [InlineData(0, 4)]
+    [InlineData(1, 3)]
+    [InlineData(4, 0)]
+    public void Subscribe_Should_ShareNotification_When_SubscriptionsOverlapPendingLoad(
+        int early,
+        int late)
+    {
+        // arrange
+        var scheduler = new DeferredTaskScheduler();
+        var cache = new PromiseCache(10);
+        var promise = Promise<string>.Create();
+        var count = 0;
+        for (var i = 0; i < early; i++)
+        {
+            cache.Subscribe<string>((_, _) => count++, null);
+        }
+
+        scheduler.Run(() => cache.TryAdd(new PromiseCacheKey("a", 1), promise));
+        for (var i = 0; i < late; i++)
+        {
+            scheduler.Run(() => cache.Subscribe<string>((_, _) => count++, null));
+        }
+
+        // act
+        promise.TrySetResult("value");
+        var continuations = scheduler.RunPending();
+
+        // assert
+        Assert.Equal(4, count);
+        Assert.Equal(1, continuations);
+    }
+
+    [Fact]
+    public async Task Subscribe_Should_DeliverOncePerSubscriber_When_CompletionRacesWithReplay()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var counts = new int[512, 4];
+        var notifications = new List<Task>();
+
+        // act
+        for (var i = 0; i < counts.GetLength(0); i++)
+        {
+            var cache = new PromiseCache(10);
+            var promise = Promise<int>.Create();
+            cache.TryAdd(new PromiseCacheKey("a", i), promise);
+            var row = i;
+            var delivered = new TaskCompletionSource[4];
+            for (var j = 0; j < delivered.Length; j++)
+            {
+                delivered[j] = new TaskCompletionSource(
+                    TaskCreationOptions.RunContinuationsAsynchronously);
+                notifications.Add(delivered[j].Task);
+            }
+
+            Parallel.Invoke(
+                () => promise.TrySetResult(row),
+                () => Subscribe(0),
+                () => Subscribe(1),
+                () => Subscribe(2),
+                () => Subscribe(3));
+
+            void Subscribe(int column)
+            {
+                cache.Subscribe<int>(
+                    (_, value) =>
+                    {
+                        Interlocked.Increment(ref counts[value.Task.Result, column]);
+                        delivered[column].TrySetResult();
+                    },
+                    null);
+            }
+        }
+
+        await Task.WhenAll(notifications).WaitAsync(TimeSpan.FromSeconds(10), ct);
+
+        // assert
+        Assert.Equal(Enumerable.Repeat(1, counts.Length), counts.Cast<int>());
+    }
+
+    [Fact]
+    public void Subscribe_Should_SkipNullValues_When_ValuesArePublished()
+    {
+        // arrange
+        var cache = new PromiseCache(10);
+        cache.PublishMany(["a", null]);
+        var observed = new List<string?>();
+        using var subscription = cache.Subscribe<string?>(
+            (_, promise) => observed.Add(promise.Task.Result),
+            skipCacheKeyType: null);
+
+        // act
+        cache.Publish<string?>(null);
+        cache.Publish<string?>("b");
+
+        // assert
+        Assert.Equal(["a", "b"], observed);
+    }
+
+    [Fact]
+    public void Clear_Should_DropNotification_When_PromiseWasAddedBeforeClear()
+    {
+        // arrange
+        var scheduler = new DeferredTaskScheduler();
+        var cache = new PromiseCache(10);
+        var observed = new List<string>();
+        using var original = cache.Subscribe<string>(
+            (_, promise) => observed.Add(promise.Task.Result),
+            skipCacheKeyType: null);
+        scheduler.Run(
+            () => cache.TryAdd(new PromiseCacheKey("a", 1), new Promise<string>("stale")));
+        cache.Clear();
+        using var subscription = cache.Subscribe<string>(
+            (_, promise) => observed.Add(promise.Task.Result),
+            skipCacheKeyType: null);
+        scheduler.Run(
+            () => cache.TryAdd(new PromiseCacheKey("a", 2), new Promise<string>("fresh")));
+
+        // act
+        var queued = scheduler.RunPending();
+
+        // assert
+        Assert.Equal(2, queued);
+        Assert.Equal(["fresh"], observed);
+    }
+
+    [Fact]
+    public async Task Clear_Should_PreventStaleWrites_When_NotificationIsAlreadyRunning()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var cache = new PromiseCache(10);
+        var scheduler = new DeferredTaskScheduler();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var resume = new ManualResetEventSlim();
+        var added = true;
+        using var subscription = cache.Subscribe<string>(
+            (owner, promise) =>
+            {
+                started.SetResult();
+                resume.Wait(ct);
+                added = owner.TryAdd(new PromiseCacheKey("b", 1), promise);
+            },
+            skipCacheKeyType: null);
+        scheduler.Run(
+            () => cache.TryAdd(new PromiseCacheKey("a", 1), new Promise<string>("stale")));
+
+        // act
+        var notification = Task.Run(scheduler.RunPending, ct);
+        try
+        {
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(10), ct);
+            await Task.Run(cache.Clear, ct).WaitAsync(TimeSpan.FromSeconds(10), ct);
+        }
+        finally
+        {
+            resume.Set();
+            await notification;
+        }
+
+        // assert
+        Assert.False(added);
+        Assert.Equal(0, cache.Usage);
+    }
+
+    [Fact]
+    public async Task Clear_Should_LeaveSharedTaskRunning_When_SecondLevelCacheOwnsPromise()
+    {
+        // arrange
+        var interceptor = new SharedPromises();
+        var first = new PromiseCache(10) { Interceptor = interceptor };
+        var second = new PromiseCache(10) { Interceptor = interceptor };
+        var key = new PromiseCacheKey("a", 1);
+        var promise = Promise<string>.Create();
+        var original = first.GetOrAddTask(key, _ => promise);
+        var shared = second.GetOrAddTask(key, _ => Promise<string>.Create());
+
+        // act
+        first.Clear();
+        promise.TrySetResult("shared");
+
+        // assert
+        Assert.Same(original, shared);
+        Assert.Equal("shared", await shared);
+    }
+
+    [Fact]
+    public void Dispose_Should_LeaveNewSubscriptionsIntact_When_OldSubscriptionOutlivesClear()
+    {
+        // arrange
+        var cache = new PromiseCache(10);
+        var observed = new List<string>();
+        var stale = cache.Subscribe<string>(
+            (_, promise) => observed.Add("old " + promise.Task.Result),
+            skipCacheKeyType: null);
+        cache.Clear();
+
+        // act
+        stale.Dispose();
+        using var current = cache.Subscribe<string>(
+            (_, promise) => observed.Add("new " + promise.Task.Result),
+            skipCacheKeyType: null);
+        cache.Publish("value");
+
+        // assert
+        Assert.Equal(["new value"], observed);
+    }
+
     public class SecondLevelCache : IPromiseCacheInterceptor
     {
         private readonly ConcurrentDictionary<PromiseCacheKey, Task> _cache = new()
@@ -328,5 +771,28 @@ public sealed class PromiseCacheTests
 
         public bool TryAdd<T>(PromiseCacheKey key, Promise<T> promise)
             => _cache.TryAdd(key, promise.Task);
+    }
+
+    private sealed class PassThrough : IPromiseCacheInterceptor
+    {
+        public Promise<T> GetOrAddPromise<T>(
+            PromiseCacheKey key,
+            Func<PromiseCacheKey, Promise<T>> createPromise)
+            => createPromise(key);
+
+        public bool TryAdd<T>(PromiseCacheKey key, Promise<T> promise) => false;
+    }
+
+    private sealed class SharedPromises : IPromiseCacheInterceptor
+    {
+        private readonly ConcurrentDictionary<PromiseCacheKey, IPromise> _promises = new();
+
+        public Promise<T> GetOrAddPromise<T>(
+            PromiseCacheKey key,
+            Func<PromiseCacheKey, Promise<T>> createPromise)
+            => (Promise<T>)_promises.GetOrAdd(key, k => createPromise(k));
+
+        public bool TryAdd<T>(PromiseCacheKey key, Promise<T> promise)
+            => _promises.TryAdd(key, promise);
     }
 }
