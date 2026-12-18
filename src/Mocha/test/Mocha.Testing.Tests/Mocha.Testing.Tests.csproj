@@ -11,6 +11,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Mocha.Testing\Mocha.Testing.csproj" />
+    <ProjectReference Include="..\Mocha.TestHelpers\Mocha.TestHelpers.csproj" />
   </ItemGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
