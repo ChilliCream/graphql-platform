@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.ApolloFederation;
 
-public class RepresentationFillerTests
+public sealed class RepresentationFillerTests
 {
     [Fact]
     public async Task Invoke_Should_ConstructNestedObject_When_InstanceIsNull()

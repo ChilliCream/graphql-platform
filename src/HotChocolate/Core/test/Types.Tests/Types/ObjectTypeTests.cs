@@ -15,7 +15,7 @@ using static HotChocolate.WellKnownContextData;
 
 namespace HotChocolate.Types;
 
-public class ObjectTypeTests : TypeTestBase
+public sealed class ObjectTypeTests : TypeTestBase
 {
     [Fact]
     public void ObjectType_DynamicName()

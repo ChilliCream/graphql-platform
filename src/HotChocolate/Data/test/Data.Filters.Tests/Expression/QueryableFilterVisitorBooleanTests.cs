@@ -3,7 +3,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Data.Filters.Expressions;
 
-public class QueryableFilterVisitorBooleanTests : FilterVisitorTestBase
+public sealed class QueryableFilterVisitorBooleanTests : FilterVisitorTestBase
 {
     [Fact]
     public void Create_BooleanEqual_Expression()

@@ -1,6 +1,6 @@
 namespace StrawberryShake;
 
-public class EntityIdTests
+public sealed class EntityIdTests
 {
     [Fact]
     public void Equals_True()

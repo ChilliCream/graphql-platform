@@ -1,6 +1,6 @@
 namespace Mocha.Tests;
 
-public class StringExtensionsTests
+public sealed class StringExtensionsTests
 {
     [Fact]
     public void StringExtensions_EqualsOrdinal_Should_ReturnTrue_When_StringsAreEqual()

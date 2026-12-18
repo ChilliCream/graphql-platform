@@ -5,7 +5,7 @@ namespace Mocha.Analyzers.Tests;
 /// type symbols from a compilation. These tests exercise symbol resolution indirectly through
 /// the source generator via <see cref="TestHelper.GetGeneratedSourceSnapshot"/>.
 /// </summary>
-public class KnownTypeSymbolsTests
+public sealed class KnownTypeSymbolsTests
 {
     [Fact]
     public async Task Generate_WithAllHandlerTypes_AllSymbolsResolved_MatchesSnapshot()

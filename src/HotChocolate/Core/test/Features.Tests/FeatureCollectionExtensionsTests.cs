@@ -2,7 +2,7 @@
 
 namespace HotChocolate.Features;
 
-public class FeatureCollectionExtensionsTests
+public sealed class FeatureCollectionExtensionsTests
 {
     [Fact]
     public void AddedFeatureGetsReturned()

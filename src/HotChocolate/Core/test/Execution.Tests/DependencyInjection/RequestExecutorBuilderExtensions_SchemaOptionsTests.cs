@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Execution.DependencyInjection;
 
-public class RequestExecutorBuilderExtensionsSchemaOptionsTests
+public sealed class RequestExecutorBuilderExtensionsSchemaOptionsTests
 {
     [Fact]
     public async Task ModifyOptions_ValidatePipelineOrder_False()

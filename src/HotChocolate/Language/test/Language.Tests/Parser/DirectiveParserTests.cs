@@ -2,7 +2,7 @@ using System.Text;
 
 namespace HotChocolate.Language;
 
-public class DirectiveParserTests
+public sealed class DirectiveParserTests
 {
     [Fact]
     public void ParseUniqueDirective()

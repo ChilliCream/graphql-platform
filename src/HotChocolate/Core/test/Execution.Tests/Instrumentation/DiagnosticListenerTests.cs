@@ -6,7 +6,7 @@ using static HotChocolate.Tests.TestHelper;
 
 namespace HotChocolate.Execution.Instrumentation;
 
-public class DiagnosticListenerTests
+public sealed class DiagnosticListenerTests
 {
     [Fact]
     public async Task Intercept_Resolver_Result_With_Listener()
@@ -83,7 +83,7 @@ public class DiagnosticListenerTests
         public bool Signal;
     }
 
-    private class TouchedListener : ExecutionDiagnosticEventListener
+    private sealed class TouchedListener : ExecutionDiagnosticEventListener
     {
         private readonly Touched _touched;
 

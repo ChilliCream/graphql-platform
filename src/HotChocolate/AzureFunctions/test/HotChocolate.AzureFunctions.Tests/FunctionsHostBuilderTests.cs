@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.AzureFunctions.Tests;
 
-public class FunctionsHostBuilderTests
+public sealed class FunctionsHostBuilderTests
 {
     [Fact]
     public void AzFuncInProcess_OriginalHostBuilderSetup()

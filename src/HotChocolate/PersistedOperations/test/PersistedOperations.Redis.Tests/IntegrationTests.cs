@@ -7,7 +7,7 @@ using StackExchange.Redis;
 
 namespace HotChocolate.PersistedOperations.Redis;
 
-public class IntegrationTests
+public sealed class IntegrationTests
 {
     private readonly IConnectionMultiplexer _multiplexer;
     private readonly IDatabase _database;

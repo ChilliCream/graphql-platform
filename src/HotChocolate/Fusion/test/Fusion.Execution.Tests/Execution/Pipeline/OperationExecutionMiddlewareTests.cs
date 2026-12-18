@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion.Execution.Pipeline;
 
-public class OperationExecutionMiddlewareTests : FusionTestBase
+public sealed class OperationExecutionMiddlewareTests : FusionTestBase
 {
     private const string SchemaText =
         """

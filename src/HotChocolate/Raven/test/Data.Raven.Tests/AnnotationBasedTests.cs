@@ -8,7 +8,7 @@ using Raven.Client.Documents.Session;
 
 namespace HotChocolate.Data.Raven.Test;
 
-public class AnnotationBasedTests(RavenDBResource resource)
+public sealed class AnnotationBasedTests(RavenDBResource resource)
 {
     [Fact]
     public async Task Queryable_Should_BeExecuted()

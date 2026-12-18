@@ -4,7 +4,7 @@ using HotChocolate.Text.Json;
 
 namespace HotChocolate.Types;
 
-public class UrlTypeTests
+public sealed class UrlTypeTests
 {
     [Fact]
     public void Ensure_Type_Name_Is_Correct()

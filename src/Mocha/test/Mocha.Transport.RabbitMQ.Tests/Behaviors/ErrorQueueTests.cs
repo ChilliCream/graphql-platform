@@ -5,7 +5,7 @@ using Mocha.Transport.RabbitMQ.Tests.Helpers;
 namespace Mocha.Transport.RabbitMQ.Tests.Behaviors;
 
 [Collection(RabbitMQCollections.Topology)]
-public class ErrorQueueTests
+public sealed class ErrorQueueTests
 {
     private readonly RabbitMQFixture _fixture;
 

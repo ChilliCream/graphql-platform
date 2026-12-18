@@ -12,7 +12,7 @@ using Raven.Client.Documents.Session;
 namespace HotChocolate.Data;
 
 [Collection(SchemaCacheCollectionFixture.DefinitionName)]
-public class RavenAsyncDocumentQueryTests
+public sealed class RavenAsyncDocumentQueryTests
 {
     private readonly List<Foo> _foos =
     [

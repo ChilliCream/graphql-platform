@@ -414,11 +414,11 @@ file static class SelectableTableExtensions
 
 file record ActionResult
 {
-    public record Add : ActionResult;
+    public sealed record Add : ActionResult;
 
-    public record Edit(StageUpdateModel Stage) : ActionResult;
+    public sealed record Edit(StageUpdateModel Stage) : ActionResult;
 
-    public record Delete(StageUpdateModel Stage) : ActionResult;
+    public sealed record Delete(StageUpdateModel Stage) : ActionResult;
 
-    public record Save : ActionResult;
+    public sealed record Save : ActionResult;
 }

@@ -226,7 +226,7 @@ internal sealed class DatabaseHelper
     }
 }
 
-internal class EntityDto
+internal sealed class EntityDto
 {
     public string Id { get; set; } = null!;
 
@@ -235,7 +235,7 @@ internal class EntityDto
     public string Type { get; set; } = null!;
 }
 
-internal class OperationDto
+internal sealed class OperationDto
 {
     public string Id { get; set; } = null!;
 

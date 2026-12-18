@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data;
 
-public class GlobalFieldMiddlewareProjectionTests
+public sealed class GlobalFieldMiddlewareProjectionTests
 {
     [Fact]
     public async Task AsSelector_Should_ProjectMemberFields_When_GlobalFieldMiddlewareIsApplied()

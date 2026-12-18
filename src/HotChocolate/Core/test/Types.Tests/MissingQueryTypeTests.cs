@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class MissingQueryTypeTests
+public sealed class MissingQueryTypeTests
 {
     [Fact]
     public async Task Schema_Should_ExecuteMutationAndIntrospection_When_QueryTypeIsMissing()

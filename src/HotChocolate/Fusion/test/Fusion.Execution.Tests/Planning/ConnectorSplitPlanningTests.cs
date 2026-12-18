@@ -5,7 +5,7 @@ using HotChocolate.Fusion.Types;
 
 namespace HotChocolate.Fusion.Planning;
 
-public class ConnectorSplitPlanningTests(ITestOutputHelper output) : FusionTestBase
+public sealed class ConnectorSplitPlanningTests(ITestOutputHelper output) : FusionTestBase
 {
     [Fact]
     public void Plan_Should_OrderConnectors_When_FieldRequiresSiblingConnectorField()

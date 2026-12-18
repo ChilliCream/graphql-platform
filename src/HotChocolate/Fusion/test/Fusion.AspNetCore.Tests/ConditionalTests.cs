@@ -3,7 +3,7 @@ using HotChocolate.Transport.Http;
 
 namespace HotChocolate.Fusion;
 
-public class ConditionalTests : FusionTestBase
+public sealed class ConditionalTests : FusionTestBase
 {
     #region Shared Path
 
