@@ -8,8 +8,9 @@ internal sealed class TrackedMessagesSnapshotValueFormatter : SnapshotValueForma
 {
     protected override void Format(IBufferWriter<byte> snapshot, ITrackedMessages messages)
     {
-        var operations = messages.Timeline
-            .Where(m => m.Stage is MessageStage.Dispatched or MessageStage.Consumed or MessageStage.Failed)
+        var operations = messages.Dispatched
+            .Concat(messages.Consumed)
+            .Concat(messages.Failed)
             .OrderBy(m => m.Stage)
             .ThenBy(m => m.Host, StringComparer.Ordinal)
             .ThenBy(m => m.MessageType?.FullName, StringComparer.Ordinal)

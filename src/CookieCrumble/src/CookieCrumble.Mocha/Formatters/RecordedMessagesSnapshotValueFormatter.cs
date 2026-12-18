@@ -30,10 +30,7 @@ internal sealed class RecordedMessagesSnapshotValueFormatter : SnapshotValueForm
                 snapshot.Append("  ");
             }
 
-            var type = operation.Message.GetType();
-            var name = type.DeclaringType is { IsAbstract: true } contract
-                ? $"{contract.Name}.{type.Name}"
-                : type.Name;
+            var name = MessageTypeName.Format(operation.Message.GetType());
             var timing = operation.IsCancelled ? " (cancelled)"
                 : operation.ScheduledTime.HasValue ? " (scheduled)" : string.Empty;
             snapshot.Append($"{operation.Kind} {name}{timing}");

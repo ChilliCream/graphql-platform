@@ -21,7 +21,9 @@ internal sealed class MessageTimelineSnapshotValueFormatter : SnapshotValueForma
             }
 
             first = false;
-            var name = item.MessageType?.Name ?? item.MessageIdentity ?? "(unknown)";
+            var name = item.MessageType is { } type
+                ? MessageTypeName.Format(type)
+                : item.MessageIdentity ?? "(unknown)";
             var operation = item.Delivery?.ToString() ?? item.Stage.ToString();
             var kind = item.Kind is null ? string.Empty : $" {item.Kind}";
             var handler = item.ConsumerType is null ? string.Empty : $" -> {item.ConsumerType.Name}";
