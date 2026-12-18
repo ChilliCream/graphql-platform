@@ -629,6 +629,60 @@ public sealed class ApolloMappingConverterTests
         Assert.True(log.IsEmpty);
     }
 
+    [Theory]
+    // The match's known keys repeat sky after land, so the first sky needs its source position.
+    [InlineData("{ sky: $.a?, land: 1, ...$->match(['a', { sky: 1 }], ['b', { land: 2 }]) }",
+        """
+        $({})->fusion__apollo_merge({ sky: $(true)->fusion__apollo_root()->fusion__apollo_prop("a", true)->fusion__optional() }, { land: $(1) }, [$(true)->fusion__apollo_root()->fusion__apollo_match(["a", x => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { sky: $(1) } }]->fusion__apollo_ungroup()], ["b", x1 => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { land: $(2) } }]->fusion__apollo_ungroup()]), $(["sky", "land"])])
+        """)]
+    // The match keeps its keys in union order and no key can move, so the per-key spelling stays.
+    [InlineData("{ sky: 1, ...$->match(['a', { id: 1 }], ['b', { name: 2 }]), land: 2 }",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_match(["a", x => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { id: $(1) } }]->fusion__apollo_ungroup()], ["b", x1 => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { name: $(2) } }]->fusion__apollo_ungroup()])).{ sky: $(1), id: $(true)->fusion__apollo_spread_key(0, "id"), name: $(true)->fusion__apollo_spread_key(0, "name"), land: $(2) }
+        """)]
+    // A match with an arm of unknown keys is a spread with runtime keys that can insert land first.
+    [InlineData("{ ...$->match(['a', { id: 1 }], ['b', $.unknown]), sky: 1, land: 2 }",
+        """
+        $({})->fusion__apollo_merge([$(true)->fusion__apollo_root()->fusion__apollo_match(["a", x => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { id: $(1) } }]->fusion__apollo_ungroup()], ["b", x1 => $(true)->fusion__apollo_root()->fusion__apollo_prop("unknown")]), $(["id"])], { sky: $(1) }, { land: $(2) })
+        """)]
+    // With every key known the same object keeps the per-key spelling.
+    [InlineData("{ ...$->match(['a', { id: 1 }], ['b', { name: 2 }]), sky: 1, land: 2 }",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_match(["a", x => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { id: $(1) } }]->fusion__apollo_ungroup()], ["b", x1 => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { name: $(2) } }]->fusion__apollo_ungroup()])).{ id: $(true)->fusion__apollo_spread_key(0, "id"), name: $(true)->fusion__apollo_spread_key(0, "name"), sky: $(1), land: $(2) }
+        """)]
+    // The unknown arm can insert any key before land, so the known keys stay a hint.
+    [InlineData("{ sky: $.a?, ...$->match(['a', { id: 1 }], ['b', $.unknown]), land: 1 }",
+        """
+        $({})->fusion__apollo_merge({ sky: $(true)->fusion__apollo_root()->fusion__apollo_prop("a", true)->fusion__optional() }, [$(true)->fusion__apollo_root()->fusion__apollo_match(["a", x => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { id: $(1) } }]->fusion__apollo_ungroup()], ["b", x1 => $(true)->fusion__apollo_root()->fusion__apollo_prop("unknown")]), $(["id"])], { land: $(1) })
+        """)]
+    // A branch object that needs the ordered fold orders the enclosing object, in any arm.
+    [InlineData("{ ...$->match(['a', { sky: $.a?, land: 1, sky: 2 }], ['b', { land: 3 }]), id: 1 }",
+        """
+        $({})->fusion__apollo_merge([$(true)->fusion__apollo_root()->fusion__apollo_match(["a", x => $({})->fusion__apollo_merge({ sky: $(true)->fusion__apollo_root()->fusion__apollo_prop("a", true)->fusion__optional() }, { land: $(1) }, { sky: $(2) })], ["b", x1 => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { land: $(3) } }]->fusion__apollo_ungroup()]), $(["sky", "land"])], { id: $(1) })
+        """)]
+    // The same holds when the ordered branch is the last arm and an earlier arm is plain.
+    [InlineData("{ ...$->match(['a', { land: 1 }], ['b', { sky: $.a?, land: 1, sky: 2 }]), id: 1 }",
+        """
+        $({})->fusion__apollo_merge([$(true)->fusion__apollo_root()->fusion__apollo_match(["a", x => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { land: $(1) } }]->fusion__apollo_ungroup()], ["b", x1 => $({})->fusion__apollo_merge({ sky: $(true)->fusion__apollo_root()->fusion__apollo_prop("a", true)->fusion__optional() }, { land: $(1) }, { sky: $(2) })]), $(["land", "sky"])], { id: $(1) })
+        """)]
+    public void Convert_Should_PreserveContributionOrder_When_SpreadContainsMatch(
+        string source,
+        string snapshot)
+    {
+        // arrange
+        var log = new CompositionLog();
+        var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
+
+        // act
+        var native = ApolloMappingConverter.Convert(
+            document, new Dictionary<string, IValueSelectionNode>(), source, null, log);
+
+        // assert
+        AssertRoundTrip(native);
+        Assert.Equal(snapshot, native);
+        Assert.True(log.IsEmpty);
+    }
+
     [Fact]
     public void Parse_Should_RejectSpread_When_VersionIsV03()
     {
