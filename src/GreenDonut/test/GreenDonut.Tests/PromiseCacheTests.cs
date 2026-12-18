@@ -726,10 +726,11 @@ public sealed class PromiseCacheTests
         // act
         first.Clear();
         promise.TrySetResult("shared");
+        var value = await shared;
 
         // assert
         Assert.Same(original, shared);
-        Assert.Equal("shared", await shared);
+        Assert.Equal("shared", value);
     }
 
     [Fact]

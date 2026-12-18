@@ -961,11 +961,12 @@ public sealed class DataLoaderTests(ITestOutputHelper output)
         int[] keys = [2, 1, 3, 2, 4, 5, 6];
 
         // act
-        var result = LoadAsync();
+        var pending = LoadAsync();
         await batches.DispatchAsync();
+        var result = await pending;
 
         // assert
-        Assert.Equal([20, 10, 30, 20, 40, 50, 60], await result);
+        Assert.Equal([20, 10, 30, 20, 40, 50, 60], result);
         Assert.Collection(
             fetched,
             batch => Assert.Equal([2, 3], batch),

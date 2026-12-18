@@ -42,13 +42,14 @@ public sealed class PromiseCacheObserverTests
 
         // act
         var queued = scheduler.RunPending();
-        var result = current.LoadAsync(1, ct);
+        var pending = current.LoadAsync(1, ct);
         await batches.DispatchAsync();
+        var result = await pending;
 
         // assert
         Assert.Same(firstCache, current.Cache);
         Assert.Equal(2, queued);
-        Assert.Equal(new Organization(1, "org-1", 2), await result);
+        Assert.Equal(new Organization(1, "org-1", 2), result);
         Assert.Equal(3, store.FetchCount);
         Assert.Equal(0, store.LookupCount);
     }
@@ -123,11 +124,12 @@ public sealed class PromiseCacheObserverTests
 
         // act
         var byName = new OrganizationByNameDataLoader(store, batches, options);
-        var result = byName.LoadAsync(["org-1", "org-2", "org-3"], ct);
+        var pending = byName.LoadAsync(["org-1", "org-2", "org-3"], ct);
         await batches.DispatchAsync();
+        var result = await pending;
 
         // assert
-        Assert.Equal([1, 2, 3], (await result).Select(o => o!.Id));
+        Assert.Equal([1, 2, 3], result.Select(o => o!.Id));
         Assert.Collection(store.NameBatches, keys => Assert.Equal(["org-2", "org-3"], keys));
     }
 
@@ -155,11 +157,12 @@ public sealed class PromiseCacheObserverTests
         // act
         await scheduler.Run(() => byId.LoadAsync(1, ct));
         scheduler.RunPending();
-        var result = byName.LoadAsync(["org-1", "org-2", "org-3"], ct);
+        var pending = byName.LoadAsync(["org-1", "org-2", "org-3"], ct);
         await batches.DispatchAsync();
+        var result = await pending;
 
         // assert
-        Assert.Equal([1, 2, 3], (await result).Select(o => o!.Id));
+        Assert.Equal([1, 2, 3], result.Select(o => o!.Id));
         Assert.Collection(store.NameBatches, keys => Assert.Equal(["org-2", "org-3"], keys));
     }
 
@@ -199,11 +202,12 @@ public sealed class PromiseCacheObserverTests
         }
 
         // act
-        var result = lengths.LoadAsync(["child", "ab", "abc"], ct);
+        var pending = lengths.LoadAsync(["child", "ab", "abc"], ct);
         await batches.DispatchAsync();
+        var result = await pending;
 
         // assert
-        Assert.Equal([5, 2, 3], await result);
+        Assert.Equal([5, 2, 3], result);
         Assert.Collection(fetched, keys => Assert.Equal(["ab", "abc"], keys));
     }
 
@@ -233,13 +237,15 @@ public sealed class PromiseCacheObserverTests
             new Promise<Organization>(new Organization(1, "org-1", 1))));
         scheduler.RunPending();
         scheduler.RunPending();
-        var name = names.LoadAsync(1, ct);
-        var length = lengths.LoadAsync("org-1", ct);
+        var pendingName = names.LoadAsync(1, ct);
+        var pendingLength = lengths.LoadAsync("org-1", ct);
         await batches.DispatchAsync();
+        var name = await pendingName;
+        var length = await pendingLength;
 
         // assert
-        Assert.Equal("org-1", await name);
-        Assert.Equal(5, await length);
+        Assert.Equal("org-1", name);
+        Assert.Equal(5, length);
         Assert.Equal(0, scheduler.PendingCount);
     }
 
@@ -297,11 +303,12 @@ public sealed class PromiseCacheObserverTests
         // act
         await scheduler.Run(() => children.LoadAsync(1, ct));
         scheduler.RunPending();
-        var result = lengths.LoadAsync(["child", "ab", "abc"], ct);
+        var pending = lengths.LoadAsync(["child", "ab", "abc"], ct);
         await batches.DispatchAsync();
+        var result = await pending;
 
         // assert
-        Assert.Equal([5, 2, 3], await result);
+        Assert.Equal([5, 2, 3], result);
         Assert.Collection(fetched, keys => Assert.Equal(["ab", "abc"], keys));
     }
 
@@ -333,11 +340,12 @@ public sealed class PromiseCacheObserverTests
         // act
         await scheduler.Run(() => children.LoadAsync(1, ct));
         scheduler.RunPending();
-        var result = lengths.LoadAsync(["child", "ab", "abc"], ct);
+        var pending = lengths.LoadAsync(["child", "ab", "abc"], ct);
         await batches.DispatchAsync();
+        var result = await pending;
 
         // assert
-        Assert.Equal([5, 2, 3], await result);
+        Assert.Equal([5, 2, 3], result);
         Assert.Collection(fetched, keys => Assert.Equal(["ab", "abc"], keys));
     }
 
