@@ -22,50 +22,27 @@ internal sealed class OutboxDbTransactionInterceptor : DbTransactionInterceptor
 
     /// <inheritdoc />
     public override void TransactionRolledBack(DbTransaction transaction, TransactionEndEventData eventData)
-        => eventData.Context?.GetService<DbContextOutboxState>().Notifications?
-            .Completed(eventData.TransactionId, committed: false);
-
-    public override void CreatedSavepoint(DbTransaction transaction, TransactionEventData eventData)
     {
-        if (eventData.Context is not { } context)
+        if (eventData.Context is { } context)
         {
-            return;
+            context.GetService<DbContextOutboxState>().Notifications?
+                .Completed(context, eventData.TransactionId, committed: false);
         }
-
-        var state = context.GetService<DbContextOutboxState>();
-        state.Notifications ??= new OutboxDeliveryNotifications();
-        state.Notifications.SavepointCreated(eventData.TransactionId);
-    }
-
-    public override Task CreatedSavepointAsync(
-        DbTransaction transaction,
-        TransactionEventData eventData,
-        CancellationToken cancellationToken = default)
-    {
-        CreatedSavepoint(transaction, eventData);
-        return Task.CompletedTask;
-    }
-
-    public override void ReleasedSavepoint(
-        DbTransaction transaction,
-        TransactionEventData eventData)
-        => eventData.Context?.GetService<DbContextOutboxState>().Notifications?
-            .SavepointReleased(eventData.TransactionId);
-
-    public override Task ReleasedSavepointAsync(
-        DbTransaction transaction,
-        TransactionEventData eventData,
-        CancellationToken cancellationToken = default)
-    {
-        ReleasedSavepoint(transaction, eventData);
-        return Task.CompletedTask;
     }
 
     public override void RolledBackToSavepoint(
         DbTransaction transaction,
         TransactionEventData eventData)
-        => eventData.Context?.GetService<DbContextOutboxState>().Notifications?
-            .RolledBackToSavepoint(eventData.TransactionId);
+    {
+        if (eventData.Context is { } context)
+        {
+            var state = context.GetService<DbContextOutboxState>();
+            state.Notifications?.SavepointRolledBack(
+                context,
+                eventData.TransactionId,
+                state.IsSaving);
+        }
+    }
 
     public override Task RolledBackToSavepointAsync(
         DbTransaction transaction,
@@ -75,6 +52,47 @@ internal sealed class OutboxDbTransactionInterceptor : DbTransactionInterceptor
         RolledBackToSavepoint(transaction, eventData);
         return Task.CompletedTask;
     }
+
+    public override void TransactionFailed(
+        DbTransaction transaction,
+        TransactionErrorEventData eventData)
+    {
+        if (eventData.Context is { } context)
+        {
+            context.GetService<DbContextOutboxState>().Notifications?
+                .Failed(context, eventData.TransactionId);
+        }
+    }
+
+    public override Task TransactionFailedAsync(
+        DbTransaction transaction,
+        TransactionErrorEventData eventData,
+        CancellationToken cancellationToken = default)
+    {
+        TransactionFailed(transaction, eventData);
+        return Task.CompletedTask;
+    }
+
+    public override DbTransaction TransactionUsed(
+        DbConnection connection,
+        TransactionEventData eventData,
+        DbTransaction result)
+    {
+        if (eventData.Context is { } context)
+        {
+            var state = context.GetService<DbContextOutboxState>();
+            state.ExternalTransactionId = eventData.TransactionId;
+        }
+
+        return result;
+    }
+
+    public override ValueTask<DbTransaction> TransactionUsedAsync(
+        DbConnection connection,
+        TransactionEventData eventData,
+        DbTransaction result,
+        CancellationToken cancellationToken = default)
+        => new(TransactionUsed(connection, eventData, result));
 
     /// <inheritdoc />
     public override Task TransactionCommittedAsync(
@@ -97,7 +115,7 @@ internal sealed class OutboxDbTransactionInterceptor : DbTransactionInterceptor
 
         var state = context.GetService<DbContextOutboxState>();
 
-        state.Notifications?.Completed(eventData.TransactionId, committed: true);
+        state.Notifications?.Completed(context, eventData.TransactionId, committed: true);
         if (state.HasUncommittedMessages)
         {
             state.HasUncommittedMessages = false;

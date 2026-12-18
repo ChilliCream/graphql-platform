@@ -139,20 +139,33 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, ITransactionalMess
                 command.Parameters.AddWithValue("@transactionId", transactionId);
                 await command.PrepareAsync(cancellationToken).ConfigureAwait(false);
 
-                await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-
                 observers?.Report(new(
                     MessageDeliveryKind.OutboxStaged,
                     context,
                     envelope,
                     TransactionId: transactionId));
+
+                try
+                {
+                    await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (observers is not null)
+                {
+                    observers.Report(new(
+                        ex is PostgresException
+                            ? MessageDeliveryKind.OutboxRolledBack
+                            : MessageDeliveryKind.OutboxOutcomeUnknown,
+                        Envelope: envelope,
+                        TransactionId: transactionId));
+                    throw;
+                }
+
                 if (_originalDbContext.Database.CurrentTransaction?.GetDbTransaction() is NpgsqlTransaction)
                 {
                     state?.HasUncommittedMessages = true;
-                    if (state is not null && observers is not null)
+                    if (observers is not null)
                     {
-                        state.Notifications ??= new OutboxDeliveryNotifications();
-                        state.Notifications.Written(observers, envelope, transactionId);
+                        state?.ObserveWrite(_originalDbContext, observers, envelope, transactionId);
                     }
                 }
                 else

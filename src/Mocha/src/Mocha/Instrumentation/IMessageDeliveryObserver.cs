@@ -64,6 +64,8 @@ public enum MessageDeliveryKind
     /// <summary>The provider observed the outbox transaction roll back.</summary>
     OutboxRolledBack,
 
+    OutboxOutcomeUnknown,
+
     /// <summary>The scheduling store accepted the envelope.</summary>
     Scheduled,
 

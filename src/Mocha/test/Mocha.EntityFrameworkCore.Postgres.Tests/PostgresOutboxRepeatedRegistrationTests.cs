@@ -33,7 +33,12 @@ public sealed class PostgresOutboxRepeatedRegistrationTests
 
         // assert
         Assert.Equal(
-            ["OutboxAtomicSaveInterceptor", "OutboxDbTransactionInterceptor", "OutboxSaveChangesInterceptor"],
+            [
+                "OutboxAbortedCommitInterceptor",
+                "OutboxAtomicSaveInterceptor",
+                "OutboxDbTransactionInterceptor",
+                "OutboxSaveChangesInterceptor"
+            ],
             interceptors);
     }
 #endif

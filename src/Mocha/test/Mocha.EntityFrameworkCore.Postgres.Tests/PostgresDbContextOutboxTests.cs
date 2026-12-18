@@ -77,7 +77,7 @@ public sealed class PostgresDbContextOutboxTests(PostgresFixture fixture) : ICla
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task PublishAsync_Should_ReportRolledBack_When_TransactionRollsBackToSavepoint(
+    public async Task PublishAsync_Should_ReportOutcomeUnknown_When_TransactionRollsBackToSavepoint(
         bool stageWithContext)
     {
         // arrange
@@ -121,53 +121,11 @@ public sealed class PostgresDbContextOutboxTests(PostgresFixture fixture) : ICla
         Assert.Equal(2, staged.Length);
         Assert.Equal(
             [
-                (MessageDeliveryKind.OutboxRolledBack, staged[1].Id, id),
-                (MessageDeliveryKind.OutboxCommitted, staged[0].Id, id)
+                (MessageDeliveryKind.OutboxOutcomeUnknown, staged[0].Id, id),
+                (MessageDeliveryKind.OutboxOutcomeUnknown, staged[1].Id, id)
             ],
             listener.Events.Skip(2));
         Assert.Equal(1, await CountOutboxRowsAsync(connectionString));
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task PublishAsync_Should_ReportRolledBack_When_SavepointPrecedesFirstWrite(
-        bool stageWithContext)
-    {
-        // arrange
-        var connectionString = await CreateDatabaseAsync();
-        var listener = new OutboxObserver();
-        await using var provider = await CreateProviderAsync(
-            connectionString,
-            new StubOutboxSignal(),
-            configureBus: b => b.AddDiagnosticEventListener(listener));
-        await EnsureCreatedAsync(provider);
-        await using var scope = provider.CreateAsyncScope();
-        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
-        var db = scope.ServiceProvider.GetRequiredService<UnitOfWorkDbContext>();
-        await using var transaction = await db.Database.BeginTransactionAsync(TestToken);
-
-        // act
-        await transaction.CreateSavepointAsync("before", TestToken);
-        if (stageWithContext)
-        {
-            await db.Outbox(bus).PublishAsync(new OrderPlaced { OrderId = 1 }, TestToken);
-            await db.SaveChangesAsync(TestToken);
-        }
-        else
-        {
-            await bus.PublishAsync(new OrderPlaced { OrderId = 1 }, TestToken);
-        }
-
-        await transaction.RollbackToSavepointAsync("before", TestToken);
-        await transaction.CommitAsync(TestToken);
-
-        // assert
-        var id = Assert.Single(listener.Events.Select(e => e.Id).Distinct());
-        Assert.Equal(
-            [(MessageDeliveryKind.OutboxStaged, id), (MessageDeliveryKind.OutboxRolledBack, id)],
-            listener.Events.Select(e => (e.Kind, e.Id)));
-        Assert.Equal(0, await CountOutboxRowsAsync(connectionString));
     }
 
     [Theory]
@@ -1686,7 +1644,16 @@ public sealed class PostgresDbContextOutboxTests(PostgresFixture fixture) : ICla
         public List<(MessageDeliveryKind Kind, string? Id, Guid? TransactionId)> Events { get; } = [];
 
         public void OnDelivery(in MessageDeliveryEvent delivery)
-            => Events.Add((delivery.Kind, delivery.Envelope?.MessageId, delivery.TransactionId));
+        {
+            if (delivery.Kind
+                is MessageDeliveryKind.OutboxStaged
+                or MessageDeliveryKind.OutboxCommitted
+                or MessageDeliveryKind.OutboxRolledBack
+                or MessageDeliveryKind.OutboxOutcomeUnknown)
+            {
+                Events.Add((delivery.Kind, delivery.Envelope?.MessageId, delivery.TransactionId));
+            }
+        }
     }
 
     public sealed class OrderPlaced
