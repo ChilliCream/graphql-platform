@@ -179,24 +179,27 @@ internal static class ConnectorSelectionReader
             case ObjectValueSelectionNode objectSelection:
                 foreach (var fieldSelection in objectSelection.Fields)
                 {
-                    foreach (var declaringType in GetTypesWithFields(schema, type))
+                    CollectProvidedField(fieldSelection.Name.Value, fieldSelection.ValueSelection);
+                }
+
+                break;
+
+            case { } when FindOrderedMerge(selectionMap) is { } merge:
+                foreach (var argument in merge.Arguments)
+                {
+                    if (argument is FunctionArgumentObjectNode { Fields: [var field] })
                     {
-                        if (!declaringType.Fields.TryGetField(fieldSelection.Name.Value, out var field))
+                        CollectProvidedField(
+                            field.Name.Value, GetContributionSelection(field.Value));
+                    }
+                    else if (argument is FunctionArgumentListNode spread
+                        && spread.Items is [IValueSelectionNode, LiteralValueSelectionNode hint]
+                        && hint.Value is ListValueNode keys
+                        && keys.Items.All(key => key is StringValueNode))
+                    {
+                        foreach (var key in keys.Items.Cast<StringValueNode>())
                         {
-                            continue;
-                        }
-
-                        var providedField = new ConnectorProvidedField(type, declaringType, field, parent);
-                        provided.Add(providedField);
-
-                        if (fieldSelection.ValueSelection is { } valueSelection)
-                        {
-                            CollectProvidedFields(
-                                schema,
-                                valueSelection,
-                                field.Type.AsTypeDefinition(),
-                                providedField,
-                                provided);
+                            CollectProvidedField(key.Value, null);
                         }
                     }
                 }
@@ -223,7 +226,76 @@ internal static class ConnectorSelectionReader
 
                 break;
         }
+
+        void CollectProvidedField(string name, IValueSelectionNode? valueSelection)
+        {
+            foreach (var declaringType in GetTypesWithFields(schema, type))
+            {
+                if (!declaringType.Fields.TryGetField(name, out var field))
+                {
+                    continue;
+                }
+
+                var providedField = new ConnectorProvidedField(type, declaringType, field, parent);
+                provided.Add(providedField);
+
+                if (valueSelection is not null)
+                {
+                    CollectProvidedFields(
+                        schema,
+                        valueSelection,
+                        field.Type.AsTypeDefinition(),
+                        providedField,
+                        provided);
+                }
+            }
+        }
     }
+
+    private static FunctionCallNode? FindOrderedMerge(IValueSelectionNode selection)
+        => selection switch
+        {
+            FunctionCallNode
+            {
+                Name.Value: "fusion__apollo_merge",
+                Receiver: LiteralValueSelectionNode
+                { Value: ObjectValueNode { Fields.IsEmpty: true } }
+            } merge => merge,
+            FunctionCallNode
+            {
+                Name.Value: "fusion__apollo_project", Arguments: [LambdaNode lambda]
+            } => FindOrderedMerge(lambda.Body),
+            FunctionCallListValueSelectionNode
+            {
+                Receiver: FunctionCallNode
+                { Name.Value: "fusion__apollo_as_list", Arguments.IsEmpty: true }
+            } list => FindOrderedMerge(list.ListValueSelection),
+            ListValueSelectionNode list => FindOrderedMerge(list.ElementSelection),
+            _ => null
+        };
+
+    private static IValueSelectionNode? GetContributionSelection(IFunctionArgumentNode value)
+        => value switch
+        {
+            FunctionCallNode
+            {
+                Name.Value: "fusion__apollo_ungroup",
+                Arguments.IsEmpty: true,
+                Receiver: FunctionCallListValueSelectionNode
+                {
+                    Receiver: FunctionCallNode
+                    { Name.Value: "fusion__apollo_group", Arguments.IsEmpty: true },
+                    ListValueSelection.ElementSelection: ObjectValueSelectionNode
+                    {
+                        Fields: [{ Name.Value: "value", ValueSelection: { } grouped }]
+                    }
+                }
+            } => GetContributionSelection(grouped),
+            FunctionCallObjectValueSelectionNode obj => obj.ObjectValueSelection,
+            FunctionCallListValueSelectionNode list => list.ListValueSelection,
+            IValueSelectionNode selection => selection,
+            _ => null
+        };
 
     private static ITypeDefinition? CollectPath(
         MutableSchemaDefinition schema,

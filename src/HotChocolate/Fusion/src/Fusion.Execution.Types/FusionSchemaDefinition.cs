@@ -812,7 +812,8 @@ public sealed class FusionSchemaDefinition : ISchemaDefinition, IAsyncDisposable
 
         _sealed = true;
         _features = _features.ToReadOnly();
-        _unionTypes = [.. Types.AsEnumerable().OfType<FusionUnionTypeDefinition>()];
+        _unionTypes = [.. Types.AsEnumerable(allowInaccessibleFields: true)
+            .OfType<FusionUnionTypeDefinition>()];
     }
 
     [MemberNotNull(nameof(_plannerTopologyCache))]
