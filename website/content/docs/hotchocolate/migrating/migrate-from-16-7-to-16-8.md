@@ -77,19 +77,3 @@ These fields now have a field cost of `10` per selection, where 16.7 charged `1`
 - Fields with a resolver that an application's own `TypeInterceptor` adds.
 
 An operation whose field cost was close to `MaxFieldCost` can now exceed it and be rejected with the error code `HC0047`. [Raise `MaxFieldCost`](../security/cost-analysis.md#adjust-maxfieldcost-and-maxtypecost) if such operations must still run. To keep a lower cost for a field that your own interceptor adds, give the field an explicit `@cost` directive, which the cost analyzer does not replace.
-
-# Changes in patch releases
-
-## 16.8.3
-
-### Multipart requests limit the paths and file keys in `map`
-
-The `map` field of a [multipart request](../server/files.md#options) can have at most 1,024 paths, counted across all files, and a path can have at most 64 segments after `variables`. The number of file keys in `map` is limited by `FormOptions.ValueCountLimit`, which also limits the number of sections. A `map` with more paths or file keys is rejected with the error code `HC0033`, and a longer path with the error code `HC0040`. Before 16.8.3, `map` had none of these limits.
-
-Split an upload that maps files to more than 1,024 paths across several requests. A path with more than 64 segments points deeper than the variables of a request can nest, so 16.8.2 ignored it: remove such paths from `map`. A client that sends a file part for each file key and lists each key once needs no change for the file key limit, because `ValueCountLimit` counts each file part as a section.
-
-### Multipart file keys are limited in length, and each path binds one value
-
-A file key in the `map` field of a [multipart request](../server/files.md#options) can be at most 256 bytes once JSON-escaped, and each path can fill only one variable value. A longer file key is rejected with the error code `HC0033`, and a `map` that fills a path more than once with the error code `HC0040`. Before 16.8.3, `map` had neither limit.
-
-File keys are normally short, such as `0` or `1`, so a client needs no change. Shorten any file key longer than 256 bytes, and map each file so that no variable value is filled more than once.
