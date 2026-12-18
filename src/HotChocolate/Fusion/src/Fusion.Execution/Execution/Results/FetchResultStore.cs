@@ -110,8 +110,6 @@ internal sealed partial class FetchResultStore : IDisposable
     private CompositeResultDocument _result = default!;
     private readonly ValueCompletion _valueCompletion;
     private List<IError>? _errors;
-    private Dictionary<Path, PocketedError>? _pocketedErrors;
-    private List<KeyValuePair<Path, ResultSelectionSet>>? _pendingNullSources;
     private bool _disposed;
 
     internal FetchResultStore()
@@ -671,71 +669,39 @@ AddErrors_Next:
         return true;
     }
 
-    internal void PocketError(Path path, IError error, ResultSelectionSet resultSelectionSet)
-    {
-        _pocketedErrors ??= [];
-        _pocketedErrors.TryAdd(path, new PocketedError(error, resultSelectionSet));
-    }
-
-    internal bool HasPocketedErrors
-        => _pocketedErrors?.Count > 0;
-
-    internal List<KeyValuePair<Path, PocketedError>> GetPocketedErrorsSnapshot()
-        => _pocketedErrors is { Count: > 0 } errors
-            ? [.. errors]
-            : [];
-
     /// <summary>
-    /// Registers a value at <paramref name="path"/> that a fetch returned as <c>null</c> while
-    /// other fetches can still provide it. The fields that <paramref name="resultSelectionSet"/>
-    /// selects below it are completed when the result is finalized.
+    /// Determines whether the request includes <paramref name="selection"/> and does not defer it.
     /// </summary>
-    internal void AddPendingNullSource(Path path, ResultSelectionSet resultSelectionSet)
+    internal bool IsSelectionActive(Selection selection)
+        => !_result.IsSelectionExcluded(selection);
+
+    internal bool TryGetResult(CompactPath path, out CompositeResultElement element)
     {
-        _pendingNullSources ??= [];
-        _pendingNullSources.Add(
-            new KeyValuePair<Path, ResultSelectionSet>(path, resultSelectionSet));
-    }
-
-    internal int PendingNullSourceCount
-        => _pendingNullSources?.Count ?? 0;
-
-    internal KeyValuePair<Path, ResultSelectionSet> GetPendingNullSource(int index)
-        => _pendingNullSources![index];
-
-    internal void ClearPendingNullSources()
-        => _pendingNullSources?.Clear();
-
-    internal bool RemovePocketedError(Path path)
-        => _pocketedErrors?.Remove(path) ?? false;
-
-    internal void RemovePocketedErrorsInSubtree(Path path)
-    {
-        if (_pocketedErrors is not { Count: > 0 })
+        element = _result.Data;
+        foreach (var segment in path.Segments)
         {
-            return;
-        }
-
-        List<Path>? pathsToRemove = null;
-
-        foreach (var errorPath in _pocketedErrors.Keys)
-        {
-            if (PathUtilities.IsPathInSubtree(errorPath, path, includeSelf: true))
+            if (segment >= 0)
             {
-                pathsToRemove ??= [];
-                pathsToRemove.Add(errorPath);
+                if (element.ValueKind is not JsonValueKind.Object
+                    || !element.TryGetProperty(_operation.GetSelectionById(segment).Utf8ResponseName, out element))
+                {
+                    return false;
+                }
+            }
+            else
+            {
+                var index = ~segment;
+
+                if (element.ValueKind is not JsonValueKind.Array || index >= element.GetArrayLength())
+                {
+                    return false;
+                }
+
+                element = element[index];
             }
         }
 
-        if (pathsToRemove is null)
-        {
-            return;
-        }
-
-        foreach (var pathToRemove in pathsToRemove)
-        {
-            _pocketedErrors.Remove(pathToRemove);
-        }
+        return true;
     }
 
     internal bool TryGetResult(Path path, out CompositeResultElement element)
@@ -792,25 +758,18 @@ AddErrors_Next:
         }
     }
 
-    public void FinalizePocketedErrors()
+    public void FinalizeResult(PolicyEvaluationResult policyResult)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         lock (_lock)
         {
-            _valueCompletion.FinalizePocketedErrors(_result.Data);
-            _valueCompletion.FinalizeInaccessibleRuntimeTypes(_result.Data);
-        }
-    }
-
-    public void FinalizeDeniedSelections(PolicyEvaluationResult policyResult)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        ArgumentNullException.ThrowIfNull(policyResult);
-
-        lock (_lock)
-        {
-            _valueCompletion.FinalizeDeniedSelections(_result.Data, policyResult);
+            if (_valueCompletion.HasPendingSharedNulls
+                || _result.RequiresNullMarkerFinalization
+                || policyResult.RequiresFinalization)
+            {
+                _valueCompletion.FinalizeResult(policyResult);
+            }
         }
     }
 
@@ -824,7 +783,7 @@ AddErrors_Next:
     {
         var additionalTargets = new AdditionalTargets(this, additionalPaths);
 
-        if (additionalTargets.Length > 0 && errorTrie is null && !HasPocketedErrors)
+        if (additionalTargets.Length > 0 && errorTrie is null && !_valueCompletion.HasPendingSharedNulls)
         {
             return SaveSafeResultWithLeafCopy(
                 resultData,
@@ -839,8 +798,14 @@ AddErrors_Next:
             return false;
         }
 
+        HashSet<CompactPath>? reportedTargets = errorTrie is not null && additionalTargets.Length > 0 ? [path] : null;
         for (var i = 0; i < additionalTargets.Length; i++)
         {
+            if (reportedTargets?.Add(additionalPaths[i]) == false)
+            {
+                continue;
+            }
+
             if (!SaveSafeResult(resultData, additionalTargets, i, dataElement, errorTrie, resultSelectionSet))
             {
                 return false;
@@ -881,7 +846,7 @@ AddErrors_Next:
         var primary = source.GetElement(resultPath.PathCursor);
         var additionalTargets = new AdditionalTargets(this, resultPath.AdditionalPaths);
 
-        if (additionalTargets.Length > 0 && errorTrie is null && !HasPocketedErrors)
+        if (additionalTargets.Length > 0 && errorTrie is null && !_valueCompletion.HasPendingSharedNulls)
         {
             return SaveSafeResultWithLeafCopy(
                 resultData,
@@ -896,8 +861,16 @@ AddErrors_Next:
             return false;
         }
 
+        HashSet<CompositeResultDocument.Cursor>? reportedTargets =
+            errorTrie is not null && additionalTargets.Length > 0 ? [primary.Cursor] : null;
+
         for (var i = 0; i < additionalTargets.Length; i++)
         {
+            if (reportedTargets?.Add(additionalTargets[i].Cursor) == false)
+            {
+                continue;
+            }
+
             if (!SaveSafeResult(resultData, additionalTargets, i, dataElement, errorTrie, resultSelectionSet))
             {
                 return false;
@@ -945,7 +918,6 @@ AddErrors_Next:
         }
 
         var errorCount = _errors?.Count ?? 0;
-        var pendingNullSourceCount = PendingNullSourceCount;
 
         if (!SaveSafeResult(resultData, primary, dataElement, errorTrie: null, resultSelectionSet))
         {
@@ -959,8 +931,7 @@ AddErrors_Next:
         try
         {
             var canCopy = errorCount == (_errors?.Count ?? 0)
-                && pendingNullSourceCount == PendingNullSourceCount
-                && !HasPocketedErrors
+                && !_valueCompletion.HasPendingSharedNulls
                 && TryCollectLeafValues(primary, dataElement, resultSelectionSet, ref leafCount, out primarySelectionSet);
             var leafValues = _leafValues.AsSpan(0, leafCount);
 
@@ -984,9 +955,9 @@ AddErrors_Next:
                     return false;
                 }
 
-                // Once an error is pocketed or a null source is pending, the remaining targets are
-                // completed from the source data.
-                canCopy &= !HasPocketedErrors && pendingNullSourceCount == PendingNullSourceCount;
+                // Once a shared null is pending, the remaining targets are completed from the
+                // source data.
+                canCopy &= !_valueCompletion.HasPendingSharedNulls;
             }
 
             return true;
@@ -1361,7 +1332,7 @@ AddErrors_Next:
             // Entities are only reused while the result has no errors and the requirements
             // read no context roots.
             if (_errors is { Count: > 0 }
-                || _pocketedErrors is { Count: > 0 }
+                || _valueCompletion.HasPendingSharedNulls
                 || HasContextRoots(requiredData))
             {
                 return BuildVariableValueSetsUnsafe(

@@ -234,7 +234,7 @@ internal sealed partial class FetchResultStore
             }
 
             // Entities are only reused while the result has no errors.
-            var candidateCount = _errors is { Count: > 0 } || _pocketedErrors is { Count: > 0 }
+            var candidateCount = _errors is { Count: > 0 } || _valueCompletion.HasPendingSharedNulls
                 ? 0
                 : CollectCombinedCursorsUnsafe(candidates.Paths, ref _reuseProducerCursors);
 
