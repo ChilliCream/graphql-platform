@@ -344,6 +344,7 @@ internal sealed class ValueCompletion
         }
 
         var errorPath = path.ToPath(target.Operation);
+        var objectType = target.SelectionSet?.Type;
 
         // Every field of the failed fetch reports the error before any null
         // propagation runs, since a propagation can null the target and leave
@@ -352,7 +353,8 @@ internal sealed class ValueCompletion
         {
             if (target.TryGetProperty(responseName, out var fieldResult)
                 && !fieldResult.IsInternal
-                && !fieldResult.IsExcluded)
+                && !fieldResult.IsExcluded
+                && resultSelectionSet.TryGetSelection(responseName, objectType, out _))
             {
                 ForwardError(error, errorPath.Append(responseName));
             }
@@ -385,6 +387,8 @@ internal sealed class ValueCompletion
         CompositeResultElement target,
         ResultSelectionSet resultSelectionSet)
     {
+        var objectType = target.SelectionSet?.Type;
+
         foreach (var responseName in resultSelectionSet.ResponseNames)
         {
             if (target.IsNullOrInvalidated)
@@ -395,7 +399,8 @@ internal sealed class ValueCompletion
             if (!target.TryGetProperty(responseName, out var fieldResult)
                 || fieldResult.IsInternal
                 || fieldResult.IsExcluded
-                || fieldResult.Selection is not { IsNonNull: true })
+                || fieldResult.Selection is not { IsNonNull: true }
+                || !resultSelectionSet.TryGetSelection(responseName, objectType, out _))
             {
                 continue;
             }
@@ -412,22 +417,14 @@ internal sealed class ValueCompletion
 
     public void FinalizePocketedErrors(CompositeResultElement resultData)
     {
-        if (!_store.HasPocketedErrors)
+        if (!ApplyPocketedErrors(resultData)
+            || !CompletePendingNullSources()
+            || !_store.HasPocketedErrors)
         {
             return;
         }
 
-        if (!ApplyPocketedErrors(resultData))
-        {
-            return;
-        }
-
-        if (!_store.HasPocketedErrors)
-        {
-            return;
-        }
-
-        foreach (var (path, error) in _store.GetPocketedErrorsSnapshot())
+        foreach (var (path, (error, _)) in _store.GetPocketedErrorsSnapshot())
         {
             var parentPath = path.Parent;
 
@@ -639,11 +636,20 @@ internal sealed class ValueCompletion
     {
         var sourceValueKind = source.ValueKind;
 
-        if (sourceValueKind is JsonValueKind.Null && IsSharedValueTypeWithoutLookup(target))
+        // A target that no fetch has written yet can still be provided by other fetches, so the
+        // fields this fetch selected are completed once the target holds an object.
+        if (sourceValueKind is JsonValueKind.Null
+            && target.ValueKind is JsonValueKind.Undefined
+            && TryGetSelectionContext(target, out var targetSelection, out _)
+            && targetSelection.CanMergeFieldResults)
         {
             if (errorTrie?.FindFirstError() is { } sharedError)
             {
                 PocketErrors(target.Path, resultSelectionSet, sharedError);
+            }
+            else
+            {
+                _store.AddPendingNullSource(target.Path, resultSelectionSet);
             }
 
             return true;
@@ -651,7 +657,7 @@ internal sealed class ValueCompletion
 
         if (sourceValueKind is JsonValueKind.Null && errorTrie is null or { Count: 0, Error: null })
         {
-            return CompleteNullSource(source, target, resultSelectionSet);
+            return CompleteNullSource(target, resultSelectionSet);
         }
 
         var targetKind = target.ValueKind;
@@ -686,15 +692,21 @@ internal sealed class ValueCompletion
     }
 
     /// <summary>
-    /// Determines whether <paramref name="target"/> is a shared value type whose <c>null</c>
-    /// fetch result leaves the target to the other fetches. An object type that a lookup
-    /// resolves is completed like an entity instead.
+    /// Determines whether other fetches can provide <paramref name="target"/>, the value of
+    /// <paramref name="selection"/>, so that a <c>null</c> source must not overwrite it. A target
+    /// of an abstract type that already holds an object can also merge by its concrete type.
     /// </summary>
-    private bool IsSharedValueTypeWithoutLookup(CompositeResultElement target)
-        => target.Type?.NamedType() is { } type
-            && type.IsSharedValueType()
-            && (type is not FusionObjectTypeDefinition
-                || _schema.GetPossibleLookups(type).IsDefaultOrEmpty);
+    private static bool CanMergeFieldResults(CompositeResultElement target, Selection selection)
+    {
+        if (selection.CanMergeFieldResults)
+        {
+            return true;
+        }
+
+        return selection.NamedType.IsAbstractType()
+            && target.SelectionSet is { } selectionSet
+            && selectionSet.Type.CanMergeFieldResults(selection.Field);
+    }
 
     private bool CompleteFailedLookup(
         ErrorTrie errorTrie,
@@ -703,6 +715,7 @@ internal sealed class ValueCompletion
         ResultSelectionSet resultSelectionSet)
     {
         var path = target.Path;
+        var objectType = objectContext.SelectionSet?.Type;
         var lookupError = errorTrie.Error;
         if (errorTrie.Count > 0)
         {
@@ -710,7 +723,8 @@ internal sealed class ValueCompletion
             {
                 if (!TryGetFieldErrorTrie(responseName, out var fieldErrorTrie)
                     || !objectContext.TryGetVisibleProperty(responseName, out _, out var selection)
-                    || selection.Field.IsIntrospectionField)
+                    || selection.Field.IsIntrospectionField
+                    || !resultSelectionSet.TryGetSelection(responseName, objectType, out _))
                 {
                     continue;
                 }
@@ -739,7 +753,8 @@ internal sealed class ValueCompletion
             if (!objectContext.TryGetVisibleProperty(responseName, out var field, out var selection)
                 || selection.Field.IsIntrospectionField
                 || field.ValueKind is not JsonValueKind.Undefined
-                || (errorTrie.Count > 0 && TryGetFieldErrorTrie(responseName, out _)))
+                || (errorTrie.Count > 0 && TryGetFieldErrorTrie(responseName, out _))
+                || !resultSelectionSet.TryGetSelection(responseName, objectType, out _))
             {
                 continue;
             }
@@ -776,45 +791,164 @@ internal sealed class ValueCompletion
     /// <c>false</c>, if the execution needs to be halted.
     /// </returns>
     private bool CompleteNullSource(
-        SourceResultElementSnapshot source,
         CompositeResultElement target,
         ResultSelectionSet resultSelectionSet)
     {
+        if (!TryCompleteMissingFields(target, resultSelectionSet, 0, out var didPropagateToRoot)
+            && didPropagateToRoot)
+        {
+            return false;
+        }
+
+        return ApplyPocketedErrors(target);
+    }
+
+    /// <summary>
+    /// Completes the values that fetches returned as <c>null</c> while other fetches could still
+    /// provide them, now that every fetch has written its data.
+    /// </summary>
+    /// <returns>
+    /// <c>true</c>, if the execution can continue.
+    /// <c>false</c>, if the execution needs to be halted.
+    /// </returns>
+    private bool CompletePendingNullSources()
+    {
+        // Completing a pending value can register further pending values, which are visited too.
+        for (var i = 0; i < _store.PendingNullSourceCount; i++)
+        {
+            var (path, resultSelectionSet) = _store.GetPendingNullSource(i);
+
+            if (_store.TryGetResult(path, out var value)
+                && !value.IsNullOrInvalidated
+                && !TryCompleteMissingValues(
+                    value,
+                    resultSelectionSet,
+                    depth: 0,
+                    out var didPropagateToRoot)
+                && didPropagateToRoot)
+            {
+                _store.ClearPendingNullSources();
+                return false;
+            }
+        }
+
+        _store.ClearPendingNullSources();
+        return true;
+    }
+
+    /// <summary>
+    /// Completes the fields that <paramref name="resultSelectionSet"/> selects in
+    /// <paramref name="value"/> for a <c>null</c> source, or in each element when
+    /// <paramref name="value"/> is a list.
+    /// </summary>
+    /// <returns>
+    /// <c>true</c>, if every field was completed.
+    /// <c>false</c>, if a null propagated; <paramref name="didPropagateToRoot"/> tells whether
+    /// it reached the root.
+    /// </returns>
+    private bool TryCompleteMissingValues(
+        CompositeResultElement value,
+        ResultSelectionSet resultSelectionSet,
+        int depth,
+        out bool didPropagateToRoot)
+    {
+        didPropagateToRoot = false;
+
+        switch (value.ValueKind)
+        {
+            case JsonValueKind.Object:
+                return TryCompleteMissingFields(
+                    value,
+                    resultSelectionSet,
+                    depth,
+                    out didPropagateToRoot);
+
+            case JsonValueKind.Array:
+                AssertDepthAllowed(ref depth);
+
+                foreach (var element in value.EnumerateArray())
+                {
+                    if (!TryCompleteMissingValues(
+                        element,
+                        resultSelectionSet,
+                        depth,
+                        out didPropagateToRoot))
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+
+            default:
+                return true;
+        }
+    }
+
+    /// <summary>
+    /// Completes the fields that <paramref name="resultSelectionSet"/> selects on the object
+    /// <paramref name="target"/> for a <c>null</c> source. A field that no fetch provided is
+    /// completed as <c>null</c>, and a field that holds an object or a list is completed
+    /// recursively.
+    /// </summary>
+    /// <returns>
+    /// <c>true</c>, if every field was completed.
+    /// <c>false</c>, if a null propagated; <paramref name="didPropagateToRoot"/> tells whether
+    /// it reached the root.
+    /// </returns>
+    private bool TryCompleteMissingFields(
+        CompositeResultElement target,
+        ResultSelectionSet resultSelectionSet,
+        int depth,
+        out bool didPropagateToRoot)
+    {
+        didPropagateToRoot = false;
+
+        if (!target.TryGetObjectContext(out var objectContext)
+            || objectContext.SelectionSet is not { } selectionSet)
+        {
+            return true;
+        }
+
+        AssertDepthAllowed(ref depth);
+
         foreach (var responseName in resultSelectionSet.ResponseNames)
         {
-            if (!target.TryGetProperty(responseName, out var fieldResult)
-                || fieldResult.IsInternal
-                || fieldResult.IsExcluded)
+            if (!objectContext.TryGetVisibleProperty(responseName, out var field, out var selection)
+                || selection.Field.IsIntrospectionField
+                || !resultSelectionSet.TryGetSelection(
+                    responseName,
+                    selectionSet.Type,
+                    out var childSet))
             {
                 continue;
             }
 
-            var selection = fieldResult.AssertSelection();
-            var childSet = resultSelectionSet.TryGetChild(selection.ResponseName);
+            if (field.ValueKind is not JsonValueKind.Undefined)
+            {
+                if (childSet is not null
+                    && !TryCompleteMissingValues(field, childSet, depth, out didPropagateToRoot))
+                {
+                    return false;
+                }
 
-            if (!TryCompleteValue(
-                    source,
-                    fieldResult,
+                continue;
+            }
+
+            if (!TryCompleteNullValue(
+                    JsonValueKind.Null,
+                    field,
                     errorTrie: null,
                     selection,
-                    0,
-                    childSet))
+                    childSet)
+                && _errorHandlingMode is ErrorHandlingMode.Propagate)
             {
-                switch (_errorHandlingMode)
-                {
-                    case ErrorHandlingMode.Propagate:
-                        var didPropagateToRoot = PropagateNullValues(fieldResult);
-                        if (didPropagateToRoot)
-                        {
-                            return false;
-                        }
-
-                        return ApplyPocketedErrors(target);
-                }
+                didPropagateToRoot = PropagateNullValues(field);
+                return false;
             }
         }
 
-        return ApplyPocketedErrors(target);
+        return true;
     }
 
     private static bool TryInitializeTargetObject(CompositeResultElement target)
@@ -887,7 +1021,11 @@ internal sealed class ValueCompletion
         foreach (var responseName in resultSelectionSet.ResponseNames)
         {
             hasResponseNames = true;
-            ForwardError(error, errorPath.Append(responseName));
+
+            if (IsVisibleForAnyType(target, resultSelectionSet, responseName))
+            {
+                ForwardError(error, errorPath.Append(responseName));
+            }
         }
 
         if (!hasResponseNames)
@@ -896,6 +1034,46 @@ internal sealed class ValueCompletion
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Determines whether a field that <paramref name="resultSelectionSet"/> selects below the
+    /// undefined <paramref name="target"/> is part of the response for any type the target
+    /// can hold.
+    /// </summary>
+    private bool IsVisibleForAnyType(
+        CompositeResultElement target,
+        ResultSelectionSet resultSelectionSet,
+        string responseName)
+    {
+        if (!TryGetSelectionContext(target, out var selection, out var type))
+        {
+            return true;
+        }
+
+        var namedType = type.NamedType();
+
+        if (namedType is IObjectTypeDefinition objectType)
+        {
+            return IsVisible(objectType);
+        }
+
+        foreach (var possibleType in _schema.GetPossibleTypes(namedType, includeInaccessible: true))
+        {
+            if (IsVisible(possibleType))
+            {
+                return true;
+            }
+        }
+
+        return false;
+
+        bool IsVisible(IObjectTypeDefinition possibleType)
+            => resultSelectionSet.TryGetSelection(responseName, possibleType, out _)
+                && selection.GetSelectionSet(possibleType) is { } selectionSet
+                && selectionSet.TryGetSelection(responseName, out var field)
+                && !field.IsInternal
+                && !_store.Result.IsSelectionExcluded(field);
     }
 
     private bool ApplyPocketedErrors(CompositeResultElement target)
@@ -907,14 +1085,14 @@ internal sealed class ValueCompletion
 
         var targetPath = target.Path;
 
-        foreach (var (path, error) in _store.GetPocketedErrorsSnapshot())
+        foreach (var (path, pocketedError) in _store.GetPocketedErrorsSnapshot())
         {
             if (!PathUtilities.IsPathInSubtree(path, targetPath, includeSelf: true))
             {
                 continue;
             }
 
-            if (!TryApplyPocketedError(path, error))
+            if (!TryApplyPocketedError(path, pocketedError))
             {
                 return false;
             }
@@ -923,28 +1101,31 @@ internal sealed class ValueCompletion
         return true;
     }
 
-    private bool TryApplyPocketedError(Path path, IError error)
+    private bool TryApplyPocketedError(Path path, PocketedError pocketedError)
     {
         if (!_store.TryGetResult(path, out var fieldResult))
         {
             return true;
         }
 
-        if (fieldResult.IsNullOrInvalidated)
-        {
-            _store.RemovePocketedError(path);
-            return true;
-        }
-
-        if (fieldResult.Selection is not { } selection)
-        {
-            _store.RemovePocketedError(path);
-            return true;
-        }
-
-        var canExecutionContinue = ApplyFieldError(fieldResult, selection, error, path);
         _store.RemovePocketedError(path);
-        return canExecutionContinue;
+
+        // The error only applies to a field of the response that the fetch selected
+        // for the runtime type of the parent object.
+        if (fieldResult.IsNullOrInvalidated
+            || fieldResult.IsInternal
+            || fieldResult.IsExcluded
+            || fieldResult.Selection is not { } selection
+            || selection.Field.IsIntrospectionField
+            || !pocketedError.ResultSelectionSet.TryGetSelection(
+                selection.ResponseName,
+                fieldResult.Parent.SelectionSet?.Type,
+                out _))
+        {
+            return true;
+        }
+
+        return ApplyFieldError(fieldResult, selection, pocketedError.Error, path);
     }
 
     private bool ApplyFieldError(
@@ -969,7 +1150,7 @@ internal sealed class ValueCompletion
     {
         foreach (var responseName in resultSelectionSet.ResponseNames)
         {
-            _store.PocketError(path.Append(responseName), error);
+            _store.PocketError(path.Append(responseName), error, resultSelectionSet);
         }
     }
 
@@ -1094,16 +1275,29 @@ internal sealed class ValueCompletion
             return !_propagateNullValues;
         }
 
-        if (sourceValueKind is JsonValueKind.Null && selection.IsValueTypeNamedType)
+        if (sourceValueKind is JsonValueKind.Null && CanMergeFieldResults(target, selection))
         {
-            if (errorTrie?.FindFirstError() is { } error
-                && resultSelectionSet is not null)
+            // Other fetches can still provide the target, so it stays untouched, and the
+            // fields this fetch selected below it are completed once its value is known.
+            var error = errorTrie?.FindFirstError();
+
+            if (resultSelectionSet is null)
+            {
+                // Without the selected child fields, the error is reported on the field itself.
+                if (error is not null)
+                {
+                    ForwardError(error, target.Path);
+                }
+            }
+            else if (error is not null)
             {
                 PocketErrors(target.Path, resultSelectionSet, error);
             }
+            else
+            {
+                _store.AddPendingNullSource(target.Path, resultSelectionSet);
+            }
 
-            // For shared parent types we keep the target untouched so that
-            // sibling subgraph results can still initialize and populate it.
             return true;
         }
 

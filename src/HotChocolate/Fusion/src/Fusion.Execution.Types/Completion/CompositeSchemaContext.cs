@@ -23,6 +23,7 @@ internal sealed class CompositeSchemaBuilderContext : ICompositeSchemaBuilderCon
     private ImmutableDictionary<string, DirectiveDefinitionNode> _directiveDefinitionNodeLookup;
     private readonly List<INeedsCompletion> _completions = [];
     private readonly ImmutableDictionary<string, ImmutableDictionary<SchemaKey, ImmutableHashSet<string>>> _sourceUnions;
+    private readonly SourceTypeRegistry _sourceTypes;
 
     public CompositeSchemaBuilderContext(
         DocumentNode document,
@@ -64,6 +65,7 @@ internal sealed class CompositeSchemaBuilderContext : ICompositeSchemaBuilderCon
         Interceptor = interceptor;
 
         AddSpecDirectives(enableObjectDeprecation);
+        _sourceTypes = new SourceTypeRegistry(this);
     }
 
     public string Name { get; }
@@ -227,6 +229,21 @@ internal sealed class CompositeSchemaBuilderContext : ICompositeSchemaBuilderCon
 
     public string GetSchemaName(SchemaKey schemaKey)
         => SourceSchemaLookup[schemaKey.Value].Name;
+
+    public SourceObjectTypeCollection GetSources(FusionObjectTypeDefinition type)
+        => _sourceTypes.GetSources(type);
+
+    public SourceInterfaceTypeCollection GetSources(FusionInterfaceTypeDefinition type)
+        => _sourceTypes.GetSources(type);
+
+    public SourceUnionTypeCollection GetSources(FusionUnionTypeDefinition type)
+        => _sourceTypes.GetSources(type);
+
+    public ImmutableArray<Lookup> GetPossibleLookups(
+        FusionComplexTypeDefinition type,
+        FusionInterfaceTypeDefinitionCollection interfaces,
+        ISourceComplexTypeCollection<ISourceComplexType> sources)
+        => _sourceTypes.GetPossibleLookups(type, interfaces, sources);
 
     public ImmutableDictionary<SchemaKey, ImmutableHashSet<string>> GetSourceUnionMembers(
         string objectTypeName)

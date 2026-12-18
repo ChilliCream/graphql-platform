@@ -86,103 +86,68 @@ internal sealed class ResultSelectionSet
     internal bool UsesDictionaryLookup => _childLookup is not null;
 
     /// <summary>
-    /// Gets the child selection set for a given response name (type-unaware).
-    /// Searches direct selections first, then fragments (first match wins).
-    /// Used at the <c>BuildResult</c> level where the runtime type isn't resolved yet.
+    /// Gets the child selection set for a response name across all type conditions.
     /// </summary>
     public ResultSelectionSet? TryGetChild(string responseName)
+        => TryGetChild(responseName, objectType: null);
+
+    /// <summary>
+    /// Gets the child selection set for a response name, restricted to matching fragments
+    /// when the runtime type is known.
+    /// </summary>
+    public ResultSelectionSet? TryGetChild(string responseName, IComplexTypeDefinition? objectType)
     {
-        if (_childLookup is null)
-        {
-            var selections = _selections;
-
-            for (var i = 0; i < selections.Length; i++)
-            {
-                if (string.Equals(
-                    selections[i].ResponseName,
-                    responseName,
-                    StringComparison.Ordinal))
-                {
-                    return selections[i].Child;
-                }
-            }
-        }
-        else if (_childLookup.TryGetValue(responseName, out var child))
-        {
-            return child;
-        }
-
-        var fragments = _fragments;
-
-        if (fragments.Length == 0)
-        {
-            return null;
-        }
-
-        for (var i = 0; i < fragments.Length; i++)
-        {
-            if (fragments[i].Body.TryGetChild(responseName) is { } result)
-            {
-                return result;
-            }
-        }
-
-        return null;
+        TryGetSelection(responseName, objectType, out var child);
+        return child;
     }
 
     /// <summary>
-    /// Gets the child selection set for a given response name, filtered by type condition.
-    /// Searches direct selections first, then only fragments whose type condition
-    /// is <c>null</c> or is assignable from <paramref name="objectType"/>.
-    /// Used in <c>TryCompleteObjectValue</c> where the runtime type is known.
+    /// Checks whether the fetch selects a response name for the given runtime type.
+    /// A matching leaf or pruned field has a null child selection set.
     /// </summary>
-    public ResultSelectionSet? TryGetChild(string responseName, IComplexTypeDefinition objectType)
+    public bool TryGetSelection(
+        string responseName,
+        IComplexTypeDefinition? objectType,
+        out ResultSelectionSet? child)
     {
         if (_childLookup is null)
         {
-            var selections = _selections;
-
-            for (var i = 0; i < selections.Length; i++)
+            foreach (var selection in _selections)
             {
-                if (string.Equals(
-                    selections[i].ResponseName,
-                    responseName,
-                    StringComparison.Ordinal))
+                if (selection.ResponseName.Equals(responseName, StringComparison.Ordinal))
                 {
-                    return selections[i].Child;
+                    child = selection.Child;
+                    return true;
                 }
             }
         }
-        else if (_childLookup.TryGetValue(responseName, out var child))
+        else if (_childLookup.TryGetValue(responseName, out child))
         {
-            return child;
+            return true;
         }
 
-        var fragments = _fragments;
-
-        if (fragments.Length == 0)
+        var matched = false;
+        foreach (var fragment in _fragments)
         {
-            return null;
-        }
-
-        for (var i = 0; i < fragments.Length; i++)
-        {
-            ref readonly var fragment = ref fragments[i];
-
-            if (fragment.TypeCondition?.IsAssignableFrom(objectType) == false)
+            if (objectType is not null
+                && fragment.TypeCondition?.IsAssignableFrom(objectType) == false)
             {
                 continue;
             }
 
-            var result = fragment.Body.TryGetChild(responseName, objectType);
-
-            if (result is not null)
+            if (fragment.Body.TryGetSelection(responseName, objectType, out child))
             {
-                return result;
+                if (child is not null)
+                {
+                    return true;
+                }
+
+                matched = true;
             }
         }
 
-        return null;
+        child = null;
+        return matched;
     }
 
     public bool TryMapSourceResponseName(
@@ -428,9 +393,20 @@ internal sealed class ResultSelectionSet
                     ITypeDefinition? typeCondition = null;
                     if (inlineFragment.TypeCondition is not null)
                     {
-                        schema?.Types.TryGetType(
-                            inlineFragment.TypeCondition.Name.Value,
-                            out typeCondition);
+                        // A fetch can select fragments on inaccessible types.
+                        var typeName = inlineFragment.TypeCondition.Name.Value;
+
+                        if (schema is FusionSchemaDefinition fusionSchema)
+                        {
+                            fusionSchema.Types.TryGetType(
+                                typeName,
+                                allowInaccessibleFields: true,
+                                out typeCondition);
+                        }
+                        else
+                        {
+                            schema?.Types.TryGetType(typeName, out typeCondition);
+                        }
                     }
 
                     var body = Create(

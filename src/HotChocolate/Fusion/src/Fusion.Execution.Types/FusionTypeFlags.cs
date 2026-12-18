@@ -17,8 +17,7 @@ internal enum FusionTypeFlags : byte
     Shared = 1 << 0,
 
     /// <summary>
-    /// The type is an entity — it is shared and has lookups
-    /// that allow it to be resolved independently by source schemas.
+    /// The type has at least one lookup that resolves it independently.
     /// </summary>
     Entity = 1 << 1
 }

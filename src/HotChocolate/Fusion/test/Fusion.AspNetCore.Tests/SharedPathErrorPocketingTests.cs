@@ -1,6 +1,7 @@
 using System.Text.Json;
 using HotChocolate.Language;
 using HotChocolate.Transport.Http;
+using Microsoft.Extensions.DependencyInjection;
 using OperationRequest = HotChocolate.Transport.OperationRequest;
 
 namespace HotChocolate.Fusion;
@@ -219,6 +220,86 @@ public class SharedPathErrorPocketingTests : FusionTestBase
             TestContext.Current.CancellationToken);
 
         await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task PocketedError_Should_SkipExcludedField_When_SharedParentIsNullWithError()
+    {
+        // arrange
+        using var serverA = CreateSourceSchema(
+            "A",
+            """
+            type Query {
+              viewer: Viewer @shareable @error
+            }
+
+            type Viewer @shareable {
+              a: String
+              c: String!
+            }
+            """);
+
+        using var serverB = CreateSourceSchema(
+            "B",
+            """
+            type Query {
+              viewer: Viewer @shareable
+            }
+
+            type Viewer @shareable {
+              b: String
+            }
+            """);
+
+        using var gateway = await CreateCompositeSchemaAsync(
+            [
+                ("A", serverA),
+                ("B", serverB)
+            ],
+            configureGatewayBuilder: b => b.ModifyRequestOptions(
+                o => o.AllowOperationPlanRequests = false));
+
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            query($skip: Boolean!) {
+              viewer {
+                a
+                b
+                c @skip(if: $skip)
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?> { ["skip"] = true });
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        using var response = await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
+        response.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "viewer": {
+                  "a": null,
+                  "b": "Viewer"
+                }
+              },
+              "errors": [
+                {
+                  "message": "Unexpected Execution Error",
+                  "path": [
+                    "viewer",
+                    "a"
+                  ]
+                }
+              ]
+            }
+            """);
     }
 
     [Fact]

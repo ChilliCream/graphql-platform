@@ -65,7 +65,7 @@ public class EntityChainTests : FusionTestBase
         MatchInline(
             plan,
             """
-            id: 0b16defb4ab0b095dcc02c0a01f99591d4e7a697d764b3909e1cdc9c7018531d
+            id: a2a1874e1d40cf0f59e7c27cab22c22e2983108229c29a3c7d7b9cfc3e00f05f
             operation:
               - document: |
                   {
@@ -171,7 +171,7 @@ public class EntityChainTests : FusionTestBase
                   shortHash: 96d6b555
                   xxHash: 2095732619222099599
                 resultSelectionSet: >-
-                  { topProducts }
+                  { topProducts { products { id } } }
                 targets:
                   - $
                   - $

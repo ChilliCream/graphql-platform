@@ -600,7 +600,7 @@ public class NullLeafFastPathBenchmark : FusionBenchmarkBase
 
                 if (!selection.IsNonNull)
                 {
-                    if (!selection.IsValueTypeNamedType)
+                    if (!selection.CanMergeFieldResults)
                     {
                         resultField.SetNullValue();
                     }
@@ -662,7 +662,7 @@ public class NullLeafFastPathBenchmark : FusionBenchmarkBase
         // lines 838-872
         if (isNullOrUndefined)
         {
-            if (sourceValueKind is JsonValueKind.Null && selection.IsValueTypeNamedType)
+            if (sourceValueKind is JsonValueKind.Null && selection.CanMergeFieldResults)
             {
                 if (errorTrie?.FindFirstError() is { } && resultSelectionSet is not null)
                 {

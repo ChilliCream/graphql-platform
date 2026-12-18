@@ -3243,9 +3243,8 @@ public sealed partial class OperationPlanner
     }
 
     /// <summary>
-    /// Strips child selection sets from fields whose return type is not a
-    /// value type. Only value-type subtrees are relevant for the result
-    /// selection set; the rest are resolved by separate execution nodes.
+    /// Keeps the child selections needed to merge field results, map aliases, and
+    /// complete opaque interface values.
     /// </summary>
     private static SelectionSetNode PruneNonValueTypeChildren(
         SelectionSetNode selectionSet,
@@ -3273,7 +3272,7 @@ public sealed partial class OperationPlanner
                     {
                         var fieldNamedType = fieldDef.Type.NamedType();
 
-                        if (fieldNamedType.IsSharedValueType())
+                        if (CanMergeFieldResults(complexType, fieldDef, schema))
                         {
                             var pruned = PruneNonValueTypeChildren(
                                 field.SelectionSet,
@@ -3304,7 +3303,7 @@ public sealed partial class OperationPlanner
                             // reaches an @interfaceObject stand-in, however, the path to that field
                             // must be kept so the result selection set can carry the opacity marker;
                             // recurse to preserve it instead of stripping the whole subtree.
-                            // The path is also kept when the subtree reaches a value-type field,
+                            // The path is also kept when the subtree reaches a mergeable field,
                             // because a null with an error on such a field can only be pocketed
                             // for the fields this node selects below it.
                             if (sourceAliasSelectionSets?.Contains(field.SelectionSet) == true
@@ -3314,7 +3313,7 @@ public sealed partial class OperationPlanner
                                         complexFieldType,
                                         schema,
                                         sourceSchemaName))
-                                || SubtreeContainsValueType(field.SelectionSet, fieldNamedType, schema))
+                                || HasMergeableField(field.SelectionSet, fieldNamedType, schema))
                             {
                                 var pruned = PruneNonValueTypeChildren(
                                     field.SelectionSet,
@@ -3504,10 +3503,8 @@ public sealed partial class OperationPlanner
         return false;
     }
 
-    // Reports whether a selection set reaches a field that returns a value type anywhere in its
-    // subtree. Used to decide whether a non-value field must keep its child selections so the
-    // result selection set still describes what this node selects below the nested value type.
-    private static bool SubtreeContainsValueType(
+    // Checks whether the subtree contains a field that can merge results from multiple sources.
+    private static bool HasMergeableField(
         SelectionSetNode selectionSet,
         ITypeDefinition parentType,
         FusionSchemaDefinition schema)
@@ -3523,8 +3520,8 @@ public sealed partial class OperationPlanner
                 {
                     var fieldNamedType = fieldDef.Type.NamedType();
 
-                    if (fieldNamedType.IsSharedValueType()
-                        || SubtreeContainsValueType(field.SelectionSet, fieldNamedType, schema))
+                    if (CanMergeFieldResults(complexType, fieldDef, schema)
+                        || HasMergeableField(field.SelectionSet, fieldNamedType, schema))
                     {
                         return true;
                     }
@@ -3540,7 +3537,7 @@ public sealed partial class OperationPlanner
                         ? resolvedType
                         : parentType;
 
-                if (SubtreeContainsValueType(inlineFragment.SelectionSet, fragmentType, schema))
+                if (HasMergeableField(inlineFragment.SelectionSet, fragmentType, schema))
                 {
                     return true;
                 }
@@ -3548,6 +3545,62 @@ public sealed partial class OperationPlanner
         }
 
         return false;
+    }
+
+    // Checks whether the runtime can merge the results of a field for any type that its parent
+    // or its value can have at runtime.
+    private static bool CanMergeFieldResults(
+        IComplexTypeDefinition parentType,
+        IOutputFieldDefinition field,
+        FusionSchemaDefinition schema)
+    {
+        if (CanMergeValues(field, schema))
+        {
+            return true;
+        }
+
+        if (parentType.Kind is not TypeKind.Interface)
+        {
+            return false;
+        }
+
+        foreach (var possibleType in schema.GetPossibleTypes(parentType, includeInaccessible: true))
+        {
+            if (possibleType.Fields.TryGetField(field.Name, out var possibleField)
+                && CanMergeValues(possibleField, schema))
+            {
+                return true;
+            }
+        }
+
+        return false;
+
+        static bool CanMergeValues(IOutputFieldDefinition field, FusionSchemaDefinition schema)
+        {
+            var namedType = field.Type.NamedType();
+
+            if (namedType.CanMergeFieldResults(field))
+            {
+                return true;
+            }
+
+            if (!namedType.IsAbstractType())
+            {
+                return false;
+            }
+
+            var possibleTypes = schema.GetPossibleTypes(namedType, includeInaccessible: true);
+
+            foreach (var possibleType in possibleTypes)
+            {
+                if (possibleType.CanMergeFieldResults(field))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
     }
 
     private static bool DoVariablesContainUploadScalar(

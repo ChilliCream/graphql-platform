@@ -554,6 +554,15 @@ public sealed partial class CompositeResultDocument : IDisposable
             excludedRowOffsets[..excludedCount]);
     }
 
+    /// <summary>
+    /// Determines whether this result excludes <paramref name="selection"/> because of its
+    /// <c>@skip</c>, <c>@include</c> or <c>@defer</c> conditions.
+    /// </summary>
+    internal bool IsSelectionExcluded(Selection selection)
+        => _wideIncludeFlags is null && _wideDeferFlags is null
+            ? IsExcluded(selection)
+            : IsExcludedWide(selection);
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private bool IsExcluded(Selection selection)
         => !selection.IsIncludedUnchecked(_includeFlags)

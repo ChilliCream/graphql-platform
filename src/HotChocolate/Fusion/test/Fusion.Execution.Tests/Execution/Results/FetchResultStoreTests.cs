@@ -116,6 +116,276 @@ public sealed class FetchResultStoreTests : FusionTestBase
     }
 
     [Fact]
+    public void AddPartialResult_Should_KeepAliasPending_When_NullLookupOnlySelectsItOnAnotherType()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: test
+            type Query { content: Content }
+            interface Content { id: ID! }
+            type Article implements Content { id: ID! label: String! }
+            type Video implements Content { id: ID! duration: String! }
+            """);
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+        using var store = CreateEmptyStore(
+            schema,
+            """
+            {
+              content {
+                id
+                ... on Article { value: label }
+                ... on Video { value: duration }
+              }
+            }
+            """,
+            resultArena,
+            out var rootSelections);
+        var root = CreateSourceSchemaResult(
+            sourceArena,
+            CompactPath.Root,
+            """{"data":{"content":{"__typename":"Article","id":"1"}}}""");
+        store.AddPartialResult(SelectionPath.Root, root, rootSelections, containsErrors: false);
+        var content = store.Result.Data.GetProperty("content");
+        var lookup = CreateSourceSchemaResult(
+            sourceArena,
+            content.CompactPath,
+            """{"data":{"byId":null}}""");
+        var lookupSelections = ResultSelectionSet.Create(
+            Utf8GraphQLParser.Syntax.ParseSelectionSet("{ ... on Video { value: duration } }"),
+            schema);
+
+        // act
+        store.AddPartialResult(
+            SelectionPath.Root.AppendField("byId"),
+            lookup,
+            lookupSelections,
+            containsErrors: false);
+
+        // assert
+        Assert.Null(store.Errors);
+        Assert.Equal(JsonValueKind.Undefined, content.GetProperty("value").ValueKind);
+    }
+
+    [Fact]
+    public void AddPartialResult_Should_KeepAliasPending_When_FailedLookupOnlySelectsItOnAnotherType()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: test
+            type Query { content: Content }
+            interface Content { id: ID! }
+            type Article implements Content { id: ID! label: String! }
+            type Video implements Content { id: ID! duration: String! }
+            """);
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+        using var store = CreateEmptyStore(
+            schema,
+            """
+            {
+              content {
+                id
+                ... on Article { value: label }
+                ... on Video { value: duration }
+              }
+            }
+            """,
+            resultArena,
+            out var rootSelections);
+        var root = CreateSourceSchemaResult(
+            sourceArena,
+            CompactPath.Root,
+            """{"data":{"content":{"__typename":"Article","id":"1"}}}""");
+        store.AddPartialResult(SelectionPath.Root, root, rootSelections, containsErrors: false);
+        var content = store.Result.Data.GetProperty("content");
+        var lookup = CreateSourceSchemaResult(
+            sourceArena,
+            content.CompactPath,
+            """{"data":{"byId":null},"errors":[{"message":"boom","path":["byId"]}]}""");
+        var lookupSelections = ResultSelectionSet.Create(
+            Utf8GraphQLParser.Syntax.ParseSelectionSet("{ ... on Video { value: duration } }"),
+            schema);
+
+        // act
+        store.AddPartialResult(
+            SelectionPath.Root.AppendField("byId"),
+            lookup,
+            lookupSelections,
+            containsErrors: true);
+
+        // assert
+        Assert.Null(store.Errors);
+        Assert.Equal(JsonValueKind.Undefined, content.GetProperty("value").ValueKind);
+    }
+
+    [Fact]
+    public void AddPartialResult_Should_ReportNonNullViolation_When_NullLookupSelectsFieldBelowExistingObject()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: test
+            type Query { article: Article }
+            type Article { id: ID! metadata: Metadata! }
+            type Metadata { createdAt: String tags: [String!]! }
+            """);
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+        using var store = CreateEmptyStore(
+            schema,
+            "{ article { id metadata { createdAt tags } } }",
+            resultArena,
+            out var rootSelections);
+        var root = CreateSourceSchemaResult(
+            sourceArena,
+            CompactPath.Root,
+            """{"data":{"article":{"id":"1","metadata":{"createdAt":"now"}}}}""");
+        store.AddPartialResult(SelectionPath.Root, root, rootSelections, containsErrors: false);
+        var article = store.Result.Data.GetProperty("article");
+        var lookup = CreateSourceSchemaResult(
+            sourceArena,
+            article.CompactPath,
+            """{"data":{"articleById":null}}""");
+        var lookupSelections = ResultSelectionSet.Create(
+            Utf8GraphQLParser.Syntax.ParseSelectionSet("{ metadata { tags } }"),
+            schema);
+
+        // act
+        store.AddPartialResult(
+            SelectionPath.Root.AppendField("articleById"),
+            lookup,
+            lookupSelections,
+            containsErrors: false);
+
+        // assert
+        RenderData(store).MatchInlineSnapshot("""{"article":null}""");
+        var error = Assert.Single(store.Errors!);
+        Assert.Equal(ErrorCodes.Execution.NonNullViolation, error.Code);
+        Assert.Equal("article.metadata.tags", error.Path?.Print());
+    }
+
+    [Theory]
+    [InlineData("AB")]
+    [InlineData("BA")]
+    public void AddPartialResult_Should_KeepSharedEntity_When_ProviderWithoutLookupReturnsNull(
+        string order)
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: A
+            type Query { x: X @shareable xById(id: ID!): X @lookup @internal }
+            type X @key(fields: "id") { id: ID! @shareable a: String }
+            """,
+            """
+            # name: B
+            type Query { x: X @shareable }
+            type X @key(fields: "id") { id: ID! @shareable b: String }
+            """);
+        var plan = PlanOperation(schema, "{ x { a b } }");
+        var nodes = plan.RootNodes.Cast<OperationExecutionNode>().ToDictionary(node => node.SchemaName!);
+        var payloads = new Dictionary<string, string>
+        {
+            ["A"] = """{"data":{"x":{"a":"A"}}}""",
+            ["B"] = """{"data":{"x":null}}"""
+        };
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+        using var store = new FetchResultStore();
+        store.Initialize(
+            resultArena,
+            schema,
+            DefaultErrorHandler.Default,
+            plan.Operation,
+            ErrorHandlingMode.Propagate,
+            includeFlags: default,
+            deferFlags: default,
+            pathSegmentLocalPoolCapacity: 16);
+
+        // act
+        foreach (var name in order)
+        {
+            var source = name.ToString();
+            var result = CreateSourceSchemaResult(sourceArena, CompactPath.Root, payloads[source]);
+            store.AddPartialResult(SelectionPath.Root, result, nodes[source].ResultSelectionSet, false);
+        }
+
+        store.FinalizePocketedErrors();
+
+        // assert
+        RenderData(store).MatchInlineSnapshot("""{"x":{"a":"A","b":null}}""");
+        Assert.Null(store.Errors);
+    }
+
+    [Theory]
+    [InlineData("AB", ErrorHandlingMode.Propagate)]
+    [InlineData("BA", ErrorHandlingMode.Propagate)]
+    [InlineData("AB", ErrorHandlingMode.Null)]
+    [InlineData("BA", ErrorHandlingMode.Null)]
+    public void FinalizePocketedErrors_Should_ReportNonNullViolation_When_SharedEntityProviderReturnsNull(
+        string order,
+        ErrorHandlingMode mode)
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: A
+            type Query { x: X @shareable }
+            type X @key(fields: "id") { id: ID! @shareable a: String! }
+            """,
+            """
+            # name: B
+            type Query { x: X @shareable }
+            type X @key(fields: "id") { id: ID! @shareable b: String }
+            """,
+            """
+            # name: C
+            type Query { xById(id: ID!): X @lookup @internal }
+            type X @key(fields: "id") { id: ID! @shareable c: String }
+            """);
+        var plan = PlanOperation(schema, "{ x { a b } }");
+        var nodes = plan.RootNodes.Cast<OperationExecutionNode>().ToDictionary(node => node.SchemaName!);
+        var payloads = new Dictionary<string, string>
+        {
+            ["A"] = """{"data":{"x":null}}""",
+            ["B"] = """{"data":{"x":{"b":"B"}}}"""
+        };
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+        using var store = new FetchResultStore();
+        store.Initialize(
+            resultArena,
+            schema,
+            DefaultErrorHandler.Default,
+            plan.Operation,
+            mode,
+            includeFlags: default,
+            deferFlags: default,
+            pathSegmentLocalPoolCapacity: 16);
+
+        foreach (var name in order)
+        {
+            var source = name.ToString();
+            var result = CreateSourceSchemaResult(sourceArena, CompactPath.Root, payloads[source]);
+            store.AddPartialResult(SelectionPath.Root, result, nodes[source].ResultSelectionSet, false);
+        }
+
+        // act
+        store.FinalizePocketedErrors();
+
+        // assert
+        RenderData(store).MatchInlineSnapshot(mode is ErrorHandlingMode.Null
+            ? """{"x":{"a":null,"b":"B"}}"""
+            : """{"x":null}""");
+        var error = Assert.Single(store.Errors!);
+        Assert.Equal(ErrorCodes.Execution.NonNullViolation, error.Code);
+        Assert.Equal("x.a", error.Path?.Print());
+    }
+
+    [Fact]
     public void GetResultPaths_Should_ThrowInvalidOperationException_When_TargetTraversesScalar()
     {
         // arrange

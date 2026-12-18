@@ -122,9 +122,9 @@ public sealed class Selection : ISelection
             _flags |= Flags.EnumValue;
         }
 
-        if (namedType.IsSharedValueType())
+        if (namedType.CanMergeFieldResults(field))
         {
-            _flags |= Flags.ValueTypeNamedType;
+            _flags |= Flags.MergeFieldResults;
         }
 
         if (_unwrappedKind is TypeKind.List)
@@ -227,10 +227,10 @@ public sealed class Selection : ISelection
     internal TypeKind UnwrappedKind => _unwrappedKind;
 
     /// <summary>
-    /// Gets a value indicating whether <see cref="NamedType"/> is a value type,
-    /// a type shared across source schemas that has no entity lookups.
+    /// Gets whether multiple source schemas can contribute to the field value.
     /// </summary>
-    internal bool IsValueTypeNamedType => (_flags & Flags.ValueTypeNamedType) == Flags.ValueTypeNamedType;
+    internal bool CanMergeFieldResults
+        => (_flags & Flags.MergeFieldResults) == Flags.MergeFieldResults;
 
     /// <summary>
     /// Gets the element type of the first list level when <see cref="UnwrappedKind"/>
@@ -803,7 +803,7 @@ nextItem:
         EnumValue = 4,
         Sealed = 8,
         NonNull = 16,
-        ValueTypeNamedType = 32,
+        MergeFieldResults = 32,
         NonNullListElement = 64,
         RequiresWideIncludeFlags = 128,
         RequiresWideDeferFlags = 256,

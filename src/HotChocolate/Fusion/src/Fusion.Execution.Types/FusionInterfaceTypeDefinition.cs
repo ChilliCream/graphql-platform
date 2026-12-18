@@ -22,7 +22,6 @@ public sealed class FusionInterfaceTypeDefinition(
     internal const int MaxTypeNameLookupTypes = 4;
 
     private ImmutableArray<FusionObjectTypeDefinition> _typeNameLookupTypes;
-    private FusionTypeFlags _flags;
 
     /// <inheritdoc />
     public override TypeKind Kind => TypeKind.Interface;
@@ -43,10 +42,10 @@ public sealed class FusionInterfaceTypeDefinition(
     }
 
     /// <inheritdoc />
-    public override bool IsSharedType => (_flags & FusionTypeFlags.Shared) != 0;
+    public override bool IsSharedType => (Flags & FusionTypeFlags.Shared) != 0;
 
     /// <inheritdoc />
-    public override bool IsEntityType => (_flags & FusionTypeFlags.Entity) != 0;
+    public override bool IsEntityType => (Flags & FusionTypeFlags.Entity) != 0;
 
     /// <summary>
     /// Gets metadata about this interface type in its source schemas.
@@ -58,8 +57,11 @@ public sealed class FusionInterfaceTypeDefinition(
 
     internal void Complete(CompositeInterfaceTypeCompletionContext context)
     {
-        if (context.Directives is null || context.Interfaces is null
-            || context.Sources is null || context.Features is null)
+        if (context.Directives is null
+            || context.Interfaces is null
+            || context.Sources is null
+            || context.PossibleLookups.IsDefault
+            || context.Features is null)
         {
             throw ThrowHelper.InvalidCompletionContext();
         }
@@ -68,9 +70,8 @@ public sealed class FusionInterfaceTypeDefinition(
         Implements = context.Interfaces;
         base.Sources = context.Sources;
         Features = context.Features;
-        SetFlags(context.Sources);
 
-        Complete();
+        base.Complete(context.PossibleLookups);
     }
 
     /// <inheritdoc />
@@ -101,23 +102,6 @@ public sealed class FusionInterfaceTypeDefinition(
 
             default:
                 return false;
-        }
-    }
-
-    private void SetFlags(ISourceComplexTypeCollection<SourceInterfaceType> sources)
-    {
-        if (sources.Schemas.Length > 1)
-        {
-            _flags |= FusionTypeFlags.Shared;
-        }
-
-        foreach (var source in sources)
-        {
-            if (source.Lookups.Length > 0)
-            {
-                _flags |= FusionTypeFlags.Entity;
-                break;
-            }
         }
     }
 

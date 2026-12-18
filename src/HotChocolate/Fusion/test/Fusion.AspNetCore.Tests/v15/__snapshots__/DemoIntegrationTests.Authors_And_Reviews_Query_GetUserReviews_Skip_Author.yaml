@@ -250,7 +250,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: b8a81246ea4e2d1480f96e1ac6b4ee84cdc66d1a906ebd70d7aa7b5e84a9e22f
+  id: 8b4e1ae85ff562ff3ec2ed7ded3f67e984dbd290d2b59ca842387a52c81e85ef
   operation:
     - document: |
         query GetUser($skip: Boolean!) {
@@ -292,7 +292,7 @@ operationPlan:
         shortHash: c7f05268
         xxHash: 9628952475683617299
       resultSelectionSet: >-
-        { users { name id } }
+        { users }
     - id: 2
       type: Operation
       schema: B
@@ -318,7 +318,7 @@ operationPlan:
         xxHash: 3993679361993015825
       lookupTypeName: User
       resultSelectionSet: >-
-        { reviews { body author { id } } }
+        { reviews }
       source: $.node<User>
       target: $.users
       requirements:

@@ -106,7 +106,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: 3c42871f744d0ec2b969d3a8fcc1736f12e2af6a487a3b2caae91ecc53c99a09
+  id: 4c4232f6b6afa4ea1e7a4214773414de1db188b57e8e690f33ebf2e54aa64182
   operation:
     - document: |
         query($skip: Boolean!, $include: Boolean!) {
@@ -141,7 +141,7 @@ operationPlan:
         shortHash: 49c20d11
         xxHash: 4404500107864752361
       resultSelectionSet: >-
-        { article { id } }
+        { article }
     - id: 2
       type: Operation
       schema: b

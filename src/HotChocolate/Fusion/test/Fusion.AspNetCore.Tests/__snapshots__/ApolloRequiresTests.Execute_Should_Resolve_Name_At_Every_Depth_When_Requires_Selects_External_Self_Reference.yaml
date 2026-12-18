@@ -257,7 +257,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: 93ae55b99f59f5528251024de5ba53c0a534409fb58945ea85a428632998fbdd
+  id: bf696664dafb32edd09d3de2ecaf379287d217c5cfba632c013fbca5cf409ab5
   operation:
     - document: |
         {
@@ -329,7 +329,7 @@ operationPlan:
         shortHash: 144a5097
         xxHash: 355002748003389041
       resultSelectionSet: >-
-        { entity }
+        { entity { entity id } }
     - id: 2
       type: ApolloOperationBatch
       schema: a

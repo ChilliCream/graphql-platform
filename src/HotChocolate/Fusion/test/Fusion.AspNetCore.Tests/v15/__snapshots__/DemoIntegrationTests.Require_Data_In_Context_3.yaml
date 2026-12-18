@@ -880,7 +880,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: c1b153da5352e90e713076f00a4fbcf84760f369d33b8689d19afba45ab199a4
+  id: d76a8e4cf63076b65d229a465a61ba3d23d7528be18f3d9fca03aa31ed615ea2
   operation:
     - document: |
         query Large {
@@ -933,7 +933,7 @@ operationPlan:
         shortHash: cba6f4d6
         xxHash: 1700255306271028638
       resultSelectionSet: >-
-        { users { id name birthdate } }
+        { users }
     - id: 2
       type: Operation
       schema: B
@@ -962,7 +962,7 @@ operationPlan:
         xxHash: 230339351698870140
       lookupTypeName: User
       resultSelectionSet: >-
-        { reviews { body author { id } product } }
+        { reviews }
       source: $.node<User>
       target: $.users
       requirements:

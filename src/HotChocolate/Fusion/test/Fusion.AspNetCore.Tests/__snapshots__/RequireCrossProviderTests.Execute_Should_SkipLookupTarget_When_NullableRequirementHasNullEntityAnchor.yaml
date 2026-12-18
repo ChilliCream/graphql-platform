@@ -156,7 +156,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: fa356ffca6b834964f9594ec92c54bd0d6ef388266c847e74b5a93193662a41e
+  id: 3e0b57f24a1d0af6ebc0c0b7cc6bba4fea6e8eca824cabd8904fb91ab0aa281b
   operation:
     - document: |
         {
@@ -195,7 +195,7 @@ operationPlan:
         shortHash: ed128227
         xxHash: 10505008707333797213
       resultSelectionSet: >-
-        { products }
+        { products { id details { weight } } }
     - id: 2
       type: Operation
       schema: b
@@ -215,7 +215,7 @@ operationPlan:
         xxHash: 10495564335176489219
       lookupTypeName: Product
       resultSelectionSet: >-
-        { details }
+        { details { shippingEstimate } }
       source: $.productById
       target: $.products
       requirements:

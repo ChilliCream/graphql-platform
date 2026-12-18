@@ -329,7 +329,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: c0f4d57d57105fd5019338198c8208d0b66184fd9040683baf60507dd603da2c
+  id: 5f7406e45093b448b715b817ca19380db88e4c05e5b89deb38b3d1d2e007b261
   operation:
     - document: |
         {
@@ -373,7 +373,7 @@ operationPlan:
         shortHash: 08d5ff93
         xxHash: 15425280644736337239
       resultSelectionSet: >-
-        { userBySlug { id } }
+        { userBySlug }
     - id: 2
       type: Operation
       schema: C
@@ -404,7 +404,7 @@ operationPlan:
         xxHash: 5208033323473872181
       lookupTypeName: User
       resultSelectionSet: >-
-        { feedbacks { edges { node { feedback { buyer { id } } } } } }
+        { feedbacks }
       source: $.node<User>
       target: $.userBySlug
       requirements:

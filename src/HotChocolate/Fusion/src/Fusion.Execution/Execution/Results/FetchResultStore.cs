@@ -110,7 +110,8 @@ internal sealed partial class FetchResultStore : IDisposable
     private CompositeResultDocument _result = default!;
     private readonly ValueCompletion _valueCompletion;
     private List<IError>? _errors;
-    private Dictionary<Path, IError>? _pocketedErrors;
+    private Dictionary<Path, PocketedError>? _pocketedErrors;
+    private List<KeyValuePair<Path, ResultSelectionSet>>? _pendingNullSources;
     private bool _disposed;
 
     internal FetchResultStore()
@@ -670,19 +671,40 @@ AddErrors_Next:
         return true;
     }
 
-    internal void PocketError(Path path, IError error)
+    internal void PocketError(Path path, IError error, ResultSelectionSet resultSelectionSet)
     {
         _pocketedErrors ??= [];
-        _pocketedErrors.TryAdd(path, error);
+        _pocketedErrors.TryAdd(path, new PocketedError(error, resultSelectionSet));
     }
 
     internal bool HasPocketedErrors
         => _pocketedErrors?.Count > 0;
 
-    internal List<KeyValuePair<Path, IError>> GetPocketedErrorsSnapshot()
+    internal List<KeyValuePair<Path, PocketedError>> GetPocketedErrorsSnapshot()
         => _pocketedErrors is { Count: > 0 } errors
             ? [.. errors]
             : [];
+
+    /// <summary>
+    /// Registers a value at <paramref name="path"/> that a fetch returned as <c>null</c> while
+    /// other fetches can still provide it. The fields that <paramref name="resultSelectionSet"/>
+    /// selects below it are completed when the result is finalized.
+    /// </summary>
+    internal void AddPendingNullSource(Path path, ResultSelectionSet resultSelectionSet)
+    {
+        _pendingNullSources ??= [];
+        _pendingNullSources.Add(
+            new KeyValuePair<Path, ResultSelectionSet>(path, resultSelectionSet));
+    }
+
+    internal int PendingNullSourceCount
+        => _pendingNullSources?.Count ?? 0;
+
+    internal KeyValuePair<Path, ResultSelectionSet> GetPendingNullSource(int index)
+        => _pendingNullSources![index];
+
+    internal void ClearPendingNullSources()
+        => _pendingNullSources?.Clear();
 
     internal bool RemovePocketedError(Path path)
         => _pocketedErrors?.Remove(path) ?? false;
@@ -923,6 +945,7 @@ AddErrors_Next:
         }
 
         var errorCount = _errors?.Count ?? 0;
+        var pendingNullSourceCount = PendingNullSourceCount;
 
         if (!SaveSafeResult(resultData, primary, dataElement, errorTrie: null, resultSelectionSet))
         {
@@ -936,6 +959,7 @@ AddErrors_Next:
         try
         {
             var canCopy = errorCount == (_errors?.Count ?? 0)
+                && pendingNullSourceCount == PendingNullSourceCount
                 && !HasPocketedErrors
                 && TryCollectLeafValues(primary, dataElement, resultSelectionSet, ref leafCount, out primarySelectionSet);
             var leafValues = _leafValues.AsSpan(0, leafCount);
@@ -960,8 +984,9 @@ AddErrors_Next:
                     return false;
                 }
 
-                // Once an error is pocketed, the remaining targets are completed from the source data.
-                canCopy &= !HasPocketedErrors;
+                // Once an error is pocketed or a null source is pending, the remaining targets are
+                // completed from the source data.
+                canCopy &= !HasPocketedErrors && pendingNullSourceCount == PendingNullSourceCount;
             }
 
             return true;

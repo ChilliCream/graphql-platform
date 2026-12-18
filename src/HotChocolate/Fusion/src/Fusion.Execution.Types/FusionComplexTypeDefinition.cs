@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using HotChocolate.Features;
 using HotChocolate.Fusion.Types.Collections;
 using HotChocolate.Fusion.Types.Directives;
@@ -117,15 +118,14 @@ public abstract class FusionComplexTypeDefinition : IComplexTypeDefinition, IFus
 
     /// <summary>
     /// Gets a value indicating whether this type is an entity type.
-    /// An entity type is shared and has lookups that allow it to be
-    /// resolved independently by source schemas.
+    /// An entity type has lookups that allow it to be resolved independently by source
+    /// schemas, either on the type itself or through an interface or union it belongs to.
     /// </summary>
     public abstract bool IsEntityType { get; }
 
     /// <summary>
     /// Gets a value indicating whether this type is a value type.
-    /// A value type is shared across multiple source schemas but has no
-    /// entity lookups — it cannot be independently resolved.
+    /// A value type is shared across multiple source schemas and has no entity lookups.
     /// </summary>
     public bool IsValueType => IsSharedType && !IsEntityType;
 
@@ -163,9 +163,25 @@ public abstract class FusionComplexTypeDefinition : IComplexTypeDefinition, IFus
         }
     } = FeatureCollection.Empty;
 
-    private protected void Complete()
+    internal ImmutableArray<Lookup> PossibleLookups { get; private set; } = [];
+
+    private protected FusionTypeFlags Flags { get; private set; }
+
+    private protected void Complete(ImmutableArray<Lookup> possibleLookups)
     {
         ThrowHelper.EnsureNotSealed(_completed);
+
+        PossibleLookups = possibleLookups;
+
+        if (Sources.Schemas.Length > 1)
+        {
+            Flags |= FusionTypeFlags.Shared;
+        }
+
+        if (!possibleLookups.IsEmpty)
+        {
+            Flags |= FusionTypeFlags.Entity;
+        }
 
         _completed = true;
     }
