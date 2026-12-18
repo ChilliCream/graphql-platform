@@ -172,6 +172,46 @@ public sealed class ApolloMappingConverterTests
         """
         { sky: $(true)->fusion__apollo_merge($(null), $(true)->fusion__apollo_root()->fusion__apollo_prop("absent", true)->fusion__optional()), land: $(1) }
         """)]
+    // A spread with runtime keys can insert land before sky when its operand holds both.
+    [InlineData("{ ...$.details, sky: 1, land: 2 }",
+        """
+        $({})->fusion__apollo_merge([$(true)->fusion__apollo_root()->fusion__apollo_prop("details"), $([])], { sky: $(1) }, { land: $(2) })
+        """)]
+    [InlineData("{ sky: $.a?, ...$.details, land: 1 }",
+        """
+        $({})->fusion__apollo_merge({ sky: $(true)->fusion__apollo_root()->fusion__apollo_prop("a", true)->fusion__optional() }, [$(true)->fusion__apollo_root()->fusion__apollo_prop("details"), $([])], { land: $(1) })
+        """)]
+    [InlineData("{ sky: $.a?, land: $.b?, ...$.d }",
+        """
+        $({})->fusion__apollo_merge({ sky: $(true)->fusion__apollo_root()->fusion__apollo_prop("a", true)->fusion__optional() }, { land: $(true)->fusion__apollo_root()->fusion__apollo_prop("b", true)->fusion__optional() }, [$(true)->fusion__apollo_root()->fusion__apollo_prop("d"), $([])])
+        """)]
+    [InlineData("{ ...$.d { ...$.e }, sky: 1, land: 2 }",
+        """
+        $({})->fusion__apollo_merge([$(true)->fusion__apollo_root()->fusion__apollo_prop("d")->fusion__apollo_project(x => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_prop("e")).{  } }]->fusion__apollo_ungroup()), $([])], { sky: $(1) }, { land: $(2) })
+        """)]
+    // With a missing, a spread holding sky inserts it after land.
+    [InlineData("{ sky: $.a?, land: 1, ...$.d }",
+        """
+        $({})->fusion__apollo_merge({ sky: $(true)->fusion__apollo_root()->fusion__apollo_prop("a", true)->fusion__optional() }, { land: $(1) }, [$(true)->fusion__apollo_root()->fusion__apollo_prop("d"), $([])])
+        """)]
+    // The spread cannot move a key past another one, so the per-key spelling stays.
+    [InlineData("{ sky: 1, ...$.d, land: 2 }",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_prop("d")).{ sky: $(true)->fusion__apollo_merge($(1), $(true)->fusion__apollo_spread_key(0, "sky")), land: $(true)->fusion__apollo_merge($(true)->fusion__apollo_spread_key(0, "land"), $(2)) }
+        """)]
+    [InlineData("{ sky: 1, land: 2, ...$.d }",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_prop("d")).{ sky: $(true)->fusion__apollo_merge($(1), $(true)->fusion__apollo_spread_key(0, "sky")), land: $(true)->fusion__apollo_merge($(2), $(true)->fusion__apollo_spread_key(0, "land")) }
+        """)]
+    [InlineData("{ ...$.d, sky: 1 }",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_prop("d")).{ sky: $(true)->fusion__apollo_merge($(true)->fusion__apollo_spread_key(0, "sky"), $(1)) }
+        """)]
+    // The spread's own ordered selection keeps the enclosing object ordered behind a binding.
+    [InlineData("{ ...$.d->as($v) { sky: $.a?, land: 1, sky: 2 } }",
+        """
+        $({})->fusion__apollo_merge([$(true)->fusion__apollo_root()->fusion__apollo_prop("d")->fusion__apollo_as(x => x->fusion__apollo_project(x1 => $({})->fusion__apollo_merge({ sky: $(true)->fusion__apollo_root()->fusion__apollo_prop("a", true)->fusion__optional() }, { land: $(1) }, { sky: $(2) }))), $(["sky", "land"])])
+        """)]
     public void Convert_Should_PreserveContributionOrder_When_ObjectKeysRepeat(
         string source,
         string snapshot)
