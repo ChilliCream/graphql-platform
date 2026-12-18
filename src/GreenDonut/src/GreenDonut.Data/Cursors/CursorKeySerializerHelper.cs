@@ -5,11 +5,18 @@ namespace GreenDonut.Data.Cursors;
 
 internal static class CursorKeySerializerHelper
 {
+    private const byte Escape = (byte)'\\';
+    private const byte Separator = (byte)':';
+
     public static ReadOnlySpan<byte> Null => @"\null"u8;
     public static ReadOnlySpan<byte> EscapedNull => @"\\null"u8;
 
     public static ReadOnlySpan<byte> EscapedColon => @"\:"u8;
 
+    /// <summary>
+    /// Parses a key that was written by <see cref="TryFormat"/>. A backslash escapes a backslash or a colon,
+    /// and the bytes <c>\null</c> are the null key.
+    /// </summary>
     public static object? Parse(ReadOnlySpan<byte> formattedKey, ICursorKeySerializer serializer)
     {
         if (formattedKey.SequenceEqual(Null))
@@ -17,9 +24,25 @@ internal static class CursorKeySerializerHelper
             return null;
         }
 
-        if (formattedKey.SequenceEqual(EscapedNull))
+        var start = formattedKey.IndexOf(Escape);
+
+        if (start == -1)
         {
-            return "\\null";
+            return serializer.Parse(formattedKey);
+        }
+
+        return Unescape(formattedKey, start, serializer, strict: true);
+    }
+
+    /// <summary>
+    /// Parses a key that was written before backslashes were escaped. Only <c>\:</c> is an escape sequence,
+    /// every other backslash belongs to the key.
+    /// </summary>
+    public static object? ParseLegacy(ReadOnlySpan<byte> formattedKey, ICursorKeySerializer serializer)
+    {
+        if (formattedKey.SequenceEqual(Null))
+        {
+            return null;
         }
 
         var start = formattedKey.IndexOf(EscapedColon);
@@ -29,129 +52,124 @@ internal static class CursorKeySerializerHelper
             return serializer.Parse(formattedKey);
         }
 
-        return RestoreColons(formattedKey, start, serializer);
+        return Unescape(formattedKey, start, serializer, strict: false);
     }
 
-    private static object? RestoreColons(
+    /// <summary>
+    /// Returns <c>true</c> if a key written by <see cref="TryFormat"/> contains an escaped backslash.
+    /// </summary>
+    public static bool ContainsBackslash(ReadOnlySpan<byte> formattedKey)
+    {
+        for (var i = 0; i < formattedKey.Length - 1; i++)
+        {
+            if (formattedKey[i] == Escape)
+            {
+                if (formattedKey[i + 1] == Escape)
+                {
+                    return true;
+                }
+
+                i++;
+            }
+        }
+
+        return false;
+    }
+
+    public static bool TryFormat(object? key, ICursorKeySerializer serializer, Span<byte> buffer, out int written)
+    {
+        if (key is null)
+        {
+            var success = Null.TryCopyTo(buffer);
+            written = success ? Null.Length : 0;
+            return success;
+        }
+
+        if (!serializer.TryFormat(key, buffer, out written))
+        {
+            return false;
+        }
+
+        return EscapeInPlace(buffer, written, out written);
+    }
+
+    private static object? Unescape(
         ReadOnlySpan<byte> formattedKey,
         int start,
-        ICursorKeySerializer serializer)
+        ICursorKeySerializer serializer,
+        bool strict)
     {
         byte[]? rented = null;
         var buffer = formattedKey.Length <= 256
             ? stackalloc byte[formattedKey.Length]
             : rented = ArrayPool<byte>.Shared.Rent(formattedKey.Length);
 
-        formattedKey[..start].CopyTo(buffer);
-
-        var i = start;
-        var j = start;
-
-        while (j < formattedKey.Length)
+        try
         {
-            var c = formattedKey[j++];
+            formattedKey[..start].CopyTo(buffer);
 
-            if (c == (byte)'\\' && formattedKey[j] == (byte)':')
+            var i = start;
+            var j = start;
+
+            while (j < formattedKey.Length)
             {
-                buffer[i++] = (byte)':';
-                j++;
-            }
-            else
-            {
+                var c = formattedKey[j++];
+
+                if (c == Escape)
+                {
+                    if (j < formattedKey.Length
+                        && (formattedKey[j] == Separator || (strict && formattedKey[j] == Escape)))
+                    {
+                        buffer[i++] = formattedKey[j++];
+                        continue;
+                    }
+
+                    if (strict)
+                    {
+                        throw new FormatException("The cursor value contains an invalid escape sequence.");
+                    }
+                }
+
                 buffer[i++] = c;
             }
+
+            return serializer.Parse(buffer[..i]);
         }
-
-        var key = serializer.Parse(buffer[..i]);
-
-        if (rented != null)
+        finally
         {
-            ArrayPool<byte>.Shared.Return(rented);
+            if (rented is not null)
+            {
+                ArrayPool<byte>.Shared.Return(rented);
+            }
         }
-
-        return key;
     }
 
-    public static bool TryFormat(object? key, ICursorKeySerializer serializer, Span<byte> buffer, out int written)
+    private static bool EscapeInPlace(Span<byte> buffer, int length, out int written)
     {
-        bool success;
+        var escapes = buffer[..length].Count(Separator) + buffer[..length].Count(Escape);
 
-        if (key is null)
+        if (escapes > buffer.Length - length)
         {
-            success = Null.TryCopyTo(buffer);
-            written = success ? Null.Length : 0;
-            return success;
-        }
-
-        if (key is string s && s.Equals("\\null", StringComparison.Ordinal))
-        {
-            success = EscapedNull.TryCopyTo(buffer);
-            written = success ? EscapedNull.Length : 0;
-            return success;
-        }
-
-        success = serializer.TryFormat(key, buffer, out written);
-
-        if (!success)
-        {
-            return success;
-        }
-
-        var start = buffer[..written].IndexOf((byte)':');
-        return start == -1 ? success : ReplaceColons(buffer, start, written, out written);
-    }
-
-    private static bool ReplaceColons(Span<byte> original, int start, int length, out int written)
-    {
-        written = 0;
-
-        if (length == original.Length)
-        {
+            written = 0;
             return false;
         }
 
-        byte[]? rented = null;
-        var buffer = original.Length <= 256
-            ? stackalloc byte[original.Length]
-            : rented = ArrayPool<byte>.Shared.Rent(original.Length);
+        // Escaping only grows the key, so it is done in place from the end.
+        var i = length + escapes;
+        var j = length;
 
-        original[..start].CopyTo(buffer);
-
-        var i = start;
-        var j = start;
-
-        while (j < length)
+        while (i > j)
         {
-            var c = original[j++];
+            var c = buffer[--j];
+            buffer[--i] = c;
 
-            if (c == (byte)':')
+            if (c is Separator or Escape)
             {
-                if (i + 1 >= original.Length)
-                {
-                    if (rented != null)
-                    {
-                        ArrayPool<byte>.Shared.Return(rented);
-                    }
-                    written = 0;
-                    return false;
-                }
-
-                buffer[i++] = (byte)'\\';
-                buffer[i++] = (byte)':';
-            }
-            else
-            {
-                buffer[i++] = c;
+                buffer[--i] = Escape;
             }
         }
 
-        buffer[..i].CopyTo(original);
-        written = i;
-
-        if (rented != null)
-        {
-            ArrayPool<byte>.Shared.Return(rented);
-        }
+        written = length + escapes;
 
         return true;
     }
