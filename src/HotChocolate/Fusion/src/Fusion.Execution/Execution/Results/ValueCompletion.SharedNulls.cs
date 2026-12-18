@@ -72,7 +72,7 @@ internal sealed partial class ValueCompletion
                 if (group.DirectError is { } error)
                 {
                     var path = ResolveDirectErrorPath(
-                        recordedTarget, group.HasDescendants, sourceErrorCount);
+                        recordedTarget, group.HasFieldErrors, sourceErrorCount);
 
                     if (groups.Count == 1 || (reportedParentErrors ??= []).Add(path))
                     {
@@ -224,6 +224,21 @@ internal sealed partial class ValueCompletion
             : selection.NamedType.CanMergePossibleTypeResults(selection.Field, _schema);
     }
 
+    private bool TryDeferFailedField(
+        CompositeResultElement field,
+        Selection selection,
+        ResultSelectionSet? children,
+        IError? error)
+    {
+        if (children is null || !CanMergeFieldResults(field, selection))
+        {
+            return false;
+        }
+
+        AddSharedNull(field, children, error, hasFieldErrors: true);
+        return true;
+    }
+
     private bool IsDeferredSharedNull(CompositeResultElement field)
         => _sharedNullTargets.AsSpan(0, _sharedNullTargetCount).Contains(field.Cursor);
 
@@ -280,15 +295,16 @@ internal sealed partial class ValueCompletion
         CompositeResultElement target,
         ResultSelectionSet selections,
         IError? directError,
-        bool hasDescendants)
+        bool hasFieldErrors)
     {
+        HasPendingSharedErrors |= directError is not null || hasFieldErrors;
         (_sharedNullGroups ??= []).Add(new SharedNullGroup(
             _sharedNullTargetCount,
             _store.Result.LayoutVersion,
             selections,
             CanSkipUndefined: false,
             directError,
-            hasDescendants));
+            hasFieldErrors));
         AddSharedNullTarget(target.Cursor);
     }
 
@@ -318,7 +334,6 @@ internal sealed partial class ValueCompletion
 
         if (selections is not null)
         {
-            HasPendingSharedErrors = true;
             AddSharedNull(target, selections, directError, errors.Count > 0);
         }
     }
@@ -330,9 +345,9 @@ internal sealed partial class ValueCompletion
         ResultSelectionSet Selections,
         bool CanSkipUndefined,
         IError? DirectError,
-        bool HasDescendants)
+        bool HasFieldErrors)
     {
-        public bool HasError => DirectError is not null || HasDescendants;
+        public bool HasError => DirectError is not null || HasFieldErrors;
 
         public bool CanAppend(ResultSelectionSet contribution, int version)
             => CanSkipUndefined && Selections == contribution && LayoutVersion == version;
@@ -416,9 +431,12 @@ internal sealed partial class ValueCompletion
         public readonly CompositeResultElement? OnlyMissingField => _count == 1 ? _first : null;
     }
 
-    private Path ResolveDirectErrorPath(CompositeResultElement target, bool hasDescendants, int sourceErrorCount)
+    private Path ResolveDirectErrorPath(
+        CompositeResultElement target,
+        bool hasFieldErrors,
+        int sourceErrorCount)
     {
-        if (!hasDescendants && _missingFields.OnlyMissingField is { } onlyField)
+        if (!hasFieldErrors && _missingFields.OnlyMissingField is { } onlyField)
         {
             var child = GetErrorPath(onlyField).PublicPrefix;
 

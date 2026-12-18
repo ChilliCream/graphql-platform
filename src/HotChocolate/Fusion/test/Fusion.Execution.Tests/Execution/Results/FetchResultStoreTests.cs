@@ -589,6 +589,68 @@ public sealed class FetchResultStoreTests : FusionTestBase
     }
 
     [Theory]
+    [InlineData("AB", true, ErrorHandlingMode.Propagate)]
+    [InlineData("BA", true, ErrorHandlingMode.Propagate)]
+    [InlineData("AB", false, ErrorHandlingMode.Propagate)]
+    [InlineData("BA", false, ErrorHandlingMode.Propagate)]
+    [InlineData("AB", true, ErrorHandlingMode.Null)]
+    [InlineData("BA", true, ErrorHandlingMode.Null)]
+    public void FinalizeResult_Should_RespectChildNullability_When_SharedRootFetchFails(
+        string order,
+        bool required,
+        ErrorHandlingMode mode)
+    {
+        // arrange
+        var fieldType = required ? "String!" : "String";
+        var schema = ComposeSchema(
+            $$"""
+            # name: A
+            type Query { x: X! @shareable }
+            type X @shareable { a: {{fieldType}} }
+            """,
+            """
+            # name: B
+            type Query { x: X! @shareable }
+            type X @shareable { b: String }
+            """);
+        var plan = PlanOperation(schema, "{ x { a b } }");
+        var nodes = plan.RootNodes.Cast<OperationExecutionNode>().ToDictionary(n => n.SchemaName!);
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+        using var store = CreateEmptyStore(schema, plan.Operation, resultArena, mode);
+
+        // act
+        foreach (var name in order)
+        {
+            var payload = name == 'A'
+                ? """{"data":null,"errors":[{"message":"down"}]}"""
+                : """{"data":{"x":{"b":"yes"}}}""";
+            var source = CreateSourceSchemaResult(sourceArena, CompactPath.Root, payload);
+            store.AddPartialResult(
+                SelectionPath.Root,
+                source,
+                nodes[name.ToString()].ResultSelectionSet,
+                source.HasErrors);
+        }
+
+        store.FinalizeResult(PolicyEvaluationResult.Empty);
+
+        // assert
+        if (required && mode is ErrorHandlingMode.Propagate)
+        {
+            Assert.True(store.Result.Data.IsInvalidated);
+        }
+        else
+        {
+            RenderData(store).MatchInlineSnapshot("""{"x":{"a":null,"b":"yes"}}""");
+        }
+
+        var error = Assert.Single(store.Errors!);
+        Assert.Equal("x", error.Path?.Print());
+        Assert.Equal("down", error.Message);
+    }
+
+    [Theory]
     [InlineData("AB")]
     [InlineData("BA")]
     public void FinalizeResult_Should_KeepUnionMember_When_ProviderWithoutLookupReturnsNull(
@@ -637,6 +699,74 @@ public sealed class FetchResultStoreTests : FusionTestBase
         // assert
         RenderData(store).MatchInlineSnapshot("""{"x":{"__typename":"X","a":"yes","b":null}}""");
         Assert.Null(store.Errors);
+    }
+
+    [Theory]
+    [InlineData("""{"data":{"byId":null}}""", null)]
+    [InlineData("""{"data":null,"errors":[{"message":"failed"}]}""", "product.items")]
+    [InlineData(
+        """{"data":{"byId":null},"errors":[{"message":"failed","path":["byId"]}]}""",
+        "product.items")]
+    [InlineData(
+        """{"data":{"byId":null},"errors":[{"message":"failed","path":["byId","items",0,"name"]}]}""",
+        "product.items[0].name")]
+    public void FinalizeResult_Should_CompleteEachNullableItem_When_LookupReturnsNull(
+        string payload,
+        string? sourceErrorPath)
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: A
+            type Query { product: Product localProduct(id: Int!): Product @lookup }
+            type Product @key(fields: "id") { id: Int! items: [Item] @shareable }
+            type Item @shareable { price: Int }
+            """,
+            """
+            # name: B
+            type Query { byId(id: Int!): Product @lookup }
+            type Product @key(fields: "id") { id: Int! items: [Item] @shareable }
+            type Item @shareable { name: String! }
+            """);
+        var plan = PlanOperation(schema, "{ product { items { price name } } }");
+        var nodes = plan.AllNodes.OfType<OperationExecutionNode>().ToDictionary(n => n.SchemaName!);
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+        using var store = CreateEmptyStore(
+            schema,
+            plan.Operation,
+            resultArena,
+            ErrorHandlingMode.Propagate);
+        var root = CreateSourceSchemaResult(
+            sourceArena,
+            CompactPath.Root,
+            """{"data":{"product":{"id":1,"items":[{"price":1},{"price":2}]}}}""");
+        store.AddPartialResult(SelectionPath.Root, root, nodes["A"].ResultSelectionSet, false);
+        var product = store.Result.Data.GetProperty("product");
+        var lookup = CreateSourceSchemaResult(sourceArena, product.CompactPath, payload);
+
+        // act
+        store.AddPartialResult(
+            SelectionPath.Root.AppendField("byId"),
+            lookup,
+            nodes["B"].ResultSelectionSet,
+            lookup.HasErrors);
+        store.FinalizeResult(PolicyEvaluationResult.Empty);
+
+        // assert
+        RenderData(store).MatchInlineSnapshot("""{"product":{"items":[null,null]}}""");
+        if (sourceErrorPath is not null)
+        {
+            var error = Assert.Single(store.Errors!);
+            Assert.Equal("failed", error.Message);
+            Assert.Equal(sourceErrorPath, error.Path?.Print());
+        }
+        else
+        {
+            Assert.Equal(
+                ["product.items[0].name", "product.items[1].name"],
+                store.Errors!.Select(e => e.Path?.Print()));
+        }
     }
 
     [Theory]

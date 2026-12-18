@@ -293,78 +293,35 @@ internal sealed partial class ValueCompletion : IDisposable
     private bool CompleteNullSource(
         CompositeResultElement target,
         ResultSelectionSet resultSelectionSet)
-        => TryCompleteMissingFields(target, resultSelectionSet, 0, out var didPropagateToRoot)
-            || !didPropagateToRoot;
+        => TryCompleteMissingValues(target, resultSelectionSet, 0) || !PropagateNullValues(target);
 
     /// <summary>
-    /// Completes the fields that <paramref name="resultSelectionSet"/> selects in
-    /// <paramref name="value"/> for a <c>null</c> source, or in each element when
-    /// <paramref name="value"/> is a list.
+    /// Completes a null source against existing objects and list items.
+    /// Returns false when the null must propagate beyond this value.
     /// </summary>
-    /// <returns>
-    /// <c>true</c>, if every field was completed.
-    /// <c>false</c>, if a null propagated; <paramref name="didPropagateToRoot"/> tells whether
-    /// it reached the root.
-    /// </returns>
     private bool TryCompleteMissingValues(
-        CompositeResultElement value,
-        ResultSelectionSet resultSelectionSet,
-        int depth,
-        out bool didPropagateToRoot)
-    {
-        didPropagateToRoot = false;
-
-        switch (value.ValueKind)
-        {
-            case JsonValueKind.Object:
-                return TryCompleteMissingFields(
-                    value,
-                    resultSelectionSet,
-                    depth,
-                    out didPropagateToRoot);
-
-            case JsonValueKind.Array:
-                AssertDepthAllowed(ref depth);
-
-                foreach (var element in value.EnumerateArray())
-                {
-                    if (!TryCompleteMissingValues(
-                        element,
-                        resultSelectionSet,
-                        depth,
-                        out didPropagateToRoot))
-                    {
-                        return false;
-                    }
-                }
-
-                return true;
-
-            default:
-                return true;
-        }
-    }
-
-    /// <summary>
-    /// Completes the fields that <paramref name="resultSelectionSet"/> selects on the object
-    /// <paramref name="target"/> for a <c>null</c> source. A field that no fetch provided is
-    /// completed as <c>null</c>, and a field that holds an object or a list is completed
-    /// recursively.
-    /// </summary>
-    /// <returns>
-    /// <c>true</c>, if every field was completed.
-    /// <c>false</c>, if a null propagated; <paramref name="didPropagateToRoot"/> tells whether
-    /// it reached the root.
-    /// </returns>
-    private bool TryCompleteMissingFields(
         CompositeResultElement target,
         ResultSelectionSet resultSelectionSet,
-        int depth,
-        out bool didPropagateToRoot)
+        int depth)
     {
-        didPropagateToRoot = false;
+        var kind = target.ValueKind;
+        if (kind is JsonValueKind.Array)
+        {
+            AssertDepthAllowed(ref depth);
 
-        if (!target.TryGetObjectContext(out var objectContext)
+            foreach (var element in target.EnumerateArray())
+            {
+                if (!TryCompleteMissingValues(element, resultSelectionSet, depth))
+                {
+                    return TryCompleteNullContainer(target);
+                }
+            }
+
+            return true;
+        }
+
+        if (kind is not JsonValueKind.Object
+            || !target.TryGetObjectContext(out var objectContext)
             || objectContext.SelectionSet is not { } selectionSet)
         {
             return true;
@@ -387,9 +344,9 @@ internal sealed partial class ValueCompletion : IDisposable
             if (field.ValueKind is not JsonValueKind.Undefined)
             {
                 if (childSet is not null
-                    && !TryCompleteMissingValues(field, childSet, depth, out didPropagateToRoot))
+                    && !TryCompleteMissingValues(field, childSet, depth))
                 {
-                    return false;
+                    return TryCompleteNullContainer(target);
                 }
 
                 continue;
@@ -403,8 +360,7 @@ internal sealed partial class ValueCompletion : IDisposable
                     childSet)
                 && _propagateNullValues)
             {
-                didPropagateToRoot = PropagateNullValues(field);
-                return false;
+                return TryCompleteNullContainer(target);
             }
         }
 

@@ -80,8 +80,7 @@ internal sealed partial class ValueCompletion
         IError? error,
         ClientErrorPath errorPath)
     {
-        var hasFragments = !resultSelectionSet.Fragments.IsEmpty;
-        var objectType = hasFragments ? target.SelectionSet?.Type : null;
+        var objectType = target.SelectionSet?.Type;
         CompositeResultElement? violation = null;
 
         foreach (var responseName in resultSelectionSet.ResponseNames)
@@ -89,18 +88,25 @@ internal sealed partial class ValueCompletion
             if (!target.TryGetProperty(responseName, out var field)
                 || field.IsInternal
                 || field.IsExcluded
-                || (hasFragments && !resultSelectionSet.TryGetSelection(responseName, objectType, out _)))
+                || field.Selection is not { } selection
+                || selection.Field.IsIntrospectionField
+                || !resultSelectionSet.TryGetSelection(responseName, objectType, out var children))
             {
                 continue;
             }
 
             if (error is not null)
             {
+                if (TryDeferFailedField(field, selection, children, error))
+                {
+                    continue;
+                }
+
                 ReportError(error, errorPath.ForField(responseName));
             }
 
             if (violation.HasValue
-                || field.Selection is not { IsNonNull: true } selection
+                || !selection.IsNonNull
                 || field.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null)
                 || (HasPendingSharedNulls && CanMergeFieldResults(field, selection) && IsDeferredSharedNull(field)))
             {
@@ -274,7 +280,8 @@ internal sealed partial class ValueCompletion
                     ReportError(fieldError, fieldPath);
                 }
 
-                if (ShouldPropagateFieldError(field, selection))
+                if (!TryDeferFailedField(field, selection, children, error: null)
+                    && ShouldPropagateFieldError(field, selection))
                 {
                     return !PropagateNullValues(target);
                 }
@@ -290,14 +297,19 @@ internal sealed partial class ValueCompletion
         {
             if (!objectContext.TryGetVisibleProperty(responseName, out var field, out var selection)
                 || selection.Field.IsIntrospectionField
-                || field.ValueKind is not JsonValueKind.Undefined
                 || (errorTrie.Count > 0 && TryGetFieldErrorTrie(responseName, out _))
-                || !resultSelectionSet.TryGetSelection(responseName, objectType, out _))
+                || !resultSelectionSet.TryGetSelection(responseName, objectType, out var children))
             {
                 continue;
             }
 
             lookupError ??= errorTrie.FindFirstReportedError();
+
+            if (TryDeferFailedField(field, selection, children, lookupError)
+                || field.ValueKind is not JsonValueKind.Undefined)
+            {
+                continue;
+            }
 
             if (lookupError is not null)
             {
