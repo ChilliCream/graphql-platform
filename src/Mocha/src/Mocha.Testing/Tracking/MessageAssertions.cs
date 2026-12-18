@@ -69,6 +69,15 @@ public static class MessageAssertions
     public static T ShouldHaveReplied<T>(this IRecordedMessages source, Func<T, bool>? predicate = null)
         => Recorded(source, MessageOperation.Reply, predicate);
 
+    public static void ShouldHaveNoMessages(this IRecordedMessages source)
+    {
+        var messages = source.Messages;
+        if (messages.Count != 0)
+        {
+            throw ThrowHelper.UnexpectedOperations(messages);
+        }
+    }
+
     private static T Recorded<T>(IRecordedMessages source, MessageOperation kind, Func<T, bool>? predicate)
     {
         var messages = source.Messages;
@@ -116,6 +125,15 @@ internal static partial class ThrowHelper
         MessageOperation kind,
         Type type,
         IReadOnlyList<RecordedMessage> messages)
-        => new($"Expected a matching {kind} of {type.Name}.",
-            string.Join(Environment.NewLine, messages.Select(m => $"{m.Kind} {m.Message.GetType().Name}")));
+        => new($"Expected a matching {kind} of {type.Name}.", Describe(messages));
+
+    public static MessageTrackingException UnexpectedOperations(IReadOnlyList<RecordedMessage> messages)
+        => new($"Expected no messages, found {messages.Count}.", Describe(messages));
+
+    private static string Describe(IReadOnlyList<RecordedMessage> messages)
+        => string.Join(Environment.NewLine, messages.Select(Describe));
+
+    private static string Describe(RecordedMessage message)
+        => $"{message.Kind} {message.Message.GetType().Name}"
+            + (message.IsCancelled ? " (cancelled)" : string.Empty);
 }

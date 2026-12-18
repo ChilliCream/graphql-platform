@@ -47,6 +47,11 @@ the exact request type. The last response registered for a request and response 
 with its options and original `Record`. Each record holds the payload by reference and a
 shallow copy of the header dictionary.
 
+`ShouldHaveNoMessages()` checks that no operation of any kind was recorded: no publish, send,
+request, reply or schedule. A schedule that was cancelled afterwards still counts. The failure
+is a `MessageTrackingException` that lists the operation and message type of each call.
+`Assert.Empty(bus.Publications<object>())` covers publishes only.
+
 Explicit schedules have a token. A successful cancellation marks `IsCancelled` in subsequent
 records. `ScheduledTime` also reads delays on regular publishes and sends. The recorder never
 delivers schedules. `Clear()` preserves response configuration.

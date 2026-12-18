@@ -183,5 +183,227 @@ public sealed class TestMessageBusTests
         Assert.Empty(other.GetRequiredService<TestMessageBus>().Messages);
     }
 
+    [Fact]
+    public async Task Messages_Should_ListEveryOperationInCallOrder_When_AllOperationsAreUsed()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var when = DateTimeOffset.UnixEpoch.AddDays(1);
+        var bus = new TestMessageBus().Respond<Lookup, int>(q => q.Id).Acknowledge<Lookup>();
+
+        // act
+        await bus.ScheduleSendAsync("scheduled send", when, ct);
+        await bus.ReplyAsync("reply", new ReplyOptions { CorrelationId = "abc" }, ct);
+        await bus.RequestAsync(new Lookup(1), ct);
+        var cancelled = await bus.SchedulePublishAsync("scheduled publish", when, ct);
+        await bus.SendAsync("send", ct);
+        await bus.RequestAsync((object)new Lookup(2), ct);
+        await bus.PublishAsync("publish", ct);
+        await bus.CancelScheduledMessageAsync(cancelled.Token!, ct);
+
+        // assert
+        Assert.Equal(
+            new (MessageOperation, object, bool)[]
+            {
+                (MessageOperation.ScheduleSend, "scheduled send", false),
+                (MessageOperation.Reply, "reply", false),
+                (MessageOperation.Request, new Lookup(1), false),
+                (MessageOperation.SchedulePublish, "scheduled publish", true),
+                (MessageOperation.Send, "send", false),
+                (MessageOperation.Request, new Lookup(2), false),
+                (MessageOperation.Publish, "publish", false)
+            },
+            bus.Messages.Select(m => (m.Kind, m.Message, m.IsCancelled)));
+    }
+
+    [Fact]
+    public void ShouldHaveNoMessages_Should_Pass_When_BusIsUnused()
+    {
+        // arrange
+        var bus = new TestMessageBus().Respond<Lookup, int>(q => q.Id).Acknowledge<Lookup>();
+
+        // act
+        var error = Record.Exception(bus.ShouldHaveNoMessages);
+
+        // assert
+        Assert.Null(error);
+    }
+
+    [Fact]
+    public async Task ShouldHaveNoMessages_Should_Pass_When_BusWasCleared()
+    {
+        // arrange
+        var bus = new TestMessageBus();
+        await bus.SendAsync("arrange", TestContext.Current.CancellationToken);
+        bus.Clear();
+
+        // act
+        var error = Record.Exception(bus.ShouldHaveNoMessages);
+
+        // assert
+        Assert.Null(error);
+    }
+
+    [Fact]
+    public async Task ShouldHaveNoMessages_Should_Fail_When_OnlyPublished()
+    {
+        // arrange
+        var bus = new TestMessageBus();
+
+        // act
+        await bus.PublishAsync("message", TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Empty(bus.Requests<object>());
+        var error = Assert.Throws<MessageTrackingException>(bus.ShouldHaveNoMessages);
+        Assert.Equal("Publish String", error.DiagnosticOutput);
+    }
+
+    [Fact]
+    public async Task ShouldHaveNoMessages_Should_Fail_When_OnlySent()
+    {
+        // arrange
+        var bus = new TestMessageBus();
+
+        // act
+        await bus.SendAsync("message", TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Empty(bus.Publications<object>());
+        Assert.Empty(bus.Requests<object>());
+        var error = Assert.Throws<MessageTrackingException>(bus.ShouldHaveNoMessages);
+        Assert.Equal("Send String", error.DiagnosticOutput);
+    }
+
+    [Fact]
+    public async Task ShouldHaveNoMessages_Should_Fail_When_OnlyRequestedResponse()
+    {
+        // arrange
+        var bus = new TestMessageBus().Respond<Lookup, int>(q => q.Id);
+
+        // act
+        await bus.RequestAsync(new Lookup(1), TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Empty(bus.Publications<object>());
+        var error = Assert.Throws<MessageTrackingException>(bus.ShouldHaveNoMessages);
+        Assert.Equal("Request Lookup", error.DiagnosticOutput);
+    }
+
+    [Fact]
+    public async Task ShouldHaveNoMessages_Should_Fail_When_OnlyRequestedAcknowledgement()
+    {
+        // arrange
+        var bus = new TestMessageBus().Acknowledge<Lookup>();
+
+        // act
+        await bus.RequestAsync((object)new Lookup(1), TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Empty(bus.Publications<object>());
+        var error = Assert.Throws<MessageTrackingException>(bus.ShouldHaveNoMessages);
+        Assert.Equal("Request Lookup", error.DiagnosticOutput);
+    }
+
+    [Fact]
+    public async Task ShouldHaveNoMessages_Should_Fail_When_OnlyReplied()
+    {
+        // arrange
+        var bus = new TestMessageBus();
+
+        // act
+        await bus.ReplyAsync(
+            "message",
+            new ReplyOptions { CorrelationId = "abc" },
+            TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Empty(bus.Publications<object>());
+        Assert.Empty(bus.Requests<object>());
+        var error = Assert.Throws<MessageTrackingException>(bus.ShouldHaveNoMessages);
+        Assert.Equal("Reply String", error.DiagnosticOutput);
+    }
+
+    [Fact]
+    public async Task ShouldHaveNoMessages_Should_Fail_When_OnlyScheduledPublish()
+    {
+        // arrange
+        var bus = new TestMessageBus();
+
+        // act
+        await bus.SchedulePublishAsync(
+            "message",
+            DateTimeOffset.UnixEpoch.AddDays(1),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Empty(bus.Publications<object>());
+        Assert.Empty(bus.Requests<object>());
+        var error = Assert.Throws<MessageTrackingException>(bus.ShouldHaveNoMessages);
+        Assert.Equal("SchedulePublish String", error.DiagnosticOutput);
+    }
+
+    [Fact]
+    public async Task ShouldHaveNoMessages_Should_Fail_When_OnlyScheduledSend()
+    {
+        // arrange
+        var bus = new TestMessageBus();
+
+        // act
+        await bus.ScheduleSendAsync(
+            "message",
+            DateTimeOffset.UnixEpoch.AddDays(1),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Empty(bus.Publications<object>());
+        Assert.Empty(bus.Requests<object>());
+        var error = Assert.Throws<MessageTrackingException>(bus.ShouldHaveNoMessages);
+        Assert.Equal("ScheduleSend String", error.DiagnosticOutput);
+    }
+
+    [Fact]
+    public async Task ShouldHaveNoMessages_Should_Fail_When_ScheduleWasCancelled()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var bus = new TestMessageBus();
+        var when = DateTimeOffset.UnixEpoch.AddDays(1);
+        var schedule = await bus.ScheduleSendAsync("message", when, ct);
+
+        // act
+        await bus.CancelScheduledMessageAsync(schedule.Token!, ct);
+
+        // assert
+        Assert.Empty(bus.Publications<object>());
+        Assert.Empty(bus.Requests<object>());
+        var error = Assert.Throws<MessageTrackingException>(bus.ShouldHaveNoMessages);
+        Assert.Equal("ScheduleSend String (cancelled)", error.DiagnosticOutput);
+    }
+
+    [Fact]
+    public async Task ShouldHaveNoMessages_Should_ListOperationAndTypeInCallOrder_When_MessagesWereRecorded()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var bus = new TestMessageBus().Respond<Lookup, int>(q => q.Id);
+        await bus.RequestAsync(new Lookup(1), ct);
+        await bus.SendAsync(42, ct);
+        await bus.PublishAsync("message", ct);
+
+        // act
+        var error = Assert.Throws<MessageTrackingException>(bus.ShouldHaveNoMessages);
+
+        // assert
+        Assert.Equal(
+            string.Join(
+                Environment.NewLine,
+                "Expected no messages, found 3.",
+                "Request Lookup",
+                "Send Int32",
+                "Publish String"),
+            error.Message);
+    }
+
     private sealed record Lookup(int Id) : IEventRequest<int>;
 }
