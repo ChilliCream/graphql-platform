@@ -1,0 +1,465 @@
+using System.Collections.Immutable;
+using System.Text.Json;
+using HotChocolate.Fusion.ApolloConnect.Mapping;
+using HotChocolate.Fusion.Comparers;
+using HotChocolate.Fusion.Connectors;
+using HotChocolate.Fusion.Language;
+using HotChocolate.Fusion.Logging;
+using HotChocolate.Types;
+using HotChocolate.Types.Mutable;
+
+namespace HotChocolate.Fusion.ApolloConnect;
+
+public sealed class ApolloMappingConverterTests
+{
+    [Theory]
+    [InlineData("id", """{ id: $(true)->fusion__apollo_root()->fusion__apollo_prop("id") }""")]
+    [InlineData("id, # ignored\n name,",
+        """
+        { id: $(true)->fusion__apollo_root()->fusion__apollo_prop("id"), name: $(true)->fusion__apollo_root()->fusion__apollo_prop("name") }
+        """)]
+    [InlineData("# empty", """{  }""")]
+    [InlineData("$.id", """$(true)->fusion__apollo_root()->fusion__apollo_prop("id")""")]
+    [InlineData("@.id", """$(true)->fusion__apollo_root()->fusion__apollo_prop("id")""")]
+    [InlineData("$(id)", """$(true)->fusion__apollo_root()->fusion__apollo_prop("id")""")]
+    [InlineData("{ $.id }", """$(true)->fusion__apollo_root()->fusion__apollo_prop("id")""")]
+    [InlineData("$.\n id\n .value",
+        """$(true)->fusion__apollo_root()->fusion__apollo_prop("id")->fusion__apollo_prop("value")""")]
+    [InlineData("$.id?.name?",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_prop("id", true)->fusion__optional()->fusion__apollo_prop("name", true)->fusion__optional()
+        """)]
+    [InlineData("id?",
+        """{ id: $(true)->fusion__apollo_root()->fusion__apollo_prop("id", true)->fusion__optional() }""")]
+    [InlineData("1.5.kind", """$(1.5)->fusion__apollo_prop("kind")""")]
+    [InlineData("id: $.'user-id'", """{ id: $(true)->fusion__apollo_root()->fusion__apollo_prop("user-id") }""")]
+    [InlineData("id: 'user-id'", """{ id: $("user-id") }""")]
+    [InlineData("'id': 'north'", """{ id: $("north") }""")]
+    [InlineData("ok: true enabled: false", """{ ok: $(true), enabled: $(false) }""")]
+    [InlineData("[true, false, null, - 01.2, .5, 'north']", """$([true, false, null, -1.2, 0.5, "north"])""")]
+    [InlineData("'north\\n\\\"west'", """$("north\n\"west")""")]
+    [InlineData("{ id: 1, meta: { code: 'N' } }",
+        """
+        { id: $(1), meta: $(true)->fusion__apollo_root()->fusion__apollo_project(x => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { code: $("N") } }]->fusion__apollo_ungroup()) }
+        """)]
+    [InlineData("[1, $.id, [false, null]]",
+        """
+        $(true)->fusion__apollo_array($(1), $(true)->fusion__apollo_root()->fusion__apollo_prop("id"), $([false, null]))
+        """)]
+    [InlineData("$.id ?? null ?? 3",
+        """$(true)->fusion__apollo_coalesce($(true)->fusion__apollo_root()->fusion__apollo_prop("id"), $(null), $(3))""")]
+    [InlineData("id: $.id ?! null ?! 3",
+        """{ id: $(true)->fusion__apollo_root()->fusion__apollo_prop("id") | $(null) | $(3) }""")]
+    [InlineData("$($.id ?! 1) ?? 2",
+        """
+        $(true)->fusion__apollo_coalesce($(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: $(true)->fusion__apollo_root()->fusion__apollo_prop("id") | $(1) }]->fusion__apollo_ungroup(), $(2))
+        """)]
+    [InlineData("$($.id ?? 1).label",
+        """
+        $(true)->fusion__apollo_coalesce($(true)->fusion__apollo_root()->fusion__apollo_prop("id"), $(1))->fusion__apollo_prop("label")
+        """)]
+    [InlineData("$.id->first->last()->add(2, 3)",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_prop("id")->fusion__apollo_first()->fusion__apollo_last($(true)->fusion__apollo_parenthesized())->fusion__apollo_add(2, 3)
+        """)]
+    [InlineData("$.id->add",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_prop("id")->fusion__apollo_add($(true)->fusion__apollo_bare())
+        """)]
+    [InlineData("$.id->map(@.label)",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_prop("id")->fusion__apollo_map(x => x->fusion__apollo_prop("label"))
+        """)]
+    [InlineData("$.id->map(@.label ?? $.id)",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_prop("id")->fusion__apollo_map(x => $(true)->fusion__apollo_coalesce(x->fusion__apollo_prop("label"), $(true)->fusion__apollo_root()->fusion__apollo_prop("id")))
+        """)]
+    [InlineData("$.id->map({ label: @.label })",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_prop("id")->fusion__apollo_map(x => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { label: x->fusion__apollo_prop("label") } }]->fusion__apollo_ungroup())
+        """)]
+    [InlineData("$.id->as($item)->echo($item.label)",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_prop("id")->fusion__apollo_as(x => x->fusion__apollo_echo(x1 => x->fusion__apollo_prop("label")))
+        """)]
+    [InlineData("$.id->match(['north', @.label], [@, 'other'])",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_prop("id")->fusion__apollo_match(["north", x => x->fusion__apollo_prop("label")], [x1 => x1, "other"])
+        """)]
+    [InlineData("$.id->as($v, @.label)->echo($v)",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_prop("id")->fusion__apollo_as(x1 => x1->fusion__apollo_as(x2 => x2->fusion__apollo_prop("label"), x => x1->fusion__apollo_echo(x3 => x), x4 => $(true)->fusion__apollo_variable("$v")))
+        """)]
+    [InlineData("...$.id",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_prop("id")).{  }
+        """)]
+    [InlineData("id ...$.details id: 2",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_prop("details")).{ id: $(true)->fusion__apollo_merge($(true)->fusion__apollo_root()->fusion__apollo_prop("id"), $(true)->fusion__apollo_spread_key(0, "id"), $(2)) }
+        """)]
+    [InlineData("id $.info { unrelated }",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_prop("info")->fusion__apollo_project(x => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { unrelated: $(true)->fusion__apollo_root()->fusion__apollo_prop("unrelated") } }]->fusion__apollo_ungroup())).{ id: $(true)->fusion__apollo_root()->fusion__apollo_prop("id"), unrelated: $(true)->fusion__apollo_spread_key(0, "unrelated") }
+        """)]
+    [InlineData("id ...$.details ...$.branch { ...$.inner { id } }",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_prop("details"), $(true)->fusion__apollo_root()->fusion__apollo_prop("branch")->fusion__apollo_project(x1 => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_prop("inner")->fusion__apollo_project(x => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { id: $(true)->fusion__apollo_root()->fusion__apollo_prop("id") } }]->fusion__apollo_ungroup())).{ id: $(true)->fusion__apollo_spread_key(0, "id") } }]->fusion__apollo_ungroup())).{ id: $(true)->fusion__apollo_merge($(true)->fusion__apollo_root()->fusion__apollo_prop("id"), $(true)->fusion__apollo_spread_key(0, "id"), $(true)->fusion__apollo_spread_key(1, "id")) }
+        """)]
+    [InlineData("...$({ name: 'N', id: 1 }) id: 2",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { name: $("N"), id: $(1) } }]->fusion__apollo_ungroup()).{ name: $(true)->fusion__apollo_spread_key(0, "name"), id: $(true)->fusion__apollo_merge($(true)->fusion__apollo_spread_key(0, "id"), $(2)) }
+        """)]
+    [InlineData("bestFriend: $({ id: 1 }) bestFriend: $({ unrelated: 'U' })",
+        """
+        { bestFriend: $(true)->fusion__apollo_merge($(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { id: $(1) } }]->fusion__apollo_ungroup(), $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { unrelated: $("U") } }]->fusion__apollo_ungroup()) }
+        """)]
+    [InlineData("id: 'id'", """{ id: $(true)->fusion__apollo_root()->fusion__apollo_prop("id") }""", "V02")]
+    [InlineData("$(id ?? 2)", """$(true)->fusion__apollo_coalesce($(true)->fusion__apollo_root()->fusion__apollo_prop("id"), $(2))""", "V03")]
+    [InlineData("$({ id: 1, name: 'N' })", """{ id: $(1), name: $("N") }""", "V02")]
+    public void Convert_Should_ProduceParsableNativeText(string source, string snapshot, string version = "V04")
+    {
+        // arrange
+        var log = new CompositionLog();
+        var document = ApolloMappingParser.Parse(source, Enum.Parse<ConnectVersion>(version));
+
+        // act
+        var native = ApolloMappingConverter.Convert(document, new Dictionary<string, IValueSelectionNode>(),
+            source, null, log);
+
+        // assert
+        AssertRoundTrip(native);
+        native.MatchInlineSnapshot(snapshot);
+        Assert.True(log.IsEmpty);
+    }
+
+    [Fact]
+    public void Convert_Should_PreserveFinalNull_When_ApolloCoalescesNulls()
+    {
+        // arrange
+        const string source = "{ sample: null ?? null }";
+        var log = new CompositionLog();
+        var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
+
+        // act
+        var native = ApolloMappingConverter.Convert(
+            document, new Dictionary<string, IValueSelectionNode>(), source, null, log);
+
+        // assert
+        AssertRoundTrip(native);
+        native.MatchInlineSnapshot(
+            """{ sample: $(true)->fusion__apollo_coalesce($(null), $(null)) }""");
+        Assert.True(log.IsEmpty);
+    }
+
+    [Theory]
+    [InlineData("User", "$.user { id: $.'user-id' }",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_prop("user")->fusion__apollo_as_object().{ id: $(true)->fusion__apollo_root()->fusion__apollo_prop("user-id") }
+        """)]
+    [InlineData("[User!]!", "$.users { id: $.'user-id' }",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_prop("users")->fusion__apollo_as_list()[{ id: $(true)->fusion__apollo_root()->fusion__apollo_prop("user-id") }]
+        """)]
+    [InlineData("User", "id bestFriend: $.user { id }",
+        """
+        { id: $(true)->fusion__apollo_root()->fusion__apollo_prop("id"), bestFriend: $(true)->fusion__apollo_root()->fusion__apollo_prop("user")->fusion__apollo_as_object().{ id: $(true)->fusion__apollo_root()->fusion__apollo_prop("id") } }
+        """)]
+    [InlineData("User", "friends { id }",
+        """
+        { friends: $(true)->fusion__apollo_root()->fusion__apollo_prop("friends")->fusion__apollo_as_list()[{ id: $(true)->fusion__apollo_root()->fusion__apollo_prop("id") }] }
+        """)]
+    [InlineData("User", "id ...$.details",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_prop("details")).{ id: $(true)->fusion__apollo_merge($(true)->fusion__apollo_root()->fusion__apollo_prop("id"), $(true)->fusion__apollo_spread_key(0, "id")) }
+        """)]
+    [InlineData("[User!]!", "id ...$.details",
+        """
+        [$(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_prop("details")).{ id: $(true)->fusion__apollo_merge($(true)->fusion__apollo_root()->fusion__apollo_prop("id"), $(true)->fusion__apollo_spread_key(0, "id")) }]
+        """)]
+    [InlineData("User", "id $.info { unrelated }",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_prop("info")->fusion__apollo_project(x => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { unrelated: $(true)->fusion__apollo_root()->fusion__apollo_prop("unrelated") } }]->fusion__apollo_ungroup())).{ id: $(true)->fusion__apollo_root()->fusion__apollo_prop("id"), unrelated: $(true)->fusion__apollo_spread_key(0, "unrelated") }
+        """)]
+    [InlineData("[User!]!", "id $.info { unrelated }",
+        """
+        [$(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_prop("info")->fusion__apollo_project(x => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { unrelated: $(true)->fusion__apollo_root()->fusion__apollo_prop("unrelated") } }]->fusion__apollo_ungroup())).{ id: $(true)->fusion__apollo_root()->fusion__apollo_prop("id"), unrelated: $(true)->fusion__apollo_spread_key(0, "unrelated") }]
+        """)]
+    [InlineData("User", "bestFriend: $.user { id ...$.details }",
+        """
+        { bestFriend: $(true)->fusion__apollo_root()->fusion__apollo_prop("user")->fusion__apollo_as_object()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_prop("details")).{ id: $(true)->fusion__apollo_merge($(true)->fusion__apollo_root()->fusion__apollo_prop("id"), $(true)->fusion__apollo_spread_key(0, "id")) } }
+        """)]
+    [InlineData("User", "bestFriend: { id }",
+        """
+        { bestFriend: $(true)->fusion__apollo_root()->fusion__apollo_as_object().{ id: $(true)->fusion__apollo_root()->fusion__apollo_prop("id") } }
+        """)]
+    public void Convert_Should_ProduceParsableNativeText_When_TargetTypeDeterminesProjection(
+        string returnType,
+        string source,
+        string snapshot)
+    {
+        // arrange
+        var log = new CompositionLog();
+        var schema = ParseSchema(returnType, "{ id }", log);
+        var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
+
+        // act
+        var native = ApolloMappingConverter.Convert(document, new Dictionary<string, IValueSelectionNode>(),
+            source, GetUserType(schema), log);
+
+        // assert
+        AssertRoundTrip(native);
+        native.MatchInlineSnapshot(snapshot);
+        Assert.True(log.IsEmpty);
+    }
+
+    [Fact]
+    public void Convert_Should_UseLongestBinding_When_MappingReferencesExternalVariables()
+    {
+        // arrange
+        const string source = "$args.order.'sku-code'.code ?? $args.backup ?? $request.headers.'x-id'";
+        var bindings = new Dictionary<string, IValueSelectionNode>
+        {
+            ["$args"] = FieldSelectionMapParser.Parse("$context.args"),
+            ["$args.order"] = FieldSelectionMapParser.Parse("$context.order"),
+            ["$args.order.\"sku-code\""] = FieldSelectionMapParser.Parse("$context.sku"),
+            ["$request.headers.\"x-id\""] = FieldSelectionMapParser.Parse("$context.requestId")
+        };
+        var log = new CompositionLog();
+        var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
+
+        // act
+        var native = ApolloMappingConverter.Convert(document, bindings, source, null, log);
+
+        // assert
+        AssertRoundTrip(native);
+        native.MatchInlineSnapshot(
+            """
+            $(true)->fusion__apollo_coalesce($context.sku->fusion__apollo_prop("code"), $context.args->fusion__apollo_prop("backup"), $context.requestId)
+            """);
+        Assert.True(log.IsEmpty);
+    }
+
+    [Theory]
+    [InlineData("$.id->echo($args.label)",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_prop("id")->fusion__apollo_echo(x => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: label.value }]->fusion__apollo_ungroup())
+        """)]
+    [InlineData("[$args.label]",
+        """
+        $(true)->fusion__apollo_array($(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: label.value }]->fusion__apollo_ungroup())
+        """)]
+    public void Convert_Should_PreserveRelativeBinding_When_UsedInAFunctionArgument(string source, string snapshot)
+    {
+        // arrange
+        var bindings = new Dictionary<string, IValueSelectionNode>
+        {
+            ["$args.label"] = FieldSelectionMapParser.Parse("label.value")
+        };
+        var log = new CompositionLog();
+        var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
+
+        // act
+        var native = ApolloMappingConverter.Convert(document, bindings, source, null, log);
+
+        // assert
+        AssertRoundTrip(native);
+        native.MatchInlineSnapshot(snapshot);
+        Assert.True(log.IsEmpty);
+    }
+
+    [Theory]
+    [InlineData("$args.items", "[[{ id }]]", """[[{ id }]]""")]
+    [InlineData("$args.items", "[{ id }] ?? items[id]", """[{ id }] ?? items[id]""")]
+    [InlineData("items: $args.items", "[{ id }]", """{ items: $(true)->fusion__apollo_root()[{ id }] }""")]
+    [InlineData("items: $args.items", "[[{ id }]]", """{ items: $(true)->fusion__apollo_root()[[{ id }]] }""")]
+    [InlineData("items: $args.items", "[{ id }] ?? items[id]",
+        """{ items: $(true)->fusion__apollo_root()[{ id }] ?? items[id] }""")]
+    [InlineData("items: $args.items", "items[id] | [id]",
+        """{ items: items[id] | $(true)->fusion__apollo_root()[id] }""")]
+    [InlineData("$args.items->size", "[{ id }]", """$(true)->fusion__apollo_root()[{ id }]->fusion__apollo_size()""")]
+    [InlineData("$.id->echo($args.items)", "[{ id }]",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_prop("id")->fusion__apollo_echo(x => $(true)->fusion__apollo_root()[{ id }])
+        """)]
+    [InlineData("$.id->echo($args.items)", "[{ id }] ?? items[id]",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_prop("id")->fusion__apollo_echo(x => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: $(true)->fusion__apollo_root()[{ id }] ?? items[id] }]->fusion__apollo_ungroup())
+        """)]
+    [InlineData("$.id->echo($args.items)", "items[id] | [id]",
+        """
+        $(true)->fusion__apollo_root()->fusion__apollo_prop("id")->fusion__apollo_echo(x => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: items[id] | $(true)->fusion__apollo_root()[id] }]->fusion__apollo_ungroup())
+        """)]
+    [InlineData("[$args.items]", "[{ id }]",
+        """$(true)->fusion__apollo_array($(true)->fusion__apollo_root()[{ id }])""")]
+    [InlineData("[$args.items]", "[{ id }] ?? items[id]",
+        """
+        $(true)->fusion__apollo_array($(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: $(true)->fusion__apollo_root()[{ id }] ?? items[id] }]->fusion__apollo_ungroup())
+        """)]
+    [InlineData("[$args.items]", "items[id] | [id]",
+        """
+        $(true)->fusion__apollo_array($(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: items[id] | $(true)->fusion__apollo_root()[id] }]->fusion__apollo_ungroup())
+        """)]
+    public void Convert_Should_PreserveListProjection_When_SubstitutingBinding(
+        string source,
+        string binding,
+        string snapshot)
+    {
+        // arrange
+        var bindings = new Dictionary<string, IValueSelectionNode>
+        {
+            ["$args.items"] = FieldSelectionMapParser.Parse(binding)
+        };
+        var log = new CompositionLog();
+        var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
+
+        // act
+        var native = ApolloMappingConverter.Convert(document, bindings, source, null, log);
+
+        // assert
+        AssertRoundTrip(native);
+        native.MatchInlineSnapshot(snapshot);
+        Assert.True(log.IsEmpty);
+    }
+
+    [Theory]
+    [InlineData("id: 1, nested: $({ \"sold-to\": 1 })", "quoted output key",
+        """{ id: $(1), nested: $("eyAic29sZC10byI6IDEgfQ==")->fusion__apollo_encoded("v0.4") }""")]
+    [InlineData("$.item->as(1)", "invalid as binding", """$("JC5pdGVtLT5hcygxKQ==")->fusion__apollo_encoded("v0.4")""")]
+    public void Convert_Should_LogWarning_When_ConstructUsesEncodedFallback(
+        string source,
+        string construct,
+        string snapshot)
+    {
+        // arrange
+        var log = new CompositionLog();
+        var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
+
+        // act
+        var native = ApolloMappingConverter.Convert(document, new Dictionary<string, IValueSelectionNode>(),
+            source, null, log);
+
+        // assert
+        AssertRoundTrip(native);
+        native.MatchInlineSnapshot(snapshot);
+        var entry = Assert.Single(log);
+        Assert.Equal(LogSeverity.Warning, entry.Severity);
+        Assert.Equal("APOLLO_MAPPING_ENCODED", entry.Code);
+        Assert.Equal($"Apollo mapping uses an encoded fallback for {construct}.", entry.Message);
+    }
+
+    [Theory]
+    [InlineData("User", """{ id: $(true)->fusion__apollo_root()->fusion__apollo_prop("user-id") }""")]
+    [InlineData("[User!]!", """[{ id: $(true)->fusion__apollo_root()->fusion__apollo_prop("user-id") }]""")]
+    public void Convert_Should_PreserveProvidedFields_When_SelectionReadsQuotedKey(string returnType, string snapshot)
+    {
+        // arrange
+        const string source = "id: $.'user-id'";
+        var log = new CompositionLog();
+        var type = GetUserType(ParseSchema(returnType, "{ id }", log));
+        var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
+        var native = ApolloMappingConverter.Convert(document, new Dictionary<string, IValueSelectionNode>(),
+            source, type, log);
+        var schema = ParseSchema(returnType, native, log);
+        var schemas = ImmutableSortedSet.Create(new SchemaByNameComparer<MutableSchemaDefinition>(), schema);
+        new SourceSchemaPreprocessor(schema, schemas, log).Preprocess();
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, log);
+
+        // assert
+        AssertRoundTrip(native);
+        native.MatchInlineSnapshot(snapshot);
+        Assert.True(result.IsSuccess);
+        var user = Assert.Single(result.Value).Types["User"];
+        Assert.Equal(["id"], ((IEnumerable<MutableOutputFieldDefinition>)((MutableObjectTypeDefinition)user).Fields)
+            .Select(field => field.Name));
+    }
+
+    [Theory]
+    [InlineData("User", "id: $.first id: $.second",
+        """
+        { id: $(true)->fusion__apollo_merge($(true)->fusion__apollo_root()->fusion__apollo_prop("first"), $(true)->fusion__apollo_root()->fusion__apollo_prop("second")) }
+        """, "id")]
+    [InlineData("[User!]!", "id: $.first id: $.second",
+        """
+        [{ id: $(true)->fusion__apollo_merge($(true)->fusion__apollo_root()->fusion__apollo_prop("first"), $(true)->fusion__apollo_root()->fusion__apollo_prop("second")) }]
+        """, "id")]
+    public void Convert_Should_PreserveProvidedFields_When_SelectionMergesEntries(
+        string returnType,
+        string source,
+        string snapshot,
+        string providedFields)
+    {
+        // arrange
+        var log = new CompositionLog();
+        var type = GetUserType(ParseSchema(returnType, "{ id }", log));
+        var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
+
+        // act
+        var native = ApolloMappingConverter.Convert(document, new Dictionary<string, IValueSelectionNode>(),
+            source, type, log);
+        var schema = ParseSchema(returnType, native, log);
+        var schemas = ImmutableSortedSet.Create(new SchemaByNameComparer<MutableSchemaDefinition>(), schema);
+        new SourceSchemaPreprocessor(schema, schemas, log).Preprocess();
+        var result = ConnectorSchemaSplitter.Split(schemas, log);
+
+        // assert
+        Assert.True(result.IsSuccess);
+        var user = (MutableObjectTypeDefinition)Assert.Single(result.Value).Types["User"];
+        Assert.Equal(providedFields.Split(','), ((IEnumerable<MutableOutputFieldDefinition>)user.Fields)
+            .Select(field => field.Name));
+        AssertRoundTrip(native);
+        native.MatchInlineSnapshot(snapshot);
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(4)]
+    public void Convert_Should_KeepNativeTextBounded_When_StaticSpreadsAreNested(int depth)
+    {
+        // arrange
+        var source = "id name code";
+        for (var i = 0; i < depth; i++)
+        {
+            source = "...$.branch { " + source + " }";
+        }
+
+        source = "id ...$.fallback " + source;
+        var log = new CompositionLog();
+        var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
+
+        // act
+        var native = ApolloMappingConverter.Convert(document, new Dictionary<string, IValueSelectionNode>(),
+            source, null, log);
+
+        // assert
+        AssertRoundTrip(native);
+        Assert.InRange(native.Length, 1, 500 * (depth + 1));
+        Assert.True(log.IsEmpty);
+    }
+
+    private static void AssertRoundTrip(string native)
+        => Assert.Equal(native, FieldSelectionMapParser.Parse(native).ToString(indented: false));
+
+    private static IType GetUserType(MutableSchemaDefinition schema)
+        => ((MutableObjectTypeDefinition)schema.Types["Query"]).Fields["user"].Type;
+
+    private static MutableSchemaDefinition ParseSchema(string returnType, string mapping, CompositionLog log)
+        => new SourceSchemaParser(
+            new SourceSchemaText(
+                "crm",
+                $$"""
+                type Query {
+                    user: {{returnType}} @http(route: "/users", selection: {{JsonSerializer.Serialize(mapping)}})
+                }
+
+                type User {
+                    id: ID
+                    bestFriend: User
+                    friends: [User!]
+                    unrelated: String
+                }
+                """),
+            log).Parse().Value;
+}
