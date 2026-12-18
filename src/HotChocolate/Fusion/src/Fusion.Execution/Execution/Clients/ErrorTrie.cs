@@ -36,6 +36,10 @@ namespace HotChocolate.Fusion.Execution.Clients;
 /// </remarks>
 public sealed class ErrorTrie : Dictionary<object, ErrorTrie>
 {
+    internal int FirstErrorIndex { get; init; }
+
+    internal int ErrorIndex { get; set; }
+
     /// <summary>
     /// Gets or sets the error associated with this node in the trie.
     /// </summary>
@@ -49,6 +53,35 @@ public sealed class ErrorTrie : Dictionary<object, ErrorTrie>
     /// leading to the actual error location.
     /// </remarks>
     public IError? Error { get; set; }
+
+    /// <summary>
+    /// Gets the first error the source reported at or below this path.
+    /// </summary>
+    internal IError? FindFirstReportedError()
+    {
+        var node = this;
+        while (node.Error is null || node.ErrorIndex != FirstErrorIndex)
+        {
+            ErrorTrie? first = null;
+            foreach (var child in node)
+            {
+                if (child.Value.FirstErrorIndex == FirstErrorIndex)
+                {
+                    first = child.Value;
+                    break;
+                }
+            }
+
+            if (first is null)
+            {
+                return FindFirstError();
+            }
+
+            node = first;
+        }
+
+        return node.Error;
+    }
 
     /// <summary>
     /// Finds and returns the first error encountered in the trie using depth-first traversal.

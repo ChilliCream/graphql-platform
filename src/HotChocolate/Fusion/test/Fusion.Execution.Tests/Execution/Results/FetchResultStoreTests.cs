@@ -439,6 +439,42 @@ public sealed class FetchResultStoreTests : FusionTestBase
     }
 
     [Fact]
+    public void AddPartialResults_Should_UseFirstReportedError_When_SiblingErrorsDoNotExplainNullData()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: test
+            type Query { items: [Item] }
+            type Item { name: String }
+            """);
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+
+        // act
+        using var store = CreateLiveStore(
+            schema,
+            "{ items { name } }",
+            """
+            {
+              "data": null,
+              "errors": [
+                {"message":"first","path":["items",1,"name"]},
+                {"message":"second","path":["items",0,"name"]}
+              ]
+            }
+            """,
+            resultArena,
+            sourceArena);
+
+        // assert
+        RenderData(store).MatchInlineSnapshot("""{"items":null}""");
+        var error = Assert.Single(store.Errors!);
+        Assert.Equal("items", error.Path?.Print());
+        Assert.Equal("first", error.Message);
+    }
+
+    [Fact]
     public void AddErrors_Should_UseAliasesAndPreserveSiblings_When_NonNullFieldNullsParent()
     {
         // arrange
@@ -5235,11 +5271,12 @@ public sealed class FetchResultStoreTests : FusionTestBase
 
         var payload = Encoding.UTF8.GetBytes(payloadJson);
         var document = SourceResultDocument.Parse(sourceArena, payload, payload.Length);
+        var result = new SourceSchemaResult(CompactPath.Root, document);
         var added = store.AddPartialResults(
             SelectionPath.Root,
-            [new SourceSchemaResult(CompactPath.Root, document)],
+            [result],
             node.ResultSelectionSet,
-            containsErrors: false);
+            result.HasErrors);
         Assert.True(added);
 
         return store;

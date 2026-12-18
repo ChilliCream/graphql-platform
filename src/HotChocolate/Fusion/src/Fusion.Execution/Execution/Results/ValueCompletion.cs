@@ -668,7 +668,7 @@ internal sealed class ValueCompletion
             return CompleteFailedLookup(errorTrie, target, objectContext, resultSelectionSet);
         }
 
-        var fallbackError = errorTrie?.FindFirstError() ??
+        var fallbackError = errorTrie?.FindFirstReportedError() ??
             ErrorBuilder.New()
                 .SetMessage("Unexpected Execution Error")
                 .Build();
@@ -744,7 +744,7 @@ internal sealed class ValueCompletion
                 continue;
             }
 
-            lookupError ??= errorTrie.FindFirstError();
+            lookupError ??= errorTrie.FindFirstReportedError();
             ForwardError(lookupError, path.Append(responseName));
             if (_errorHandlingMode is ErrorHandlingMode.Propagate && selection.IsNonNull)
             {
