@@ -67,6 +67,32 @@ public sealed class MappingSyntaxCompositionTests
         Assert.Equal(message, error.Message);
     }
 
+    [Fact]
+    public void Compose_Should_ReportMappingInvalidSyntax_When_ConnectorLiteralUsesSingleQuotes()
+    {
+        // arrange
+        var schema = new SourceSchemaText("A", """
+            type Query {
+                value: String @http(
+                    route: "https://example.com"
+                    body: "$('->fusion__x()')"
+                    selection: "value"
+                )
+            }
+            """);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([schema]);
+
+        // assert
+        Assert.True(result.IsFailure);
+        var error = Assert.Single(log);
+        Assert.Equal("MAPPING_INVALID_SYNTAX", error.Code);
+        Assert.Equal(
+            "'mapping text' is not allowed in body (A, Query.value, 1:3): Unexpected character `'`.",
+            error.Message);
+    }
+
     [Theory]
     [InlineData(
         "require",
