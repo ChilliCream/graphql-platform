@@ -817,8 +817,16 @@ AddErrors_Next:
             return false;
         }
 
+        HashSet<CompactPath>? reportedTargets =
+            errorTrie is not null && additionalTargets.Length > 0 ? [path] : null;
+
         for (var i = 0; i < additionalTargets.Length; i++)
         {
+            if (reportedTargets?.Add(additionalPaths[i]) == false)
+            {
+                continue;
+            }
+
             if (!SaveSafeResult(resultData, additionalTargets, i, dataElement, errorTrie, resultSelectionSet))
             {
                 return false;
@@ -874,9 +882,18 @@ AddErrors_Next:
             return false;
         }
 
+        HashSet<CompositeResultDocument.Cursor>? reportedTargets =
+            errorTrie is not null && additionalTargets.Length > 0 ? [primary.Cursor] : null;
+
         for (var i = 0; i < additionalTargets.Length; i++)
         {
-            if (!SaveSafeResult(resultData, additionalTargets, i, dataElement, errorTrie, resultSelectionSet))
+            var target = additionalTargets[i];
+            if (reportedTargets?.Add(target.Cursor) == false)
+            {
+                continue;
+            }
+
+            if (!SaveSafeResult(resultData, target, dataElement, errorTrie, resultSelectionSet))
             {
                 return false;
             }
