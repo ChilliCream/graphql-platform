@@ -442,6 +442,11 @@ public partial class MessageBusBuilder : IMessageBusBuilder
             configure(features);
         }
 
+        if (_messagingOptions.IsAotCompatible && features.Get<NestedMessageTypeFeature>() is not null)
+        {
+            throw ThrowHelper.NestedMessageTypesRequireReflection();
+        }
+
         var middlewareFeature = new MiddlewareFeature(
             [.. _dispatchMiddlewares],
             [.. _dispatchModifiers],

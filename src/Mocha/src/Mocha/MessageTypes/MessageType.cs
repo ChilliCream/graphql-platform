@@ -192,6 +192,7 @@ public class MessageType
         IsCompleted = true;
 
         if (RuntimeType.IsAbstract
+            && context.Features.Get<NestedMessageTypeFeature>() is not null
             && !context.Services.GetRequiredService<IReadOnlyMessagingOptions>().IsAotCompatible)
         {
             RegisterNestedCases(context);
