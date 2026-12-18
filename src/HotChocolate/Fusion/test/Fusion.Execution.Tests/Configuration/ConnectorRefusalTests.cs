@@ -1,15 +1,22 @@
+#if !NITRO
 using System.Text.Json;
+#endif
 using HotChocolate.Execution;
+#if !NITRO
 using HotChocolate.Fusion.Execution;
 using HotChocolate.Fusion.Packaging;
+#endif
 using HotChocolate.Language;
 using Microsoft.Extensions.DependencyInjection;
+#if !NITRO
 using Microsoft.Extensions.Logging;
+#endif
 
 namespace HotChocolate.Fusion.Configuration;
 
 public sealed class ConnectorRefusalTests : FusionTestBase
 {
+#if !NITRO
     private const string ConnectorMessage =
         "The source schema 'catalog' uses HTTP connectors, which require Nitro Router. "
         + "This gateway cannot execute the configuration.";
@@ -164,6 +171,7 @@ public sealed class ConnectorRefusalTests : FusionTestBase
             + "which require Nitro Router. This gateway cannot execute the configuration.",
             error.Message);
     }
+#endif
 
     [Theory]
     [InlineData("id")]
@@ -218,6 +226,7 @@ public sealed class ConnectorRefusalTests : FusionTestBase
             .Services
             .BuildServiceProvider();
 
+#if !NITRO
     private sealed class ReloadLogger : ILogger<FusionRequestExecutorManager>
     {
         private readonly TaskCompletionSource<(LogLevel Level, string Text)> _message =
@@ -242,4 +251,5 @@ public sealed class ConnectorRefusalTests : FusionTestBase
             }
         }
     }
+#endif
 }

@@ -1,8 +1,6 @@
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
-#if !NITRO
 using System.Diagnostics.CodeAnalysis;
-#endif
 using System.IO.Hashing;
 using System.Text;
 using System.Text.Json;
@@ -16,14 +14,10 @@ using HotChocolate.Execution.Instrumentation;
 using HotChocolate.Execution.Pipeline;
 using HotChocolate.Features;
 using HotChocolate.Fusion.Configuration;
-#if !NITRO
 using HotChocolate.Fusion.Configuration.Parsers;
-#endif
 using HotChocolate.Fusion.Diagnostics;
 using HotChocolate.Fusion.Execution.Caching;
-#if !NITRO
 using HotChocolate.Fusion.Execution.Clients;
-#endif
 using HotChocolate.Fusion.Execution.Introspection;
 using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Fusion.Execution.Pipeline;
@@ -459,7 +453,6 @@ internal sealed class FusionRequestExecutorManager
         return interceptors;
     }
 
-#if !NITRO
     private ServiceProvider CreateSchemaServices(
         FusionConfiguration configuration,
         FusionGatewaySetup setup,
@@ -491,7 +484,6 @@ internal sealed class FusionRequestExecutorManager
 
         return schemaServices.BuildServiceProvider();
     }
-#endif
 
     private void AddCoreServices(
         JsonElement settings,
@@ -1062,7 +1054,13 @@ internal sealed class FusionRequestExecutorManager
         }
     }
 
-#if !NITRO
+#if NITRO
+    /// <summary>
+    /// Runs after a schema is completed so that a Nitro build can attach its own schema features.
+    /// </summary>
+    static partial void OnSchemaCompleted(FusionSchemaDefinition schema, JsonElement settings);
+
+#endif
     private sealed class SchemaConfigurationInterceptor(
         IServiceProvider applicationServices,
         FusionGatewaySetup setup,
@@ -1082,6 +1080,9 @@ internal sealed class FusionRequestExecutorManager
                 setup,
                 settings);
             schema.Features.Set(clientConfigurations);
+#if NITRO
+            OnSchemaCompleted(schema, settings);
+#endif
         }
 
         private SourceSchemaClientConfigurations CreateClientConfigurations(
@@ -1173,5 +1174,4 @@ internal sealed class FusionRequestExecutorManager
             return false;
         }
     }
-#endif
 }
