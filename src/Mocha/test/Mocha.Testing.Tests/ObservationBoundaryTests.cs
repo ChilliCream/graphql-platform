@@ -82,7 +82,7 @@ public sealed class ObservationBoundaryTests
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
-        await using var fixture = await MessageBusFixture.StartAsync(
+        await using var fixture = await SessionHost.StartAsync(
             b => b.AddRequestHandler<Find, Found>(_ => new Found()), ct);
         await using var session = fixture.Tracker.BeginSession();
 

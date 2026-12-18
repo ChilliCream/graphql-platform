@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using Mocha.Sagas;
 using Mocha.Transport.InMemory;
 using static Mocha.Testing.Tests.SagaTesterTests;
@@ -249,17 +250,19 @@ public sealed class SagaStepTests
     }
 
     [Fact]
-    public async Task AdvanceTime_Should_ReleaseDueOperationsInOrder_When_ClockReachesTimeout()
+    public async Task TakeDueMessages_Should_ReleaseDueOperationsInOrder_When_ClockReachesTimeout()
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
-        var clock = new SagaTestClock(DateTimeOffset.UnixEpoch);
+        var clock = new FakeTimeProvider(DateTimeOffset.UnixEpoch);
         await using var tester = SagaTester.Create(new ReminderSaga(), clock);
         await tester.ExecuteAsync(new Begin(), ct);
 
         // act
-        var early = tester.AdvanceTime(TimeSpan.FromSeconds(9));
-        var timeout = tester.AdvanceTime(TimeSpan.FromSeconds(1)).Single();
+        clock.Advance(TimeSpan.FromSeconds(9));
+        var early = tester.TakeDueMessages();
+        clock.Advance(TimeSpan.FromSeconds(1));
+        var timeout = tester.TakeDueMessages().Single();
         var expired = await tester.DeliverAsync(timeout, ct);
 
         // assert
@@ -267,22 +270,23 @@ public sealed class SagaStepTests
         Assert.IsType<SagaTimedOutEvent>(timeout.Message);
         Assert.Equal(StateNames.TimedOut, expired.StateName);
         Assert.True(expired.Removed);
-        Assert.Empty(tester.AdvanceTime(TimeSpan.Zero));
+        Assert.Empty(tester.TakeDueMessages());
     }
 
     [Fact]
-    public async Task AdvanceTime_Should_SkipCancellation_When_ReplyArrivesBeforeTimeout()
+    public async Task TakeDueMessages_Should_SkipCancellation_When_ReplyArrivesBeforeTimeout()
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
-        var clock = new SagaTestClock(DateTimeOffset.UnixEpoch);
+        var clock = new FakeTimeProvider(DateTimeOffset.UnixEpoch);
         await using var tester = SagaTester.Create(new ReminderSaga(), clock);
         await tester.ExecuteAsync(new Begin(), ct);
         var original = tester.Bus.ScheduledSends<SagaTimedOutEvent>().Single();
 
         // act
         await tester.ExecuteAsync(new Reserved(), ct);
-        var released = tester.AdvanceTime(TimeSpan.FromSeconds(10));
+        clock.Advance(TimeSpan.FromSeconds(10));
+        var released = tester.TakeDueMessages();
         var late = await tester.DeliverAsync(original.Message, new MessageInput { Kind = MessageKind.Send }, ct);
 
         // assert
@@ -293,67 +297,13 @@ public sealed class SagaStepTests
     }
 
     [Fact]
-    public async Task RunAll_Should_AwaitAssertions_When_CallbackIsAsync()
-    {
-        // arrange
-        var ct = TestContext.Current.CancellationToken;
-        var plan = SagaTester.Create(new CheckoutSaga()).Plan()
-            .On(new Checkout(17))
-            .ExpectSendMessage<Reserve>(async (_, _) =>
-            {
-                await Task.Yield();
-                throw new InvalidOperationException("assertion failed");
-            });
-
-        // act
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => plan.RunAll(ct));
-
-        // assert
-        Assert.Equal("assertion failed", error.Message);
-    }
-
-    [Fact]
-    public async Task RunAll_Should_AwaitAllCallbacksInOrder_When_AssertingOptionsAndEffects()
-    {
-        // arrange
-        var calls = new List<string>();
-        var plan = SagaTester.Create(new CheckoutSaga()).Plan()
-            .On(new Checkout(17))
-            .ExpectSendMessage<Reserve>()
-            .ExpectSendOptions(async _ =>
-            {
-                await Task.Yield();
-                calls.Add("send");
-            })
-            .On(new Reserved())
-            .ExpectPublishedMessage<Accepted>(async (_, _) =>
-            {
-                await Task.Yield();
-                calls.Add("publish");
-            })
-            .ExpectReplyMessage<Receipt>(async (_, _) =>
-            {
-                await Task.Yield();
-                calls.Add("reply");
-            });
-
-        // act
-        await plan.RunAll(TestContext.Current.CancellationToken);
-
-        // assert
-        Assert.Equal(["send", "publish", "reply"], calls);
-    }
-
-    [Fact]
     public async Task Track_Should_RecordStoreOutcomes_When_DeliveringToARealSaga()
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
-        await using var fixture = await MessageBusFixture.StartAsync(builder =>
-        {
-            builder.Services.AddInMemorySagas();
-            builder.AddSaga<SeatSaga>();
-        }, ct);
+        await using var fixture = await SessionHost.StartAsync(
+            builder => builder.AddSaga<SeatSaga>(),
+            ct);
         await using var session = fixture.Tracker.BeginSession();
 
         // act

@@ -14,9 +14,16 @@ internal static partial class ThrowHelper
     public static TimeoutException ProbeTimedOut(Type type, TimeSpan timeout, int count)
         => new($"No matching {type.Name} within {timeout:c}. Checked {count} message(s).");
 
-    public static InvalidOperationException MissingResponse(Type request, Type response)
+    public static InvalidOperationException MissingResponse(
+        Type request,
+        Type response,
+        Type? assignable)
         => new($"No response configured for {request.Name}. "
-            + $"Call Respond<{request.Name}, {response.Name}> before making the request.");
+            + $"Call Respond<{request.Name}, {response.Name}> before making the request."
+            + (assignable is null
+                ? string.Empty
+                : $" A responder for {assignable.Name} exists, "
+                    + "but responders match the exact request type."));
 
     public static InvalidOperationException MissingAcknowledgement(Type request)
         => new($"No acknowledgement configured for {request.Name}. "

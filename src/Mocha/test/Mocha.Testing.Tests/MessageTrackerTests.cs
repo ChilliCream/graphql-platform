@@ -12,7 +12,7 @@ public sealed class MessageTrackerTests
         // arrange
         var ct = TestContext.Current.CancellationToken;
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var fixture = await MessageBusFixture.StartAsync(b =>
+        await using var fixture = await SessionHost.StartAsync(b =>
         {
             b.Services.AddSingleton(gate);
             b.AddEventHandler<SlowHandler>().AddEventHandler<FastHandler>();
@@ -46,7 +46,7 @@ public sealed class MessageTrackerTests
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
-        await using var fixture = await MessageBusFixture.StartAsync(
+        await using var fixture = await SessionHost.StartAsync(
             b => b.AddResilience(p => p.On<InvalidOperationException>()
                     .Retry(1, TimeSpan.Zero, RetryBackoffType.Constant))
                 .AddConsumer<Forwarder>()
@@ -72,7 +72,9 @@ public sealed class MessageTrackerTests
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
-        await using var fixture = await MessageBusFixture.StartAsync(b => b.AddEventHandler<FastHandler>(), ct);
+        await using var fixture = await SessionHost.StartAsync(
+            b => b.AddEventHandler<FastHandler>(),
+            ct);
         await using var session = fixture.Tracker.BeginSession();
         using var stop = new CancellationTokenSource();
         var cancelled = session.WaitForConsumedAsync<Ticket>(cancellationToken: stop.Token);
@@ -97,7 +99,7 @@ public sealed class MessageTrackerTests
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
-        await using var fixture = await MessageBusFixture.StartAsync(
+        await using var fixture = await SessionHost.StartAsync(
             b => b.AddEventHandler<FastHandler>().AddEventHandler<Ticket>(async _ =>
             {
                 await Task.Yield();

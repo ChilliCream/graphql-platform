@@ -1,7 +1,7 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Mocha.Testing;
 
@@ -10,9 +10,7 @@ namespace Mocha.Testing;
 /// </summary>
 public static class TestHandlerExtensions
 {
-    /// <summary>
-    /// Observes events using a synchronous callback. Callbacks run in registration order.
-    /// </summary>
+    /// <summary>Subscribes a synchronous callback as an independent consumer.</summary>
     public static IMessageBusHostBuilder AddEventHandler<TEvent>(
         this IMessageBusHostBuilder builder,
         Action<TEvent> handler,
@@ -27,7 +25,7 @@ public static class TestHandlerExtensions
         }, name);
     }
 
-    /// <summary>Awaits each event callback in registration order.</summary>
+    /// <summary>Subscribes an asynchronous callback as an independent consumer.</summary>
     public static IMessageBusHostBuilder AddEventHandler<TEvent>(
         this IMessageBusHostBuilder builder,
         Func<TEvent, Task> handler,
@@ -38,9 +36,7 @@ public static class TestHandlerExtensions
         return builder.AddEventHandler<TEvent>((message, _) => handler(message), name);
     }
 
-    /// <summary>
-    /// Observes events using an asynchronous callback. Callbacks run in registration order.
-    /// </summary>
+    /// <summary>Subscribes an asynchronous callback as an independent consumer.</summary>
     public static IMessageBusHostBuilder AddEventHandler<TEvent>(
         this IMessageBusHostBuilder builder,
         Func<TEvent, CancellationToken, Task> handler,
@@ -50,10 +46,14 @@ public static class TestHandlerExtensions
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(handler);
 
-        builder.Services.AddSingleton(new Subscription<TEvent>(handler));
-        builder.Services.TryAddScoped<EventObserver<TEvent>>();
-        return AddPeer<TEvent, EventObserver<TEvent>>(
-            builder, ConsumerFactory.Subscribe<EventObserver<TEvent>, TEvent>, name);
+        var registry = GetRegistry(builder);
+        var identity = registry.NextIdentity();
+        var unnamed = name is null ? registry.NextUnnamed(typeof(TEvent)) : 0;
+        return AddPeer<TEvent, EventPeer<TEvent>>(
+            builder,
+            () => new EventPeer<TEvent>(identity, handler),
+            name,
+            unnamed == 0 ? string.Empty : (unnamed + 1).ToString(CultureInfo.InvariantCulture));
     }
 
     /// <summary>
@@ -84,7 +84,10 @@ public static class TestHandlerExtensions
 
         builder.Services.AddSingleton(new Responder<TRequest, TResponse>(handler));
         return AddPeer<TRequest, Responder<TRequest, TResponse>>(
-            builder, ConsumerFactory.Request<Responder<TRequest, TResponse>, TRequest, TResponse>, name);
+            builder,
+            ConsumerFactory.Request<Responder<TRequest, TResponse>, TRequest, TResponse>,
+            name,
+            string.Empty);
     }
 
     /// <summary>
@@ -101,32 +104,89 @@ public static class TestHandlerExtensions
 
         builder.Services.AddSingleton(new Responder<TRequest>(handler));
         return AddPeer<TRequest, Responder<TRequest>>(
-            builder, ConsumerFactory.Send<Responder<TRequest>, TRequest>, name);
+            builder,
+            ConsumerFactory.Send<Responder<TRequest>, TRequest>,
+            name,
+            string.Empty);
     }
 
     private static IMessageBusHostBuilder AddPeer<TMessage, THandler>(
         IMessageBusHostBuilder builder,
         Func<Consumer> factory,
-        string? name)
+        string? name,
+        string suffix)
     {
-        if (!builder.Services.Any(s => s.ServiceType == typeof(PeerConvention)))
-        {
-            var convention = new PeerConvention();
-            builder.Services.AddSingleton(convention);
-            builder.AddConvention(convention);
-        }
-
+        GetRegistry(builder);
         return builder.AddConsumer(factory, descriptor =>
         {
             var context = descriptor.Extend().Context;
             var identity = context.Naming.GetMessageIdentity(typeof(TMessage));
             var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)), 0, 6);
             var role = typeof(THandler).Name.Split('`')[0];
-            descriptor.Name(name ?? $"Test{typeof(TMessage).Name.Split('`')[0]}{role}{key}");
+            descriptor.Name(
+                name ?? $"Test{typeof(TMessage).Name.Split('`')[0]}{role}{key}{suffix}");
         });
     }
 
+    private static PeerRegistry GetRegistry(IMessageBusHostBuilder builder)
+    {
+        if (builder.Services.FirstOrDefault(s => s.ServiceType == typeof(PeerRegistry))
+            ?.ImplementationInstance is PeerRegistry existing)
+        {
+            return existing;
+        }
+
+        var registry = new PeerRegistry();
+        builder.Services.AddSingleton(registry);
+        builder.AddConvention(registry.Convention);
+        return registry;
+    }
+
     private interface ITestPeer;
+
+    private sealed class PeerRegistry
+    {
+        private readonly Dictionary<Type, int> _unnamed = [];
+        private Type _last = typeof(FirstPeer);
+        private int _count;
+
+        public PeerConvention Convention { get; } = new();
+
+        public Type NextIdentity()
+        {
+            if (_count++ > 0)
+            {
+                _last = typeof(NextPeer<>).MakeGenericType(_last);
+            }
+
+            return _last;
+        }
+
+        public int NextUnnamed(Type message)
+        {
+            _unnamed.TryGetValue(message, out var count);
+            _unnamed[message] = count + 1;
+            return count;
+        }
+    }
+
+    private sealed class FirstPeer : ITestPeer;
+
+    private sealed class NextPeer<TPrevious> : ITestPeer;
+
+    private sealed class EventPeer<TEvent>(
+        Type identity,
+        Func<TEvent, CancellationToken, Task> handler)
+        : Consumer(identity)
+    {
+        protected override void Configure(IConsumerDescriptor descriptor)
+            => descriptor.AddRoute(
+                r => r.MessageType(typeof(TEvent)).Kind(InboundRouteKind.Subscribe));
+
+        protected override async ValueTask ConsumeAsync(IConsumeContext context)
+            => await handler(context.GetMessage<TEvent>()!, context.CancellationToken)
+                .ConfigureAwait(false);
+    }
 
     private sealed class PeerConvention : IConfigurationConvention<InboundRouteConfiguration>
     {
@@ -158,20 +218,6 @@ public static class TestHandlerExtensions
                 {
                     throw ThrowHelper.AmbiguousResponder(message);
                 }
-            }
-        }
-    }
-
-    private sealed record Subscription<TEvent>(Func<TEvent, CancellationToken, Task> Handler);
-
-    private sealed class EventObserver<TEvent>(IEnumerable<Subscription<TEvent>> subscriptions)
-        : IEventHandler<TEvent>, ITestPeer
-    {
-        public async ValueTask HandleAsync(TEvent message, CancellationToken cancellationToken)
-        {
-            foreach (var subscription in subscriptions)
-            {
-                await subscription.Handler(message, cancellationToken).ConfigureAwait(false);
             }
         }
     }

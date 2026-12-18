@@ -2,14 +2,14 @@ namespace Mocha.Testing;
 
 internal static partial class ThrowHelper
 {
-    public static InvalidOperationException SagaClockRequired()
-        => new("Create the tester with a SagaTestClock or advance your clock and call TakeDueMessages.");
+    public static InvalidOperationException SagaStepFaulted(string? state)
+        => new($"The saga step faulted without an exception in state '{state ?? "<none>"}'.");
 
     public static InvalidOperationException InvalidSagaSend()
         => new("ReplyToAsync requires a send recorded by this saga with a reply or fault endpoint.");
 
     public static InvalidOperationException InvalidSagaSchedule()
-        => new("Deliver a scheduled message returned by AdvanceTime or TakeDueMessages.");
+        => new("Deliver a scheduled message returned by TakeDueMessages.");
 
     public static InvalidOperationException ConcurrentSagaStep()
         => new("Await the previous delivery before starting another saga step.");

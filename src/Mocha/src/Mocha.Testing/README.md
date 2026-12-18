@@ -20,8 +20,8 @@ using Mocha.Transport.InMemory;
 | What calls did my service make? | `TestMessageBus` |
 | How does a scoped `IConsumer<T>` use its context? | `ConsumerTester.ExecuteAsync` |
 | What changed during one saga step? | `SagaTester.Create` |
-| Did a specific application consumer finish? | `MessageTracker` on a real bus |
-| What did an independent subscriber receive? | `SubscribeProbe<T>` |
+| What did a message cause, once everything has been handled? | `InMemoryTestHost.RunAsync` |
+| Did a specific observation happen on a broker? | `MessageTracker.RunAsync` with `Until`, or a session |
 | Did a database write commit or a worker forward an envelope? | Provider delivery events and a fresh database context |
 
 ## Record the calls a service makes
@@ -39,22 +39,21 @@ Assert.Null(request.Options.ScheduledTime);
 ```
 
 `RespondAsync<TRequest, TResponse>` takes a callback returning `ValueTask<TResponse>`.
-Unconfigured requests, missing acknowledgements and null responses fail. The last response
-registered for the exact request and response types wins. A callback can throw, fault its
-task or observe cancellation.
+Unconfigured requests, missing acknowledgements and null responses fail. A responder matches
+the exact request type. The last response registered for a request and response type wins.
 
 `Messages` returns operations in call order. `Publications<T>()`, `Sends<T>()`, `Requests<T>()`,
 `Replies<T>()`, `ScheduledSends<T>()` and `ScheduledPublications<T>()` pair a typed payload
-with its options and original `Record`. `Published`, `Sent`, `Requested` and `Replied` return payloads.
-Each snapshot holds payloads by reference and a shallow copy of the original header dictionary.
+with its options and original `Record`. Each record holds the payload by reference and a
+shallow copy of the header dictionary.
 
 Explicit schedules have a token. A successful cancellation marks `IsCancelled` in subsequent
-snapshots. `ScheduledTime` also reads delays on regular publishes and sends. The recorder
-never delivers schedules automatically. `Clear()` preserves response configuration.
+records. `ScheduledTime` also reads delays on regular publishes and sends. The recorder never
+delivers schedules. `Clear()` preserves response configuration.
 
 Use `services.AddTestMessageBus()` after any application registrations in a fresh service
-collection. This replaces the unkeyed `IMessageBus`. Existing workers stay registered.
-For a real EF outbox test keep the actual bus registered.
+collection. This replaces the unkeyed `IMessageBus`. For a real EF outbox test keep the actual
+bus registered.
 
 ## Deliver to a scoped consumer
 
@@ -68,14 +67,28 @@ var calls = await ConsumerTester.ExecuteAsync<ShippingHandler, ShipOrder>(
 calls.ShouldHavePublished<OrderShipped>();
 ```
 
-The fixture runs the actual consumer pipeline on an already parsed message without transport
-workers. A real host is required to exercise broker routing and wire serialization.
+The tester runs the consumer pipeline on an already parsed message without transport workers.
 
 ## Drive a saga one message at a time
 
 ```csharp
-var clock = new SagaTestClock(DateTimeOffset.UnixEpoch);
-await using var saga = SagaTester.Create(new CheckoutSaga(), clock);
+await using var saga = SagaTester.Create(new CheckoutSaga());
+
+await saga.ExecuteAsync(new Checkout(11), ct);
+saga.ExpectState("Pending");
+var reserve = saga.ExpectSentMessage<Reserve>();
+
+await saga.ExecuteAsync(new Reserved(), ct);
+saga.ExpectCompleted();
+saga.ExpectPublishedMessage<Accepted>();
+```
+
+`ExecuteAsync` infers the message kind, correlates follow-ups to the active instance and throws
+when the step fails. `ExpectState`, `ExpectSentMessage<T>`, `ExpectPublishedMessage<T>`,
+`ExpectReplyMessage<T>` and `ExpectSendOptions` check the most recent step. `SetState` seeds
+an existing instance.
+
+```csharp
 var input = new MessageInput
 {
     Kind = MessageKind.Request,
@@ -83,147 +96,144 @@ var input = new MessageInput
     ResponseAddress = new Uri("queue://test/replies")
 };
 
-var started = await saga.DeliverAsync(new Checkout(11), input, ct);
-var reserve = Assert.Single(started.Sends<Reserve>());
-var finished = await saga.ReplyToAsync(reserve, new Reserved(), ct);
+await using var checkout = SagaTester.Create(new CheckoutSaga());
+var started = await checkout.DeliverAsync(new Checkout(11), input, ct);
+var send = Assert.Single(started.Sends<Reserve>());
+var faulted = await checkout.FaultAsync(send, new InvalidOperationException("out of stock"), ct);
 
-Assert.Equal("Pending", started.State?.State);
-Assert.True(finished.Removed);
-finished.ShouldHavePublished<Accepted>();
-finished.ShouldHaveReplied<Receipt>(r => r.Succeeded);
+Assert.Equal("Failed", faulted.RequireSuccess().StateName);
 ```
 
 `DeliverAsync` evaluates the route with the supplied message kind, headers and optional
-destination. It supplies no implicit saga identifier. `ReplyToAsync` takes the recorded send,
-including its reply or fault address and saga headers. The runner handles a single saga
-instance. For competing instances and concurrent delivery use a configured bus and store.
+destination and supplies no implicit saga identifier. It reports failures on the returned step.
+`ReplyToAsync` delivers a reply to a recorded send with its saga headers and reply address.
+`FaultAsync` delivers a negative acknowledgement for a recorded send. `RequireSuccess()`
+throws the error of a failed step.
 
-Each step exposes detached `PreviousState` and `State` snapshots, `Outcome`, `Error` and
-the calls from that step. A saved or removed state describes the saga store transaction.
-Subsequent dispatch or an outer EF transaction can still fail. Inspect `History` for earlier
-steps and `Bus.Messages` for all operations. Supply dependencies with `configureServices`.
+Each step exposes detached `PreviousState` and `State` snapshots, `Outcome`, `Error` and the
+calls from that step. Inspect `History` for earlier steps and `Bus.Messages` for all operations.
+Supply dependencies with `configureServices`. The tester handles a single saga instance. For
+competing instances and concurrent delivery use a configured bus and store.
 
-`AdvanceTime` releases due operations in schedule order. Pass a returned operation to
-`DeliverAsync` to deliver it to this saga. Cancelled operations stay excluded. When using
-an external `TimeProvider`, advance it directly and call `TakeDueMessages()`. The built-in
-`SagaTestClock` controls UTC scheduling time. System timers and external clocks run independently.
+To test a timeout, pass a `TimeProvider` such as `FakeTimeProvider` to `SagaTester.Create`.
+Advance it and call `TakeDueMessages()` to receive due operations in schedule order. Pass each
+one to `DeliverAsync`. Cancelled operations are excluded.
 
-For transition tests, `ExecuteAsync` and `Plan().On(...)` infer the kind and correlate follow-ups
-to the active instance. They throw on failure. `SetState` or `WithState` seeds an existing instance.
-
-```csharp
-await SagaTester.Create(new CheckoutSaga())
-    .Plan()
-    .On(new Checkout(11))
-    .ExpectState("Pending")
-    .ExpectSendMessage<Reserve>((s, m) => Assert.Equal(s.OrderId, m.OrderId))
-    .On(new Reserved())
-    .ExpectPublishedMessage<Accepted>()
-    .ExpectCompletion()
-    .RunAll(ct);
-```
-
-## Observe an actual bus
+## Run a message flow
 
 ```csharp
-await using var fixture = await MessageBusFixture.StartAsync(
-    b => b.AddEventHandler<FulfillmentHandler>(), ct);
-
-var result = await fixture.Tracker.TrackAsync(
-    () => fixture.Bus.PublishAsync(new OrderPlaced(42), ct),
-    session => session.WaitForConsumedAsync<OrderPlaced, FulfillmentHandler>(
-        o => o.OrderId == 42, cancellationToken: ct),
+await using var host = await InMemoryTestHost.StartAsync(
+    b => b.AddEventHandler<FulfillmentHandler>(),
     ct);
 
-result.ShouldHavePublished<OrderPlaced>();
-result.ShouldHaveConsumed<OrderPlaced, FulfillmentHandler>();
-result.ShouldHaveNoFailures();
+var run = await host.RunAsync(bus => bus.PublishAsync(new OrderPlaced(42), ct), ct);
+
+run.ShouldHaveConsumed<OrderPlaced, FulfillmentHandler>();
+run.ShouldHaveNoFailures();
 ```
 
-The fixture owns one in-memory provider, scope and worker lifecycle. Tracking adds no routes
-and keeps the application clock unchanged. For an existing test host register
-`builder.AddMessageTracking("orders")` before building it and resolve `MessageTracker` from DI.
+`InMemoryTestHost` owns one in-memory provider with message tracking and in-memory saga
+storage. `RunAsync` runs the action in a new service scope and returns when every message
+it caused has been handled. A run completes when no message it caused is in a dispatch,
+queued, being received, in a consumer, staged in an open outbox transaction or committed but
+not yet relayed. A message scheduled for a later time does not keep the run open and is
+listed in `run.Scheduled`.
 
-For two services sharing a broker, register the same tracker on both host builders.
-Start the receiving service before publishing. Open the session before triggering the action,
-including HTTP requests and background jobs.
+- The first failure ends the run with a `MessageTrackingException` that names the consumer,
+  the error and the timeline. `AllowFailures` lets the run continue through retries and
+  returns the failures in `run.Failed`.
+- A run fails after 30 seconds with a description of the work still in flight. Set `Timeout`
+  to change the deadline. The deadline is disabled while a debugger is attached.
+- `run.Timeline` holds the events of the run in order. `Dispatched`, `Consumed`, `Failed`,
+  `Scheduled` and `Unrouted` group them. `Unrouted` lists messages that reached no queue.
+- `ContinueAsync` runs another action in the same run, for example advancing a
+  `FakeTimeProvider` registered as the bus `TimeProvider`, and waits for the released messages.
+- Disposing the host throws when a message was dispatched outside of a run.
+
+### Isolation
+
+Each host has its own provider, transport and tracker. Runs on one host are isolated by
+causality: a run contains the messages its action dispatched and everything they caused, and
+nothing else. A failure in a concurrent run, or a message dispatched by a task that outlives
+the action, is not part of the run.
+
+A run follows messages through the execution context of its action. For an HTTP request to a
+`TestServer`, set `PreserveExecutionContext`. Otherwise select the root messages with
+`TestRunOptions.Include`.
+
+### Other transports
+
+`MessageTracker.RunAsync` runs an action on any bus registered with `AddMessageTracking`.
+Only the in-memory transport reports when a message is queued and acknowledged, so a run that
+sends over another transport needs `TestRunOptions.Until`.
 
 ```csharp
 var tracker = new MessageTracker();
 orders.AddMessageTracking(tracker, "orders");
 shipping.AddMessageTracking(tracker, "shipping");
 
-// After starting both hosts
-await using var run = tracker.BeginSession(timeout: TimeSpan.FromSeconds(15));
-await client.PostAsJsonAsync("/orders", order, ct);
-await run.WaitForConsumedAsync<ShipOrder, ShippingHandler>(
-    m => m.OrderId == order.Id, host: "shipping", cancellationToken: ct);
-var sent = Assert.Single(run.Snapshot().Sent<ShipOrder>());
-var trace = run.Snapshot().ForConversation(sent.ConversationId!);
+var run = await tracker.RunAsync(
+    () => bus.PublishAsync(new OrderPlaced(42), ct),
+    new TestRunOptions { Until = r => r.Consumed.Any(m => m.Host == "shipping") },
+    ct);
 ```
 
-A session includes events after its starting position. Concurrent waits and checkpoints are
-independent. Use a unique business key, `BeginSession(filter: ...)` or a conversation ID to
-separate simultaneous tests sharing a provider. `CreateCheckpoint()` and `Since(checkpoint)`
-support repeated snapshots of the same interval. The default tracker retains 8,192 events.
-Reading past retained history fails explicitly. Configure `capacity` for larger scenarios.
+## Wait for a single observation
+
+```csharp
+await using var session = tracker.BeginSession(timeout: TimeSpan.FromSeconds(15));
+await client.PostAsJsonAsync("/orders", order, ct);
+await session.WaitForConsumedAsync<ShipOrder, ShippingHandler>(
+    m => m.OrderId == order.Id, host: "shipping", cancellationToken: ct);
+var trace = session.Snapshot().ForConversation(conversationId);
+```
+
+A session includes events after its starting position. Use a unique business key,
+`BeginSession(filter: ...)` or a conversation ID to separate simultaneous tests sharing a
+provider. The default tracker retains 8,192 events. Reading past retained history fails.
+Configure `capacity` for larger scenarios.
 
 - `WaitForHandledAsync<T, TConsumer>` observes the terminal handler returning.
-- `WaitForConsumedAsync<T, TConsumer>` waits for a successful closed consumer pipeline that
-  invoked the handler. `WaitForConsumeAsync<T, TConsumer>` also returns failed or skipped attempts.
+- `WaitForConsumedAsync<T, TConsumer>` waits for a successful consumer pipeline and fails when
+  the consumer gives up on the message. `WaitForConsumeAsync<T, TConsumer>` also returns failed
+  or skipped attempts.
 - `WaitForFailedAsync<T>` and `Failed<T>()` include failures followed by successful retries.
-  `ShouldHaveNoFailures()` rejects recovered failures too. Inspect the immediate and delayed
-  retry counts, `AttemptId`, `BatchId`, `Saga` and `Error` for precise assertions.
-- `WaitForCountAsync` waits for a minimum count matching a timeline predicate. A snapshot
-  assertion checks only events already observed. `AssertNoneAsync` also observes a time window.
+- `WaitForCountAsync` waits for a minimum count. `AssertNoneAsync` observes a time window.
   `WaitForInactivityAsync` checks a quiet interval. A slow broker can still deliver later.
-- Waits use a ten-second default monotonic deadline. A timeout or failed assertion includes
-  recent observations with consumer names and exception types. Inspect `ToDiagnosticString()`
-  for the full timeline. Payloads and header values are omitted from the formatted diagnostics.
+- `TrackAsync` runs an action and a condition within one deadline.
 
 ## Substitute an external peer
 
 ```csharp
-var services = new ServiceCollection();
 var builder = services.AddMessageBus().AddInMemory()
-    .AddRequestHandler<FindStock, Stock>(q => new Stock(q.ProductId, Available: true));
+    .AddRequestHandler<FindStock, Stock>(q => new Stock(q.ProductId, Available: true))
+    .AddEventHandler<OrderPlaced>(o => placed.Add(o.OrderId));
 var subscriber = builder.SubscribeProbe<OrderPlaced>();
-
-await using var provider = services.BuildServiceProvider(validateScopes: true);
-await using var running = await provider.StartMessageBusAsync(ct);
-await using var scope = provider.CreateAsyncScope();
-var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
-var stock = await bus.RequestAsync(new FindStock(42), ct);
-await bus.PublishAsync(new OrderPlaced(42), ct);
-var placed = await subscriber.WaitAsync(o => o.OrderId == 42, cancellationToken: ct);
 ```
 
-Delegate request handlers use the normal command, reply and fault paths. Register a single
-responder for a request contract on an isolated test bus. Event callbacks run sequentially
-in registration order and asynchronous callbacks are awaited. Supply `name` to override
-the generated consumer name. `SubscribeProbe<T>` (also available as `Observe<T>`) adds a real
-subscriber. Each wait independently searches the full history, including prior deliveries.
+Delegate request handlers use the normal command, reply and fault paths. Each
+`AddEventHandler` call registers an independent subscriber, so a failure in one does not affect
+the others. Supply `name` to set the consumer name. `SubscribeProbe<T>` adds a subscriber that
+records each message. Each `WaitAsync` searches the full history, including prior deliveries.
 
 ## Verify durable effects
 
 `StartMessageBusAsync(ct)` starts all registered messaging services in order. Its handle stops
-them in reverse order. A running application host already owns this lifecycle. For a stopped
-outbox test use `StartMessageBusAsync(MessagingWorkers.Runtime, ct)` on a fresh provider.
-Use `MessageEnvelopeReader.Parse` and `runtime.DeserializeMessage(envelope)` to decode stored
-bytes using the configured serializer and message identity or a registered enclosed type.
+them in reverse order. For a stopped outbox test use
+`StartMessageBusAsync(MessagingWorkers.Runtime, ct)` on a fresh provider. Use
+`MessageEnvelopeReader.Parse` and `runtime.DeserializeMessage(envelope)` to decode stored bytes.
 
-`WaitForPublishedAsync<T>` proves logical dispatch. Check `WaitForDeliveryAsync` for provider
-events such as `OutboxStaged`, `OutboxCommitted`, `OutboxRolledBack`, `Scheduled`,
-`ScheduleReleased`, `TransportSent` or `InboxDuplicate`. Match the message or transaction IDs.
-An outbox commit requires a provider that observes the transaction. Verify the business row
-and committed outbox record from a second context. A successful transport send only means the
-transport returned successfully. Await the receiving handler separately. On PostgreSQL,
+`Staged<T>()` and `RolledBack<T>()` list outbox messages by outcome, including a rollback to a
+savepoint. `Published<T>()` and `Sent<T>()` exclude rolled back and uncommitted outbox messages
+and scheduled messages, which `Scheduled<T>()` lists. Check `WaitForDeliveryAsync` for provider events such as
+`OutboxCommitted`, `ScheduleReleased`, `TransportSent` or `InboxDuplicate`. On PostgreSQL,
 RabbitMQ and Azure Service Bus, `Acknowledged` or `Released` records a successful transport
 settlement call. A skipped or failed settlement has its own event.
 
 ## Optional snapshots
 
 Install `CookieCrumble.Mocha` and the CookieCrumble adapter for your test framework.
-Use `saga.History.MatchInlineSnapshot(...)` or `run.Snapshot().MatchMarkdownSnapshot()`.
+Use `saga.History.MatchInlineSnapshot(...)`, `run.MatchMarkdownSnapshot()` or
+`session.Snapshot().MatchMarkdownSnapshot()`.
 Snapshots normalize message IDs and omit payloads, headers and timing. Snapshot a timeline
 only when its observed ordering is relevant.

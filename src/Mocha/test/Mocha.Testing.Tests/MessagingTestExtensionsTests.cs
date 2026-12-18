@@ -34,32 +34,22 @@ public sealed class MessagingTestExtensionsTests
     }
 
     [Fact]
-    public async Task AddEventHandler_Should_ObserveOncePerRegistration_When_MultipleDelegates()
+    public async Task AddEventHandler_Should_RegisterIndependentConsumers_When_MultipleDelegates()
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
-        var received = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var events = new List<int>();
-        await using var provider = new ServiceCollection()
-            .AddMessageBus()
-            .AddInMemory()
-            .AddEventHandler<Changed>(e => events.Add(e.Id))
-            .AddEventHandler<Changed>((e, _) =>
-            {
-                events.Add(e.Id + 1);
-                received.SetResult();
-                return Task.CompletedTask;
-            })
-            .Services.BuildServiceProvider(validateScopes: true);
-        await using var running = await provider.StartMessageBusAsync(ct);
-        await using var scope = provider.CreateAsyncScope();
+        var events = new System.Collections.Concurrent.ConcurrentBag<int>();
+        await using var host = await InMemoryTestHost.StartAsync(
+            b => b.AddEventHandler<Changed>(e => events.Add(e.Id))
+                .AddEventHandler<Changed>(e => events.Add(e.Id + 1)),
+            ct);
 
         // act
-        await scope.ServiceProvider.GetRequiredService<IMessageBus>().PublishAsync(new Changed(4), ct);
-        await received.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+        var run = await host.RunAsync(bus => bus.PublishAsync(new Changed(4), ct), ct);
 
         // assert
-        Assert.Equal([4, 5], events);
+        Assert.Equal([4, 5], events.Order());
+        Assert.Equal(2, run.Consumed<Changed>().Select(m => m.ConsumerName).Distinct().Count());
     }
 
     [Fact]

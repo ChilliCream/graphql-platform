@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 using Mocha.Features;
+using Mocha.Testing;
 using Mocha.Middlewares;
 using Mocha.Transport.InMemory.Tests.Helpers;
 
@@ -9,6 +10,8 @@ namespace Mocha.Transport.InMemory.Tests.Behaviors;
 public sealed class RetryTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
+
+    private static readonly TestRunOptions s_allowFailures = new() { AllowFailures = true };
 
     [Fact]
     public async Task Retry_Should_RetryHandler_When_HandlerThrowsTransientException()
@@ -105,10 +108,13 @@ public sealed class RetryTests
     public async Task Retry_Should_NotRetry_When_TransportPolicyDeadLetters()
     {
         // arrange
+        var ct = TestContext.Current.CancellationToken;
         var counter = new RetryInvocationCounter();
+        var tracker = new MessageTracker();
         await using var provider = await new ServiceCollection()
             .AddSingleton(counter)
             .AddMessageBus()
+            .AddMessageTracking(tracker)
             .AddResilience(p =>
             {
                 p.On<Exception>()
@@ -122,11 +128,14 @@ public sealed class RetryTests
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
         // act
-        await bus.PublishAsync(new OrderCreated { OrderId = "ORD-TRANSPORT-DL" }, CancellationToken.None);
+        var run = await tracker.RunAsync(
+            () => bus.PublishAsync(new OrderCreated { OrderId = "ORD-TRANSPORT-DL" }, ct),
+            s_allowFailures,
+            ct);
 
         // assert - the transport policy replaces the bus retry: only 1 invocation
-        await Task.Delay(500, TestContext.Current.CancellationToken);
         Assert.Equal(1, counter.Count);
+        Assert.Single(run.Failed);
     }
 
     [Fact]
@@ -157,10 +166,13 @@ public sealed class RetryTests
     public async Task Retry_Should_SkipRetry_When_ExceptionIsIgnored()
     {
         // arrange
+        var ct = TestContext.Current.CancellationToken;
         var counter = new RetryInvocationCounter();
+        var tracker = new MessageTracker();
         await using var provider = await new ServiceCollection()
             .AddSingleton(counter)
             .AddMessageBus()
+            .AddMessageTracking(tracker)
             .AddResilience(p =>
             {
                 p.On<Exception>()
@@ -175,24 +187,30 @@ public sealed class RetryTests
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
         // act
-        await bus.PublishAsync(new OrderCreated { OrderId = "ORD-IGNORED" }, CancellationToken.None);
+        var run = await tracker.RunAsync(
+            () => bus.PublishAsync(new OrderCreated { OrderId = "ORD-IGNORED" }, ct),
+            s_allowFailures,
+            ct);
 
         // assert - only 1 invocation, exception propagates without retry
-        await Task.Delay(500, TestContext.Current.CancellationToken);
         Assert.Equal(1, counter.Count);
+        Assert.Single(run.Failed);
     }
 
     [Fact]
     public async Task Retry_Should_SkipRetry_When_PredicateMatchesIgnoredException()
     {
         // arrange
+        var ct = TestContext.Current.CancellationToken;
         var matchingCounter = new RetryInvocationCounter();
+        var tracker = new MessageTracker();
         var nonMatchingCounter = new RetryInvocationCounter();
 
         // Test 1: matching predicate (ParamName == "test") - should NOT retry
         await using var matchingProvider = await new ServiceCollection()
             .AddSingleton(matchingCounter)
             .AddMessageBus()
+            .AddMessageTracking(tracker)
             .AddResilience(p =>
             {
                 p.On<Exception>()
@@ -206,11 +224,14 @@ public sealed class RetryTests
         using var matchingScope = matchingProvider.CreateScope();
         var matchingBus = matchingScope.ServiceProvider.GetRequiredService<IMessageBus>();
 
-        await matchingBus.PublishAsync(new OrderCreated { OrderId = "ORD-MATCH" }, CancellationToken.None);
+        var run = await tracker.RunAsync(
+            () => matchingBus.PublishAsync(new OrderCreated { OrderId = "ORD-MATCH" }, ct),
+            s_allowFailures,
+            ct);
 
         // assert - matching predicate: no retry, only 1 invocation
-        await Task.Delay(500, TestContext.Current.CancellationToken);
         Assert.Equal(1, matchingCounter.Count);
+        Assert.Single(run.Failed);
 
         // Test 2: non-matching predicate (ParamName == "other") - SHOULD retry
         await using var nonMatchingProvider = await new ServiceCollection()
@@ -310,10 +331,13 @@ public sealed class RetryTests
     public async Task Retry_Should_RespectInheritance_When_BaseExceptionIgnored()
     {
         // arrange - ignore ArgumentException, handler throws ArgumentNullException (subclass)
+        var ct = TestContext.Current.CancellationToken;
         var counter = new RetryInvocationCounter();
+        var tracker = new MessageTracker();
         await using var provider = await new ServiceCollection()
             .AddSingleton(counter)
             .AddMessageBus()
+            .AddMessageTracking(tracker)
             .AddResilience(p =>
             {
                 p.On<Exception>()
@@ -328,11 +352,14 @@ public sealed class RetryTests
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
         // act
-        await bus.PublishAsync(new OrderCreated { OrderId = "ORD-INHERIT" }, CancellationToken.None);
+        var run = await tracker.RunAsync(
+            () => bus.PublishAsync(new OrderCreated { OrderId = "ORD-INHERIT" }, ct),
+            s_allowFailures,
+            ct);
 
         // assert - ArgumentNullException is a subclass of ArgumentException, so it's ignored: only 1 invocation
-        await Task.Delay(500, TestContext.Current.CancellationToken);
         Assert.Equal(1, counter.Count);
+        Assert.Single(run.Failed);
     }
 
     [Fact]

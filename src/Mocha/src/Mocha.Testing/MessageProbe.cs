@@ -113,10 +113,6 @@ public sealed class MessageProbe<T> where T : notnull
 /// <summary>Registers message probes on a configured bus.</summary>
 public static class MessageProbeExtensions
 {
-    /// <summary>Subscribes a new probe to deliveries of <typeparamref name="T"/>.</summary>
-    public static MessageProbe<T> Observe<T>(this IMessageBusHostBuilder builder) where T : notnull
-        => builder.SubscribeProbe<T>();
-
     /// <summary>Adds a real event subscriber that records its own deliveries.</summary>
     public static MessageProbe<T> SubscribeProbe<T>(this IMessageBusHostBuilder builder) where T : notnull
     {

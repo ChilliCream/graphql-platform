@@ -84,9 +84,6 @@ public sealed class SagaTester<TState> : IAsyncDisposable where TState : SagaSta
 
     private IReadOnlyList<RecordedMessage> LastMessages => _history.LastOrDefault()?.Messages ?? [];
 
-    /// <summary>Creates a sequence of messages and expectations that owns this tester.</summary>
-    public SagaTestPlan<TState> Plan() => new(this);
-
     /// <summary>Seeds the active saga instance before processing the first message.</summary>
     public void SetState(TState state)
     {
@@ -99,20 +96,6 @@ public sealed class SagaTester<TState> : IAsyncDisposable where TState : SagaSta
         _ = _services.GetRequiredService<IMessagingRuntime>();
         _state = _saga.CopyState(state);
         _storage.Save(_saga.Name, state.Id, _state);
-    }
-
-    internal void SetMetadata(Uri replyAddress, string correlationId)
-    {
-        if (IsCompleted)
-        {
-            throw ThrowHelper.SagaCompleted();
-        }
-
-        var state = State ?? throw ThrowHelper.NoState();
-        state.Metadata.Set(SagaHeaders.ReplyAddress, replyAddress.ToString());
-        state.Metadata.Set(SagaHeaders.CorrelationId, correlationId);
-        _storage.Save(_saga.Name, state.Id, state);
-        _state = state;
     }
 
     /// <summary>
@@ -154,17 +137,12 @@ public sealed class SagaTester<TState> : IAsyncDisposable where TState : SagaSta
                 : new Dictionary<string, object?> { [SagaHeaders.SagaId] = _state.Id.ToString("D") }
         };
         var result = await DeliverAsync(message, input, cancellationToken).ConfigureAwait(false);
-        if (result.Error is { } error)
-        {
-            ExceptionDispatchInfo.Throw(error);
-        }
-
         if (result.Outcome == SagaOutcome.NotMatched)
         {
             throw ThrowHelper.NoSagaRoute(_saga.Name, message.GetType());
         }
 
-        return result;
+        return result.RequireSuccess();
     }
 
     /// <summary>
@@ -237,18 +215,25 @@ public sealed class SagaTester<TState> : IAsyncDisposable where TState : SagaSta
         }, cancellationToken);
     }
 
-    /// <summary>
-    /// Advances the supplied SagaTestClock and drains due operations without invoking consumers.
-    /// </summary>
-    public IReadOnlyList<RecordedMessage> AdvanceTime(TimeSpan elapsed)
-    {
-        if (_clock is not SagaTestClock clock)
-        {
-            throw ThrowHelper.SagaClockRequired();
-        }
+    public Task<SagaStepResult<TState>> FaultAsync<T>(
+        RecordedMessage<T, SendOptions> sent,
+        Exception exception,
+        CancellationToken cancellationToken = default)
+        => FaultAsync(sent.Record, exception, cancellationToken);
 
-        clock.Advance(elapsed);
-        return TakeDueMessages();
+    public Task<SagaStepResult<TState>> FaultAsync(
+        RecordedMessage sent,
+        Exception exception,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(sent);
+        ArgumentNullException.ThrowIfNull(exception);
+        var fault = new NotAcknowledgedEvent(
+            sent.CorrelationId,
+            sent.MessageId,
+            exception.GetType().Name,
+            exception.Message);
+        return ReplyToAsync(sent, fault, cancellationToken);
     }
 
     /// <summary>Returns newly due operations in time order, breaking ties by recording order.</summary>
@@ -349,7 +334,7 @@ public sealed class SagaTester<TState> : IAsyncDisposable where TState : SagaSta
         {
             await _saga.Consumer.ProcessAsync(context).ConfigureAwait(false);
         }
-        catch (Exception error) when (!context.CancellationToken.IsCancellationRequested)
+        catch (Exception error)
         {
             failure = error;
         }
@@ -364,19 +349,28 @@ public sealed class SagaTester<TState> : IAsyncDisposable where TState : SagaSta
             IsCompleted = outcome == SagaOutcome.Removed;
         }
 
-        return new SagaStepResult<TState>(
+        var step = new SagaStepResult<TState>(
             result?.SagaId,
             outcome,
             previous,
             current ?? (previous is null ? null : _saga.CopyState(previous)),
             Array.AsReadOnly(Bus.Messages.Skip(start).ToArray()),
             failure);
+        if (failure is OperationCanceledException
+            && context.CancellationToken.IsCancellationRequested)
+        {
+            _history.Add(step);
+            ExceptionDispatchInfo.Throw(failure);
+        }
+
+        return step;
     }
 
     /// <summary>Checks the state name and returns the observed state.</summary>
     public TState ExpectState(string expected)
     {
         ArgumentNullException.ThrowIfNull(expected);
+        _history.LastOrDefault()?.RequireSuccess();
         return State is { } state && state.State == expected
             ? state
             : throw ThrowHelper.WrongState(expected, State?.State);

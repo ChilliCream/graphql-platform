@@ -50,8 +50,12 @@ public sealed class InMemoryQueue : TopologyResource<InMemoryQueueConfiguration>
     public ValueTask SendAsync(MessageEnvelope envelope, CancellationToken cancellationToken)
     {
         var item = InMemoryQueueItem.Create(envelope);
+        Observers?.Report(
+            new(MessageDeliveryKind.Enqueued, Envelope: item.Envelope, Address: Address));
         return _channel.Writer.WriteAsync(item, cancellationToken);
     }
+
+    internal MessageDeliveryObservers? Observers { get; set; }
 
     /// <summary>
     /// Returns an async stream of queued items, blocking until new messages arrive or cancellation is requested.

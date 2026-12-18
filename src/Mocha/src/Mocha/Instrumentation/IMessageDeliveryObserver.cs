@@ -24,7 +24,8 @@ public readonly record struct MessageDeliveryEvent(
     Exception? Exception = null,
     string? Token = null,
     Guid? TransactionId = null,
-    TimeSpan? Delay = null);
+    TimeSpan? Delay = null,
+    Uri? Address = null);
 
 /// <summary>
 /// The delivery stage or decision observed by the messaging runtime.
@@ -39,6 +40,8 @@ public enum MessageDeliveryKind
 
     /// <summary>The transport send threw an exception.</summary>
     TransportFailed,
+
+    Enqueued,
 
     /// <summary>The transport's acknowledgement or completion call returned successfully.</summary>
     Acknowledged,

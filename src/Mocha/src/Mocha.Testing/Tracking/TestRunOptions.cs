@@ -1,0 +1,23 @@
+namespace Mocha.Testing;
+
+public sealed record TestRunOptions
+{
+    public static TestRunOptions Default { get; } = new();
+
+    public TimeSpan? Timeout { get; init; }
+
+    public bool AllowFailures { get; init; }
+
+    public bool WaitForOutboxRelay { get; init; } = true;
+
+    public Func<TestRun, bool>? Until { get; init; }
+
+    public Func<TrackedMessage, bool>? Include { get; init; }
+
+    public TimeProvider? TimeProvider { get; init; }
+
+    internal TimeSpan EffectiveTimeout
+        => Timeout ?? (System.Diagnostics.Debugger.IsAttached
+            ? System.Threading.Timeout.InfiniteTimeSpan
+            : TimeSpan.FromSeconds(30));
+}

@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using Mocha.Middlewares;
 using Mocha.Sagas;
+using Mocha.Transport.InMemory;
 
 namespace Mocha.Testing;
 
@@ -110,6 +111,7 @@ internal sealed class TrackingListener(MessageTracker tracker, string host, stri
     {
         var outgoing = context as IDispatchContext;
         var envelope = delivery?.Envelope;
+        var wire = envelope ?? outgoing?.Envelope;
         var headers = envelope?.Headers ?? incoming?.Headers ?? outgoing?.Headers;
         var consumer = context?.Features.Get<ReceiveConsumerFeature>()?.CurrentConsumer;
         var retry = context?.Features.Get<RetryFeature>();
@@ -126,7 +128,8 @@ internal sealed class TrackingListener(MessageTracker tracker, string host, stri
             AttemptId = attempt?.Id,
             Duration = closed && attempt is not null ? Stopwatch.GetElapsedTime(attempt.Started) : null,
             Endpoint = incoming?.Endpoint?.Name ?? outgoing?.Endpoint?.Name,
-            Destination = envelope?.DestinationAddress
+            Destination = delivery?.Address?.ToString()
+                ?? envelope?.DestinationAddress
                 ?? incoming?.DestinationAddress?.ToString()
                 ?? outgoing?.DestinationAddress?.ToString(),
             ConsumerType = consumer?.Identity,
@@ -134,10 +137,14 @@ internal sealed class TrackingListener(MessageTracker tracker, string host, stri
             Message = message,
             MessageType = message?.GetType() ?? type?.RuntimeType,
             MessageIdentity = envelope?.MessageType ?? type?.Identity ?? incoming?.Envelope?.MessageType,
-            MessageId = envelope?.MessageId ?? incoming?.MessageId ?? outgoing?.MessageId,
-            ConversationId = envelope?.ConversationId ?? incoming?.ConversationId ?? outgoing?.ConversationId,
-            CorrelationId = envelope?.CorrelationId ?? incoming?.CorrelationId ?? outgoing?.CorrelationId,
-            CausationId = envelope?.CausationId ?? incoming?.CausationId ?? outgoing?.CausationId,
+            MessageId = wire?.MessageId ?? incoming?.MessageId ?? outgoing?.MessageId,
+            ConversationId = wire?.ConversationId
+                ?? incoming?.ConversationId
+                ?? outgoing?.ConversationId,
+            CorrelationId = wire?.CorrelationId
+                ?? incoming?.CorrelationId
+                ?? outgoing?.CorrelationId,
+            CausationId = wire?.CausationId ?? incoming?.CausationId ?? outgoing?.CausationId,
             BatchId = (context as IBatchConsumeContext)?.BatchId,
             Kind = headers?.GetMessageKind(),
             Headers = headers is null ? null : new Headers(headers),
@@ -150,7 +157,9 @@ internal sealed class TrackingListener(MessageTracker tracker, string host, stri
             Delay = delivery?.Delay,
             ScheduledTime = envelope?.ScheduledTime ?? outgoing?.ScheduledTime,
             TransactionId = delivery?.TransactionId,
-            Error = delivery?.Exception ?? attempt?.Error
+            Error = delivery?.Exception ?? attempt?.Error,
+            Origin = TestRunContext.Current(tracker),
+            ReportsDeliveries = outgoing?.Endpoint?.Transport is InMemoryMessagingTransport
         });
     }
 

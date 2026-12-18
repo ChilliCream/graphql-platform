@@ -17,9 +17,9 @@ public sealed class MessageTrackingResult : ITrackedMessages
     internal MessageTrackingResult(ImmutableArray<TrackedMessage> timeline)
     {
         Timeline = timeline;
-        Dispatched = timeline.Where(m => m.Stage == MessageStage.Dispatched).ToImmutableArray();
-        Consumed = timeline.Where(m => m.Stage == MessageStage.Consumed).ToImmutableArray();
-        Failed = timeline.Where(m => m.Stage == MessageStage.Failed).ToImmutableArray();
+        Dispatched = TimelineIndex.Dispatched(timeline);
+        Consumed = TimelineIndex.Consumed(timeline);
+        Failed = TimelineIndex.Failed(timeline);
     }
 
     public IReadOnlyList<TrackedMessage> Timeline { get; }
@@ -27,10 +27,8 @@ public sealed class MessageTrackingResult : ITrackedMessages
     /// <summary>Successful logical dispatches, including messages staged in an outbox.</summary>
     public IReadOnlyList<TrackedMessage> Dispatched { get; }
 
-    /// <summary>Closed attempts whose handler and consume pipeline both returned successfully.</summary>
     public IReadOnlyList<TrackedMessage> Consumed { get; }
 
-    /// <summary>Failed pipeline attempts, including attempts subsequently retried.</summary>
     public IReadOnlyList<TrackedMessage> Failed { get; }
 
     /// <summary>Filters the entire timeline to a single conversation.</summary>
@@ -47,10 +45,38 @@ public sealed class MessageTrackingResult : ITrackedMessages
 public static class TrackedMessageExtensions
 {
     public static IReadOnlyList<TrackedMessage> Published<T>(this ITrackedMessages source)
-        => source.Dispatched.Where(m => m.Kind == MessageKind.Publish && m.Message is T).ToArray();
+        => Delivered<T>(source, MessageKind.Publish);
 
     public static IReadOnlyList<TrackedMessage> Sent<T>(this ITrackedMessages source)
-        => source.Dispatched.Where(m => m.Kind == MessageKind.Send && m.Message is T).ToArray();
+        => Delivered<T>(source, MessageKind.Send);
+
+    public static IReadOnlyList<TrackedMessage> Scheduled<T>(this ITrackedMessages source)
+    {
+        var outbox = OutboxStates(source);
+        return source.Dispatched
+            .Where(m => m.Message is T && m.ScheduledTime is not null && IsReleased(outbox, m))
+            .ToArray();
+    }
+
+    public static IReadOnlyList<TrackedMessage> Staged<T>(this ITrackedMessages source)
+    {
+        var outbox = OutboxStates(source);
+        return source.Dispatched
+            .Where(m => m.Message is T && m.MessageId is { } id
+                && outbox.TryGetValue(id, out var state)
+                && state == MessageDeliveryKind.OutboxStaged)
+            .ToArray();
+    }
+
+    public static IReadOnlyList<TrackedMessage> RolledBack<T>(this ITrackedMessages source)
+    {
+        var outbox = OutboxStates(source);
+        return source.Dispatched
+            .Where(m => m.Message is T && m.MessageId is { } id
+                && outbox.TryGetValue(id, out var state)
+                && state == MessageDeliveryKind.OutboxRolledBack)
+            .ToArray();
+    }
 
     public static IReadOnlyList<TrackedMessage> Consumed<T>(this ITrackedMessages source)
         => source.Consumed.Where(m => m.Message is T).ToArray();
@@ -62,4 +88,42 @@ public static class TrackedMessageExtensions
         this ITrackedMessages source,
         MessageDeliveryKind kind)
         => source.Timeline.Where(m => m.Delivery == kind).ToArray();
+
+    private static TrackedMessage[] Delivered<T>(ITrackedMessages source, string kind)
+    {
+        var outbox = OutboxStates(source);
+        return source.Dispatched
+            .Where(m => m.Kind == kind
+                && m.Message is T
+                && m.ScheduledTime is null
+                && IsReleased(outbox, m))
+            .ToArray();
+    }
+
+    private static bool IsReleased(
+        Dictionary<string, MessageDeliveryKind> outbox,
+        TrackedMessage dispatch)
+        => dispatch.MessageId is not { } id
+            || !outbox.TryGetValue(id, out var state)
+            || state == MessageDeliveryKind.OutboxCommitted;
+
+    private static Dictionary<string, MessageDeliveryKind> OutboxStates(ITrackedMessages source)
+    {
+        var states = new Dictionary<string, MessageDeliveryKind>(StringComparer.Ordinal);
+        foreach (var item in source.Timeline)
+        {
+            if (item is
+                {
+                    Delivery: MessageDeliveryKind.OutboxStaged
+                        or MessageDeliveryKind.OutboxCommitted
+                        or MessageDeliveryKind.OutboxRolledBack,
+                    MessageId: { } id
+                })
+            {
+                states[id] = item.Delivery.Value;
+            }
+        }
+
+        return states;
+    }
 }

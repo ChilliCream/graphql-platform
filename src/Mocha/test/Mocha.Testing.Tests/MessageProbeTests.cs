@@ -6,12 +6,12 @@ namespace Mocha.Testing.Tests;
 public sealed class MessageProbeTests
 {
     [Fact]
-    public async Task Observe_Should_WakeIndependentWaiters_When_EventArrives()
+    public async Task SubscribeProbe_Should_WakeIndependentWaiters_When_EventArrives()
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
         var builder = new ServiceCollection().AddMessageBus().AddInMemory();
-        var probe = builder.Observe<Changed>();
+        var probe = builder.SubscribeProbe<Changed>();
         await using var provider = builder.Services.BuildServiceProvider(validateScopes: true);
         await using var running = await provider.StartMessageBusAsync(ct);
         await using var scope = provider.CreateAsyncScope();

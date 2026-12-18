@@ -19,6 +19,7 @@ public sealed class InMemoryReceiveEndpoint(InMemoryMessagingTransport transport
 {
     private int _maxDegreeOfParallelism = Environment.ProcessorCount;
     private ChannelProcessor<InMemoryQueueItem>? _processor;
+    private MessageDeliveryObservers? _observers;
 
     /// <summary>
     /// Gets the in-memory queue this endpoint is consuming from.
@@ -59,6 +60,8 @@ public sealed class InMemoryReceiveEndpoint(InMemoryMessagingTransport transport
     protected override ValueTask OnStartAsync(IMessagingRuntimeContext context, CancellationToken cancellationToken)
     {
         var logger = context.Services.GetRequiredService<ILogger<InMemoryReceiveEndpoint>>();
+        _observers = context.Services.GetService<MessageDeliveryObservers>();
+        Queue.Observers = _observers;
 
         _processor = new ChannelProcessor<InMemoryQueueItem>(
             Queue.ConsumeAsync,
@@ -78,13 +81,30 @@ public sealed class InMemoryReceiveEndpoint(InMemoryMessagingTransport transport
                     item.Envelope,
                     cancellationToken)
                 .ConfigureAwait(false);
+            _observers?.Report(
+                new(
+                    MessageDeliveryKind.Acknowledged,
+                    Envelope: item.Envelope,
+                    Address: Queue.Address));
         }
-        catch (Exception) when (cancellationToken.IsCancellationRequested)
+        catch (Exception ex) when (cancellationToken.IsCancellationRequested)
         {
+            _observers?.Report(
+                new(
+                    MessageDeliveryKind.SettlementSkipped,
+                    Envelope: item.Envelope,
+                    Exception: ex,
+                    Address: Queue.Address));
             // Message processing was cancelled during shutdown.
         }
         catch (Exception ex)
         {
+            _observers?.Report(
+                new(
+                    MessageDeliveryKind.Discarded,
+                    Envelope: item.Envelope,
+                    Exception: ex,
+                    Address: Queue.Address));
             logger.LogCritical(ex, "Error processing message");
         }
     }
@@ -98,5 +118,8 @@ public sealed class InMemoryReceiveEndpoint(InMemoryMessagingTransport transport
             await _processor.DisposeAsync().ConfigureAwait(false);
             _processor = null;
         }
+
+        Queue.Observers = null;
+        _observers = null;
     }
 }

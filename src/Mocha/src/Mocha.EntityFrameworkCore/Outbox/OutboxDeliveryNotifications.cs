@@ -13,6 +13,7 @@ internal sealed class OutboxDeliveryNotifications
     private readonly ConditionalWeakTable<object, Entry> _staged = [];
     private readonly List<Entry> _saving = [];
     private readonly List<Entry> _written = [];
+    private readonly List<(Guid TransactionId, int Count)> _savepoints = [];
 
     public void Stage(object entity, MessageDeliveryObservers observers, MessageEnvelope envelope)
         => _staged.Add(entity, new Entry(observers, MessageEnvelope.CopyWithOwnedBody(envelope)));
@@ -74,8 +75,47 @@ internal sealed class OutboxDeliveryNotifications
             _written.Clear();
         }
 
+        _savepoints.RemoveAll(s => s.TransactionId != entry.TransactionId);
         _written.Add(entry);
     }
+
+    public void SavepointCreated(Guid transactionId)
+    {
+        _savepoints.RemoveAll(s => s.TransactionId != transactionId);
+        _savepoints.Add((transactionId, WrittenIn(transactionId)));
+    }
+
+    public void SavepointReleased(Guid transactionId)
+    {
+        if (_savepoints.Count > 0 && _savepoints[^1].TransactionId == transactionId)
+        {
+            _savepoints.RemoveAt(_savepoints.Count - 1);
+        }
+    }
+
+    public void RolledBackToSavepoint(Guid transactionId)
+    {
+        if (_savepoints.Count == 0 || _savepoints[^1].TransactionId != transactionId)
+        {
+            return;
+        }
+
+        var count = _savepoints[^1].Count;
+        if (WrittenIn(transactionId) <= count)
+        {
+            return;
+        }
+
+        foreach (var entry in _written.Skip(count))
+        {
+            entry.Notify(committed: false);
+        }
+
+        _written.RemoveRange(count, _written.Count - count);
+    }
+
+    private int WrittenIn(Guid transactionId)
+        => _written.Count > 0 && _written[0].TransactionId == transactionId ? _written.Count : 0;
 
     public void Completed(Guid transactionId, bool committed)
     {
@@ -99,6 +139,8 @@ internal sealed class OutboxDeliveryNotifications
 
             _written.Clear();
         }
+
+        _savepoints.RemoveAll(s => s.TransactionId == transactionId);
     }
 
     public static void AfterSave(

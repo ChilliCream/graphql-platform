@@ -44,6 +44,9 @@ public sealed record TrackedMessage
     public int DelayedRetries { get; init; }
     public SagaExecutionResult? Saga { get; init; }
     public Exception? Error { get; init; }
+
+    internal object? Origin { get; init; }
+    internal bool ReportsDeliveries { get; init; }
 }
 
 /// <summary>A pipeline observation. The delivery stage carries a provider-specific decision.</summary>

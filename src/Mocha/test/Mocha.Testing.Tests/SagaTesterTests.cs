@@ -1,4 +1,3 @@
-using Mocha.Events;
 using Mocha.Sagas;
 
 namespace Mocha.Testing.Tests;
@@ -26,24 +25,21 @@ public sealed class SagaTesterTests
     }
 
     [Fact]
-    public async Task RunAll_Should_CheckTerminalStateAndMessages_When_ReplyReceived()
+    public async Task ReplyToAsync_Should_CompleteWithReceipt_When_ReservationReplies()
     {
         // arrange
-        var plan = SagaTester.Create(new CheckoutSaga()).Plan();
+        var ct = TestContext.Current.CancellationToken;
+        await using var tester = SagaTester.Create(new CheckoutSaga());
+        var started = await tester.ExecuteAsync(new Checkout(11), ct);
+        var reserve = Assert.Single(started.Sends<Reserve>());
 
         // act
-        await plan
-            .On(new Checkout(11))
-            .WithDefaultMetadata()
-            .ExpectSendMessage<Reserve>((state, sent) => Assert.Equal(state.OrderId, sent.OrderId))
-            .ExpectSendOptions(options => Assert.Null(options.ScheduledTime))
-            .On(new Reserved())
-            // assert
-            .ExpectState("Completed")
-            .ExpectCompletion()
-            .ExpectPublishedMessage<Accepted>((_, e) => Assert.Equal(11, e.OrderId))
-            .ExpectReplyMessage<Receipt>((_, r) => Assert.True(r.Succeeded))
-            .RunAll(TestContext.Current.CancellationToken);
+        var completed = (await tester.ReplyToAsync(reserve, new Reserved(), ct)).RequireSuccess();
+
+        // assert
+        Assert.Equal(("Completed", true), (completed.StateName, completed.Removed));
+        Assert.Equal([new Accepted(11)], completed.Publications<Accepted>().Select(p => p.Message));
+        Assert.Equal([new Receipt(true)], completed.Replies<Receipt>().Select(r => r.Message));
     }
 
     [Fact]
@@ -82,7 +78,7 @@ public sealed class SagaTesterTests
 
         // assert
         Assert.Equal("Expected one Send of Reserve in the last saga step, found 0.", error.Message);
-        Assert.Equal(new Reserve(7), Assert.Single(tester.Bus.Sent));
+        Assert.Equal(new Reserve(7), Assert.Single(tester.Bus.Sends<Reserve>()).Message);
     }
 
     [Fact]
@@ -111,21 +107,24 @@ public sealed class SagaTesterTests
     }
 
     [Fact]
-    public async Task RunAll_Should_CorrelateWithSeededInstance_When_FaultReceived()
+    public async Task FaultAsync_Should_FailCheckout_When_ReservationFaults()
     {
         // arrange
-        var plan = SagaTester.Create(new CheckoutSaga()).Plan()
-            .WithState(new CheckoutState { State = "Pending", OrderId = 24 })
-            .WithDefaultMetadata();
+        var ct = TestContext.Current.CancellationToken;
+        await using var tester = SagaTester.Create(new CheckoutSaga());
+        var started = await tester.ExecuteAsync(new Checkout(24), ct);
+        var reserve = Assert.Single(started.Sends<Reserve>());
 
         // act
-        await plan
-            .On(new NotAcknowledgedEvent(null, null, "error", null))
-            // assert
-            .ExpectState("Failed")
-            .ExpectCompletion()
-            .ExpectReplyMessage<Receipt>((_, r) => Assert.False(r.Succeeded))
-            .RunAll(TestContext.Current.CancellationToken);
+        var failed = await tester.FaultAsync(
+            reserve,
+            new InvalidOperationException("out of stock"),
+            ct);
+
+        // assert
+        Assert.Equal("Failed", failed.RequireSuccess().StateName);
+        Assert.True(failed.Removed);
+        Assert.False(Assert.Single(failed.Replies<Receipt>()).Message.Succeeded);
     }
 
     public sealed record Checkout(int OrderId) : IEventRequest<Receipt>;

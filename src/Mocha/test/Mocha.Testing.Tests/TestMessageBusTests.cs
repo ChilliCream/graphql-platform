@@ -20,11 +20,19 @@ public sealed class TestMessageBusTests
 
         // assert
         Assert.Equal(
-            [MessageOperation.Publish, MessageOperation.Send, MessageOperation.Reply],
-            bus.Messages.Select(m => m.Kind));
-        Assert.Equal(["published"], bus.Published);
-        Assert.Equal(["sent"], bus.Sent);
-        Assert.Equal(["reply"], bus.Replied);
+            [
+                (MessageOperation.Publish, "published"),
+                (MessageOperation.Send, "sent"),
+                (MessageOperation.Reply, "reply")
+            ],
+            bus.Messages.Select(m => (m.Kind, (string)m.Message)));
+        Assert.Equal(
+            ["published", "sent", "reply"],
+            [
+                .. bus.Publications<string>().Select(m => m.Message),
+                .. bus.Sends<string>().Select(m => m.Message),
+                .. bus.Replies<string>().Select(m => m.Message)
+            ]);
         Assert.Equal("abc", Assert.IsType<ReplyOptions>(bus.Messages[2].Options).CorrelationId);
     }
 
@@ -59,8 +67,8 @@ public sealed class TestMessageBusTests
         // assert
         Assert.Equal("first", Assert.Single(first).Message);
         Assert.Equal(14, result);
-        Assert.Equal(new Lookup(14), Assert.Single(bus.Requested));
-        Assert.Empty(bus.Published);
+        Assert.Equal(new Lookup(14), Assert.Single(bus.Requests<Lookup>()).Message);
+        Assert.Empty(bus.Publications<object>());
     }
 
     [Fact]
@@ -79,7 +87,7 @@ public sealed class TestMessageBusTests
 
         // assert
         await Assert.ThrowsAsync<TimeoutException>(request.AsTask);
-        Assert.Equal(new Lookup(5), Assert.Single(bus.Requested));
+        Assert.Equal(new Lookup(5), Assert.Single(bus.Requests<Lookup>()).Message);
     }
 
     [Fact]
@@ -99,7 +107,7 @@ public sealed class TestMessageBusTests
             "No response configured for Lookup. "
             + "Call Respond<Lookup, Int32> before making the request.",
             error.Message);
-        Assert.Equal([lookup, lookup], bus.Requested);
+        Assert.Equal([lookup, lookup], bus.Requests<Lookup>().Select(r => r.Message));
     }
 
     [Fact]
@@ -150,7 +158,7 @@ public sealed class TestMessageBusTests
         await Parallel.ForEachAsync(numbers, TestContext.Current.CancellationToken, bus.SendAsync);
 
         // assert
-        Assert.Equal(numbers, bus.Sent.Cast<int>().Order());
+        Assert.Equal(numbers, bus.Sends<int>().Select(s => s.Message).Order());
     }
 
     [Fact]
@@ -171,7 +179,7 @@ public sealed class TestMessageBusTests
         // assert
         var recorder = provider.GetRequiredService<TestMessageBus>();
         Assert.Same(bus, recorder);
-        Assert.Equal(["test"], recorder.Published);
+        Assert.Equal("test", Assert.Single(recorder.Publications<string>()).Message);
         Assert.Empty(other.GetRequiredService<TestMessageBus>().Messages);
     }
 

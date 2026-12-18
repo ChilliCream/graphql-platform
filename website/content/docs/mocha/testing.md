@@ -1,6 +1,6 @@
 ---
 title: "Testing"
-description: "Test handlers, drive saga transitions and track delivery across Mocha buses with Mocha.Testing."
+description: "Test handlers, drive saga transitions and run message flows to completion on an in-memory bus with Mocha.Testing."
 ---
 
 Install the test helpers in a test project. The examples use xUnit assertions and `ct` for the test cancellation token.
@@ -29,11 +29,11 @@ Assert.Equal(order.ProductId, check.Message.ProductId);
 bus.ShouldHavePublished<OrderPlaced>(m => m.OrderId == order.Id);
 ```
 
-Use `AddTestMessageBus()` to register a recording bus in a fresh service collection. Register `Acknowledge<T>()` for a request without a payload response. Requests with missing or null responses fail. For an `IConsumer<T>`, `ConsumerTester.ExecuteAsync<TConsumer, TMessage>` runs one scoped consumer with the supplied `MessageInput` and returns the recording bus.
+`Publications<T>()`, `Sends<T>()`, `Requests<T>()`, `Replies<T>()`, `ScheduledSends<T>()` and `ScheduledPublications<T>()` pair each payload with its options. Use `AddTestMessageBus()` to register a recording bus in a fresh service collection. Register `Acknowledge<T>()` for a request without a payload response. Requests with missing or null responses fail. A responder matches the exact request type. For an `IConsumer<T>`, `ConsumerTester.ExecuteAsync<TConsumer, TMessage>` runs one scoped consumer with the supplied `MessageInput` and returns the recording bus.
 
 # Test a saga
 
-Use the refund saga from [Sagas](./sagas.md). Deliver the request with its original metadata. Each step returns the previous state, resulting state, outcome, error and the calls made during that step.
+Use the refund saga from [Sagas](./sagas.md). `ExecuteAsync` delivers a message to the current saga instance, infers its kind and throws when the step fails. The `Expect` methods check the most recent step.
 
 ```csharp
 await using var saga = SagaTester.Create(new QuickRefundSaga());
@@ -44,6 +44,26 @@ var request = new RequestQuickRefundRequest
     CustomerId = "CUST-001",
     Reason = "Item not as described"
 };
+
+await saga.ExecuteAsync(request, ct);
+saga.ExpectState("AwaitingRefund");
+var command = saga.ExpectSentMessage<ProcessRefundCommand>();
+
+await saga.ExecuteAsync(new ProcessRefundResponse
+{
+    OrderId = command.OrderId,
+    Amount = command.Amount,
+    RefundId = Guid.NewGuid(),
+    Success = true,
+    ProcessedAt = DateTimeOffset.UtcNow
+}, ct);
+saga.ExpectCompleted();
+Assert.True(saga.ExpectReplyMessage<QuickRefundResponse>().Success);
+```
+
+To control metadata, use `DeliverAsync` with a `MessageInput`. It returns the step instead of throwing: the previous state, resulting state, outcome, error and the calls made during that step. `ReplyToAsync` delivers a reply to a recorded send with its saga headers and reply address, so parallel commands can be answered in either order. `FaultAsync` delivers a negative acknowledgement for a recorded send, as a failed peer would. Call `RequireSuccess()` on a step to throw its error.
+
+```csharp
 var input = new MessageInput
 {
     Kind = MessageKind.Request,
@@ -51,9 +71,10 @@ var input = new MessageInput
     ResponseAddress = new Uri("queue://test/replies")
 };
 
-var started = await saga.DeliverAsync(request, input, ct);
-var command = Assert.Single(started.Sends<ProcessRefundCommand>());
-var finished = await saga.ReplyToAsync(command, new ProcessRefundResponse
+await using var refund = SagaTester.Create(new QuickRefundSaga());
+var started = await refund.DeliverAsync(request, input, ct);
+var send = Assert.Single(started.Sends<ProcessRefundCommand>());
+var finished = await refund.ReplyToAsync(send, new ProcessRefundResponse
 {
     OrderId = request.OrderId,
     Amount = request.Amount,
@@ -62,62 +83,134 @@ var finished = await saga.ReplyToAsync(command, new ProcessRefundResponse
     ProcessedAt = DateTimeOffset.UtcNow
 }, ct);
 
-Assert.Equal("AwaitingRefund", started.State?.State);
 Assert.True(finished.Removed);
 var reply = Assert.Single(finished.Replies<QuickRefundResponse>());
 Assert.Equal(input.CorrelationId, reply.Options.CorrelationId);
-Assert.True(reply.Message.Success);
 ```
 
-`ReplyToAsync` correlates a reply with the selected send. When a saga issues parallel commands, reply in either order. To test bad metadata or late events, pass the actual headers to `DeliverAsync`. The convenience methods `ExecuteAsync` and `Plan().On(...)` automatically correlate follow-ups to the current saga instance.
+To test a timeout, pass a `FakeTimeProvider` to `SagaTester.Create`. Advance it, call `TakeDueMessages()` and pass each returned message to `DeliverAsync`. Cancelled schedules are excluded. The tester exercises one saga instance. Use a real bus and store for competing deliveries.
 
-To test a timeout, pass a `SagaTestClock` to `SagaTester.Create`. Call `AdvanceTime` to obtain due messages in order, then `DeliverAsync` with the selected operation. Cancelled schedules are excluded. The isolated runner exercises one saga instance. Use a real bus and store for competing deliveries.
+# Run a message flow
 
-# Observe a running bus
-
-`MessageBusFixture.StartAsync` creates a fresh in-memory bus with passive tracking. The tracker registers a diagnostic listener and creates no subscriptions.
+`InMemoryTestHost` starts a fresh in-memory bus with message tracking and in-memory saga storage. `RunAsync` runs an action and returns when every message it caused has been handled.
 
 ```csharp
-await using var fixture = await MessageBusFixture.StartAsync(
-    b => b.AddEventHandler<OrderPlacedHandler>(), ct);
+await using var host = await InMemoryTestHost.StartAsync(
+    b => b.AddEventHandler<OrderPlacedHandler>().AddEventHandler<ShippingHandler>(),
+    ct);
 
-await using var run = fixture.Tracker.BeginSession();
-await fixture.Bus.PublishAsync(new OrderPlaced(42), ct);
-await run.WaitForConsumedAsync<OrderPlaced, OrderPlacedHandler>(
-    e => e.OrderId == 42, cancellationToken: ct);
+var run = await host.RunAsync(bus => bus.PublishAsync(new OrderPlaced(42), ct), ct);
 
-var result = run.Snapshot();
-result.ShouldHavePublished<OrderPlaced>();
-result.ShouldHaveNoFailures();
+run.ShouldHaveConsumed<OrderPlaced, OrderPlacedHandler>();
+run.ShouldHaveSent<ShipOrder>(m => m.OrderId == 42);
 ```
 
-For an existing application, register `AddMessageTracking("orders")` on its bus builder before building the provider. Resolve `MessageTracker` from the provider. For multiple services, pass the same tracker instance and a different host name to each builder.
+A run completes when no message it caused is in a dispatch, queued, being received, in a consumer, staged in an open outbox transaction or committed but not yet relayed. Messages sent by handlers, replies and released schedules belong to the run that caused them. A message scheduled for a later time does not keep the run open. It is listed in `run.Scheduled`.
+
+The first failure ends the run with an exception that contains the failing consumer, the error and the message timeline. Retries are not awaited. Set `AllowFailures` to let the run continue through retries and assert on `run.Failed` instead. A redelivery scheduled for a later time is listed in `run.Scheduled`. A run that does not complete within 30 seconds fails with the work still in flight. The deadline is disabled while a debugger is attached.
+
+```csharp
+var run = await host.RunAsync(
+    bus => bus.PublishAsync(new OrderPlaced(43), ct),
+    new TestRunOptions { AllowFailures = true },
+    ct);
+
+Assert.Single(run.Failed);
+```
+
+| `TestRunOptions` | Effect |
+| --- | --- |
+| `Timeout` | Overrides the 30 second deadline. |
+| `AllowFailures` | Waits through failures and returns them in `run.Failed`. |
+| `WaitForOutboxRelay` | When `false`, a committed outbox message completes the run without being relayed. |
+| `Until` | Completes the run when the condition holds. Required for transports other than in-memory. |
+| `Include` | Adds dispatches that did not start in the action, such as messages sent by an HTTP request. |
+| `TimeProvider` | Decides when a scheduled message is due. `InMemoryTestHost` uses the host's `TimeProvider`. |
+
+## Isolation
+
+Each `InMemoryTestHost` has its own service provider, transport and tracker. Runs on one host are isolated by causality: a run contains the messages its action dispatched and everything they caused. A failure in another run, or a message dispatched by a task that outlives the action, is not part of the run. Disposing the host throws when a message was dispatched outside of a run, because its failures were not observed.
+
+`run.Timeline` holds the run's events in order. `run.Dispatched`, `run.Consumed`, `run.Failed`, `run.Scheduled` and `run.Unrouted` group them. `ToDiagnosticString()` formats the timeline without payloads or header values.
+
+## Advance time
+
+Register a `FakeTimeProvider` as the bus `TimeProvider` to schedule messages. `ContinueAsync` runs another action in the same run and waits for the scheduled messages that it releases.
+
+```csharp
+var time = new FakeTimeProvider();
+await using var host = await InMemoryTestHost.StartAsync(
+    b =>
+    {
+        b.Services.AddSingleton<TimeProvider>(time);
+        b.AddEventHandler<ReminderHandler>();
+    },
+    ct);
+
+var run = await host.RunAsync(
+    async bus => await bus.SchedulePublishAsync(new Reminder(7), time.GetUtcNow().AddHours(1), ct),
+    ct);
+run.ShouldHaveScheduled<Reminder>();
+
+run = await run.ContinueAsync(() =>
+{
+    time.Advance(TimeSpan.FromHours(1));
+    return ValueTask.CompletedTask;
+}, ct);
+run.ShouldHaveConsumed<Reminder>();
+```
+
+## Test an ASP.NET Core application
+
+A run follows messages through the execution context of its action. When the action sends an HTTP request to a `TestServer`, set `PreserveExecutionContext` so that the request runs in that context.
+
+```csharp
+builder.Services.AddMessageBus().AddInMemory().AddMessageTracking(tracker);
+builder.WebHost.UseTestServer(o => o.PreserveExecutionContext = true);
+
+var run = await tracker.RunAsync(
+    async () => (await client.PostAsync("/orders/8", null, ct)).EnsureSuccessStatusCode(),
+    ct);
+```
+
+When the server runs out of process or the context does not flow, select the root messages with `Include`, for example `Include = m => m.Message is OrderAccepted { Id: 8 }`.
+
+## Use a broker
+
+Only the in-memory transport reports when a message is queued and acknowledged. A run that sends over RabbitMQ, Azure Service Bus or PostgreSQL fails unless `Until` describes the expected outcome. Register the same tracker on every host and give each a name.
 
 ```csharp
 var tracker = new MessageTracker();
 orders.AddMessageTracking(tracker, "orders");
 shipping.AddMessageTracking(tracker, "shipping");
+
+var run = await tracker.RunAsync(
+    () => bus.PublishAsync(new OrderPlaced(42), ct),
+    new TestRunOptions { Until = r => r.Consumed.Any(m => m.Host == "shipping") },
+    ct);
 ```
 
-Start the receiving service before publishing. Open a session before the action, including an HTTP request. Filter by a unique business key or conversation to isolate concurrent tests. The tracker retains 8,192 events by default. Use `new MessageTracker(capacity: 16384)` to increase the limit. An expired checkpoint throws.
+# Wait for an observation
 
-## Choose a stopping point
+A session waits for a single observation without completion tracking. Open it with `tracker.BeginSession()` before the action. Each wait examines events since the session started and waits up to ten seconds by default.
 
 | Condition | Evidence |
 | --- | --- |
 | `WaitForPublishedAsync<T>` | A logical dispatch succeeded, possibly by staging an outbox entry. |
 | `WaitForDeliveryAsync(kind)` | The provider reported a decision such as `OutboxCommitted` or `TransportSent`. |
 | `WaitForHandledAsync<T, TConsumer>` | The terminal handler returned. |
-| `WaitForConsumedAsync<T, TConsumer>` | The handler ran and the consumer pipeline finished successfully. |
+| `WaitForConsumedAsync<T, TConsumer>` | The handler ran and the consumer pipeline finished successfully. The wait fails when the consumer gives up on the message. |
 | `WaitForFailedAsync<T>` | An attempt failed. A retry can still succeed. |
 
-Each wait examines events since session start and waits up to ten seconds by default. Waiting for one subscriber leaves other subscribers independent. Use `WaitForCountAsync` for multiple matches and `AssertNoneAsync` for a negative observation window. `WaitForInactivityAsync` measures a quiet interval. It cannot prove all broker and outbox work has finished.
+Use `WaitForCountAsync` for multiple matches and `AssertNoneAsync` for a negative observation window. `Snapshot()` freezes the observed timeline. Use `ForConversation(id)` to follow related messages. The tracker retains 8,192 events by default. Use `new MessageTracker(capacity: 16384)` to increase the limit. An expired checkpoint throws.
 
-`Snapshot()` freezes the observed timeline. It retains both failed and successful attempts, including immediate and delayed retry counts. `ShouldHaveNoFailures()` rejects recovered failures. Use `ForConversation(id)` to follow related messages and `ToDiagnosticString()` to inspect the timeline without header values or payloads.
+# Substitute an external peer
 
-## Test durable messaging
+`AddEventHandler<T>(handler)` registers a delegate as an independent subscriber, and `AddRequestHandler<TRequest, TResponse>(handler)` registers a responder that uses the normal reply and fault paths. Supply `name` to set the consumer name. `SubscribeProbe<T>()` adds a subscriber that records each message and can wait for one.
 
-Use the real bus and provider. Start only `MessagingWorkers.Runtime` to pause outbox forwarding on a fresh test provider. Check committed business rows and outbox data from a second context. Decode stored envelopes with `runtime.DeserializeMessage(envelope)`. Repeat with a rollback. For delivery, run the worker and wait for the destination consumer separately. On PostgreSQL, RabbitMQ and Azure Service Bus, `Acknowledged` records a successful settlement call. Check `Released`, `SettlementSkipped` and `SettlementFailed` separately.
+# Test durable messaging
+
+Use the real bus and provider. Start only `MessagingWorkers.Runtime` to pause outbox forwarding on a fresh test provider. Check committed business rows and outbox data from a second context. Decode stored envelopes with `runtime.DeserializeMessage(envelope)`. Repeat with a rollback. `run.Staged<T>()` and `run.RolledBack<T>()` list outbox messages by outcome, including a rollback to a savepoint. On PostgreSQL, RabbitMQ and Azure Service Bus, `Acknowledged` records a successful settlement call. Check `Released`, `SettlementSkipped` and `SettlementFailed` separately.
 
 # Snapshot a workflow
 

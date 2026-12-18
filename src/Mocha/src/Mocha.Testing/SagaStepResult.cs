@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using Mocha.Sagas;
 
 namespace Mocha.Testing;
@@ -59,4 +60,14 @@ public sealed class SagaStepResult<TState> : ISagaStepResult where TState : Saga
 
     /// <summary>Gets the processing or dispatch exception, if any.</summary>
     public Exception? Error { get; }
+
+    public SagaStepResult<TState> RequireSuccess()
+    {
+        if (Error is { } error)
+        {
+            ExceptionDispatchInfo.Throw(error);
+        }
+
+        return Outcome == SagaOutcome.Faulted ? throw ThrowHelper.SagaStepFaulted(StateName) : this;
+    }
 }

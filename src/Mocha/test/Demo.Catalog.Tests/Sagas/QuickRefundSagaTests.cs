@@ -46,76 +46,73 @@ public sealed class QuickRefundSagaTests
     [Fact]
     public async Task Should_TransitionToAwaitingRefund_And_SendProcessRefund_When_RequestReceived()
     {
-        var tester = SagaTester.Create(new QuickRefundSaga());
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        await using var tester = SagaTester.Create(new QuickRefundSaga());
 
-        await tester
-            .Plan()
-            .On(CreateRequest())
-            .ExpectState("AwaitingRefund")
-            .ExpectSendMessage<ProcessRefundCommand>(
-                (_, cmd) =>
-                {
-                    Assert.Equal(s_orderId, cmd.OrderId);
-                    Assert.Equal(Amount, cmd.Amount);
-                    Assert.Equal(Reason, cmd.Reason);
-                    Assert.Equal(CustomerId, cmd.CustomerId);
-                })
-            .RunAll(TestContext.Current.CancellationToken);
+        // act
+        await tester.ExecuteAsync(CreateRequest(), ct);
+
+        // assert
+        tester.ExpectState("AwaitingRefund");
+        var command = tester.ExpectSentMessage<ProcessRefundCommand>();
+        Assert.Equal(s_orderId, command.OrderId);
+        Assert.Equal(Amount, command.Amount);
+        Assert.Equal(Reason, command.Reason);
+        Assert.Equal(CustomerId, command.CustomerId);
     }
 
     [Fact]
     public async Task Should_SetRefundId_And_Respond_When_RefundSucceeds()
     {
-        var tester = SagaTester.Create(new QuickRefundSaga());
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        await using var tester = SagaTester.Create(new QuickRefundSaga());
+        await tester.ExecuteAsync(CreateRequest(), ct);
 
-        await tester
-            .Plan()
-            .On(CreateRequest())
-            .ExpectState("AwaitingRefund")
-            .On(CreateSuccessResponse())
-            .ExpectState("Completed")
-            .ExpectReplyMessage<QuickRefundResponse>(
-                (_, resp) =>
-                {
-                    Assert.True(resp.Success);
-                    Assert.Equal(s_refundId, resp.RefundId);
-                    Assert.Equal(Amount, resp.RefundedAmount);
-                    Assert.Equal(s_orderId, resp.OrderId);
-                })
-            .ExpectCompletion()
-            .RunAll(TestContext.Current.CancellationToken);
+        // act
+        await tester.ExecuteAsync(CreateSuccessResponse(), ct);
+
+        // assert
+        tester.ExpectCompleted();
+        var response = tester.ExpectReplyMessage<QuickRefundResponse>();
+        Assert.True(response.Success);
+        Assert.Equal(s_refundId, response.RefundId);
+        Assert.Equal(Amount, response.RefundedAmount);
+        Assert.Equal(s_orderId, response.OrderId);
     }
 
     [Fact]
     public async Task Should_SetFailureReason_And_Respond_When_RefundFails()
     {
-        var tester = SagaTester.Create(new QuickRefundSaga());
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        await using var tester = SagaTester.Create(new QuickRefundSaga());
+        await tester.ExecuteAsync(CreateRequest(), ct);
 
-        await tester
-            .Plan()
-            .On(CreateRequest())
-            .ExpectState("AwaitingRefund")
-            .On(CreateFailureResponse())
-            .ExpectState("Completed")
-            .ExpectReplyMessage<QuickRefundResponse>(
-                (_, resp) =>
-                {
-                    Assert.False(resp.Success);
-                    Assert.Equal("Insufficient funds", resp.FailureReason);
-                    Assert.Null(resp.RefundId);
-                    Assert.Equal(s_orderId, resp.OrderId);
-                })
-            .ExpectCompletion()
-            .RunAll(TestContext.Current.CancellationToken);
+        // act
+        await tester.ExecuteAsync(CreateFailureResponse(), ct);
+
+        // assert
+        tester.ExpectCompleted();
+        var response = tester.ExpectReplyMessage<QuickRefundResponse>();
+        Assert.False(response.Success);
+        Assert.Equal("Insufficient funds", response.FailureReason);
+        Assert.Null(response.RefundId);
+        Assert.Equal(s_orderId, response.OrderId);
     }
 
     [Fact]
     public async Task Should_PopulateStateFromRequest_When_StateFactoryCreates()
     {
-        var tester = SagaTester.Create(new QuickRefundSaga());
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        await using var tester = SagaTester.Create(new QuickRefundSaga());
 
-        await tester.Plan().On(CreateRequest()).RunAll(TestContext.Current.CancellationToken);
+        // act
+        await tester.ExecuteAsync(CreateRequest(), ct);
 
+        // assert
         var state = tester.State!;
         Assert.Equal(s_orderId, state.OrderId);
         Assert.Equal(Amount, state.Amount);
@@ -126,13 +123,15 @@ public sealed class QuickRefundSagaTests
     [Fact]
     public async Task Should_SetSagaHeaders_InSendOptions_When_SendingCommand()
     {
-        var tester = SagaTester.Create(new QuickRefundSaga());
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        await using var tester = SagaTester.Create(new QuickRefundSaga());
 
-        await tester
-            .Plan()
-            .On(CreateRequest())
-            .ExpectSendMessage<ProcessRefundCommand>()
-            .ExpectSendOptions(opts => Assert.NotNull(opts.Headers))
-            .RunAll(TestContext.Current.CancellationToken);
+        // act
+        await tester.ExecuteAsync(CreateRequest(), ct);
+
+        // assert
+        var options = tester.ExpectSendOptions(tester.ExpectSentMessage<ProcessRefundCommand>());
+        Assert.NotNull(options.Headers);
     }
 }

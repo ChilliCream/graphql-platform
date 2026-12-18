@@ -59,4 +59,81 @@ public sealed class MessageTrackingTests(RabbitMQFixture fixture)
         Assert.Same(delivered, recorder.Messages.Single());
         Assert.Empty(conversation.Failed);
     }
+
+    [Fact]
+    public async Task RunAsync_Should_CompleteWhenConditionHolds_When_TransportIsRabbitMQ()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        await using var vhost = await fixture.CreateVhostAsync();
+        var tracker = new MessageTracker();
+        var recorder = new MessageRecorder();
+        await using var receiver = await CreateReceiverAsync(vhost, tracker, recorder);
+        await using var sender = await CreateSenderAsync(vhost, tracker);
+        await using var scope = sender.Provider.CreateAsyncScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+        var options = new TestRunOptions
+        {
+            Until = run => run.Consumed.Any(m => m.Host == "fulfillment")
+        };
+
+        // act
+        var run = await tracker.RunAsync(
+            () => bus.PublishAsync(new OrderCreated { OrderId = "ORD-18" }, ct),
+            options,
+            ct);
+
+        // assert
+        var consumed = run.ShouldHaveConsumed<OrderCreated>();
+        Assert.Equal("ORD-18", consumed.OrderId);
+        Assert.Same(consumed, recorder.Messages.Single());
+        Assert.Empty(run.Failed);
+    }
+
+    [Fact]
+    public async Task RunAsync_Should_RequireCondition_When_TransportDoesNotReportDeliveries()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        await using var vhost = await fixture.CreateVhostAsync();
+        var tracker = new MessageTracker();
+        await using var receiver = await CreateReceiverAsync(vhost, tracker, new MessageRecorder());
+        await using var sender = await CreateSenderAsync(vhost, tracker);
+        await using var scope = sender.Provider.CreateAsyncScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+
+        // act
+        var error = await Assert.ThrowsAsync<MessageTrackingException>(
+            () => tracker.RunAsync(
+                () => bus.PublishAsync(new OrderCreated { OrderId = "ORD-19" }, ct),
+                ct));
+
+        // assert
+        Assert.Equal(
+            "The run sent OrderCreated from host 'orders' over a transport that does not report "
+                + "deliveries, so completion cannot be observed. Set TestRunOptions.Until.",
+            error.Message.Split(Environment.NewLine)[0]);
+    }
+
+    private static Task<TestBus> CreateReceiverAsync(
+        VhostContext vhost,
+        MessageTracker tracker,
+        MessageRecorder recorder)
+        => new ServiceCollection()
+            .AddSingleton(vhost.ConnectionFactory)
+            .AddSingleton(recorder)
+            .AddMessageBus()
+            .AddMessageTracking(tracker, "fulfillment")
+            .AddEventHandler<OrderCreatedHandler>()
+            .AddRabbitMQ()
+            .BuildTestBusAsync();
+
+    private static Task<TestBus> CreateSenderAsync(VhostContext vhost, MessageTracker tracker)
+        => new ServiceCollection()
+            .AddSingleton(vhost.ConnectionFactory)
+            .AddMessageBus()
+            .AddMessageTracking(tracker, "orders")
+            .AddMessage<OrderCreated>()
+            .AddRabbitMQ()
+            .BuildTestBusAsync();
 }

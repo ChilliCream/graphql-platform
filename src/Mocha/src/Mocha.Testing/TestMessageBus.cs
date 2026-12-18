@@ -25,18 +25,6 @@ public sealed class TestMessageBus : IMessageBus, IRecordedMessages
         }
     }
 
-    /// <summary>Gets the payloads passed to PublishAsync, in recording order.</summary>
-    public IReadOnlyList<object> Published => GetMessages(MessageOperation.Publish);
-
-    /// <summary>Gets the payloads passed to SendAsync, in recording order.</summary>
-    public IReadOnlyList<object> Sent => GetMessages(MessageOperation.Send);
-
-    /// <summary>Gets the payloads passed to RequestAsync, including unanswered requests.</summary>
-    public IReadOnlyList<object> Requested => GetMessages(MessageOperation.Request);
-
-    /// <summary>Gets the payloads passed to ReplyAsync, in recording order.</summary>
-    public IReadOnlyList<object> Replied => GetMessages(MessageOperation.Reply);
-
     /// <summary>
     /// Clears recorded calls and schedules. Configured responses remain in effect.
     /// </summary>
@@ -142,12 +130,20 @@ public sealed class TestMessageBus : IMessageBus, IRecordedMessages
         Record(MessageOperation.Request, message, options, cancellationToken);
         if (!_responders.TryGetValue((message.GetType(), typeof(TResponse)), out var responder))
         {
-            throw ThrowHelper.MissingResponse(message.GetType(), typeof(TResponse));
+            throw ThrowHelper.MissingResponse(
+                message.GetType(),
+                typeof(TResponse),
+                BaseResponder(message.GetType()));
         }
 
         var respond = (Func<object, CancellationToken, ValueTask<TResponse>>)responder;
         return RequireResponseAsync(respond(message, cancellationToken));
     }
+
+    private Type? BaseResponder(Type request)
+        => _responders.Keys
+            .Select(k => k.Item1)
+            .FirstOrDefault(t => t != request && t.IsAssignableFrom(request));
 
     private static async ValueTask<T> RequireResponseAsync<T>(ValueTask<T> response)
     {
@@ -267,14 +263,6 @@ public sealed class TestMessageBus : IMessageBus, IRecordedMessages
         lock (_messages)
         {
             _messages.Add(new RecordedMessage(operation, message, options, schedule));
-        }
-    }
-
-    private object[] GetMessages(MessageOperation kind)
-    {
-        lock (_messages)
-        {
-            return _messages.Where(m => m.Kind == kind).Select(m => m.Message).ToArray();
         }
     }
 }

@@ -118,6 +118,18 @@ public sealed class MessageTrackingSession : IAsyncDisposable, IDisposable
         return items[0];
     }
 
+    private async Task<TrackedMessage> WaitForAsync(
+        Func<TrackedMessage, bool> predicate,
+        string description,
+        Func<TrackedMessage, bool>? abort,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(predicate);
+        var items = await WaitAsync(predicate, 1, description, null, cancellationToken, abort)
+            .ConfigureAwait(false);
+        return items[0];
+    }
+
     /// <summary>Waits for at least the given count, returning the first matching events in order.</summary>
     public Task<IReadOnlyList<TrackedMessage>> WaitForCountAsync(
         Func<TrackedMessage, bool> predicate,
@@ -136,6 +148,7 @@ public sealed class MessageTrackingSession : IAsyncDisposable, IDisposable
     public Task WaitForInactivityAsync(TimeSpan interval, CancellationToken cancellationToken = default)
     {
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(interval, TimeSpan.Zero);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(interval, _timeout);
         return WaitAsync(null, 0, $"inactivity for {interval}", interval, cancellationToken);
     }
 
@@ -171,8 +184,52 @@ public sealed class MessageTrackingSession : IAsyncDisposable, IDisposable
                 && (predicate is null || predicate(t)),
             $"{kind ?? stage.ToString()} {typeof(T).Name} by {consumer?.Name ?? "any consumer"} "
                 + $"on {host ?? "any host"}",
+            consumer is null ? null : TerminalFailure(consumer, host, predicate),
             cancellationToken).ConfigureAwait(false);
         return (T)item.Message!;
+    }
+
+    private static Func<TrackedMessage, bool> TerminalFailure<T>(
+        Type consumer,
+        string? host,
+        Func<T, bool>? predicate)
+    {
+        var attempts = new Dictionary<string, (string? Endpoint, bool? Matches)>(
+            StringComparer.Ordinal);
+        return m =>
+        {
+            if (m.Stage == MessageStage.ConsumeStarted
+                && m.ConsumerType == consumer
+                && (host is null || host == m.Host)
+                && m.MessageId is { } id
+                && IsOfType(m)
+                && Matches(m) is not false)
+            {
+                attempts[id] = (m.Endpoint, Matches(m));
+                return false;
+            }
+
+            return m.Error is not null
+                && m.Delivery is MessageDeliveryKind.RetriesExhausted
+                    or MessageDeliveryKind.Discarded
+                    or MessageDeliveryKind.DeadLettered
+                    or MessageDeliveryKind.Faulted
+                    or MessageDeliveryKind.Redelivered
+                    or MessageDeliveryKind.RedeliveriesExhausted
+                && m.MessageId is { } failed
+                && attempts.TryGetValue(failed, out var attempt)
+                && (attempt.Matches ?? Matches(m) ?? predicate is null)
+                && (m.ConsumerType == consumer
+                    || (m.ConsumerName is null && m.Endpoint == attempt.Endpoint));
+        };
+
+        static bool IsOfType(TrackedMessage m)
+            => m.Message is T
+                || (m.Message is null
+                    && (m.MessageType is null || typeof(T).IsAssignableFrom(m.MessageType)));
+
+        bool? Matches(TrackedMessage m)
+            => m.Message is null ? null : m.Message is T t && (predicate is null || predicate(t));
     }
 
     private async Task<IReadOnlyList<TrackedMessage>> WaitAsync(
@@ -180,7 +237,8 @@ public sealed class MessageTrackingSession : IAsyncDisposable, IDisposable
         int count,
         string description,
         TimeSpan? window,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Func<TrackedMessage, bool>? abort = null)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(_disposed, cancellationToken);
         var matches = new List<TrackedMessage>();
@@ -198,6 +256,11 @@ public sealed class MessageTrackingSession : IAsyncDisposable, IDisposable
                 if (_filter is not null && !_filter(item))
                 {
                     continue;
+                }
+
+                if (abort?.Invoke(item) == true)
+                {
+                    throw ThrowHelper.WaitAborted(description, item, Snapshot().Timeline);
                 }
 
                 if (predicate is null)
@@ -218,12 +281,12 @@ public sealed class MessageTrackingSession : IAsyncDisposable, IDisposable
             if (window.HasValue)
             {
                 var untilWindow = window.Value - Stopwatch.GetElapsedTime(quietSince);
-                if (untilWindow <= TimeSpan.Zero && window <= _timeout)
+                if (untilWindow <= TimeSpan.Zero)
                 {
                     return matches;
                 }
 
-                if (untilWindow < remaining)
+                if (untilWindow < remaining || predicate is not null)
                 {
                     remaining = untilWindow;
                 }

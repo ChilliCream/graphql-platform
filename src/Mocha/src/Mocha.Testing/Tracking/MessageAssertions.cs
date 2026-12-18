@@ -12,6 +12,17 @@ public static class MessageAssertions
     public static T ShouldHaveSent<T>(this ITrackedMessages source, Func<T, bool>? predicate = null)
         => Find(source, source.Sent<T>(), predicate, "sent");
 
+    public static T ShouldHaveScheduled<T>(
+        this ITrackedMessages source,
+        Func<T, bool>? predicate = null)
+        => Find(source, source.Scheduled<T>(), predicate, "scheduled");
+
+    public static void ShouldNotHavePublished<T>(this ITrackedMessages source)
+        => ExpectNone(source, source.Published<T>().Count != 0, $"publication of {typeof(T).Name}");
+
+    public static void ShouldNotHaveSent<T>(this ITrackedMessages source)
+        => ExpectNone(source, source.Sent<T>().Count != 0, $"send of {typeof(T).Name}");
+
     public static T ShouldHaveConsumed<T>(this ITrackedMessages source, Func<T, bool>? predicate = null)
         => Find(source, source.Consumed, predicate, "consumed");
 
@@ -41,7 +52,7 @@ public static class MessageAssertions
 
     /// <summary>Checks for failed attempts, including those recovered by a subsequent retry.</summary>
     public static void ShouldHaveNoFailures(this ITrackedMessages source)
-        => ExpectNone(source, source.Timeline.Any(m => m.Error is not null), "failures");
+        => ExpectNone(source, source.Failed.Count != 0, "failures");
 
     public static void ShouldHaveNoMessages(this ITrackedMessages source)
         => ExpectNone(source, source.Timeline.Count != 0, "message activity");
