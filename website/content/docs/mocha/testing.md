@@ -210,7 +210,7 @@ Use `WaitForCountAsync` for multiple matches and `AssertNoneAsync` for a negativ
 
 # Test durable messaging
 
-Use the real bus and provider. Start only `MessagingWorkers.Runtime` to pause outbox forwarding on a fresh test provider. Check committed business rows and outbox data from a second context. Decode stored envelopes with `runtime.DeserializeMessage(envelope)`. Repeat with a rollback. `run.Staged<T>()` and `run.RolledBack<T>()` list outbox messages by outcome, including a rollback to a savepoint. On PostgreSQL, RabbitMQ and Azure Service Bus, `Acknowledged` records a successful settlement call. Check `Released`, `SettlementSkipped` and `SettlementFailed` separately.
+Use the real bus and provider. Start only `MessagingWorkers.Runtime` to pause outbox forwarding on a fresh test provider. Check committed business rows and outbox data from a second context. With the EF Core PostgreSQL outbox, `context.ReadOutboxMessagesAsync(ct)` returns the persisted messages in the order they were written, each with its envelope (message type, destination, headers and body), attempt count and transaction ID. It reads in the transaction of the context, and it does not return a message the relay has dispatched, because the relay deletes that row. Decode a payload with `runtime.DeserializeMessage(message.Envelope)`. Repeat with a rollback. `run.Staged<T>()` and `run.RolledBack<T>()` list outbox messages by outcome, including a rollback to a savepoint. On PostgreSQL, RabbitMQ and Azure Service Bus, `Acknowledged` records a successful settlement call. Check `Released`, `SettlementSkipped` and `SettlementFailed` separately.
 
 # Snapshot a workflow
 

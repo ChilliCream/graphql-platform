@@ -129,7 +129,7 @@ public static class OutboxServiceCollectionExtensions
         return builder;
     }
 
-    private static void ConfigureOutboxTableInfo(OutboxTableInfo outbox, IModel model)
+    internal static void ConfigureOutboxTableInfo(OutboxTableInfo outbox, IModel model)
     {
         var outboxEntity = model.FindEntityType(typeof(OutboxMessage));
         if (outboxEntity is null)

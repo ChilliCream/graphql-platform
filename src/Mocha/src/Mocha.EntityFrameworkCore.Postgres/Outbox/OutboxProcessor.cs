@@ -769,8 +769,7 @@ file static class Serializer
     {
         try
         {
-            var envelope = reader.GetFieldValue<ReadOnlyMemory<byte>>(ordinal);
-            return MessageEnvelopeReader.Parse(envelope);
+            return PostgresOutboxEnvelope.Read(reader, ordinal);
         }
         catch (Exception ex)
         {
