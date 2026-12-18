@@ -43,4 +43,16 @@ public record OperationRequirement(
     string? InternalAlias = null)
 {
     internal IValueNode? DefaultValue { get; init; }
+
+    /// <summary>
+    /// Determines whether a field selection map uses syntax that only the Nitro Router can
+    /// evaluate: function calls, lambdas, coalesce operators, literals, and context paths.
+    /// </summary>
+    internal static bool UsesExtendedSyntax(IFieldSelectionMapSyntaxNode node)
+        => node.Kind is FieldSelectionMapSyntaxKind.FunctionCall
+                or FieldSelectionMapSyntaxKind.Lambda
+                or FieldSelectionMapSyntaxKind.CoalesceValueSelection
+                or FieldSelectionMapSyntaxKind.LiteralValueSelection
+            || node is PathNode { ContextName.Value: "context" }
+            || node.GetNodes().Any(UsesExtendedSyntax);
 }
