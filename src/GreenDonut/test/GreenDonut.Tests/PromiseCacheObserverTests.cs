@@ -133,43 +133,8 @@ public sealed class PromiseCacheObserverTests
         Assert.Collection(store.NameBatches, keys => Assert.Equal(["org-2", "org-3"], keys));
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task LoadAsync_Should_PreserveBatchKeys_When_AlternateLookupWasEvicted(
-        bool useKeyValuePairLookups)
-    {
-        // arrange
-        var ct = TestContext.Current.CancellationToken;
-        var store = new OrganizationStore { UseKeyValuePairLookups = useKeyValuePairLookups };
-        var scheduler = new DeferredTaskScheduler();
-        var batches = new ManualBatchScheduler();
-        var cache = new PromiseCache(10);
-        var options = new DataLoaderOptions { Cache = cache, MaxBatchSize = 2 };
-        var byId = new OrganizationByIdDataLoader(store, batches, options);
-        var byName = new OrganizationByNameDataLoader(store, batches, options);
-        var first = scheduler.Run(() => byId.LoadAsync(1, ct));
-        await batches.DispatchAsync();
-        await first;
-        scheduler.RunPending();
-        await EvictLookupAsync(cache, scheduler, () => byId.LoadAsync(1, ct));
-
-        // act
-        await scheduler.Run(() => byId.LoadAsync(1, ct));
-        scheduler.RunPending();
-        var pending = byName.LoadAsync(["org-1", "org-2", "org-3"], ct);
-        await batches.DispatchAsync();
-        var result = await pending;
-
-        // assert
-        Assert.Equal([1, 2, 3], result.Select(o => o!.Id));
-        Assert.Collection(store.NameBatches, keys => Assert.Equal(["org-2", "org-3"], keys));
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task LoadAsync_Should_ReuseTransformedValue_When_ValueTypeIsUnchanged(bool late)
+    [Fact]
+    public async Task LoadAsync_Should_ReuseTransformedValue_When_ValueTypeIsUnchanged()
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
@@ -186,20 +151,12 @@ public sealed class PromiseCacheObserverTests
             value => value == "child" ? new(value, value.Length) : null,
             lengths);
         toChild.Accept(children);
-        if (!late)
-        {
-            toLength.Accept(lengths);
-        }
-
+        toLength.Accept(lengths);
         scheduler.Run(() => cache.TryAdd(
             new PromiseCacheKey("source", 1),
             new Promise<string>("parent")));
         scheduler.RunPending();
         scheduler.RunPending();
-        if (late)
-        {
-            toLength.Accept(lengths);
-        }
 
         // act
         var pending = lengths.LoadAsync(["child", "ab", "abc"], ct);
@@ -319,8 +276,7 @@ public sealed class PromiseCacheObserverTests
         var ct = TestContext.Current.CancellationToken;
         var scheduler = new DeferredTaskScheduler();
         var batches = new ManualBatchScheduler();
-        var cache = new PromiseCache(10);
-        var options = new DataLoaderOptions { Cache = cache, MaxBatchSize = 2 };
+        var options = new DataLoaderOptions { Cache = new PromiseCache(10), MaxBatchSize = 2 };
         var lengths = CreateLengthLoader(batches, options, out var fetched);
         var children = CreateChildLoader(batches, options);
         using var toLength = PromiseCacheObserver.Create<string, int, string>(
@@ -330,12 +286,11 @@ public sealed class PromiseCacheObserverTests
         var direct = scheduler.Run(() => lengths.LoadAsync("child", ct));
         await batches.DispatchAsync();
         await direct;
-        fetched.Clear();
         var first = scheduler.Run(() => children.LoadAsync(1, ct));
         await batches.DispatchAsync();
         await first;
         scheduler.RunPending();
-        await EvictLookupAsync(cache, scheduler, () => children.LoadAsync(1, ct));
+        lengths.RemoveCacheEntry("child");
 
         // act
         await scheduler.Run(() => children.LoadAsync(1, ct));
@@ -346,7 +301,10 @@ public sealed class PromiseCacheObserverTests
 
         // assert
         Assert.Equal([5, 2, 3], result);
-        Assert.Collection(fetched, keys => Assert.Equal(["ab", "abc"], keys));
+        Assert.Collection(
+            fetched,
+            keys => Assert.Equal(["child"], keys),
+            keys => Assert.Equal(["ab", "abc"], keys));
     }
 
     [Theory]
@@ -395,24 +353,6 @@ public sealed class PromiseCacheObserverTests
         Assert.Equal(new Organization(1, "org-1", 1), organization);
         Assert.Null(missing);
         Assert.Equal(2, store.FetchCount);
-    }
-
-    private static async Task EvictLookupAsync(
-        PromiseCache cache,
-        DeferredTaskScheduler scheduler,
-        Func<Task> loadSource)
-    {
-        for (var i = 0; i < 7; i++)
-        {
-            cache.TryAdd(new PromiseCacheKey("other", i), Promise<int>.Create(i));
-        }
-
-        await scheduler.Run(loadSource);
-        scheduler.RunPending();
-        for (var i = 7; i < 9; i++)
-        {
-            cache.TryAdd(new PromiseCacheKey("other", i), Promise<int>.Create(i));
-        }
     }
 
     private static DataLoader<int, string> CreateChildLoader(

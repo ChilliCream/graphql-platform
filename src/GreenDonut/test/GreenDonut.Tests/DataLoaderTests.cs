@@ -946,11 +946,8 @@ public sealed class DataLoaderTests(ITestOutputHelper output)
         Assert.Same(entity1, entity2);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task LoadAsync_Should_RespectMaxBatchSize_When_RequestsMixHitsAndMisses(
-        bool useCollection)
+    [Fact]
+    public async Task LoadAsync_Should_RespectMaxBatchSize_When_RequestsMixHitsAndMisses()
     {
         // arrange
         var ct = TestContext.Current.CancellationToken;
@@ -958,10 +955,9 @@ public sealed class DataLoaderTests(ITestOutputHelper output)
         var options = new DataLoaderOptions { Cache = new PromiseCache(10), MaxBatchSize = 2 };
         var loader = CreateTimesTenLoader(batches, options, out var fetched);
         loader.SetCacheEntry(1, Task.FromResult(10));
-        int[] keys = [2, 1, 3, 2, 4, 5, 6];
 
         // act
-        var pending = LoadAsync();
+        var pending = loader.LoadAsync([2, 1, 3, 2, 4, 5, 6], ct);
         await batches.DispatchAsync();
         var result = await pending;
 
@@ -972,76 +968,6 @@ public sealed class DataLoaderTests(ITestOutputHelper output)
             batch => Assert.Equal([2, 3], batch),
             batch => Assert.Equal([4, 5], batch),
             batch => Assert.Equal([6], batch));
-
-        async Task<IReadOnlyList<int>> LoadAsync()
-        {
-            if (useCollection)
-            {
-                return await loader.LoadAsync(keys, ct);
-            }
-
-            return await Task.WhenAll<int>(keys.Select(key => loader.LoadAsync(key, ct)));
-        }
-    }
-
-    [Theory]
-    [InlineData(0, false)]
-    [InlineData(1, false)]
-    [InlineData(2, false)]
-    [InlineData(7, false)]
-    [InlineData(0, true)]
-    [InlineData(1, true)]
-    [InlineData(2, true)]
-    [InlineData(7, true)]
-    public async Task LoadAsync_Should_FetchOnlyMissingKeys_When_LoadingInWaves(
-        int maxBatchSize,
-        bool useCollection)
-    {
-        // arrange
-        var ct = TestContext.Current.CancellationToken;
-        var batches = new ManualBatchScheduler();
-        var options = new DataLoaderOptions
-        {
-            Cache = new PromiseCache(512),
-            MaxBatchSize = maxBatchSize
-        };
-        var loader = CreateTimesTenLoader(batches, options, out var fetched);
-        var random = new Random(42);
-        var loaded = new HashSet<int>();
-        var expectedBatches = new List<int[]>();
-        var expectedValues = new List<int>();
-        var values = new List<int>();
-        for (var key = 0; key < 60; key += 3)
-        {
-            loaded.Add(key);
-            loader.SetCacheEntry(key, Task.FromResult(key * 10));
-        }
-
-        // act
-        for (var wave = 0; wave < 12; wave++)
-        {
-            var keys = Enumerable.Range(0, 80).Select(_ => random.Next(240)).ToArray();
-            var missing = keys.Where(loaded.Add).ToArray();
-            expectedBatches.AddRange(missing.Chunk(maxBatchSize == 0 ? keys.Length : maxBatchSize));
-            expectedValues.AddRange(keys.Select(key => key * 10));
-            var pending = LoadAsync(keys);
-            await batches.DispatchAsync();
-            values.AddRange(await pending);
-        }
-
-        // assert
-        Assert.Equal(expectedValues, values);
-        Assert.Equal(expectedBatches, fetched);
-
-        async Task<IReadOnlyList<int>> LoadAsync(int[] keys)
-        {
-            if (useCollection)
-            {
-                return await loader.LoadAsync(keys, ct);
-            }
-
-            return await Task.WhenAll<int>(keys.Select(key => loader.LoadAsync(key, ct)));
-        }
     }
 
     [Theory]

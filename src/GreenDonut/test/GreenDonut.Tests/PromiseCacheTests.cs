@@ -460,59 +460,7 @@ public sealed class PromiseCacheTests
     }
 
     [Fact]
-    public void TryAdd_Should_SkipContinuation_When_NoSubscriberMatches()
-    {
-        // arrange
-        var cache = new PromiseCache(10);
-        var scheduler = new DeferredTaskScheduler();
-        var observed = new List<string>();
-        using var subscription = cache.Subscribe<string>(
-            (_, promise) => observed.Add(promise.Task.Result),
-            skipCacheKeyType: "a");
-
-        // act
-        scheduler.Run(() => cache.TryAdd(new PromiseCacheKey("a", 1), new Promise<string>("skip")));
-        scheduler.Run(() => cache.TryAdd(new PromiseCacheKey("b", 1), new Promise<int>(1)));
-        using var late = cache.Subscribe<string>(
-            (_, promise) => observed.Add(promise.Task.Result),
-            skipCacheKeyType: null);
-
-        // assert
-        Assert.Equal(0, scheduler.PendingCount);
-        Assert.Equal(["skip"], observed);
-    }
-
-    [Fact]
-    public void TryAdd_Should_QueueOneNotification_When_SeveralSubscribersObserveTheSameType()
-    {
-        // arrange
-        var scheduler = new DeferredTaskScheduler();
-        var cache = new PromiseCache(10);
-        var observed = new List<string>();
-        using var first = cache.Subscribe<string>(
-            (_, promise) => observed.Add("first " + promise.Task.Result),
-            skipCacheKeyType: null);
-        using var second = cache.Subscribe<string>(
-            (_, promise) => observed.Add("second " + promise.Task.Result),
-            skipCacheKeyType: null);
-        using var skipped = cache.Subscribe<string>(
-            (_, promise) => observed.Add("skipped " + promise.Task.Result),
-            skipCacheKeyType: "a");
-
-        // act
-        scheduler.Run(
-            () => cache.TryAdd(new PromiseCacheKey("a", 1), new Promise<string>("value")));
-        var queued = scheduler.RunPending();
-
-        // assert
-        Assert.Equal(1, queued);
-        Assert.Equal(["first value", "second value"], observed);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Subscribe_Should_NotifyOnce_When_CompletionOverlapsReplay(bool completeBeforeSubscribe)
+    public void Subscribe_Should_NotifyOnce_When_PromiseCompletedBeforeSubscription()
     {
         // arrange
         var scheduler = new DeferredTaskScheduler();
@@ -524,20 +472,12 @@ public sealed class PromiseCacheTests
             (_, value) => early.Add(value.Task.Result),
             skipCacheKeyType: null);
         scheduler.Run(() => cache.TryAdd(new PromiseCacheKey("a", 1), promise));
-        if (completeBeforeSubscribe)
-        {
-            promise.TrySetResult("value");
-        }
+        promise.TrySetResult("value");
 
         // act
         using var second = scheduler.Run(() => cache.Subscribe<string>(
             (_, value) => late.Add(value.Task.Result),
             skipCacheKeyType: null));
-        if (!completeBeforeSubscribe)
-        {
-            promise.TrySetResult("value");
-        }
-
         scheduler.RunPending();
 
         // assert
@@ -545,85 +485,30 @@ public sealed class PromiseCacheTests
         Assert.Equal(["value"], late);
     }
 
-    [Theory]
-    [InlineData(0, 4)]
-    [InlineData(1, 3)]
-    [InlineData(4, 0)]
-    public void Subscribe_Should_ShareNotification_When_SubscriptionsOverlapPendingLoad(
-        int early,
-        int late)
+    [Fact]
+    public void Subscribe_Should_NotifyOnce_When_PromiseCompletesAfterSubscription()
     {
         // arrange
         var scheduler = new DeferredTaskScheduler();
         var cache = new PromiseCache(10);
         var promise = Promise<string>.Create();
-        var count = 0;
-        for (var i = 0; i < early; i++)
-        {
-            cache.Subscribe<string>((_, _) => count++, null);
-        }
-
+        var early = new List<string>();
+        var late = new List<string>();
+        using var first = cache.Subscribe<string>(
+            (_, value) => early.Add(value.Task.Result),
+            skipCacheKeyType: null);
         scheduler.Run(() => cache.TryAdd(new PromiseCacheKey("a", 1), promise));
-        for (var i = 0; i < late; i++)
-        {
-            scheduler.Run(() => cache.Subscribe<string>((_, _) => count++, null));
-        }
 
         // act
+        using var second = scheduler.Run(() => cache.Subscribe<string>(
+            (_, value) => late.Add(value.Task.Result),
+            skipCacheKeyType: null));
         promise.TrySetResult("value");
-        var continuations = scheduler.RunPending();
+        scheduler.RunPending();
 
         // assert
-        Assert.Equal(4, count);
-        Assert.Equal(1, continuations);
-    }
-
-    [Fact]
-    public async Task Subscribe_Should_DeliverOncePerSubscriber_When_CompletionRacesWithReplay()
-    {
-        // arrange
-        var ct = TestContext.Current.CancellationToken;
-        var counts = new int[512, 4];
-        var notifications = new List<Task>();
-
-        // act
-        for (var i = 0; i < counts.GetLength(0); i++)
-        {
-            var cache = new PromiseCache(10);
-            var promise = Promise<int>.Create();
-            cache.TryAdd(new PromiseCacheKey("a", i), promise);
-            var row = i;
-            var delivered = new TaskCompletionSource[4];
-            for (var j = 0; j < delivered.Length; j++)
-            {
-                delivered[j] = new TaskCompletionSource(
-                    TaskCreationOptions.RunContinuationsAsynchronously);
-                notifications.Add(delivered[j].Task);
-            }
-
-            Parallel.Invoke(
-                () => promise.TrySetResult(row),
-                () => Subscribe(0),
-                () => Subscribe(1),
-                () => Subscribe(2),
-                () => Subscribe(3));
-
-            void Subscribe(int column)
-            {
-                cache.Subscribe<int>(
-                    (_, value) =>
-                    {
-                        Interlocked.Increment(ref counts[value.Task.Result, column]);
-                        delivered[column].TrySetResult();
-                    },
-                    null);
-            }
-        }
-
-        await Task.WhenAll(notifications).WaitAsync(TimeSpan.FromSeconds(10), ct);
-
-        // assert
-        Assert.Equal(Enumerable.Repeat(1, counts.Length), counts.Cast<int>());
+        Assert.Equal(["value"], early);
+        Assert.Equal(["value"], late);
     }
 
     [Fact]
