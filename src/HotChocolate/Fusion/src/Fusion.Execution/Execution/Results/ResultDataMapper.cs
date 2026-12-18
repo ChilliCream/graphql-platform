@@ -1,5 +1,4 @@
 using System.Text.Json;
-using HotChocolate.Fusion.Converters;
 using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Fusion.Language;
 using HotChocolate.Fusion.Text.Json;
@@ -46,7 +45,7 @@ internal static class ResultDataMapper
         }
 
         return Visit(valueSelection, result, type, schema, contextRoots, requirement.InternalAlias,
-            requirement.ReadBindings, writer);
+            requirement.ReadScope, writer);
     }
 
     private static bool Applies(
@@ -130,7 +129,7 @@ internal static class ResultDataMapper
         ISchemaDefinition schema,
         ReadOnlySpan<ContextRootElement> contextRoots,
         string? internalAlias,
-        SelectionSetNode? reads,
+        RequirementReadScope? reads,
         JsonWriter writer)
     {
         switch (node)
@@ -167,7 +166,7 @@ internal static class ResultDataMapper
         ISchemaDefinition schema,
         ReadOnlySpan<ContextRootElement> contextRoots,
         string? internalAlias,
-        SelectionSetNode? reads,
+        RequirementReadScope? reads,
         JsonWriter writer)
     {
         foreach (var branch in node.Branches)
@@ -188,10 +187,16 @@ internal static class ResultDataMapper
         ISchemaDefinition schema,
         ReadOnlySpan<ContextRootElement> contextRoots,
         string? internalAlias,
-        SelectionSetNode? reads,
+        RequirementReadScope? reads,
         JsonWriter writer)
     {
         var resolved = ResolvePath(schema, contextRoots, result, node, internalAlias, ref reads);
+        return TryWritePathValue(resolved, type, writer);
+    }
+
+    private static bool TryWritePathValue(
+        CompositeResultElement resolved, ITypeNode? type, JsonWriter writer)
+    {
         var valueKind = resolved.ValueKind;
 
         if (valueKind is JsonValueKind.Undefined)
@@ -278,7 +283,7 @@ internal static class ResultDataMapper
         ISchemaDefinition schema,
         ReadOnlySpan<ContextRootElement> contextRoots,
         string? internalAlias,
-        SelectionSetNode? reads,
+        RequirementReadScope? reads,
         JsonWriter writer)
     {
         if (result.ValueKind is not JsonValueKind.Object)
@@ -299,7 +304,16 @@ internal static class ResultDataMapper
 
             bool written;
 
-            if (field.ValueSelection is null)
+            if (field.ValueSelection is null && reads is not null)
+            {
+                var resolved = reads.TryGetResponseKey(
+                        field, result.AssertSelectionSet().Type, out var responseKey, out _)
+                    && result.TryGetProperty(responseKey, out var value)
+                        ? value
+                        : default;
+                written = TryWritePathValue(resolved, type: null, writer);
+            }
+            else if (field.ValueSelection is null)
             {
                 var pathNode = new PathNode(
                     new PathSegmentNode(null, field.Name, field.Arguments, null, null));
@@ -331,7 +345,7 @@ internal static class ResultDataMapper
         ISchemaDefinition schema,
         ReadOnlySpan<ContextRootElement> contextRoots,
         string? internalAlias,
-        SelectionSetNode? reads,
+        RequirementReadScope? reads,
         JsonWriter writer)
     {
         var resolved = ResolvePath(
@@ -371,7 +385,7 @@ internal static class ResultDataMapper
         ISchemaDefinition schema,
         ReadOnlySpan<ContextRootElement> contextRoots,
         string? internalAlias,
-        SelectionSetNode? reads,
+        RequirementReadScope? reads,
         JsonWriter writer)
     {
         var resolved = ResolvePath(
@@ -408,7 +422,7 @@ internal static class ResultDataMapper
         ITypeNode? elementType,
         ISchemaDefinition schema,
         ReadOnlySpan<ContextRootElement> contextRoots,
-        SelectionSetNode? reads,
+        RequirementReadScope? reads,
         JsonWriter writer)
     {
         if (result.ValueKind is not JsonValueKind.Array)
@@ -473,9 +487,8 @@ internal static class ResultDataMapper
         CompositeResultElement result,
         PathNode path,
         string? internalAlias,
-        ref SelectionSetNode? reads)
+        ref RequirementReadScope? reads)
     {
-        var isContextPath = path.ContextName is not null;
         if (path.ContextName is not null)
         {
             // A context path starts at the element that sets the context. That element is
@@ -488,7 +501,7 @@ internal static class ResultDataMapper
 
             result = root.Element;
             reads = root.ReadBindings;
-            if (ReferenceEquals(reads, OperationRequirement.UnresolvedReadBindings))
+            if (ReferenceEquals(reads, RequirementReadScope.Empty))
             {
                 return default;
             }
@@ -501,7 +514,8 @@ internal static class ResultDataMapper
             throw new InvalidOperationException("Only object results are supported.");
         }
 
-        if (path.TypeName is not null)
+        // A bound read scope applies the type conditions of the path with its response keys.
+        if (reads is null && path.TypeName is not null)
         {
             var type = schema.Types.GetType<IOutputTypeDefinition>(path.TypeName.Value);
 
@@ -520,17 +534,14 @@ internal static class ResultDataMapper
             var currentFieldName = internalAlias ?? currentSegment.FieldName.Value;
             if (reads is not null)
             {
-                var arguments = FieldSelectionMapValueNodeConverter.Convert(
-                    currentSegment.Arguments);
-                if (!TryResolveRead(reads, currentSegment.FieldName.Value, arguments,
-                    schema, currentResult.AssertSelectionSet().Type, isContextPath, out var read)
-                    || read is null)
+                if (!reads.TryGetResponseKey(
+                    currentSegment, currentResult.AssertSelectionSet().Type,
+                    out var responseKey, out reads))
                 {
                     return default;
                 }
 
-                currentFieldName = read.Alias?.Value ?? read.Name.Value;
-                reads = read.SelectionSet;
+                currentFieldName = responseKey;
             }
 
             internalAlias = null;
@@ -556,11 +567,15 @@ internal static class ResultDataMapper
                 currentResult = fieldResult;
                 currentValueKind = fieldResultValueKind;
 
-                var type = schema.Types.GetType<IOutputTypeDefinition>(currentSegment.TypeName.Value);
-
-                if (!type.IsAssignableFrom(currentResult.AssertSelectionSet().Type))
+                if (reads is null)
                 {
-                    return default;
+                    var type = schema.Types.GetType<IOutputTypeDefinition>(
+                        currentSegment.TypeName.Value);
+
+                    if (!type.IsAssignableFrom(currentResult.AssertSelectionSet().Type))
+                    {
+                        return default;
+                    }
                 }
 
                 currentSegment = currentSegment.PathSegment;
@@ -583,54 +598,5 @@ internal static class ResultDataMapper
         }
 
         return currentResult;
-    }
-
-    private static bool TryResolveRead(
-        SelectionSetNode reads,
-        string name,
-        IReadOnlyList<HotChocolate.Language.ArgumentNode> arguments,
-        ISchemaDefinition schema,
-        IComplexTypeDefinition runtimeType,
-        bool isContextPath,
-        out FieldNode? match)
-    {
-        match = null;
-        foreach (var selection in reads.Selections)
-        {
-            FieldNode? candidate = null;
-            if (selection is FieldNode field)
-            {
-                if ((field.Name.Value == name
-                        && OperationRequirement.HaveSameArguments(arguments, field.Arguments))
-                    || (isContextPath && arguments.Count == 0 && field.Alias?.Value == name))
-                {
-                    candidate = field;
-                }
-            }
-            else if (selection is InlineFragmentNode fragment
-                && (fragment.TypeCondition is null || schema.Types
-                    .GetType<IOutputTypeDefinition>(fragment.TypeCondition.Name.Value)
-                    .IsAssignableFrom(runtimeType)))
-            {
-                if (!TryResolveRead(
-                    fragment.SelectionSet, name, arguments, schema,
-                    runtimeType, isContextPath, out candidate))
-                {
-                    return false;
-                }
-            }
-
-            if (candidate is not null)
-            {
-                if (match is not null && !SyntaxComparer.BySyntax.Equals(match, candidate))
-                {
-                    return false;
-                }
-
-                match = candidate;
-            }
-        }
-
-        return true;
     }
 }

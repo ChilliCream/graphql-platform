@@ -54,9 +54,13 @@ public record OperationRequirement(
     // UnresolvedReadBindings denotes a failed binding attempt.
     internal SelectionSetNode? ReadBindings { get; init; }
 
+    // The response keys of ReadBindings by map segment and runtime type; null when
+    // ReadBindings is null.
+    internal RequirementReadScope? ReadScope { get; init; }
+
     internal IValueSelectionNode? AuthoredContextMap { get; init; }
 
-    internal ImmutableArray<SelectionSetNode?> ContextReadBindings { get; init; }
+    internal ImmutableArray<RequirementReadScope?> ContextReadBindings { get; init; }
 
     internal OperationRequirement BindIfSupported(Operation operation, string? apolloEntityType)
     {
@@ -101,7 +105,9 @@ public record OperationRequirement(
         var parents = ResolveReadParents(operation, Path);
         var contextReads = ValueSelectionToSelectionSetRewriter.RewriteContextPaths(
             [AuthoredContextMap ?? Map]);
-        var contextBindings = ImmutableArray.CreateBuilder<SelectionSetNode?>(ContextRoots.Length);
+        var schema = operation.Schema;
+        var contextBindings =
+            ImmutableArray.CreateBuilder<RequirementReadScope?>(ContextRoots.Length);
         foreach (var root in ContextRoots)
         {
             var contextParents = ResolveReadParents(operation, root.Path);
@@ -111,16 +117,21 @@ public record OperationRequirement(
             }
 
             contextBindings.Add(contextReads.TryGetValue(root.Name, out var selectionSet)
-                ? BindReads(selectionSet, contextParents, expectedKey: null,
-                    responsePath: AuthoredContextMap is null)
-                    ?? UnresolvedReadBindings
+                ? RequirementReadScope.Create(
+                    Map,
+                    BindReads(selectionSet, contextParents, expectedKey: null,
+                        responsePath: AuthoredContextMap is null) ?? UnresolvedReadBindings,
+                    contextParents,
+                    schema)
                 : null);
         }
 
+        var readBindings = BindReads(reads, parents, InternalAlias, responsePath: false)
+            ?? UnresolvedReadBindings;
         return this with
         {
-            ReadBindings = BindReads(reads, parents, InternalAlias, responsePath: false)
-                ?? UnresolvedReadBindings,
+            ReadBindings = readBindings,
+            ReadScope = RequirementReadScope.Create(Map, readBindings, parents, schema),
             ContextReadBindings = contextBindings.MoveToImmutable()
         };
     }
@@ -374,7 +385,7 @@ public record OperationRequirement(
         return parents;
     }
 
-    private static List<SelectionSet> GetReadChildren(IEnumerable<Selection> selections)
+    internal static List<SelectionSet> GetReadChildren(IEnumerable<Selection> selections)
     {
         var children = new List<SelectionSet>();
         foreach (var selection in selections)

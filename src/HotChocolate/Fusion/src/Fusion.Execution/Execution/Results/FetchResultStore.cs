@@ -4543,7 +4543,7 @@ AddErrors_Next:
 
         public ContextRootResolver(
             ImmutableArray<RequirementContextRoot> contextRoots,
-            ImmutableArray<SelectionSetNode?> readBindings,
+            ImmutableArray<RequirementReadScope?> readBindings,
             int targetDepth)
         {
             var contexts = new List<ContextRootCandidates>();
@@ -4646,7 +4646,7 @@ AddErrors_Next:
         private readonly record struct ContextRootCandidates(string Name, List<ContextRootCandidate> Candidates);
 
         private readonly record struct ContextRootCandidate(
-            int LevelsUp, ImmutableArray<string> TypeNames, SelectionSetNode? ReadBindings);
+            int LevelsUp, ImmutableArray<string> TypeNames, RequirementReadScope? ReadBindings);
     }
 
     private readonly record struct LeafValue(Selection Selection, CompositeResultElement Value);
