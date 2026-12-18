@@ -1926,6 +1926,115 @@ public sealed class SchemaComposerTests
             """);
     }
 
+    [Fact]
+    public void Compose_Should_ReportKeyInvalidFieldsType_When_LookupReturnsTypeWithNonStringKey()
+    {
+        // arrange
+        var log = new CompositionLog();
+        var composer = new SchemaComposer(
+            [
+                new SourceSchemaText(
+                    "Accounts",
+                    """
+                    type Query { userById(id: ID!): User @lookup }
+
+                    type User @key(fields: true) { id: ID! name: String }
+                    """)
+            ],
+            new SchemaComposerOptions(),
+            log);
+
+        // act
+        var result = composer.Compose();
+
+        // assert
+        Assert.True(result.IsFailure);
+        Assert.Equal(
+            [
+                "KEY_INVALID_FIELDS_TYPE: A @key directive on type 'User' in schema 'Accounts' "
+                + "must specify a string value for the 'fields' argument."
+            ],
+            log.Select(e => $"{e.Code}: {e.Message}"));
+    }
+
+    [Fact]
+    public void Compose_Should_ReportKeyInvalidFieldsType_When_ImplementedInterfaceHasNonStringKey()
+    {
+        // arrange
+        var log = new CompositionLog();
+        var composer = new SchemaComposer(
+            [
+                new SourceSchemaText(
+                    "Accounts",
+                    """
+                    type Query { nodes: [Entity] }
+
+                    interface Entity @key(fields: true) { id: ID! }
+
+                    type User implements Entity { id: ID! name: String }
+                    """)
+            ],
+            new SchemaComposerOptions(),
+            log);
+
+        // act
+        var result = composer.Compose();
+
+        // assert
+        Assert.True(result.IsFailure);
+        Assert.Equal(
+            [
+                "KEY_INVALID_FIELDS_TYPE: A @key directive on type 'Entity' in schema 'Accounts' "
+                + "must specify a string value for the 'fields' argument."
+            ],
+            log.Select(e => $"{e.Code}: {e.Message}"));
+    }
+
+    [Fact]
+    public void Compose_Should_ReportKeyInvalidFieldsType_When_ShareableIsInferredForTypeWithNonStringKey()
+    {
+        // arrange
+        var log = new CompositionLog();
+        var options = new SchemaComposerOptions();
+        options.SourceSchemas["Accounts"] = new SourceSchemaOptions
+        {
+            Preprocessor = { InferShareable = true }
+        };
+        var composer = new SchemaComposer(
+            [
+                new SourceSchemaText(
+                    "Accounts",
+                    """
+                    type Query { user: User }
+
+                    type User @key(fields: true) { id: ID! name: String }
+                    """),
+                new SourceSchemaText(
+                    "Reviews",
+                    """
+                    type Query { reviewedUser: User }
+
+                    type User @key(fields: true) { id: ID! name: String }
+                    """)
+            ],
+            options,
+            log);
+
+        // act
+        var result = composer.Compose();
+
+        // assert
+        Assert.True(result.IsFailure);
+        Assert.Equal(
+            [
+                "KEY_INVALID_FIELDS_TYPE: A @key directive on type 'User' in schema 'Accounts' "
+                + "must specify a string value for the 'fields' argument.",
+                "KEY_INVALID_FIELDS_TYPE: A @key directive on type 'User' in schema 'Reviews' "
+                + "must specify a string value for the 'fields' argument."
+            ],
+            log.Select(e => $"{e.Code}: {e.Message}"));
+    }
+
     private static string PrintClientDirectivesAndTypes(
         MutableSchemaDefinition schema,
         params string[] typeNames)

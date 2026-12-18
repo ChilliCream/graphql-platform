@@ -385,8 +385,10 @@ internal sealed partial class SourceSchemaPreprocessor(
                 var keyLookup = new HashSet<string>();
                 foreach (var keyDirective in type.GetKeyDirectives())
                 {
-                    var fieldsArgument = (string)keyDirective.Arguments[ArgumentNames.Fields].Value!;
-                    keyLookup.Add(fieldsArgument);
+                    if (keyDirective.Arguments[ArgumentNames.Fields] is StringValueNode fieldsArgument)
+                    {
+                        keyLookup.Add(fieldsArgument.Value);
+                    }
                 }
 
                 foreach (var field in type.Fields)
@@ -623,8 +625,10 @@ internal sealed partial class SourceSchemaPreprocessor(
             {
                 foreach (var keyDirective in interfaceType.GetKeyDirectives())
                 {
-                    var fieldsArgument = keyDirective.Arguments[ArgumentNames.Fields].Value!;
-                    complexType.ApplyKeyDirective((string)fieldsArgument);
+                    if (keyDirective.Arguments[ArgumentNames.Fields] is StringValueNode fieldsArgument)
+                    {
+                        complexType.ApplyKeyDirective(fieldsArgument.Value);
+                    }
                 }
             }
         }
