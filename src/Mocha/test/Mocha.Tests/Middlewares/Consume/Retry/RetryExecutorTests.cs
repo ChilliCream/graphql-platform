@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Mocha.Tests.Middlewares.Consume.Retry;
 
@@ -965,7 +966,347 @@ public sealed class RetryExecutorTests
         Assert.Equal(3, counter.Count);
     }
 
+    [Fact]
+    public async Task ExecuteAsync_Should_ArmDelayBeforeOnRetry_When_OnRetryAdvancesTheClock()
+    {
+        // arrange
+        var delay = TimeSpan.FromMinutes(5);
+        var rules = BuildRules(p => p.On<InvalidOperationException>().Retry([delay, delay]));
+        var clock = new CountingTimeProvider();
+        var counter = new Counter();
+        var timersAtRetry = new List<int>();
+
+        // act
+        var execution = RetryExecutor.ExecuteAsync(
+            rules,
+            counter,
+            static s =>
+            {
+                s.Increment();
+                return s.Count <= 2
+                    ? throw new InvalidOperationException("transient")
+                    : ValueTask.CompletedTask;
+            },
+            onRetry: (_, _, _, retryDelay) =>
+            {
+                timersAtRetry.Add(clock.TimersCreated);
+                clock.Advance(retryDelay);
+            },
+            onDiscard: null,
+            clock,
+            TestContext.Current.CancellationToken).AsTask();
+        await execution.WaitAsync(s_bound, TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal([1, 2], timersAtRetry);
+        Assert.Equal(3, counter.Count);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_Should_HoldTheNextAttempt_Until_ClockReachesTheDelay()
+    {
+        // arrange
+        var delay = TimeSpan.FromMinutes(5);
+        var rules = BuildRules(p => p.On<InvalidOperationException>().Retry([delay]));
+        var clock = new CountingTimeProvider();
+        var counter = new Counter();
+        var delays = new List<TimeSpan>();
+
+        // act
+        var execution = RetryExecutor.ExecuteAsync(
+            rules,
+            counter,
+            static s =>
+            {
+                s.Increment();
+                return s.Count == 1
+                    ? throw new InvalidOperationException("transient")
+                    : ValueTask.CompletedTask;
+            },
+            onRetry: (_, _, _, retryDelay) => delays.Add(retryDelay),
+            onDiscard: null,
+            clock,
+            TestContext.Current.CancellationToken).AsTask();
+        clock.Advance(delay - TimeSpan.FromTicks(1));
+        var attemptsBeforeDelayElapsed = counter.Count;
+        var completedBeforeDelayElapsed = execution.IsCompleted;
+        clock.Advance(TimeSpan.FromTicks(1));
+        await execution.WaitAsync(s_bound, TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal([delay], delays);
+        Assert.Equal(1, attemptsBeforeDelayElapsed);
+        Assert.False(completedBeforeDelayElapsed);
+        Assert.Equal(2, counter.Count);
+        Assert.Equal(1, clock.TimersCreated);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_Should_NotCreateTimer_When_DelayIsZero()
+    {
+        // arrange
+        var rules = BuildRules(p =>
+            p.On<InvalidOperationException>().Retry(2, TimeSpan.Zero, RetryBackoffType.Constant));
+        var clock = new CountingTimeProvider();
+        var counter = new Counter();
+        var delays = new List<TimeSpan>();
+
+        // act
+        var execution = RetryExecutor.ExecuteAsync(
+            rules,
+            counter,
+            static s =>
+            {
+                s.Increment();
+                return s.Count <= 2
+                    ? throw new InvalidOperationException("transient")
+                    : ValueTask.CompletedTask;
+            },
+            onRetry: (_, _, _, retryDelay) => delays.Add(retryDelay),
+            onDiscard: null,
+            clock,
+            TestContext.Current.CancellationToken).AsTask();
+        await execution.WaitAsync(s_bound, TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal([TimeSpan.Zero, TimeSpan.Zero], delays);
+        Assert.Equal(0, clock.TimersCreated);
+        Assert.Equal(3, counter.Count);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_Should_CancelTheArmedDelay_When_CancellationIsRequested()
+    {
+        // arrange
+        var rules = BuildRules(p =>
+            p.On<InvalidOperationException>().Retry(2, TimeSpan.FromMinutes(5), RetryBackoffType.Constant));
+        var clock = new CountingTimeProvider();
+        var counter = new Counter();
+        var calls = new List<string>();
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+
+        // act
+        var execution = RetryExecutor.ExecuteAsync(
+            rules,
+            counter,
+            static s =>
+            {
+                s.Increment();
+                throw new InvalidOperationException("fail");
+            },
+            onRetry: (_, _, _, _) => calls.Add("retry"),
+            onDiscard: (_, _) => calls.Add("discard"),
+            clock,
+            cts.Token,
+            onExhausted: (_, _) => calls.Add("exhausted")).AsTask();
+        await cts.CancelAsync();
+
+        // assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => execution.WaitAsync(s_bound, TestContext.Current.CancellationToken));
+        Assert.Equal(["retry"], calls);
+        Assert.Equal(1, counter.Count);
+        Assert.Equal(1, clock.TimersCreated);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_Should_PropagateCallbackFailure_When_OnRetryThrows()
+    {
+        // arrange
+        var rules = BuildRules(p =>
+            p.On<InvalidOperationException>().Retry(2, TimeSpan.FromMinutes(5), RetryBackoffType.Constant));
+        var clock = new CountingTimeProvider();
+        var counter = new Counter();
+        var failure = new NotSupportedException("The observer failed.");
+
+        // act
+        var exception = await Assert.ThrowsAsync<NotSupportedException>(() => RetryExecutor.ExecuteAsync(
+            rules,
+            counter,
+            static s =>
+            {
+                s.Increment();
+                throw new InvalidOperationException("fail");
+            },
+            onRetry: (_, _, _, _) => throw failure,
+            onDiscard: null,
+            clock,
+            TestContext.Current.CancellationToken).AsTask());
+
+        // assert
+        Assert.Same(failure, exception);
+        Assert.Equal(1, counter.Count);
+        Assert.Equal(1, clock.TimersCreated);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExecuteAsync_Should_InvokeOnExhaustedOnceAfterTheLastRetry_When_RetriesAreExhausted(
+        bool thenDeadLetter)
+    {
+        // arrange
+        var rules = BuildRules(p =>
+        {
+            var retry = p.On<InvalidOperationException>().Retry(2, TimeSpan.Zero, RetryBackoffType.Constant);
+            if (thenDeadLetter)
+            {
+                retry.ThenDeadLetter();
+            }
+        });
+        var counter = new Counter();
+        var calls = new List<string>();
+        var exhausted = new List<(Counter State, Exception Exception, int Attempts)>();
+
+        // act
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => RetryExecutor.ExecuteAsync(
+            rules,
+            counter,
+            static s =>
+            {
+                s.Increment();
+                throw new InvalidOperationException($"attempt {s.Count}");
+            },
+            onRetry: (_, _, attempt, _) => calls.Add($"retry {attempt}"),
+            onDiscard: (_, _) => calls.Add("discard"),
+            TimeProvider.System,
+            TestContext.Current.CancellationToken,
+            onExhausted: (state, error) =>
+            {
+                calls.Add("exhausted");
+                exhausted.Add((state, error, state.Count));
+            }).AsTask());
+
+        // assert
+        Assert.Equal(["retry 1", "retry 2", "exhausted"], calls);
+        var call = Assert.Single(exhausted);
+        Assert.Same(counter, call.State);
+        Assert.Same(exception, call.Exception);
+        Assert.Equal("attempt 3", exception.Message);
+        Assert.Equal(3, call.Attempts);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_Should_InvokeOnExhaustedWithoutRetry_When_RetryAllowsZeroAttempts()
+    {
+        // arrange
+        var rules = BuildRules(p => p.On<InvalidOperationException>().Retry(0));
+        var counter = new Counter();
+        var calls = new List<string>();
+
+        // act
+        await Assert.ThrowsAsync<InvalidOperationException>(() => RetryExecutor.ExecuteAsync(
+            rules,
+            counter,
+            static s =>
+            {
+                s.Increment();
+                throw new InvalidOperationException("fail");
+            },
+            onRetry: (_, _, _, _) => calls.Add("retry"),
+            onDiscard: null,
+            TimeProvider.System,
+            TestContext.Current.CancellationToken,
+            onExhausted: (_, _) => calls.Add("exhausted")).AsTask());
+
+        // assert
+        Assert.Equal(["exhausted"], calls);
+        Assert.Equal(1, counter.Count);
+    }
+
+    [Theory]
+    [InlineData("success")]
+    [InlineData("success after retry")]
+    [InlineData("discard")]
+    [InlineData("no rule")]
+    [InlineData("retry disabled")]
+    [InlineData("dead letter")]
+    [InlineData("attempt cancels")]
+    public async Task ExecuteAsync_Should_NotInvokeOnExhausted_When_RetriesAreNotExhausted(string scenario)
+    {
+        // arrange
+        var rules = BuildRules(p =>
+        {
+            switch (scenario)
+            {
+                case "discard":
+                    p.On<InvalidOperationException>().Discard();
+                    break;
+                case "no rule":
+                    p.On<ArgumentException>().Retry(1, TimeSpan.Zero, RetryBackoffType.Constant);
+                    break;
+                case "retry disabled":
+                    p.On<InvalidOperationException>().Redeliver();
+                    break;
+                case "dead letter":
+                    p.On<InvalidOperationException>().DeadLetter();
+                    break;
+                default:
+                    p.On<InvalidOperationException>().Retry(3, TimeSpan.Zero, RetryBackoffType.Constant);
+                    break;
+            }
+        });
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var counter = new Counter();
+        var exhausted = 0;
+        var failures = scenario switch
+        {
+            "success" => 0,
+            "success after retry" => 1,
+            _ => int.MaxValue
+        };
+
+        // act
+        var error = await Record.ExceptionAsync(() => RetryExecutor.ExecuteAsync(
+            rules,
+            counter,
+            s =>
+            {
+                s.Increment();
+                if (s.Count > failures)
+                {
+                    return ValueTask.CompletedTask;
+                }
+
+                if (scenario == "attempt cancels")
+                {
+                    cts.Cancel();
+                }
+
+                throw new InvalidOperationException("fail");
+            },
+            onRetry: null,
+            onDiscard: null,
+            TimeProvider.System,
+            cts.Token,
+            onExhausted: (_, _) => exhausted++).AsTask());
+
+        // assert
+        Assert.Equal(0, exhausted);
+        Assert.Equal(scenario is "success" or "success after retry" or "discard", error is null);
+        Assert.Equal(scenario == "success after retry" ? 2 : 1, counter.Count);
+    }
+
     // -- Helpers --
+
+    private static readonly TimeSpan s_bound = TimeSpan.FromSeconds(30);
+
+    private sealed class CountingTimeProvider : FakeTimeProvider
+    {
+        private int _timersCreated;
+
+        public int TimersCreated => Volatile.Read(ref _timersCreated);
+
+        public override ITimer CreateTimer(
+            TimerCallback callback,
+            object? state,
+            TimeSpan dueTime,
+            TimeSpan period)
+        {
+            Interlocked.Increment(ref _timersCreated);
+            return base.CreateTimer(callback, state, dueTime, period);
+        }
+    }
 
     private static ImmutableArray<ExceptionPolicyRule> BuildRules(Action<ExceptionPolicyOptions> configure)
     {
