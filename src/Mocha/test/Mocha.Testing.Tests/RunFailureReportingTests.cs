@@ -1,5 +1,4 @@
 using Mocha.Events;
-using Mocha.TestHelpers;
 using Xunit.Sdk;
 
 namespace Mocha.Testing.Tests;
@@ -159,7 +158,6 @@ public sealed class RunFailureReportingTests
     }
 
     [Fact]
-    [Trait("KnownDefect", "H5")]
     public async Task RunAsync_Should_Fail_When_SentCommandHasNoHandler()
     {
         // arrange
@@ -176,13 +174,14 @@ public sealed class RunFailureReportingTests
         Assert.Equal(
             [new Shelve(1)],
             host.Tracker.Snapshot().Sent<Shelve>().Select(m => m.Message));
-        await KnownDefect.ExpectAsync<XunitException>(
-            "H5",
-            () =>
-            {
-                Assert.NotNull(error);
-                return Task.CompletedTask;
-            });
+        Assert.Equal(
+            "The run queued Shelve on "
+                + "memory://mocha.testing.tests/q/run-failure-reporting-tests.shelve, and no "
+                + "receive endpoint of a tracked host consumes that queue, so nothing will handle "
+                + "the message. Register a handler for it on a tracked host, or add the queue "
+                + "name 'run-failure-reporting-tests.shelve' to TestRunOptions.ExternalQueues "
+                + "when another system consumes the queue.",
+            Assert.IsType<MessageTrackingException>(error).Headline());
     }
 
     public sealed record Book(int Id);

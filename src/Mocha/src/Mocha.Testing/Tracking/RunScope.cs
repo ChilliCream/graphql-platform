@@ -8,6 +8,7 @@ internal class RunScope(MessageTracker tracker, RunLedger ledger)
     private readonly List<int> _failures = [];
     private readonly List<int> _unrouted = [];
     private readonly List<int> _untracked = [];
+    private readonly List<int> _unconsumed = [];
     private TaskCompletionSource? _changed;
 
     public MessageTracker Tracker { get; } = tracker;
@@ -15,6 +16,8 @@ internal class RunScope(MessageTracker tracker, RunLedger ledger)
     public RunLedger Ledger { get; } = ledger;
 
     public bool WaitForOutboxRelay { get; set; } = true;
+
+    public IReadOnlyCollection<string> ExternalQueues { get; set; } = [];
 
     public int Count => _events.Count;
 
@@ -35,6 +38,12 @@ internal class RunScope(MessageTracker tracker, RunLedger ledger)
         else if (note == LedgerNote.Untracked)
         {
             _untracked.Add(index);
+        }
+        else if (note == LedgerNote.Unconsumed
+            && item.QueueAddress is { } address
+            && !ExternalQueues.Contains(RunLedger.QueueName(address)))
+        {
+            _unconsumed.Add(index);
         }
 
         _events.Add(item);
@@ -79,15 +88,20 @@ internal class RunScope(MessageTracker tracker, RunLedger ledger)
 
     public TrackedMessage? FirstUntracked(int from) => First(_untracked, from);
 
+    public TrackedMessage? FirstUnconsumed(int from) => First(_unconsumed, from);
+
     public ImmutableArray<TrackedMessage> Unrouted(int from, int to)
         => [.. _unrouted.Where(i => i >= from && i < to).Select(i => _events[i])];
 
     public ImmutableArray<TrackedMessage> Parked() => Ledger.Parked();
 
-    public bool IsIdle(DateTimeOffset now) => Ledger.IsIdle(now, WaitForOutboxRelay);
+    public bool IsIdle(DateTimeOffset now)
+        => Ledger.IsIdle(now, WaitForOutboxRelay, ExternalQueues);
 
     public string DescribePending(DateTimeOffset now)
-        => TrackingDiagnostics.FormatPending(Ledger.Pending(now, WaitForOutboxRelay), _events);
+        => TrackingDiagnostics.FormatPending(
+            Ledger.Pending(now, WaitForOutboxRelay, ExternalQueues),
+            _events);
 
     private TrackedMessage? First(List<int> indices, int from)
     {

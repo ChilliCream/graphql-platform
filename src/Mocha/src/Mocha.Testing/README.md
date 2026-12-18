@@ -153,6 +153,10 @@ listed in `run.Scheduled`.
 - A request in the action that is answered with a fault ends the run the same way. The
   `RemoteErrorException` is the inner exception. Catch it in the action to assert on the
   failure.
+- A message queued where no receive endpoint of a tracked host consumes it ends the run at
+  once with an exception that names the message and the queue, also with `AllowFailures`.
+  List the queue name in `TestRunOptions.ExternalQueues` when another system consumes it. A
+  message on such a queue is not waited for.
 - A run fails after 30 seconds with a description of the work still in flight, or with a note
   that `Until` is not satisfied when all work has finished. Set `Timeout` to change the
   deadline. The deadline is disabled while a debugger is attached.

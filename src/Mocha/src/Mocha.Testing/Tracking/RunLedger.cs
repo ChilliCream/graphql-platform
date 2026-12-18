@@ -6,7 +6,8 @@ internal enum LedgerNote
 {
     None,
     Unrouted,
-    Untracked
+    Untracked,
+    Unconsumed
 }
 
 internal sealed class ConsumedQueues
@@ -63,9 +64,12 @@ internal sealed class RunLedger(ConsumedQueues consumed)
     public ImmutableArray<TrackedMessage> Parked()
         => [.. _scheduled.Values.OrderBy(m => m.Sequence)];
 
-    public bool IsIdle(DateTimeOffset now, bool waitForOutboxRelay)
+    public bool IsIdle(
+        DateTimeOffset now,
+        bool waitForOutboxRelay,
+        IReadOnlyCollection<string> externalQueues)
         => _open.Count == 0
-            && !PendingCopies().Any()
+            && !PendingCopies(externalQueues).Any()
             && _releasing.Count == 0
             && _staged.Count == 0
             && (!waitForOutboxRelay || _relaying.Count == 0)
@@ -73,10 +77,11 @@ internal sealed class RunLedger(ConsumedQueues consumed)
 
     public List<(TrackedMessage Item, string State)> Pending(
         DateTimeOffset now,
-        bool waitForOutboxRelay)
+        bool waitForOutboxRelay,
+        IReadOnlyCollection<string> externalQueues)
     {
         var pending = Executing(_open.Values);
-        foreach (var copy in PendingCopies())
+        foreach (var copy in PendingCopies(externalQueues))
         {
             pending.Add((copy, $"queued on {copy.QueueAddress}, not yet acknowledged"));
         }
@@ -153,7 +158,11 @@ internal sealed class RunLedger(ConsumedQueues consumed)
                     _sending[id] = enqueued + 1;
                 }
 
-                Open(id, address, item);
+                if (Open(id, address, item) && !consumed.Contains(address))
+                {
+                    return LedgerNote.Unconsumed;
+                }
+
                 break;
 
             case MessageDeliveryKind.Acknowledged or MessageDeliveryKind.Discarded
@@ -170,6 +179,7 @@ internal sealed class RunLedger(ConsumedQueues consumed)
                 if (_sending.Remove(id, out var count)
                     && count == 0
                     && item.ReportsDeliveries
+                    && !item.Forward
                     && item.Delivery == MessageDeliveryKind.TransportSent)
                 {
                     return LedgerNote.Unrouted;
@@ -218,7 +228,13 @@ internal sealed class RunLedger(ConsumedQueues consumed)
         return LedgerNote.None;
     }
 
-    private void Open(string id, string address, TrackedMessage item)
+    public static string QueueName(string address)
+    {
+        var path = address.AsSpan().TrimEnd('/');
+        return Uri.UnescapeDataString(path[(path.LastIndexOf('/') + 1)..].ToString());
+    }
+
+    private bool Open(string id, string address, TrackedMessage item)
     {
         if (_closedEarly.TryGetValue(id, out var closed) && closed.Remove(address))
         {
@@ -227,7 +243,7 @@ internal sealed class RunLedger(ConsumedQueues consumed)
                 _closedEarly.Remove(id);
             }
 
-            return;
+            return false;
         }
 
         if (!_copies.TryGetValue((id, address), out var copies))
@@ -236,6 +252,7 @@ internal sealed class RunLedger(ConsumedQueues consumed)
         }
 
         copies.Add(item);
+        return true;
     }
 
     private void Close(string id, string address)
@@ -264,11 +281,13 @@ internal sealed class RunLedger(ConsumedQueues consumed)
         closed.Add(address);
     }
 
-    private IEnumerable<TrackedMessage> PendingCopies()
+    private IEnumerable<TrackedMessage> PendingCopies(IReadOnlyCollection<string> externalQueues)
     {
         foreach (var (key, copies) in _copies)
         {
-            if (consumed.Contains(key.Address))
+            if (consumed.Contains(key.Address)
+                && (externalQueues.Count == 0
+                    || !externalQueues.Contains(QueueName(key.Address))))
             {
                 foreach (var copy in copies)
                 {

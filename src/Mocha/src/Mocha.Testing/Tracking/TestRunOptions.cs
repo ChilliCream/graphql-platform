@@ -20,6 +20,8 @@ public sealed record TestRunOptions
 
     public bool WaitForOutboxRelay { get; init; } = true;
 
+    public IReadOnlyCollection<string> ExternalQueues { get; init; } = [];
+
     public Func<TestRun, bool>? Until { get; init; }
 
     public Func<TrackedMessage, bool>? Include { get; init; }

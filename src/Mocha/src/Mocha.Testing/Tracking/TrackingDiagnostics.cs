@@ -108,7 +108,7 @@ internal static class TrackingDiagnostics
         return $"{message} {what} at {where}";
     }
 
-    private static string NameOf(TrackedMessage item, IReadOnlyList<TrackedMessage> events)
+    public static string NameOf(TrackedMessage item, IReadOnlyList<TrackedMessage> events)
     {
         if (item.MessageType is { } type)
         {
@@ -187,6 +187,17 @@ internal static partial class ThrowHelper
                 + $"'{dispatch.Host}' over a transport that does not report deliveries, "
                 + "so completion cannot be observed. Set TestRunOptions.Until.",
             TrackingDiagnostics.Format(events.ToArray()));
+
+    public static MessageTrackingException QueueNotConsumed(
+        TrackedMessage copy,
+        IReadOnlyList<TrackedMessage> events)
+        => new(
+            $"The run queued {TrackingDiagnostics.NameOf(copy, events)} on {copy.QueueAddress}, "
+                + "and no receive endpoint of a tracked host consumes that queue, so nothing "
+                + "will handle the message. Register a handler for it on a tracked host, or add "
+                + $"the queue name '{RunLedger.QueueName(copy.QueueAddress!)}' to "
+                + "TestRunOptions.ExternalQueues when another system consumes the queue.",
+            TrackingDiagnostics.Format(events));
 
     public static MessageTrackingException WaitAborted(
         string description,

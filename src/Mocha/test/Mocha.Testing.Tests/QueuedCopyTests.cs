@@ -13,14 +13,14 @@ public sealed class QueuedCopyTests
         // arrange
         var ledger = Consuming(Orders);
         ledger.Account(Queue(MessageDeliveryKind.Acknowledged, "m1", Orders));
-        var afterAcknowledgement = ledger.IsIdle(s_now, true);
+        var afterAcknowledgement = ledger.IsIdle(s_now, true, []);
 
         // act
         ledger.Account(Queue(MessageDeliveryKind.Enqueued, "m1", Orders));
 
         // assert
         Assert.True(afterAcknowledgement);
-        Assert.True(ledger.IsIdle(s_now, true));
+        Assert.True(ledger.IsIdle(s_now, true, []));
     }
 
     [Fact]
@@ -33,12 +33,12 @@ public sealed class QueuedCopyTests
 
         // act
         ledger.Account(Queue(MessageDeliveryKind.Acknowledged, "m1", Orders));
-        var afterFirst = ledger.IsIdle(s_now, true);
+        var afterFirst = ledger.IsIdle(s_now, true, []);
         ledger.Account(Queue(MessageDeliveryKind.Acknowledged, "m1", Orders));
 
         // assert
         Assert.False(afterFirst);
-        Assert.True(ledger.IsIdle(s_now, true));
+        Assert.True(ledger.IsIdle(s_now, true, []));
     }
 
     [Theory]
@@ -52,12 +52,12 @@ public sealed class QueuedCopyTests
 
         // act
         ledger.Account(Queue(kind, "m1", Orders));
-        var afterSettlement = ledger.IsIdle(s_now, true);
+        var afterSettlement = ledger.IsIdle(s_now, true, []);
         ledger.Account(Queue(MessageDeliveryKind.Acknowledged, "m1", Orders));
 
         // assert
         Assert.False(afterSettlement);
-        Assert.True(ledger.IsIdle(s_now, true));
+        Assert.True(ledger.IsIdle(s_now, true, []));
     }
 
     [Theory]
@@ -68,14 +68,14 @@ public sealed class QueuedCopyTests
         // arrange
         var ledger = Consuming(Orders);
         ledger.Account(Queue(MessageDeliveryKind.Enqueued, "m1", Orders));
-        var queued = ledger.IsIdle(s_now, true);
+        var queued = ledger.IsIdle(s_now, true, []);
 
         // act
         ledger.Account(Queue(kind, "m1", Orders));
 
         // assert
         Assert.False(queued);
-        Assert.True(ledger.IsIdle(s_now, true));
+        Assert.True(ledger.IsIdle(s_now, true, []));
     }
 
     [Fact]
@@ -91,13 +91,13 @@ public sealed class QueuedCopyTests
 
         // act
         ledger.Account(pipelineFact);
-        var afterPipelineFact = ledger.IsIdle(s_now, true);
+        var afterPipelineFact = ledger.IsIdle(s_now, true, []);
         ledger.Account(Queue(MessageDeliveryKind.Acknowledged, "m1", Orders));
         ledger.Account(Queue(MessageDeliveryKind.Enqueued, "m1", Orders));
 
         // assert
         Assert.False(afterPipelineFact);
-        Assert.False(ledger.IsIdle(s_now, true));
+        Assert.False(ledger.IsIdle(s_now, true, []));
     }
 
     [Theory]
@@ -116,15 +116,15 @@ public sealed class QueuedCopyTests
         }
 
         ledger.Account(Queue(MessageDeliveryKind.DeadLettered, "m1", Errors));
-        var beforeSourceCloses = ledger.IsIdle(s_now, true);
+        var beforeSourceCloses = ledger.IsIdle(s_now, true, []);
         ledger.Account(Queue(MessageDeliveryKind.Acknowledged, "m1", Orders));
-        var afterSourceCloses = ledger.IsIdle(s_now, true);
+        var afterSourceCloses = ledger.IsIdle(s_now, true, []);
         ledger.Account(Queue(MessageDeliveryKind.Acknowledged, "m1", Errors));
 
         // assert
         Assert.False(beforeSourceCloses);
         Assert.Equal(!errorsConsumed, afterSourceCloses);
-        Assert.True(ledger.IsIdle(s_now, true));
+        Assert.True(ledger.IsIdle(s_now, true, []));
     }
 
     [Fact]
@@ -138,12 +138,12 @@ public sealed class QueuedCopyTests
 
         // act
         ledger.Account(Queue(MessageDeliveryKind.Enqueued, "m1", Orders));
-        var queuedAgain = ledger.IsIdle(s_now, true);
+        var queuedAgain = ledger.IsIdle(s_now, true, []);
         ledger.Account(Queue(MessageDeliveryKind.Acknowledged, "m1", Orders));
 
         // assert
         Assert.False(queuedAgain);
-        Assert.True(ledger.IsIdle(s_now, true));
+        Assert.True(ledger.IsIdle(s_now, true, []));
     }
 
     [Fact]
@@ -153,19 +153,19 @@ public sealed class QueuedCopyTests
         var consumed = new ConsumedQueues();
         var ledger = new RunLedger(consumed);
         ledger.Account(Queue(MessageDeliveryKind.Enqueued, "m1", Orders));
-        var withoutReceiver = ledger.IsIdle(s_now, true);
+        var withoutReceiver = ledger.IsIdle(s_now, true, []);
 
         // act
         consumed.Account(Queue(MessageDeliveryKind.ReceiverStarted, null, Orders));
         consumed.Account(Queue(MessageDeliveryKind.ReceiverStarted, null, Orders));
         consumed.Account(Queue(MessageDeliveryKind.ReceiverStopped, null, Orders));
-        var withOneOfTwoReceivers = ledger.IsIdle(s_now, true);
+        var withOneOfTwoReceivers = ledger.IsIdle(s_now, true, []);
         consumed.Account(Queue(MessageDeliveryKind.ReceiverStopped, null, Orders));
 
         // assert
         Assert.True(withoutReceiver);
         Assert.False(withOneOfTwoReceivers);
-        Assert.True(ledger.IsIdle(s_now, true));
+        Assert.True(ledger.IsIdle(s_now, true, []));
     }
 
     [Fact]
@@ -181,7 +181,87 @@ public sealed class QueuedCopyTests
         // assert
         Assert.Equal(
             [(enqueued, $"queued on {Orders}, not yet acknowledged")],
-            ledger.Pending(s_now, true));
+            ledger.Pending(s_now, true, []));
+    }
+
+    [Fact]
+    public void Account_Should_NoteUnconsumed_When_CopyOpensWhereNoReceiverConsumes()
+    {
+        // arrange
+        var ledger = Consuming(Orders);
+
+        // act
+        var consumed = ledger.Account(Queue(MessageDeliveryKind.Enqueued, "m1", Orders));
+        var unconsumed = ledger.Account(Queue(MessageDeliveryKind.Enqueued, "m1", Errors));
+
+        // assert
+        Assert.Equal(LedgerNote.None, consumed);
+        Assert.Equal(LedgerNote.Unconsumed, unconsumed);
+    }
+
+    [Fact]
+    public void Account_Should_NoteNothing_When_UnconsumedCopyWasAlreadyClosed()
+    {
+        // arrange
+        var ledger = Consuming();
+        ledger.Account(Queue(MessageDeliveryKind.Discarded, "m1", Orders));
+
+        // act
+        var note = ledger.Account(Queue(MessageDeliveryKind.Enqueued, "m1", Orders));
+
+        // assert
+        Assert.Equal(LedgerNote.None, note);
+    }
+
+    [Fact]
+    public void IsIdle_Should_NotWaitForCopy_When_QueueIsExternal()
+    {
+        // arrange
+        var ledger = Consuming(Orders, Errors);
+
+        // act
+        ledger.Account(Queue(MessageDeliveryKind.Enqueued, "m1", Errors));
+
+        // assert
+        Assert.False(ledger.IsIdle(s_now, true, []));
+        Assert.False(ledger.IsIdle(s_now, true, ["orders"]));
+        Assert.True(ledger.IsIdle(s_now, true, ["orders_error"]));
+        Assert.Empty(ledger.Pending(s_now, true, ["orders_error"]));
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void Account_Should_NoteUnrouted_When_DispatchThatReachedNoQueueIsNotAForward(
+        bool forward,
+        bool unrouted)
+    {
+        // arrange
+        var ledger = Consuming(Orders);
+        ledger.Account(Queue(MessageDeliveryKind.TransportSending, "m1", null));
+
+        // act
+        var note = ledger.Account(
+            Queue(MessageDeliveryKind.TransportSent, "m1", null) with { Forward = forward });
+
+        // assert
+        Assert.Equal(unrouted ? LedgerNote.Unrouted : LedgerNote.None, note);
+    }
+
+    [Theory]
+    [InlineData("postgres://localhost:5432/q/orders", "orders")]
+    [InlineData("memory://mocha.testing.tests/q/desk.placed/", "desk.placed")]
+    [InlineData("memory://host/q/a%20b", "a b")]
+    [InlineData("orders", "orders")]
+    public void QueueName_Should_ReturnTheLastPathSegment_When_AddressIsAQueue(
+        string address,
+        string expected)
+    {
+        // act
+        var name = RunLedger.QueueName(address);
+
+        // assert
+        Assert.Equal(expected, name);
     }
 
     private static RunLedger Consuming(params string[] queues)

@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using Mocha.Features;
 using Mocha.Middlewares;
 using Mocha.Sagas;
 
@@ -159,8 +160,32 @@ internal sealed class TrackingListener(MessageTracker tracker, string host, stri
             Error = delivery?.Exception ?? attempt?.Error,
             Origin = TestRunContext.Current(tracker),
             ReportsDeliveries = outgoing?.Endpoint?.Transport.ReportsQueueDeliveries ?? false,
-            QueueAddress = delivery?.Address?.ToString()
+            QueueAddress = delivery?.Address?.ToString(),
+            Forward = delivery?.Kind == MessageDeliveryKind.TransportSent
+                && IsForward(outgoing?.Endpoint)
         });
+    }
+
+    private static bool IsForward(DispatchEndpoint? endpoint)
+    {
+        if (endpoint is null)
+        {
+            return false;
+        }
+
+        foreach (var receiver in endpoint.Transport.ReceiveEndpoints)
+        {
+            var features = receiver.Features;
+            if (ReferenceEquals(features.Get<ReceiveFaultEndpointFeature>()?.Endpoint, endpoint)
+                || ReferenceEquals(
+                    features.Get<ReceiveSkippedEndpointFeature>()?.Endpoint,
+                    endpoint))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private sealed class Attempt(

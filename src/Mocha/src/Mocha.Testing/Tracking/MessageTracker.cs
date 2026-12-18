@@ -224,12 +224,17 @@ public sealed class MessageTracker
                 var returned = running.IsCompleted;
                 stop.Token.ThrowIfCancellationRequested();
                 TrackedMessage? failure;
+                TrackedMessage? unconsumed;
                 TestRun? candidate = null;
                 Task signal;
                 lock (_history)
                 {
                     failure = options.AllowFailures ? null : scope.FirstFailure(from);
-                    if (returned && failure is null && scope.IsIdle(time.GetUtcNow()))
+                    unconsumed = scope.FirstUnconsumed(from);
+                    if (returned
+                        && failure is null
+                        && unconsumed is null
+                        && scope.IsIdle(time.GetUtcNow()))
                     {
                         candidate = new TestRun(scope, from, scope.Count, options);
                     }
@@ -240,6 +245,13 @@ public sealed class MessageTracker
                 if (returned && ActionFailure(running) is { } thrown)
                 {
                     ending = () => Translate(scope, from, thrown);
+                    break;
+                }
+
+                if (unconsumed is not null
+                    && (failure is null || unconsumed.Sequence < failure.Sequence))
+                {
+                    ending = () => ThrowHelper.QueueNotConsumed(unconsumed, Slice(scope, from));
                     break;
                 }
 
@@ -436,6 +448,7 @@ public sealed class MessageTracker
             }
 
             scope.WaitForOutboxRelay = options.WaitForOutboxRelay;
+            scope.ExternalQueues = options.ExternalQueues;
             return scope;
         }
     }

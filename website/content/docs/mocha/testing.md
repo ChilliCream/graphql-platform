@@ -123,6 +123,7 @@ Assert.Single(run.Failed);
 | `Timeout` | Overrides the 30 second deadline. |
 | `AllowFailures` | Waits through failures and returns them in `run.Failed`. |
 | `WaitForOutboxRelay` | When `false`, a committed outbox message completes the run without being relayed. |
+| `ExternalQueues` | Names of queues that another system consumes. A message queued there is not waited for. A message on any other queue that no tracked host consumes fails the run at once, also with `AllowFailures`. |
 | `Until` | Completes the run when the condition holds. Required for transports other than in-memory. |
 | `Include` | Adds dispatches that did not start in the action, such as messages sent by an HTTP request. |
 | `TimeProvider` | Decides when a scheduled message is due. `InMemoryTestHost` uses the host's `TimeProvider`. |
