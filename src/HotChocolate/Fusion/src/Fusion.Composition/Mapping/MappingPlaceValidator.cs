@@ -356,7 +356,10 @@ internal sealed class MappingPlaceValidator(
                 line,
                 column,
                 reason.TrimEnd('.'))
-            .SetCode(syntax ? "MAPPING_INVALID_SYNTAX" : "MAPPING_CONSTRUCT_NOT_ALLOWED")
+            .SetCode(
+                syntax
+                    ? LogEntryCodes.MappingInvalidSyntax
+                    : LogEntryCodes.MappingConstructNotAllowed)
             .SetSeverity(LogSeverity.Error)
             .SetSchema(schema)
             .SetCoordinate(coordinate)
