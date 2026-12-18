@@ -7,19 +7,24 @@ internal static class TimelineIndex
     public static ImmutableArray<TrackedMessage> Dispatched(ImmutableArray<TrackedMessage> timeline)
         => [.. timeline.Where(m => m.Stage == MessageStage.Dispatched)];
 
-    public static ImmutableArray<TrackedMessage> Consumed(ImmutableArray<TrackedMessage> timeline)
+    public static ImmutableArray<TrackedMessage> Consumed(
+        ImmutableArray<TrackedMessage> events,
+        ImmutableArray<TrackedMessage> listed)
     {
-        var result = ImmutableArray.CreateBuilder<TrackedMessage>();
-        for (var i = 0; i < timeline.Length; i++)
+        var outcomes = new ConsumerOutcomes();
+        var consumed = new HashSet<TrackedMessage>(ReferenceEqualityComparer.Instance);
+        foreach (var item in events)
         {
-            var item = timeline[i];
-            if (item.Stage == MessageStage.Consumed && !IsOverturned(timeline, i))
+            foreach (var outcome in outcomes.Add(item))
             {
-                result.Add(item);
+                if (outcome.Failure is null)
+                {
+                    consumed.Add(outcome.Attempt);
+                }
             }
         }
 
-        return result.ToImmutable();
+        return [.. listed.Where(consumed.Contains)];
     }
 
     public static ImmutableArray<TrackedMessage> Failed(ImmutableArray<TrackedMessage> timeline)
@@ -47,26 +52,24 @@ internal static class TimelineIndex
         return result.ToImmutable();
     }
 
-    private static bool IsOverturned(ImmutableArray<TrackedMessage> timeline, int index)
+    public static Dictionary<string, MessageDeliveryKind> OutboxStates(
+        IEnumerable<TrackedMessage> events)
     {
-        var consumed = timeline[index];
-        for (var i = index + 1; i < timeline.Length; i++)
+        var states = new Dictionary<string, MessageDeliveryKind>(StringComparer.Ordinal);
+        foreach (var item in events)
         {
-            var later = timeline[i];
-            if (later.Error is null || later.MessageId != consumed.MessageId)
+            if (item is
+                {
+                    Delivery: MessageDeliveryKind.OutboxStaged
+                        or MessageDeliveryKind.OutboxCommitted
+                        or MessageDeliveryKind.OutboxRolledBack,
+                    MessageId: { } id
+                })
             {
-                continue;
-            }
-
-            if (later.ConsumerName is null
-                ? later.Endpoint == consumed.Endpoint
-                : later.ConsumerName == consumed.ConsumerName
-                    && later.ConsumerType == consumed.ConsumerType)
-            {
-                return true;
+                states[id] = item.Delivery.Value;
             }
         }
 
-        return false;
+        return states;
     }
 }

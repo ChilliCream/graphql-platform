@@ -33,30 +33,27 @@ public sealed class MessageTrackingSession : IAsyncDisposable, IDisposable
         Func<T, bool>? predicate = null,
         string? host = null,
         CancellationToken cancellationToken = default)
-        => WaitForPayloadAsync(MessageStage.Consumed, null, null, predicate, host, cancellationToken);
+        => WaitForConsumedAsync(null, predicate, host, cancellationToken);
 
     /// <summary>Waits for the specified application consumer to finish processing the message.</summary>
     public Task<T> WaitForConsumedAsync<T, TConsumer>(
         Func<T, bool>? predicate = null,
         string? host = null,
         CancellationToken cancellationToken = default)
-        => WaitForPayloadAsync(
-            MessageStage.Consumed, null, typeof(TConsumer), predicate, host, cancellationToken);
+        => WaitForConsumedAsync(typeof(TConsumer), predicate, host, cancellationToken);
 
     /// <summary>Waits for a successful publish dispatch, which may have staged a message.</summary>
     public Task<T> WaitForPublishedAsync<T>(
         Func<T, bool>? predicate = null,
         string? host = null,
         CancellationToken cancellationToken = default)
-        => WaitForPayloadAsync(
-            MessageStage.Dispatched, MessageKind.Publish, null, predicate, host, cancellationToken);
+        => WaitForDispatchedAsync(MessageKind.Publish, predicate, host, cancellationToken);
 
     public Task<T> WaitForSentAsync<T>(
         Func<T, bool>? predicate = null,
         string? host = null,
         CancellationToken cancellationToken = default)
-        => WaitForPayloadAsync(
-            MessageStage.Dispatched, MessageKind.Send, null, predicate, host, cancellationToken);
+        => WaitForDispatchedAsync(MessageKind.Send, predicate, host, cancellationToken);
 
     /// <summary>Returns the first closed consumer attempt, including a failed or skipped attempt.</summary>
     public Task<TrackedMessage> WaitForConsumeAsync<T, TConsumer>(
@@ -118,18 +115,6 @@ public sealed class MessageTrackingSession : IAsyncDisposable, IDisposable
         return items[0];
     }
 
-    private async Task<TrackedMessage> WaitForAsync(
-        Func<TrackedMessage, bool> predicate,
-        string description,
-        Func<TrackedMessage, bool>? abort,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(predicate);
-        var items = await WaitAsync(predicate, 1, description, null, cancellationToken, abort)
-            .ConfigureAwait(false);
-        return items[0];
-    }
-
     /// <summary>Waits for at least the given count, returning the first matching events in order.</summary>
     public Task<IReadOnlyList<TrackedMessage>> WaitForCountAsync(
         Func<TrackedMessage, bool> predicate,
@@ -167,69 +152,78 @@ public sealed class MessageTrackingSession : IAsyncDisposable, IDisposable
         }
     }
 
-    private async Task<T> WaitForPayloadAsync<T>(
-        MessageStage stage,
-        string? kind,
-        Type? consumer,
+    private async Task<T> WaitForDispatchedAsync<T>(
+        string kind,
         Func<T, bool>? predicate,
         string? host,
         CancellationToken cancellationToken)
     {
         var item = await WaitForAsync(
-            m => m.Stage == stage
-                && (kind is null || kind == m.Kind)
-                && (consumer is null || consumer == m.ConsumerType)
+            m => m.Stage == MessageStage.Dispatched
+                && kind == m.Kind
                 && (host is null || host == m.Host)
                 && m.Message is T t
                 && (predicate is null || predicate(t)),
-            $"{kind ?? stage.ToString()} {typeof(T).Name} by {consumer?.Name ?? "any consumer"} "
-                + $"on {host ?? "any host"}",
-            consumer is null ? null : TerminalFailure(consumer, host, predicate),
+            $"{kind} {typeof(T).Name} by any consumer on {host ?? "any host"}",
             cancellationToken).ConfigureAwait(false);
         return (T)item.Message!;
     }
 
-    private static Func<TrackedMessage, bool> TerminalFailure<T>(
-        Type consumer,
+    private async Task<T> WaitForConsumedAsync<T>(
+        Type? consumer,
+        Func<T, bool>? predicate,
         string? host,
-        Func<T, bool>? predicate)
+        CancellationToken cancellationToken)
     {
-        var attempts = new Dictionary<string, (string? Endpoint, bool? Matches)>(
-            StringComparer.Ordinal);
-        return m =>
+        var description = $"{MessageStage.Consumed} {typeof(T).Name} "
+            + $"by {consumer?.Name ?? "any consumer"} on {host ?? "any host"}";
+        var outcomes = new ConsumerOutcomes();
+        var items = await WaitAsync(
+            static _ => true,
+            1,
+            description,
+            null,
+            cancellationToken,
+            Resolve).ConfigureAwait(false);
+        return (T)items[0].Message!;
+
+        TrackedMessage? Resolve(TrackedMessage item)
         {
-            if (m.Stage == MessageStage.ConsumeStarted
-                && m.ConsumerType == consumer
-                && (host is null || host == m.Host)
-                && m.MessageId is { } id
-                && IsOfType(m)
-                && Matches(m) is not false)
+            foreach (var outcome in outcomes.Add(item))
             {
-                attempts[id] = (m.Endpoint, Matches(m));
-                return false;
+                var attempt = outcome.Attempt;
+                if ((consumer is not null && consumer != attempt.ConsumerType)
+                    || (host is not null && host != attempt.Host)
+                    || (_filter is not null && !_filter(attempt)))
+                {
+                    continue;
+                }
+
+                if (outcome.Failure is null)
+                {
+                    if (attempt.Message is T t && (predicate is null || predicate(t)))
+                    {
+                        return attempt;
+                    }
+                }
+                else if (consumer is not null && Matches(outcome))
+                {
+                    throw ThrowHelper.WaitAborted(
+                        description,
+                        outcome.Failure,
+                        Snapshot().Timeline);
+                }
             }
 
-            return m.Error is not null
-                && m.Delivery is MessageDeliveryKind.RetriesExhausted
-                    or MessageDeliveryKind.Discarded
-                    or MessageDeliveryKind.DeadLettered
-                    or MessageDeliveryKind.Faulted
-                    or MessageDeliveryKind.Redelivered
-                    or MessageDeliveryKind.RedeliveriesExhausted
-                && m.MessageId is { } failed
-                && attempts.TryGetValue(failed, out var attempt)
-                && (attempt.Matches ?? Matches(m) ?? predicate is null)
-                && (m.ConsumerType == consumer
-                    || (m.ConsumerName is null && m.Endpoint == attempt.Endpoint));
-        };
+            return null;
+        }
 
-        static bool IsOfType(TrackedMessage m)
-            => m.Message is T
-                || (m.Message is null
-                    && (m.MessageType is null || typeof(T).IsAssignableFrom(m.MessageType)));
-
-        bool? Matches(TrackedMessage m)
-            => m.Message is null ? null : m.Message is T t && (predicate is null || predicate(t));
+        bool Matches(ConsumerOutcome outcome)
+            => outcome.Message is null
+                ? predicate is null
+                    && (outcome.Attempt.MessageType is not { } type
+                        || typeof(T).IsAssignableFrom(type))
+                : outcome.Message is T t && (predicate is null || predicate(t));
     }
 
     private async Task<IReadOnlyList<TrackedMessage>> WaitAsync(
@@ -238,7 +232,7 @@ public sealed class MessageTrackingSession : IAsyncDisposable, IDisposable
         string description,
         TimeSpan? window,
         CancellationToken cancellationToken,
-        Func<TrackedMessage, bool>? abort = null)
+        Func<TrackedMessage, TrackedMessage?>? resolve = null)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(_disposed, cancellationToken);
         var matches = new List<TrackedMessage>();
@@ -250,17 +244,13 @@ public sealed class MessageTrackingSession : IAsyncDisposable, IDisposable
         {
             linked.Token.ThrowIfCancellationRequested();
             var (items, signal) = _tracker.Read(position);
-            foreach (var item in items)
+            foreach (var observed in items)
             {
-                position = item.Sequence;
-                if (_filter is not null && !_filter(item))
+                position = observed.Sequence;
+                var item = resolve is null ? observed : resolve(observed);
+                if (item is null || (resolve is null && _filter is not null && !_filter(item)))
                 {
                     continue;
-                }
-
-                if (abort?.Invoke(item) == true)
-                {
-                    throw ThrowHelper.WaitAborted(description, item, Snapshot().Timeline);
                 }
 
                 if (predicate is null)

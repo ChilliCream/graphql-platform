@@ -18,33 +18,7 @@ public sealed class TransactionCommitFailureTests(PostgresFixture fixture) : ICl
         var connectionString = await fixture.CreateDatabaseAsync();
         var tracker = new MessageTracker();
         var handler = new HandlerProbe();
-        await using var host = await AcceptanceHost.StartAsync(
-            (services, bus) =>
-            {
-                services.AddSingleton(handler);
-                services.AddDbContext<SeatDbContext>(o => o.UseTestNpgsql(connectionString));
-                bus.AddMessageTracking(tracker)
-                    .AddEntityFramework<SeatDbContext>(ef =>
-                    {
-                        ef.UseTransaction();
-                        ef.UsePostgresOutbox();
-                    })
-                    .AddEventHandler<SeatRequestedHandler>()
-                    .AddPostgres(t => t.ConnectionString(connectionString));
-            },
-            prepare: async provider =>
-            {
-                await using var scope = provider.CreateAsyncScope();
-                var db = scope.ServiceProvider.GetRequiredService<SeatDbContext>();
-                await db.Database.EnsureCreatedAsync(ct);
-                await db.Database.ExecuteSqlRawAsync(
-                    """
-                    ALTER TABLE reservations
-                        ADD CONSTRAINT uq_reservations_seat UNIQUE (seat) DEFERRABLE INITIALLY DEFERRED;
-                    INSERT INTO reservations (id, seat) VALUES (1, 'A1');
-                    """,
-                    ct);
-            });
+        await using var host = await StartAsync(connectionString, tracker, handler, ct);
         await using var session = tracker.BeginSession(AcceptanceHost.Deadline);
 
         // act
@@ -82,6 +56,78 @@ public sealed class TransactionCommitFailureTests(PostgresFixture fixture) : ICl
         Assert.Empty(all.Consumed);
         Assert.Single(all.Failed);
     }
+
+    [Fact]
+    public async Task WaitForConsumedAsync_Should_ReturnMessage_When_CommitSucceedsAfterHandlerReturned()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var connectionString = await fixture.CreateDatabaseAsync();
+        var tracker = new MessageTracker();
+        await using var host = await StartAsync(connectionString, tracker, new HandlerProbe(), ct);
+        await using var session = tracker.BeginSession(AcceptanceHost.Deadline);
+
+        // act
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<SeatDbContext>();
+            var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            await bus.PublishAsync(new SeatRequested(2, "B7"), ct);
+            await transaction.CommitAsync(ct);
+        }
+
+        var consumed = await session.WaitForConsumedAsync<SeatRequested, SeatRequestedHandler>(
+            cancellationToken: ct);
+        var observed = session.Snapshot();
+        int reservations;
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            reservations = await scope.ServiceProvider.GetRequiredService<SeatDbContext>()
+                .Reservations
+                .CountAsync(ct);
+        }
+
+        // assert
+        Assert.Equal(new SeatRequested(2, "B7"), consumed);
+        Assert.Equal(2, reservations);
+        Assert.Equal(typeof(SeatRequestedHandler), Assert.Single(observed.Consumed).ConsumerType);
+        Assert.Empty(observed.Failed);
+        Assert.Single(observed.Published<SeatRequested>());
+    }
+
+    private static Task<AcceptanceHost> StartAsync(
+        string connectionString,
+        MessageTracker tracker,
+        HandlerProbe handler,
+        CancellationToken ct)
+        => AcceptanceHost.StartAsync(
+            (services, bus) =>
+            {
+                services.AddSingleton(handler);
+                services.AddDbContext<SeatDbContext>(o => o.UseTestNpgsql(connectionString));
+                bus.AddMessageTracking(tracker)
+                    .AddEntityFramework<SeatDbContext>(ef =>
+                    {
+                        ef.UseTransaction();
+                        ef.UsePostgresOutbox();
+                    })
+                    .AddEventHandler<SeatRequestedHandler>()
+                    .AddPostgres(t => t.ConnectionString(connectionString));
+            },
+            prepare: async provider =>
+            {
+                await using var scope = provider.CreateAsyncScope();
+                var db = scope.ServiceProvider.GetRequiredService<SeatDbContext>();
+                await db.Database.EnsureCreatedAsync(ct);
+                await db.Database.ExecuteSqlRawAsync(
+                    """
+                    ALTER TABLE reservations
+                        ADD CONSTRAINT uq_reservations_seat UNIQUE (seat) DEFERRABLE INITIALLY DEFERRED;
+                    INSERT INTO reservations (id, seat) VALUES (1, 'A1');
+                    """,
+                    ct);
+            });
 
     public sealed record SeatRequested(int Id, string Seat);
 

@@ -16,7 +16,7 @@ public sealed class TestRun : ITrackedMessages
         _options = options;
         _timeline = scope.Slice(from, end);
         Dispatched = TimelineIndex.Dispatched(_timeline);
-        Consumed = TimelineIndex.Consumed(_timeline);
+        Consumed = TimelineIndex.Consumed(_timeline, _timeline);
         Failed = TimelineIndex.Failed(_timeline);
         Unrouted = scope.Unrouted(from, end);
         Scheduled = scope.Parked();

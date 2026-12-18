@@ -200,6 +200,11 @@ Configure `capacity` for larger scenarios.
 - `WaitForConsumedAsync<T, TConsumer>` waits for a successful consumer pipeline and fails when
   the consumer gives up on the message. `WaitForConsumeAsync<T, TConsumer>` also returns failed
   or skipped attempts.
+- A consumer has consumed a message once the receive pipeline has finished that delivery
+  without a failure. Waits, `Consumed` on a snapshot and `Consumed` on a run all use this
+  outcome, so a middleware that fails after the handler returned counts as a failure.
+- A session filter narrows the events a session lists. Consumer outcomes and outbox states are
+  derived from all events, so a filter does not change them.
 - `WaitForFailedAsync<T>` and `Failed<T>()` include failures followed by successful retries.
 - `WaitForCountAsync` waits for a minimum count. `AssertNoneAsync` observes a time window.
   `WaitForInactivityAsync` checks a quiet interval. A slow broker can still deliver later.

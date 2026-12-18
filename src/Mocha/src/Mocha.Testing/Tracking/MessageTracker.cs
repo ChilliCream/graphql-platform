@@ -288,7 +288,7 @@ public sealed class MessageTracker
             items = CopySince(position);
         }
 
-        return new(filter is null ? [.. items] : items.Where(filter).ToImmutableArray());
+        return new([.. items], filter);
     }
 
     internal (TrackedMessage[] Items, Task Signal) Read(long position)

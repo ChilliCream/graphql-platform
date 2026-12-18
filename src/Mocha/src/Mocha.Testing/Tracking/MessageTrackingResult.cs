@@ -14,12 +14,21 @@ public interface ITrackedMessages
 /// <summary>Events between two positions in a tracker's history. Payloads are held by reference.</summary>
 public sealed class MessageTrackingResult : ITrackedMessages
 {
-    internal MessageTrackingResult(ImmutableArray<TrackedMessage> timeline)
+    private readonly ImmutableArray<TrackedMessage> _events;
+    private readonly Func<TrackedMessage, bool>? _filter;
+
+    internal MessageTrackingResult(
+        ImmutableArray<TrackedMessage> events,
+        Func<TrackedMessage, bool>? filter = null)
     {
+        _events = events;
+        _filter = filter;
+        var timeline = filter is null ? events : [.. events.Where(filter)];
         Timeline = timeline;
         Dispatched = TimelineIndex.Dispatched(timeline);
-        Consumed = TimelineIndex.Consumed(timeline);
+        Consumed = TimelineIndex.Consumed(events, timeline);
         Failed = TimelineIndex.Failed(timeline);
+        OutboxStates = TimelineIndex.OutboxStates(events);
     }
 
     public IReadOnlyList<TrackedMessage> Timeline { get; }
@@ -31,11 +40,16 @@ public sealed class MessageTrackingResult : ITrackedMessages
 
     public IReadOnlyList<TrackedMessage> Failed { get; }
 
+    internal Dictionary<string, MessageDeliveryKind> OutboxStates { get; }
+
     /// <summary>Filters the entire timeline to a single conversation.</summary>
     public MessageTrackingResult ForConversation(string conversationId)
     {
         ArgumentException.ThrowIfNullOrEmpty(conversationId);
-        return new(Timeline.Where(m => m.ConversationId == conversationId).ToImmutableArray());
+        var filter = _filter;
+        return new(
+            _events,
+            m => (filter is null || filter(m)) && m.ConversationId == conversationId);
     }
 
     public string ToDiagnosticString() => TrackingDiagnostics.Format(Timeline);
@@ -108,22 +122,7 @@ public static class TrackedMessageExtensions
             || state == MessageDeliveryKind.OutboxCommitted;
 
     private static Dictionary<string, MessageDeliveryKind> OutboxStates(ITrackedMessages source)
-    {
-        var states = new Dictionary<string, MessageDeliveryKind>(StringComparer.Ordinal);
-        foreach (var item in source.Timeline)
-        {
-            if (item is
-                {
-                    Delivery: MessageDeliveryKind.OutboxStaged
-                        or MessageDeliveryKind.OutboxCommitted
-                        or MessageDeliveryKind.OutboxRolledBack,
-                    MessageId: { } id
-                })
-            {
-                states[id] = item.Delivery.Value;
-            }
-        }
-
-        return states;
-    }
+        => source is MessageTrackingResult result
+            ? result.OutboxStates
+            : TimelineIndex.OutboxStates(source.Timeline);
 }
