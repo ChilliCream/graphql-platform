@@ -24,6 +24,8 @@ public sealed class FusionInterfaceTypeDefinition(
     private ImmutableArray<FusionObjectTypeDefinition> _typeNameLookupTypes;
     private FusionTypeFlags _flags;
 
+    internal int AbstractTypeIndex { get; set; }
+
     /// <inheritdoc />
     public override TypeKind Kind => TypeKind.Interface;
 

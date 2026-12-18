@@ -110,7 +110,8 @@ internal sealed class ValueCompletion
             objectContext = target.GetObjectContext();
         }
 
-        if (resultSelectionSet.HasSourceResponseNameMappings)
+        var lookup = resultSelectionSet.GetLookup(objectContext.SelectionSet?.Type);
+        if (lookup.HasSourceResponseNameMappings)
         {
             foreach (var property in source.EnumerateObject())
             {
@@ -118,10 +119,7 @@ internal sealed class ValueCompletion
                 Selection selection;
                 string sourceResponseName;
 
-                if (resultSelectionSet.TryMapSourceResponseName(
-                    property,
-                    objectContext.SelectionSet?.Type,
-                    out var responseNameMapping))
+                if (lookup.TryMapSourceResponseName(property, out var responseNameMapping))
                 {
                     if (!objectContext.TryGetProperty(
                         responseNameMapping.ResponseNameUtf8,
@@ -169,9 +167,7 @@ internal sealed class ValueCompletion
                 ErrorTrie? errorTrieForResponseName = null;
                 errorTrie?.TryGetValue(sourceResponseName, out errorTrieForResponseName);
 
-                var childSet = resultSelectionSet.TryGetChild(
-                    selection.ResponseName,
-                    objectContext.SelectionSet?.Type);
+                var childSet = lookup.TryGetChild(selection);
                 if (!TryCompleteValue(
                         propertyValueSnapshot,
                         resultField,
@@ -242,9 +238,7 @@ internal sealed class ValueCompletion
                 ErrorTrie? errorTrieForResponseName = null;
                 errorTrie?.TryGetValue(selection.ResponseName, out errorTrieForResponseName);
 
-                var childSet = resultSelectionSet.TryGetChild(
-                    selection.ResponseName,
-                    objectContext.SelectionSet?.Type);
+                var childSet = lookup.TryGetChild(selection);
                 if (!TryCompleteValue(
                         propertyValueSnapshot,
                         resultField,
@@ -708,6 +702,7 @@ internal sealed class ValueCompletion
         ResultSelectionSet resultSelectionSet)
     {
         var path = target.Path;
+        var lookup = resultSelectionSet.GetLookup(objectContext.SelectionSet?.Type);
         var lookupError = errorTrie.Error;
         if (errorTrie.Count > 0)
         {
@@ -761,11 +756,7 @@ internal sealed class ValueCompletion
 
         bool TryGetFieldErrorTrie(string responseName, [NotNullWhen(true)] out ErrorTrie? fieldErrorTrie)
         {
-            if (resultSelectionSet.HasSourceResponseNameMappings
-                && resultSelectionSet.TryMapResponseName(
-                    responseName,
-                    objectContext.SelectionSet?.Type,
-                    out var mapping))
+            if (lookup.TryMapResponseName(responseName, out var mapping))
             {
                 responseName = mapping.SourceResponseName;
             }
@@ -788,6 +779,7 @@ internal sealed class ValueCompletion
         CompositeResultElement target,
         ResultSelectionSet resultSelectionSet)
     {
+        var lookup = resultSelectionSet.GetLookup(target.SelectionSet?.Type);
         foreach (var responseName in resultSelectionSet.ResponseNames)
         {
             if (!target.TryGetProperty(responseName, out var fieldResult)
@@ -798,9 +790,7 @@ internal sealed class ValueCompletion
             }
 
             var selection = fieldResult.AssertSelection();
-            var childSet = resultSelectionSet.TryGetChild(
-                selection.ResponseName,
-                target.SelectionSet?.Type);
+            var childSet = lookup.TryGetChild(selection);
 
             if (!TryCompleteValue(
                     source,
@@ -946,7 +936,7 @@ internal sealed class ValueCompletion
             return true;
         }
 
-        if (fieldResult.Selection is not { } selection)
+        if (fieldResult.IsExcluded || fieldResult.Selection is not { } selection)
         {
             _store.RemovePocketedError(path);
             return true;
@@ -1586,14 +1576,14 @@ TryCompleteList_MoveNext:
             target.InitializeObjectValue(objectSelectionSet, out objectContext);
         }
 
-        if (resultSelectionSet is { HasSourceResponseNameMappings: true })
+        var lookup = resultSelectionSet?.GetLookup(objectType);
+        if (lookup is { HasSourceResponseNameMappings: true })
         {
             return TryCompleteMappedObjectProperties(
                 source,
                 errorTrie,
-                objectType,
                 depth,
-                resultSelectionSet,
+                lookup,
                 objectContext)
                 || TryCompleteNullContainer(target);
         }
@@ -1658,7 +1648,7 @@ TryCompleteList_MoveNext:
                         selection,
                         Unsafe.As<ITypeDefinition, IObjectTypeDefinition>(ref namedType),
                         depth,
-                        resultSelectionSet?.TryGetChild(selection.ResponseName, objectType),
+                        lookup?.TryGetChild(selection.ResponseName),
                         preparedSelectionSet: null))
                     {
                         return TryCompleteNullContainer(target);
@@ -1679,7 +1669,7 @@ TryCompleteList_MoveNext:
                         selection.ListElementKind,
                         selection.IsNonNullListElement,
                         depth,
-                        resultSelectionSet?.TryGetChild(selection.ResponseName, objectType)))
+                        lookup?.TryGetChild(selection.ResponseName)))
                     {
                         return TryCompleteNullContainer(target);
                     }
@@ -1691,7 +1681,7 @@ TryCompleteList_MoveNext:
             ErrorTrie? errorTrieForResponseName = null;
             errorTrie?.TryGetValue(selection.ResponseName, out errorTrieForResponseName);
 
-            var childSet = resultSelectionSet?.TryGetChild(selection.ResponseName, objectType);
+            var childSet = lookup?.TryGetChild(selection);
             if (!TryCompleteValue(
                     propertyValueSnapshot,
                     targetProperty,
@@ -1734,9 +1724,8 @@ TryCompleteList_MoveNext:
     private bool TryCompleteMappedObjectProperties(
         SourceResultElementSnapshot source,
         ErrorTrie? errorTrie,
-        IComplexTypeDefinition objectType,
         int depth,
-        ResultSelectionSet resultSelectionSet,
+        ResultSelectionLookup lookup,
         CompositeObjectContext objectContext)
     {
         foreach (var property in source.EnumerateObject())
@@ -1745,10 +1734,7 @@ TryCompleteList_MoveNext:
             Selection selection;
             string sourceResponseName;
 
-            if (resultSelectionSet.TryMapSourceResponseName(
-                property,
-                objectType,
-                out var responseNameMapping))
+            if (lookup.TryMapSourceResponseName(property, out var responseNameMapping))
             {
                 if (!objectContext.TryGetProperty(
                     responseNameMapping.ResponseNameUtf8,
@@ -1796,7 +1782,7 @@ TryCompleteList_MoveNext:
             ErrorTrie? errorTrieForResponseName = null;
             errorTrie?.TryGetValue(sourceResponseName, out errorTrieForResponseName);
 
-            var childSet = resultSelectionSet.TryGetChild(selection.ResponseName, objectType);
+            var childSet = lookup.TryGetChild(selection);
             if (!TryCompleteValue(
                     propertyValueSnapshot,
                     targetProperty,

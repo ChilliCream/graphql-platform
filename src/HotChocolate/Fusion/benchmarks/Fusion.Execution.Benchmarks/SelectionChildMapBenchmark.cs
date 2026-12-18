@@ -16,46 +16,8 @@ using SelectionSet = HotChocolate.Fusion.Execution.Nodes.SelectionSet;
 namespace HotChocolate.Fusion.Execution.Benchmarks;
 
 /// <summary>
-/// <para>
-/// Measures the per-property child selection set resolution of the merge completion
-/// loops. Today ValueCompletion resolves the child <see cref="ResultSelectionSet"/>
-/// by response name for every property that misses the scalar fast path:
-/// <c>BuildResult</c> calls the type-unaware <c>ResultSelectionSet.TryGetChild</c>
-/// at ValueCompletion.cs lines 147 and 198 (once per property per merged row) and
-/// <c>TryCompleteObjectValue</c> calls the type-aware overload at lines 1183 and
-/// 1227 (once per property per object element). TryGetChild (ResultSelectionSet.cs
-/// lines 83-121 and 129-176) does up to 7 ordinal string compares, or a dictionary
-/// probe at 8 or more selections, and on a direct miss recurses through the inline
-/// fragment bodies. For a batch of N rows with k such properties the identical
-/// (response name to child) answers are recomputed N times k times per merge, and
-/// leaf selections always resolve to null yet pay the full lookup.
-/// </para>
-/// <para>
-/// The optimized variant is the reconciled two-stage design. Stage 1 is a leaf
-/// gate on the cached <c>Selection.IsLeaf</c> flag (Selection.cs line 85): leaf
-/// named types never have a child set, so the lookup is skipped. Stage 2 is a
-/// lazily built copy-on-write memo mapping a <see cref="SelectionSet"/> to an
-/// array of child <see cref="ResultSelectionSet"/> references indexed by
-/// <c>selection.Id - selectionSet.Id - 1</c>, the dense id invariant that
-/// CompositeObjectContext.cs line 48 already relies on. Memo entries are built by
-/// calling the existing TryGetChild once per selection, so lookup semantics are
-/// identical by construction, and the type-aware map is only used when the runtime
-/// object type is reference-equal to the selection set's own type (the guard that
-/// excludes the @interfaceObject divergence case). In the product the memo would
-/// live on the plan-lifetime ResultSelectionSet itself; the benchmark keeps it in
-/// a local wrapper because product code stays unchanged.
-/// </para>
-/// <para>
-/// Shapes: Small (5 direct fields, linear scan) and Large (9 direct fields,
-/// dictionary) exercise the type-unaware BuildResult sites; Fragment (3 direct
-/// fields plus 2 type-conditioned inline fragments) exercises the type-aware
-/// TryCompleteObjectValue site, where fragment-nested fields miss the direct scan
-/// and pay the recursive fragment walk today. Rows models the merged rows per
-/// batch (1 is the single-object regression shape). Every property is modeled as
-/// missing the scalar fast path, matching null-heavy or error-carrying rows; fast
-/// path properties never reach this lookup in either variant. The cold variant
-/// rebuilds the memo per invocation to expose the first-use build cost.
-/// </para>
+/// Compares child lookup once per object with per-property resolution and a selection-indexed
+/// cache. Each row models properties that miss the scalar fast path.
 /// </summary>
 [MemoryDiagnoser]
 [Config(typeof(BenchmarkConfig))]
@@ -123,7 +85,7 @@ public class SelectionChildMapBenchmark : FusionBenchmarkBase
         """;
 
     // 5 direct fields, no fragments: a linear-scan ResultSelectionSet, matching
-    // the productById selection set of the operation. Type-unaware BuildResult shape.
+    // the productById selection set of the operation.
     private const string SmallSource =
         """
         {
@@ -136,7 +98,7 @@ public class SelectionChildMapBenchmark : FusionBenchmarkBase
         """;
 
     // 9 direct fields, no fragments: a dictionary ResultSelectionSet, matching the
-    // products.nodes selection set of the operation. Type-unaware BuildResult shape.
+    // products.nodes selection set of the operation.
     private const string LargeSource =
         """
         {
@@ -152,10 +114,7 @@ public class SelectionChildMapBenchmark : FusionBenchmarkBase
         }
         """;
 
-    // 3 direct fields plus 2 type-conditioned inline fragments, matching the
-    // searchContent selection set of the operation compiled for the Product type
-    // context. Type-aware TryCompleteObjectValue shape: name, price and dimension
-    // miss the direct scan and resolve through the fragment walk today.
+    // The Product and Article fragments select different children of searchContent.
     private const string FragmentSource =
         """
         {
@@ -229,8 +188,7 @@ public class SelectionChildMapBenchmark : FusionBenchmarkBase
                 + "Product type instance.");
         }
 
-        // Guard the fragment workload against rewriter changes silently dropping
-        // the fragment-nested selections that make this shape expensive today.
+        // The fragment workload includes both direct and fragment selections.
         RequireSelection(fragmentSet, "id");
         RequireSelection(fragmentSet, "title");
         RequireSelection(fragmentSet, "description");
@@ -309,12 +267,29 @@ public class SelectionChildMapBenchmark : FusionBenchmarkBase
         };
     }
 
-    /// <summary>
-    /// Current product behavior: one TryGetChild per property per row, exactly like
-    /// ValueCompletion.cs lines 198 (type-unaware, Small/Large shapes) and 1227
-    /// (type-aware, Fragment shape), including the lookups for leaf selections
-    /// whose answer is always null.
-    /// </summary>
+    [Benchmark]
+    public int PrecomputedLookup()
+    {
+        var workload = _current;
+        var rows = Rows;
+        var hits = 0;
+
+        for (var row = 0; row < rows; row++)
+        {
+            var lookup = workload.ResultSet.GetLookup(workload.SelectionSet.Type);
+            foreach (var selection in workload.SelectionSet.Selections)
+            {
+                if (lookup.TryGetChild(selection) is not null)
+                {
+                    hits++;
+                }
+            }
+        }
+
+        Consumed = hits;
+        return hits;
+    }
+
     [Benchmark(Baseline = true)]
     public int PerPropertyLookup_TryGetChild()
     {
@@ -416,10 +391,6 @@ public class SelectionChildMapBenchmark : FusionBenchmarkBase
         return hits;
     }
 
-    /// <summary>
-    /// Mirrors ValueCompletion.cs line 198: the type-unaware BuildResult site
-    /// resolves the child set for every property that misses the scalar fast path.
-    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int BaselineRowTypeUnaware(
         ResultSelectionSet resultSet,
@@ -441,10 +412,6 @@ public class SelectionChildMapBenchmark : FusionBenchmarkBase
         return hits;
     }
 
-    /// <summary>
-    /// Mirrors ValueCompletion.cs line 1227: the type-aware TryCompleteObjectValue
-    /// site resolves the child set with the runtime object type per property.
-    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int BaselineRowTypeAware(
         ResultSelectionSet resultSet,
@@ -574,8 +541,7 @@ public class SelectionChildMapBenchmark : FusionBenchmarkBase
                 }
             }
 
-            // Element-wise reference equality between today's TryGetChild answer
-            // and the leaf gate plus indexed map answer, for every selection.
+            var lookup = workload.ResultSet.GetLookup(set.Type);
             for (var i = 0; i < selections.Length; i++)
             {
                 var selection = selections[i];
@@ -598,18 +564,16 @@ public class SelectionChildMapBenchmark : FusionBenchmarkBase
                     optimized = children[selection.Id - set.Id - 1];
                 }
 
-                if (!ReferenceEquals(baseline, optimized))
+                if (!ReferenceEquals(baseline, lookup.TryGetChild(selection))
+                    || !ReferenceEquals(baseline, optimized))
                 {
                     throw new InvalidOperationException(
                         $"Shape {workload.Name}: selection '{selection.ResponseName}' resolves "
-                        + $"to {(baseline is null ? "null" : "a child")} via TryGetChild but "
-                        + $"{(optimized is null ? "null" : "a child")} via the indexed map.");
+                        + "to different children across lookup strategies.");
                 }
             }
 
-            // The three row implementations must agree, and the hit count must
-            // match the expected shape so a probe typo cannot silently turn the
-            // workload into an all-miss loop.
+            // Each strategy must produce the expected number of children per row.
             var baselineHits = workload.ObjectType is { } objectType
                 ? BaselineRowTypeAware(workload.ResultSet, set, objectType)
                 : BaselineRowTypeUnaware(workload.ResultSet, set);

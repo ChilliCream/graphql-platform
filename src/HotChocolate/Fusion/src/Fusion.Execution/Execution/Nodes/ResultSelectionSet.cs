@@ -1,4 +1,3 @@
-using HotChocolate.Fusion.Text.Json;
 using HotChocolate.Fusion.Types;
 using HotChocolate.Language;
 using HotChocolate.Types;
@@ -11,18 +10,17 @@ namespace HotChocolate.Fusion.Execution.Nodes;
 /// </summary>
 internal sealed partial class ResultSelectionSet
 {
-    private const int SmallThreshold = 8;
     private const string ResponseNameDirective = "fusion__responseName";
 
     private readonly ResultSelection[] _selections;
     private readonly ResultFragment[] _fragments;
     private readonly string[] _allResponseNames;
     private readonly SourceResponseNameMapping[]? _sourceResponseNameMappings;
-    private readonly Dictionary<string, ResultSelectionSet?>? _childLookup;
-    private readonly Dictionary<string, ConditionalChild>? _conditionalChildren;
+    private readonly ResultSelectionLookup _lookup;
+    private readonly TypeLookups? _typeLookups;
 
     private ResultSelectionSet(
-        SelectionMerger merger,
+        LookupCompiler compiler,
         ResultSelection[] selections,
         bool hasRepeatedFields,
         ResultFragment[] fragments,
@@ -33,31 +31,19 @@ internal sealed partial class ResultSelectionSet
         _fragments = fragments;
         _allResponseNames = allResponseNames;
         _sourceResponseNameMappings = sourceResponseNameMappings;
-
         HasSourceResponseNameMappings =
             sourceResponseNameMappings is not null
             || fragments.Any(static fragment => fragment.Body.HasSourceResponseNameMappings);
 
-        if (selections.Length >= SmallThreshold || hasRepeatedFields)
-        {
-            var lookup = new Dictionary<string, ResultSelectionSet?>(
-                selections.Length,
-                StringComparer.Ordinal);
-
-            merger.AddFields(lookup, selections);
-            _childLookup = lookup;
-        }
-
+        _lookup = compiler.CreateLookup(selections, hasRepeatedFields, sourceResponseNameMappings);
         if (fragments.Length > 0)
         {
-            _conditionalChildren = BuildConditionalChildren(merger);
+            (_lookup, _typeLookups) = compiler.CompileFragments(this);
         }
     }
 
     /// <summary>
-    /// The pre-computed union of ALL response names at this level,
-    /// including those inside inline fragments. Used by error pocketing
-    /// and error result building where over-approximation is safe.
+    /// Gets the union of response names at this level, including all inline fragments.
     /// </summary>
     public ReadOnlySpan<string> ResponseNames => _allResponseNames;
 
@@ -83,18 +69,89 @@ internal sealed partial class ResultSelectionSet
     private void MarkProducesOpaqueElements() => ProducesOpaqueElements = true;
 
     /// <summary>
-    /// Gets a value indicating whether direct child lookups on this selection set
-    /// are served by a dictionary rather than a linear scan. Exposed for diagnostics
-    /// and benchmarks that assert the lookup strategy per selection set shape.
+    /// Gets whether the default child lookup uses a dictionary.
     /// </summary>
-    internal bool UsesDictionaryLookup => _childLookup is not null;
+    internal bool UsesDictionaryLookup => _lookup.UsesDictionaryLookup;
 
     /// <summary>
-    /// Gets the first matching child when the runtime type is unknown.
+    /// Gets the children and aliases applicable to the runtime type.
+    /// A null type selects only unconditional fields.
+    /// </summary>
+    public ResultSelectionLookup GetLookup(IComplexTypeDefinition? objectType)
+        => _typeLookups is null || objectType is null
+            ? _lookup
+            : _typeLookups.GetLookup(objectType) ?? _lookup;
+
+    private sealed class TypeLookups
+    {
+        private readonly (IComplexTypeDefinition Type, ResultSelectionLookup Lookup)[] _entries;
+        private readonly Dictionary<IComplexTypeDefinition, ResultSelectionLookup>? _byType;
+
+        public TypeLookups(int concreteCount, AbstractLookups? abstractLookups)
+        {
+            Abstract = abstractLookups;
+            if (concreteCount > 4)
+            {
+                _byType = new(concreteCount, ReferenceEqualityComparer.Instance);
+                _entries = [];
+            }
+            else
+            {
+                _entries = concreteCount == 0
+                    ? []
+                    : new (IComplexTypeDefinition, ResultSelectionLookup)[concreteCount];
+            }
+        }
+
+        public AbstractLookups? Abstract { get; }
+
+        public void Add(int index, IComplexTypeDefinition type, ResultSelectionLookup lookup)
+        {
+            if (_byType is not null)
+            {
+                _byType.Add(type, lookup);
+            }
+            else
+            {
+                _entries[index] = (type, lookup);
+            }
+        }
+
+        public IEnumerable<IComplexTypeDefinition> ConcreteTypes
+            => _byType is not null
+                ? _byType.Keys
+                : _entries.Select(static entry => entry.Type);
+
+        public ResultSelectionLookup? GetLookup(IComplexTypeDefinition type)
+        {
+            foreach (ref readonly var entry in _entries.AsSpan())
+            {
+                if (ReferenceEquals(type, entry.Type))
+                {
+                    return entry.Lookup;
+                }
+            }
+
+            if (_byType is not null && _byType.TryGetValue(type, out var lookup))
+            {
+                return lookup;
+            }
+
+            return Abstract is not null && type is FusionComplexTypeDefinition complex
+                ? Abstract.GetLookup(complex.AbstractTypeMembershipId)
+                : null;
+        }
+    }
+
+    public ResultSelectionSet? TryGetChild(string responseName, IComplexTypeDefinition objectType)
+        => GetLookup(objectType).TryGetChild(responseName);
+
+    /// <summary>
+    /// Gets the first matching child when traversing the plan without a runtime type.
     /// </summary>
     public ResultSelectionSet? TryGetChild(string responseName)
     {
-        if (TryGetDirectSelection(responseName, out var child))
+        if (_lookup.TryGetChild(responseName) is { } child)
         {
             return child;
         }
@@ -110,156 +167,21 @@ internal sealed partial class ResultSelectionSet
         return null;
     }
 
-    /// <summary>
-    /// Gets the children selected under a response name by all fragments applicable to the runtime type.
-    /// </summary>
-    public ResultSelectionSet? TryGetChild(string responseName, IComplexTypeDefinition? objectType)
+    internal bool TryMapResponseName(string responseName, out SourceResponseNameMapping mapping)
     {
-        if (_fragments.Length == 0)
-        {
-            TryGetDirectSelection(responseName, out var child);
-            return child;
-        }
-
-        if (objectType is null)
-        {
-            return TryGetChild(responseName);
-        }
-
-        return _conditionalChildren is not null
-            && _conditionalChildren.TryGetValue(responseName, out var conditional)
-            ? conditional.Resolve(objectType)
-            : null;
-    }
-
-    internal bool TryGetSelection(
-        string responseName,
-        IComplexTypeDefinition? objectType,
-        out ResultSelectionSet? child)
-    {
-        child = TryGetChild(responseName, objectType);
-        return child is not null || ContainsField(responseName, objectType);
-    }
-
-    private bool ContainsField(string responseName, IComplexTypeDefinition? objectType)
-    {
-        if (TryGetDirectSelection(responseName, out _))
+        if (_lookup.TryMapResponseName(responseName, out mapping))
         {
             return true;
         }
 
         foreach (var fragment in _fragments)
         {
-            if ((objectType is null || fragment.TypeCondition?.IsAssignableFrom(objectType) != false)
-                && fragment.Body.ContainsField(responseName, objectType))
+            if (fragment.Body.TryMapResponseName(responseName, out mapping))
             {
                 return true;
             }
         }
 
-        return false;
-    }
-
-    private bool TryGetDirectSelection(string name, out ResultSelectionSet? child)
-    {
-        if (_childLookup is not null)
-        {
-            return _childLookup.TryGetValue(name, out child);
-        }
-
-        foreach (var selection in _selections)
-        {
-            if (selection.ResponseName == name)
-            {
-                child = selection.Child;
-
-                return true;
-            }
-        }
-
-        child = null;
-
-        return false;
-    }
-
-    public bool TryMapSourceResponseName(
-        SourceResultProperty property,
-        IComplexTypeDefinition? objectType,
-        out SourceResponseNameMapping mapping)
-    {
-        var sourceResponseNameMappings = _sourceResponseNameMappings;
-
-        if (sourceResponseNameMappings is not null)
-        {
-            for (var i = 0; i < sourceResponseNameMappings.Length; i++)
-            {
-                if (property.NameEquals(sourceResponseNameMappings[i].SourceResponseName))
-                {
-                    mapping = sourceResponseNameMappings[i];
-                    return true;
-                }
-            }
-        }
-
-        var fragments = _fragments;
-
-        if (fragments.Length == 0)
-        {
-            mapping = default;
-            return false;
-        }
-
-        for (var i = 0; i < fragments.Length; i++)
-        {
-            var fragment = fragments[i];
-
-            if ((objectType is null || fragment.TypeCondition?.IsAssignableFrom(objectType) != false)
-                && fragment.Body.TryMapSourceResponseName(property, objectType, out mapping))
-            {
-                return true;
-            }
-        }
-
-        mapping = default;
-        return false;
-    }
-
-    internal bool TryMapResponseName(
-        string responseName,
-        IComplexTypeDefinition? objectType,
-        out SourceResponseNameMapping mapping)
-    {
-        var sourceResponseNameMappings = _sourceResponseNameMappings;
-
-        if (sourceResponseNameMappings is not null)
-        {
-            for (var i = 0; i < sourceResponseNameMappings.Length; i++)
-            {
-                if (string.Equals(
-                    sourceResponseNameMappings[i].ResponseName,
-                    responseName,
-                    StringComparison.Ordinal))
-                {
-                    mapping = sourceResponseNameMappings[i];
-                    return true;
-                }
-            }
-        }
-
-        var fragments = _fragments;
-
-        for (var i = 0; i < fragments.Length; i++)
-        {
-            var fragment = fragments[i];
-
-            if ((objectType is null || fragment.TypeCondition?.IsAssignableFrom(objectType) != false)
-                && fragment.Body.TryMapResponseName(responseName, objectType, out mapping))
-            {
-                return true;
-            }
-        }
-
-        mapping = default;
         return false;
     }
 
@@ -386,19 +308,19 @@ internal sealed partial class ResultSelectionSet
         IReadOnlyDictionary<FieldNode, string>? sourceAliases)
         => Create(
             selectionSet,
-            new SelectionMerger(schema),
+            new LookupCompiler(schema),
             parentType,
             sourceSchemaName,
             sourceAliases);
 
     private static ResultSelectionSet Create(
         SelectionSetNode selectionSet,
-        SelectionMerger merger,
+        LookupCompiler compiler,
         ITypeDefinition? parentType,
         string? sourceSchemaName,
         IReadOnlyDictionary<FieldNode, string>? sourceAliases)
     {
-        var schema = merger.Schema;
+        var schema = compiler.Schema;
         var directSelections = new List<ResultSelection>();
         var hasRepeatedFields = false;
         var fragments = new List<ResultFragment>();
@@ -430,7 +352,7 @@ internal sealed partial class ResultSelectionSet
                         var fieldType = ResolveFieldType(parentType, field.Name.Value);
                         child = Create(
                             childSet,
-                            merger,
+                            compiler,
                             fieldType,
                             sourceSchemaName,
                             sourceAliases);
@@ -466,12 +388,12 @@ internal sealed partial class ResultSelectionSet
 
                     var body = Create(
                         inlineFragment.SelectionSet,
-                        merger,
+                        compiler,
                         typeCondition ?? parentType,
                         sourceSchemaName,
                         sourceAliases);
 
-                    fragments.Add(new ResultFragment(typeCondition, body));
+                    fragments.Add(new ResultFragment(typeCondition, body, directSelections.Count));
 
                     // Add the fragment body's response names to the union.
                     foreach (var responseName in body.ResponseNames)
@@ -489,7 +411,7 @@ internal sealed partial class ResultSelectionSet
         allResponseNames.CopyTo(responseNamesArray);
 
         return new ResultSelectionSet(
-            merger,
+            compiler,
             selectionsArray,
             hasRepeatedFields,
             fragmentsArray,
@@ -622,71 +544,4 @@ internal sealed partial class ResultSelectionSet
             && namedType is FusionInterfaceTypeDefinition interfaceType
             && interfaceType.Sources.TryGetMember(sourceSchemaName, out var source)
             && source.IsInterfaceObject;
-
-    private sealed class SelectionMerger(ISchemaDefinition? schema)
-    {
-        private Dictionary<(ResultSelectionSet, ResultSelectionSet), ResultSelectionSet>? _merged;
-
-        public ISchemaDefinition? Schema { get; } = schema;
-
-        public void AddFields(
-            Dictionary<string, ResultSelectionSet?> fields,
-            ResultSelection[] selections)
-        {
-            foreach (var selection in selections)
-            {
-                var name = selection.ResponseName;
-                if (!fields.TryAdd(name, selection.Child) && selection.Child is { } child)
-                {
-                    fields[name] = Merge(fields[name], child);
-                }
-            }
-        }
-
-        public ResultSelectionSet Merge(ResultSelectionSet? first, ResultSelectionSet second)
-        {
-            if (first is null)
-            {
-                return second;
-            }
-
-            // Types that match the same fragments share the merged child tree.
-            _merged ??= [];
-            if (_merged.TryGetValue((first, second), out var merged))
-            {
-                return merged;
-            }
-
-            var fields = new Dictionary<string, ResultSelectionSet?>(StringComparer.Ordinal);
-            AddFields(fields, first._selections);
-            AddFields(fields, second._selections);
-
-            var selections = new ResultSelection[fields.Count];
-            var index = 0;
-            foreach (var (name, child) in fields)
-            {
-                selections[index++] = new ResultSelection(name, child);
-            }
-
-            ResultFragment[] fragments = [.. first._fragments, .. second._fragments];
-            var responseNames = fragments.Length == 0
-                ? fields.Keys.ToArray()
-                : [.. first._allResponseNames.Union(second._allResponseNames, StringComparer.Ordinal)];
-
-            merged = new ResultSelectionSet(
-                this,
-                selections,
-                hasRepeatedFields: false,
-                fragments,
-                responseNames,
-                first._sourceResponseNameMappings is null
-                    ? second._sourceResponseNameMappings
-                    : [.. first._sourceResponseNameMappings, .. second._sourceResponseNameMappings ?? []])
-            {
-                ProducesOpaqueElements = first.ProducesOpaqueElements || second.ProducesOpaqueElements
-            };
-            _merged.Add((first, second), merged);
-            return merged;
-        }
-    }
 }

@@ -17,6 +17,8 @@ public sealed class FusionUnionTypeDefinition : IUnionTypeDefinition, IFusionTyp
     private FusionTypeFlags _flags;
     private bool _completed;
 
+    internal int AbstractTypeIndex { get; set; }
+
     /// <summary>
     /// Initializes a new instance of <see cref="FusionUnionTypeDefinition"/>.
     /// </summary>
