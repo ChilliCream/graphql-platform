@@ -97,8 +97,8 @@ public class SelectionChildMapBenchmark : FusionBenchmarkBase
         }
         """;
 
-    // 9 direct fields, no fragments: a dictionary ResultSelectionSet, matching the
-    // products.nodes selection set of the operation.
+    // 9 direct fields with 2 children, no fragments: a linear-scan ResultSelectionSet,
+    // matching the products.nodes selection set of the operation.
     private const string LargeSource =
         """
         {
@@ -213,10 +213,10 @@ public class SelectionChildMapBenchmark : FusionBenchmarkBase
             throw new InvalidOperationException("The 5-field shape no longer uses a linear scan.");
         }
 
-        if (!largeResultSet.UsesDictionaryLookup)
+        if (largeResultSet.UsesDictionaryLookup)
         {
             throw new InvalidOperationException(
-                "The 9-field shape no longer uses a dictionary lookup.");
+                "The 9-field shape no longer uses a linear scan for its 2 children.");
         }
 
         if (fragmentResultSet.UsesDictionaryLookup)

@@ -253,7 +253,9 @@ internal sealed partial class ResultSelectionSet
 
             if (!hasRepeatedFields)
             {
-                return new ResultSelectionLookup(fields, mappings);
+                return new ResultSelectionLookup(
+                    Array.FindAll(fields, static field => field.Child is not null),
+                    mappings);
             }
 
             var children = new Dictionary<string, List<ResultSelectionSet>>(StringComparer.Ordinal);
