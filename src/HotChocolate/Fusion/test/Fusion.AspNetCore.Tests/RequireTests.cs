@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion;
 
-public class RequireTests : FusionTestBase
+public sealed class RequireTests : FusionTestBase
 {
     [Fact]
     public async Task Requirement_On_Leaf_Field()
@@ -930,13 +930,13 @@ public class RequireTests : FusionTestBase
 
     private static class NullableLeafFieldRequirement
     {
-        public class Query
+        public sealed class Query
         {
             [Lookup]
             public Product? GetProductById([ID] int id) => new Product(id);
         }
 
-        public record Product([property: ID] int Id)
+        public sealed record Product([property: ID] int Id)
         {
             public string GetFieldWithNullableRequirement([Require("nullableField")] string? nullableArgument)
             {
@@ -947,13 +947,13 @@ public class RequireTests : FusionTestBase
 
     private static class NullableObjectFieldRequirement
     {
-        public class Query
+        public sealed class Query
         {
             [Lookup]
             public Product? GetProductById([ID] int id) => new Product(id);
         }
 
-        public record Product([property: ID] int Id)
+        public sealed record Product([property: ID] int Id)
         {
             public string GetFieldWithNullableRequirement([Require("nullableObject.field")] string? nullableArgument)
             {
@@ -964,20 +964,20 @@ public class RequireTests : FusionTestBase
 
     private static class CartWithPromoCodeRequirement
     {
-        public class Query
+        public sealed class Query
         {
             [Lookup]
             public Cart? GetCartById([ID] int id) => new Cart(id);
         }
 
-        public record Cart([property: ID] int Id)
+        public sealed record Cart([property: ID] int Id)
         {
             public int GetDiscountPercent(
                 [Require("promoCode.{ discountPercent isExpired }")] PromoInput? promo)
                 => promo is null || promo.IsExpired ? 0 : promo.DiscountPercent;
         }
 
-        public class PromoInput
+        public sealed class PromoInput
         {
             public required int DiscountPercent { get; set; }
 
@@ -987,20 +987,20 @@ public class RequireTests : FusionTestBase
 
     private static class Promotions
     {
-        public class Query
+        public sealed class Query
         {
             [Lookup]
             [Internal]
             public Cart? GetCartById([ID] int id) => new Cart(id);
         }
 
-        public record Cart([property: ID] int Id)
+        public sealed record Cart([property: ID] int Id)
         {
             public PromoCode? PromoCode
                 => Id == 1 ? new PromoCode("SAVE10", 10, false) : null;
         }
 
-        public record PromoCode(string Code, int DiscountPercent, bool IsExpired);
+        public sealed record PromoCode(string Code, int DiscountPercent, bool IsExpired);
     }
 
     public static class BookCatalog

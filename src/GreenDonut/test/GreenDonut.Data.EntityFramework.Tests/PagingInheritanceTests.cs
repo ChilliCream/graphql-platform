@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace GreenDonut.Data;
 
 [Collection(PostgresCacheCollectionFixture.DefinitionName)]
-public class PagingInheritanceTests(PostgreSqlResource resource)
+public sealed class PagingInheritanceTests(PostgreSqlResource resource)
 {
     public PostgreSqlResource Resource { get; } = resource;
 

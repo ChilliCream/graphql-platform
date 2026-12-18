@@ -1,6 +1,6 @@
 namespace HotChocolate.Subscriptions.Postgres;
 
-public class CopyOnWriteListTests
+public sealed class CopyOnWriteListTests
 {
     [Fact]
     public void Add_Should_IncreaseItemCount_When_NewItemAdded()

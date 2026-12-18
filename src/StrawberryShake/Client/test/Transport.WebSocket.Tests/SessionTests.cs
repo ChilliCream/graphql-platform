@@ -6,7 +6,7 @@ using StrawberryShake.Transport.WebSockets.Messages;
 
 namespace StrawberryShake.Transport.WebSockets;
 
-public class SessionTests
+public sealed class SessionTests
 {
     [Fact]
     public void Constructor_AllArgs_CreateObject()

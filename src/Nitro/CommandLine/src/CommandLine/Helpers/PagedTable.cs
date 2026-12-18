@@ -1,6 +1,6 @@
 namespace ChilliCream.Nitro.CommandLine.Helpers;
 
-internal class PagedTable<TEdge> : SelectableTable<TEdge>
+internal sealed class PagedTable<TEdge> : SelectableTable<TEdge>
 {
     private readonly IPaginationContainer<TEdge> _container;
 

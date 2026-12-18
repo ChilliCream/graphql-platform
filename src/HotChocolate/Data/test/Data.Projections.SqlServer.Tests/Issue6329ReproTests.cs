@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HotChocolate.Data.Projections;
 
-public class Issue6329ReproTests
+public sealed class Issue6329ReproTests
 {
     private readonly SchemaCache _cache = new();
 

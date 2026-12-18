@@ -1,6 +1,6 @@
 namespace HotChocolate;
 
-public class SchemaOptionsTests
+public sealed class SchemaOptionsTests
 {
     [Fact]
     public void FromOptions_Should_CopyEveryOption_When_OptionsAreConfigured()

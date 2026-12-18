@@ -4,7 +4,7 @@ using Mocha.Transport.InMemory;
 
 namespace Mocha.Tests.Inbox;
 
-public class InboxIntegrationTests
+public sealed class InboxIntegrationTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
 

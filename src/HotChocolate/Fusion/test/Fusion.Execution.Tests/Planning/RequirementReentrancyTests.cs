@@ -3,7 +3,7 @@ using HotChocolate.Fusion.Types;
 
 namespace HotChocolate.Fusion.Planning;
 
-public class RequirementReentrancyTests : FusionTestBase
+public sealed class RequirementReentrancyTests : FusionTestBase
 {
     [Fact]
     public void Plan_Should_Reenter_Catalog_When_InnerProductCategory_Crosses_RequireBoundary()

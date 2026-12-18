@@ -5,7 +5,7 @@ using Moq;
 
 namespace HotChocolate.Data;
 
-public class EntityFrameworkResolverCompilerIntegrationTests
+public sealed class EntityFrameworkResolverCompilerIntegrationTests
 {
     [Fact]
     public async Task Resolver_Pipeline_With_DbContext_Is_Created()

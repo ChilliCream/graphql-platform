@@ -11,7 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class SubscriptionTypeTests : TypeTestBase
+public sealed class SubscriptionTypeTests : TypeTestBase
 {
     [Fact]
     public async Task Subscribe_With_Enumerable()

@@ -4,7 +4,7 @@ using RabbitMQ.Client;
 
 namespace Mocha.Transport.RabbitMQ.Tests;
 
-public class RabbitMQAddressResolutionTests
+public sealed class RabbitMQAddressResolutionTests
 {
     [Theory]
     [InlineData("/")]

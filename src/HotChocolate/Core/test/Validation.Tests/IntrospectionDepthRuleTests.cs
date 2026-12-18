@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Validation;
 
-public class IntrospectionDepthRuleTests()
+public sealed class IntrospectionDepthRuleTests()
     : DocumentValidatorVisitorTestBase(b => b.AddIntrospectionDepthRule())
 {
     [Fact]

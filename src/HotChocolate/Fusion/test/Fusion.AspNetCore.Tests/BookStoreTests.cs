@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion;
 
-public class BookStoreTests : FusionTestBase
+public sealed class BookStoreTests : FusionTestBase
 {
     [Fact]
     public async Task Fetch_Book_From_SourceSchema1()

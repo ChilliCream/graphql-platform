@@ -13,7 +13,7 @@ using static HotChocolate.Diagnostics.ActivityTestHelper;
 namespace HotChocolate.Diagnostics;
 
 [Collection("Instrumentation")]
-public class OpenApiAdapterActivityTests
+public sealed class OpenApiAdapterActivityTests
 {
     [Fact]
     public async Task Http_Get_OpenApi()

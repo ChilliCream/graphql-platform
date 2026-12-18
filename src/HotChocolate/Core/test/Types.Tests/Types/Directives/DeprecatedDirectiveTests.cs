@@ -1,6 +1,6 @@
 namespace HotChocolate.Types.Directives;
 
-public class DeprecatedDirectiveTests
+public sealed class DeprecatedDirectiveTests
 {
     [Fact]
     public void Constructor_Should_SetTheDefaultReason_When_NoReasonIsGiven()

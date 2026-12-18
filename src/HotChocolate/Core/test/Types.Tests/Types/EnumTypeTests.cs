@@ -6,7 +6,7 @@ using Moq;
 
 namespace HotChocolate.Types;
 
-public class EnumTypeTests : TypeTestBase
+public sealed class EnumTypeTests : TypeTestBase
 {
     [Fact]
     public void EnumType_DynamicName()

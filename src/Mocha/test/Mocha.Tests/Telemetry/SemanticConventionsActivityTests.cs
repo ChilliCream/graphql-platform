@@ -2,7 +2,7 @@ using System.Diagnostics;
 
 namespace Mocha.Tests;
 
-public class SemanticConventionsActivityTests
+public sealed class SemanticConventionsActivityTests
 {
     [Fact]
     public void SemanticConventions_SetOperationName_Should_SetTag_When_ActivityProvided()

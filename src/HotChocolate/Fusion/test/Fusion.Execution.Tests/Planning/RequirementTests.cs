@@ -2,7 +2,7 @@ using HotChocolate.Fusion.Execution.Nodes;
 
 namespace HotChocolate.Fusion.Planning;
 
-public class RequirementTests : FusionTestBase
+public sealed class RequirementTests : FusionTestBase
 {
     [Fact]
     public void Plan_Simple_Operation_1_Source_Schema()

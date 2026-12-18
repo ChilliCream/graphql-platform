@@ -8,7 +8,7 @@ using HotChocolate.Types.Descriptors.Configurations;
 
 namespace HotChocolate;
 
-public class SchemaFirstTests
+public sealed class SchemaFirstTests
 {
     [Fact]
     public async Task DescriptionsAreCorrectlyRead()

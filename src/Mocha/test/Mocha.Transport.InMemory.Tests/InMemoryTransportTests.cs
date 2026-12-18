@@ -3,7 +3,7 @@ using Mocha.Transport.InMemory.Tests.Helpers;
 
 namespace Mocha.Transport.InMemory.Tests;
 
-public class InMemoryTransportTests
+public sealed class InMemoryTransportTests
 {
     [Fact]
     public void TopologyAddress_Should_IncludeServiceName_When_ServiceNameConfigured()

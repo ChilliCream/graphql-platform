@@ -7,7 +7,8 @@ using Microsoft.Extensions.Hosting;
 
 namespace HotChocolate.AspNetCore;
 
-public class IntrospectionTests(TestServerFactory serverFactory) : ServerTestBase(serverFactory)
+public sealed class IntrospectionTests(TestServerFactory serverFactory)
+    : ServerTestBase(serverFactory)
 {
     [Fact]
     public async Task Introspection_Request_When_Development_Success()

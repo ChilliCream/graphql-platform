@@ -2,7 +2,7 @@ using Mocha.Middlewares;
 
 namespace Mocha.Tests;
 
-public class DefaultNamingConventionsTests
+public sealed class DefaultNamingConventionsTests
 {
     private static readonly HostInfo s_hostWithService = new()
     {

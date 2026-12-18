@@ -6,7 +6,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Execution;
 
-public class ScalarExecutionErrorTests
+public sealed class ScalarExecutionErrorTests
 {
     [Fact]
     public async Task OutputType_ClrValue_CannotBeConverted()

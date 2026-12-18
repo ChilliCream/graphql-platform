@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class ParameterExpressionBuilderTests
+public sealed class ParameterExpressionBuilderTests
 {
     [Fact]
     public async Task AddParameterExpressionBuilder_Should_InjectScalarIntoBatchResolver_When_ResolverIsSourceGenerated()

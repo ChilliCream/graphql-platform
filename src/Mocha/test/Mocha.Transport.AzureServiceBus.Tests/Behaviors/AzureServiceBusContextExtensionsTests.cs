@@ -2,7 +2,7 @@ using Mocha.Middlewares;
 
 namespace Mocha.Transport.AzureServiceBus.Tests.Behaviors;
 
-public class AzureServiceBusContextExtensionsTests
+public sealed class AzureServiceBusContextExtensionsTests
 {
     [Fact]
     public void GetAzureServiceBusEventArgs_Should_Throw_When_FeatureNotPresent()

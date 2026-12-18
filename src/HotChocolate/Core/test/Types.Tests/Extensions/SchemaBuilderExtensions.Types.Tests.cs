@@ -3,7 +3,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate;
 
-public class SchemaBuilderExtensionsTypeTests
+public sealed class SchemaBuilderExtensionsTypeTests
 {
     [Fact]
     public void AddQueryTypeDesc_ConfigureIsNull_ArgumentNullException()

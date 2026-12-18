@@ -2,7 +2,7 @@ using HotChocolate.Execution;
 
 namespace HotChocolate.Data.Filters;
 
-public class QueryableFilterVisitorListTests
+public sealed class QueryableFilterVisitorListTests
     : IClassFixture<SchemaCache>
 {
     private static readonly Foo[] s_fooEntities =

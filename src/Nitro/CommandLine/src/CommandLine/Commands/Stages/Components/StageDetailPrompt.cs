@@ -27,7 +27,7 @@ internal sealed class StageDetailPrompt
     public static StageDetailPrompt From(IStageDetailPrompt_Stage data)
         => new(data);
 
-    public class StageDetailPromptResult
+    public sealed class StageDetailPromptResult
     {
         public required string Id { get; init; }
 
@@ -36,7 +36,7 @@ internal sealed class StageDetailPrompt
         public required IReadOnlyList<StageCondition> Conditions { get; init; }
     }
 
-    public class StageCondition
+    public sealed class StageCondition
     {
         public required string Kind { get; init; }
 
