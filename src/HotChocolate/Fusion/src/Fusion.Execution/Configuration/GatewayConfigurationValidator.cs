@@ -19,12 +19,15 @@ internal static class GatewayConfigurationValidator
 
         foreach (var sourceSchema in sourceSchemas.Values)
         {
-            var metadata = sourceSchema.Directives.FirstOrDefault(d => d.Name.Value == FusionBuiltIns.SchemaMetadata);
+            var metadata = sourceSchema.Directives
+                .FirstOrDefault(d => d.Name.Value == FusionBuiltIns.SchemaMetadata);
 
             if (metadata is not null
-                && GetMetadataString(metadata, "kind") is ConnectorKindNames.Http or ConnectorKindNames.Map)
+                && GetMetadataString(metadata, "kind") is ConnectorKindNames.Http
+                    or ConnectorKindNames.Map)
             {
-                throw ThrowHelper.ConnectorRequiresNitroRouter(GetMetadataString(metadata, "origin") ?? "unknown");
+                throw ThrowHelper.ConnectorRequiresNitroRouter(
+                    GetMetadataString(metadata, "origin") ?? "unknown");
             }
         }
 
@@ -49,6 +52,7 @@ internal static class GatewayConfigurationValidator
     }
 
     private static string? GetMetadataString(DirectiveNode metadata, string argumentName)
-        => (metadata.Arguments.FirstOrDefault(a => a.Name.Value == argumentName)?.Value as StringValueNode)?.Value;
+        => (metadata.Arguments.FirstOrDefault(a => a.Name.Value == argumentName)?.Value
+            as StringValueNode)?.Value;
 }
 #endif

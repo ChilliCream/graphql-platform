@@ -146,7 +146,10 @@ internal sealed class SchemaComposer
         foreach (var schema in schemas)
         {
             SourceMappingValidation.Validate(
-                schema, routerContextResult.Value, ConnectorSchemaDetector.IsConnectorSchema(schema), _log);
+                schema,
+                routerContextResult.Value,
+                ConnectorSchemaDetector.IsConnectorSchema(schema),
+                _log);
         }
 
         if (_log.HasErrors)

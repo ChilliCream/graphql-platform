@@ -297,7 +297,8 @@ internal static class ConnectorSchemaValidator
                 return;
             }
 
-            foreach (var expression in template.Parts.OfType<MappingSyntax.TemplateExpressionNode>())
+            foreach (var expression in template.Parts
+                .OfType<MappingSyntax.TemplateExpressionNode>())
             {
                 ValidateFunctionNames(
                     expression.Value, mapping, location, coordinate, directive, schema, write);

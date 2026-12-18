@@ -183,7 +183,8 @@ internal static class ConnectorSelectionReader
             {
                 switch (selection)
                 {
-                    case FieldNode fieldNode when currentType is MutableComplexTypeDefinition complexType
+                    case FieldNode fieldNode
+                        when currentType is MutableComplexTypeDefinition complexType
                         && complexType.Fields.TryGetField(fieldNode.Name.Value, out var field):
                         read.Add(field);
 
@@ -272,7 +273,12 @@ internal static class ConnectorSelectionReader
                 break;
 
             case FunctionCallObjectValueSelectionNode callObject:
-                CollectProvidedFields(schema, callObject.ObjectValueSelection, type, parent, provided);
+                CollectProvidedFields(
+                    schema,
+                    callObject.ObjectValueSelection,
+                    type,
+                    parent,
+                    provided);
                 break;
 
             case FunctionCallListValueSelectionNode callList:
