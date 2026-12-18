@@ -62,7 +62,9 @@ internal sealed record ConnectorMetadata(
             {
                 if (HttpDirectiveParser.CanParse(directive))
                 {
-                    Add(HttpDirectiveParser.Parse(directive, typeName, sourceSchemas), new SchemaCoordinate(typeName));
+                    Add(
+                        HttpDirectiveParser.Parse(directive, typeName, sourceSchemas),
+                        new SchemaCoordinate(typeName));
                 }
             }
 
@@ -73,13 +75,19 @@ internal sealed record ConnectorMetadata(
                     if (HttpDirectiveParser.CanParse(directive))
                     {
                         Add(
-                            HttpDirectiveParser.Parse(directive, $"{typeName}.{field.Name.Value}", sourceSchemas),
+                            HttpDirectiveParser.Parse(
+                                directive,
+                                $"{typeName}.{field.Name.Value}",
+                                sourceSchemas),
                             new SchemaCoordinate(typeName, field.Name.Value));
                     }
                     else if (MapDirectiveParser.CanParse(directive))
                     {
                         Add(
-                            MapDirectiveParser.Parse(directive, $"{typeName}.{field.Name.Value}", sourceSchemas),
+                            MapDirectiveParser.Parse(
+                                directive,
+                                $"{typeName}.{field.Name.Value}",
+                                sourceSchemas),
                             new SchemaCoordinate(typeName, field.Name.Value));
                     }
                 }

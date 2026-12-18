@@ -53,7 +53,8 @@ internal static class ReplicatedMutationGroupPartitioner
                 || connector.SourceSchema.Name != source.SchemaName
                 || connector.SourceSchema.Origin is not { Length: > 0 } sourceOrigin
                 || (origin is not null && origin != sourceOrigin)
-                || connector.SourceSchema.ConnectorKind is not (ConnectorKindNames.Map or ConnectorKindNames.Http)
+                || connector.SourceSchema.ConnectorKind
+                    is not (ConnectorKindNames.Map or ConnectorKindNames.Http)
                 || connector.Attachment is not { MemberName: not null } attachment
                 || attachment.Name == mutationType.Name
                 || !attachments.Add(attachment)
@@ -96,7 +97,8 @@ internal static class ReplicatedMutationGroupPartitioner
                         break;
 
                     case InlineFragmentNode inline when IsStructuralFragment(inline, type):
-                        if (!TryProject(inline.SelectionSet, type, wrapper, out var fragmentBranches))
+                        if (!TryProject(
+                            inline.SelectionSet, type, wrapper, out var fragmentBranches))
                         {
                             return false;
                         }
@@ -109,12 +111,14 @@ internal static class ReplicatedMutationGroupPartitioner
 
                         break;
 
-                    case FieldNode field when type.Fields.TryGetField(field.Name.Value, out var definition):
+                    case FieldNode field
+                        when type.Fields.TryGetField(field.Name.Value, out var definition):
                         if (definition.Sources.Count == 1
                             && definition.Sources.Members[0] is var source
                             && IsDirectOwner(source)
                             && owners.TryGetValue(source.SchemaName, out var connector)
-                            && connector.Attachment == new SchemaCoordinate(type.Name, definition.Name)
+                            && connector.Attachment
+                                == new SchemaCoordinate(type.Name, definition.Name)
                             && wrapper.Sources.ContainsSchema(source.SchemaName))
                         {
                             branches.Add((source.SchemaName, field));
@@ -123,7 +127,8 @@ internal static class ReplicatedMutationGroupPartitioner
 
                         if (!TryGetWrapperType(field, definition, out var nestedType)
                             || !IsOwnedStructuralHop(definition, wrapper)
-                            || !TryProject(field.SelectionSet!, nestedType, definition, out var nestedBranches)
+                            || !TryProject(
+                                field.SelectionSet!, nestedType, definition, out var nestedBranches)
                             || nestedBranches.ContainsKey(string.Empty))
                         {
                             return false;
@@ -178,14 +183,16 @@ internal static class ReplicatedMutationGroupPartitioner
             return true;
         }
 
-        bool IsOwnedStructuralHop(FusionOutputFieldDefinition field, FusionOutputFieldDefinition parent)
+        bool IsOwnedStructuralHop(
+            FusionOutputFieldDefinition field, FusionOutputFieldDefinition parent)
         {
             foreach (var source in field.Sources)
             {
                 if (!IsDirectOwner(source)
                     || !parent.Sources.ContainsSchema(source.SchemaName)
                     || !owners.TryGetValue(source.SchemaName, out var connector)
-                    || connector.Attachment == new SchemaCoordinate(field.DeclaringType.Name, field.Name))
+                    || connector.Attachment
+                        == new SchemaCoordinate(field.DeclaringType.Name, field.Name))
                 {
                     return false;
                 }
@@ -257,7 +264,8 @@ internal static class ReplicatedMutationGroupPartitioner
             && source.SourceTypeName is null
             && source.EventStreamDirective is null;
 
-    private static bool IsStructuralFragment(InlineFragmentNode fragment, FusionObjectTypeDefinition type)
+    private static bool IsStructuralFragment(
+        InlineFragmentNode fragment, FusionObjectTypeDefinition type)
         => (fragment.TypeCondition is null || fragment.TypeCondition.Name.Value == type.Name)
             && HasOnlyConditions(fragment.Directives);
 

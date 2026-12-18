@@ -10,7 +10,8 @@ public abstract record ConnectorDefinition(
     SourceSchemaInfo SourceSchema,
     ImmutableArray<ConnectorRequirement> Requirements)
 {
-    private static readonly ConditionalWeakTable<ConnectorDefinition, AttachmentInfo> s_attachments = [];
+    private static readonly ConditionalWeakTable<ConnectorDefinition, AttachmentInfo>
+        s_attachments = [];
 
     /// <summary>
     /// Gets the declaring type or field, or <see langword="null"/> when a unique attachment is not known.

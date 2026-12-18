@@ -119,7 +119,8 @@ public sealed partial class OperationPlanner
                     var (owner, selection) = partitions[j];
                     var branch = new SelectionSetNode([selection]);
                     indexBuilder.Register(selectionSetId, branch);
-                    firstSelectionSet = new OwnedMutationSelectionSet(selectionSetId, branch, mutationType, owner);
+                    firstSelectionSet = new OwnedMutationSelectionSet(
+                        selectionSetId, branch, mutationType, owner);
                     backlog = backlog.Push(OperationWorkItem.CreateRoot(firstSelectionSet));
                 }
 
