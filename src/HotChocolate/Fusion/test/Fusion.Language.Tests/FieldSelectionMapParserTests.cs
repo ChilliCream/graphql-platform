@@ -2123,4 +2123,63 @@ public sealed class FieldSelectionMapParserTests
         Assert.Equal(5, coalesce.Location!.Start);
         Assert.Equal(6, coalesce.Location.Column);
     }
+
+    [Theory]
+    [InlineData("$('x')", "x")]
+    [InlineData("$('')", "")]
+    [InlineData("$(',')", ",")]
+    [InlineData("$('it\\'s')", "it's")]
+    [InlineData("$('say \"hi\"')", "say \"hi\"")]
+    [InlineData("$('say \\\"hi\\\"')", "say \"hi\"")]
+    [InlineData("$('a\\nb\\tc\\\\d\\/e')", "a\nb\tc\\d/e")]
+    [InlineData("$('\\u0041\\uD83D\\uDE00')", "A😀")]
+    [InlineData("$(\"a'b\")", "a'b")]
+    public void Parse_SingleQuotedString_Valid(string sourceText, string expectedValue)
+    {
+        // arrange & act
+        var node = new FieldSelectionMapParser(sourceText).Parse();
+
+        // assert
+        var literal = Assert.IsType<LiteralValueSelectionNode>(node);
+        Assert.Equal(expectedValue, Assert.IsType<StringValueNode>(literal.Value).Value);
+    }
+
+    [Fact]
+    public void Parse_Should_ProduceStringArgument_When_FunctionArgumentIsSingleQuoted()
+    {
+        // arrange & act
+        var node = new FieldSelectionMapParser("tags->joinNotNull(',')").Parse();
+
+        // assert
+        var call = Assert.IsType<FunctionCallNode>(node);
+        Assert.Equal(",", Assert.IsType<StringValueNode>(Assert.Single(call.Arguments)).Value);
+    }
+
+    [Fact]
+    public void Parse_Should_ProduceStringValue_When_FieldArgumentIsSingleQuoted()
+    {
+        // arrange & act
+        var node = new FieldSelectionMapParser("a(b: 'c')").Parse();
+
+        // assert
+        var argument = Assert.Single(Assert.IsType<PathNode>(node).PathSegment.Arguments);
+        Assert.Equal("c", Assert.IsType<StringValueNode>(argument.Value).Value);
+    }
+
+    [Theory]
+    [InlineData("$('a)", "Unterminated string value.")]
+    [InlineData("$('a\\')", "Unterminated string value.")]
+    [InlineData("$('\\q')", "Invalid character escape sequence: `\\q`.")]
+    [InlineData("$(\"it\\'s\")", "Invalid character escape sequence: `\\'`.")]
+    [InlineData("$('a\\u12')", "Invalid Unicode escape sequence.")]
+    public void Parse_SingleQuotedString_Invalid(string sourceText, string expectedMessage)
+    {
+        // arrange & act
+        void Act() => new FieldSelectionMapParser(sourceText).Parse();
+
+        // assert
+        Assert.Equal(
+            expectedMessage,
+            Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
+    }
 }
