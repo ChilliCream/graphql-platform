@@ -132,7 +132,7 @@ public sealed partial class SourceResultDocument
         var row = _parsedData.Get(valueCursor - 1);
         Debug.Assert(row.TokenType is JsonTokenType.PropertyName);
 
-        return ReadRawValue(row, includeQuotes: false);
+        return ReadRawValue(row.Location, row.SizeOrLength)[1..^1];
     }
 
     internal string GetRawValueAsString(Cursor cursor)

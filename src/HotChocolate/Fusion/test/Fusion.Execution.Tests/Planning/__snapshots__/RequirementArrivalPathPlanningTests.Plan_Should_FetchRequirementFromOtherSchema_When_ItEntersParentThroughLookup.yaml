@@ -1,4 +1,4 @@
-id: 8cd354586ac09e873a8d1fc71679232de5859327c3a3a62bea6fb81f82aede49
+id: 2c941d9e1391e8e8061df29d2da15ce848a829a3ea01c93ff916d5af14849adb
 operation:
   - document: |
       {
@@ -61,7 +61,7 @@ nodes:
       xxHash: 12944445818357065280
     lookupTypeName: H1
     resultSelectionSet: >-
-      { c }
+      { c { id } }
     source: $.h1ById
     target: $.root.a
     requirements:

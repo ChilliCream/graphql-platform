@@ -1,4 +1,4 @@
-id: 5f4bee2c4cb745b10fa2e47041bc84a37c5af0313d6b26120a72e453c733174c
+id: 14e9779b6e2b7d4faab1451c60d5a603b530818868f82a2d8fac6d0a70d20578
 operation:
   - document: |
       {
@@ -45,4 +45,4 @@ nodes:
       shortHash: b1d3c9f0
       xxHash: 5900209088848180466
     resultSelectionSet: >-
-      { category { featured } }
+      { category { featured { __typename ... on Product { name } ... on Review { rating } } } }

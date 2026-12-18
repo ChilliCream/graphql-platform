@@ -1,4 +1,4 @@
-id: 35445d2faf57f33dc0dbeaf1c051009c45be5cb148c05e2bf5fadfdde622fc80
+id: a4ad2baf3dd6ccda5ea221fd5d0332920b55c69d556d8575cb5a71d04ccf55be
 operation:
   - document: |
       {
@@ -36,7 +36,7 @@ nodes:
       shortHash: 5d5fffdb
       xxHash: 7535168086710640422
     resultSelectionSet: >-
-      { entity }
+      { entity { id entity } }
   - id: 2
     type: ApolloOperation
     schema: a

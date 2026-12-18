@@ -104,7 +104,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: f7d221a80ea37c460d174c311e05eaef6e462e307c2a6aea3dda17749b864414
+  id: 56bdf6b2a66847dbf5c39d21e667cc78cb7a558220961e4ed3a7925cddaab946
   operation:
     - document: |
         {
@@ -146,7 +146,7 @@ operationPlan:
         shortHash: 9ea2e836
         xxHash: 393907845540798109
       resultSelectionSet: >-
-        { entity }
+        { entity { entity } }
     - id: 2
       type: Operation
       schema: a

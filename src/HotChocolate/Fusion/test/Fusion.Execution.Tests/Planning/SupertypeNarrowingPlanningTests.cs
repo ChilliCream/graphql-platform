@@ -704,7 +704,7 @@ public sealed class SupertypeNarrowingPlanningTests : FusionTestBase
         MatchInline(
             plan,
             """
-            id: 3b01eff118cc2c4b26c50c0968b7be02b4278cce57fedacb51429c124d98efe5
+            id: 8f0b8fcaad168fb3db00a097478dc76a0abca737e32936b0edd35270c69bc60a
             operation:
               - document: |
                   {
@@ -754,7 +754,7 @@ public sealed class SupertypeNarrowingPlanningTests : FusionTestBase
                   shortHash: 633a7aa3
                   xxHash: 1861050522220686576
                 resultSelectionSet: >-
-                  { products }
+                  { products { __typename ... { ... on Oven { ... on Oven { __typename id } } ... on Toaster { ... on Toaster { warranty } } } } }
               - id: 2
                 type: Operation
                 schema: B

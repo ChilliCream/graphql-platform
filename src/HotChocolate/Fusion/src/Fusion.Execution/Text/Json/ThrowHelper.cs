@@ -13,10 +13,19 @@ namespace HotChocolate.Text.Json;
 
 internal static class ThrowHelper
 {
+    public static ArgumentOutOfRangeException InvalidJsonTokenType(JsonTokenType tokenType)
+        => new(nameof(tokenType), tokenType, null);
+
     public static InvalidOperationException SourceResultDocumentTooLarge()
         => new("The source result document has exceeded its maximum data capacity.");
 
 #if FUSION
+    public static IndexOutOfRangeException ResultArrayIndexOutOfRange(int index, int length)
+        => new($"Array index {index} is out of range for an array of length {length}.");
+
+    public static InvalidOperationException ResultPathSegmentNotFound(int segment)
+        => new($"The path segment '{segment}' does not exist in the data.");
+
     public static InvalidOperationException TooManySourceDocuments()
         => new("The result has more source documents than a result document can reference.");
 #endif

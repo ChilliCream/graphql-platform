@@ -1,4 +1,4 @@
-id: 6b68d523e356f859c7031c73b0f2289809c53c2fdd71b90bff00303da81e00d3
+id: a265f52434b3a3958485ac0531036f925a13567a3b74d6c2a720e67b8ebc40c6
 operation:
   - document: |
       {
@@ -70,7 +70,7 @@ nodes:
       shortHash: 587cf918
       xxHash: 7021053430196091648
     resultSelectionSet: >-
-      { entity }
+      { entity { entity id } }
   - id: 2
     type: OperationBatch
     schema: a

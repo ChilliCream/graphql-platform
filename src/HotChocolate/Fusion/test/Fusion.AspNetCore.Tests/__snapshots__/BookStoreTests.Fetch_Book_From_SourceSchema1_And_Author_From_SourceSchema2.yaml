@@ -193,7 +193,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: f60bd6435ccbac9575de3144f7732917b706f341c88328ba84f4f7a54a2e78b3
+  id: ffc4c25c85430e3272ebe8f57d77dd5f355f211f88fa963743c79039afec0ec9
   operation:
     - document: |
         {
@@ -231,7 +231,7 @@ operationPlan:
         shortHash: 8cd93e97
         xxHash: 483144980949626349
       resultSelectionSet: >-
-        { bookById }
+        { bookById { title author { id } } }
     - id: 2
       type: Operation
       schema: B

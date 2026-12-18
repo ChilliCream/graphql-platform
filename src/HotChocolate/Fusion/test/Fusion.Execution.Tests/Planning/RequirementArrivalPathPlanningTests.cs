@@ -1015,7 +1015,7 @@ public sealed class RequirementArrivalPathPlanningTests : FusionTestBase
         MatchInline(
             plan,
             """
-            id: 24ee721fb319ccc9004716a85831304a57b346d01f69e4c2d0a947c1f1b5721b
+            id: 7978b804ed5d025549f12019dbaa04c4ab11b846252cfa8b7d70ba7cf3301e61
             operation:
               - document: |
                   {
@@ -1122,7 +1122,7 @@ public sealed class RequirementArrivalPathPlanningTests : FusionTestBase
                   shortHash: 160741bb
                   xxHash: 5870523207090737025
                 resultSelectionSet: >-
-                  { x { t { __typename n } id } }
+                  { x { t { __typename n { __typename } } id } }
                 batchingGroupId: 5
               - id: 4
                 type: Operation
@@ -1144,7 +1144,7 @@ public sealed class RequirementArrivalPathPlanningTests : FusionTestBase
                   shortHash: 15d76e16
                   xxHash: 7336655642061676120
                 resultSelectionSet: >-
-                  { x { t { n } } }
+                  { x { t { n { id } } } }
                 batchingGroupId: 5
             """);
     }

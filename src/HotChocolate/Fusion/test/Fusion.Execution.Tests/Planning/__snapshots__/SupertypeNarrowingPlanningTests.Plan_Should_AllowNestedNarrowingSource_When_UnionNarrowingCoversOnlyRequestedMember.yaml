@@ -1,4 +1,4 @@
-id: ed3c9c000af022041025b726a89e8e6987981ae092ff50e39eeff1d236085f6e
+id: 875cfdba02685f22802231a9dd4e668f78608e8838c1a10ef04e04a4185e3d35
 operation:
   - document: |
       {
@@ -36,7 +36,7 @@ nodes:
       shortHash: 362209b9
       xxHash: 4994701851958426141
     resultSelectionSet: >-
-      { category { featured } }
+      { category { featured { __typename } } }
   - id: 2
     type: Operation
     schema: B
@@ -58,4 +58,4 @@ nodes:
       shortHash: e47d9ed0
       xxHash: 14907508370247089400
     resultSelectionSet: >-
-      { category { featured } }
+      { category { featured { __typename ... on Product { name } } } }

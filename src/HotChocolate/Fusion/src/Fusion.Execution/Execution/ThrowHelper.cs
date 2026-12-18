@@ -200,6 +200,15 @@ internal static class ThrowHelper
     public static InvalidOperationException UnknownOperationDefinition(Type definitionType)
         => new($"Unknown operation definition type: {definitionType.Name}");
 
+    public static InvalidOperationException ValueCompletionMissingSelectionMetadata()
+        => new("Cannot initialize a result object without selection metadata.");
+
+    public static ArgumentException ValueCompletionListTypeExpected(IType type)
+        => new($"The type '{type}' is not a list type.", nameof(type));
+
+    public static InvalidOperationException ValueCompletionMissingSelectionSet()
+        => new("Cannot initialize a result object without a selection set.");
+
     public static NotSupportedException ValueCompletionTypeNotSupported(IType type)
         => new($"The type {type} is not supported.");
 

@@ -1,4 +1,4 @@
-id: 238351d21cf04be247870b05f6d4c5542b4471e7fb15a363aace6dbee13fe0a2
+id: f1fd8d664dd02c7cd725b43dde1bc7316e49c41797a12794d5667996206ea553
 operation:
   - document: |
       {
@@ -88,7 +88,7 @@ nodes:
       xxHash: 7287152084477303719
     lookupTypeName: P
     resultSelectionSet: >-
-      { fp }
+      { fp { r } }
     source: $.pByTk
     target: $.x.p
     requirements:
@@ -118,7 +118,7 @@ nodes:
       xxHash: 7392592607539470182
     lookupTypeName: P
     resultSelectionSet: >-
-      { fp }
+      { fp { f } }
     source: $.pBySk
     target: $.x.p
     requirements:

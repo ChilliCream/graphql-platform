@@ -903,13 +903,15 @@ internal static class CompositeSchemaBuilder
 
         var directives = CompletionTools.CreateDirectiveCollection(typeDef.Directives, context);
         var interfaces = CompletionTools.CreateInterfaceTypeCollection(typeDef.Interfaces, context);
-        var sources = CompletionTools.CreateSourceObjectTypeCollection(typeDef, context);
+        var sources = context.GetSources(type);
+        var lookups = context.GetPossibleLookups(type, interfaces, sources);
 
         type.Complete(
             new CompositeObjectTypeCompletionContext(
                 directives,
                 interfaces,
                 sources,
+                lookups,
                 FeatureCollection.Empty));
     }
 
@@ -932,13 +934,15 @@ internal static class CompositeSchemaBuilder
 
         var directives = CompletionTools.CreateDirectiveCollection(typeDef.Directives, context);
         var interfaces = CompletionTools.CreateInterfaceTypeCollection(typeDef.Interfaces, context);
-        var sources = CompletionTools.CreateSourceInterfaceTypeCollection(typeDef, context);
+        var sources = context.GetSources(type);
+        var lookups = context.GetPossibleLookups(type, interfaces, sources);
 
         type.Complete(
             new CompositeInterfaceTypeCompletionContext(
                 directives,
                 interfaces,
                 sources,
+                lookups,
                 FeatureCollection.Empty));
     }
 
@@ -949,7 +953,7 @@ internal static class CompositeSchemaBuilder
     {
         var directives = CompletionTools.CreateDirectiveCollection(typeDef.Directives, context);
         var types = CompletionTools.CreateObjectTypeCollection(typeDef.Types, context);
-        var sources = CompletionTools.CreateSourceUnionTypeCollection(typeDef, context);
+        var sources = context.GetSources(type);
         type.Complete(new CompositeUnionTypeCompletionContext(types, directives, sources, FeatureCollection.Empty));
     }
 

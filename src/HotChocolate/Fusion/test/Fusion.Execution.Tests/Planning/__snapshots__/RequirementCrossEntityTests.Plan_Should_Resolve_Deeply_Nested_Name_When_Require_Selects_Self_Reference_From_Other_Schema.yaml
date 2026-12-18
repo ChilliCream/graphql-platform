@@ -1,4 +1,4 @@
-id: 940d5d589abc16300b038f01c9206e3e4e1ff6be7a5c2c8469be43f35022b203
+id: aaadc5e859eec6cd4a06e0563dd5252e7434cf6685a223d7256dbc191f53ca09
 operation:
   - document: |
       {
@@ -44,7 +44,7 @@ nodes:
       shortHash: ec94c735
       xxHash: 12810496092708224687
     resultSelectionSet: >-
-      { entity }
+      { entity { entity } }
   - id: 2
     type: Operation
     schema: a

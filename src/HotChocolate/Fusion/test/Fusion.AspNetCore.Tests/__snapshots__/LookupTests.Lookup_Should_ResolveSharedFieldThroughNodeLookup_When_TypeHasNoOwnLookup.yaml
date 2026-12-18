@@ -1,0 +1,239 @@
+title: Lookup_Should_ResolveSharedFieldThroughNodeLookup_When_TypeHasNoOwnLookup
+request:
+  document: |
+    {
+      viewer {
+        a
+        b
+        user {
+          name
+          email
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "viewer": {
+          "a": "Viewer",
+          "b": "Viewer",
+          "user": {
+            "name": "User: VXNlcjoxNTMyODg3ODEx",
+            "email": "User: VXNlcjoxNTMyODg3ODEx"
+          }
+        }
+      }
+    }
+sourceSchemas:
+  - name: a
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        viewer: Viewer @shareable
+        node(id: ID!): Node @lookup @shareable
+      }
+
+      type User implements Node @key(fields: "id") {
+        id: ID! @shareable
+        name: String
+      }
+
+      type Viewer @shareable {
+        a: String
+        user: User @shareable
+      }
+
+      interface Node {
+        id: ID!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_9938670d_1 {
+              viewer {
+                a
+                user {
+                  name
+                  id
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "viewer": {
+                    "a": "Viewer",
+                    "user": {
+                      "name": "User: VXNlcjoxNTMyODg3ODEx",
+                      "id": "VXNlcjoxNTMyODg3ODEx"
+                    }
+                  }
+                }
+              }
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        viewer: Viewer @shareable
+        node(id: ID!): Node @lookup @shareable
+      }
+
+      type User implements Node @key(fields: "id") {
+        id: ID! @shareable
+        email: String
+      }
+
+      type Viewer @shareable {
+        b: String
+        user: User @shareable @null
+      }
+
+      interface Node {
+        id: ID!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_9938670d_2 {
+              viewer {
+                b
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "viewer": {
+                    "b": "Viewer"
+                  }
+                }
+              }
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_9938670d_3($__fusion_1_id: ID!) {
+              node(id: $__fusion_1_id) {
+                __typename
+                ... on User {
+                  email
+                }
+              }
+            }
+          variables: |
+            {
+              "__fusion_1_id": "VXNlcjoxNTMyODg3ODEx"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "node": {
+                    "__typename": "User",
+                    "email": "User: VXNlcjoxNTMyODg3ODEx"
+                  }
+                }
+              }
+operationPlan:
+  id: 92ee1863763bd37c2201d786ed8e4f8918fcab579f45553bcfb0d14b9b571aaf
+  operation:
+    - document: |
+        {
+          viewer {
+            a
+            b
+            user {
+              name
+              email
+              id @fusion__requirement
+            }
+          }
+        }
+      kind: Query
+      id: a719d7a467decf8c149ca6d71fdefa7a
+      hash: 9938670da3d5e02ad5a89373e24c0584
+      shortHash: 9938670d
+  searchSpace: 2
+  expandedNodes: 4
+  nodes:
+    - id: 1
+      type: Operation
+      schema: a
+      operation:
+        name: Op_9938670d_1
+        kind: Query
+        document: |
+          query Op_9938670d_1 {
+            viewer {
+              a
+              user {
+                name
+                id
+              }
+            }
+          }
+        hash: 93bc8b0eec9cd9b5a957fd4259498da21d0cfa3f86badddcfa9b6072d313a578
+        shortHash: 93bc8b0e
+        xxHash: 7253787009478047695
+      resultSelectionSet: >-
+        { viewer { a user } }
+    - id: 2
+      type: Operation
+      schema: b
+      operation:
+        name: Op_9938670d_2
+        kind: Query
+        document: |
+          query Op_9938670d_2 {
+            viewer {
+              b
+            }
+          }
+        hash: e96e424f2efae5c73941e9ec5a483aa7d0f37ff283aaac558d3bfb7106756903
+        shortHash: e96e424f
+        xxHash: 4504038661873397843
+      resultSelectionSet: >-
+        { viewer { b } }
+    - id: 3
+      type: Operation
+      schema: b
+      operation:
+        name: Op_9938670d_3
+        kind: Query
+        document: |
+          query Op_9938670d_3($__fusion_1_id: ID!) {
+            node(id: $__fusion_1_id) {
+              __typename
+              ... on User {
+                email
+              }
+            }
+          }
+        hash: e0e4bcccf6e072267ac5fc2e183a3601531db32ecdfff57ba67464ac87cd3735
+        shortHash: e0e4bccc
+        xxHash: 8492627166800085067
+      lookupTypeName: User
+      resultSelectionSet: >-
+        { email }
+      source: $.node<User>
+      target: $.viewer.user
+      requirements:
+        - name: __fusion_1_id
+          type: ID!
+          path: $.viewer.user
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1

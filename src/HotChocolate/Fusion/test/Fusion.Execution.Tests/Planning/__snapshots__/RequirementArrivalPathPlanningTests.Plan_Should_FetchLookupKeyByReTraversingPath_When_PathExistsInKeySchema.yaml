@@ -1,4 +1,4 @@
-id: 2f8b3037616d7c2d5739859841dd61ef7c8f8df9a9c10302ff416f8d21e33152
+id: cbf92b518a641f97fa01b4e178842e0b932b8848a85be081e9b71976d78657aa
 operation:
   - document: |
       {
@@ -37,7 +37,7 @@ nodes:
       shortHash: c8ed63a7
       xxHash: 8624276850906994981
     resultSelectionSet: >-
-      { good { p } }
+      { good { p { k } } }
   - id: 2
     type: Operation
     schema: c

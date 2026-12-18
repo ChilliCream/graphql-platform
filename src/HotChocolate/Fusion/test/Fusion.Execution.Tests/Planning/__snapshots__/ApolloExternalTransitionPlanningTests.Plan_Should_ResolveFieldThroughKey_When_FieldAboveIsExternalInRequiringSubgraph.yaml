@@ -1,4 +1,4 @@
-id: 9eec3bc7238851b767797bc3bd924c569debfeb705f8fef14da57992ac57ac77
+id: 1a34aa2571ce1ea25814cc97f9a20bd5041d7fe0d0a7f3261080cc947abe9ef5
 operation:
   - document: |
       {
@@ -43,7 +43,7 @@ nodes:
       shortHash: 098348d1
       xxHash: 14473030736386946769
     resultSelectionSet: >-
-      { e }
+      { e { next id } }
   - id: 2
     type: ApolloOperationBatch
     schema: a

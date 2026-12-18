@@ -1,4 +1,4 @@
-id: c351ec60ad01043f1077e3840ed6dbb76d11fb7c620ef0f33c8a7a9709be37c0
+id: 03e89030533b8a6c62b477c36ba2e2d19f42a6f916a75cb6836fce589cb850f9
 operation:
   - document: |
       query($includeReview: Boolean!) {
@@ -41,6 +41,6 @@ nodes:
       shortHash: 1b5d250c
       xxHash: 12471513873809811168
     resultSelectionSet: >-
-      { featured }
+      { featured { __typename ... on Product { name } ... on Review { rating } } }
     forwardedVariables:
       - includeReview

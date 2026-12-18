@@ -217,7 +217,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: 9b9c2ed0022720983f92431c1e1c94871283104d15f37db3c15183b8d842a3bc
+  id: e87419cfedf764050f6964fa804bf5e2843deee7493c31ee0096b156d068c90f
   operation:
     - document: |
         query GetBooks($first: Int) {
@@ -262,7 +262,7 @@ operationPlan:
         shortHash: "04819203"
         xxHash: 3720184579922486770
       resultSelectionSet: >-
-        { books }
+        { books { nodes { id title author { id } } } }
       forwardedVariables:
         - first
     - id: 2

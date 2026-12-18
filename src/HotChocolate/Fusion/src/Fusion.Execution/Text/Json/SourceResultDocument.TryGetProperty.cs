@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using HotChocolate.Text.Json;
 
@@ -115,6 +116,18 @@ public sealed partial class SourceResultDocument
         }
 
         var startCursor = objectCursor + 1;
+        if (row.SizeOrLength == 1)
+        {
+            if (MatchesPropertyName(_parsedData.Get(startCursor), propertyName))
+            {
+                value = new SourceResultElement(this, startCursor + 1);
+                return true;
+            }
+
+            value = default;
+            return false;
+        }
+
         var endCursor = objectCursor + (row.NumberOfRows - 1);
 
         return TryGetNamedPropertyValueCore(
@@ -130,8 +143,6 @@ public sealed partial class SourceResultDocument
         ReadOnlySpan<byte> propertyName,
         out SourceResultElement value)
     {
-        Span<byte> utf8UnescapedStack = stackalloc byte[JsonConstants.StackallocByteThreshold];
-
         // Move to the row before the EndObject
         var cursor = endCursor - 1;
 
@@ -146,57 +157,8 @@ public sealed partial class SourceResultDocument
             row = _parsedData.Get(cursor);
             Debug.Assert(row.TokenType == JsonTokenType.PropertyName);
 
-            var currentPropertyName = ReadRawValue(row, includeQuotes: false);
-
-            if (row.HasComplexChildren)
+            if (MatchesPropertyName(row, propertyName))
             {
-                // An escaped property name will be longer than an unescaped candidate, so only unescape
-                // when the lengths are compatible.
-                if (currentPropertyName.Length > propertyName.Length)
-                {
-                    var idx = currentPropertyName.IndexOf(JsonConstants.BackSlash);
-                    Debug.Assert(idx >= 0);
-
-                    // If everything up to where the property name has a backslash matches, keep going.
-                    if (propertyName.Length > idx
-                        && currentPropertyName[..idx].SequenceEqual(propertyName[..idx]))
-                    {
-                        var remaining = currentPropertyName.Length - idx;
-                        var written = 0;
-                        byte[]? rented = null;
-
-                        try
-                        {
-                            var utf8Unescaped =
-                                remaining <= utf8UnescapedStack.Length
-                                    ? utf8UnescapedStack
-                                    : (rented = ArrayPool<byte>.Shared.Rent(remaining));
-
-                            // Only unescape the part we haven't processed.
-                            JsonReaderHelper.Unescape(currentPropertyName[idx..], utf8Unescaped, 0, out written);
-
-                            // If the unescaped remainder matches the input remainder, it's a match.
-                            if (utf8Unescaped[..written].SequenceEqual(propertyName[idx..]))
-                            {
-                                // If the property name is a match, the answer is the next element.
-                                value = new SourceResultElement(this, cursor + 1);
-                                return true;
-                            }
-                        }
-                        finally
-                        {
-                            if (rented is not null)
-                            {
-                                rented.AsSpan(0, written).Clear();
-                                ArrayPool<byte>.Shared.Return(rented);
-                            }
-                        }
-                    }
-                }
-            }
-            else if (currentPropertyName.SequenceEqual(propertyName))
-            {
-                // If the property name is a match, the answer is the next element.
                 value = new SourceResultElement(this, cursor + 1);
                 return true;
             }
@@ -207,5 +169,31 @@ public sealed partial class SourceResultDocument
 
         value = default;
         return false;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private bool MatchesPropertyName(DbRow row, ReadOnlySpan<byte> propertyName)
+    {
+        var length = row.SizeOrLength - 2;
+
+        if (!row.HasComplexChildren)
+        {
+            return length == propertyName.Length
+                && ReadRawValue(row, includeQuotes: false).SequenceEqual(propertyName);
+        }
+
+        return length > propertyName.Length
+            && MatchesEscapedName(ReadRawValue(row, includeQuotes: false), propertyName);
+    }
+
+    private static bool MatchesEscapedName(ReadOnlySpan<byte> name, ReadOnlySpan<byte> propertyName)
+    {
+        var index = name.IndexOf(JsonConstants.BackSlash);
+        Debug.Assert(index >= 0);
+
+        return index < propertyName.Length
+            && name[..index].SequenceEqual(propertyName[..index])
+            && (name.Length - index) / JsonConstants.MaxExpansionFactorWhileEscaping <= propertyName.Length - index
+            && JsonReaderHelper.UnescapeAndCompare(name[index..], propertyName[index..]);
     }
 }

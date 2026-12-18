@@ -1,0 +1,187 @@
+title: Lookup_Should_ResolveInterfaceField_When_ParentInterfaceProvidesLookup
+request:
+  document: |
+    {
+      content {
+        id
+        title
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "content": {
+          "id": "VmlkZW86MjA1ODMyNzc4",
+          "title": "Video: VmlkZW86MjA1ODMyNzc4"
+        }
+      }
+    }
+sourceSchemas:
+  - name: a
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        content: Content
+      }
+
+      type Article implements Content @key(fields: "id") {
+        id: ID! @shareable
+      }
+
+      type Video implements Content @key(fields: "id") {
+        id: ID! @shareable
+      }
+
+      interface Content {
+        id: ID!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_b629657d_1 {
+              content {
+                __typename
+                id
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "content": {
+                    "__typename": "Video",
+                    "id": "VmlkZW86MjA1ODMyNzc4"
+                  }
+                }
+              }
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        node(id: ID!): Node @lookup @shareable
+      }
+
+      type Article implements Node & Content @key(fields: "id") {
+        id: ID! @shareable
+        title: String!
+      }
+
+      type Video implements Node & Content @key(fields: "id") {
+        id: ID! @shareable
+        title: String!
+      }
+
+      interface Content implements Node {
+        id: ID!
+        title: String!
+      }
+
+      interface Node {
+        id: ID!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_b629657d_2($__fusion_1_id: ID!) {
+              node(id: $__fusion_1_id) {
+                __typename
+                ... on Content {
+                  __typename
+                  title
+                }
+              }
+            }
+          variables: |
+            {
+              "__fusion_1_id": "VmlkZW86MjA1ODMyNzc4"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "node": {
+                    "__typename": "Video",
+                    "title": "Video: VmlkZW86MjA1ODMyNzc4"
+                  }
+                }
+              }
+operationPlan:
+  id: 7a166398f5a47949b2a3dfb70506fc7fc561c654199bfbad7b14e674527d1286
+  operation:
+    - document: |
+        {
+          content {
+            __typename @fusion__requirement
+            id
+            id @fusion__requirement
+            title
+          }
+        }
+      kind: Query
+      id: cb36798cbde5b999beac31f85d3f891e
+      hash: b629657d95145c1417ab843fb25754b5
+      shortHash: b629657d
+  searchSpace: 2
+  expandedNodes: 3
+  nodes:
+    - id: 1
+      type: Operation
+      schema: a
+      operation:
+        name: Op_b629657d_1
+        kind: Query
+        document: |
+          query Op_b629657d_1 {
+            content {
+              __typename
+              id
+            }
+          }
+        hash: 2881cac9e1d8465da59a1a9cb0e735fca87a0a6bc4f693ba067e2ae793b3e033
+        shortHash: 2881cac9
+        xxHash: 3025821654684863674
+      resultSelectionSet: >-
+        { content }
+    - id: 2
+      type: Operation
+      schema: b
+      operation:
+        name: Op_b629657d_2
+        kind: Query
+        document: |
+          query Op_b629657d_2($__fusion_1_id: ID!) {
+            node(id: $__fusion_1_id) {
+              __typename
+              ... on Content {
+                __typename
+                title
+              }
+            }
+          }
+        hash: 77498c8d0a42cfb4e4f64e56c6d0b333903b2856e3fd9d3f4338a63fcf23920a
+        shortHash: 77498c8d
+        xxHash: 7933100243717552546
+      lookupTypeName: Content
+      resultSelectionSet: >-
+        { __typename title }
+      source: $.node<Content>
+      target: $.content
+      requirements:
+        - name: __fusion_1_id
+          type: ID!
+          path: $.content
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1

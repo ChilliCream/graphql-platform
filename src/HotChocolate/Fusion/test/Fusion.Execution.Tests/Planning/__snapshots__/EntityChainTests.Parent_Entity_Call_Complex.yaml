@@ -1,4 +1,4 @@
-id: d790596430780947c9171ee4c4e1ac75de6acad3677c73863baf46589ac10b37
+id: 7dc1712dc7d88174e76f45896889c0be2e01908d4985535c596cb205b69f145c
 operation:
   - document: |
       {
@@ -58,7 +58,7 @@ nodes:
       xxHash: 7550950363932417858
     lookupTypeName: Product
     resultSelectionSet: >-
-      { category }
+      { category { details } }
     source: $.productById
     target: $.productFromD
     requirements:
@@ -117,7 +117,7 @@ nodes:
       xxHash: 8608309759539429809
     lookupTypeName: Product
     resultSelectionSet: >-
-      { category }
+      { category { id } }
     source: $.productById
     target: $.productFromD
     requirements:

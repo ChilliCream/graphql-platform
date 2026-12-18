@@ -1,0 +1,165 @@
+title: Lookup_Should_ResolveField_When_LookupReturnsInaccessibleUnion
+request:
+  document: |
+    {
+      article {
+        title
+        description
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "article": {
+          "title": "Article: QXJ0aWNsZTozMzYwMjE1NjA5",
+          "description": "Article: QXJ0aWNsZTozMzYwMjE1NjA5"
+        }
+      }
+    }
+sourceSchemas:
+  - name: a
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        article: Article
+      }
+
+      type Article @key(fields: "id") {
+        id: ID! @shareable
+        title: String
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_4eb26c73_1 {
+              article {
+                title
+                id
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "article": {
+                    "title": "Article: QXJ0aWNsZTozMzYwMjE1NjA5",
+                    "id": "QXJ0aWNsZTozMzYwMjE1NjA5"
+                  }
+                }
+              }
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        hiddenById(id: ID!): Hidden @lookup @inaccessible
+      }
+
+      type Article @key(fields: "id") {
+        id: ID! @shareable
+        description: String
+      }
+
+      union Hidden @inaccessible = Article
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_4eb26c73_2($__fusion_1_id: ID!) {
+              hiddenById(id: $__fusion_1_id) {
+                __typename
+                ... on Article {
+                  description
+                }
+              }
+            }
+          variables: |
+            {
+              "__fusion_1_id": "QXJ0aWNsZTozMzYwMjE1NjA5"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "hiddenById": {
+                    "__typename": "Article",
+                    "description": "Article: QXJ0aWNsZTozMzYwMjE1NjA5"
+                  }
+                }
+              }
+operationPlan:
+  id: a37aa3180d7a2f8b3b852e965d5a62eae52420e2bca5c0bc8483471e1648440c
+  operation:
+    - document: |
+        {
+          article {
+            title
+            description
+            id @fusion__requirement
+          }
+        }
+      kind: Query
+      id: 2a704dc619904a6076fcca9d350ced5d
+      hash: 4eb26c736fb109f9c717b3ad99e9ca65
+      shortHash: 4eb26c73
+  searchSpace: 1
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: a
+      operation:
+        name: Op_4eb26c73_1
+        kind: Query
+        document: |
+          query Op_4eb26c73_1 {
+            article {
+              title
+              id
+            }
+          }
+        hash: e11914a59b02ed11568359e800726f33db7429556db424690392d1d98e5d5058
+        shortHash: e11914a5
+        xxHash: 4730389787302963295
+      resultSelectionSet: >-
+        { article }
+    - id: 2
+      type: Operation
+      schema: b
+      operation:
+        name: Op_4eb26c73_2
+        kind: Query
+        document: |
+          query Op_4eb26c73_2($__fusion_1_id: ID!) {
+            hiddenById(id: $__fusion_1_id) {
+              __typename
+              ... on Article {
+                description
+              }
+            }
+          }
+        hash: e542d46b340643d685eb66b04265ced343c38517d1cdc6760655188de742a94f
+        shortHash: e542d46b
+        xxHash: 1927211294593782220
+      lookupTypeName: Article
+      resultSelectionSet: >-
+        { description }
+      source: $.hiddenById<Article>
+      target: $.article
+      requirements:
+        - name: __fusion_1_id
+          type: ID!
+          path: $.article
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1

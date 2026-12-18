@@ -1,4 +1,4 @@
-id: cd8ebd2ca9a8b4c8a53b2155aa87eada4878987807034038d6cf3d73d76a9f21
+id: ca1f7042062fee9f8c0672adb26e070e8375d1d134738550be8b5f5b7656e56f
 operation:
   - document: |
       {
@@ -41,4 +41,4 @@ nodes:
       shortHash: b07b636d
       xxHash: 15778543397201595066
     resultSelectionSet: >-
-      { featured }
+      { featured { __typename ... on Product { name } ... on Review { rating } } }

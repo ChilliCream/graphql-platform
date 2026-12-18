@@ -452,6 +452,14 @@ public sealed partial class CompositeResultDocument
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
 
         var row = _metaDb.GetValue(ref startCursor);
+        return GetPropertyBySelectionId(startCursor, row, selectionId);
+    }
+
+    private CompositeResultElement GetPropertyBySelectionId(
+        Cursor startCursor,
+        DbRow row,
+        int selectionId)
+    {
         Debug.Assert(row.TokenType is ElementTokenType.StartObject);
         Debug.Assert(row.OperationReferenceType is OperationReferenceType.SelectionSet);
 

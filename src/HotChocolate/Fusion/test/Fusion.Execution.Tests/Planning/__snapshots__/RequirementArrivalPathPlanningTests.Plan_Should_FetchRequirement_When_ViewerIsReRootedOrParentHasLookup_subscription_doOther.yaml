@@ -1,4 +1,4 @@
-id: f3d7fc43e318287ca7e9dd93518dfc06d127ee32c0b7169012218548700be556
+id: 3022e9b6f675ad44efb016a89ddf8a670922877312c49f4bd491c67c225607ec
 operation:
   - document: |
       subscription {
@@ -41,7 +41,7 @@ nodes:
       shortHash: f92b2f4c
       xxHash: 1819270763937879956
     resultSelectionSet: >-
-      { doOther { me { t } id } }
+      { doOther { me { t { __typename } } id } }
   - id: 2
     type: Operation
     schema: a
@@ -96,7 +96,7 @@ nodes:
       xxHash: 13433045524256427453
     lookupTypeName: Other
     resultSelectionSet: >-
-      { me { t } }
+      { me { t { x } } }
     source: $.otherById
     target: $.doOther
     batchingGroupId: 5
@@ -129,7 +129,7 @@ nodes:
       xxHash: 2669486612614444958
     lookupTypeName: Other
     resultSelectionSet: >-
-      { me { t } }
+      { me { t { id } } }
     source: $.otherById
     target: $.doOther
     batchingGroupId: 5

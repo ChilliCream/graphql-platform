@@ -151,7 +151,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: 070e60f0a0e42966ba30da904eaef7db05e10317f7181649dd2338e66141d981
+  id: 750b937fc77db5e3d3abfb69bb305b227624b08cc3615ed6dd860e2c1ac78f66
   operation:
     - document: |
         {
@@ -223,7 +223,7 @@ operationPlan:
         shortHash: 144a5097
         xxHash: 355002748003389041
       resultSelectionSet: >-
-        { entity }
+        { entity { entity id } }
     - id: 2
       type: OperationBatch
       schema: a

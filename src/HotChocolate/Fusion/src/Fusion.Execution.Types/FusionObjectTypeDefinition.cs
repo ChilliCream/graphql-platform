@@ -28,16 +28,14 @@ public sealed class FusionObjectTypeDefinition(
     : FusionComplexTypeDefinition(name, description, isInaccessible, fieldsDefinition)
     , IObjectTypeDefinition
 {
-    private FusionTypeFlags _flags;
-
     /// <inheritdoc />
     public override TypeKind Kind => TypeKind.Object;
 
     /// <inheritdoc />
-    public override bool IsSharedType => (_flags & FusionTypeFlags.Shared) != 0;
+    public override bool IsSharedType => (Flags & FusionTypeFlags.Shared) != 0;
 
     /// <inheritdoc />
-    public override bool IsEntityType => (_flags & FusionTypeFlags.Entity) != 0;
+    public override bool IsEntityType => (Flags & FusionTypeFlags.Entity) != 0;
 
     /// <summary>
     /// Defines if this object type is deprecated.
@@ -65,6 +63,7 @@ public sealed class FusionObjectTypeDefinition(
         if (context.Directives is null
             || context.Interfaces is null
             || context.Sources is null
+            || context.PossibleLookups.IsDefault
             || context.Features is null)
         {
             throw ThrowHelper.InvalidCompletionContext();
@@ -74,9 +73,8 @@ public sealed class FusionObjectTypeDefinition(
         Implements = context.Interfaces;
         base.Sources = context.Sources;
         Features = context.Features;
-        SetFlags(context.Sources);
 
-        Complete();
+        base.Complete(context.PossibleLookups);
     }
 
     /// <inheritdoc />
@@ -102,23 +100,6 @@ public sealed class FusionObjectTypeDefinition(
         }
 
         return false;
-    }
-
-    private void SetFlags(ISourceComplexTypeCollection<SourceObjectType> sources)
-    {
-        if (sources.Schemas.Length > 1)
-        {
-            _flags |= FusionTypeFlags.Shared;
-        }
-
-        foreach (var source in sources)
-        {
-            if (source.Lookups.Length > 0)
-            {
-                _flags |= FusionTypeFlags.Entity;
-                break;
-            }
-        }
     }
 
     /// <summary>

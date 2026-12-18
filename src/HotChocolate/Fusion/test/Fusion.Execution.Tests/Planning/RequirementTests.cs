@@ -696,7 +696,7 @@ public class RequirementTests : FusionTestBase
         MatchInline(
             plan,
             """
-            id: 2479825b57b4318238bd0e7cfbb3c573d0b0715a1c5999300a3119244b5dcf2f
+            id: c84de5df54c516b7bf2985767fe434bc18a99c170bc30642983c0b8430eea028
             operation:
               - document: |
                   {
@@ -734,7 +734,7 @@ public class RequirementTests : FusionTestBase
                   shortHash: 98c80f2f
                   xxHash: 32846845523536012
                 resultSelectionSet: >-
-                  { products }
+                  { products { details { id weight } } }
               - id: 2
                 type: Operation
                 schema: b

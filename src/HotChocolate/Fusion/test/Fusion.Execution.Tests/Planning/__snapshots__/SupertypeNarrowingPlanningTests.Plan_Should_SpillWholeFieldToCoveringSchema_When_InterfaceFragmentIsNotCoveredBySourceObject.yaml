@@ -1,4 +1,4 @@
-id: 50385f42bbd322a9ed3c9769d6f5a03db68ddade28d7fec5a554a260dcab2a82
+id: 41eaf8a5c9fb3e29abd053530a5a6518e664fa8e291a68f3dca5d43fcd804b2c
 operation:
   - document: |
       {
@@ -43,4 +43,4 @@ nodes:
       shortHash: dd9ee475
       xxHash: 15891877957666765301
     resultSelectionSet: >-
-      { a }
+      { a { __typename ... on Pet { __typename petField } ... on Animal { __typename animalField } } }

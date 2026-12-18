@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -7,8 +6,6 @@ using System.Text.Json;
 using HotChocolate.Execution;
 using HotChocolate.Fusion.Execution.Clients;
 using HotChocolate.Fusion.Execution.Nodes;
-using HotChocolate.Fusion.Policies;
-using HotChocolate.Fusion.Properties;
 using HotChocolate.Fusion.Text.Json;
 using HotChocolate.Fusion.Types;
 using HotChocolate.Fusion.Types.Collections;
@@ -17,13 +14,12 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Fusion.Execution.Results;
 
-internal sealed class ValueCompletion
+internal sealed partial class ValueCompletion : IDisposable
 {
     private readonly FetchResultStore _store;
     private readonly int _maxDepth;
     private FusionSchemaDefinition _schema = default!;
     private IErrorHandler _errorHandler = default!;
-    private ErrorHandlingMode _errorHandlingMode;
     private bool _propagateNullValues;
     private IObjectTypeDefinition? _typeMemoA;
     private IObjectTypeDefinition? _typeMemoB;
@@ -49,8 +45,8 @@ internal sealed class ValueCompletion
 
         _schema = schema;
         _errorHandler = errorHandler;
-        _errorHandlingMode = errorHandlingMode;
         _propagateNullValues = errorHandlingMode is not ErrorHandlingMode.Null;
+        ResetSharedNulls();
         _typeMemoA = null;
         _typeMemoB = null;
     }
@@ -62,10 +58,16 @@ internal sealed class ValueCompletion
     {
         _schema = default!;
         _errorHandler = default!;
-        _errorHandlingMode = default;
         _propagateNullValues = false;
+        ResetSharedNulls();
         _typeMemoA = null;
         _typeMemoB = null;
+    }
+
+    public void Dispose()
+    {
+        Clean();
+        FetchResultStore.ReturnPooled(ref _sharedNullTargets);
     }
 
     /// <summary>
@@ -86,19 +88,12 @@ internal sealed class ValueCompletion
 
         if (sourceSnapshot.ValueKind is not JsonValueKind.Object)
         {
-            var canExecutionContinue =
-                BuildResultForInvalidSource(
-                    sourceSnapshot,
-                    target,
-                    resultSelectionSet,
-                    errorTrie);
+            return BuildResultForInvalidSource(sourceSnapshot, target, resultSelectionSet, errorTrie);
+        }
 
-            if (!canExecutionContinue)
-            {
-                return false;
-            }
-
-            return ApplyPocketedErrors(target);
+        if (errorTrie?.Error is { } lookupError)
+        {
+            AddFieldError(lookupError, target);
         }
 
         if (!target.TryGetObjectContext(out var objectContext))
@@ -120,6 +115,7 @@ internal sealed class ValueCompletion
 
                 if (resultSelectionSet.TryMapSourceResponseName(
                     property,
+                    objectContext.SelectionSet?.Type,
                     out var responseNameMapping))
                 {
                     if (!objectContext.TryGetProperty(
@@ -148,27 +144,17 @@ internal sealed class ValueCompletion
                 }
 
                 var propertyValueSnapshot = property.Value.CreateSnapshot();
-                var propertyValueKind = propertyValueSnapshot.ValueKind;
 
-                if (errorTrie is null && propertyValueKind.IsScalarValue())
+                if (errorTrie is null
+                    && TryCompleteSimpleValue(propertyValueSnapshot, resultField, selection, resultSelectionSet))
                 {
-                    if (propertyValueKind is JsonValueKind.String && selection.IsEnumValue)
-                    {
-                        CompleteEnumValue(
-                            propertyValueSnapshot,
-                            resultField,
-                            Unsafe.As<FusionEnumTypeDefinition>(selection.NamedType));
-                        continue;
-                    }
-
-                    resultField.SetLeafValue(propertyValueSnapshot);
                     continue;
                 }
 
                 ErrorTrie? errorTrieForResponseName = null;
                 errorTrie?.TryGetValue(sourceResponseName, out errorTrieForResponseName);
 
-                var childSet = resultSelectionSet.TryGetChild(selection.ResponseName);
+                var childSet = resultSelectionSet.TryGetChild(selection.ResponseName, objectContext.SelectionSet?.Type);
                 if (!TryCompleteValue(
                         propertyValueSnapshot,
                         resultField,
@@ -176,15 +162,9 @@ internal sealed class ValueCompletion
                         selection,
                         0,
                         childSet)
-                    && _errorHandlingMode is ErrorHandlingMode.Propagate)
+                    && _propagateNullValues)
                 {
-                    var didPropagateToRoot = PropagateNullValues(resultField);
-                    if (didPropagateToRoot)
-                    {
-                        return false;
-                    }
-
-                    return ApplyPocketedErrors(target);
+                    return !PropagateNullValues(resultField);
                 }
             }
         }
@@ -210,61 +190,39 @@ internal sealed class ValueCompletion
 
                     resultField = objectContext.GetProperty(selection);
                 }
-                else if (!objectContext.TryGetProperty(properties.Name, out resultField, out selection))
+                else if (!objectContext.TryGetProperty(
+                    properties.Name, propertyIndex++, out resultField, out selection))
                 {
                     continue;
                 }
 
                 var propertyValueSnapshot = properties.Value;
-                var propertyValueKind = propertyValueSnapshot.ValueKind;
 
-                // Fast path: when there are no errors and the source value is a
-                // scalar (string, number, bool) we can set it directly without
-                // going through the full TryCompleteValue type-dispatch chain.
-                if (errorTrie is null && propertyValueKind.IsScalarValue())
+                if (errorTrie is null
+                    && TryCompleteSimpleValue(propertyValueSnapshot, resultField, selection, resultSelectionSet))
                 {
-                    if (propertyValueKind is JsonValueKind.String && selection.IsEnumValue)
-                    {
-                        CompleteEnumValue(
-                            propertyValueSnapshot,
-                            resultField,
-                            Unsafe.As<FusionEnumTypeDefinition>(selection.NamedType));
-                        continue;
-                    }
-
-                    resultField.SetLeafValue(propertyValueSnapshot);
                     continue;
                 }
 
                 ErrorTrie? errorTrieForResponseName = null;
                 errorTrie?.TryGetValue(selection.ResponseName, out errorTrieForResponseName);
 
-                var childSet = resultSelectionSet.TryGetChild(selection.ResponseName);
+                var childSet = resultSelectionSet.TryGetChild(selection.ResponseName, objectContext.SelectionSet?.Type);
                 if (!TryCompleteValue(
                         propertyValueSnapshot,
                         resultField,
                         errorTrieForResponseName,
                         selection,
                         0,
-                        childSet))
+                        childSet)
+                    && _propagateNullValues)
                 {
-                    switch (_errorHandlingMode)
-                    {
-                        case ErrorHandlingMode.Propagate:
-                            var didPropagateToRoot = PropagateNullValues(resultField);
-                            if (didPropagateToRoot)
-                            {
-                                return false;
-                            }
-
-                            return ApplyPocketedErrors(target);
-
-                    }
+                    return !PropagateNullValues(resultField);
                 }
             }
         }
 
-        return ApplyPocketedErrors(target);
+        return true;
     }
 
     private CompositeObjectContext InitializeTargetObject(
@@ -274,8 +232,7 @@ internal sealed class ValueCompletion
         if (!TryGetSelectionContext(target, out var selection, out var type)
             || !type.IsCompositeType())
         {
-            throw new InvalidOperationException(
-                "Cannot initialize a result object without selection metadata.");
+            throw ThrowHelper.ValueCompletionMissingSelectionMetadata();
         }
 
         var objectType = GetType(type, source, isOpaque: false);
@@ -325,448 +282,6 @@ internal sealed class ValueCompletion
     }
 
     /// <summary>
-    /// Tries to <c>null</c> and assign the <paramref name="error"/> to the path
-    /// of each field selected by <paramref name="resultSelectionSet"/>.
-    /// </summary>
-    /// <returns>
-    /// <c>true</c>, if the execution can continue.
-    /// <c>false</c>, if the execution needs to be halted.
-    /// </returns>
-    public bool BuildErrorResult(
-        CompositeResultElement target,
-        ResultSelectionSet resultSelectionSet,
-        IError error,
-        CompactPath path)
-    {
-        if (target.IsNullOrInvalidated)
-        {
-            return true;
-        }
-
-        var errorPath = path.ToPath(target.Operation);
-
-        // Every field of the failed fetch reports the error before any null
-        // propagation runs, since a propagation can null the target and leave
-        // the remaining fields nowhere to land.
-        foreach (var responseName in resultSelectionSet.ResponseNames)
-        {
-            if (target.TryGetProperty(responseName, out var fieldResult)
-                && !fieldResult.IsInternal
-                && !fieldResult.IsExcluded)
-            {
-                ForwardError(error, errorPath.Append(responseName));
-            }
-        }
-
-        return CompleteErrorResult(target, resultSelectionSet);
-    }
-
-    public bool BuildErrorResult(Path path, IError error)
-    {
-        var reachablePath = path;
-
-        while (!reachablePath.IsRoot)
-        {
-            if (_store.TryGetResult(reachablePath, out var fieldResult)
-                && fieldResult.Selection is { } selection)
-            {
-                return ApplyFieldError(fieldResult, selection, error, path);
-            }
-
-            reachablePath = reachablePath.Parent;
-        }
-
-        var errorWithPath = error.WithPath(path);
-        _store.AddError(_errorHandler.Handle(errorWithPath));
-        return true;
-    }
-
-    public bool CompleteErrorResult(
-        CompositeResultElement target,
-        ResultSelectionSet resultSelectionSet)
-    {
-        foreach (var responseName in resultSelectionSet.ResponseNames)
-        {
-            if (target.IsNullOrInvalidated)
-            {
-                return true;
-            }
-
-            if (!target.TryGetProperty(responseName, out var fieldResult)
-                || fieldResult.IsInternal
-                || fieldResult.IsExcluded
-                || fieldResult.Selection is not { IsNonNull: true })
-            {
-                continue;
-            }
-
-            if (_errorHandlingMode is ErrorHandlingMode.Propagate
-                && PropagateNullValues(fieldResult))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    public void FinalizePocketedErrors(CompositeResultElement resultData)
-    {
-        if (!_store.HasPocketedErrors)
-        {
-            return;
-        }
-
-        if (!ApplyPocketedErrors(resultData))
-        {
-            return;
-        }
-
-        if (!_store.HasPocketedErrors)
-        {
-            return;
-        }
-
-        foreach (var (path, error) in _store.GetPocketedErrorsSnapshot())
-        {
-            var parentPath = path.Parent;
-
-            if (!_store.TryGetResult(parentPath, out var parentResult))
-            {
-                _store.RemovePocketedError(path);
-                continue;
-            }
-
-            if (parentResult.IsNullOrInvalidated)
-            {
-                _store.RemovePocketedErrorsInSubtree(parentPath);
-                continue;
-            }
-
-            if (parentResult.ValueKind is JsonValueKind.Undefined)
-            {
-                ForwardError(error, parentPath);
-                parentResult.SetNullValue();
-                _store.RemovePocketedErrorsInSubtree(parentPath);
-                continue;
-            }
-
-            _store.RemovePocketedError(path);
-        }
-    }
-
-    public void FinalizeInaccessibleRuntimeTypes(CompositeResultElement resultData)
-    {
-        if (!_store.Result.RequiresNullMarkerFinalization)
-        {
-            return;
-        }
-
-        Visit(resultData, isPublic: true);
-        _store.Result.CompleteNullMarkerFinalization();
-
-        static void Visit(CompositeResultElement current, bool isPublic)
-        {
-            if (!isPublic || current.IsNullOrInvalidated || current.IsNullMarker)
-            {
-                return;
-            }
-
-            switch (current.ValueKind)
-            {
-                case JsonValueKind.Object:
-                    if (isPublic
-                        && current.Type?.NamedType().IsAbstractType() == true
-                        && current.SelectionSet?.Type is IInaccessibleProvider { IsInaccessible: true })
-                    {
-                        SetNullMarker(current);
-                        return;
-                    }
-
-                    foreach (var property in current.EnumerateObject())
-                    {
-                        Visit(property.Value, !property.Value.IsInternal);
-                    }
-                    break;
-
-                case JsonValueKind.Array:
-                    foreach (var element in current.EnumerateArray())
-                    {
-                        Visit(element, isPublic);
-                    }
-                    break;
-            }
-        }
-    }
-
-    public void FinalizeDeniedSelections(
-        CompositeResultElement resultData,
-        PolicyEvaluationResult policyResult)
-        => VisitDeniedSelections(resultData, policyResult);
-
-    /// <summary>
-    /// Applies the denial of every denied selection below <paramref name="current"/>.
-    /// </summary>
-    /// <returns>
-    /// <c>false</c>, if the null propagation reached the root and the walk must stop.
-    /// </returns>
-    private bool VisitDeniedSelections(
-        CompositeResultElement current,
-        PolicyEvaluationResult policyResult)
-    {
-        if (current.IsNullOrInvalidated || current.IsNullMarker)
-        {
-            return true;
-        }
-
-        switch (current.ValueKind)
-        {
-            case JsonValueKind.Object:
-                if (current.SelectionSet is null)
-                {
-                    return true;
-                }
-
-                foreach (var property in current.EnumerateObject())
-                {
-                    var field = property.Value;
-
-                    if (field.IsInternal || property.Selection is not { } selection)
-                    {
-                        continue;
-                    }
-
-                    var canExecutionContinue = selection.HasPolicies && policyResult.IsDenied(selection)
-                        ? ApplyDenial(field, selection, policyResult)
-                        : VisitDeniedSelections(field, policyResult);
-
-                    if (!canExecutionContinue)
-                    {
-                        return false;
-                    }
-
-                    if (current.IsNullOrInvalidated)
-                    {
-                        return true;
-                    }
-                }
-
-                return true;
-
-            case JsonValueKind.Array:
-                foreach (var element in current.EnumerateArray())
-                {
-                    if (!VisitDeniedSelections(element, policyResult))
-                    {
-                        return false;
-                    }
-
-                    if (current.IsNullOrInvalidated)
-                    {
-                        return true;
-                    }
-                }
-
-                return true;
-
-            default:
-                return true;
-        }
-    }
-
-    private bool ApplyDenial(
-        CompositeResultElement field,
-        Selection selection,
-        PolicyEvaluationResult policyResult)
-    {
-        var path = field.Path;
-        var error = policyResult.CreateError(selection, path);
-
-        // A propagated null invalidates the parents of the field instead of nulling the field.
-        if (_errorHandlingMode is ErrorHandlingMode.Propagate && selection.IsNonNull)
-        {
-            return error is null || ApplyFieldError(field.Parent, selection, error, path);
-        }
-
-        field.SetNullValue();
-
-        return error is null || ApplyFieldError(field, selection, error, path);
-    }
-
-    private static void SetNullMarker(CompositeResultElement result)
-    {
-        var current = result;
-
-        while (!current.IsRoot && !current.IsNullable)
-        {
-            current = current.Parent;
-        }
-
-        current.SetNullMarker();
-    }
-
-    /// <summary>
-    /// Invalidates the current result and its parents,
-    /// until reaching a parent that can be set to <c>null</c>.
-    /// </summary>
-    /// <returns>
-    /// <c>true</c>, if the null propagated up to the root.
-    /// </returns>
-    private static bool PropagateNullValues(CompositeResultElement result)
-    {
-        var current = result;
-
-        do
-        {
-            if (current.IsNullable)
-            {
-                current.SetNullValue();
-                return false;
-            }
-
-            current.Invalidate();
-            current = current.Parent;
-        } while (!current.IsNullOrInvalidated);
-
-        return true;
-    }
-
-    private bool BuildResultForInvalidSource(
-        SourceResultElementSnapshot source,
-        CompositeResultElement target,
-        ResultSelectionSet resultSelectionSet,
-        ErrorTrie? errorTrie)
-    {
-        var sourceValueKind = source.ValueKind;
-
-        if (sourceValueKind is JsonValueKind.Null && IsSharedValueTypeWithoutLookup(target))
-        {
-            if (errorTrie?.FindFirstError() is { } sharedError)
-            {
-                PocketErrors(target.Path, resultSelectionSet, sharedError);
-            }
-
-            return true;
-        }
-
-        if (sourceValueKind is JsonValueKind.Null && errorTrie is null or { Count: 0, Error: null })
-        {
-            return CompleteNullSource(source, target, resultSelectionSet);
-        }
-
-        var targetKind = target.ValueKind;
-        if (targetKind is JsonValueKind.Undefined && TryInitializeTargetObject(target))
-        {
-            targetKind = JsonValueKind.Object;
-        }
-
-        if (targetKind is JsonValueKind.Object
-            && sourceValueKind is JsonValueKind.Null or JsonValueKind.Undefined
-            && errorTrie is { Count: > 0 } or { Error: not null }
-            && target.GetObjectContext() is { SelectionSet.DeclaringSelection: not null } objectContext)
-        {
-            return CompleteFailedLookup(errorTrie, target, objectContext, resultSelectionSet);
-        }
-
-        var fallbackError = errorTrie?.FindFirstError() ??
-            ErrorBuilder.New()
-                .SetMessage("Unexpected Execution Error")
-                .Build();
-
-        if (targetKind is JsonValueKind.Undefined)
-        {
-            return BuildErrorResultForUndefinedTarget(
-                target,
-                resultSelectionSet,
-                fallbackError,
-                target.CompactPath);
-        }
-
-        return BuildErrorResult(target, resultSelectionSet, fallbackError, target.CompactPath);
-    }
-
-    /// <summary>
-    /// Determines whether <paramref name="target"/> is a shared value type whose <c>null</c>
-    /// fetch result leaves the target to the other fetches. An object type that a lookup
-    /// resolves is completed like an entity instead.
-    /// </summary>
-    private bool IsSharedValueTypeWithoutLookup(CompositeResultElement target)
-        => target.Type?.NamedType() is { } type
-            && type.IsSharedValueType()
-            && (type is not FusionObjectTypeDefinition
-                || _schema.GetPossibleLookups(type).IsDefaultOrEmpty);
-
-    private bool CompleteFailedLookup(
-        ErrorTrie errorTrie,
-        CompositeResultElement target,
-        CompositeObjectContext objectContext,
-        ResultSelectionSet resultSelectionSet)
-    {
-        var path = target.Path;
-        var lookupError = errorTrie.Error;
-        if (errorTrie.Count > 0)
-        {
-            foreach (var responseName in resultSelectionSet.ResponseNames)
-            {
-                if (!TryGetFieldErrorTrie(responseName, out var fieldErrorTrie)
-                    || !objectContext.TryGetVisibleProperty(responseName, out _, out var selection)
-                    || selection.Field.IsIntrospectionField)
-                {
-                    continue;
-                }
-
-                var fieldPath = path.Append(responseName);
-                ForwardError(fieldErrorTrie.Error, fieldPath);
-                if (fieldErrorTrie.Count > 0)
-                {
-                    ForwardErrors(fieldErrorTrie, fieldPath, selection.Type, selection);
-                }
-
-                if (_errorHandlingMode is ErrorHandlingMode.Propagate && selection.IsNonNull)
-                {
-                    return !PropagateNullValues(target);
-                }
-
-                if (errorTrie.Count == 1)
-                {
-                    lookupError ??= fieldErrorTrie.Error;
-                }
-            }
-        }
-
-        foreach (var responseName in resultSelectionSet.ResponseNames)
-        {
-            if (!objectContext.TryGetVisibleProperty(responseName, out var field, out var selection)
-                || selection.Field.IsIntrospectionField
-                || field.ValueKind is not JsonValueKind.Undefined
-                || (errorTrie.Count > 0 && TryGetFieldErrorTrie(responseName, out _)))
-            {
-                continue;
-            }
-
-            lookupError ??= errorTrie.FindFirstError();
-            ForwardError(lookupError, path.Append(responseName));
-            if (_errorHandlingMode is ErrorHandlingMode.Propagate && selection.IsNonNull)
-            {
-                return !PropagateNullValues(target);
-            }
-        }
-
-        return true;
-
-        bool TryGetFieldErrorTrie(string responseName, [NotNullWhen(true)] out ErrorTrie? fieldErrorTrie)
-        {
-            if (resultSelectionSet.HasSourceResponseNameMappings
-                && resultSelectionSet.TryMapResponseName(responseName, out var mapping))
-            {
-                responseName = mapping.SourceResponseName;
-            }
-
-            return errorTrie.TryGetValue(responseName, out fieldErrorTrie);
-        }
-    }
-
-    /// <summary>
     /// Completes the selection set of <paramref name="target"/> for a <c>null</c>
     /// source, applying per-field nullability so that non-null fields produce a
     /// non-null violation and nullable fields are set to <c>null</c>.
@@ -776,45 +291,80 @@ internal sealed class ValueCompletion
     /// <c>false</c>, if the execution needs to be halted.
     /// </returns>
     private bool CompleteNullSource(
-        SourceResultElementSnapshot source,
         CompositeResultElement target,
         ResultSelectionSet resultSelectionSet)
+        => TryCompleteMissingValues(target, resultSelectionSet, 0) || !PropagateNullValues(target);
+
+    /// <summary>
+    /// Completes a null source against existing objects and list items.
+    /// Returns false when the null must propagate beyond this value.
+    /// </summary>
+    private bool TryCompleteMissingValues(
+        CompositeResultElement target,
+        ResultSelectionSet resultSelectionSet,
+        int depth)
     {
+        var kind = target.ValueKind;
+        if (kind is JsonValueKind.Array)
+        {
+            AssertDepthAllowed(ref depth);
+
+            foreach (var element in target.EnumerateArray())
+            {
+                if (!TryCompleteMissingValues(element, resultSelectionSet, depth))
+                {
+                    return TryCompleteNullContainer(target);
+                }
+            }
+
+            return true;
+        }
+
+        if (kind is not JsonValueKind.Object
+            || !target.TryGetObjectContext(out var objectContext)
+            || objectContext.SelectionSet is not { } selectionSet)
+        {
+            return true;
+        }
+
+        AssertDepthAllowed(ref depth);
+
         foreach (var responseName in resultSelectionSet.ResponseNames)
         {
-            if (!target.TryGetProperty(responseName, out var fieldResult)
-                || fieldResult.IsInternal
-                || fieldResult.IsExcluded)
+            if (!objectContext.TryGetVisibleProperty(responseName, out var field, out var selection)
+                || selection.Field.IsIntrospectionField
+                || !resultSelectionSet.TryGetSelection(
+                    responseName,
+                    selectionSet.Type,
+                    out var childSet))
             {
                 continue;
             }
 
-            var selection = fieldResult.AssertSelection();
-            var childSet = resultSelectionSet.TryGetChild(selection.ResponseName);
+            if (field.ValueKind is not JsonValueKind.Undefined)
+            {
+                if (childSet is not null
+                    && !TryCompleteMissingValues(field, childSet, depth))
+                {
+                    return TryCompleteNullContainer(target);
+                }
 
-            if (!TryCompleteValue(
-                    source,
-                    fieldResult,
+                continue;
+            }
+
+            if (!TryCompleteNullValue(
+                    JsonValueKind.Null,
+                    field,
                     errorTrie: null,
                     selection,
-                    0,
-                    childSet))
+                    childSet)
+                && _propagateNullValues)
             {
-                switch (_errorHandlingMode)
-                {
-                    case ErrorHandlingMode.Propagate:
-                        var didPropagateToRoot = PropagateNullValues(fieldResult);
-                        if (didPropagateToRoot)
-                        {
-                            return false;
-                        }
-
-                        return ApplyPocketedErrors(target);
-                }
+                return TryCompleteNullContainer(target);
             }
         }
 
-        return ApplyPocketedErrors(target);
+        return true;
     }
 
     private static bool TryInitializeTargetObject(CompositeResultElement target)
@@ -874,108 +424,48 @@ internal sealed class ValueCompletion
         return true;
     }
 
-    private bool BuildErrorResultForUndefinedTarget(
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private bool TryCompleteSimpleValue(
+        SourceResultElementSnapshot source,
         CompositeResultElement target,
-        ResultSelectionSet resultSelectionSet,
-        IError error,
-        CompactPath path)
+        Selection selection,
+        ResultSelectionSet? parent)
     {
-        var operation = target.Operation;
-        var errorPath = path.ToPath(operation);
-        var hasResponseNames = false;
+        var token = source.TokenType;
 
-        foreach (var responseName in resultSelectionSet.ResponseNames)
+        if (token is < JsonTokenType.String or > JsonTokenType.Null)
         {
-            hasResponseNames = true;
-            ForwardError(error, errorPath.Append(responseName));
+            return false;
         }
 
-        if (!hasResponseNames)
+        if (token is JsonTokenType.Null)
         {
-            ForwardError(error, errorPath);
-        }
-
-        return true;
-    }
-
-    private bool ApplyPocketedErrors(CompositeResultElement target)
-    {
-        if (!_store.HasPocketedErrors)
-        {
-            return true;
-        }
-
-        var targetPath = target.Path;
-
-        foreach (var (path, error) in _store.GetPocketedErrorsSnapshot())
-        {
-            if (!PathUtilities.IsPathInSubtree(path, targetPath, includeSelf: true))
+            if (selection.IsNullableLeaf)
             {
-                continue;
+                target.SetNullValue();
             }
-
-            if (!TryApplyPocketedError(path, error))
+            else if (!selection.IsNonNull && selection.CanMergeFieldResults && parent is not null
+                && parent.Fragments.IsEmpty)
+            {
+                RecordNullableSharedField(target, selection, parent);
+            }
+            else
             {
                 return false;
             }
         }
-
-        return true;
-    }
-
-    private bool TryApplyPocketedError(Path path, IError error)
-    {
-        if (!_store.TryGetResult(path, out var fieldResult))
+        else if (token is JsonTokenType.String && selection.IsEnumValue)
         {
-            return true;
+            CompleteEnumValue(source, target, Unsafe.As<FusionEnumTypeDefinition>(selection.NamedType));
         }
-
-        if (fieldResult.IsNullOrInvalidated)
+        else
         {
-            _store.RemovePocketedError(path);
-            return true;
-        }
-
-        if (fieldResult.Selection is not { } selection)
-        {
-            _store.RemovePocketedError(path);
-            return true;
-        }
-
-        var canExecutionContinue = ApplyFieldError(fieldResult, selection, error, path);
-        _store.RemovePocketedError(path);
-        return canExecutionContinue;
-    }
-
-    private bool ApplyFieldError(
-        CompositeResultElement fieldResult,
-        Selection selection,
-        IError error,
-        Path path)
-    {
-        ForwardError(error, path);
-
-        switch (_errorHandlingMode)
-        {
-            case ErrorHandlingMode.Propagate when selection.IsNonNull:
-                var didPropagateToRoot = PropagateNullValues(fieldResult);
-                return !didPropagateToRoot;
+            target.SetLeafValue(source);
         }
 
         return true;
     }
 
-    private void PocketErrors(Path path, ResultSelectionSet resultSelectionSet, IError error)
-    {
-        foreach (var responseName in resultSelectionSet.ResponseNames)
-        {
-            _store.PocketError(path.Append(responseName), error);
-        }
-    }
-
-    // TODO: When extracting an error from a path below the current field,
-    //       we should try to use the path of the original error if it's
-    //       part of what was selected.
     /// <summary>
     /// Completes a source value against the field type of <paramref name="selection"/>.
     /// The type shape is read from facts precomputed on the selection, so a call
@@ -989,12 +479,10 @@ internal sealed class ValueCompletion
         int depth,
         ResultSelectionSet? resultSelectionSet)
     {
-        var sourceValueKind = source.ValueKind;
-
-        if (sourceValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+        if (source.TokenType is JsonTokenType.Null or JsonTokenType.None)
         {
             return TryCompleteNullValue(
-                sourceValueKind,
+                source.ValueKind,
                 target,
                 errorTrie,
                 selection,
@@ -1039,7 +527,8 @@ internal sealed class ValueCompletion
                     errorTrie,
                     selection,
                     depth,
-                    resultSelectionSet);
+                    resultSelectionSet,
+                    isNewListItem: false);
 
             case TypeKind.Scalar:
                 target.SetLeafValue(source);
@@ -1069,63 +558,57 @@ internal sealed class ValueCompletion
         Selection selection,
         ResultSelectionSet? resultSelectionSet)
     {
-        if (selection.IsNonNull)
+        if ((!selection.IsNonNull || errorTrie is { Count: > 0 })
+            && (sourceValueKind is JsonValueKind.Null || errorTrie is not null)
+            && CanMergeFieldResults(target, selection))
         {
-            IError error;
-            if (errorTrie?.FindFirstError() is { } errorFromPath)
-            {
-                var path = target.CompactPath.ToPath(target.Operation);
-                error = errorFromPath.WithPath(path);
-            }
-            else
-            {
-                var path = target.CompactPath.ToPath(target.Operation);
-                error = ErrorBuilder.New()
-                    .SetMessage(FusionExecutionResources.ErrorHelper_NonNullViolation)
-                    .SetCode(ErrorCodes.Execution.NonNullViolation)
-                    .SetPath(path)
-                    .Build();
-            }
+            RecordSharedNull(target, selection, selection.Type, resultSelectionSet, errorTrie);
 
-            error = _errorHandler.Handle(error);
-
-            _store.AddError(error);
-
-            return !_propagateNullValues;
-        }
-
-        if (sourceValueKind is JsonValueKind.Null && selection.IsValueTypeNamedType)
-        {
-            if (errorTrie?.FindFirstError() is { } error
-                && resultSelectionSet is not null)
-            {
-                PocketErrors(target.Path, resultSelectionSet, error);
-            }
-
-            // For shared parent types we keep the target untouched so that
-            // sibling subgraph results can still initialize and populate it.
             return true;
         }
 
-        // If the value is null, it might've been nulled due to a
-        // down-stream null propagation.
-        // So we try to get an error that is associated with this field
-        // or with a path below it.
-        if (errorTrie?.FindFirstError() is { } nullErrorFromPath)
+        if (errorTrie is { Count: > 0 })
         {
-            ForwardError(nullErrorFromPath, target.Path);
+            ForwardSourceErrors(errorTrie, target, selection.Type, selection, resultSelectionSet);
         }
-        else
+        else if (errorTrie?.Error is { } error)
+        {
+            AddFieldError(error, target);
+        }
+        else if (selection.IsNonNull)
+        {
+            ReportNonNullViolation(target);
+        }
+
+        if (errorTrie is { Error: not null } or { Count: > 0 })
+        {
+            if (selection.IsNonNull)
+            {
+                if (_propagateNullValues)
+                {
+                    return false;
+                }
+
+                _missingFields.Cover(target);
+            }
+
+            return true;
+        }
+
+        if (selection.IsInternal && sourceValueKind is JsonValueKind.Undefined)
+        {
+            return true;
+        }
+
+        if (!selection.IsNonNull || !_propagateNullValues)
         {
             target.SetNullValue();
+
+            return true;
         }
 
-        return true;
+        return false;
     }
-
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private void AddFieldError(IError fieldError, CompositeResultElement target)
-        => ForwardError(fieldError, target.Path);
 
     /// <summary>
     /// Completes the elements of a nested list. The element shape of nested list
@@ -1180,7 +663,9 @@ internal sealed class ValueCompletion
         // so sibling contributions accumulate through the positional merge below.
         CompositeResultElement.ArrayEnumerator targetEnumerator;
 
-        if (target.ValueKind is JsonValueKind.Undefined)
+        var isNewList = target.ValueKind is JsonValueKind.Undefined;
+
+        if (isNewList)
         {
             targetEnumerator = target.InitializeArrayValue(source.GetArrayLength());
         }
@@ -1202,55 +687,57 @@ internal sealed class ValueCompletion
             ? (IComplexTypeDefinition)selection.NamedType
             : null;
         SelectionSet? listObjectSelectionSet = null;
-        var propagateItemNull = false;
         var i = 0;
         var elements = source.EnumerateElementSnapshots();
+        ClientErrorPath? listPath = null;
 
         while (elements.MoveNext())
         {
-            var success = targetEnumerator.MoveNext();
-            Debug.Assert(success, "The lists must have the same size.");
-
             ErrorTrie? errorTrieForIndex = null;
 
-            if (errorTrie is not null)
-            {
-                errorTrieForIndex = GetListElementErrorTrie(errorTrie, target, i);
-            }
+            errorTrie?.TryGetValue(i, out errorTrieForIndex);
 
+            var targetElement = targetEnumerator.NextElement();
             var elementSnapshot = elements.Current;
-            var elementValueKind = elementSnapshot.ValueKind;
-            if (elementValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+            if (elementSnapshot.TokenType is JsonTokenType.Null or JsonTokenType.None)
             {
-                // The element might have been nulled due to a down-stream null propagation,
-                // so the errors below it are forwarded with their paths.
+                if ((!isNonNull || errorTrieForIndex is { Count: > 0 })
+                    && CanMergeFieldResults(targetElement, selection))
+                {
+                    RecordSharedNull(targetElement, selection, elementType, resultSelectionSet, errorTrieForIndex);
+                    goto TryCompleteList_MoveNext;
+                }
+
                 if (errorTrieForIndex is { Count: > 0 })
                 {
-                    ForwardListElementErrors(errorTrieForIndex, target, i, elementType, selection);
+                    var itemPath = (listPath ??= GetErrorPath(target)).ForIndex(i);
+                    ForwardSourceErrors(
+                        errorTrieForIndex,
+                        itemPath.ForSourceErrors(elementType, selection, resultSelectionSet));
                 }
-
-                if (isNonNull)
+                else if (errorTrieForIndex?.Error is { } elementError)
                 {
-                    if (errorTrieForIndex?.FindFirstError() is null)
-                    {
-                        var item = targetEnumerator.Current;
-                        var error = ErrorHelper.NonNullViolation(item.CompactPath.ToPath(item.Operation));
-                        _store.AddError(_errorHandler.Handle(error));
-                    }
-
-                    if (_propagateNullValues && !selection.IsLeaf)
-                    {
-                        return TryCompleteNullContainer(target);
-                    }
-
-                    propagateItemNull |= _propagateNullValues;
+                    ReportError(elementError, (listPath ??= GetErrorPath(target)).ForIndex(i).PublicPrefix);
+                }
+                else if (isNonNull)
+                {
+                    ReportNonNullViolation(targetElement);
                 }
 
-                targetEnumerator.Current.SetNullValue();
+                if (isNonNull && _propagateNullValues)
+                {
+                    return TryCompleteNullContainer(target);
+                }
+
+                targetElement.SetNullValue();
                 goto TryCompleteList_MoveNext;
             }
 
-            var targetElement = targetEnumerator.Current;
+            if (errorTrieForIndex?.Error is { } itemError)
+            {
+                ReportError(itemError, (listPath ??= GetErrorPath(target)).ForIndex(i).PublicPrefix);
+            }
+
             bool completed;
 
             switch (elementTypeKind)
@@ -1283,11 +770,16 @@ internal sealed class ValueCompletion
                         errorTrieForIndex,
                         selection,
                         depth,
-                        resultSelectionSet);
+                        resultSelectionSet,
+                        isNewList);
                     break;
 
                 default:
-                    listObjectSelectionSet ??= selection.GetSelectionSet(listObjectType!);
+                    if (isNewList)
+                    {
+                        listObjectSelectionSet ??= selection.GetSelectionSet(listObjectType!);
+                    }
+
                     completed = TryCompleteObjectValue(
                         elementSnapshot,
                         targetElement,
@@ -1315,7 +807,7 @@ TryCompleteList_MoveNext:
             i++;
         }
 
-        return !propagateItemNull || TryCompleteNullContainer(target);
+        return true;
     }
 
     private static bool TryCompleteNullContainer(CompositeResultElement target)
@@ -1344,139 +836,9 @@ TryCompleteList_MoveNext:
         // requires an identical length. A differing shape cannot be
         // correlated, so surface an execution error and let the configured
         // null handling apply instead of silently misaligning elements.
-        var error = ErrorBuilder.New()
-            .SetMessage("Cannot merge shared list results with different lengths.")
-            .SetPath(target.CompactPath.ToPath(target.Operation))
-            .Build();
-        error = _errorHandler.Handle(error);
-        _store.AddError(error);
+        _store.AddError(_errorHandler.Handle(ErrorHelper.SharedListLengthMismatch(target.Path)));
 
         return !_propagateNullValues;
-    }
-
-    /// <summary>
-    /// Gets the error trie of the list element at <paramref name="index"/> and reports
-    /// the error that is attached to the element itself.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private ErrorTrie? GetListElementErrorTrie(
-        ErrorTrie errorTrie,
-        CompositeResultElement target,
-        int index)
-    {
-        errorTrie.TryGetValue(index, out var errorTrieForIndex);
-
-        if (errorTrieForIndex?.Error is { } error)
-        {
-            ForwardError(error, target.CompactPath.ToPath(target.Operation, index));
-        }
-
-        return errorTrieForIndex;
-    }
-
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private void ForwardListElementErrors(
-        ErrorTrie errorTrieForIndex,
-        CompositeResultElement target,
-        int index,
-        IType elementType,
-        Selection selection)
-        => ForwardErrors(
-            errorTrieForIndex,
-            target.CompactPath.ToPath(target.Operation, index),
-            elementType,
-            selection);
-
-    /// <summary>
-    /// Forwards every error below a null value at <paramref name="path"/>. Each error keeps
-    /// its path in client response names down to the deepest segment that maps to a selection.
-    /// </summary>
-    private void ForwardErrors(
-        ErrorTrie errorTrie,
-        Path path,
-        IType? type,
-        Selection selection)
-    {
-        Stack<ErrorTrieFrame>? stack = null;
-
-        // The direct children are walked without a stack, which is only needed for deeper errors.
-        foreach (var (segment, childErrorTrie) in errorTrie)
-        {
-            var (childPath, childType, childSelection) =
-                MapErrorPathSegment(segment, path, type, selection);
-
-            ForwardError(childErrorTrie.Error, childPath);
-
-            if (childErrorTrie.Count > 0)
-            {
-                stack ??= new Stack<ErrorTrieFrame>();
-                stack.Push(new ErrorTrieFrame(childErrorTrie, childPath, childType, childSelection));
-                ForwardErrors(stack);
-            }
-        }
-    }
-
-    private void ForwardErrors(Stack<ErrorTrieFrame> stack)
-    {
-        while (stack.TryPop(out var frame))
-        {
-            if (!frame.Children.MoveNext())
-            {
-                continue;
-            }
-
-            // The frame goes back with its advanced enumerator so the siblings follow the subtree.
-            stack.Push(frame);
-
-            var (segment, childErrorTrie) = frame.Children.Current;
-            var (childPath, childType, childSelection) =
-                MapErrorPathSegment(segment, frame.Path, frame.Type, frame.Selection);
-
-            ForwardError(childErrorTrie.Error, childPath);
-
-            if (childErrorTrie.Count > 0)
-            {
-                stack.Push(new ErrorTrieFrame(childErrorTrie, childPath, childType, childSelection));
-            }
-        }
-    }
-
-    private void ForwardError(IError? error, Path path)
-    {
-        if (error is not null)
-        {
-            _store.AddError(_errorHandler.Handle(error.WithPath(path)));
-        }
-    }
-
-    /// <summary>
-    /// Maps an error path segment below <paramref name="path"/> to the client path. A segment that
-    /// does not map to a client selection keeps <paramref name="path"/> and yields no type.
-    /// </summary>
-    private static (Path Path, IType? Type, Selection Selection) MapErrorPathSegment(
-        object segment,
-        Path path,
-        IType? type,
-        Selection selection)
-    {
-        if (type?.NullableType() is { } nullableType)
-        {
-            if (segment is int index && nullableType.Kind is TypeKind.List)
-            {
-                return (path.Append(index), nullableType.ElementType(), selection);
-            }
-
-            if (segment is string responseName
-                && nullableType is IObjectTypeDefinition objectType
-                && selection.GetSelectionSet(objectType) is { } selectionSet
-                && selectionSet.TryGetSelection(responseName, out var fieldSelection)
-                && !fieldSelection.IsInternal)
-            {
-                return (path.Append(fieldSelection.ResponseName), fieldSelection.Type, fieldSelection);
-            }
-        }
-
-        return (path, null, selection);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -1545,7 +907,7 @@ TryCompleteList_MoveNext:
             objectType,
             depth,
             resultSelectionSet,
-            preparedSelectionSet: null);
+            newItemSelectionSet: null);
     }
 
     private bool TryCompleteObjectValue(
@@ -1556,23 +918,23 @@ TryCompleteList_MoveNext:
         IComplexTypeDefinition objectType,
         int depth,
         ResultSelectionSet? resultSelectionSet,
-        SelectionSet? preparedSelectionSet)
+        SelectionSet? newItemSelectionSet)
     {
         AssertDepthAllowed(ref depth);
 
-        if (target.IsNullOrInvalidated && errorTrie is null or { Count: 0 })
+        CompositeObjectContext objectContext;
+        if (newItemSelectionSet is not null)
+        {
+            target.InitializeObjectValue(newItemSelectionSet, out objectContext);
+        }
+        else if (target.IsNullOrInvalidated && errorTrie is null or { Count: 0 })
         {
             return true;
         }
-
-        // if the property value is yet undefined we need to initialize it
-        // with the current selection set.
-        if (!target.TryGetObjectContext(out var objectContext))
+        else if (!target.TryGetObjectContext(out objectContext))
         {
-            var objectSelectionSet = preparedSelectionSet
-                ?? parentSelection.GetSelectionSet(objectType)
-                ?? throw new InvalidOperationException(
-                    "Cannot initialize a result object without a selection set.");
+            var objectSelectionSet = parentSelection.GetSelectionSet(objectType)
+                ?? throw ThrowHelper.ValueCompletionMissingSelectionSet();
             target.InitializeObjectValue(objectSelectionSet, out objectContext);
         }
 
@@ -1608,35 +970,23 @@ TryCompleteList_MoveNext:
 
                 targetProperty = objectContext.GetProperty(selection);
             }
-            else if (!objectContext.TryGetProperty(properties.Name, out targetProperty, out selection))
+            else if (!objectContext.TryGetProperty(
+                properties.Name, propertyIndex++, out targetProperty, out selection))
             {
                 continue;
             }
 
             var propertyValueSnapshot = properties.Value;
-            var propertyValueKind = propertyValueSnapshot.ValueKind;
 
-            if (errorTrie is null)
+            ErrorTrie? errorTrieForResponseName = null;
+            if (errorTrie is null || !errorTrie.TryGetValue(selection.ResponseName, out errorTrieForResponseName))
             {
-                // Fast path: when there are no errors and the source value is a
-                // scalar (string, number, bool) we can set it directly without
-                // going through the full TryCompleteValue type-dispatch chain.
-                if (propertyValueKind.IsScalarValue())
+                if (TryCompleteSimpleValue(propertyValueSnapshot, targetProperty, selection, resultSelectionSet))
                 {
-                    if (propertyValueKind is JsonValueKind.String && selection.IsEnumValue)
-                    {
-                        CompleteEnumValue(
-                            propertyValueSnapshot,
-                            targetProperty,
-                            Unsafe.As<FusionEnumTypeDefinition>(selection.NamedType));
-                        continue;
-                    }
-
-                    targetProperty.SetLeafValue(propertyValueSnapshot);
                     continue;
                 }
 
-                if (propertyValueKind is JsonValueKind.Object
+                if (propertyValueSnapshot.TokenType is JsonTokenType.StartObject
                     && selection.UnwrappedKind is TypeKind.Object)
                 {
                     var namedType = selection.NamedType;
@@ -1649,7 +999,7 @@ TryCompleteList_MoveNext:
                         Unsafe.As<ITypeDefinition, IObjectTypeDefinition>(ref namedType),
                         depth,
                         resultSelectionSet?.TryGetChild(selection.ResponseName, objectType),
-                        preparedSelectionSet: null))
+                        newItemSelectionSet: null))
                     {
                         return TryCompleteNullContainer(target);
                     }
@@ -1657,7 +1007,7 @@ TryCompleteList_MoveNext:
                     continue;
                 }
 
-                if (propertyValueKind is JsonValueKind.Array
+                if (propertyValueSnapshot.TokenType is JsonTokenType.StartArray
                     && selection.UnwrappedKind is TypeKind.List)
                 {
                     if (!TryCompleteList(
@@ -1669,7 +1019,9 @@ TryCompleteList_MoveNext:
                         selection.ListElementKind,
                         selection.IsNonNullListElement,
                         depth,
-                        resultSelectionSet?.TryGetChild(selection.ResponseName, objectType)))
+                        selection.IsLeaf
+                            ? null
+                            : resultSelectionSet?.TryGetChild(selection.ResponseName, objectType)))
                     {
                         return TryCompleteNullContainer(target);
                     }
@@ -1677,9 +1029,6 @@ TryCompleteList_MoveNext:
                     continue;
                 }
             }
-
-            ErrorTrie? errorTrieForResponseName = null;
-            errorTrie?.TryGetValue(selection.ResponseName, out errorTrieForResponseName);
 
             var childSet = resultSelectionSet?.TryGetChild(selection.ResponseName, objectType);
             if (!TryCompleteValue(
@@ -1737,6 +1086,7 @@ TryCompleteList_MoveNext:
 
             if (resultSelectionSet.TryMapSourceResponseName(
                 property,
+                objectType,
                 out var responseNameMapping))
             {
                 if (!objectContext.TryGetProperty(
@@ -1765,20 +1115,10 @@ TryCompleteList_MoveNext:
             }
 
             var propertyValueSnapshot = property.Value.CreateSnapshot();
-            var propertyValueKind = propertyValueSnapshot.ValueKind;
 
-            if (errorTrie is null && propertyValueKind.IsScalarValue())
+            if (errorTrie is null
+                && TryCompleteSimpleValue(propertyValueSnapshot, targetProperty, selection, resultSelectionSet))
             {
-                if (propertyValueKind is JsonValueKind.String && selection.IsEnumValue)
-                {
-                    CompleteEnumValue(
-                        propertyValueSnapshot,
-                        targetProperty,
-                        Unsafe.As<FusionEnumTypeDefinition>(selection.NamedType));
-                    continue;
-                }
-
-                targetProperty.SetLeafValue(propertyValueSnapshot);
                 continue;
             }
 
@@ -1807,7 +1147,8 @@ TryCompleteList_MoveNext:
         ErrorTrie? errorTrie,
         Selection selection,
         int depth,
-        ResultSelectionSet? resultSelectionSet)
+        ResultSelectionSet? resultSelectionSet,
+        bool isNewListItem)
     {
         var isOpaque = resultSelectionSet?.ProducesOpaqueElements ?? false;
         var objectType = GetType(selection.NamedType, source.Element, isOpaque);
@@ -1826,7 +1167,7 @@ TryCompleteList_MoveNext:
             objectType,
             depth,
             resultSelectionSet,
-            preparedSelectionSet: null);
+            isNewListItem ? selection.GetSelectionSet(objectType) : null);
     }
 
     /// <summary>
@@ -1975,36 +1316,16 @@ TryCompleteList_MoveNext:
             throw ThrowHelper.ValueCompletionDepthNotAllowed(depth);
         }
     }
-
-    private struct ErrorTrieFrame(
-        ErrorTrie errorTrie,
-        Path path,
-        IType? type,
-        Selection selection)
-    {
-        public Dictionary<object, ErrorTrie>.Enumerator Children = errorTrie.GetEnumerator();
-
-        public readonly Path Path = path;
-
-        public readonly IType? Type = type;
-
-        public readonly Selection Selection = selection;
-    }
 }
 
 file static class ValueCompletionExtensions
 {
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static bool IsScalarValue(this JsonValueKind valueKind)
-        => valueKind is JsonValueKind.String or JsonValueKind.Number
-            or JsonValueKind.True or JsonValueKind.False;
-
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static IType ElementType(this IType type)
         => type switch
         {
             ListType listType => listType.ElementType,
             NonNullType { NullableType: ListType listType } => listType.ElementType,
-            _ => throw new ArgumentException($"The type '{type}' is not a list type.", nameof(type))
+            _ => throw ThrowHelper.ValueCompletionListTypeExpected(type)
         };
 }

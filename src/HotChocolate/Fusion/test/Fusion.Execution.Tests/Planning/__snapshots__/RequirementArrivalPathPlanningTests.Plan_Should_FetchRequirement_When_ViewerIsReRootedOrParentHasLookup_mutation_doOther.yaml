@@ -1,4 +1,4 @@
-id: 9939282217c00893cb0cfd48c31479c24e749e9528260e06531ee463f83cb5ab
+id: 2ba6974055a25bd7cc3b2905674e1fda444ebe56b556e76b5b50e248335df85d
 operation:
   - document: |
       mutation {
@@ -41,7 +41,7 @@ nodes:
       shortHash: 6dc35db2
       xxHash: 9561269719161907611
     resultSelectionSet: >-
-      { doOther { me { t } id } }
+      { doOther { me { t { __typename } } id } }
   - id: 2
     type: Operation
     schema: a
@@ -96,7 +96,7 @@ nodes:
       xxHash: 13433045524256427453
     lookupTypeName: Other
     resultSelectionSet: >-
-      { me { t } }
+      { me { t { x } } }
     source: $.otherById
     target: $.doOther
     batchingGroupId: 5
@@ -129,7 +129,7 @@ nodes:
       xxHash: 2669486612614444958
     lookupTypeName: Other
     resultSelectionSet: >-
-      { me { t } }
+      { me { t { id } } }
     source: $.otherById
     target: $.doOther
     batchingGroupId: 5

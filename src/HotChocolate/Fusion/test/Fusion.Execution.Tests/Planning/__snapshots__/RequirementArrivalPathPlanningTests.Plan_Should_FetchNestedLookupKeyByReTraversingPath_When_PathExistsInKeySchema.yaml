@@ -1,4 +1,4 @@
-id: a010dc491eae3c51c63b8b9e3381dc3a4a2b603943b89b13a7830cc72d9632f8
+id: b34a42f3a6e22c3738cd6528618127c01efc1367c77f103c66931365be7fcae7
 operation:
   - document: |
       {
@@ -39,7 +39,7 @@ nodes:
       shortHash: fb1a8f13
       xxHash: 4092402819659217952
     resultSelectionSet: >-
-      { viaA { q } }
+      { viaA { q { kU } } }
   - id: 3
     type: Operation
     schema: main
@@ -121,7 +121,7 @@ nodes:
       xxHash: 4022635577724130712
     lookupTypeName: U
     resultSelectionSet: >-
-      { p }
+      { p { k } }
     source: $.uByKU
     target: $.viaA.q
     batchingGroupId: 7
@@ -152,7 +152,7 @@ nodes:
       xxHash: 16615603616754803611
     lookupTypeName: U
     resultSelectionSet: >-
-      { p }
+      { p { id } }
     source: $.uByKU
     target: $.viaA.q
     batchingGroupId: 7
