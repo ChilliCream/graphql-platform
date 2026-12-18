@@ -228,10 +228,18 @@ public record OperationRequirement(
             bool AddBoundField(
                 string responseKey, List<Selection> matches, out FieldNode boundField)
             {
-                var children = field.SelectionSet is { } selectionSet
-                    ? BindReads(selectionSet, GetReadChildren(matches),
-                        expectedKey: null, responsePath)
-                    : null;
+                SelectionSetNode? children = null;
+                if (field.SelectionSet is { } selectionSet)
+                {
+                    var childParents = GetReadChildren(matches);
+
+                    // An abstract type without possible types can only yield null, so there
+                    // is nothing to bind below it and its reads keep their authored form.
+                    children = childParents.Count == 0 && !matches.Exists(static m => m.IsLeaf)
+                        ? selectionSet
+                        : BindReads(selectionSet, childParents, expectedKey: null, responsePath);
+                }
+
                 var logical = field;
                 if (responsePath && matches[0].Field.Name != field.Name.Value)
                 {
