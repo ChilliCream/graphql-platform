@@ -787,6 +787,13 @@ internal sealed class ValueCompletion
 
         if (errorTrie is { Count: > 0 } && targetKind is JsonValueKind.Object)
         {
+            if (target.SelectionSet is { } selectionSet
+                && errorTrie.Error is null
+                && !ExplainsNull(errorTrie, selectionSet, resultSelectionSet))
+            {
+                return CompleteUnexplainedNull(target, errorTrie, selectionSet, resultSelectionSet);
+            }
+
             var completed = target.SelectionSet is not { } fields
                 || TryCompleteCollapsedObject(target, errorTrie, fields, resultSelectionSet);
 
@@ -2180,6 +2187,145 @@ TryCompleteList_MoveNext:
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Completes an object that a source returned as <c>null</c> with errors that do not explain
+    /// the <c>null</c>. The first error is reported at each field that no other fetch provides,
+    /// and a field that other fetches can provide keeps the errors reported below it.
+    /// </summary>
+    /// <returns>
+    /// <c>true</c>, if the execution can continue.
+    /// <c>false</c>, if the execution needs to be halted.
+    /// </returns>
+    private bool CompleteUnexplainedNull(
+        CompositeResultElement target,
+        ErrorTrie errors,
+        SelectionSet fields,
+        ResultSelectionSet resultSelectionSet)
+    {
+        var error = errors.FindFirstError()!;
+        var errorPath = GetErrorPath(target);
+
+        foreach (var responseName in resultSelectionSet.ResponseNames)
+        {
+            if (!target.TryGetProperty(responseName, out var field)
+                || field.IsInternal
+                || field.IsExcluded
+                || field.Selection is not { } selection
+                || !resultSelectionSet.TryGetSelection(responseName, fields.Type, out var children))
+            {
+                continue;
+            }
+
+            if (!CanMergeFieldResults(field, selection))
+            {
+                ReportError(error, errorPath.ForField(responseName));
+                continue;
+            }
+
+            var sourceName = resultSelectionSet.HasSourceResponseNameMappings
+                && resultSelectionSet.TryMapResponseName(responseName, fields.Type, out var mapping)
+                    ? mapping.SourceResponseName
+                    : responseName;
+
+            if (errors.TryGetValue(sourceName, out var fieldErrors)
+                && !TryCompleteNullValue(
+                    JsonValueKind.Undefined,
+                    field,
+                    fieldErrors,
+                    selection,
+                    children))
+            {
+                return !PropagateNullValues(target);
+            }
+        }
+
+        return CompleteErrorResult(target, resultSelectionSet);
+    }
+
+    /// <summary>
+    /// Determines whether the errors below an object that a source returned as <c>null</c>
+    /// explain the <c>null</c>, because one of them nulled a non-null field of the object.
+    /// </summary>
+    private bool ExplainsNull(
+        ErrorTrie errors,
+        SelectionSet fields,
+        ResultSelectionSet? resultSelectionSet)
+    {
+        foreach (var (segment, child) in errors)
+        {
+            if (segment is not string sourceName)
+            {
+                continue;
+            }
+
+            var responseName = resultSelectionSet?.GetResponseName(sourceName, fields.Type)
+                ?? sourceName;
+
+            if (fields.TryGetSelection(responseName, out var selection)
+                && selection.Type is NonNullType nonNullType
+                && NullsValue(
+                    child,
+                    nonNullType.NullableType,
+                    selection,
+                    resultSelectionSet?.TryGetChild(responseName, fields.Type)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Determines whether the errors at or below a value of <paramref name="type"/> null the value.
+    /// </summary>
+    private bool NullsValue(
+        ErrorTrie errors,
+        IType type,
+        Selection selection,
+        ResultSelectionSet? resultSelectionSet)
+    {
+        if (errors.Error is not null)
+        {
+            return true;
+        }
+
+        if (type is ListType listType)
+        {
+            if (listType.ElementType is not NonNullType elementType)
+            {
+                return false;
+            }
+
+            foreach (var (segment, child) in errors)
+            {
+                if (segment is int
+                    && NullsValue(child, elementType.NullableType, selection, resultSelectionSet))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        if (type is not ITypeDefinition namedType || !namedType.IsCompositeType())
+        {
+            return false;
+        }
+
+        foreach (var possibleType in _schema.GetPossibleTypes(namedType))
+        {
+            if (selection.GetSelectionSet(possibleType) is { } selectionSet
+                && ExplainsNull(errors, selectionSet, resultSelectionSet))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
