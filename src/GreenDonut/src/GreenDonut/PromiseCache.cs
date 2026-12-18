@@ -1,13 +1,12 @@
-using System.Buffers;
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
 
 namespace GreenDonut;
 
 /// <summary>
-/// A memorization cache for <c>DataLoader</c>.
+/// A memoization cache for <c>DataLoader</c>.
 /// </summary>
-public sealed class PromiseCache : IPromiseCache
+public sealed partial class PromiseCache : IPromiseCache
 {
     private const int MinimumSize = 10;
 #if NET9_0_OR_GREATER
@@ -15,14 +14,18 @@ public sealed class PromiseCache : IPromiseCache
 #else
     private readonly object _sync = new();
 #endif
-    private readonly ConcurrentDictionary<PromiseCacheKey, Entry> _map = new();
-    private readonly ConcurrentDictionary<Type, ImmutableArray<Subscription>> _subscriptions = new();
+    private readonly ConcurrentDictionary<PromiseCacheKey, Entry> _map =
+        new(concurrencyLevel: 1, capacity: 31);
+    private readonly Dictionary<Type, ImmutableArray<Subscription>> _subscriptions = [];
     private readonly List<IPromise> _promises = [];
     private readonly int _size;
     private readonly int _order;
-    private List<(PromiseCacheKey? Key, IPromise Promise)>? _buffer;
+    private List<(object Item, ReplayAction Action)>? _replayBuffer;
     private int _usage;
+    private volatile int _generation;
+    private volatile int _removals;
     private Entry? _head;
+    private List<Entry>? _intercepted;
 
     /// <summary>
     /// Creates a new instance of <see cref="PromiseCache"/>.
@@ -32,7 +35,7 @@ public sealed class PromiseCache : IPromiseCache
     /// </param>
     public PromiseCache(int size)
     {
-        _size = size < MinimumSize ? MinimumSize : size;
+        _size = Math.Max(size, MinimumSize);
         _order = Convert.ToInt32(size * 0.9);
     }
 
@@ -45,330 +48,250 @@ public sealed class PromiseCache : IPromiseCache
     public IPromiseCacheInterceptor? Interceptor { get; set; }
 
     /// <inheritdoc />
-    public Task<T> GetOrAddTask<T>(PromiseCacheKey key, Func<PromiseCacheKey, Promise<T>> createPromise)
-    {
-        if (key.Type is null)
-        {
-            throw new ArgumentNullException(nameof(key));
-        }
+    public Task<T> GetOrAddTask<T>(
+        PromiseCacheKey key,
+        Func<PromiseCacheKey, Promise<T>> createPromise)
+        => GetOrAddTask(key, createPromise, _generation);
 
+    private Task<T> GetOrAddTask<T>(
+        PromiseCacheKey key,
+        Func<PromiseCacheKey, Promise<T>> createPromise,
+        int generation)
+    {
+        ArgumentNullException.ThrowIfNull(key.Type, nameof(key));
         ArgumentNullException.ThrowIfNull(createPromise);
 
+        if (_map.TryGetValue(key, out var cached) && cached.Generation == generation)
+        {
+            var entry = (Entry<T>)cached;
+            TouchEntry(entry);
+            return entry.Promise.Task;
+        }
+
+        if (generation != _generation)
+        {
+            return createPromise(key).Task;
+        }
+
         var interceptor = Interceptor;
-        var read = true;
-
-        var entry = _map.GetOrAdd(key, k =>
+        var promise = interceptor is null
+            ? createPromise(key)
+            : interceptor.GetOrAddPromise(key, createPromise);
+        var candidate = new Entry<T>(generation, key, promise, null);
+        var winner = Insert(candidate, interceptor is not null, out var observe);
+        if (observe)
         {
-            read = false;
-            return interceptor is null
-                ? AddNewEntry(k, createPromise(k))
-                : new Entry(k, interceptor.GetOrAddPromise(k, createPromise));
-        });
-
-        if (read)
-        {
-            TouchEntryUnsafe(entry);
+            candidate.Observe();
         }
 
-        var promise = (Promise<T>)entry.Value;
-
-        if (!promise.IsClone)
-        {
-            promise.OnComplete(NotifySubscribers, new CacheAndKey(this, key));
-        }
-
-        return promise.Task;
+        return winner is null || winner == candidate
+            ? promise.Task
+            : ((Entry<T>)winner).Promise.Task;
     }
 
     /// <inheritdoc />
     public bool TryAdd<T>(PromiseCacheKey key, Promise<T> promise)
+        => TryAdd(key, promise, _generation, null);
+
+    private bool TryAdd<T>(PromiseCacheKey key, Promise<T> promise, int generation, Entry? source)
     {
-        if (key.Type is null)
+        ArgumentNullException.ThrowIfNull(key.Type, nameof(key));
+        ArgumentNullException.ThrowIfNull(promise.Task, nameof(promise));
+
+        if (generation != _generation || _map.ContainsKey(key))
         {
-            throw new ArgumentNullException(nameof(key));
+            return false;
         }
 
-        if (promise.Task is null)
-        {
-            throw new ArgumentNullException(nameof(promise));
-        }
-
-        var read = true;
-
-        _map.GetOrAdd(key, k =>
-        {
-            read = false;
-            return AddNewEntry(k, promise);
-        });
-
-        if (!read)
-        {
-            Interceptor?.TryAdd(key, promise);
-        }
-
-        if (!promise.IsClone)
-        {
-            promise.OnComplete(NotifySubscribers, new CacheAndKey(this, key));
-        }
-
-        return !read;
+        return TryInsert(key, promise, generation, source);
     }
 
     /// <inheritdoc />
     public bool TryAdd<T>(PromiseCacheKey key, Func<Promise<T>> createPromise)
-    {
-        if (key.Type is null)
-        {
-            throw new ArgumentNullException(nameof(key));
-        }
+        => TryAdd(key, createPromise, _generation, null);
 
+    private bool TryAdd<T>(
+        PromiseCacheKey key,
+        Func<Promise<T>> createPromise,
+        int generation,
+        Entry? source)
+    {
+        ArgumentNullException.ThrowIfNull(key.Type, nameof(key));
         ArgumentNullException.ThrowIfNull(createPromise);
 
-        var read = true;
-
-        var entry = _map.GetOrAdd(key, k =>
+        if (generation != _generation || _map.ContainsKey(key))
         {
-            read = false;
-            return AddNewEntry(k, createPromise());
-        });
-
-        if (!read)
-        {
-            Interceptor?.TryAdd(key, (Promise<T>)entry.Value);
+            return false;
         }
 
-        var promise = (Promise<T>)entry.Value;
+        return TryInsert(key, createPromise(), generation, source);
+    }
 
-        if (!promise.IsClone)
+    private bool TryInsert<T>(
+        PromiseCacheKey key,
+        Promise<T> promise,
+        int generation,
+        Entry? source)
+    {
+        var interceptor = Interceptor;
+        LookupSource? lookupSource = null;
+        if (source is not null && !promise.IsClone)
         {
-            promise.OnComplete(NotifySubscribers, new CacheAndKey(this, key));
+            if (source.Source?.Contains(key.Type) == true)
+            {
+                promise = promise.Clone();
+            }
+            else
+            {
+                lookupSource = new LookupSource(source.Key.Type, source.Source);
+            }
         }
 
-        return !read;
+        var candidate = new Entry<T>(generation, key, promise, lookupSource);
+        if (Insert(candidate, false, out var observe) != candidate)
+        {
+            return false;
+        }
+
+        interceptor?.TryAdd(key, promise);
+        if (observe)
+        {
+            candidate.Observe();
+        }
+
+        return true;
+    }
+
+    private Entry? Insert<T>(
+        Entry<T> candidate,
+        bool intercepted,
+        out bool observe)
+    {
+        observe = false;
+        lock (_sync)
+        {
+            if (candidate.Generation != _generation)
+            {
+                return null;
+            }
+
+            var winner = _map.GetOrAdd(candidate.Key, candidate);
+            if (winner != candidate)
+            {
+                return winner;
+            }
+
+            if (intercepted)
+            {
+                (_intercepted ??= []).Add(candidate);
+            }
+            else
+            {
+                AppendEntryUnsafe(candidate);
+                if (_usage > _size)
+                {
+                    var last = _head!.Previous!;
+                    RemoveEntryUnsafe(last);
+                    _map.TryRemove(last.Key, out _);
+                    _removals++;
+                }
+            }
+
+            if (!candidate.Promise.IsClone && _subscriptions.Count > 0)
+            {
+                observe = candidate.Capture(GetSubscriptionsUnsafe<T>());
+            }
+
+            return candidate;
+        }
     }
 
     /// <inheritdoc />
-    public bool TryRemove(PromiseCacheKey key)
+    public bool TryRemove(PromiseCacheKey key) => TryRemove(key, _generation);
+
+    private bool TryRemove(PromiseCacheKey key, int generation)
     {
-        if (_map.TryRemove(key, out var entry))
+        lock (_sync)
         {
-            lock (_sync)
+            if (generation != _generation || !_map.TryRemove(key, out var entry))
+            {
+                return false;
+            }
+
+            // A removed intercepted entry stays in its list until the cache is cleared.
+            if (entry.Next is not null)
             {
                 RemoveEntryUnsafe(entry);
             }
 
+            _removals++;
             return true;
         }
-
-        return false;
     }
 
     /// <inheritdoc />
-    public void Publish<T>(T value)
+    public void Clear() => Clear(_generation);
+
+    private void Clear(int generation)
     {
-        var promise = Promise<T>.Create(value, cloned: true);
-
-        lock (_promises)
-        {
-            _promises.Add(promise);
-        }
-
-        if (_subscriptions.TryGetValue(typeof(T), out var subscriptions))
-        {
-            foreach (var subscription in subscriptions)
-            {
-                if (subscription is Subscription<T> casted)
-                {
-                    casted.OnNext(promise);
-                }
-            }
-        }
-    }
-
-    /// <inheritdoc />
-    public void PublishMany<T>(ReadOnlySpan<T> values)
-    {
-        var buffer = ArrayPool<Promise<T>>.Shared.Rent(values.Length);
-        var bufferedPromises = buffer.AsSpan()[..values.Length];
-
-        // first we add the promises tp the promise list, which we keep
-        // for DataLoader that are not instantiated yet.
-        // for this we need a quick lock as the list is shared.
-        // once a DataLoader instantiate it can replay all promises that
-        // were published before.
-        lock (_promises)
-        {
-            for (var i = 0; i < values.Length; i++)
-            {
-                var promise = Promise<T>.Create(values[i], cloned: true);
-                bufferedPromises[i] = promise;
-                _promises.Add(promise);
-            }
-        }
-
-        // now we notify all subscribers that are interested in the current promise type.
-        if (_subscriptions.TryGetValue(typeof(T), out var subscriptions))
-        {
-            foreach (var subscription in subscriptions)
-            {
-                if (subscription is Subscription<T> casted)
-                {
-                    for (var i = 0; i < bufferedPromises.Length; i++)
-                    {
-                        casted.OnNext(bufferedPromises[i]);
-                    }
-                }
-            }
-        }
-
-        // last we clear the buffer and return it to the pool.
-        bufferedPromises.Clear();
-        ArrayPool<Promise<T>>.Shared.Return(buffer);
-    }
-
-    /// <inheritdoc />
-    public IDisposable Subscribe<T>(
-        Action<IPromiseCache, Promise<T>> next,
-        string? skipCacheKeyType)
-    {
-        var type = typeof(T);
-        var promises = Interlocked.Exchange(ref _buffer, null) ?? [];
-        var subscription = new Subscription<T>(this, next, skipCacheKeyType);
-
-        _subscriptions.AddOrUpdate(
-            type,
-            _ => [subscription],
-            (_, list) => list.Add(subscription));
-
-        lock (_promises)
-        {
-            foreach (var promise in _promises)
-            {
-                if (promise is Promise<T>)
-                {
-                    promises.Add((null, promise));
-                }
-            }
-        }
-
+        Entry? entry;
         lock (_sync)
         {
-            var first = _head;
-            var current = first;
-
-            while (current is not null)
+            if (generation != _generation)
             {
-                if (current.Value.Task.IsCompletedSuccessfully
-                    && !current.Value.IsClone
-                    && current.Value.Type == type)
-                {
-                    promises.Add((current.Key, current.Value.Clone()));
-                }
-
-                current = current.Next;
-
-                if (current == first)
-                {
-                    break;
-                }
-            }
-        }
-
-        foreach (var entry in promises)
-        {
-            if (entry.Key.HasValue)
-            {
-                subscription.OnNext(entry.Key.Value, (Promise<T>)entry.Promise);
-            }
-            else
-            {
-                subscription.OnNext((Promise<T>)entry.Promise);
-            }
-        }
-
-        promises.Clear();
-        _buffer = Interlocked.CompareExchange(ref _buffer, promises, null);
-
-        return subscription;
-    }
-
-    private void NotifySubscribers<T>(PromiseCacheKey key, Promise<T> promise)
-    {
-        if (_subscriptions.TryGetValue(typeof(T), out var subscriptions))
-        {
-            promise = promise.Clone();
-
-            foreach (var subscription in subscriptions)
-            {
-                if (subscription is Subscription<T> casted)
-                {
-                    casted.OnNext(key, promise);
-                }
-            }
-        }
-    }
-
-    private static void NotifySubscribers<T>(Promise<T> promise, CacheAndKey state)
-        => state.Cache.NotifySubscribers(state.Key, promise);
-
-    /// <inheritdoc />
-    public void Clear()
-    {
-        lock (_sync)
-        {
-            var current = _head;
-
-            if (current is not null)
-            {
-                do
-                {
-                    current.Value.TryCancel();
-                    current = current.Next;
-                } while (current is not null && !ReferenceEquals(_head, current));
+                return;
             }
 
             _map.Clear();
-            _buffer?.Clear();
             _subscriptions.Clear();
             _promises.Clear();
+            _intercepted?.Clear();
+            entry = _head;
             _head = null;
             _usage = 0;
+            _generation++;
         }
-    }
 
-    private Entry AddNewEntry(PromiseCacheKey key, IPromise promise)
-    {
-        lock (_sync)
+        var first = entry;
+        while (entry is not null)
         {
-            var entry = new Entry(key, promise);
-            AppendEntryUnsafe(entry);
-            ClearSpaceForNewEntryUnsafe();
-            return entry;
+            var next = entry.Next;
+            entry.Next = null;
+            entry.Previous = null;
+            entry.TryCancel();
+            entry = next == first ? null : next;
         }
     }
 
-    private void ClearSpaceForNewEntryUnsafe()
+    private void TouchEntry<T>(Entry<T> entry)
     {
-        while (_head is not null && _usage > _size)
-        {
-            var last = _head.Previous!;
-            RemoveEntryUnsafe(last);
-            _map.TryRemove(last.Key, out _);
-        }
-    }
-
-    private void TouchEntryUnsafe(Entry touched)
-    {
-        if (_order > _usage || _head == touched)
+        if ((_order > _usage || _head == entry) && !entry.HasLookupsToCheck(this))
         {
             return;
         }
 
+        Lookup<T>? lookups;
         lock (_sync)
         {
-            if (RemoveEntryUnsafe(touched))
+            if (entry.Generation != _generation)
             {
-                AppendEntryUnsafe(touched);
+                return;
+            }
+
+            if (_head != entry && entry.Next is not null)
+            {
+                RemoveEntryUnsafe(entry);
+                AppendEntryUnsafe(entry);
+            }
+
+            lookups = entry.CheckLookupsUnsafe(this);
+        }
+
+        for (var lookup = lookups; lookup is not null; lookup = lookup.Next)
+        {
+            if (!_map.ContainsKey(lookup.Key))
+            {
+                lookup.Delivery.Redeliver();
             }
         }
     }
@@ -393,13 +316,8 @@ public sealed class PromiseCache : IPromiseCache
         _usage++;
     }
 
-    private bool RemoveEntryUnsafe(Entry entry)
+    private void RemoveEntryUnsafe(Entry entry)
     {
-        if (entry.Next == null)
-        {
-            return false;
-        }
-
         if (entry.Next == entry)
         {
             _head = null;
@@ -408,77 +326,14 @@ public sealed class PromiseCache : IPromiseCache
         {
             entry.Next!.Previous = entry.Previous;
             entry.Previous!.Next = entry.Next;
-
             if (_head == entry)
             {
                 _head = entry.Next;
             }
-
-            entry.Next = null;
-            entry.Previous = null;
         }
 
+        entry.Next = null;
+        entry.Previous = null;
         _usage--;
-        return true;
-    }
-
-    private sealed class Entry(PromiseCacheKey key, IPromise value)
-    {
-        public readonly PromiseCacheKey Key = key;
-        public readonly IPromise Value = value;
-        public Entry? Next;
-        public Entry? Previous;
-    }
-
-    private sealed class Subscription<T>(
-        PromiseCache owner,
-        Action<IPromiseCache, Promise<T>> next,
-        string? skipCacheKeyType)
-        : Subscription(typeof(T), owner._subscriptions)
-    {
-        public void OnNext(PromiseCacheKey key, Promise<T> promise)
-        {
-            if (promise.Task.IsCompletedSuccessfully
-                && skipCacheKeyType?.Equals(key.Type, StringComparison.Ordinal) != true)
-            {
-                next(owner, promise);
-            }
-        }
-
-        public void OnNext(Promise<T> promise)
-        {
-            if (promise.Task.IsCompletedSuccessfully)
-            {
-                next(owner, promise);
-            }
-        }
-    }
-
-    private abstract class Subscription(
-        Type type,
-        ConcurrentDictionary<Type, ImmutableArray<Subscription>> subscriptions)
-        : IDisposable
-    {
-        private bool _disposed;
-
-        public void Dispose()
-        {
-            if (!_disposed)
-            {
-                subscriptions.AddOrUpdate(
-                    type,
-                    _ => [this],
-                    (_, list) => list.Remove(this));
-
-                _disposed = true;
-            }
-        }
-    }
-
-    private readonly struct CacheAndKey(PromiseCache cache, PromiseCacheKey key)
-    {
-        public PromiseCache Cache { get; } = cache;
-
-        public PromiseCacheKey Key { get; } = key;
     }
 }
