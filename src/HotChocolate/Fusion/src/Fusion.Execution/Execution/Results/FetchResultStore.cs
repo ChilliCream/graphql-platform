@@ -2518,6 +2518,7 @@ AddErrors_Next:
         return FinalizeVariableValueSetsUnsafe(variableValueSets, ref additionalPaths, nextIndex);
     }
 
+#if !NITRO
     private ImmutableArray<VariableValues> BuildVariableValueSetsUnsafe(
         ReadOnlySpan<CompositeResultElement> elements,
         SelectionPath targetPath,
@@ -2651,6 +2652,7 @@ AddErrors_Next:
 
         return FinalizeVariableValueSetsUnsafe(variableValueSets, ref additionalPaths, nextIndex);
     }
+#endif
 
     [Conditional("DEBUG")]
     private static void AssertEqualTargetDepth(
@@ -3562,6 +3564,7 @@ AddErrors_Next:
         return new VariableValues(path, JsonSegment.Create(_variableWriter.GetSequence(startPosition, length)));
     }
 
+#if !NITRO
     private bool TryWriteRequestedRequirementValuesUnsafe(
         JsonSegment values,
         ReadOnlySpan<OperationRequirement> requiredData)
@@ -3583,6 +3586,7 @@ AddErrors_Next:
 
         return true;
     }
+#endif
 
     private bool TryWriteRequirementValueUnsafe(ReadOnlySequence<byte> values, string key)
     {
