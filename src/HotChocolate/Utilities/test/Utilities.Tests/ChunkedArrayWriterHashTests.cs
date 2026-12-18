@@ -3,7 +3,7 @@ using HotChocolate.Buffers;
 
 namespace HotChocolate.Utilities;
 
-public class ChunkedArrayWriterHashTests
+public sealed class ChunkedArrayWriterHashTests
 {
     /// <summary>
     /// Reference scalar implementation for verification.

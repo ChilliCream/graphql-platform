@@ -5,7 +5,7 @@ using HotChocolate.Fusion.Types;
 
 namespace HotChocolate.Fusion.Planning;
 
-public class EntityChainTests : FusionTestBase
+public sealed class EntityChainTests : FusionTestBase
 {
     [Fact]
     public void Complex_Entity_Call()

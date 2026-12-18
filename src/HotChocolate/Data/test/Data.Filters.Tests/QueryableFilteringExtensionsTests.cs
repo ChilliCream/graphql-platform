@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data.Filters;
 
-public class QueryableFilteringExtensionsTests
+public sealed class QueryableFilteringExtensionsTests
 {
     private static readonly Foo[] s_fooEntities =
     [

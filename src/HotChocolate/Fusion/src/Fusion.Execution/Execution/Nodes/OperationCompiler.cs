@@ -767,7 +767,7 @@ public sealed class OperationCompiler
         }
     }
 
-    private class IncludeConditionVisitor : SyntaxWalker<IncludeConditionCollection>
+    private sealed class IncludeConditionVisitor : SyntaxWalker<IncludeConditionCollection>
     {
         public static readonly IncludeConditionVisitor Instance = new();
 
@@ -796,7 +796,7 @@ public sealed class OperationCompiler
         }
     }
 
-    private class DeferConditionVisitor : SyntaxWalker<DeferConditionCollection>
+    private sealed class DeferConditionVisitor : SyntaxWalker<DeferConditionCollection>
     {
         public static readonly DeferConditionVisitor Instance = new();
 
@@ -813,7 +813,7 @@ public sealed class OperationCompiler
         }
     }
 
-    private class CompilationContext(object[] elementsById)
+    private sealed class CompilationContext(object[] elementsById)
     {
         private object[] _elementsById = elementsById;
 

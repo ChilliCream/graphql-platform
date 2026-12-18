@@ -7,7 +7,7 @@ using static HotChocolate.Data.Raven.ProjectionVisitorTestBase;
 namespace HotChocolate.Data.Raven;
 
 [Collection(SchemaCacheCollectionFixture.DefinitionName)]
-public class QueryableProjectionUnionTypeTests
+public sealed class QueryableProjectionUnionTypeTests
 {
     private static readonly AbstractType[] s_barEntities =
     [

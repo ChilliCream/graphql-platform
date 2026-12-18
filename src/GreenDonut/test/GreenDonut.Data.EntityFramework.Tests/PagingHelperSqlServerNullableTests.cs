@@ -5,7 +5,7 @@ using Record = GreenDonut.Data.TestContext.Record;
 namespace GreenDonut.Data;
 
 [Collection(SqlServerCacheCollectionFixture.DefinitionName)]
-public class PagingHelperSqlServerNullableTests(SqlServerResource resource)
+public sealed class PagingHelperSqlServerNullableTests(SqlServerResource resource)
 {
     private string CreateConnectionString()
         => resource.GetConnectionString($"db_{Guid.NewGuid():N}");

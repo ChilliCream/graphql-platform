@@ -13,7 +13,7 @@ namespace HotChocolate.Types.Spatial.Transformation;
 /// <see cref="GeometryTransformationMiddleware"/> to the schema
 ///
 /// </summary>
-internal class GeometryTransformerInterceptor : TypeInterceptor
+internal sealed class GeometryTransformerInterceptor : TypeInterceptor
 {
     /// <inheritdoc />
     public override void OnBeforeCompleteType(

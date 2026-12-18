@@ -1,6 +1,6 @@
 namespace HotChocolate.Types.Mutable;
 
-public class OutputFieldDefinitionCollectionTests
+public sealed class OutputFieldDefinitionCollectionTests
 {
     [Fact]
     public void Add_Should_SetDeclaringMember_When_OwnerIsObjectType()

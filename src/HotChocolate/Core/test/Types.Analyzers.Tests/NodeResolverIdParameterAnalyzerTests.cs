@@ -1,6 +1,6 @@
 namespace HotChocolate.Types;
 
-public class NodeResolverIdParameterAnalyzerTests
+public sealed class NodeResolverIdParameterAnalyzerTests
 {
     [Fact]
     public async Task FirstParameter_NamedId_NoError()

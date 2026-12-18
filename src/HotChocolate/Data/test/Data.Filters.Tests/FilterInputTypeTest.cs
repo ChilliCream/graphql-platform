@@ -7,7 +7,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Data.Tests;
 
-public class FilterInputTypeTest : FilterTestBase
+public sealed class FilterInputTypeTest : FilterTestBase
 {
     [Fact]
     public void FilterInputType_DynamicName()
@@ -735,7 +735,7 @@ public class FilterInputTypeTest : FilterTestBase
         string Foo,
         [property: GraphQLDeprecated("old")] string? DeprecatedField = null);
 
-    private class BookFilterInput : FilterInputType<Book>
+    private sealed class BookFilterInput : FilterInputType<Book>
     {
         protected override void Configure(IFilterInputTypeDescriptor<Book> descriptor)
         {

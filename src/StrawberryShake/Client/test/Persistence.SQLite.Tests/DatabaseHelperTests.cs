@@ -2,7 +2,7 @@ using Microsoft.Data.Sqlite;
 
 namespace StrawberryShake.Persistence.SQLite;
 
-public class DatabaseHelperTests
+public sealed class DatabaseHelperTests
 {
     [Fact]
     public async Task CreateDatabase()

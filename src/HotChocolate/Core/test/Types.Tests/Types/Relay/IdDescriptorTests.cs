@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types.Relay;
 
-public class IdDescriptorTests
+public sealed class IdDescriptorTests
 {
     [Fact]
     public async Task Id_On_Arguments()

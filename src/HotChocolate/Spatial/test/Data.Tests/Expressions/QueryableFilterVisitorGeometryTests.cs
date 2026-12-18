@@ -9,7 +9,7 @@ namespace HotChocolate.Data.Spatial.Expressions;
 
 public static class QueryableFilterVisitorGeometryTests
 {
-    public class ContainsTests : FilterVisitorTestBase
+    public sealed class ContainsTests : FilterVisitorTestBase
     {
         [Fact]
         public void Line_Contains_Point()
@@ -111,7 +111,7 @@ public static class QueryableFilterVisitorGeometryTests
         }
     }
 
-    public class DistanceTests : FilterVisitorTestBase
+    public sealed class DistanceTests : FilterVisitorTestBase
     {
         // https://github.com/NetTopologySuite/NetTopologySuite/blob/
         // d0dde923299674e3320e256775b1336e72379e2b/test/NetTopologySuite.
@@ -233,7 +233,7 @@ public static class QueryableFilterVisitorGeometryTests
         }
     }
 
-    public class IntersectTests : FilterVisitorTestBase
+    public sealed class IntersectTests : FilterVisitorTestBase
     {
         [Fact]
         public void Point_in_Poly()
@@ -377,7 +377,7 @@ public static class QueryableFilterVisitorGeometryTests
         }
     }
 
-    public class OverlapTests : FilterVisitorTestBase
+    public sealed class OverlapTests : FilterVisitorTestBase
     {
         [Fact]
         public void Line_and_Line()
@@ -472,7 +472,7 @@ public static class QueryableFilterVisitorGeometryTests
         }
     }
 
-    public class WithinTests : FilterVisitorTestBase
+    public sealed class WithinTests : FilterVisitorTestBase
     {
         [Fact]
         public void Point_Within_Line()

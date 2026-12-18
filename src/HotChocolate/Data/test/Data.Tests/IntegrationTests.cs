@@ -15,7 +15,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data;
 
-public class IntegrationTests(AuthorFixture authorFixture) : IClassFixture<AuthorFixture>
+public sealed class IntegrationTests(AuthorFixture authorFixture) : IClassFixture<AuthorFixture>
 {
     private readonly Author[] _authors = authorFixture.Authors;
 

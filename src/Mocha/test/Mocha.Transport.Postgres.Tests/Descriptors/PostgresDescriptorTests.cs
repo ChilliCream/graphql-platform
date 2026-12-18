@@ -4,7 +4,7 @@ using Mocha.Transport.Postgres.Tests.Helpers;
 
 namespace Mocha.Transport.Postgres.Tests.Descriptors;
 
-public class PostgresDescriptorTests
+public sealed class PostgresDescriptorTests
 {
     [Fact]
     public void Transport_Should_UseCustomSchema_When_SchemaConfigured()

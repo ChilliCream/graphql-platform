@@ -1,6 +1,6 @@
 namespace HotChocolate.Types;
 
-public class DateTimeOptionsTests
+public sealed class DateTimeOptionsTests
 {
     [Fact]
     public void DefaultConstructor_ShouldSetDefaultPrecisions()

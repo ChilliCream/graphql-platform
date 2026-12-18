@@ -4,7 +4,7 @@ using HotChocolate.Buffers;
 
 namespace HotChocolate.Language.SyntaxTree;
 
-public class ValueNodeConcurrencyTests
+public sealed class ValueNodeConcurrencyTests
 {
     [Fact]
     public void Value_Should_ReturnInteger_When_ReadConcurrently()

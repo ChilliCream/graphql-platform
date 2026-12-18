@@ -2,7 +2,7 @@ using System.Text;
 
 namespace HotChocolate.Subscriptions.Postgres;
 
-public class PostgresMessageEnvelopeTests
+public sealed class PostgresMessageEnvelopeTests
 {
     private readonly PostgresSubscriptionOptions _options = new();
 

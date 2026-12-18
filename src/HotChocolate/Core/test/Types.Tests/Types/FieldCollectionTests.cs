@@ -2,7 +2,7 @@ using System.Text;
 
 namespace HotChocolate.Types;
 
-public class FieldCollectionTests
+public sealed class FieldCollectionTests
 {
     [Fact]
     public void TryGetField_Should_ReturnField_When_SmallCollectionContainsUtf8Name()

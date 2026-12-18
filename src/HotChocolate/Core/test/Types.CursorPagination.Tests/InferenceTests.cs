@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types.Pagination;
 
-public class InferenceTests
+public sealed class InferenceTests
 {
     [Fact]
     public async Task Handle_FactoryTypeReference_For_Connection()

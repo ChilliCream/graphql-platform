@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Validation;
 
-public class FieldSelectionMergingRuleTests
+public sealed class FieldSelectionMergingRuleTests
     : DocumentValidatorVisitorTestBase
 {
     public FieldSelectionMergingRuleTests()

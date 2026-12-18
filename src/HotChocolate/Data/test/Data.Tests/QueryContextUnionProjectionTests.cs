@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data;
 
-public class QueryContextUnionProjectionTests
+public sealed class QueryContextUnionProjectionTests
 {
     [Fact]
     public async Task AsSelector_With_Single_Union_Field_Projects_Data()

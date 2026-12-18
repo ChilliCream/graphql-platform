@@ -4,7 +4,7 @@ using MongoDB.Driver;
 
 namespace HotChocolate.Data.MongoDb.Paging;
 
-internal class MongoDbCursorPagingHandler<TEntity>(PagingOptions options)
+internal sealed class MongoDbCursorPagingHandler<TEntity>(PagingOptions options)
     : CursorPagingHandler<IMongoPagingContainer<TEntity>, TEntity>(options)
 {
     private static readonly MongoCursorPaginationAlgorithm<TEntity> s_paginationAlgorithmAlgorithm = new();

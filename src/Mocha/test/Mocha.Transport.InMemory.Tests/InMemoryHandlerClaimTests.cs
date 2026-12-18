@@ -3,7 +3,7 @@ using Mocha.Transport.InMemory.Tests.Helpers;
 
 namespace Mocha.Transport.InMemory.Tests;
 
-public class InMemoryHandlerClaimTests
+public sealed class InMemoryHandlerClaimTests
 {
     [Fact]
     public void Handler_Should_CreateEndpoint_When_Called()

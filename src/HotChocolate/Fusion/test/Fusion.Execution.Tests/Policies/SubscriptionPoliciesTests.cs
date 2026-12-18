@@ -10,7 +10,7 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace HotChocolate.Fusion.Policies;
 
-public class SubscriptionPoliciesTests : PolicyExecutionTestBase
+public sealed class SubscriptionPoliciesTests : PolicyExecutionTestBase
 {
     private const string Schema =
         """

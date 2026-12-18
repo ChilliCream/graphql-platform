@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion.Policies;
 
-public class PolicyStartupValidationTests : FusionTestBase
+public sealed class PolicyStartupValidationTests : FusionTestBase
 {
     private const string Directives =
         """

@@ -4,7 +4,7 @@ using HotChocolate.Transport.Http;
 
 namespace HotChocolate.Fusion;
 
-public class ProvidesTests : FusionTestBase
+public sealed class ProvidesTests : FusionTestBase
 {
     [Fact]
     public async Task Provides_Simple_Covers_Selection()

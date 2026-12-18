@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data.Filters;
 
-public class FilterConventionTests
+public sealed class FilterConventionTests
 {
     [Fact]
     public void FilterConvention_Should_Work_When_ConfigurationIsComplete()
@@ -441,7 +441,7 @@ public class FilterConventionTests
         Assert.DoesNotContain(stringOperations.Fields, t => t.Name.Equals("endsWith", StringComparison.Ordinal));
     }
 
-    protected Schema CreateSchemaWithTypes(
+    private Schema CreateSchemaWithTypes(
         IFilterInputType type,
         FilterConvention convention,
         params Type[] extensions)
@@ -465,7 +465,7 @@ public class FilterConventionTests
         return builder.Create();
     }
 
-    protected Schema CreateSchemaWith(
+    private Schema CreateSchemaWith(
         IFilterInputType type,
         FilterConvention convention,
         params FilterConventionExtension[] extensions)
