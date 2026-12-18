@@ -28,6 +28,10 @@ public sealed class ContextRequirementTests : FusionTestBase
                 id: ID!
                 label(locale: String! @require(field: "$tenant.locale ?? $context.locale")): String!
             }
+
+            input RouterContext @routerContext {
+                locale: String @fromEnvironmentVariable(name: "LOCALE")
+            }
             """);
 
         // act
@@ -1661,6 +1665,10 @@ public sealed class ContextRequirementTests : FusionTestBase
                 amount(currency: String!
                     @require(field: "$userContext.userCurrency.isoCode ?? $context.currency")): Int!
             }
+
+            input RouterContext @routerContext {
+                currency: String @fromEnvironmentVariable(name: "CURRENCY")
+            }
             """);
 
         // act
@@ -2228,6 +2236,10 @@ public sealed class ContextRequirementTests : FusionTestBase
             type Product @key(fields: "id") {
                 id: ID!
                 price(locale: String! @require(field: "$tenant.locale ?? $context.locale")): Int!
+            }
+
+            input RouterContext @routerContext {
+                locale: String @fromEnvironmentVariable(name: "LOCALE")
             }
             """);
 

@@ -243,7 +243,7 @@ public sealed class ConnectorDirectiveTests
                 }
 
                 type Query {
-                    a: String @http(route: "https://api.example.com/a", method: POST, selection: "$")
+                    a: String @http(route: "https://api.example.com/a", method: POST, selection: "value")
                 }
                 """),
             new SourceSchemaText(
@@ -286,7 +286,7 @@ public sealed class ConnectorDirectiveTests
                 }
 
                 type Query {
-                    a: String @http(route: "https://api.example.com/a", selection: "$")
+                    a: String @http(route: "https://api.example.com/a", selection: "value")
                 }
                 """),
             new SourceSchemaText(
@@ -334,7 +334,7 @@ public sealed class ConnectorDirectiveTests
                 }
 
                 type Query {
-                    a: String @http(route: "https://api.example.com/a", selection: "$")
+                    a: String @http(route: "https://api.example.com/a", selection: "value")
                 }
                 """),
             new SourceSchemaText(

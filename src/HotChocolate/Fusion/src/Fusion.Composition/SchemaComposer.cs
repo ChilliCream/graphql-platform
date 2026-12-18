@@ -6,6 +6,7 @@ using HotChocolate.Fusion.Extensions;
 using HotChocolate.Fusion.Features;
 using HotChocolate.Fusion.Logging;
 using HotChocolate.Fusion.Logging.Contracts;
+using HotChocolate.Fusion.Mapping;
 using HotChocolate.Fusion.Options;
 using HotChocolate.Fusion.PostMergeValidationRules;
 using HotChocolate.Fusion.PreMergeValidationRules;
@@ -137,6 +138,18 @@ internal sealed class SchemaComposer
         }
 
         if (connectorValidationFailed)
+        {
+            return ErrorHelper.SourceSchemaValidationFailed();
+        }
+
+        // Validate mappings against the authored schema, before splitting changes their coordinates.
+        foreach (var schema in schemas)
+        {
+            SourceMappingValidation.Validate(
+                schema, routerContextResult.Value, ConnectorSchemaDetector.IsConnectorSchema(schema), _log);
+        }
+
+        if (_log.HasErrors)
         {
             return ErrorHelper.SourceSchemaValidationFailed();
         }

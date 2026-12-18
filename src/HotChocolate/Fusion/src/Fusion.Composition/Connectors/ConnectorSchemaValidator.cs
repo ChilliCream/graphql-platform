@@ -5,7 +5,7 @@ using HotChocolate.Types;
 using HotChocolate.Types.Mutable;
 using static HotChocolate.Fusion.WellKnownDirectiveNames;
 using ArgumentNames = HotChocolate.Fusion.WellKnownArgumentNames;
-using Mapping = HotChocolate.Fusion.Language;
+using MappingSyntax = HotChocolate.Fusion.Language;
 
 namespace HotChocolate.Fusion.Connectors;
 
@@ -286,18 +286,18 @@ internal static class ConnectorSchemaValidator
 
         if (isTemplate)
         {
-            Mapping.MappingTemplateNode template;
+            MappingSyntax.MappingTemplateNode template;
 
             try
             {
-                template = Mapping.MappingTemplateParser.Parse(text);
+                template = MappingSyntax.MappingTemplateParser.Parse(text);
             }
-            catch (Mapping.FieldSelectionMapSyntaxException)
+            catch (MappingSyntax.FieldSelectionMapSyntaxException)
             {
                 return;
             }
 
-            foreach (var expression in template.Parts.OfType<Mapping.TemplateExpressionNode>())
+            foreach (var expression in template.Parts.OfType<MappingSyntax.TemplateExpressionNode>())
             {
                 ValidateFunctionNames(
                     expression.Value, mapping, location, coordinate, directive, schema, write);
@@ -311,7 +311,7 @@ internal static class ConnectorSchemaValidator
     }
 
     private static void ValidateFunctionNames(
-        Mapping.IFieldSelectionMapSyntaxNode node,
+        MappingSyntax.IFieldSelectionMapSyntaxNode node,
         string mapping,
         string location,
         SchemaCoordinate? coordinate,
@@ -319,12 +319,12 @@ internal static class ConnectorSchemaValidator
         MutableSchemaDefinition schema,
         Action<LogEntry> write)
     {
-        var pending = new Stack<Mapping.IFieldSelectionMapSyntaxNode>();
+        var pending = new Stack<MappingSyntax.IFieldSelectionMapSyntaxNode>();
         pending.Push(node);
 
         while (pending.TryPop(out var current))
         {
-            if (current is Mapping.FunctionCallNode call
+            if (current is MappingSyntax.FunctionCallNode call
                 && call.Name.Value.StartsWith(ReservedFunctionPrefix, StringComparison.Ordinal))
             {
                 write(LogEntryHelper.ConnectorFunctionNameReserved(
@@ -519,10 +519,18 @@ internal static class ConnectorSchemaValidator
                         if (ConnectorSelectionReader.TryParse(requireMap, out var requireSelection, out _))
                         {
                             ValidateFunctionNames(
-                                requireSelection, "@require field", argument.Coordinate.ToString(),
-                                argument.Coordinate, require, schema, write);
-                            ConnectorSelectionReader.CollectReadFields(
-                                schema, requireSelection, type, keyFields);
+                                requireSelection,
+                                "@require field",
+                                argument.Coordinate.ToString(),
+                                argument.Coordinate,
+                                require,
+                                schema,
+                                write);
+                            ConnectorSelectionReader.CollectRequirementFields(
+                                schema,
+                                requireSelection,
+                                type,
+                                keyFields);
                         }
                         else
                         {

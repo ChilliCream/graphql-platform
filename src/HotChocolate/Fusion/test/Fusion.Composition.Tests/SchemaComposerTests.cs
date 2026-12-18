@@ -31,6 +31,10 @@ public sealed class SchemaComposerTests
                 id: ID!
                 label(locale: String! @require(field: "{{map}}")): String!
             }
+
+            input RouterContext @routerContext {
+                locale: String @fromEnvironmentVariable(name: "LOCALE")
+            }
             """);
         var composer = new SchemaComposer([source], new SchemaComposerOptions(), new CompositionLog());
 
