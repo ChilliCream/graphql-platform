@@ -532,6 +532,64 @@ public sealed class LookupTests : FusionTestBase
             """);
     }
 
+    [Fact]
+    public async Task Lookup_Should_ResolveField_When_LookupReturnsInaccessibleUnion()
+    {
+        // arrange
+        using var server1 = CreateSourceSchema(
+            "a",
+            """
+            type Query {
+              article: Article
+            }
+
+            type Article @key(fields: "id") {
+              id: ID! @shareable
+              title: String
+            }
+            """);
+
+        using var server2 = CreateSourceSchema(
+            "b",
+            """
+            type Query {
+              hiddenById(id: ID!): Hidden @lookup @inaccessible
+            }
+
+            union Hidden @inaccessible = Article
+
+            type Article @key(fields: "id") {
+              id: ID! @shareable
+              description: String
+            }
+            """);
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("a", server1),
+            ("b", server2)
+        ]);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            {
+              article {
+                title
+                description
+              }
+            }
+            """);
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
     public static class NestedLookups
     {
         public static class SourceSchema1
