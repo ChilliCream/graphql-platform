@@ -1,6 +1,6 @@
 namespace Mocha.Analyzers.Tests;
 
-public class MessagingRequestHandlerGeneratorTests
+public sealed class MessagingRequestHandlerGeneratorTests
 {
     [Fact]
     public async Task Generate_RequestResponseHandler_MatchesSnapshot()

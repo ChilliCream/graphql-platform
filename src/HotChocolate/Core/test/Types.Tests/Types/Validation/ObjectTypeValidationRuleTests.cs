@@ -2,7 +2,7 @@ using HotChocolate.Configuration.Validation;
 
 namespace HotChocolate.Types.Validation;
 
-public class ObjectTypeValidationRuleTests : TypeValidationTestBase
+public sealed class ObjectTypeValidationRuleTests : TypeValidationTestBase
 {
     [Fact]
     public void RejectObjectTypeWithoutFields()

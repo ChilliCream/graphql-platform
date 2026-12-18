@@ -2,7 +2,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Types.Directives;
 
-public class DeprecatedDirectiveTypeTests : TypeTestBase
+public sealed class DeprecatedDirectiveTypeTests : TypeTestBase
 {
     [Fact]
     public void ReasonArgument_Should_BeNonNullWithTheDefaultReason()

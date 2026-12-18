@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion.Execution;
 
-public class OperationPlanMiddlewareTests : FusionTestBase
+public sealed class OperationPlanMiddlewareTests : FusionTestBase
 {
     [Fact]
     public async Task InvokeAsync_Should_Throw_When_DocumentIsNotValidated()

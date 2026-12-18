@@ -3,7 +3,7 @@ using HotChocolate.Execution;
 namespace HotChocolate.Data.Raven;
 
 [Collection(SchemaCacheCollectionFixture.DefinitionName)]
-public class QueryableProjectionISetTests
+public sealed class QueryableProjectionISetTests
 {
     private static readonly Bar[] s_barEntities =
     [

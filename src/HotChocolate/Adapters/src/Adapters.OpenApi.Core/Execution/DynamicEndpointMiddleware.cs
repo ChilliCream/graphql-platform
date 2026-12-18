@@ -559,5 +559,5 @@ internal sealed class DynamicEndpointMiddleware(
 #endif
     }
 
-    private class BadRequestException(string message) : Exception(message);
+    private sealed class BadRequestException(string message) : Exception(message);
 }

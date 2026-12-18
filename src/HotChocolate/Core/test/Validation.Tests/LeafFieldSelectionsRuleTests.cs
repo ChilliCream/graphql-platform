@@ -3,7 +3,7 @@ using HotChocolate.Validation.Rules;
 
 namespace HotChocolate.Validation;
 
-public class LeafFieldSelectionsRuleTests()
+public sealed class LeafFieldSelectionsRuleTests()
     : DocumentValidatorVisitorTestBase(
         builder => builder.AddRule(
             (_, _) => new LeafFieldSelectionsRule(enableEmptySelectionSets: false)))

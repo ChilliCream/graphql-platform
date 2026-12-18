@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Execution.Integration.TypeConverter;
 
-public partial class TypeConverterTests
+public sealed partial class TypeConverterTests
 {
     public record TestCase([StringSyntax("graphql")] string QueryString, string DisplayName)
     {

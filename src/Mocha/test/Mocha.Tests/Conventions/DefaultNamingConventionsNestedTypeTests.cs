@@ -3,7 +3,7 @@ using Mocha.Tests.Naming;
 
 namespace Mocha.Tests;
 
-public class DefaultNamingConventionsNestedTypeTests
+public sealed class DefaultNamingConventionsNestedTypeTests
 {
     private static readonly HostInfo s_hostWithService = new()
     {

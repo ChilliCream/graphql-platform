@@ -1,6 +1,6 @@
 namespace HotChocolate;
 
-public class FieldResultTests
+public sealed class FieldResultTests
 {
     [Fact]
     public void Union_1_Result_Null()

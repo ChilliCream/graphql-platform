@@ -4,7 +4,7 @@ using HotChocolate.Types.Descriptors;
 
 namespace HotChocolate.Types.Factories;
 
-internal class SchemaSyntaxVisitorContext(IDescriptorContext descriptorContext)
+internal sealed class SchemaSyntaxVisitorContext(IDescriptorContext descriptorContext)
 {
     public List<TypeReference> Types { get; } = [];
 

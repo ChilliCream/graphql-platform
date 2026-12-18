@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.AspNetCore;
 
-public class ToolConfigurationFileMiddlewareTests : ServerTestBase
+public sealed class ToolConfigurationFileMiddlewareTests : ServerTestBase
 {
     public ToolConfigurationFileMiddlewareTests(TestServerFactory serverFactory)
         : base(serverFactory)

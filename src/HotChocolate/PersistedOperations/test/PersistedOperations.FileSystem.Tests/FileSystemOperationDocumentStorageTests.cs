@@ -5,7 +5,7 @@ using IOPath = System.IO.Path;
 
 namespace HotChocolate.PersistedOperations.FileSystem;
 
-public class FileSystemOperationDocumentStorageTests
+public sealed class FileSystemOperationDocumentStorageTests
 {
     [Fact]
     public async Task Write_OperationDocument_To_Storage()

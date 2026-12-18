@@ -8,7 +8,7 @@ using HotChocolate.Types.Descriptors;
 
 namespace HotChocolate.Utilities;
 
-internal class ObjectToDictionaryConverter
+internal sealed class ObjectToDictionaryConverter
 {
     private readonly ITypeConverter _converter;
     private readonly ConcurrentDictionary<Type, PropertyInfo[]> _properties = new();

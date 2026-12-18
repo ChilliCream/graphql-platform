@@ -3,7 +3,7 @@ using Mocha.Transport.Postgres.Tests.Helpers;
 
 namespace Mocha.Transport.Postgres.Tests.Routing;
 
-public class PostgresTransportResolverWiringTests
+public sealed class PostgresTransportResolverWiringTests
 {
     [Fact]
     public void CreateEndpointConfiguration_Should_UseConventionTopicName_When_DestinationNotConfigured()

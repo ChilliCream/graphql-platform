@@ -4,7 +4,7 @@ using static HotChocolate.Execution.SnapshotHelpers;
 
 namespace HotChocolate.Execution.Errors;
 
-public class ErrorBehaviorTests
+public sealed class ErrorBehaviorTests
 {
     [Fact]
     public async Task MatchTestSchema()

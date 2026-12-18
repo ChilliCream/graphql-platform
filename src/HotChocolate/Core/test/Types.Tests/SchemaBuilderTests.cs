@@ -10,7 +10,7 @@ using Moq;
 
 namespace HotChocolate;
 
-public class SchemaBuilderTests
+public sealed class SchemaBuilderTests
 {
     [Fact]
     public void Create_SingleType()

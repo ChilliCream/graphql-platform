@@ -352,7 +352,7 @@ internal sealed class JsonLinesReader(
     }
 }
 #else
-internal class JsonLinesReader(HttpResponseMessage message, TimeSpan readTimeout)
+internal sealed class JsonLinesReader(HttpResponseMessage message, TimeSpan readTimeout)
     : IAsyncEnumerable<OperationResult>
 {
     private static readonly StreamPipeReaderOptions s_options = new(

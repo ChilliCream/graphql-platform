@@ -5,7 +5,7 @@ using RabbitMQ.Client.Events;
 
 namespace Mocha.Transport.RabbitMQ.Tests;
 
-public class RabbitMQMessageEnvelopeParserTests
+public sealed class RabbitMQMessageEnvelopeParserTests
 {
     private readonly RabbitMQMessageEnvelopeParser _parser = RabbitMQMessageEnvelopeParser.Instance;
 

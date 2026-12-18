@@ -4,7 +4,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Fusion.Execution;
 
-public class VariableValueCollectionTests : FusionTestBase
+public sealed class VariableValueCollectionTests : FusionTestBase
 {
     [Fact]
     public void Add_Should_Throw_When_NameAlreadyExists()

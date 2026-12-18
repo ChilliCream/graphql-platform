@@ -2,7 +2,7 @@
 
 namespace HotChocolate.Utilities.Introspection;
 
-internal class Schema
+internal sealed class Schema
 {
     public RootTypeRef QueryType { get; set; }
     public RootTypeRef MutationType { get; set; }

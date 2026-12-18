@@ -9,7 +9,7 @@ using Newtonsoft.Json;
 
 namespace HotChocolate.Language;
 
-public class Utf8GraphQLRequestParserTests
+public sealed class Utf8GraphQLRequestParserTests
 {
     [Fact]
     public void Utf8GraphQLRequestParser_Parse()

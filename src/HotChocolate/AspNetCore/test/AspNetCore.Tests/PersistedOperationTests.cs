@@ -9,7 +9,7 @@ using HotChocolate.PersistedOperations;
 
 namespace HotChocolate.AspNetCore;
 
-public class PersistedOperationTests(TestServerFactory serverFactory)
+public sealed class PersistedOperationTests(TestServerFactory serverFactory)
     : ServerTestBase(serverFactory)
 {
     [Fact]

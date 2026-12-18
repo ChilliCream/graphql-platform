@@ -1,6 +1,6 @@
 namespace HotChocolate.Language;
 
-public class BlockStringTokenReaderTests
+public sealed class BlockStringTokenReaderTests
 {
     [Fact]
     public void ReadToken()

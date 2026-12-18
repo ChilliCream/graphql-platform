@@ -1,6 +1,6 @@
 namespace GreenDonut;
 
-public class DataLoaderKindInterfaceTests
+public sealed class DataLoaderKindInterfaceTests
 {
     [Theory]
     [InlineData(typeof(BatchDataLoader<string, string>))]

@@ -10,7 +10,7 @@ using static HotChocolate.Language.Utf8GraphQLParser;
 
 namespace HotChocolate.Data.Filters.Expressions;
 
-public class QueryableFilterVisitorMethodTests : FilterVisitorTestBase
+public sealed class QueryableFilterVisitorMethodTests : FilterVisitorTestBase
 {
     [Fact]
     public void Create_MethodSimple_Expression()

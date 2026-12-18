@@ -3,7 +3,7 @@ using HotChocolate.Types.Mutable.Serialization;
 
 namespace HotChocolate.CostAnalysis;
 
-public class InputCostTests
+public sealed class InputCostTests
 {
     [Fact]
     public void Compute_Should_MaterializeNestedDefaults_When_InputObjectIsSupplied()

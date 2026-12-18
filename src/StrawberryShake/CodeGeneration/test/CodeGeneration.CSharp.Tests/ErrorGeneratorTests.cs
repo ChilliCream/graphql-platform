@@ -2,7 +2,7 @@ using static StrawberryShake.CodeGeneration.CSharp.GeneratorTestHelper;
 
 namespace StrawberryShake.CodeGeneration.CSharp;
 
-public class ErrorGeneratorTests
+public sealed class ErrorGeneratorTests
 {
     [Fact]
     public void Generate_NoErrors()

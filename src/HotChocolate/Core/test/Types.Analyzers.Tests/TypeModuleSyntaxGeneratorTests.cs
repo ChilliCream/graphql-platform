@@ -2,7 +2,7 @@ using HotChocolate.Types.Analyzers;
 
 namespace HotChocolate.Types;
 
-public class TypeModuleSyntaxGeneratorTests
+public sealed class TypeModuleSyntaxGeneratorTests
 {
     [Fact]
     public async Task GenerateSource_TypeModuleOrdering_MatchesSnapshot()

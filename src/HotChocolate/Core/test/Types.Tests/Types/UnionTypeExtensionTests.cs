@@ -2,7 +2,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Types;
 
-public class UnionTypeExtensionTests
+public sealed class UnionTypeExtensionTests
 {
     [Fact]
     public void UnionTypeExtension_AddType()

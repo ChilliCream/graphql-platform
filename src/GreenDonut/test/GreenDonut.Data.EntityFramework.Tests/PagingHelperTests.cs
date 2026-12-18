@@ -4,7 +4,7 @@ using GreenDonut.Data.TestContext;
 namespace GreenDonut.Data;
 
 [Collection(PostgresCacheCollectionFixture.DefinitionName)]
-public class PagingHelperTests(PostgreSqlResource resource)
+public sealed class PagingHelperTests(PostgreSqlResource resource)
 {
     public PostgreSqlResource Resource { get; } = resource;
 

@@ -1,6 +1,6 @@
 namespace GreenDonut;
 
-public class PromiseCacheOwnerTests
+public sealed class PromiseCacheOwnerTests
 {
     [Fact]
     public void EnsureTaskCacheIsReused()

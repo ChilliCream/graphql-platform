@@ -2,7 +2,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Data.Filters.Expressions;
 
-public class QueryableFilterVisitorStringTests
+public sealed class QueryableFilterVisitorStringTests
     : FilterVisitorTestBase
 {
     [Fact]

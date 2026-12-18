@@ -50,7 +50,7 @@ public sealed class ResponseStream : ExecutionResult, IResponseStream
         return new OperationResultStream(_resultStreamFactory, ExecuteOnFirstResult);
     }
 
-    private class OperationResultStream(
+    private sealed class OperationResultStream(
         Func<IAsyncEnumerable<OperationResult>> resultStreamFactory,
         Func<OperationResult, OperationResult> onFirstResult)
         : IAsyncEnumerable<OperationResult>

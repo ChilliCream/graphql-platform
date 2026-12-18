@@ -3,7 +3,7 @@ using HotChocolate.Types.Descriptors;
 
 namespace HotChocolate.Types;
 
-public class EnumTypeDescriptorTests : DescriptorTestBase
+public sealed class EnumTypeDescriptorTests : DescriptorTestBase
 {
     [Fact]
     public void InferNameFromType()

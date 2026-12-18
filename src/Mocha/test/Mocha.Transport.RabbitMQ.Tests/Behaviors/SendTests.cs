@@ -4,7 +4,7 @@ using Mocha.Transport.RabbitMQ.Tests.Helpers;
 namespace Mocha.Transport.RabbitMQ.Tests.Behaviors;
 
 [Collection(RabbitMQCollections.Messaging)]
-public class SendTests
+public sealed class SendTests
 {
     private readonly RabbitMQFixture _fixture;
 

@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Mocha.Transport.AzureServiceBus.Tests;
 
-public class QueueHeartbeatTests
+public sealed class QueueHeartbeatTests
 {
     private const string FakeConnectionString =
         "Endpoint=sb://fake.servicebus.windows.net/;SharedAccessKeyName=k;SharedAccessKey=a2V5";

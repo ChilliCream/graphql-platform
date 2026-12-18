@@ -7,7 +7,7 @@ using StrawberryShake.CodeGeneration.Utilities;
 
 namespace StrawberryShake.CodeGeneration.Analyzers;
 
-public class DocumentAnalyzerTests
+public sealed class DocumentAnalyzerTests
 {
     [Fact]
     public async Task One_Document_One_Op_One_Field_No_Fragments()

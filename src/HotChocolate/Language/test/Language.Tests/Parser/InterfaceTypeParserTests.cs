@@ -2,7 +2,7 @@ using System.Text;
 
 namespace HotChocolate.Language;
 
-public class InterfaceTypeParserTests
+public sealed class InterfaceTypeParserTests
 {
     [Fact]
     public void Parser_Simple()

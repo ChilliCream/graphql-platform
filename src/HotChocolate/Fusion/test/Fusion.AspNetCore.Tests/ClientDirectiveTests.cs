@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion;
 
-public class ClientDirectiveTests : FusionTestBase
+public sealed class ClientDirectiveTests : FusionTestBase
 {
     [Fact]
     public async Task Execute_Should_ForwardClientDirective_When_EverySourceDefinesIt()
